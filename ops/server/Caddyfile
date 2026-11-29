@@ -215,6 +215,53 @@ http://:8081 {
 			}
 		}
 
+		# An independently built home, not a new SPA or a New API deployment.
+		# CHUANAPI_ORANGE_HOME: unset/off (unchanged), preview, or live.
+		# Only the staged index and its isolated asset namespace are exposed.
+		vars orange_home_mode {$CHUANAPI_ORANGE_HOME:off}
+		@orange_live_root {
+			method GET HEAD
+			path /
+			expression {http.request.orig_uri.path} == '/'
+			vars orange_home_mode live
+			file {
+				root {$CHUANAPI_ORANGE_DIR:/opt/middle/orange-home/current}
+				try_files /index.html
+			}
+		}
+		handle @orange_live_root {
+			root * {$CHUANAPI_ORANGE_DIR:/opt/middle/orange-home/current}
+			rewrite * /index.html
+			header Cache-Control "no-cache"
+			file_server
+		}
+
+		@orange_preview {
+			method GET HEAD
+			path /orange-home/
+			vars orange_home_mode preview live
+		}
+		handle @orange_preview {
+			root * {$CHUANAPI_ORANGE_DIR:/opt/middle/orange-home/current}
+			rewrite * /index.html
+			header Cache-Control "no-store"
+			header X-Robots-Tag "noindex, nofollow"
+			file_server
+		}
+
+		@orange_assets {
+			method GET HEAD
+			path /orange-home/assets/*
+			vars orange_home_mode preview live
+		}
+		handle @orange_assets {
+			uri strip_prefix /orange-home
+			root * {$CHUANAPI_ORANGE_DIR:/opt/middle/orange-home/current}
+			header Cache-Control "no-cache"
+			header X-Robots-Tag "noindex, nofollow"
+			file_server
+		}
+
 		# --- web-home static site (behavior unchanged) ---
 
 		root * /opt/middle/web-home/current
