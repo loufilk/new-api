@@ -87,6 +87,7 @@ import { formatNumber } from '@/lib/format'
 
 import type { GroupRenameMapping } from '../types'
 import { safeJsonParse } from '../utils/json-parser'
+import { GroupBaseRateBatch } from './group-base-rate-batch'
 import { collectGroupRenames } from './group-rename'
 import { GroupSpecialUsableRulesEditor } from './group-special-usable-editor'
 
@@ -103,6 +104,7 @@ type GroupRatioVisualEditorProps = {
   workspaceActive?: boolean
   defaultUseAutoGroupField: ReactNode
   groupRatio: string
+  savedGroupRatio?: string
   topupGroupRatio: string
   userUsableGroups: string
   groupGroupRatio: string
@@ -324,6 +326,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   workspaceActive = true,
   defaultUseAutoGroupField,
   groupRatio,
+  savedGroupRatio,
   topupGroupRatio,
   userUsableGroups,
   groupGroupRatio,
@@ -429,9 +432,17 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
       <TabsContent value='pricing' keepMounted>
         <GroupPricingTable
           groupRatio={groupRatio}
-          userUsableGroups={userUsableGroups}
-          topupGroupRatio={topupGroupRatio}
+          userUsableGroups={
+            workspacePanel === 'pricing' ? '{}' : userUsableGroups
+          }
+          topupGroupRatio={
+            workspacePanel === 'pricing' ? '{}' : topupGroupRatio
+          }
           baseOnly={workspacePanel === 'pricing'}
+          searchDescriptions={
+            workspacePanel === 'pricing' ? userUsableGroups : undefined
+          }
+          savedGroupRatio={workspaceActive ? savedGroupRatio : undefined}
           newGroupSelectable={!workspacePanel}
           pendingRenames={pendingRenames}
           onRenamesChange={onRenamesChange}
@@ -545,9 +556,11 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
 
 type GroupPricingTableProps = {
   groupRatio: string
+  savedGroupRatio?: string
   userUsableGroups: string
   topupGroupRatio: string
   baseOnly?: boolean
+  searchDescriptions?: string
   newGroupSelectable?: boolean
   pendingRenames?: GroupRenameMapping[]
   onChange: (field: string, value: string) => void
@@ -558,7 +571,9 @@ type GroupPricingTableProps = {
 
 function GroupPricingTable({
   groupRatio,
+  savedGroupRatio,
   userUsableGroups,
+  searchDescriptions,
   topupGroupRatio,
   baseOnly = false,
   newGroupSelectable = true,
@@ -577,21 +592,27 @@ function GroupPricingTable({
     )
   )
 
-  useEffect(() => {
+  const [source, setSource] = useState({
+    groupRatio,
+    userUsableGroups,
+    topupGroupRatio,
+    pendingRenames,
+  })
+  if (
+    groupRatio !== source.groupRatio ||
+    userUsableGroups !== source.userUsableGroups ||
+    topupGroupRatio !== source.topupGroupRatio ||
+    pendingRenames !== source.pendingRenames
+  ) {
+    setSource({ groupRatio, userUsableGroups, topupGroupRatio, pendingRenames })
     const incomingRows = applyPendingRenamesToRows(
       buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio),
       pendingRenames
     )
-    setRows((currentRows) => {
-      if (
-        groupPricingSignature(currentRows) ===
-        groupPricingSignature(incomingRows)
-      ) {
-        return currentRows
-      }
-      return incomingRows
-    })
-  }, [groupRatio, userUsableGroups, topupGroupRatio, pendingRenames])
+    if (groupPricingSignature(rows) !== groupPricingSignature(incomingRows)) {
+      setRows(incomingRows)
+    }
+  }
 
   const renames = useMemo(() => collectGroupRenames(rows), [rows])
   const canEmitRenames =
@@ -613,10 +634,12 @@ function GroupPricingTable({
       }
       const serialized = serializeGroupPricingRows(nextRows)
       onChange('GroupRatio', serialized.GroupRatio)
+      // This editor owns only the existing base-rate map, not the ACL or top-up options.
+      if (baseOnly) return
       onChange('UserUsableGroups', serialized.UserUsableGroups)
       onChange('TopupGroupRatio', serialized.TopupGroupRatio)
     },
-    [onChange, onPricingValidityChange]
+    [baseOnly, onChange, onPricingValidityChange]
   )
 
   const updateRow = useCallback(
@@ -674,12 +697,42 @@ function GroupPricingTable({
       .map(([name]) => name)
   }, [rows])
 
+  const savedRates = savedGroupRatio
+    ? parseRatioMap(savedGroupRatio)
+    : undefined
+  const batchReady =
+    !!savedRates &&
+    Object.keys(savedRates).length === rows.length &&
+    rows.every(
+      (row) =>
+        row.originalName === row.name &&
+        row.name.trim() === row.name &&
+        row.name !== '__proto__' &&
+        Object.hasOwn(savedRates, row.name) &&
+        isCompleteGroupRatio(row.ratio) &&
+        Number(row.ratio) === savedRates[row.name]
+    )
+  const batchGroups = batchReady
+    ? rows
+        .filter((row) => row.name !== 'auto' && row.name !== 'all')
+        .map((row) => ({ id: row.name, ratio: Number(row.ratio) }))
+    : []
+
+  // Labels improve lookup only. Access-only groups must not become pricing
+  // rows, and searching must never write visibility or top-up settings.
+  const searchLabels = useMemo(
+    () => parseUsableMap(searchDescriptions ?? '{}'),
+    [searchDescriptions]
+  )
   const query = search.trim().toLowerCase()
   const visibleRows = rows.filter(
     (row) =>
       !query ||
       row.name.toLowerCase().includes(query) ||
-      row.description.toLowerCase().includes(query)
+      row.description.toLowerCase().includes(query) ||
+      (Object.hasOwn(searchLabels, row.name) &&
+        typeof searchLabels[row.name] === 'string' &&
+        searchLabels[row.name].toLowerCase().includes(query))
   )
 
   return (
@@ -698,6 +751,25 @@ function GroupPricingTable({
                   )}
             </CardDescription>
           </div>
+          {baseOnly && savedGroupRatio !== undefined && (
+            <GroupBaseRateBatch
+              key={savedGroupRatio}
+              groups={batchGroups}
+              disabled={!batchReady}
+              onStage={(ids, rate) => {
+                const available = new Set(batchGroups.map((group) => group.id))
+                if (!batchReady || !ids.every((id) => available.has(id))) {
+                  return
+                }
+                const selected = new Set(ids)
+                emitRows(
+                  rows.map((row) =>
+                    selected.has(row.name) ? { ...row, ratio: rate } : row
+                  )
+                )
+              }}
+            />
+          )}
           {!baseOnly && (
             <Button onClick={addRow} size='sm' className='sm:self-start'>
               <Plus className='mr-2 h-4 w-4' />
@@ -1291,19 +1363,19 @@ function GroupOverrideDialog({
   baseRatioByName,
 }: GroupOverrideDialogProps) {
   const { t } = useTranslation()
-  const [targetGroup, setTargetGroup] = useState<string | null>(null)
-  const [ratio, setRatio] = useState('')
+  const [targetGroup, setTargetGroup] = useState<string | null>(
+    open ? (editData?.targetGroup ?? null) : null
+  )
+  const [ratio, setRatio] = useState(
+    open && editData ? String(editData.ratio) : ''
+  )
 
-  useEffect(() => {
-    if (!open) {
-      setTargetGroup(null)
-      setRatio('')
-      return
-    }
-
-    setTargetGroup(editData?.targetGroup ?? null)
-    setRatio(editData ? String(editData.ratio) : '')
-  }, [editData, open])
+  const [source, setSource] = useState({ open, editData })
+  if (open !== source.open || editData !== source.editData) {
+    setSource({ open, editData })
+    setTargetGroup(open ? (editData?.targetGroup ?? null) : null)
+    setRatio(open && editData ? String(editData.ratio) : '')
+  }
 
   const baseRatio = targetGroup ? baseRatioByName.get(targetGroup) : undefined
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var (
@@ -150,9 +151,22 @@ func (lane EnterpriseLane) valid() bool {
 }
 
 func lockEnterpriseLane(tx *gorm.DB, identity EnterpriseLaneIdentity) (EnterpriseLane, error) {
+	return readLockedEnterpriseLane(lockForUpdate(tx), identity)
+}
+
+// Dispatch changes only its request row. SHARE lets distinct dispatches
+// validate the same lane concurrently, while still blocking stop, drain and
+// balance updates until the dispatch grant commits. KEY SHARE is insufficient:
+// it would allow a non-key lifecycle update to pass the dispatch fence.
+// Never use this lock for a path that subsequently changes the lane row.
+func lockEnterpriseLaneForDispatch(tx *gorm.DB, identity EnterpriseLaneIdentity) (EnterpriseLane, error) {
+	return readLockedEnterpriseLane(tx.Clauses(clause.Locking{Strength: "SHARE"}), identity)
+}
+
+func readLockedEnterpriseLane(tx *gorm.DB, identity EnterpriseLaneIdentity) (EnterpriseLane, error) {
 	var lane EnterpriseLane
 	lockTiming := startEnterpriseLaneLockTiming(tx, true)
-	err := lockForUpdate(tx).Where("lane_key = ?", identity.laneKey()).Take(&lane).Error
+	err := tx.Where("lane_key = ?", identity.laneKey()).Take(&lane).Error
 	lockTiming.finish(err == nil)
 	if err != nil {
 		return lane, err

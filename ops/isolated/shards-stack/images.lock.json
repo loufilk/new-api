@@ -1,0 +1,23 @@
+{
+  "verified_at": "2026-11-30T15:53:00Z",
+  "platform": "linux/amd64",
+  "verification": "Official release pages and Docker Hub OCI manifests. Digest resolution is not a Docker runtime acceptance test.",
+  "postgres": {
+    "version": "19.0",
+    "image": "postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e",
+    "amd64_manifest": "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e",
+    "source": "https://www.postgresql.org/support/versioning/"
+  },
+  "redis": {
+    "version": "8.12.0",
+    "image": "redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed",
+    "amd64_manifest": "sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5",
+    "source": "https://github.com/redis/redis/releases/tag/8.12.0"
+  },
+  "clickhouse": {
+    "version": "26.9.42.15",
+    "image": "clickhouse/clickhouse-server:26.9.42.15@sha256:9ead99c7c15219cd4cc705f00d2157a59d2bd67fcc9e59f2c50d255d99cbbb68",
+    "amd64_manifest": "sha256:9414d5ce0a882b6af1b3ba7adbe84d0e2a3a9d271727853a79fefce3775ccad8",
+    "source": "https://github.com/ClickHouse/ClickHouse/releases/tag/v26.9.42.15-stable"
+  }
+}

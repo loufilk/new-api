@@ -21,6 +21,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func tokenRoutingFixture(t *testing.T) {
@@ -155,6 +156,51 @@ func TestTokenRoutingPostgresSmartStrategiesAndLiveScope(t *testing.T) {
 	current, err := model.GetTokenRoutingCandidates(context.Background(), []string{"route-b"}, "routing-fixture", nil)
 	require.NoError(t, err)
 	require.Empty(t, current)
+}
+
+func TestTokenRoutingPostgresInitialSelectionUsesOneGroupFence(t *testing.T) {
+	tokenRoutingFixture(t)
+	wantChannel := tokenRoutingChannel(t, 94001, "route-a", 0)
+	savedCache := common.MemoryCacheEnabled
+	common.MemoryCacheEnabled = false
+	t.Cleanup(func() { common.MemoryCacheEnabled = savedCache })
+	for _, scenario := range []struct {
+		name  string
+		smart bool
+		once  bool
+	}{
+		{name: "smart routing", smart: true},
+		{name: "manual one attempt per group", once: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			c := tokenRoutingContext(scenario.smart, scenario.once)
+			admission, err := model.BeginGroupConfigRead(c.Request.Context())
+			require.NoError(t, err)
+			require.NoError(t, admission.Finish())
+			c.Set(model.GroupConfigVersionContextKey, admission.Version)
+
+			// Four version reads would mean a recursive read fence. Counting
+			// reads proves the path without racing a writer or hanging a test
+			// process if the nested RLock is reintroduced.
+			var fenceReads int
+			callbacks := model.DB.Callback().Query()
+			const hook = "test:count_initial_routing_fence_reads"
+			require.NoError(t, callbacks.Before("gorm:query").Register(hook, func(tx *gorm.DB) {
+				if tx.Statement.Table == "options" {
+					fenceReads++
+				}
+			}))
+			t.Cleanup(func() { require.NoError(t, callbacks.Remove(hook)) })
+			got, group, selectionErr := SelectChannelForRequest(c, "routing-fixture", &RetryParam{
+				Ctx: c, TokenGroup: "auto", ModelName: "routing-fixture",
+			})
+			require.Nil(t, selectionErr)
+			require.NotNil(t, got)
+			require.Equal(t, wantChannel.Id, got.Id)
+			require.Equal(t, "route-a", group)
+			require.Equal(t, 2, fenceReads, "exactly one opening and one closing fence")
+		})
+	}
 }
 
 func TestTokenRoutingPostgresNoReplayAfterOutputCancellationOrHandledError(t *testing.T) {

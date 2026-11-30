@@ -20,9 +20,15 @@ For commercial licensing, please contact support@quantumnous.com
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { ArrowDown, ArrowUp, ChevronRight, UserRound } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  sideDrawerContentClassName,
+  sideDrawerFormClassName,
+  sideDrawerHeaderClassName,
+} from '@/components/drawer-layout'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -32,6 +38,14 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { groupCatalogBadges as badgeOptions } from '@/features/pricing/lib/group-catalog-badges'
 import { searchUsers } from '@/features/users/api'
 import { toIntlLocale } from '@/i18n/languages'
@@ -43,26 +57,18 @@ import {
 } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { GroupCatalogList } from './group-catalog-list'
+import { catalogPlatforms } from './group-catalog-platforms'
+import { GroupDisplayPreview } from './group-display-preview'
+import type { CatalogPanel } from './group-pricing-workspace'
 import { normalizePersonalRatio } from './personal-ratio'
-
-const platforms = [
-  ['', 'Not specified'],
-  ['openai', 'OpenAI'],
-  ['anthropic', 'Anthropic'],
-  ['gemini', 'Gemini'],
-  ['deepseek', 'DeepSeek'],
-  ['moonshot', 'Moonshot'],
-  ['xai', 'xAI'],
-  ['zhipu', 'Zhipu GLM'],
-  ['azure', 'Azure'],
-  ['other', 'Other'],
-] as const
 
 type Badge = keyof typeof badgeOptions
 type GroupEntry = {
   label: string
   description: string
   platform: string
+  icon?: string
   sort_order: number
   exclusive: boolean
   badges: Badge[]
@@ -127,17 +133,24 @@ function required<T>(response: Envelope<T>): T {
   return value
 }
 
-function groupKeys(groupRatios: string) {
+function configuredBaseRates(groupRatios: string): Record<string, number> {
   try {
     const parsed: unknown = JSON.parse(groupRatios)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return []
+      return {}
     }
-    return Object.keys(parsed)
-      .filter((key) => !['all', 'auto'].includes(key))
-      .sort((a, b) => a.localeCompare(b))
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([group, value]) =>
+          group !== 'all' &&
+          group !== 'auto' &&
+          typeof value === 'number' &&
+          Number.isFinite(value) &&
+          value >= 0
+      )
+    )
   } catch {
-    return []
+    return {}
   }
 }
 
@@ -156,12 +169,16 @@ function ErrorNote({ error }: { error: unknown }) {
 }
 
 function GroupCatalogue({
-  allGroups,
+  baseRates,
+  policy = false,
+  active = true,
   revisionData,
   scope,
   reload,
 }: {
-  allGroups: string[]
+  baseRates: Record<string, number>
+  policy?: boolean
+  active?: boolean
   revisionData: Catalogue
   scope: string
   reload: () => Promise<{ data: Catalogue | undefined; isError: boolean }>
@@ -175,8 +192,12 @@ function GroupCatalogue({
     entries: Catalogue['groups']
     entry: GroupEntry
   }>()
+  const allGroups = Object.keys(baseRates).sort()
+  const [confirmPolicy, setConfirmPolicy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [groupFilter, setGroupFilter] = useState('')
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const detailsTrigger = useRef<HTMLButtonElement>(null)
   const [latest, setLatest] = useState<Catalogue>()
   const [reviewLoading, setReviewLoading] = useState(false)
   const [reviewFailed, setReviewFailed] = useState(false)
@@ -194,11 +215,25 @@ function GroupCatalogue({
         exact: true,
       })
       client.setQueryData(['admin-group-catalog', scope], data)
-      setDraft(undefined)
+      // Keep the selected group and its server-normalized display visible after saving.
+      setDraft((current) => {
+        if (!current || !data.groups?.[current.group]) return undefined
+        const entry = data.groups[current.group]
+        return {
+          group: current.group,
+          revision: data.revision,
+          entries: data.groups,
+          entry: { ...emptyGroup, ...entry, badges: entry.badges ?? [] },
+        }
+      })
       setLatest(undefined)
       setSaved(true)
+      setConfirmPolicy(false)
       await Promise.all([
         client.invalidateQueries({ queryKey: ['pricing'] }),
+        ...(policy
+          ? [client.invalidateQueries({ queryKey: ['user-groups'] })]
+          : []),
         client.invalidateQueries({
           queryKey: ['admin-group-entitlements', scope],
         }),
@@ -254,6 +289,7 @@ function GroupCatalogue({
     !!draft &&
     (hasRevisionConflict(mutation.error) ||
       revisionData.revision !== draft.revision)
+  const available = !!draft && Object.hasOwn(baseRates, draft.group)
   const validSort =
     !!draft &&
     Number.isInteger(draft.entry.sort_order) &&
@@ -264,54 +300,18 @@ function GroupCatalogue({
       ...latest.groups[draft.group],
     }
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('Group display in the marketplace')}</CardTitle>
-        <CardDescription>
-          {t(
-            'Set the descriptions, badges and order customers see. Badges do not affect pricing or routing.'
+  const editor = (
+    <div className='space-y-4'>
+      {draft && (
+        <>
+          {!available && (
+            <p role='alert' className='text-destructive'>
+              {t(
+                'This group is no longer configured. Discard this draft to edit another group.'
+              )}
+            </p>
           )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className='space-y-4'>
-        <label className='block space-y-1 text-sm font-medium'>
-          <span>{t('Search groups')}</span>
-          <Input
-            value={groupFilter}
-            placeholder={t('Display name or group ID')}
-            onChange={(e) => setGroupFilter(e.target.value)}
-          />
-        </label>
-        <label className='block space-y-1'>
-          <span>{t('Group to edit')}</span>
-          <select
-            className={selectClass}
-            value={draft?.group ?? ''}
-            onChange={(e) => pick(e.target.value)}
-            disabled={mutation.isPending || dirty}
-          >
-            <option value=''>{t('Select a group')}</option>
-            {allGroups
-              .filter((group) => {
-                const label = revisionData.groups?.[group]?.label ?? ''
-                const term = groupFilter.trim().toLocaleLowerCase()
-                return (
-                  group === draft?.group ||
-                  `${label} ${group}`.toLocaleLowerCase().includes(term)
-                )
-              })
-              .map((group) => (
-                <option key={group} value={group}>
-                  {revisionData.groups?.[group]?.label
-                    ? `${revisionData.groups[group].label} · ${group}`
-                    : group}
-                </option>
-              ))}
-          </select>
-        </label>
-        {draft && (
-          <>
+          {!policy && (
             <div className='grid gap-3 sm:grid-cols-2'>
               <label className='space-y-1'>
                 <span>{t('Display name')}</span>
@@ -333,18 +333,38 @@ function GroupCatalogue({
               </label>
               <label className='space-y-1'>
                 <span>{t('Platform')}</span>
-                <select
-                  className={selectClass}
-                  value={draft.entry.exclusive ? 'other' : draft.entry.platform}
-                  disabled={draft.entry.exclusive || mutation.isPending}
+                <NativeSelect
+                  className='w-full'
+                  value={draft.entry.platform}
+                  disabled={mutation.isPending}
                   onChange={(e) => change({ platform: e.target.value })}
                 >
-                  {platforms.map(([key, title]) => (
-                    <option key={key} value={key}>
+                  {catalogPlatforms.map(([key, title]) => (
+                    <NativeSelectOption key={key} value={key}>
                       {t(title)}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
+              </label>
+              <label className='space-y-1'>
+                <span>{t('Icon source')}</span>
+                <NativeSelect
+                  className='w-full'
+                  value={draft.entry.icon ?? ''}
+                  disabled={mutation.isPending}
+                  onChange={(event) => change({ icon: event.target.value })}
+                >
+                  <NativeSelectOption value=''>
+                    {t('Inherit platform icon')}
+                  </NativeSelectOption>
+                  {catalogPlatforms
+                    .filter(([key]) => key !== '')
+                    .map(([key, title]) => (
+                      <NativeSelectOption key={key} value={key}>
+                        {t(title)}
+                      </NativeSelectOption>
+                    ))}
+                </NativeSelect>
               </label>
               <label className='space-y-1'>
                 <span>{t('Display order')}</span>
@@ -370,244 +390,426 @@ function GroupCatalogue({
                 )}
               </label>
             </div>
-            <label className='flex items-center gap-2'>
-              <input
-                type='checkbox'
-                checked={draft.entry.exclusive}
-                onChange={(e) => change({ exclusive: e.target.checked })}
-                disabled={mutation.isPending || draft.group === 'default'}
-              />
-              {t('Exclusive group (only visible to authorized users)')}
-            </label>
-            {draft.group === 'default' && (
-              <p className='text-muted-foreground text-xs'>
-                {t('The default group cannot be exclusive.')}
-              </p>
-            )}
-            {draft.entry.exclusive !==
-              !!draft.entries[draft.group]?.exclusive && (
-              <p className='text-muted-foreground'>
-                {t(
-                  'Changing visibility may affect requests made with existing keys. Check group usage before saving.'
-                )}
-              </p>
-            )}
-            <fieldset className='space-y-2' disabled={mutation.isPending}>
-              <legend>{t('Group badges')}</legend>
-              <div className='flex flex-wrap gap-3'>
-                {(Object.keys(badgeOptions) as Badge[]).map((key) => (
-                  <label className='flex items-center gap-1' key={key}>
-                    <input
-                      type='checkbox'
-                      checked={draft.entry.badges.includes(key)}
-                      onChange={(e) =>
-                        change({
-                          badges: e.target.checked
-                            ? [...draft.entry.badges, key]
-                            : draft.entry.badges.filter(
-                                (value) => value !== key
-                              ),
-                        })
-                      }
-                    />
-                    {t(badgeOptions[key].label)}
-                  </label>
-                ))}
-              </div>
-              <div
-                className='flex flex-wrap items-center gap-2 rounded-lg border p-3'
-                aria-label={t('Group display preview')}
-              >
-                {draft.entry.badges.map((key, index) => {
-                  const badge = badgeOptions[key]
-                  if (!badge) return null
-                  return (
-                    <span className='inline-flex items-center gap-1' key={key}>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded px-1.5 text-xs ${badge.color}`}
-                      >
-                        <badge.icon size={12} aria-hidden />
-                        {t(badge.label)}
-                      </span>
-                      <button
-                        type='button'
-                        aria-label={t('Move {{name}} up', {
-                          name: t(badge.label),
-                        })}
-                        disabled={index === 0}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ArrowUp size={14} />
-                      </button>
-                      <button
-                        type='button'
-                        aria-label={t('Move {{name}} down', {
-                          name: t(badge.label),
-                        })}
-                        disabled={index === draft.entry.badges.length - 1}
-                        onClick={() => move(index, 1)}
-                      >
-                        <ArrowDown size={14} />
-                      </button>
-                    </span>
-                  )
-                })}
-                <span className='font-medium'>
-                  {draft.entry.label || draft.group}
-                </span>
-                <span className='text-muted-foreground text-xs'>
-                  {draft.entry.exclusive
-                    ? t('Visible only to authorized accounts')
-                    : t('Visible according to existing group permissions')}
-                </span>
-                {draft.entry.description && (
-                  <p className='text-muted-foreground w-full text-xs'>
-                    {draft.entry.description}
-                  </p>
-                )}
-              </div>
-            </fieldset>
-            {stale && (
-              <div
-                role='alert'
-                className='space-y-2 rounded-xl border p-3 text-sm'
-              >
-                <p>
+          )}
+          {policy && (
+            <>
+              <label className='flex items-center gap-2'>
+                <input
+                  type='checkbox'
+                  checked={draft.entry.exclusive}
+                  onChange={(e) => change({ exclusive: e.target.checked })}
+                  disabled={mutation.isPending || draft.group === 'default'}
+                />
+                {t('Exclusive group (only visible to authorized users)')}
+              </label>
+              {draft.group === 'default' && (
+                <p className='text-muted-foreground text-xs'>
+                  {t('The default group cannot be exclusive.')}
+                </p>
+              )}
+              {draft.entry.exclusive !==
+                !!draft.entries[draft.group]?.exclusive && (
+                <p className='text-muted-foreground'>
                   {t(
-                    'Group settings have changed. Your draft is intact. Load the latest settings to compare.'
+                    'Changing visibility may affect requests made with existing keys. Check group usage before saving.'
                   )}
                 </p>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  disabled={reviewLoading || mutation.isPending}
-                  onClick={async () => {
-                    setReviewLoading(true)
-                    setReviewFailed(false)
-                    setLatest(undefined)
-                    try {
-                      const result = await reload()
-                      if (result.data && !result.isError) setLatest(result.data)
-                      else setReviewFailed(true)
-                    } catch {
-                      setReviewFailed(true)
-                    } finally {
-                      setReviewLoading(false)
-                    }
-                  }}
+              )}
+            </>
+          )}
+          {!policy && (
+            <>
+              <fieldset className='space-y-2' disabled={mutation.isPending}>
+                <legend>{t('Group badges')}</legend>
+                <div className='flex flex-wrap gap-3'>
+                  {(Object.keys(badgeOptions) as Badge[]).map((key) => (
+                    <label className='flex items-center gap-1' key={key}>
+                      <input
+                        type='checkbox'
+                        checked={draft.entry.badges.includes(key)}
+                        onChange={(e) =>
+                          change({
+                            badges: e.target.checked
+                              ? [...draft.entry.badges, key]
+                              : draft.entry.badges.filter(
+                                  (value) => value !== key
+                                ),
+                          })
+                        }
+                      />
+                      {t(badgeOptions[key].label)}
+                    </label>
+                  ))}
+                </div>
+                <div
+                  hidden={!draft.entry.badges.length}
+                  className='flex flex-wrap items-center gap-2 rounded-lg border p-3 empty:hidden'
+                  aria-label={t('Group badges')}
                 >
-                  {reviewLoading ? t('Loading…') : t('Load latest settings')}
-                </Button>
-                {reviewFailed && (
+                  {draft.entry.badges.map((key, index) => {
+                    const badge = badgeOptions[key]
+                    if (!badge) return null
+                    return (
+                      <span
+                        className='inline-flex items-center gap-1'
+                        key={key}
+                      >
+                        <span
+                          className={`inline-flex items-center gap-1 rounded px-1.5 text-xs ${badge.color}`}
+                        >
+                          <badge.icon size={12} aria-hidden />
+                          {t(badge.label)}
+                        </span>
+                        <button
+                          type='button'
+                          aria-label={t('Move {{name}} up', {
+                            name: t(badge.label),
+                          })}
+                          disabled={index === 0}
+                          onClick={() => move(index, -1)}
+                        >
+                          <ArrowUp size={14} />
+                        </button>
+                        <button
+                          type='button'
+                          aria-label={t('Move {{name}} down', {
+                            name: t(badge.label),
+                          })}
+                          disabled={index === draft.entry.badges.length - 1}
+                          onClick={() => move(index, 1)}
+                        >
+                          <ArrowDown size={14} />
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+              </fieldset>
+              {active && (
+                <GroupDisplayPreview
+                  group={draft.group}
+                  entry={draft.entry}
+                  baseRatio={baseRates[draft.group]}
+                  scope={scope}
+                />
+              )}
+            </>
+          )}
+          {stale && (
+            <div
+              role='alert'
+              className='space-y-2 rounded-xl border p-3 text-sm'
+            >
+              <p>
+                {t(
+                  'Group settings have changed. Your draft is intact. Load the latest settings to compare.'
+                )}
+              </p>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={reviewLoading || mutation.isPending}
+                onClick={async () => {
+                  setReviewLoading(true)
+                  setReviewFailed(false)
+                  setLatest(undefined)
+                  try {
+                    const result = await reload()
+                    if (result.data && !result.isError) setLatest(result.data)
+                    else setReviewFailed(true)
+                  } catch {
+                    setReviewFailed(true)
+                  } finally {
+                    setReviewLoading(false)
+                  }
+                }}
+              >
+                {reviewLoading ? t('Loading…') : t('Load latest settings')}
+              </Button>
+              {reviewFailed && (
+                <p>
+                  {t(
+                    'Could not load the settings. Your draft is intact. Try again.'
+                  )}
+                </p>
+              )}
+              {latestEntry && (
+                <div className='space-y-2 break-all'>
                   <p>
                     {t(
-                      'Could not load the settings. Your draft is intact. Try again.'
+                      'Latest: {{name}} · {{platform}} · Order {{order}} · {{visibility}}',
+                      {
+                        name: latestEntry.label || draft.group,
+                        platform: latestEntry.platform
+                          ? t(
+                              catalogPlatforms.find(
+                                ([key]) => key === latestEntry.platform
+                              )?.[1] ?? latestEntry.platform
+                            )
+                          : t('No platform specified'),
+                        order: latestEntry.sort_order,
+                        visibility: latestEntry.exclusive
+                          ? t('Exclusive')
+                          : t('Not exclusive'),
+                      }
                     )}
                   </p>
-                )}
-                {latestEntry && (
-                  <div className='space-y-2 break-all'>
+                  {!policy && (
                     <p>
+                      {t('Icon source')}:{' '}
                       {t(
-                        'Latest: {{name}} · {{platform}} · Order {{order}} · {{visibility}}',
-                        {
-                          name: latestEntry.label || draft.group,
-                          platform: latestEntry.platform
-                            ? t(
-                                platforms.find(
-                                  ([key]) => key === latestEntry.platform
-                                )?.[1] ?? latestEntry.platform
-                              )
-                            : t('No platform specified'),
-                          order: latestEntry.sort_order,
-                          visibility: latestEntry.exclusive
-                            ? t('Exclusive')
-                            : t('Not exclusive'),
-                        }
+                        catalogPlatforms.find(
+                          ([key]) => key && key === latestEntry.icon
+                        )?.[1] ?? 'Inherit platform icon'
                       )}
                     </p>
-                    {latestEntry.description && (
-                      <p>
-                        {t('Description: {{description}}', {
-                          description: latestEntry.description,
-                        })}
-                      </p>
-                    )}
+                  )}
+                  {latestEntry.description && (
                     <p>
-                      {t('Badges: {{badges}}', {
-                        badges:
-                          new Intl.ListFormat(locale, {
-                            style: 'short',
-                            type: 'unit',
-                          }).format(
-                            (latestEntry.badges ?? []).map((badge) =>
-                              t(badgeOptions[badge]?.label ?? badge)
-                            )
-                          ) || t('None'),
+                      {t('Description: {{description}}', {
+                        description: latestEntry.description,
                       })}
                     </p>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      disabled={
-                        !latest || latest.revision !== revisionData.revision
-                      }
-                      onClick={() => {
-                        if (
-                          !latest ||
-                          !original ||
-                          latest.revision !== revisionData.revision
-                        ) {
-                          return
-                        }
-                        const changes = Object.fromEntries(
-                          Object.entries(draft.entry).filter(
-                            ([key, value]) =>
-                              JSON.stringify(value) !==
-                              JSON.stringify(original[key as keyof GroupEntry])
+                  )}
+                  <p>
+                    {t('Badges: {{badges}}', {
+                      badges:
+                        new Intl.ListFormat(locale, {
+                          style: 'short',
+                          type: 'unit',
+                        }).format(
+                          (latestEntry.badges ?? []).map((badge) =>
+                            t(badgeOptions[badge]?.label ?? badge)
                           )
+                        ) || t('None'),
+                    })}
+                  </p>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    disabled={
+                      !latest || latest.revision !== revisionData.revision
+                    }
+                    onClick={() => {
+                      if (
+                        !latest ||
+                        !original ||
+                        latest.revision !== revisionData.revision
+                      ) {
+                        return
+                      }
+                      const changes = Object.fromEntries(
+                        Object.entries(draft.entry).filter(
+                          ([key, value]) =>
+                            JSON.stringify(value) !==
+                            JSON.stringify(original[key as keyof GroupEntry])
                         )
-                        setDraft({
-                          ...draft,
-                          revision: latest.revision,
-                          entries: latest.groups,
-                          entry: { ...latestEntry, ...changes },
-                        })
-                        setLatest(undefined)
-                        mutation.reset()
-                      }}
-                    >
-                      {t('Continue editing after review')}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-            <div className='flex flex-wrap gap-2'>
-              <Button
-                onClick={() => mutation.mutate(draft)}
-                disabled={mutation.isPending || !dirty || stale || !validSort}
-              >
-                {t('Save group display')}
-              </Button>
-              {dirty && (
-                <Button
-                  variant='outline'
-                  onClick={() => pick(draft.group)}
-                  disabled={mutation.isPending}
-                >
-                  {t('Discard display draft')}
-                </Button>
+                      )
+                      setDraft({
+                        ...draft,
+                        revision: latest.revision,
+                        entries: latest.groups,
+                        entry: { ...latestEntry, ...changes },
+                      })
+                      setLatest(undefined)
+                      mutation.reset()
+                    }}
+                  >
+                    {t('Continue editing after review')}
+                  </Button>
+                </div>
               )}
             </div>
+          )}
+          <div className='flex flex-wrap gap-2'>
+            <Button
+              onClick={() =>
+                policy ? setConfirmPolicy(true) : mutation.mutate(draft)
+              }
+              disabled={
+                mutation.isPending ||
+                !available ||
+                !dirty ||
+                stale ||
+                !validSort
+              }
+            >
+              {policy ? t('Save visibility policy') : t('Save group display')}
+            </Button>
+            {dirty && (
+              <Button
+                variant='outline'
+                onClick={() => pick(draft.group)}
+                disabled={mutation.isPending}
+              >
+                {policy
+                  ? t('Discard access draft')
+                  : t('Discard display draft')}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+      {policy && draft && (
+        <ConfirmDialog
+          open={active && confirmPolicy}
+          onOpenChange={setConfirmPolicy}
+          title={t('Change group visibility?')}
+          desc={t(
+            'Changing visibility may affect requests made with existing keys. Check group usage before saving.'
+          )}
+          confirmText={t('Save visibility policy')}
+          disabled={stale || !available || !dirty || draft.group === 'default'}
+          isLoading={mutation.isPending}
+          handleConfirm={() => {
+            if (
+              !stale &&
+              available &&
+              dirty &&
+              draft.group !== 'default' &&
+              !mutation.isPending
+            ) {
+              setConfirmPolicy(false)
+              mutation.mutate(draft)
+            }
+          }}
+        >
+          <p className='text-sm break-all'>
+            {draft.group} ·{' '}
+            {draft.entry.exclusive
+              ? t('Visible only to authorized accounts')
+              : t('Visible according to existing group permissions')}
+          </p>
+          {draft.entry.exclusive && (
+            <p className='text-sm'>
+              {t(
+                'Without a grant, existing fixed API keys may return 403 and Auto will skip this group.'
+              )}
+            </p>
+          )}
+        </ConfirmDialog>
+      )}
+      <ErrorNote
+        error={!hasRevisionConflict(mutation.error) && mutation.error}
+      />
+      {saved && (
+        <p role='status'>
+          {policy ? t('Group visibility saved.') : t('Group display saved.')}
+        </p>
+      )}
+    </div>
+  )
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          {policy
+            ? t('Group visibility policy')
+            : t('Group display in the marketplace')}
+        </CardTitle>
+        <CardDescription>
+          {policy
+            ? t(
+                'Changing visibility may affect requests made with existing keys. Check group usage before saving.'
+              )
+            : t(
+                'Set the descriptions, badges and order customers see. Badges do not affect pricing or routing.'
+              )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className='space-y-4'>
+        {policy ? (
+          <>
+            <label className='block space-y-1 text-sm font-medium'>
+              <span>{t('Search groups')}</span>
+              <Input
+                value={groupFilter}
+                placeholder={t('Display name or group ID')}
+                onChange={(e) => setGroupFilter(e.target.value)}
+              />
+            </label>
+            <label className='block space-y-1'>
+              <span>{t('Group to edit')}</span>
+              <select
+                className={selectClass}
+                value={draft?.group ?? ''}
+                onChange={(e) => pick(e.target.value)}
+                disabled={mutation.isPending || dirty}
+              >
+                <option value=''>{t('Select a group')}</option>
+                {allGroups
+                  .filter((group) => {
+                    const label = revisionData.groups?.[group]?.label ?? ''
+                    const term = groupFilter.trim().toLocaleLowerCase()
+                    return (
+                      group === draft?.group ||
+                      `${label} ${group}`.toLocaleLowerCase().includes(term)
+                    )
+                  })
+                  .map((group) => (
+                    <option key={group} value={group}>
+                      {revisionData.groups?.[group]?.label
+                        ? `${revisionData.groups[group].label} · ${group}`
+                        : group}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {editor}
+          </>
+        ) : (
+          <>
+            <GroupCatalogList
+              groups={revisionData.groups}
+              baseRates={baseRates}
+              lockedGroup={
+                dirty || mutation.isPending ? draft?.group : undefined
+              }
+              onOpen={(group, trigger) => {
+                if ((dirty || mutation.isPending) && group !== draft?.group) {
+                  return
+                }
+                detailsTrigger.current = trigger
+                if (
+                  group !== draft?.group ||
+                  (!dirty && !mutation.isPending && stale)
+                ) {
+                  pick(group)
+                }
+                setDetailsOpen(true)
+              }}
+            />
+            <Sheet
+              open={active && detailsOpen && !!draft}
+              onOpenChange={setDetailsOpen}
+            >
+              {draft && (
+                <SheetContent
+                  className={sideDrawerContentClassName('sm:max-w-xl')}
+                  finalFocus={detailsTrigger}
+                >
+                  <SheetHeader
+                    className={sideDrawerHeaderClassName('pe-12 sm:pe-12')}
+                  >
+                    <SheetTitle className='[overflow-wrap:anywhere]'>
+                      {t('Group details')}:{' '}
+                      {draft.entry.label.trim() || draft.group}
+                    </SheetTitle>
+                    <SheetDescription className='[overflow-wrap:anywhere]'>
+                      {t('ID')}: <code>{draft.group}</code>
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className={sideDrawerFormClassName('gap-4')}>
+                    {editor}
+                  </div>
+                </SheetContent>
+              )}
+            </Sheet>
           </>
         )}
-        <ErrorNote
-          error={!hasRevisionConflict(mutation.error) && mutation.error}
-        />
-        {saved && <p role='status'>{t('Group display saved.')}</p>}
       </CardContent>
     </Card>
   )
@@ -615,12 +817,14 @@ function GroupCatalogue({
 
 function UserGroupEditor({
   user,
+  panel,
   exclusiveGroups,
   catalogue,
   scope,
   onEditing,
 }: {
   user: UserChoice
+  panel: CatalogPanel
   exclusiveGroups: string[]
   catalogue: Catalogue['groups']
   scope: string
@@ -633,6 +837,7 @@ function UserGroupEditor({
   const ratesKey = ['admin-personal-pricing', scope, user.id]
   const grants = useQuery({
     queryKey: grantsKey,
+    enabled: panel === 'access',
     queryFn: async ({ signal }) =>
       required(
         (
@@ -645,6 +850,7 @@ function UserGroupEditor({
   })
   const rates = useQuery({
     queryKey: ratesKey,
+    enabled: panel === 'personal',
     queryFn: async ({ signal }) =>
       required(
         (
@@ -788,6 +994,7 @@ function UserGroupEditor({
         </div>
       </div>
       <fieldset
+        hidden={panel !== 'access'}
         className='space-y-2 rounded-2xl border p-3'
         disabled={locked || !grantDraft}
       >
@@ -844,6 +1051,11 @@ function UserGroupEditor({
             </Button>
           </div>
         )}
+        <p className='text-muted-foreground text-xs'>
+          {t(
+            'Revoking access may cause existing fixed API keys to return 403; Auto skips inaccessible groups. Regranting access can restore a saved personal rate.'
+          )}
+        </p>
         {exclusiveGroups.length === 0 && (
           <p className='text-muted-foreground'>
             {t('No exclusive groups are configured.')}
@@ -902,6 +1114,7 @@ function UserGroupEditor({
         </div>
       </fieldset>
       <fieldset
+        hidden={panel !== 'personal'}
         className='space-y-3 rounded-2xl border p-3'
         disabled={locked || !rateData}
       >
@@ -1183,26 +1396,31 @@ function UserGroupEditor({
           </div>
         )}
       </fieldset>
-      {notification && (
-        <p role='status'>
-          {
+      {notification &&
+        (notification === 'access'
+          ? panel === 'access'
+          : panel === 'personal') && (
+          <p role='status'>
             {
-              access: t(
-                'Exclusive group access saved. Personal rates have not changed.'
-              ),
-              checking: t('Personal rate saved. Checking the effective rate…'),
-              saved: t('Personal rate saved.'),
-            }[notification]
-          }
-        </p>
-      )}
+              {
+                access: t(
+                  'Exclusive group access saved. Personal rates have not changed.'
+                ),
+                checking: t(
+                  'Personal rate saved. Checking the effective rate…'
+                ),
+                saved: t('Personal rate saved.'),
+              }[notification]
+            }
+          </p>
+        )}
     </>
   )
 }
 
 type GroupCatalogSettingsProps = {
   groupRatios: string
-  panel?: 'groups' | 'people'
+  panel: CatalogPanel
 }
 
 export function GroupCatalogSettings(props: GroupCatalogSettingsProps) {
@@ -1255,24 +1473,35 @@ function GroupCatalogWorkspace({
     )
   }
 
-  const allGroups = groupKeys(groupRatios)
+  const baseRates = configuredBaseRates(groupRatios)
   const exclusiveGroups = Object.keys(catalogue.data.groups ?? {})
     .filter((key) => catalogue.data.groups[key]?.exclusive)
     .sort()
   return (
     <div className='space-y-4'>
-      <div hidden={panel === 'people'}>
+      <div hidden={panel !== 'groups'}>
         <GroupCatalogue
-          allGroups={allGroups}
+          baseRates={baseRates}
+          active={panel === 'groups'}
           revisionData={catalogue.data}
           scope={scope}
+          reload={catalogue.refetch}
+        />
+      </div>
+      <div hidden={panel !== 'access'}>
+        <GroupCatalogue
+          policy
+          active={panel === 'access'}
+          baseRates={baseRates}
+          scope={scope}
+          revisionData={catalogue.data}
           reload={catalogue.refetch}
         />
       </div>
       <div hidden={panel === 'groups'}>
         <Card>
           <CardHeader>
-            <CardTitle>{t('Account pricing and access')}</CardTitle>
+            <CardTitle>{t('Target user')}</CardTitle>
             <CardDescription>
               {t(
                 'Manage group access and billing rates for each account. Save them separately.'
@@ -1341,6 +1570,7 @@ function GroupCatalogWorkspace({
               <UserGroupEditor
                 key={`${scope}:${user.id}`}
                 user={user}
+                panel={panel}
                 catalogue={catalogue.data.groups ?? {}}
                 exclusiveGroups={exclusiveGroups}
                 scope={scope}

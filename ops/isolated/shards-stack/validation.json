@@ -1,0 +1,108 @@
+{
+  "date_utc": "2026-11-30",
+  "application_source_commit": "c6123d1e3e98bcf42d1ae073e8a0eb164ffd2d20",
+  "isolated": true,
+  "production_touched": false,
+  "runtime_kind": "Linux amd64 official portable artifacts, not Docker images",
+  "filesystem": "ext4 for recorded native smoke and synthetic dump/restore; initial boot-only diagnostic was tmpfs",
+  "checks": [
+    {
+      "name": "offline safety/config contracts",
+      "status": "passed",
+      "count": 6
+    },
+    {
+      "name": "shell syntax and Compose YAML parse",
+      "status": "passed",
+      "scope": "not Docker engine config/runtime validation"
+    },
+    {
+      "name": "PG19.0 + Redis8.12.0 native smoke",
+      "status": "passed",
+      "pg_durability": [
+        "fsync=on",
+        "synchronous_commit=on",
+        "full_page_writes=on"
+      ],
+      "redis_durability": [
+        "appendonly=yes",
+        "appendfsync=always",
+        "maxmemory-policy=noeviction"
+      ]
+    },
+    {
+      "name": "ClickHouse26.9.42.15 existing audit sink regression",
+      "status": "passed",
+      "subtests": [
+        "TestIndependentAuditLogStores/clickhouse/upgrade=false",
+        "TestIndependentAuditLogStores/clickhouse/upgrade=true"
+      ],
+      "main_database": "SQLite test fixture, not lane PostgreSQL outbox"
+    },
+    {
+      "name": "PG18.6 -> PG19.0 synthetic dump/restore",
+      "status": "passed",
+      "report_rows": 1000,
+      "long_text_columns": [
+        "username",
+        "model_name",
+        "use_group",
+        "node_name"
+      ],
+      "minimum_characters": 81,
+      "wallet_bigint_and_key_json_retained": true,
+      "before_after_sha256": "6b3e5d53d0a322040aa2f996fbb68364b9b900355c71fbbfe2157bef2dac7747",
+      "synthetic_dump_sha256": "3d4a322fd320feac3787c707ab06e8961bc871f089f24c341791c783a0984b4a",
+      "restore_ms": 105,
+      "scope": "only small generated fixture; not application upgrade or production DDL lock timing"
+    },
+    {
+      "name": "OCI image digest resolution",
+      "status": "passed",
+      "details": "official registry indexes plus linux/amd64 manifests in images.lock.json"
+    },
+    {
+      "name": "Docker Compose engine/image acceptance",
+      "status": "not_run",
+      "reason": "Docker/Podman unavailable in cloud execution environment"
+    },
+    {
+      "name": "lane PostgreSQL durable outbox -> ClickHouse mirror",
+      "status": "not_implemented",
+      "reason": "existing lane projection requires PostgreSQL transactional destination; do not redirect LOG_SQL_DSN"
+    },
+    {
+      "name": "production-volume migration/load capacity",
+      "status": "not_run",
+      "reason": "outside isolated infrastructure scope; separate QA evidence required"
+    }
+  ],
+  "failed_attempts": [
+    {
+      "name": "cross-exec local PostgreSQL connection",
+      "status": "diagnosed",
+      "reason": "commands isolated in separate network/PID namespaces; same-exec runner verified"
+    },
+    {
+      "name": "one-off SQL smoke quoting",
+      "status": "fixed_and_retested",
+      "reason": "ad-hoc command encoded SQL quotes incorrectly; committed smoke-native.sh uses quoted heredoc and passed; no service defect"
+    }
+  ],
+  "artifacts": {
+    "postgres19_deb_sha256": "f50dca08448f9e4a4b3e0d7879f037deb5ef8e0d23bee2c41dff3fc80f3996ae",
+    "postgres19_binary_sha256": "ac863823c77ee309f53cee86398a47485188be1dbaa1fe8d8f2eb1911bb353dc",
+    "redis812_source_tar_sha256": "07e2477372566acf587e32c1abc8af088ad901fb2c725388ec9a5bef29c47319",
+    "redis812_binary_sha256": "15b9f4709a67d8fc53f72a52f39bf7815a8eed5ab6fe4ad5b345291dbfea9e80",
+    "clickhouse_tgz_sha256": "c9ea0c149c8ab8bfa46a6df3a5a77342a1e54df247b9295cb9e974e4af6db9dd",
+    "clickhouse_binary_sha256": "4980bcc5c63b71ea5dce763e4eef167c68ee5621a01a8a65471beebc108d983d"
+  },
+  "evidence": {
+    "clickhouse-audit-tests.jsonl": "6a613fd6cbef8d19f90ecc65d6444d7c0c2ec9c8f32797000ca868f0623aaeb7",
+    "native-versions.txt": "e9ea94a69ff179a647eb5071950a74d39473706113fe482c595a629d6bc3e6d9",
+    "pg-major-types-and-totals.txt": "e710c7b560f56ed1232130f4c09d9f90619cbab6e1846b5924a5810e02572f8b",
+    "postgres19-runtime.txt": "17a4fd06eccfa82ca19ea2c6e4c96d442421aba79fb4ee2a58ca1f10a413682d",
+    "redis812-durability.txt": "f3423db9a34b4504091301c10d7adf6650e026a4ca90810219f7c0a05a927135"
+  },
+  "publication": "No push or deployment; root coordinator integrates this isolated tooling commit."
+}

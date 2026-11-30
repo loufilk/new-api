@@ -1,0 +1,2 @@
+postgres (PostgreSQL) 19.0 (Debian 19.0-2.pgdg13+1)
+Redis server v=8.12.0 sha=00000000:1 malloc=libc bits=64 build=41b8a94720cd3627

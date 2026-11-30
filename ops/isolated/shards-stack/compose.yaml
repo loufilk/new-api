@@ -1,0 +1,71 @@
+# SACRIFICIAL ONLY. No production mounts, credentials, networks or endpoints.
+# ClickHouse is opt-in infrastructure, NOT a replacement for the PG lane outbox.
+name: newapi-shards-lab
+services:
+  postgres:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${LAB_POSTGRES_PASSWORD:?Set a disposable lab password}
+      POSTGRES_DB: runtime_compat
+      PGDATA: /var/lib/postgresql/19/docker
+    command: [postgres, -c, fsync=on, -c, synchronous_commit=on, -c, full_page_writes=on, -c, max_connections=160, -c, shared_buffers=128MB, -c, log_lock_waits=on]
+    ports: ["127.0.0.1:55439:5432"]
+    volumes: [pg19-lab:/var/lib/postgresql]
+    networks: [lab]
+    cpus: 2
+    mem_limit: 768m
+    shm_size: 128m
+    stop_grace_period: 60s
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U lab -d runtime_compat"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    platform: linux/amd64
+    environment:
+      REDISCLI_AUTH: ${LAB_REDIS_PASSWORD:?Set a disposable lab password}
+    command: [redis-server, --requirepass, "${LAB_REDIS_PASSWORD:?Set a disposable lab password}", --appendonly, "yes", --appendfsync, always, --save, "", --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    ports: ["127.0.0.1:56389:6379"]
+    volumes: [redis-lab:/data]
+    networks: [lab]
+    cpus: 1
+    mem_limit: 256m
+    stop_grace_period: 30s
+    healthcheck:
+      test: [CMD-SHELL, "redis-cli ping | grep -qx PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  clickhouse:
+    profiles: [analytics]
+    image: clickhouse/clickhouse-server:26.9.42.15@sha256:9ead99c7c15219cd4cc705f00d2157a59d2bd67fcc9e59f2c50d255d99cbbb68
+    platform: linux/amd64
+    environment:
+      CLICKHOUSE_DB: runtime_compat
+      CLICKHOUSE_USER: lab
+      CLICKHOUSE_PASSWORD: ${LAB_CLICKHOUSE_PASSWORD:?Set a disposable lab password}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports: ["127.0.0.1:58123:8123", "127.0.0.1:59000:9000"]
+    volumes: [clickhouse-lab:/var/lib/clickhouse]
+    networks: [lab]
+    cpus: 2
+    mem_limit: 2g
+    stop_grace_period: 60s
+    ulimits:
+      nofile: {soft: 65536, hard: 65536}
+    healthcheck:
+      test: [CMD-SHELL, 'clickhouse-client --user lab --password "$$CLICKHOUSE_PASSWORD" --query "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+networks:
+  lab:
+    internal: true
+volumes:
+  pg19-lab: {}
+  redis-lab: {}
+  clickhouse-lab: {}

@@ -23,7 +23,9 @@ import { useDebounce } from '@/hooks/use-debounce'
 
 import {
   FILTER_ALL,
+  MODEL_ORDER_SORTS,
   SORT_OPTIONS,
+  canSortCatalogBy,
   normalizeSortOption,
   QUOTA_TYPES,
   ENDPOINT_TYPES,
@@ -32,13 +34,15 @@ import {
   type ViewMode,
 } from '../constants'
 import { filterAndSortModels } from '../lib/filters'
-import {
-  activeBillingExpressions,
-  MARKET_PLATFORMS,
-  groupPlatform,
-} from '../lib/market-groups'
+import { marketFacets } from '../lib/market-facets'
+import { activeBillingExpressions } from '../lib/market-groups'
 import type { PricingSearch } from '../lib/search'
-import type { MarketGroupCatalog, PricingModel, TokenUnit } from '../types'
+import type {
+  MarketGroupCatalog,
+  ModelOrder,
+  PricingModel,
+  TokenUnit,
+} from '../types'
 import { useBillingTime } from './use-billing-time'
 
 function normalizeViewMode(value: unknown): ViewMode {
@@ -58,7 +62,9 @@ export function useFilters(
   models: PricingModel[],
   groupCatalog?: MarketGroupCatalog,
   scope = 'public',
-  availableGroups?: readonly string[]
+  availableGroups?: readonly string[],
+  modelOrder?: ModelOrder,
+  displayTiers = false
 ) {
   const filterState = useSearch({ from: '/pricing/' })
   const navigate = useNavigate({ from: '/pricing/' })
@@ -71,22 +77,30 @@ export function useFilters(
     select: (location) => location.state.marketGroupRef,
   })
   const selection = ref ? privateGroups.get(ref) : undefined
-  const platformKey = filterState.platform
-  const platform =
-    platformKey && Object.hasOwn(MARKET_PLATFORMS, platformKey)
-      ? platformKey
-      : FILTER_ALL
+  const facets = useMemo(
+    () =>
+      marketFacets(
+        models,
+        availableGroups ?? [],
+        groupCatalog,
+        filterState.platform,
+        displayTiers
+      ),
+    [models, availableGroups, groupCatalog, filterState.platform, displayTiers]
+  )
+  const { platform, priceGroups: platformPriceGroups, visibleModels } = facets
 
   const searchInput = filterState.search || ''
   const debouncedSearchInput = useDebounce(searchInput, 200)
-  const sortBy = normalizeSortOption(filterState.sort)
+  const requestedSort = normalizeSortOption(filterState.sort)
+  const sortBy = canSortCatalogBy(requestedSort, modelOrder)
+    ? requestedSort
+    : SORT_OPTIONS.NAME
   const selectedGroup =
     selection?.scope === scope ? selection.group : filterState.group
   const groupFilter =
     selectedGroup &&
-    (!availableGroups || availableGroups.includes(selectedGroup)) &&
-    (platform === FILTER_ALL ||
-      groupPlatform(groupCatalog?.[selectedGroup]) === platform)
+    (!availableGroups || facets.visibleGroups.includes(selectedGroup))
       ? selectedGroup
       : FILTER_ALL
   const quotaTypeFilter = filterState.quotaType || QUOTA_TYPES.ALL
@@ -132,7 +146,7 @@ export function useFilters(
   )
   const setSortBy = useCallback(
     (v: string) =>
-      updateFilters({ sort: v === SORT_OPTIONS.NAME ? undefined : v }),
+      updateFilters({ sort: v === SORT_OPTIONS.RECOMMENDED ? undefined : v }),
     [updateFilters]
   )
   const setGroupFilter = useCallback(
@@ -183,23 +197,29 @@ export function useFilters(
 
   const sortExpressions = useMemo(
     () =>
-      sortBy === SORT_OPTIONS.NAME ? [] : activeBillingExpressions(models),
+      sortBy === SORT_OPTIONS.NAME || MODEL_ORDER_SORTS.has(sortBy)
+        ? []
+        : activeBillingExpressions(models),
     [models, sortBy]
   )
   const clock = useBillingTime(sortExpressions)
   const filteredModels = useMemo(
     () =>
-      filterAndSortModels(models, {
+      filterAndSortModels(visibleModels, {
         search: debouncedSearchInput,
         group: groupFilter,
         quotaType: quotaTypeFilter,
         endpointType: endpointTypeFilter,
         sortBy,
+        modelOrder,
+        platformPriceGroups,
         now: clock === undefined ? undefined : new Date(clock),
       }),
     [
-      models,
+      visibleModels,
+      modelOrder,
       debouncedSearchInput,
+      platformPriceGroups,
       groupFilter,
       quotaTypeFilter,
       endpointTypeFilter,
@@ -232,7 +252,9 @@ export function useFilters(
   }, [updateFilters])
 
   return {
+    facets,
     platform,
+    platformPriceGroups,
     setPlatform,
     searchInput,
     sortBy,

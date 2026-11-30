@@ -48,7 +48,12 @@ func (s *shardedRoundTripper) pickShard(origin string) uint32 {
 	if s.n <= 1 {
 		return 0
 	}
-	counterAny, _ := s.counters.LoadOrStore(origin, &atomic.Uint32{})
+	counterAny, ok := s.counters.Load(origin)
+	if !ok {
+		// Only first use needs a new counter. LoadOrStore still resolves concurrent
+		// first requests to the same counter without allocating on the hot path.
+		counterAny, _ = s.counters.LoadOrStore(origin, &atomic.Uint32{})
+	}
 	counter := counterAny.(*atomic.Uint32)
 	return (counter.Add(1) - 1) % s.n
 }

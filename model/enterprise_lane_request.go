@@ -133,7 +133,7 @@ func MarkEnterpriseLaneDispatched(ctx context.Context, db *gorm.DB, identity Ent
 		if request.State != EnterpriseLaneHeld {
 			return ErrEnterpriseLaneState
 		}
-		lane, err := lockEnterpriseLane(tx, identity)
+		lane, err := lockEnterpriseLaneForDispatch(tx, identity)
 		if err != nil {
 			return err
 		}

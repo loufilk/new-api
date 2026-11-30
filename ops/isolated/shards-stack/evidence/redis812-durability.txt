@@ -1,0 +1,6 @@
+appendfsync
+always
+appendonly
+yes
+maxmemory-policy
+noeviction

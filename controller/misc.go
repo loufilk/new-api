@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -329,7 +328,7 @@ type PasswordResetRequest struct {
 func ResetPassword(c *gin.Context) {
 	setAuthNoStore(c)
 	var req PasswordResetRequest
-	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}

@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   SORT_OPTIONS,
+  MODEL_ORDER_SORTS,
   normalizeSortOption,
   FILTER_ALL,
   QUOTA_TYPES,
@@ -26,7 +27,7 @@ import {
   type QuotaTypeOption,
   type SortOption,
 } from '../constants'
-import type { PricingModel } from '../types'
+import type { ModelOrder, PricingModel } from '../types'
 import { compileBillingExpression } from './billing-expression/parser'
 import { visitExpression } from './billing-expression/types'
 import {
@@ -35,8 +36,14 @@ import {
   hasTaskUsageSchema,
   isUnconfiguredTaskUsageModel,
 } from './dynamic-price'
+import { getMarketPriceModel } from './market-groups'
+import { getModelEndpointTypes } from './model-endpoints'
 import { getDisplayGroupRatio, isTokenBasedModel } from './model-helpers'
-import { withBasePricing } from './plugin-pricing'
+import {
+  hasRedactedProviderPricing,
+  isCatalogPriceUnavailable,
+  withBasePricing,
+} from './plugin-pricing'
 import { calculateTokenPrice } from './price'
 
 // ----------------------------------------------------------------------------
@@ -48,7 +55,8 @@ import { calculateTokenPrice } from './price'
  */
 export function filterBySearch(
   models: PricingModel[],
-  query: string
+  query: string,
+  group?: string
 ): PricingModel[] {
   if (!query) return models
 
@@ -59,7 +67,7 @@ export function filterBySearch(
       m.description?.toLowerCase().includes(lowerQuery) ||
       m.tags?.toLowerCase().includes(lowerQuery) ||
       m.vendor_name?.toLowerCase().includes(lowerQuery) ||
-      m.supported_endpoint_types?.some((type) =>
+      getModelEndpointTypes(m, group).some((type) =>
         type.toLowerCase().includes(lowerQuery)
       ) ||
       m.enable_groups?.some(
@@ -97,6 +105,9 @@ export function getModelQuotaType(
   listedModel: PricingModel
 ): Exclude<QuotaTypeOption, 'all'> | undefined {
   const model = withBasePricing(listedModel)
+  if (hasRedactedProviderPricing(model) && isCatalogPriceUnavailable(model)) {
+    return undefined
+  }
   // Task-usage models retain their own category.
   if (hasTaskUsageSchema(model)) return QUOTA_TYPES.TASK
 
@@ -142,11 +153,12 @@ export function filterByQuotaType(
  */
 export function filterByEndpointType(
   models: PricingModel[],
-  endpointType: string
+  endpointType: string,
+  group?: string
 ): PricingModel[] {
   if (endpointType === ENDPOINT_TYPES.ALL) return models
   return models.filter((m) =>
-    m.supported_endpoint_types?.includes(endpointType)
+    getModelEndpointTypes(m, group).includes(endpointType)
   )
 }
 
@@ -174,6 +186,7 @@ function getSortPrice(
   now?: Date
 ): number | undefined {
   const model = withBasePricing(listedModel)
+  if (isCatalogPriceUnavailable(model)) return undefined
   if (kind === 'request') {
     const example = getCardExamplePrice(model, { tokenUnit: 'M', now })
     if (example) return example.total
@@ -209,6 +222,21 @@ function isValidSortPrice(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
+function compareModelNames(a: PricingModel, b: PricingModel): number {
+  return (a.model_name || '').localeCompare(b.model_name || '')
+}
+
+/** Compare admin usage rows using the same tie-breaking as the server. */
+export function compareModelUsage(
+  a: { name: string; usage: number },
+  b: { name: string; usage: number }
+): number {
+  if (a.usage !== b.usage) return b.usage - a.usage
+  if (a.usage === 0) return a.name.localeCompare(b.name)
+  if (a.name === b.name) return 0
+  return a.name < b.name ? -1 : 1
+}
+
 /**
  * Sort models by specified option
  */
@@ -216,7 +244,9 @@ export function sortModels(
   models: PricingModel[],
   sortBy: string,
   selectedGroup?: string,
-  now?: Date
+  now?: Date,
+  platformPriceGroups?: ReadonlySet<string>,
+  modelOrder?: ModelOrder
 ): PricingModel[] {
   const sorted = [...models]
 
@@ -228,7 +258,11 @@ export function sortModels(
       sorted.map((m) => {
         const base = getSortPrice(m, priceSort.kind, now)
         const value = isValidSortPrice(base)
-          ? base * getDisplayGroupRatio(m, selectedGroup)
+          ? base *
+            getDisplayGroupRatio(
+              getMarketPriceModel(m, platformPriceGroups),
+              selectedGroup
+            )
           : undefined
         return [m, value] as const
       })
@@ -245,15 +279,18 @@ export function sortModels(
     return sorted
   }
 
-  switch (normalizedSort) {
-    case SORT_OPTIONS.NAME:
-      sorted.sort((a, b) =>
-        (a.model_name || '').localeCompare(b.model_name || '')
-      )
-      break
+  if (MODEL_ORDER_SORTS.has(normalizedSort)) {
+    const order = modelOrder?.[normalizedSort as keyof ModelOrder] ?? []
+    const rank = new Map(order.map((name, index) => [name, index]))
+    sorted.sort(
+      (a, b) =>
+        (rank.get(a.model_name) ?? order.length) -
+          (rank.get(b.model_name) ?? order.length) || compareModelNames(a, b)
+    )
+    return sorted
   }
 
-  return sorted
+  return sorted.sort(compareModelNames)
 }
 
 /**
@@ -269,16 +306,33 @@ export function filterAndSortModels(
     endpointType: string
     tag?: string
     sortBy: string
+    modelOrder?: ModelOrder
+    platformPriceGroups?: ReadonlySet<string>
     now?: Date
   }
 ): PricingModel[] {
-  let result = filterBySearch(models, filters.search)
+  // A model offered through two matched groups is still one result. Membership
+  // comes from the viewer-specific pricing response, never from its name/vendor.
+  const platformGroups = filters.platformPriceGroups
+  const platformModels = platformGroups
+    ? models.filter((model) =>
+        model.enable_groups?.some((group) => platformGroups.has(group))
+      )
+    : models
+  let result = filterBySearch(platformModels, filters.search, filters.group)
   if (filters.vendor) result = filterByVendor(result, filters.vendor)
   result = filterByGroup(result, filters.group)
   result = filterByQuotaType(result, filters.quotaType)
-  result = filterByEndpointType(result, filters.endpointType)
+  result = filterByEndpointType(result, filters.endpointType, filters.group)
   if (filters.tag) result = filterByTag(result, filters.tag)
-  result = sortModels(result, filters.sortBy, filters.group, filters.now)
+  result = sortModels(
+    result,
+    filters.sortBy,
+    filters.group,
+    filters.now,
+    platformGroups,
+    filters.modelOrder
+  )
 
   return result
 }

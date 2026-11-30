@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
@@ -24,6 +23,9 @@ const pricingVersion = "public-catalog-v2"
 // Operator notes, routing identities, plugin identities and future host fields
 // must be explicitly reviewed before they can become public.
 type publicCatalogModel struct {
+	SupportedEndpointTypesByGroup map[string][]constant.EndpointType `json:"supported_endpoint_types_by_group,omitempty"`
+
+	Icon                   string                       `json:"icon,omitempty"`
 	ModelName              string                       `json:"model_name"`
 	VendorID               int                          `json:"vendor_id"`
 	QuotaType              int                          `json:"quota_type"`
@@ -40,6 +42,7 @@ type publicCatalogModel struct {
 	BillingMode            string                       `json:"billing_mode"`
 	BillingExpr            string                       `json:"billing_expr"`
 	BillingVariantsPresent bool                         `json:"billing_variants_present"`
+	OrdinaryPriceAvailable *bool                        `json:"ordinary_price_available,omitempty"`
 	PricingVersion         string                       `json:"pricing_version"`
 	ContextLength          *int                         `json:"context_length"`
 	MaxOutputTokens        *int                         `json:"max_output_tokens"`
@@ -54,6 +57,7 @@ type publicCatalogModel struct {
 }
 
 type publicCatalog struct {
+	snapshot    model.PricingCatalogSnapshot
 	Models      []publicCatalogModel
 	GroupRatio  map[string]float64
 	UsableGroup map[string]string
@@ -91,8 +95,11 @@ func buildPublicCatalog() publicCatalog {
 			autoGroups = append(autoGroups, alias)
 		}
 	}
-	rows := publicPricingRows(model.FilterPricingByUsableGroups(model.GetPricing(), usableGroup), aliases)
-	return publicCatalog{Models: rows, GroupRatio: groupRatio, UsableGroup: publicGroups, AutoGroups: autoGroups}
+	snapshot := model.GetPricingCatalogSnapshot()
+	// Only published aliases are visible. An unpriced or invalid group must not
+	// justify a base quote for a model published through some other group.
+	rows := publicPricingRows(model.FilterPricingByUsableGroups(snapshot.Rows, aliases), aliases)
+	return publicCatalog{snapshot: snapshot, Models: rows, GroupRatio: groupRatio, UsableGroup: publicGroups, AutoGroups: autoGroups}
 }
 
 // GetPublicPricing serves the anonymous marketing catalogue. It always projects
@@ -120,25 +127,18 @@ func GetPublicPricing(c *gin.Context) {
 		return
 	}
 	publicVendorIDs := make(map[int]bool)
-	publicEndpointKeys := make(map[string]bool)
+	publicEndpoints := make(map[string][]constant.EndpointType, len(catalog.Models))
 	for _, row := range catalog.Models {
 		publicVendorIDs[row.VendorID] = true
-		for _, kind := range row.SupportedEndpointTypes {
-			publicEndpointKeys[string(kind)] = true
-		}
+		publicEndpoints[row.ModelName] = row.SupportedEndpointTypes
 	}
-	endpointMap := make(map[string]common.EndpointInfo)
-	for key, info := range model.GetSupportedEndpointMap() {
-		if publicEndpointKeys[key] {
-			endpointMap[key] = info
-		}
-	}
+	endpointMap := catalog.snapshot.ProjectEndpointPaths(publicEndpoints)
 	vendors := make([]gin.H, 0)
-	for _, vendor := range model.GetVendors() {
+	for _, vendor := range catalog.snapshot.Vendors {
 		if !publicVendorIDs[vendor.ID] {
 			continue
 		}
-		vendors = append(vendors, gin.H{"id": vendor.ID, "name": vendor.Name, "icon": vendor.Icon})
+		vendors = append(vendors, gin.H{"id": vendor.ID, "name": vendor.Name, "icon": model.PublicCatalogIconID(vendor.Icon)})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -171,16 +171,19 @@ func publicPricingRows(rows []model.Pricing, aliases map[string]string) []public
 		if len(groups) == 0 {
 			continue
 		}
+		endpointTypes, endpointTypesByGroup := row.ProjectEndpointGroups(aliases)
 		result = append(result, publicCatalogModel{
-			ModelName: row.ModelName, VendorID: row.VendorID,
+			ModelName: row.ModelName, VendorID: row.VendorID, Icon: model.PublicCatalogIconID(row.Icon),
 			QuotaType: row.QuotaType, ModelRatio: row.ModelRatio,
 			ModelPrice: row.ModelPrice, CompletionRatio: row.CompletionRatio,
 			CacheRatio: row.CacheRatio, CreateCacheRatio: row.CreateCacheRatio,
 			ImageRatio: row.ImageRatio, AudioRatio: row.AudioRatio,
 			AudioCompletionRatio: row.AudioCompletionRatio,
-			EnableGroup:          groups, SupportedEndpointTypes: row.SupportedEndpointTypes,
-			BillingMode: row.BillingMode, BillingExpr: row.BillingExpr,
+			EnableGroup:          groups, SupportedEndpointTypes: endpointTypes,
+			SupportedEndpointTypesByGroup: endpointTypesByGroup,
+			BillingMode:                   row.BillingMode, BillingExpr: row.BillingExpr,
 			BillingVariantsPresent: len(row.BillingPluginVariants) > 0,
+			OrdinaryPriceAvailable: row.OrdinaryPriceAvailable,
 			PricingVersion:         row.PricingVersion,
 			ContextLength:          row.ContextLength, MaxOutputTokens: row.MaxOutputTokens,
 			KnowledgeCutoff: row.KnowledgeCutoff, ReleaseDate: row.ReleaseDate,
