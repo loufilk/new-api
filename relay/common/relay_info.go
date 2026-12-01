@@ -714,6 +714,10 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 		info.RelayMode = c.GetInt("relay_mode")
 	}
 
+	if common.GetContextKeyBool(c, constant.ContextKeySessionRelay) {
+		// SessionRelay already rewrote the path to its /v1 form.
+		info.IsPlayground = true
+	}
 	if relayconstant.IsPlaygroundChatPath(c.Request.URL.Path) {
 		info.IsPlayground = true
 		if strings.HasPrefix(c.Request.URL.Path, "/pg") {

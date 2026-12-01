@@ -419,7 +419,22 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"DELETE /api/deployments/:id":                       accessTokenScopeRule("deployment:write"),
 
 	// router/relay-router.go
-	"POST /pg/chat/completions": accessTokenSessionRule,
+	"POST /pg/chat/completions":       accessTokenSessionRule,
+	"POST /pg/images/generations":     accessTokenSessionRule,
+	"POST /pg/images/edits":           accessTokenSessionRule,
+	"POST /pg/videos":                 accessTokenSessionRule,
+	"GET /pg/videos/:task_id":         accessTokenSessionRule,
+	"GET /pg/videos/:task_id/content": accessTokenSessionRule,
+
+	// router/api-router.go: /api/studio/storage (browser studio data)
+	"GET /api/studio/storage/status":                     accessTokenSessionRule,
+	"GET /api/studio/storage/records/:collection":        accessTokenSessionRule,
+	"PUT /api/studio/storage/records/:collection/:id":    accessTokenSessionRule,
+	"DELETE /api/studio/storage/records/:collection/:id": accessTokenSessionRule,
+	"PUT /api/studio/storage/blobs/:key":                 accessTokenSessionRule,
+	"GET /api/studio/storage/blobs/:key":                 accessTokenSessionRule,
+	"DELETE /api/studio/storage/blobs/:key":              accessTokenSessionRule,
+	"GET /api/studio/storage/usage":                      accessTokenSessionRule,
 }
 
 var (

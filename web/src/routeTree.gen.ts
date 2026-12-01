@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as authRouteRouteImport } from './routes/(auth)/route'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as StudioRouteRouteImport } from './routes/studio/route'
 import { Route as UserAgreementRouteImport } from './routes/user-agreement'
 import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
 import { Route as authOauthRouteImport } from './routes/(auth)/oauth'
@@ -36,6 +37,11 @@ import { Route as OauthProviderRouteImport } from './routes/oauth/$provider'
 import { Route as PricingIndexRouteImport } from './routes/pricing/index'
 import { Route as RankingsIndexRouteImport } from './routes/rankings/index'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
+import { Route as StudioIndexRouteImport } from './routes/studio/index'
+import { Route as StudioAssetsRouteImport } from './routes/studio/assets'
+import { Route as StudioImageRouteImport } from './routes/studio/image'
+import { Route as StudioTemplatesRouteImport } from './routes/studio/templates'
+import { Route as StudioVideoRouteImport } from './routes/studio/video'
 import { Route as authUserResetRouteImport } from './routes/(auth)/user/reset'
 import { Route as AuthenticatedAccountPoolIndexRouteImport } from './routes/_authenticated/account-pool/index'
 import { Route as AuthenticatedAffiliateIndexRouteImport } from './routes/_authenticated/affiliate/index'
@@ -75,6 +81,8 @@ import { Route as AuthenticatedWalletIndexRouteImport } from './routes/_authenti
 import { Route as HelpApiIndexRouteImport } from './routes/help/api/index'
 import { Route as HelpGuidesSlugRouteImport } from './routes/help/guides/$slug'
 import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$modelId/index'
+import { Route as StudioCanvasIndexRouteImport } from './routes/studio/canvas/index'
+import { Route as StudioCanvasCanvasIdRouteImport } from './routes/studio/canvas/$canvasId'
 import { Route as AuthenticatedSystemSettingsAuthIndexRouteImport } from './routes/_authenticated/system-settings/auth/index'
 import { Route as AuthenticatedSystemSettingsAuthSectionRouteImport } from './routes/_authenticated/system-settings/auth/$section'
 import { Route as AuthenticatedSystemSettingsBillingIndexRouteImport } from './routes/_authenticated/system-settings/billing/index'
@@ -109,6 +117,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudioRouteRoute = StudioRouteRouteImport.update({
+  id: '/studio',
+  path: '/studio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UserAgreementRoute = UserAgreementRouteImport.update({
@@ -226,6 +239,31 @@ const SetupIndexRoute = SetupIndexRouteImport.update({
   id: '/setup/',
   path: '/setup/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const StudioIndexRoute = StudioIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StudioRouteRoute,
+} as any)
+const StudioAssetsRoute = StudioAssetsRouteImport.update({
+  id: '/assets',
+  path: '/assets',
+  getParentRoute: () => StudioRouteRoute,
+} as any)
+const StudioImageRoute = StudioImageRouteImport.update({
+  id: '/image',
+  path: '/image',
+  getParentRoute: () => StudioRouteRoute,
+} as any)
+const StudioTemplatesRoute = StudioTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => StudioRouteRoute,
+} as any)
+const StudioVideoRoute = StudioVideoRouteImport.update({
+  id: '/video',
+  path: '/video',
+  getParentRoute: () => StudioRouteRoute,
 } as any)
 const authUserResetRoute = authUserResetRouteImport.update({
   id: '/user/reset',
@@ -453,6 +491,16 @@ const PricingModelIdIndexRoute = PricingModelIdIndexRouteImport.update({
   path: '/pricing/$modelId/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StudioCanvasIndexRoute = StudioCanvasIndexRouteImport.update({
+  id: '/canvas/',
+  path: '/canvas/',
+  getParentRoute: () => StudioRouteRoute,
+} as any)
+const StudioCanvasCanvasIdRoute = StudioCanvasCanvasIdRouteImport.update({
+  id: '/canvas/$canvasId',
+  path: '/canvas/$canvasId',
+  getParentRoute: () => StudioRouteRoute,
+} as any)
 const AuthenticatedSystemSettingsAuthIndexRoute =
   AuthenticatedSystemSettingsAuthIndexRouteImport.update({
     id: '/auth/',
@@ -558,6 +606,7 @@ const AuthenticatedOauthPluginKeyCallbackRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/studio': typeof StudioRouteRouteWithChildren
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
   '/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
@@ -576,12 +625,17 @@ export interface FileRoutesByFullPath {
   '/chat2link': typeof AuthenticatedChat2linkRoute
   '/agent-pay/$publicID': typeof AgentPayPublicIDRoute
   '/oauth/$provider': typeof OauthProviderRoute
+  '/studio/assets': typeof StudioAssetsRoute
+  '/studio/image': typeof StudioImageRoute
+  '/studio/templates': typeof StudioTemplatesRoute
+  '/studio/video': typeof StudioVideoRoute
   '/about/': typeof AboutIndexRoute
   '/help/': typeof HelpIndexRoute
   '/model-monitor/': typeof ModelMonitorIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
+  '/studio/': typeof StudioIndexRoute
   '/user/reset': typeof authUserResetRoute
   '/agent-platform/claim': typeof AuthenticatedAgentPlatformClaimRoute
   '/agent-platform/finance': typeof AuthenticatedAgentPlatformFinanceRoute
@@ -592,6 +646,7 @@ export interface FileRoutesByFullPath {
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
   '/help/guides/$slug': typeof HelpGuidesSlugRoute
+  '/studio/canvas/$canvasId': typeof StudioCanvasCanvasIdRoute
   '/account-pool/': typeof AuthenticatedAccountPoolIndexRoute
   '/affiliate/': typeof AuthenticatedAffiliateIndexRoute
   '/agent-platform/': typeof AuthenticatedAgentPlatformIndexRoute
@@ -621,6 +676,7 @@ export interface FileRoutesByFullPath {
   '/wallet/': typeof AuthenticatedWalletIndexRoute
   '/help/api/': typeof HelpApiIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
+  '/studio/canvas/': typeof StudioCanvasIndexRoute
   '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -658,12 +714,17 @@ export interface FileRoutesByTo {
   '/chat2link': typeof AuthenticatedChat2linkRoute
   '/agent-pay/$publicID': typeof AgentPayPublicIDRoute
   '/oauth/$provider': typeof OauthProviderRoute
+  '/studio/assets': typeof StudioAssetsRoute
+  '/studio/image': typeof StudioImageRoute
+  '/studio/templates': typeof StudioTemplatesRoute
+  '/studio/video': typeof StudioVideoRoute
   '/about': typeof AboutIndexRoute
   '/help': typeof HelpIndexRoute
   '/model-monitor': typeof ModelMonitorIndexRoute
   '/pricing': typeof PricingIndexRoute
   '/rankings': typeof RankingsIndexRoute
   '/setup': typeof SetupIndexRoute
+  '/studio': typeof StudioIndexRoute
   '/user/reset': typeof authUserResetRoute
   '/agent-platform/claim': typeof AuthenticatedAgentPlatformClaimRoute
   '/agent-platform/finance': typeof AuthenticatedAgentPlatformFinanceRoute
@@ -674,6 +735,7 @@ export interface FileRoutesByTo {
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
   '/help/guides/$slug': typeof HelpGuidesSlugRoute
+  '/studio/canvas/$canvasId': typeof StudioCanvasCanvasIdRoute
   '/account-pool': typeof AuthenticatedAccountPoolIndexRoute
   '/affiliate': typeof AuthenticatedAffiliateIndexRoute
   '/agent-platform': typeof AuthenticatedAgentPlatformIndexRoute
@@ -703,6 +765,7 @@ export interface FileRoutesByTo {
   '/wallet': typeof AuthenticatedWalletIndexRoute
   '/help/api': typeof HelpApiIndexRoute
   '/pricing/$modelId': typeof PricingModelIdIndexRoute
+  '/studio/canvas': typeof StudioCanvasIndexRoute
   '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -726,6 +789,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/(auth)': typeof authRouteRouteWithChildren
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/studio': typeof StudioRouteRouteWithChildren
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
   '/_authenticated/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
@@ -744,12 +808,17 @@ export interface FileRoutesById {
   '/_authenticated/chat2link': typeof AuthenticatedChat2linkRoute
   '/agent-pay/$publicID': typeof AgentPayPublicIDRoute
   '/oauth/$provider': typeof OauthProviderRoute
+  '/studio/assets': typeof StudioAssetsRoute
+  '/studio/image': typeof StudioImageRoute
+  '/studio/templates': typeof StudioTemplatesRoute
+  '/studio/video': typeof StudioVideoRoute
   '/about/': typeof AboutIndexRoute
   '/help/': typeof HelpIndexRoute
   '/model-monitor/': typeof ModelMonitorIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
+  '/studio/': typeof StudioIndexRoute
   '/(auth)/user/reset': typeof authUserResetRoute
   '/_authenticated/agent-platform/claim': typeof AuthenticatedAgentPlatformClaimRoute
   '/_authenticated/agent-platform/finance': typeof AuthenticatedAgentPlatformFinanceRoute
@@ -760,6 +829,7 @@ export interface FileRoutesById {
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
   '/help/guides/$slug': typeof HelpGuidesSlugRoute
+  '/studio/canvas/$canvasId': typeof StudioCanvasCanvasIdRoute
   '/_authenticated/account-pool/': typeof AuthenticatedAccountPoolIndexRoute
   '/_authenticated/affiliate/': typeof AuthenticatedAffiliateIndexRoute
   '/_authenticated/agent-platform/': typeof AuthenticatedAgentPlatformIndexRoute
@@ -789,6 +859,7 @@ export interface FileRoutesById {
   '/_authenticated/wallet/': typeof AuthenticatedWalletIndexRoute
   '/help/api/': typeof HelpApiIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
+  '/studio/canvas/': typeof StudioCanvasIndexRoute
   '/_authenticated/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/_authenticated/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/_authenticated/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -811,6 +882,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/studio'
     | '/privacy-policy'
     | '/user-agreement'
     | '/system-settings'
@@ -829,12 +901,17 @@ export interface FileRouteTypes {
     | '/chat2link'
     | '/agent-pay/$publicID'
     | '/oauth/$provider'
+    | '/studio/assets'
+    | '/studio/image'
+    | '/studio/templates'
+    | '/studio/video'
     | '/about/'
     | '/help/'
     | '/model-monitor/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
+    | '/studio/'
     | '/user/reset'
     | '/agent-platform/claim'
     | '/agent-platform/finance'
@@ -845,6 +922,7 @@ export interface FileRouteTypes {
     | '/usage-logs/$section'
     | '/usage-logs/audit'
     | '/help/guides/$slug'
+    | '/studio/canvas/$canvasId'
     | '/account-pool/'
     | '/affiliate/'
     | '/agent-platform/'
@@ -874,6 +952,7 @@ export interface FileRouteTypes {
     | '/wallet/'
     | '/help/api/'
     | '/pricing/$modelId/'
+    | '/studio/canvas/'
     | '/system-settings/auth/$section'
     | '/system-settings/billing/$section'
     | '/system-settings/content/$section'
@@ -911,12 +990,17 @@ export interface FileRouteTypes {
     | '/chat2link'
     | '/agent-pay/$publicID'
     | '/oauth/$provider'
+    | '/studio/assets'
+    | '/studio/image'
+    | '/studio/templates'
+    | '/studio/video'
     | '/about'
     | '/help'
     | '/model-monitor'
     | '/pricing'
     | '/rankings'
     | '/setup'
+    | '/studio'
     | '/user/reset'
     | '/agent-platform/claim'
     | '/agent-platform/finance'
@@ -927,6 +1011,7 @@ export interface FileRouteTypes {
     | '/usage-logs/$section'
     | '/usage-logs/audit'
     | '/help/guides/$slug'
+    | '/studio/canvas/$canvasId'
     | '/account-pool'
     | '/affiliate'
     | '/agent-platform'
@@ -956,6 +1041,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/help/api'
     | '/pricing/$modelId'
+    | '/studio/canvas'
     | '/system-settings/auth/$section'
     | '/system-settings/billing/$section'
     | '/system-settings/content/$section'
@@ -978,6 +1064,7 @@ export interface FileRouteTypes {
     | '/'
     | '/(auth)'
     | '/_authenticated'
+    | '/studio'
     | '/privacy-policy'
     | '/user-agreement'
     | '/_authenticated/system-settings'
@@ -996,12 +1083,17 @@ export interface FileRouteTypes {
     | '/_authenticated/chat2link'
     | '/agent-pay/$publicID'
     | '/oauth/$provider'
+    | '/studio/assets'
+    | '/studio/image'
+    | '/studio/templates'
+    | '/studio/video'
     | '/about/'
     | '/help/'
     | '/model-monitor/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
+    | '/studio/'
     | '/(auth)/user/reset'
     | '/_authenticated/agent-platform/claim'
     | '/_authenticated/agent-platform/finance'
@@ -1012,6 +1104,7 @@ export interface FileRouteTypes {
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/usage-logs/audit'
     | '/help/guides/$slug'
+    | '/studio/canvas/$canvasId'
     | '/_authenticated/account-pool/'
     | '/_authenticated/affiliate/'
     | '/_authenticated/agent-platform/'
@@ -1041,6 +1134,7 @@ export interface FileRouteTypes {
     | '/_authenticated/wallet/'
     | '/help/api/'
     | '/pricing/$modelId/'
+    | '/studio/canvas/'
     | '/_authenticated/system-settings/auth/$section'
     | '/_authenticated/system-settings/billing/$section'
     | '/_authenticated/system-settings/content/$section'
@@ -1064,6 +1158,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   authRouteRoute: typeof authRouteRouteWithChildren
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  StudioRouteRoute: typeof StudioRouteRouteWithChildren
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   UserAgreementRoute: typeof UserAgreementRoute
   errors401Route: typeof errors401Route
@@ -1112,6 +1207,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy-policy'
       fullPath: '/privacy-policy'
       preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studio': {
+      id: '/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof StudioRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/user-agreement': {
@@ -1274,6 +1376,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/setup/'
       preLoaderRoute: typeof SetupIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/studio/': {
+      id: '/studio/'
+      path: '/'
+      fullPath: '/studio/'
+      preLoaderRoute: typeof StudioIndexRouteImport
+      parentRoute: typeof StudioRouteRoute
+    }
+    '/studio/assets': {
+      id: '/studio/assets'
+      path: '/assets'
+      fullPath: '/studio/assets'
+      preLoaderRoute: typeof StudioAssetsRouteImport
+      parentRoute: typeof StudioRouteRoute
+    }
+    '/studio/image': {
+      id: '/studio/image'
+      path: '/image'
+      fullPath: '/studio/image'
+      preLoaderRoute: typeof StudioImageRouteImport
+      parentRoute: typeof StudioRouteRoute
+    }
+    '/studio/templates': {
+      id: '/studio/templates'
+      path: '/templates'
+      fullPath: '/studio/templates'
+      preLoaderRoute: typeof StudioTemplatesRouteImport
+      parentRoute: typeof StudioRouteRoute
+    }
+    '/studio/video': {
+      id: '/studio/video'
+      path: '/video'
+      fullPath: '/studio/video'
+      preLoaderRoute: typeof StudioVideoRouteImport
+      parentRoute: typeof StudioRouteRoute
     }
     '/(auth)/user/reset': {
       id: '/(auth)/user/reset'
@@ -1547,6 +1684,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/pricing/$modelId/'
       preLoaderRoute: typeof PricingModelIdIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/studio/canvas/': {
+      id: '/studio/canvas/'
+      path: '/canvas'
+      fullPath: '/studio/canvas/'
+      preLoaderRoute: typeof StudioCanvasIndexRouteImport
+      parentRoute: typeof StudioRouteRoute
+    }
+    '/studio/canvas/$canvasId': {
+      id: '/studio/canvas/$canvasId'
+      path: '/canvas/$canvasId'
+      fullPath: '/studio/canvas/$canvasId'
+      preLoaderRoute: typeof StudioCanvasCanvasIdRouteImport
+      parentRoute: typeof StudioRouteRoute
     }
     '/_authenticated/system-settings/auth/': {
       id: '/_authenticated/system-settings/auth/'
@@ -1853,10 +2004,35 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface StudioRouteRouteChildren {
+  StudioAssetsRoute: typeof StudioAssetsRoute
+  StudioImageRoute: typeof StudioImageRoute
+  StudioTemplatesRoute: typeof StudioTemplatesRoute
+  StudioVideoRoute: typeof StudioVideoRoute
+  StudioIndexRoute: typeof StudioIndexRoute
+  StudioCanvasCanvasIdRoute: typeof StudioCanvasCanvasIdRoute
+  StudioCanvasIndexRoute: typeof StudioCanvasIndexRoute
+}
+
+const StudioRouteRouteChildren: StudioRouteRouteChildren = {
+  StudioAssetsRoute: StudioAssetsRoute,
+  StudioImageRoute: StudioImageRoute,
+  StudioTemplatesRoute: StudioTemplatesRoute,
+  StudioVideoRoute: StudioVideoRoute,
+  StudioIndexRoute: StudioIndexRoute,
+  StudioCanvasCanvasIdRoute: StudioCanvasCanvasIdRoute,
+  StudioCanvasIndexRoute: StudioCanvasIndexRoute,
+}
+
+const StudioRouteRouteWithChildren = StudioRouteRoute._addFileChildren(
+  StudioRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   authRouteRoute: authRouteRouteWithChildren,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  StudioRouteRoute: StudioRouteRouteWithChildren,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   UserAgreementRoute: UserAgreementRoute,
   errors401Route: errors401Route,

@@ -69,6 +69,29 @@ func SetRelayRouter(router *gin.Engine) {
 	{
 		playgroundRouter.POST("/chat/completions", controller.Playground)
 	}
+	// Session relay: the signed-in account's own models and wallet, without an
+	// API key. SessionRelay rewrites each path to its /v1 form, so every route
+	// below continues with the same handlers as its token-authenticated twin.
+	sessionRelayRouter := router.Group("/pg")
+	sessionRelayRouter.Use(middleware.RouteTag("relay"), middleware.UserAuth(), middleware.SessionRelay())
+	{
+		sessionImage := []gin.HandlerFunc{
+			middleware.SystemPerformanceCheck(), middleware.UserCallInterception(),
+			middleware.ModelRequestRateLimit(), middleware.RouteTaskPluginEndpoint(), middleware.PrepareTaskPluginEndpoint(), middleware.Distribute(),
+			func(c *gin.Context) {
+				controller.RelayTaskPluginEndpoint(c, func(c *gin.Context) { controller.Relay(c, types.RelayFormatOpenAIImage) })
+			},
+		}
+		sessionRelayRouter.POST("/images/generations", sessionImage...)
+		sessionRelayRouter.POST("/images/edits", sessionImage...)
+		sessionRelayRouter.POST("/videos",
+			middleware.SystemPerformanceCheck(), middleware.UserCallInterception(),
+			middleware.RouteTaskPluginEndpoint(), middleware.TaskPluginEndpointOnly(middleware.ModelRequestRateLimit()), middleware.PrepareTaskPluginEndpoint(), middleware.Distribute(),
+			func(c *gin.Context) { controller.RelayTaskPluginEndpoint(c, controller.RelayTask) },
+		)
+		sessionRelayRouter.GET("/videos/:task_id", defaultPluginDispatcher.handOffNativeTaskQuery, middleware.Distribute(), controller.RelayTaskFetch)
+		sessionRelayRouter.GET("/videos/:task_id/content", controller.VideoProxy)
+	}
 	relayV1Router := router.Group("/v1")
 	relayV1Router.Use(func(c *gin.Context) {
 		if c.Request.Method == http.MethodPost && strings.HasPrefix(c.Request.URL.Path, "/v1/models/") {

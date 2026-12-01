@@ -16,40 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import { AuthenticatedLayout } from '@/components/layout'
 import { SessionRecoveryError } from '@/features/auth/components/session-recovery-error'
-import { sanitizeAuthRedirect } from '@/features/auth/lib/auth-redirect'
-import { AuthRefreshUnavailable } from '@/lib/auth-refresh-backoff'
-import { resolveAuthentication } from '@/lib/auth-session'
+import { requireAuthenticatedRoute } from '@/features/auth/lib/require-authenticated-route'
 
 export const Route = createFileRoute('/_authenticated')({
-  beforeLoad: async ({ location }) => {
-    // The root guard may have skipped its refresh because no session hint was
-    // present. That skip is an optimization for public pages and must not
-    // decide a protected route, so resolve against the server before
-    // redirecting. An in-memory session returns without a request.
-    const outcome = await resolveAuthentication()
-    if (outcome.kind === 'transient_error') {
-      // Block child loaders and keep the exact URL until the server can give
-      // a verdict. Cached identity (including an expired token) is not enough.
-      throw outcome.error instanceof AuthRefreshUnavailable
-        ? outcome.error
-        : new AuthRefreshUnavailable(Date.now())
-    }
-    if (outcome.kind !== 'authenticated') {
-      throw redirect({
-        to: '/sign-in',
-        search: {
-          redirect:
-            sanitizeAuthRedirect(location.href, window.location.origin) ??
-            undefined,
-        },
-        replace: true,
-      })
-    }
-  },
+  beforeLoad: ({ location }) => requireAuthenticatedRoute(location.href),
   errorComponent: SessionRecoveryError,
   component: AuthenticatedLayout,
 })

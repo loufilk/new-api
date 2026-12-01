@@ -39,6 +39,30 @@ function source(path: string) {
 }
 
 describe('ChuanAPI cross-shell navigation', () => {
+  test('adds the studio entry to the creation group for signed-in users only', () => {
+    const sidebar = {
+      navGroups: [{ id: 'chat', title: 'Chat', items: [] }],
+    }
+    const signedIn = chuanapiSidebarNavigationExtension.apply(sidebar, {
+      isAuthenticated: true,
+      role: ROLE.USER,
+    })
+    expect(signedIn.navGroups[0]?.items).toEqual([
+      expect.objectContaining({ title: 'Wanchuan Studio', url: '/studio' }),
+    ])
+    expect(
+      chuanapiSidebarNavigationExtension.apply(signedIn, {
+        isAuthenticated: true,
+        role: ROLE.USER,
+      }).navGroups[0]?.items
+    ).toHaveLength(1)
+    expect(
+      chuanapiSidebarNavigationExtension.apply(sidebar, {
+        isAuthenticated: false,
+      })
+    ).toEqual(sidebar)
+  })
+
   test('shows partner applications to signed-in users and management to admins', () => {
     const sidebar = {
       navGroups: [

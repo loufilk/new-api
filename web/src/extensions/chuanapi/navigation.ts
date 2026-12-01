@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { t } from 'i18next'
-import { ClipboardCheck, Handshake } from 'lucide-react'
+import { Clapperboard, ClipboardCheck, Handshake } from 'lucide-react'
 
 import { ROLE } from '@/lib/roles'
 
@@ -72,6 +72,25 @@ export const chuanapiSidebarNavigationExtension: SidebarNavigationExtension = {
     return {
       ...sidebar,
       navGroups: sidebar.navGroups.map((group) => {
+        if (group.id === 'chat') {
+          const hasStudio = group.items.some(
+            (item) => 'url' in item && item.url === '/studio'
+          )
+          return hasStudio
+            ? group
+            : {
+                ...group,
+                items: [
+                  ...group.items,
+                  {
+                    title: t('Wanchuan Studio'),
+                    url: '/studio',
+                    icon: Clapperboard,
+                  },
+                ],
+              }
+        }
+
         if (group.id === 'personal') {
           const hasPartnerApplication = group.items.some(
             (item) => 'url' in item && item.url === '/partner-applications'

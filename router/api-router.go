@@ -59,6 +59,14 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 	// host controller/service packages.
 	scopes.PaymentRoutes = RegisterPaymentRoutes
 	scopes.AgentPlatformRoutes = RegisterAgentPlatformRoutes
+	// Studio storage carries media, so it keeps the /api guards except gzip:
+	// compression would drop Content-Length and break Range responses.
+	studioStorageRoute := router.Group("/api/studio/storage")
+	studioStorageRoute.Use(middleware.RouteTag("api"))
+	studioStorageRoute.Use(middleware.AccessTokenAudit())
+	studioStorageRoute.Use(middleware.GlobalAPIRateLimit())
+	studioStorageRoute.Use(middleware.UserAuth())
+	registerStudioStorageRoutes(studioStorageRoute)
 	{
 		apiRouter.GET("/setup", controller.GetSetup)
 		apiRouter.POST("/setup", anonymousRequestBodyLimit, controller.PostSetup)
@@ -517,4 +525,19 @@ func registerPlaygroundRoutes(apiRouter *gin.RouterGroup) {
 		playgroundRoute.GET("/bootstrap", controller.PlaygroundBootstrap)
 		playgroundRoute.POST("/chat", middleware.SystemPerformanceCheck(), middleware.UserCallInterception(), middleware.Distribute(), controller.Playground)
 	}
+}
+
+// registerStudioStorageRoutes adds the studio storage routes to a group that
+// already authenticates the user. Every route is session-only in
+// middleware/access_token_routes.go.
+func registerStudioStorageRoutes(route *gin.RouterGroup) {
+	route.GET("/status", controller.GetStudioStorageStatus)
+	forward := route.Group("", controller.RequireStudioStorage)
+	forward.GET("/records/:collection", controller.ListStudioStorageRecords)
+	forward.PUT("/records/:collection/:id", controller.PutStudioStorageRecord)
+	forward.DELETE("/records/:collection/:id", controller.DeleteStudioStorageRecord)
+	forward.PUT("/blobs/:key", controller.PutStudioStorageBlob)
+	forward.GET("/blobs/:key", controller.GetStudioStorageBlob)
+	forward.DELETE("/blobs/:key", controller.DeleteStudioStorageBlob)
+	forward.GET("/usage", controller.GetStudioStorageUsage)
 }

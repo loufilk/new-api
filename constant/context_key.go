@@ -101,6 +101,10 @@ const (
 	ContextKeyUsingGroup  ContextKey = "group"
 	ContextKeyUserName    ContextKey = "username"
 
+	// ContextKeySessionRelay marks a relay request made with the dashboard
+	// session instead of an API key: it is billed to the wallet only.
+	ContextKeySessionRelay ContextKey = "session_relay"
+
 	ContextKeyLocalCountTokens ContextKey = "local_count_tokens"
 
 	ContextKeySystemPromptOverride ContextKey = "system_prompt_override"

@@ -58,18 +58,35 @@ const consoleLocaleLoaders: Record<
  * seven locales into the sync entry. Registration-order merge semantics are
  * preserved by the generic bridge in `@/extensions/i18n`.
  */
+const studioLocaleLoaders: Record<
+  ExtensionLocaleKey,
+  () => Promise<LocaleModule>
+> = {
+  en: () => import('./studio-locales/en.json'),
+  zhCN: () => import('./studio-locales/zh.json'),
+  fr: () => import('./studio-locales/fr.json'),
+  ru: () => import('./studio-locales/ru.json'),
+  ja: () => import('./studio-locales/ja.json'),
+  vi: () => import('./studio-locales/vi.json'),
+  zhTW: () => import('./studio-locales/zh-TW.json'),
+}
+
 export async function loadChuanapiI18nOverride(
   locale: ExtensionLocaleKey
 ): Promise<ExtensionLocaleBundle | undefined> {
   const loader = chuanapiLocaleLoaders[locale]
   if (!loader) return undefined
   try {
-    const [base, consoleLabels] = await Promise.all([
+    const [base, consoleLabels, studio] = await Promise.all([
       loader(),
       consoleLocaleLoaders[locale](),
+      studioLocaleLoaders[locale](),
     ])
     return {
       translation: {
+        // Studio strings go first: where a key already exists on the main
+        // site, both shells keep showing the established wording.
+        ...normalizeBundle(studio).translation,
         ...normalizeBundle(base).translation,
         ...normalizeBundle(consoleLabels).translation,
       },
