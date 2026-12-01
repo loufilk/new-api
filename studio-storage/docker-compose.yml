@@ -1,0 +1,32 @@
+# Example deployment of the studio storage service.
+#
+#   ./setup.sh storage --bind <private address of this server>
+#
+# does everything below for you. By hand:
+#
+#   export STUDIO_STORAGE_TOKEN="$(openssl rand -hex 32)"
+#   docker compose up -d --build
+#
+# The same token goes into the gateway's STUDIO_STORAGE_TOKEN.
+services:
+  studio-storage:
+    build: .
+    image: studio-storage:latest
+    restart: unless-stopped
+    environment:
+      STUDIO_STORAGE_TOKEN: ${STUDIO_STORAGE_TOKEN:?set STUDIO_STORAGE_TOKEN to a secret of at least 32 characters}
+      # Optional limits, in bytes. Unset or empty keeps the service default
+      # (2 MiB per record, 512 MiB per blob, 5 GiB per user).
+      STUDIO_STORAGE_MAX_RECORD_BYTES: ${STUDIO_STORAGE_MAX_RECORD_BYTES:-2097152}
+      STUDIO_STORAGE_MAX_BLOB_BYTES: ${STUDIO_STORAGE_MAX_BLOB_BYTES:-536870912}
+      STUDIO_STORAGE_USER_QUOTA_BYTES: ${STUDIO_STORAGE_USER_QUOTA_BYTES:-5368709120}
+    ports:
+      # Publish only on an address the gateway can reach and the internet
+      # cannot (a private network interface), or put a TLS reverse proxy in front.
+      - "${STUDIO_STORAGE_BIND:-127.0.0.1}:${STUDIO_STORAGE_PORT:-8080}:8080"
+    volumes:
+      - studio-storage-data:/data
+    stop_grace_period: 35s
+
+volumes:
+  studio-storage-data:

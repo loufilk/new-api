@@ -1,0 +1,4 @@
+.env
+acceptance.env
+.acceptance
+.git
