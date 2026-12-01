@@ -44,32 +44,17 @@ import {
   cancelStudioTask,
   retryStudioTask,
 } from '../lib/task-runner'
+import {
+  STUDIO_TASK_STATUS_LABELS,
+  STUDIO_TASK_STATUS_VARIANTS,
+} from '../lib/task-status'
 import { useStudioStorageStore } from '../storage/studio-db'
 import { useStudioAssetStore } from '../stores/asset-store'
 import { useStudioShellStore } from '../stores/shell-store'
 import { isStudioTaskActive, useStudioTaskStore } from '../stores/task-store'
-import type { StudioTask, StudioTaskStatus } from '../types'
+import type { StudioTask } from '../types'
 
 type TaskFilter = 'all' | 'active' | 'done' | 'failed'
-
-const STATUS_LABELS: Record<StudioTaskStatus, string> = {
-  queued: 'Queued',
-  running: 'Generating',
-  succeeded: 'Completed',
-  failed: 'Failed',
-  canceled: 'Canceled',
-}
-
-const STATUS_VARIANTS: Record<
-  StudioTaskStatus,
-  'neutral' | 'info' | 'success' | 'danger'
-> = {
-  queued: 'neutral',
-  running: 'info',
-  succeeded: 'success',
-  failed: 'danger',
-  canceled: 'neutral',
-}
 
 function matches(task: StudioTask, filter: TaskFilter): boolean {
   if (filter === 'active') return isStudioTaskActive(task)
@@ -108,8 +93,8 @@ function TaskRow(props: {
             {task.recipe.kind === 'image' ? t('Image') : t('Video')}
           </Badge>
           <StatusBadge
-            label={t(STATUS_LABELS[task.status])}
-            variant={STATUS_VARIANTS[task.status]}
+            label={t(STUDIO_TASK_STATUS_LABELS[task.status])}
+            variant={STUDIO_TASK_STATUS_VARIANTS[task.status]}
             copyable={false}
           />
           <span className='text-muted-foreground truncate text-xs'>

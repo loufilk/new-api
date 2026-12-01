@@ -496,6 +496,46 @@ func TestBlobRangeRequest(t *testing.T) {
 	}
 }
 
+func TestBlobIsRevalidatedUntilItIsReplaced(t *testing.T) {
+	svc := newService(t, t.TempDir())
+	put := func(payload string) {
+		t.Helper()
+		resp := svc.do(http.MethodPut, "/v1/users/1/blobs/asset:1", strings.NewReader(payload), map[string]string{"Content-Type": pngContentType})
+		if resp.status != http.StatusNoContent {
+			t.Fatalf("put blob = %d %s", resp.status, resp.body)
+		}
+	}
+	put("first version")
+
+	first := svc.do(http.MethodGet, "/v1/users/1/blobs/asset:1", nil, nil)
+	etag, modified := first.header.Get("ETag"), first.header.Get("Last-Modified")
+	if first.status != http.StatusOK || etag == "" || modified == "" {
+		t.Fatalf("first read = %d, ETag %q, Last-Modified %q", first.status, etag, modified)
+	}
+	if again := svc.do(http.MethodGet, "/v1/users/1/blobs/asset:1", nil, nil); again.header.Get("ETag") != etag {
+		t.Fatalf("ETag changed between reads: %q then %q", etag, again.header.Get("ETag"))
+	}
+	for _, condition := range []map[string]string{{"If-None-Match": etag}, {"If-Modified-Since": modified}} {
+		got := svc.do(http.MethodGet, "/v1/users/1/blobs/asset:1", nil, condition)
+		if got.status != http.StatusNotModified || len(got.body) != 0 {
+			t.Fatalf("%v = %d with %d body bytes, want an empty 304", condition, got.status, len(got.body))
+		}
+		if got.header.Get("ETag") != etag {
+			t.Fatalf("304 ETag = %q, want %q", got.header.Get("ETag"), etag)
+		}
+	}
+
+	// Same length, so only the write time tells the versions apart.
+	put("other version")
+	got := svc.do(http.MethodGet, "/v1/users/1/blobs/asset:1", nil, map[string]string{"If-None-Match": etag})
+	if got.status != http.StatusOK || string(got.body) != "other version" {
+		t.Fatalf("read after replace = %d %q, want the new blob", got.status, got.body)
+	}
+	if got.header.Get("ETag") == etag {
+		t.Fatalf("ETag %q did not change when the blob was replaced", etag)
+	}
+}
+
 func TestBlobOverLimitLeavesNothingOnDisk(t *testing.T) {
 	bodies := map[string]func(int) io.Reader{
 		"with content length": func(n int) io.Reader { return bytes.NewReader(make([]byte, n)) },

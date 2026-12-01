@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -59,14 +60,14 @@ func studioStorageInvalidName(c *gin.Context) {
 // server or in the browser.
 func GetStudioStorageStatus(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{
-		"enabled": common.StudioStorageURL != "" && common.StudioStorageToken != "",
+		"enabled": common.StudioStorageEnabled(),
 	})
 }
 
 // RequireStudioStorage answers 503 on every forwarding route while the
 // gateway has no storage service configured.
 func RequireStudioStorage(c *gin.Context) {
-	if common.StudioStorageURL == "" || common.StudioStorageToken == "" {
+	if !common.StudioStorageEnabled() {
 		studioStorageError(c, http.StatusServiceUnavailable, "studio_storage_disabled", "Studio storage is not configured")
 		c.Abort()
 		return
@@ -74,19 +75,33 @@ func RequireStudioStorage(c *gin.Context) {
 	c.Next()
 }
 
-func ListStudioStorageRecords(c *gin.Context) {
+// studioStorageRecordResource returns the storage path of the collection the
+// route names, or of one record in it when the route has an id. It answers
+// the request and reports false when either name is not acceptable.
+func studioStorageRecordResource(c *gin.Context) (string, bool) {
 	collection := c.Param("collection")
-	if !slices.Contains(studioStorageCollections, collection) {
+	id, hasID := c.Params.Get("id")
+	if !slices.Contains(studioStorageCollections, collection) || (hasID && !validStudioStorageName(id)) {
 		studioStorageInvalidName(c)
+		return "", false
+	}
+	if !hasID {
+		return "/records/" + collection, true
+	}
+	return "/records/" + collection + "/" + id, true
+}
+
+func ListStudioStorageRecords(c *gin.Context) {
+	resource, ok := studioStorageRecordResource(c)
+	if !ok {
 		return
 	}
-	forwardStudioStorage(c, "/records/"+collection, nil, 0)
+	forwardStudioStorage(c, resource, nil, 0)
 }
 
 func PutStudioStorageRecord(c *gin.Context) {
-	collection, id := c.Param("collection"), c.Param("id")
-	if !slices.Contains(studioStorageCollections, collection) || !validStudioStorageName(id) {
-		studioStorageInvalidName(c)
+	resource, ok := studioStorageRecordResource(c)
+	if !ok {
 		return
 	}
 	// A record is small, so it is read whole and the cap is settled here
@@ -106,16 +121,15 @@ func PutStudioStorageRecord(c *gin.Context) {
 		studioStorageError(c, http.StatusBadRequest, "studio_storage_invalid_body", "The request body could not be read")
 		return
 	}
-	forwardStudioStorage(c, "/records/"+collection+"/"+id, bytes.NewReader(record), int64(len(record)))
+	forwardStudioStorage(c, resource, bytes.NewReader(record), int64(len(record)))
 }
 
 func DeleteStudioStorageRecord(c *gin.Context) {
-	collection, id := c.Param("collection"), c.Param("id")
-	if !slices.Contains(studioStorageCollections, collection) || !validStudioStorageName(id) {
-		studioStorageInvalidName(c)
+	resource, ok := studioStorageRecordResource(c)
+	if !ok {
 		return
 	}
-	forwardStudioStorage(c, "/records/"+collection+"/"+id, nil, 0)
+	forwardStudioStorage(c, resource, nil, 0)
 }
 
 // PutStudioStorageBlob streams the upload; the service enforces the blob size
@@ -175,7 +189,15 @@ func forwardStudioStorage(c *gin.Context, resource string, body io.Reader, conte
 		req.ContentLength = contentLength
 	}
 	req.Header.Set("Authorization", "Bearer "+common.StudioStorageToken)
-	for _, name := range []string{"Content-Type", "Range"} {
+	forwarded := []string{"Content-Type", "Range"}
+	// The browser may keep a blob it read but asks before each reuse, so an
+	// unchanged one costs a 304 instead of a download. If-Range goes with
+	// Range: without it a resumed read could join two versions of a blob.
+	blobRead := c.Request.Method == http.MethodGet && strings.HasPrefix(resource, "/blobs/")
+	if blobRead {
+		forwarded = append(forwarded, "If-None-Match", "If-Modified-Since", "If-Range")
+	}
+	for _, name := range forwarded {
 		if value := c.GetHeader(name); value != "" {
 			req.Header.Set(name, value)
 		}
@@ -201,9 +223,10 @@ func forwardStudioStorage(c *gin.Context, resource string, body io.Reader, conte
 
 	// A redirect or an authentication failure is about the gateway's own
 	// configuration. Passing 401 through would look like an expired session
-	// to the dashboard.
+	// to the dashboard. A 304 is the answer to a blob revalidation.
+	notModified := blobRead && resp.StatusCode == http.StatusNotModified
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden ||
-		(resp.StatusCode >= 300 && resp.StatusCode < 400) {
+		(resp.StatusCode >= 300 && resp.StatusCode < 400 && !notModified) {
 		common.SysError(common.LogText("studio storage refused the gateway: user_id=%d method=%s status=%d", userID, c.Request.Method, resp.StatusCode))
 		studioStorageError(c, http.StatusBadGateway, "studio_storage_unavailable", "Studio storage is unavailable")
 		return
@@ -214,7 +237,12 @@ func forwardStudioStorage(c *gin.Context, resource string, body io.Reader, conte
 			c.Header(name, value)
 		}
 	}
-	c.Header("Cache-Control", "private, no-store")
+	// Only a blob itself is kept by the browser; records, usage and errors are not.
+	if blobRead && (notModified || resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusPartialContent) {
+		c.Header("Cache-Control", "private, no-cache")
+	} else {
+		c.Header("Cache-Control", "private, no-store")
+	}
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Status(resp.StatusCode)
 	c.Writer.WriteHeaderNow()

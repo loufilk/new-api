@@ -65,6 +65,17 @@ async function openStudioCollection(
   await hydrate(userId)
 }
 
+/** The collections loaded when the studio opens, each with its store's loader. */
+const STUDIO_COLLECTIONS: [
+  StudioCollection,
+  (ownerId: number) => Promise<void>,
+][] = [
+  ['assets', useStudioAssetStore.getState().hydrate],
+  ['canvases', useStudioCanvasStore.getState().hydrate],
+  ['notifications', useStudioNotificationStore.getState().hydrate],
+  ['tasks', useStudioTaskStore.getState().hydrate],
+]
+
 /** Shell of the studio: top bar, left navigation and the routed page. */
 export function StudioLayout() {
   const userId = useAuthStore((state) => state.auth.user?.id ?? null)
@@ -87,32 +98,11 @@ export function StudioLayout() {
       const remote = mode === 'remote'
       void refreshStudioStorageUsage()
       useStudioPreferencesStore.getState().sync().catch(reportStudioLoadFailure)
-      openStudioCollection(
-        userId,
-        'assets',
-        remote,
-        useStudioAssetStore.getState().hydrate
-      ).catch(reportStudioLoadFailure)
-      openStudioCollection(
-        userId,
-        'canvases',
-        remote,
-        useStudioCanvasStore.getState().hydrate
-      ).catch(reportStudioLoadFailure)
-      openStudioCollection(
-        userId,
-        'notifications',
-        remote,
-        useStudioNotificationStore.getState().hydrate
-      ).catch(reportStudioLoadFailure)
-      openStudioCollection(
-        userId,
-        'tasks',
-        remote,
-        useStudioTaskStore.getState().hydrate
-      )
-        .then(resumeStudioTasks)
-        .catch(reportStudioLoadFailure)
+      for (const [collection, hydrate] of STUDIO_COLLECTIONS) {
+        let opened = openStudioCollection(userId, collection, remote, hydrate)
+        if (collection === 'tasks') opened = opened.then(resumeStudioTasks)
+        opened.catch(reportStudioLoadFailure)
+      }
     })
     void refreshStudioBalance()
     return () => {

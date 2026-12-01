@@ -21,6 +21,7 @@ import { toast } from 'sonner'
 
 import { ChoiceChips } from '../../components/choice-chips'
 import { ModelPicker } from '../../components/model-picker'
+import { ParamField } from '../../components/param-field'
 import {
   imageMaxCount,
   imageMaxReferences,
@@ -28,12 +29,12 @@ import {
   imageResolutionsFor,
 } from '../../lib/capabilities'
 import { estimateStudioCost, type StudioModel } from '../../lib/catalog'
+import { pickStudioModel } from '../../lib/choices'
 import { submitStudioTask } from '../../lib/task-runner'
 import { releaseDraftFile, useStudioDraftStore } from '../../stores/draft-store'
 import { useStudioPreferencesStore } from '../../stores/preferences-store'
 import { useImageModelFilters } from '../hooks/use-image-model-filters'
-import { pickStudioModel, snapImageSettings } from '../lib/modes'
-import { ParamField } from './param-field'
+import { snapImageSettings } from '../lib/modes'
 import { PromptField } from './prompt-field'
 import { ReferenceArea } from './reference-area'
 import { SubmitBar } from './submit-bar'

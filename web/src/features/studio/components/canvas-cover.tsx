@@ -20,9 +20,9 @@ import { Workflow } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
-import { AssetMedia } from '../../components/asset-media'
-import { useStudioAssetStore } from '../../stores/asset-store'
-import type { StudioCanvas } from '../../types'
+import { useStudioAssetStore } from '../stores/asset-store'
+import type { StudioCanvas } from '../types'
+import { AssetMedia } from './asset-media'
 
 /** A canvas's cover asset, or a placeholder while it has no result yet. */
 export function CanvasCover(props: {
@@ -33,7 +33,7 @@ export function CanvasCover(props: {
     state.assets.find((asset) => asset.id === props.canvas.coverAssetId)
   )
   return (
-    <div
+    <span
       className={cn(
         'bg-muted flex items-center justify-center overflow-hidden',
         props.className
@@ -44,6 +44,6 @@ export function CanvasCover(props: {
       ) : (
         <Workflow className='text-muted-foreground size-6' aria-hidden='true' />
       )}
-    </div>
+    </span>
   )
 }

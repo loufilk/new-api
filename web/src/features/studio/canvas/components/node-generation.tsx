@@ -21,16 +21,17 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { ErrorState } from '@/components/error-state'
-import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 
 import { ChoiceChips } from '../../components/choice-chips'
+import { StudioCostLabel } from '../../components/cost-label'
 import { ModelPicker } from '../../components/model-picker'
+import { ParamField } from '../../components/param-field'
 import { useStudioCatalog } from '../../hooks/use-studio-catalog'
 import { estimateStudioCost } from '../../lib/catalog'
+import { useStudioPreferencesStore } from '../../stores/preferences-store'
 import { isStudioTaskActive, useStudioTaskStore } from '../../stores/task-store'
 import type {
   StudioCanvasDocument,
@@ -45,12 +46,14 @@ export type NodeGenerationProps = {
   node: StudioCanvasNode
   document: StudioCanvasDocument
   canvasId: string
-  canvasName: string
   /** Each call is one undo step. */
   onChange: (patch: Partial<StudioCanvasNodeData>) => void
 }
 
-/** Model, parameters, cost and the Generate button of an image or video node. */
+/**
+ * Model, parameters, cost and the Generate button of an image or video node.
+ * Render it inside a `StudioCatalogGate`.
+ */
 export function NodeGeneration(props: NodeGenerationProps) {
   const { t } = useTranslation()
   const soundId = useId()
@@ -59,20 +62,11 @@ export function NodeGeneration(props: NodeGenerationProps) {
   const task = useStudioTaskStore((state) =>
     state.tasks.find((item) => item.id === data.taskId)
   )
+  const favorites = useStudioPreferencesStore((state) => state.favoriteModels)
   const [submitting, setSubmitting] = useState(false)
   const models =
     data.kind === 'video' ? catalog.videoModels : catalog.imageModels
 
-  if (catalog.isLoading) return <LoadingState className='min-h-32' />
-  if (catalog.isError) {
-    return (
-      <ErrorState
-        className='min-h-40'
-        title={t('Could not load your models')}
-        onRetry={() => void catalog.refetch()}
-      />
-    )
-  }
   if (models.length === 0) {
     return (
       <p className='text-muted-foreground text-sm'>
@@ -83,10 +77,7 @@ export function NodeGeneration(props: NodeGenerationProps) {
     )
   }
 
-  const settings = resolveCanvasNodeSettings(
-    data,
-    models.map((model) => model.name)
-  )
+  const settings = resolveCanvasNodeSettings(data, models, favorites)
   const model = models.find((item) => item.name === settings.model)
   const prompt = assembleCanvasPrompt(props.document, props.node.id)
   const references = canvasReferenceAssetIds(
@@ -108,7 +99,6 @@ export function NodeGeneration(props: NodeGenerationProps) {
         settings,
         model,
         canvasId: props.canvasId,
-        canvasName: props.canvasName,
       })
       if (!result) return
       if (result.unreadable > 0) {
@@ -131,17 +121,15 @@ export function NodeGeneration(props: NodeGenerationProps) {
 
   return (
     <div className='flex flex-col gap-3'>
-      <div className='flex flex-col gap-1.5'>
-        <span className='text-sm font-medium'>{t('Model')}</span>
+      <ParamField label={t('Model')}>
         <ModelPicker
           models={models}
           value={settings.model}
           onChange={(name) => props.onChange({ model: name })}
         />
-      </div>
+      </ParamField>
       {settings.resolutions.length > 0 ? (
-        <div className='flex flex-col gap-1.5'>
-          <span className='text-sm font-medium'>{t('Output clarity')}</span>
+        <ParamField label={t('Output clarity')}>
           <ChoiceChips
             label={t('Output clarity')}
             value={settings.resolution}
@@ -151,11 +139,10 @@ export function NodeGeneration(props: NodeGenerationProps) {
               label: value.toUpperCase(),
             }))}
           />
-        </div>
+        </ParamField>
       ) : null}
       {settings.ratios.length > 0 ? (
-        <div className='flex flex-col gap-1.5'>
-          <span className='text-sm font-medium'>{t('Aspect ratio')}</span>
+        <ParamField label={t('Aspect ratio')}>
           <ChoiceChips
             label={t('Aspect ratio')}
             value={settings.ratio}
@@ -165,11 +152,10 @@ export function NodeGeneration(props: NodeGenerationProps) {
               label: value === 'auto' ? t('Auto') : value,
             }))}
           />
-        </div>
+        </ParamField>
       ) : null}
       {settings.durations.length > 0 ? (
-        <div className='flex flex-col gap-1.5'>
-          <span className='text-sm font-medium'>{t('Video length')}</span>
+        <ParamField label={t('Video length')}>
           <ChoiceChips
             label={t('Video length')}
             value={String(settings.duration)}
@@ -179,7 +165,7 @@ export function NodeGeneration(props: NodeGenerationProps) {
               label: t('{{count}}s', { count: seconds }),
             }))}
           />
-        </div>
+        </ParamField>
       ) : null}
       {settings.audioSupported ? (
         <div className='flex items-center gap-2'>
@@ -205,9 +191,7 @@ export function NodeGeneration(props: NodeGenerationProps) {
           )}
         </p>
       ) : null}
-      <p className='text-muted-foreground text-xs'>
-        {cost ? t('Estimated {{cost}}', { cost }) : t('Billed by usage')}
-      </p>
+      <StudioCostLabel cost={cost} className='text-muted-foreground text-xs' />
       <Button
         disabled={busy || !prompt || missingReference}
         onClick={() => void generate()}

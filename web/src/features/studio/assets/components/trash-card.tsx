@@ -24,8 +24,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { formatTimestampToDate } from '@/lib/format'
 
 import { AssetMedia } from '../../components/asset-media'
+import { CanvasCover } from '../../components/canvas-cover'
 import type { LibraryItem } from '../lib/library'
-import { CanvasCover } from './canvas-cover'
 
 /** A deleted asset or canvas with its restore and permanent-delete buttons. */
 export function TrashCard(props: {

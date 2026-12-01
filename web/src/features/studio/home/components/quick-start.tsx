@@ -26,13 +26,13 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
 import { ChoiceChips } from '../../components/choice-chips'
+import { DraftImageField } from '../../components/draft-image-field'
 import { useStudioCanvasStore } from '../../stores/canvas-store'
 import {
   releaseDraftFile,
   useStudioDraftStore,
   type DraftFile,
 } from '../../stores/draft-store'
-import { DraftImageField } from '../../video/components/draft-image-field'
 
 type QuickStartKind = 'image' | 'video'
 

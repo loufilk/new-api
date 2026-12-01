@@ -21,10 +21,11 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 
-import { useStudioActions } from '../../lib/actions'
-import { canRetryStudioTask, retryStudioTask } from '../../lib/task-runner'
-import { useStudioTaskStore } from '../../stores/task-store'
-import type { StudioTask } from '../../types'
+import { useStudioActions } from '../lib/actions'
+import { canRetryStudioTask, retryStudioTask } from '../lib/task-runner'
+import { STUDIO_TASK_STATUS_LABELS } from '../lib/task-status'
+import { useStudioTaskStore } from '../stores/task-store'
+import type { StudioTask } from '../types'
 
 type FailureCardProps = {
   task: StudioTask
@@ -43,7 +44,9 @@ export function FailureCard(props: FailureCardProps) {
           aria-hidden='true'
           className='text-destructive size-4 shrink-0'
         />
-        <h3 className='text-sm font-medium'>{t('Failed')}</h3>
+        <h3 className='text-sm font-medium'>
+          {t(STUDIO_TASK_STATUS_LABELS.failed)}
+        </h3>
         <span className='text-muted-foreground truncate text-xs'>
           {task.recipe.model}
         </span>

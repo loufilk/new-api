@@ -16,14 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Copy, Pencil, Trash2, Workflow } from 'lucide-react'
+import { Copy, Pencil, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { formatTimestampToDate } from '@/lib/format'
 
-import { AssetMedia } from '../../components/asset-media'
-import { useStudioAssetStore } from '../../stores/asset-store'
+import { CanvasCover } from '../../components/canvas-cover'
 import type { StudioCanvas } from '../../types'
 
 type CanvasCardProps = {
@@ -38,25 +37,16 @@ type CanvasCardProps = {
 export function CanvasCard(props: CanvasCardProps) {
   const { t } = useTranslation()
   const canvas = props.canvas
-  const cover = useStudioAssetStore((state) =>
-    state.assets.find((asset) => asset.id === canvas.coverAssetId)
-  )
 
   return (
     <article className='bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border'>
       <button
         type='button'
-        className='bg-muted focus-visible:ring-ring block aspect-video w-full outline-none focus-visible:ring-2 focus-visible:ring-inset'
+        className='focus-visible:ring-ring block aspect-video w-full outline-none focus-visible:ring-2 focus-visible:ring-inset'
         aria-label={t('Open {{name}}', { name: canvas.name })}
         onClick={props.onOpen}
       >
-        {cover ? (
-          <AssetMedia asset={cover} />
-        ) : (
-          <span className='text-muted-foreground flex size-full items-center justify-center'>
-            <Workflow className='size-8' aria-hidden='true' />
-          </span>
-        )}
+        <CanvasCover canvas={canvas} className='size-full' />
       </button>
       <div className='flex min-w-0 items-center gap-1 p-2'>
         <div className='min-w-0 flex-1'>

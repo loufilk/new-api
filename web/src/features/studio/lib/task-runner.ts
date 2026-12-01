@@ -32,7 +32,7 @@ import {
 import { STUDIO_STORAGE_SAVE_FAILED } from '../storage/errors'
 import { useStudioAssetStore, type NewStudioAsset } from '../stores/asset-store'
 import { useStudioNotificationStore } from '../stores/notification-store'
-import { useStudioTaskStore } from '../stores/task-store'
+import { isStudioTaskActive, useStudioTaskStore } from '../stores/task-store'
 import type {
   StudioAssetOrigin,
   StudioRecipe,
@@ -40,11 +40,18 @@ import type {
   StudioTaskRemote,
 } from '../types'
 import { refreshStudioBalance } from './balance'
-import { resolveImageSize, resolveVideoSize } from './capabilities'
+import {
+  getVideoCapability,
+  resolveImageSize,
+  resolveVideoSize,
+} from './capabilities'
 import type { StudioModel } from './catalog'
 import { getStudioDeviceId } from './device'
 
-/** Request inputs that cannot be persisted (files) live here until reload. */
+/**
+ * Request inputs that cannot be persisted (files). They are kept while the
+ * task can still run or be retried: until it succeeds or is removed.
+ */
 type TaskInput = {
   group: string
   files: File[]
@@ -55,8 +62,19 @@ const MAX_CONCURRENT = 2
 const VIDEO_POLL_LIMIT_MS = 30 * 60_000
 
 const inputs = new Map<string, TaskInput>()
+/** Videos picked up by `resumeStudioTasks` that this page is following. */
+const followed = new Set<string>()
 const queue: string[] = []
 let running = 0
+
+// A removed task can no longer be retried: let go of its files.
+useStudioTaskStore.subscribe((state, previous) => {
+  if (state.tasks === previous.tasks || inputs.size === 0) return
+  const present = new Set(state.tasks.map((task) => task.id))
+  for (const id of inputs.keys()) {
+    if (!present.has(id)) inputs.delete(id)
+  }
+})
 
 /** A device that has not reported for this long no longer runs its tasks. */
 export const TASK_STALE_AFTER_MS = 120_000
@@ -146,17 +164,17 @@ async function runImage(
     mask: input.mask,
     transparent: recipe.mode === 'remove-background',
     scale: recipe.mode === 'upscale' ? recipe.scale : undefined,
+    mode: recipe.mode,
   })
   if (result.images.length === 0) {
     throw new Error(
       'No usable images were returned. Check request status and billing before submitting again.'
     )
   }
-  const assetIds: string[] = []
-  for (const [index, image] of result.images.entries()) {
-    const blob = await imageBlob(image.url)
-    assetIds.push(
-      await addResultAsset(
+  const assetIds = await Promise.all(
+    result.images.map(async (image, index) => {
+      const blob = await imageBlob(image.url)
+      return addResultAsset(
         {
           kind: 'work',
           mediaType: 'image',
@@ -171,14 +189,14 @@ async function runImage(
         },
         image.url
       )
-    )
-  }
+    })
+  )
   return { assetIds, billingReview: result.billingReview }
 }
 
 async function followVideo(
   task: StudioTask,
-  remote: Extract<StudioTaskRemote, { kind: 'video' }>
+  remote: StudioTaskRemote
 ): Promise<Partial<StudioTask>> {
   const deadline = Date.now() + VIDEO_POLL_LIMIT_MS
   let delay = 3000
@@ -238,7 +256,11 @@ async function runVideo(
     group: input.group,
     model: recipe.model,
     prompt: recipe.prompt,
-    size: resolveVideoSize(recipe.ratio, recipe.resolution),
+    size: resolveVideoSize(
+      getVideoCapability(recipe.model),
+      recipe.ratio,
+      recipe.resolution
+    ),
     duration: recipe.duration,
     images: input.files,
     audio: recipe.audio || undefined,
@@ -258,7 +280,7 @@ async function settle(
   work: Promise<Partial<StudioTask>>
 ): Promise<void> {
   const store = useStudioTaskStore.getState()
-  const kind = task.recipe.kind
+  let succeeded = false
   try {
     const change = await work
     store.updateTask(task.id, {
@@ -266,25 +288,30 @@ async function settle(
       status: 'succeeded',
       finishedAt: Date.now(),
     })
-    useStudioNotificationStore.getState().push({
-      kind: 'task',
-      id: `task-${task.id}`,
-      title: kind === 'image' ? 'Image task finished' : 'Video task finished',
-      taskId: task.id,
-    })
+    succeeded = true
+    // A finished task is never sent again; a failed one keeps its inputs
+    // for a retry.
+    inputs.delete(task.id)
   } catch (error) {
     store.updateTask(task.id, {
       status: 'failed',
       error: describeError(error),
       finishedAt: Date.now(),
     })
-    useStudioNotificationStore.getState().push({
-      kind: 'task',
-      id: `task-${task.id}`,
-      title: kind === 'image' ? 'Image task failed' : 'Video task failed',
-      taskId: task.id,
-    })
   }
+  followed.delete(task.id)
+  let title: string
+  if (task.recipe.kind === 'image') {
+    title = succeeded ? 'Image task finished' : 'Image task failed'
+  } else {
+    title = succeeded ? 'Video task finished' : 'Video task failed'
+  }
+  useStudioNotificationStore.getState().push({
+    kind: 'task',
+    id: `task-${task.id}`,
+    title,
+    taskId: task.id,
+  })
   void refreshStudioBalance()
 }
 
@@ -309,6 +336,27 @@ function pump(): void {
   }
 }
 
+function enqueue(
+  fields: Pick<StudioTask, 'recipe' | 'origin' | 'estimatedCost' | 'retryOf'>,
+  input: TaskInput
+): StudioTask {
+  const task: StudioTask = {
+    ...fields,
+    id: nanoid(),
+    status: 'queued',
+    assetIds: [],
+    createdAt: Date.now(),
+    deviceId: getStudioDeviceId(),
+    heartbeatAt: Date.now(),
+  }
+  inputs.set(task.id, input)
+  useStudioTaskStore.getState().addTask(task)
+  queue.push(task.id)
+  keepTasksAlive()
+  pump()
+  return task
+}
+
 export function submitStudioTask(params: {
   recipe: StudioRecipe
   origin: StudioAssetOrigin
@@ -317,27 +365,18 @@ export function submitStudioTask(params: {
   mask?: Blob
   estimatedCost?: string | null
 }): StudioTask {
-  const task: StudioTask = {
-    id: nanoid(),
-    recipe: params.recipe,
-    status: 'queued',
-    origin: params.origin,
-    estimatedCost: params.estimatedCost ?? undefined,
-    assetIds: [],
-    createdAt: Date.now(),
-    deviceId: getStudioDeviceId(),
-    heartbeatAt: Date.now(),
-  }
-  inputs.set(task.id, {
-    group: params.model.group,
-    files: params.files ?? [],
-    mask: params.mask,
-  })
-  useStudioTaskStore.getState().addTask(task)
-  queue.push(task.id)
-  keepTasksAlive()
-  pump()
-  return task
+  return enqueue(
+    {
+      recipe: params.recipe,
+      origin: params.origin,
+      estimatedCost: params.estimatedCost ?? undefined,
+    },
+    {
+      group: params.model.group,
+      files: params.files ?? [],
+      mask: params.mask,
+    }
+  )
 }
 
 /** Only tasks still waiting in the local queue can be withdrawn. */
@@ -363,24 +402,15 @@ export function retryStudioTask(id: string): StudioTask | null {
   const task = findTask(id)
   const input = inputs.get(id)
   if (!task || !input || !canRetryStudioTask(task)) return null
-  const next: StudioTask = {
-    id: nanoid(),
-    recipe: task.recipe,
-    status: 'queued',
-    origin: task.origin,
-    estimatedCost: task.estimatedCost,
-    retryOf: task.id,
-    assetIds: [],
-    createdAt: Date.now(),
-    deviceId: getStudioDeviceId(),
-    heartbeatAt: Date.now(),
-  }
-  inputs.set(next.id, input)
-  useStudioTaskStore.getState().addTask(next)
-  queue.push(next.id)
-  keepTasksAlive()
-  pump()
-  return next
+  return enqueue(
+    {
+      recipe: task.recipe,
+      origin: task.origin,
+      estimatedCost: task.estimatedCost,
+      retryOf: task.id,
+    },
+    input
+  )
 }
 
 let heartbeat: ReturnType<typeof setInterval> | null = null
@@ -395,18 +425,17 @@ function keepTasksAlive(): void {
     const store = useStudioTaskStore.getState()
     const deviceId = getStudioDeviceId()
     const active = store.tasks.filter(
-      (task) =>
-        task.deviceId === deviceId &&
-        (task.status === 'queued' || task.status === 'running')
+      (task) => task.deviceId === deviceId && isStudioTaskActive(task)
     )
     if (active.length === 0 && heartbeat !== null) {
       clearInterval(heartbeat)
       heartbeat = null
       return
     }
-    for (const task of active) {
-      store.updateTask(task.id, { heartbeatAt: Date.now() })
-    }
+    store.updateTasks(
+      active.map((task) => task.id),
+      { heartbeatAt: Date.now() }
+    )
   }, HEARTBEAT_INTERVAL_MS)
 }
 
@@ -423,14 +452,14 @@ export function resumeStudioTasks(): void {
   const store = useStudioTaskStore.getState()
   const deviceId = getStudioDeviceId()
   for (const task of store.tasks) {
-    if (task.status !== 'queued' && task.status !== 'running') continue
-    if (inputs.has(task.id)) continue
+    if (!isStudioTaskActive(task)) continue
+    if (inputs.has(task.id) || followed.has(task.id)) continue
     const foreign = task.deviceId !== undefined && task.deviceId !== deviceId
     const lastSeen = task.heartbeatAt ?? task.createdAt
     if (foreign && Date.now() - lastSeen <= TASK_STALE_AFTER_MS) continue
-    if (task.status === 'running' && task.remote?.kind === 'video') {
-      // A marker keeps a second resume from following the same task twice.
-      inputs.set(task.id, { group: task.remote.group, files: [] })
+    if (task.status === 'running' && task.remote) {
+      // A second resume must not follow the same task twice.
+      followed.add(task.id)
       store.updateTask(task.id, { deviceId, heartbeatAt: Date.now() })
       keepTasksAlive()
       void settle(task, followVideo(task, task.remote))

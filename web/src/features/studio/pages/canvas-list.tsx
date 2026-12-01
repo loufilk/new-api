@@ -27,8 +27,8 @@ import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 
 import { CanvasCard } from '../canvas/components/canvas-card'
-import { RenameCanvasDialog } from '../canvas/components/rename-canvas-dialog'
 import { StudioPageHeader } from '../components/page-header'
+import { RenameDialog } from '../components/rename-dialog'
 import { useStudioCanvasStore } from '../stores/canvas-store'
 import type { StudioCanvas } from '../types'
 
@@ -115,16 +115,19 @@ export function StudioCanvasListPage() {
           </ul>
         ) : null}
       </section>
-      {renaming ? (
-        <RenameCanvasDialog
-          key={renaming.id}
-          name={renaming.name}
-          onRename={(name) =>
+      <RenameDialog
+        open={renaming !== null}
+        title={t('Rename canvas')}
+        label={t('Canvas name')}
+        name={renaming?.name ?? ''}
+        maxLength={80}
+        onRename={(name) => {
+          if (renaming) {
             useStudioCanvasStore.getState().renameCanvas(renaming.id, name)
           }
-          onClose={() => setRenaming(null)}
-        />
-      ) : null}
+        }}
+        onClose={() => setRenaming(null)}
+      />
       <ConfirmDialog
         open={trashing !== null}
         onOpenChange={(next) => {

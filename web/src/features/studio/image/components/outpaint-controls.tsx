@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 import { ChoiceChips } from '../../components/choice-chips'
+import { ParamField } from '../../components/param-field'
 import type { DraftFile } from '../../stores/draft-store'
 import {
   OUTPAINT_MAX_PADDING,
@@ -31,7 +32,6 @@ import {
   type OutpaintExpansion,
 } from '../lib/outpaint'
 import { useImageEditSessionStore } from '../stores/edit-session-store'
-import { ParamField } from './param-field'
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
 

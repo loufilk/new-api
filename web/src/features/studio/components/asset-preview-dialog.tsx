@@ -16,27 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatBytes, formatTimestampToDate } from '@/lib/format'
 
-import { AssetMedia } from '../../components/asset-media'
-import { useStudioAssetStore } from '../../stores/asset-store'
-import type { StudioAsset } from '../../types'
+import type { StudioAsset } from '../types'
+import { AssetMedia } from './asset-media'
 
-type AssetDialogProps = {
+type AssetPreviewDialogProps = {
   /** null keeps the dialog closed. */
   asset: StudioAsset | null
   onClose: () => void
 }
 
-export function AssetPreviewDialog(props: AssetDialogProps) {
+/** An asset at full size, with its facts and the prompt that made it. */
+export function AssetPreviewDialog(props: AssetPreviewDialogProps) {
   const { i18n } = useTranslation()
   const asset = props.asset
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -67,62 +63,6 @@ export function AssetPreviewDialog(props: AssetDialogProps) {
             </p>
           ) : null}
         </div>
-      ) : null}
-    </Dialog>
-  )
-}
-
-function RenameForm(props: { asset: StudioAsset; onClose: () => void }) {
-  const { t } = useTranslation()
-  const [name, setName] = useState(props.asset.name)
-  return (
-    <form
-      className='flex flex-col gap-4'
-      onSubmit={(event) => {
-        event.preventDefault()
-        useStudioAssetStore.getState().renameAsset(props.asset.id, name)
-        props.onClose()
-      }}
-    >
-      <div className='flex flex-col gap-2'>
-        <Label htmlFor='studio-asset-name'>{t('Name')}</Label>
-        <Input
-          id='studio-asset-name'
-          value={name}
-          maxLength={120}
-          autoFocus
-          onChange={(event) => setName(event.target.value)}
-        />
-      </div>
-      <div className='flex justify-end gap-2'>
-        <Button type='button' variant='outline' onClick={props.onClose}>
-          {t('Cancel')}
-        </Button>
-        <Button type='submit' disabled={!name.trim()}>
-          {t('Save')}
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-export function AssetRenameDialog(props: AssetDialogProps) {
-  const { t } = useTranslation()
-  return (
-    <Dialog
-      open={props.asset !== null}
-      onOpenChange={(open) => {
-        if (!open) props.onClose()
-      }}
-      title={t('Rename')}
-      contentClassName='sm:max-w-md'
-    >
-      {props.asset ? (
-        <RenameForm
-          key={props.asset.id}
-          asset={props.asset}
-          onClose={props.onClose}
-        />
       ) : null}
     </Dialog>
   )

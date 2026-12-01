@@ -22,13 +22,12 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 
-import { useStudioActions } from '../../lib/actions'
+import { FailureCard } from '../../components/failure-card'
+import { cancelStudioTask } from '../../lib/task-runner'
 import {
-  cancelStudioTask,
-  canRetryStudioTask,
-  retryStudioTask,
-} from '../../lib/task-runner'
-import { useStudioTaskStore } from '../../stores/task-store'
+  STUDIO_TASK_STATUS_LABELS,
+  STUDIO_TASK_STATUS_VARIANTS,
+} from '../../lib/task-status'
 import type { StudioTask } from '../../types'
 
 type VideoTaskRowProps = {
@@ -38,21 +37,22 @@ type VideoTaskRowProps = {
 /** A queued, running or failed video task shown above the results. */
 export function VideoTaskRow(props: VideoTaskRowProps) {
   const { t } = useTranslation()
-  const actions = useStudioActions()
-  const removeTasks = useStudioTaskStore((state) => state.removeTasks)
   const task = props.task
-  const failed = task.status === 'failed'
 
-  let label = t('Queued')
-  if (task.status === 'running') label = t('Generating')
-  if (failed) label = t('Failed')
+  if (task.status === 'failed') {
+    return (
+      <li className='min-w-0'>
+        <FailureCard task={task} />
+      </li>
+    )
+  }
 
   return (
     <li className='bg-card flex min-w-0 flex-col gap-1.5 rounded-lg border p-3'>
       <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
         <StatusBadge
-          label={label}
-          variant={failed ? 'danger' : 'info'}
+          label={t(STUDIO_TASK_STATUS_LABELS[task.status])}
+          variant={STUDIO_TASK_STATUS_VARIANTS[task.status]}
           copyable={false}
         />
         <span className='text-muted-foreground min-w-0 truncate text-xs'>
@@ -65,18 +65,13 @@ export function VideoTaskRow(props: VideoTaskRowProps) {
       {task.status === 'running' && task.progress ? (
         <Progress value={task.progress} aria-label={t('Progress')} />
       ) : null}
-      {failed ? (
-        <p role='alert' className='text-destructive text-xs break-words'>
-          {t(task.error ?? 'Generation failed')}
-        </p>
-      ) : null}
       {task.billingReview ? (
         <p className='text-muted-foreground text-xs'>
           {t('Billing is under review; retrying is not free.')}
         </p>
       ) : null}
-      <div className='flex flex-wrap gap-1.5'>
-        {task.status === 'queued' ? (
+      {task.status === 'queued' ? (
+        <div className='flex flex-wrap gap-1.5'>
           <Button
             size='xs'
             variant='outline'
@@ -84,35 +79,8 @@ export function VideoTaskRow(props: VideoTaskRowProps) {
           >
             {t('Cancel')}
           </Button>
-        ) : null}
-        {failed && canRetryStudioTask(task) ? (
-          <Button
-            size='xs'
-            variant='outline'
-            onClick={() => retryStudioTask(task.id)}
-          >
-            {t('Retry')}
-          </Button>
-        ) : null}
-        {failed && !canRetryStudioTask(task) ? (
-          <Button
-            size='xs'
-            variant='outline'
-            onClick={() => actions.remake(task.recipe)}
-          >
-            {t('Edit and resubmit')}
-          </Button>
-        ) : null}
-        {failed ? (
-          <Button
-            size='xs'
-            variant='ghost'
-            onClick={() => removeTasks([task.id])}
-          >
-            {t('Dismiss')}
-          </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </li>
   )
 }

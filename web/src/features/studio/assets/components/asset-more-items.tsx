@@ -22,18 +22,12 @@ import { toast } from 'sonner'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 
 import { useStudioCatalog } from '../../hooks/use-studio-catalog'
+import { visibleEditTools } from '../../image/lib/modes'
 import { useStudioActions } from '../../lib/actions'
-import { getVideoCapability, imageModelSupports } from '../../lib/capabilities'
 import { useStudioAssetStore } from '../../stores/asset-store'
 import { useStudioCanvasStore } from '../../stores/canvas-store'
-import type { StudioAsset, StudioImageMode } from '../../types'
-
-const EDIT_MODES: StudioImageMode[] = [
-  'inpaint',
-  'outpaint',
-  'remove-background',
-  'erase',
-]
+import type { StudioAsset } from '../../types'
+import { modelsForVideoTab } from '../../video/lib/video-options'
 
 type AssetMoreItemsProps = {
   asset: StudioAsset
@@ -55,15 +49,9 @@ export function AssetMoreItems(props: AssetMoreItemsProps) {
   })
   const isWorkImage = asset.kind === 'work' && asset.mediaType === 'image'
   const canEdit =
-    isWorkImage &&
-    catalog.imageModels.some((model) =>
-      EDIT_MODES.some((mode) => imageModelSupports(model.name, mode))
-    )
+    isWorkImage && visibleEditTools(catalog.imageModels).length > 0
   const canMakeVideo =
-    isWorkImage &&
-    catalog.videoModels.some(
-      (model) => getVideoCapability(model.name).maxReferenceImages > 0
-    )
+    isWorkImage && modelsForVideoTab(catalog.videoModels, 'image').length > 0
 
   return (
     <>

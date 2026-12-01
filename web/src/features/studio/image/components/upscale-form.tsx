@@ -22,19 +22,20 @@ import { toast } from 'sonner'
 
 import { ChoiceChips } from '../../components/choice-chips'
 import { ModelPicker } from '../../components/model-picker'
+import { ParamField } from '../../components/param-field'
 import {
   imageRatiosFor,
   imageResolutionsFor,
   STUDIO_UPSCALE_FACTORS,
 } from '../../lib/capabilities'
 import { estimateStudioCost, type StudioModel } from '../../lib/catalog'
+import { pickStudioModel, snapChoice } from '../../lib/choices'
 import { submitStudioTask } from '../../lib/task-runner'
 import { useStudioDraftStore } from '../../stores/draft-store'
 import { useStudioPreferencesStore } from '../../stores/preferences-store'
 import { loadImage } from '../lib/canvas-io'
 import { upscalePromptFor } from '../lib/edit-prompts'
-import { pickStudioModel, ratioForImage, resolveChoice } from '../lib/modes'
-import { ParamField } from './param-field'
+import { ratioForImage } from '../lib/modes'
 import { SourcePicker } from './source-picker'
 import { SubmitBar } from './submit-bar'
 
@@ -54,7 +55,7 @@ export function UpscaleForm(props: UpscaleFormProps) {
   if (!model) return null
 
   const source = draft.upscaleSource
-  const factor = resolveChoice(draft.upscaleFactor, STUDIO_UPSCALE_FACTORS) ?? 2
+  const factor = snapChoice(draft.upscaleFactor, STUDIO_UPSCALE_FACTORS)
   const cost = estimateStudioCost(model, 1)
 
   const submit = async () => {

@@ -21,7 +21,9 @@ import { create } from 'zustand'
 
 import {
   deleteStudioRecord,
+  keepUnchangedStudioRecords,
   listStudioRecords,
+  mergeStudioRecords,
   putStudioRecord,
   saveInBackground,
 } from '../storage/studio-db'
@@ -34,7 +36,7 @@ type NotificationState = {
   notifications: StudioNotification[]
   hydrate: (ownerId: number) => Promise<void>
   push: (
-    input: Pick<StudioNotification, 'kind' | 'title' | 'params' | 'taskId'> & {
+    input: Pick<StudioNotification, 'kind' | 'title' | 'taskId'> & {
       /** Fixed id, so the same event reported twice is one notification. */
       id?: string
     }
@@ -58,12 +60,12 @@ export const useStudioNotificationStore = create<NotificationState>(
         'notifications'
       )
       if (get().ownerId !== ownerId) return
-      const known = new Set(get().notifications.map((item) => item.id))
       set({
-        notifications: [
-          ...get().notifications,
-          ...stored.filter((item) => !known.has(item.id)),
-        ].sort((a, b) => b.createdAt - a.createdAt),
+        notifications: mergeStudioRecords(
+          get().notifications,
+          stored,
+          (item) => item.createdAt
+        ),
       })
     },
 
@@ -75,13 +77,16 @@ export const useStudioNotificationStore = create<NotificationState>(
         'notifications'
       )
       if (get().ownerId !== ownerId) return
-      const remote = new Set(stored.map((item) => item.id))
-      const pending = get().notifications.filter((item) => !remote.has(item.id))
-      set({
-        notifications: [...pending, ...stored]
-          .sort((a, b) => b.createdAt - a.createdAt)
-          .slice(0, MAX_NOTIFICATIONS),
-      })
+      // Stored records win; local ones whose write is still in flight stay.
+      const notifications = keepUnchangedStudioRecords(
+        get().notifications,
+        mergeStudioRecords(
+          stored,
+          get().notifications,
+          (item) => item.createdAt
+        ).slice(0, MAX_NOTIFICATIONS)
+      )
+      if (notifications !== get().notifications) set({ notifications })
     },
 
     push: (input) => {

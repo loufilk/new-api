@@ -19,6 +19,7 @@ import (
 
 type sessionRelayObserved struct {
 	Path       string
+	RequestURI string
 	Group      string
 	TokenGroup string
 	TokenID    int
@@ -46,13 +47,15 @@ func runSessionRelay(t *testing.T, method, path, group string, quota int, access
 
 	var observed *sessionRelayObserved
 	router := gin.New()
-	router.Handle(method, strings.Replace(path, "task_1", ":task_id", 1), func(c *gin.Context) {
+	routePath, _, _ := strings.Cut(path, "?")
+	router.Handle(method, strings.Replace(routePath, "task_1", ":task_id", 1), func(c *gin.Context) {
 		c.Set("id", user.Id)
 		c.Set("use_access_token", accessToken)
 		common.SetContextKey(c, constant.ContextKeyUsingGroup, user.Group)
 	}, SessionRelay(), func(c *gin.Context) {
 		observed = &sessionRelayObserved{
 			Path:       c.Request.URL.Path,
+			RequestURI: c.Request.RequestURI,
 			Group:      common.GetContextKeyString(c, constant.ContextKeyUsingGroup),
 			TokenGroup: common.GetContextKeyString(c, constant.ContextKeyTokenGroup),
 			TokenID:    c.GetInt("token_id"),
@@ -82,10 +85,12 @@ func TestSessionRelayEntersTheRelayAsAWalletOnlyRequest(t *testing.T) {
 		path      string
 		group     string
 		wantPath  string
+		wantURI   string
 		wantGroup string
 	}{
-		{name: "account group by default", path: "/pg/images/generations", wantPath: "/v1/images/generations", wantGroup: "default"},
-		{name: "usable group chosen by the caller", path: "/pg/videos", group: "video", wantPath: "/v1/videos", wantGroup: "video"},
+		{name: "account group by default", path: "/pg/images/generations", wantPath: "/v1/images/generations", wantURI: "/v1/images/generations", wantGroup: "default"},
+		{name: "usable group chosen by the caller", path: "/pg/videos", group: "video", wantPath: "/v1/videos", wantURI: "/v1/videos", wantGroup: "video"},
+		{name: "query string is kept", path: "/pg/videos?async=true&n=2", wantPath: "/v1/videos", wantURI: "/v1/videos?async=true&n=2", wantGroup: "default"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -94,6 +99,7 @@ func TestSessionRelayEntersTheRelayAsAWalletOnlyRequest(t *testing.T) {
 			require.Equal(t, http.StatusNoContent, recorder.Code)
 			require.NotNil(t, observed)
 			assert.Equal(t, test.wantPath, observed.Path)
+			assert.Equal(t, test.wantURI, observed.RequestURI)
 			assert.Equal(t, test.wantGroup, observed.Group)
 			assert.Equal(t, test.wantGroup, observed.TokenGroup)
 			assert.Zero(t, observed.TokenID)

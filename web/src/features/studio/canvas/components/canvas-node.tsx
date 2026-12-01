@@ -31,6 +31,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
 import { AssetMedia } from '../../components/asset-media'
+import { STUDIO_TASK_STATUS_LABELS } from '../../lib/task-status'
 import { useStudioAssetStore } from '../../stores/asset-store'
 import { isStudioTaskActive, useStudioTaskStore } from '../../stores/task-store'
 import type { StudioTask } from '../../types'
@@ -46,9 +47,7 @@ function NodeTaskOverlay(props: { task: StudioTask }) {
       className='bg-background/80 absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-sm'
     >
       <Spinner aria-hidden='true' />
-      <span>
-        {props.task.status === 'queued' ? t('Queued') : t('Generating')}
-      </span>
+      <span>{t(STUDIO_TASK_STATUS_LABELS[props.task.status])}</span>
       {props.task.progress ? (
         <Progress value={props.task.progress} aria-label={t('Progress')} />
       ) : null}
@@ -113,7 +112,7 @@ export function CanvasNode(props: NodeProps<CanvasFlowNode>) {
         </p>
         {task?.status === 'failed' ? (
           <p role='alert' className='text-destructive text-xs break-words'>
-            {t('Failed')}
+            {t(STUDIO_TASK_STATUS_LABELS[task.status])}
             {task.error ? `: ${t(task.error)}` : ''}
           </p>
         ) : null}

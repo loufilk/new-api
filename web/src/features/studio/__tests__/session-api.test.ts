@@ -164,7 +164,6 @@ describe('studio requests use the account session, never an API key', () => {
       group: 'video',
       model: 'minimax-h3',
       prompt: 'waves',
-      size: '',
       duration: 4,
       images: [],
     })

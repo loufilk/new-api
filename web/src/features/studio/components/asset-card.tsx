@@ -16,25 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Copy, Download, MoreHorizontal, Star } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
-import {
-  downloadStudioAsset,
-  toggleStudioFavorite,
-  useStudioActions,
-} from '../lib/actions'
 import type { StudioAsset } from '../types'
+import { AssetActions } from './asset-actions'
 import { AssetMedia } from './asset-media'
 
 type AssetCardProps = {
@@ -55,9 +44,7 @@ type AssetCardProps = {
  */
 export function AssetCard(props: AssetCardProps) {
   const { t } = useTranslation()
-  const actions = useStudioActions()
   const asset = props.asset
-  const recipe = asset.recipe
 
   return (
     <article
@@ -102,63 +89,7 @@ export function AssetCard(props: AssetCardProps) {
             </p>
           ) : null}
         </div>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon-sm'
-          aria-label={t('Download')}
-          title={t('Download')}
-          onClick={() => void downloadStudioAsset(asset)}
-        >
-          <Download aria-hidden='true' />
-        </Button>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon-sm'
-          aria-label={
-            asset.favorite ? t('Remove from favorites') : t('Add to favorites')
-          }
-          aria-pressed={asset.favorite}
-          title={
-            asset.favorite ? t('Remove from favorites') : t('Add to favorites')
-          }
-          onClick={() => toggleStudioFavorite(asset)}
-        >
-          <Star
-            aria-hidden='true'
-            className={cn(asset.favorite && 'fill-amber-400 text-amber-500')}
-          />
-        </Button>
-        {recipe ? (
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-sm'
-            aria-label={t('Remake')}
-            title={t('Remake')}
-            onClick={() => actions.remake(recipe)}
-          >
-            <Copy aria-hidden='true' />
-          </Button>
-        ) : null}
-        {props.more ? (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={t('More')}
-                />
-              }
-            >
-              <MoreHorizontal aria-hidden='true' />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end'>{props.more}</DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+        <AssetActions asset={asset} more={props.more} />
       </div>
     </article>
   )

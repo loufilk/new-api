@@ -99,7 +99,11 @@ describe('resolveCanvasNodeSettings', () => {
       audio: true,
     })
 
-    const settings = resolveCanvasNodeSettings(node.data, ['sora-2'])
+    const settings = resolveCanvasNodeSettings(
+      node.data,
+      [{ name: 'sora-2' }],
+      []
+    )
 
     expect(settings.ratio).toBe('16:9')
     expect(settings.duration).toBe(4)
@@ -113,15 +117,43 @@ describe('resolveCanvasNodeSettings', () => {
       audio: true,
     })
 
-    const settings = resolveCanvasNodeSettings(node.data, ['kling-v2'])
+    const settings = resolveCanvasNodeSettings(
+      node.data,
+      [{ name: 'kling-v2' }],
+      []
+    )
 
     expect(settings.model).toBe('kling-v2')
     expect(settings.audioSupported).toBe(false)
     expect(settings.audio).toBe(false)
   })
 
+  it('prefers a favourite model when the node names none that is available', () => {
+    const node = canvasNode('clip', { kind: 'video', model: 'retired-model' })
+
+    const settings = resolveCanvasNodeSettings(
+      node.data,
+      [{ name: 'kling-v2' }, { name: 'sora-2' }],
+      ['sora-2']
+    )
+
+    expect(settings.model).toBe('sora-2')
+  })
+
+  it('keeps the model of the node over a favourite one', () => {
+    const node = canvasNode('clip', { kind: 'video', model: 'kling-v2' })
+
+    const settings = resolveCanvasNodeSettings(
+      node.data,
+      [{ name: 'kling-v2' }, { name: 'sora-2' }],
+      ['sora-2']
+    )
+
+    expect(settings.model).toBe('kling-v2')
+  })
+
   it('resolves to no model when the account has none', () => {
-    const settings = resolveCanvasNodeSettings(canvasNode('image').data, [])
+    const settings = resolveCanvasNodeSettings(canvasNode('image').data, [], [])
 
     expect(settings.model).toBe('')
   })

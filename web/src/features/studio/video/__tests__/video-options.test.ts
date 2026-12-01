@@ -121,7 +121,8 @@ describe('video parameter snapping', () => {
   it('falls back to a supported tab and model when the draft names neither', () => {
     const selection = resolveVideoSelection(
       [model('sora-2')],
-      draft({ tab: 'frames', model: 'kling-v2' })
+      draft({ tab: 'frames', model: 'kling-v2' }),
+      []
     )
 
     expect(selection.tab).toBe('text')
@@ -129,10 +130,42 @@ describe('video parameter snapping', () => {
     expect(selection.duration).toBe(4)
   })
 
+  it('prefers a favourite model when the draft names none that is available', () => {
+    const selection = resolveVideoSelection(
+      [model('kling-v2'), model('sora-2')],
+      draft({ model: 'retired-model' }),
+      ['sora-2']
+    )
+
+    expect(selection.model?.name).toBe('sora-2')
+    expect(selection.duration).toBe(4)
+  })
+
+  it('keeps the model of the draft over a favourite one', () => {
+    const selection = resolveVideoSelection(
+      [model('kling-v2'), model('sora-2')],
+      draft({ model: 'kling-v2' }),
+      ['sora-2']
+    )
+
+    expect(selection.model?.name).toBe('kling-v2')
+  })
+
+  it('skips a favourite model that cannot serve the tab', () => {
+    const selection = resolveVideoSelection(
+      [model('kling-v2'), model('sora-2')],
+      draft({ tab: 'frames' }),
+      ['sora-2']
+    )
+
+    expect(selection.model?.name).toBe('kling-v2')
+  })
+
   it('keeps only as many reference images as the model accepts', () => {
     const selection = resolveVideoSelection(
       [model('kling-v2')],
-      draft({ tab: 'image', references: [draftFile('a'), draftFile('b')] })
+      draft({ tab: 'image', references: [draftFile('a'), draftFile('b')] }),
+      []
     )
 
     expect(selection.references.map((item) => item.id)).toEqual(['a'])
@@ -146,7 +179,7 @@ describe('video request files', () => {
       firstFrame: draftFile('first'),
       lastFrame: draftFile('last'),
     })
-    const selection = resolveVideoSelection([model('kling-v2')], state)
+    const selection = resolveVideoSelection([model('kling-v2')], state, [])
 
     expect(
       videoRequestFiles(selection, state)?.map((file) => file.name)
@@ -155,7 +188,7 @@ describe('video request files', () => {
 
   it('is not ready while the last frame is missing', () => {
     const state = draft({ tab: 'frames', firstFrame: draftFile('first') })
-    const selection = resolveVideoSelection([model('kling-v2')], state)
+    const selection = resolveVideoSelection([model('kling-v2')], state, [])
 
     expect(videoRequestFiles(selection, state)).toBeNull()
   })

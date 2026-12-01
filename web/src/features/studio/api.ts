@@ -28,13 +28,14 @@ import {
 import type { GeneratedImage } from '@/features/image-generation/types'
 import { api } from '@/lib/api'
 
+import type { StudioImageMode } from './types'
+
 /**
  * Session relay: requests go out with the dashboard session and are billed
  * to the account wallet. `group` picks the account group used for routing.
  */
-const sessionRequest = (group: string, signal?: AbortSignal) => ({
+const sessionRequest = (group: string) => ({
   headers: { 'X-Relay-Group': group },
-  signal,
   skipErrorHandler: true,
 })
 
@@ -52,7 +53,8 @@ export type StudioImageRequest = {
   transparent?: boolean
   /** Enlargement factor for upscaler models. */
   scale?: number
-  signal?: AbortSignal
+  /** What the request does; an upscale sends its own minimal form. */
+  mode?: StudioImageMode
 }
 
 export type StudioImageResult = {
@@ -71,15 +73,13 @@ export async function requestStudioImage(
     body = buildGenerationsBody(base)
   } else if (capability.requestFormat === 'grok') {
     const urls = await Promise.all(
-      params.images.map((file) =>
-        readReferenceImageDataUrl(file, params.signal)
-      )
+      params.images.map((file) => readReferenceImageDataUrl(file))
     )
     body = {
       ...buildGenerationsBody(base),
       images: urls.map((url) => ({ url })),
     }
-  } else if (capability.maxReferenceImages === 0) {
+  } else if (params.mode === 'upscale') {
     // Upscalers are not in the reference-image table, whose builder would
     // drop the source image; send the minimal edit form instead.
     const form = new FormData()
@@ -98,7 +98,7 @@ export async function requestStudioImage(
   const res = await api.post(
     `/pg/images/${hasImages ? 'edits' : 'generations'}`,
     body,
-    sessionRequest(params.group, params.signal)
+    sessionRequest(params.group)
   )
   const header =
     typeof res.headers?.get === 'function'
@@ -194,15 +194,15 @@ export async function submitStudioVideo(params: {
   group: string
   model: string
   prompt: string
-  size: string
+  /** Left out for a model with one fixed output size, which rejects any. */
+  size?: string
   duration: number
   /** Reference images in order; for first/last frame the order is first, last. */
   images: File[]
   audio?: boolean
-  signal?: AbortSignal
 }): Promise<StudioVideoStatus> {
   const images = await Promise.all(
-    params.images.map((file) => readReferenceImageDataUrl(file, params.signal))
+    params.images.map((file) => readReferenceImageDataUrl(file))
   )
   const body: Record<string, unknown> = {
     model: params.model,
@@ -210,25 +210,19 @@ export async function submitStudioVideo(params: {
     duration: params.duration,
     seconds: String(params.duration),
   }
-  // Models with a single fixed resolution reject any size.
-  if (params.size) body.size = params.size
+  if (params.size !== undefined) body.size = params.size
   if (images.length > 0) body.images = images
   if (params.audio !== undefined) body.metadata = { audio: params.audio }
-  const res = await api.post(
-    '/pg/videos',
-    body,
-    sessionRequest(params.group, params.signal)
-  )
+  const res = await api.post('/pg/videos', body, sessionRequest(params.group))
   return parseVideo(res.data)
 }
 
 export async function fetchStudioVideo(
   group: string,
-  id: string,
-  signal?: AbortSignal
+  id: string
 ): Promise<StudioVideoStatus> {
   const res = await api.get(`/pg/videos/${encodeURIComponent(id)}`, {
-    ...sessionRequest(group, signal),
+    ...sessionRequest(group),
     timeout: 15_000,
     disableDuplicate: true,
   })
@@ -238,11 +232,10 @@ export async function fetchStudioVideo(
 /** The finished video's bytes, proxied by the gateway. */
 export async function downloadStudioVideo(
   group: string,
-  id: string,
-  signal?: AbortSignal
+  id: string
 ): Promise<Blob> {
   const res = await api.get(`/pg/videos/${encodeURIComponent(id)}/content`, {
-    ...sessionRequest(group, signal),
+    ...sessionRequest(group),
     responseType: 'blob',
     disableDuplicate: true,
   })
@@ -259,7 +252,6 @@ export async function requestPromptAssist(params: {
   model: string
   kind: 'image' | 'video'
   prompt: string
-  signal?: AbortSignal
 }): Promise<string> {
   const instruction =
     params.kind === 'image'
@@ -279,7 +271,7 @@ export async function requestPromptAssist(params: {
         { role: 'user', content: params.prompt },
       ],
     },
-    sessionRequest(params.group, params.signal)
+    sessionRequest(params.group)
   )
   const content = res.data?.choices?.[0]?.message?.content
   if (typeof content !== 'string' || !content.trim()) {

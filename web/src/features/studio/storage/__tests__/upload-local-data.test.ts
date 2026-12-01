@@ -39,7 +39,7 @@ function blobAsset(id: string) {
   return {
     id,
     name: id,
-    source: { type: 'blob', blobKey: `asset:${id}`, mime: 'image/png' },
+    source: { type: 'blob', blobKey: `asset:${id}` },
   }
 }
 

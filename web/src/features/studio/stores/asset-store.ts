@@ -23,7 +23,9 @@ import {
   deleteStudioBlob,
   deleteStudioRecord,
   getStudioBlob,
+  keepUnchangedStudioRecords,
   listStudioRecords,
+  mergeStudioRecords,
   putStudioBlob,
   putStudioRecord,
   refreshStudioStorageUsage,
@@ -71,189 +73,199 @@ type AssetState = {
   deleteForever: (ids: string[]) => Promise<void>
 }
 
-const objectUrls = new Map<string, string>()
+type LoadedBlob = { blob: Blob; url: string }
 
-function persist(ownerId: number | null, asset: StudioAsset): void {
-  if (ownerId === null) return
-  saveInBackground(putStudioRecord(ownerId, 'assets', asset.id, asset))
+/** Blobs already in memory, with the object URL that renders them. */
+const loadedBlobs = new Map<string, LoadedBlob>()
+/** Reads in flight, so concurrent callers share one download. */
+const blobLoads = new Map<string, Promise<LoadedBlob | null>>()
+
+function loadBlob(blobKey: string): Promise<LoadedBlob | null> {
+  const loaded = loadedBlobs.get(blobKey)
+  if (loaded) return Promise.resolve(loaded)
+  const inFlight = blobLoads.get(blobKey)
+  if (inFlight) return inFlight
+  const ownerId = useStudioAssetStore.getState().ownerId
+  if (ownerId === null) return Promise.resolve(null)
+  const load = getStudioBlob(ownerId, blobKey)
+    .then((blob) => {
+      if (!blob) return null
+      const entry = { blob, url: URL.createObjectURL(blob) }
+      loadedBlobs.set(blobKey, entry)
+      return entry
+    })
+    .finally(() => blobLoads.delete(blobKey))
+  blobLoads.set(blobKey, load)
+  return load
 }
 
-export const useStudioAssetStore = create<AssetState>((set, get) => ({
-  ownerId: null,
-  hydrated: false,
-  assets: [],
-
-  hydrate: async (ownerId) => {
-    if (get().ownerId === ownerId && get().hydrated) return
-    for (const url of objectUrls.values()) URL.revokeObjectURL(url)
-    objectUrls.clear()
-    set({ ownerId, hydrated: false, assets: [] })
-    const stored = await listStudioRecords<StudioAsset>(ownerId, 'assets')
-    if (get().ownerId !== ownerId) return
-    // Assets created while the read was in flight are already in state.
-    const known = new Set(get().assets.map((asset) => asset.id))
-    const assets = [
-      ...get().assets,
-      ...stored.filter((asset) => !known.has(asset.id)),
-    ].sort((a, b) => b.createdAt - a.createdAt)
-    set({ assets, hydrated: true })
-  },
-
-  addAsset: async (input) => {
+export const useStudioAssetStore = create<AssetState>((set, get) => {
+  const patch = (
+    ids: string[],
+    change: (asset: StudioAsset) => StudioAsset | null
+  ) => {
     const ownerId = get().ownerId
-    const now = Date.now()
-    const id = input.id ?? nanoid()
-    let source: StudioAsset['source']
-    if (input.blob) {
-      const blobKey = `asset:${id}`
-      if (ownerId !== null) {
-        await putStudioBlob(ownerId, blobKey, input.blob)
-        void refreshStudioStorageUsage()
+    const targets = new Set(ids)
+    set({
+      assets: get().assets.map((asset) => {
+        if (!targets.has(asset.id)) return asset
+        const next = change(asset)
+        if (!next) return asset
+        if (ownerId !== null) {
+          saveInBackground(putStudioRecord(ownerId, 'assets', next.id, next))
+        }
+        return next
+      }),
+    })
+  }
+
+  return {
+    ownerId: null,
+    hydrated: false,
+    assets: [],
+
+    hydrate: async (ownerId) => {
+      if (get().ownerId === ownerId && get().hydrated) return
+      for (const loaded of loadedBlobs.values()) {
+        URL.revokeObjectURL(loaded.url)
       }
-      objectUrls.set(blobKey, URL.createObjectURL(input.blob))
-      source = { type: 'blob', blobKey, mime: input.blob.type }
-    } else {
-      source = { type: 'url', url: input.url ?? '' }
-    }
-    const asset: StudioAsset = {
-      id,
-      kind: input.kind,
-      mediaType: input.mediaType,
-      name: input.name,
-      source,
-      width: input.width,
-      height: input.height,
-      size: input.blob?.size,
-      recipe: input.recipe,
-      origin: input.origin,
-      favorite: false,
-      createdAt: now,
-      updatedAt: now,
-    }
-    // The account may have changed while the blob was being written.
-    if (get().ownerId !== ownerId) return asset
-    set({
-      assets: [asset, ...get().assets.filter((item) => item.id !== id)],
-    })
-    persist(ownerId, asset)
-    return asset
-  },
+      loadedBlobs.clear()
+      blobLoads.clear()
+      set({ ownerId, hydrated: false, assets: [] })
+      const stored = await listStudioRecords<StudioAsset>(ownerId, 'assets')
+      if (get().ownerId !== ownerId) return
+      // Assets created while the read was in flight are already in state.
+      const assets = mergeStudioRecords(
+        get().assets,
+        stored,
+        (asset) => asset.createdAt
+      )
+      set({ assets, hydrated: true })
+    },
 
-  refresh: async () => {
-    const ownerId = get().ownerId
-    if (ownerId === null || !get().hydrated) return
-    const stored = await listStudioRecords<StudioAsset>(ownerId, 'assets')
-    if (get().ownerId !== ownerId) return
-    // Other devices only add or change records; local additions whose
-    // write is still in flight are kept.
-    const remote = new Set(stored.map((asset) => asset.id))
-    const pending = get().assets.filter((asset) => !remote.has(asset.id))
-    set({
-      assets: [...pending, ...stored].sort((a, b) => b.createdAt - a.createdAt),
-    })
-  },
-
-  renameAsset: (id, name) => {
-    const trimmed = name.trim()
-    if (!trimmed) return
-    set({
-      assets: get().assets.map((asset) => {
-        if (asset.id !== id) return asset
-        const next = { ...asset, name: trimmed, updatedAt: Date.now() }
-        persist(get().ownerId, next)
-        return next
-      }),
-    })
-  },
-
-  setFavorite: (ids, favorite) => {
-    const targets = new Set(ids)
-    set({
-      assets: get().assets.map((asset) => {
-        if (!targets.has(asset.id) || asset.favorite === favorite) return asset
-        const next = { ...asset, favorite }
-        persist(get().ownerId, next)
-        return next
-      }),
-    })
-  },
-
-  moveToTrash: (ids) => {
-    const targets = new Set(ids)
-    const deletedAt = Date.now()
-    set({
-      assets: get().assets.map((asset) => {
-        if (!targets.has(asset.id) || asset.deletedAt) return asset
-        const next = { ...asset, deletedAt }
-        persist(get().ownerId, next)
-        return next
-      }),
-    })
-  },
-
-  restore: (ids) => {
-    const targets = new Set(ids)
-    set({
-      assets: get().assets.map((asset) => {
-        if (!targets.has(asset.id) || !asset.deletedAt) return asset
-        const next = { ...asset, deletedAt: undefined }
-        persist(get().ownerId, next)
-        return next
-      }),
-    })
-  },
-
-  deleteForever: async (ids) => {
-    const ownerId = get().ownerId
-    const targets = new Set(ids)
-    const removed = get().assets.filter((asset) => targets.has(asset.id))
-    set({ assets: get().assets.filter((asset) => !targets.has(asset.id)) })
-    if (ownerId === null) return
-    for (const asset of removed) {
-      if (asset.source.type !== 'blob') continue
-      const url = objectUrls.get(asset.source.blobKey)
-      if (url) URL.revokeObjectURL(url)
-      objectUrls.delete(asset.source.blobKey)
-    }
-    await Promise.all(
-      removed.map(async (asset) => {
-        await deleteStudioRecord(ownerId, 'assets', asset.id)
-        if (asset.source.type !== 'blob') return
-        await deleteStudioBlob(ownerId, asset.source.blobKey)
+    addAsset: async (input) => {
+      const ownerId = get().ownerId
+      const now = Date.now()
+      const id = input.id ?? nanoid()
+      let source: StudioAsset['source']
+      if (input.blob) {
+        const blobKey = `asset:${id}`
+        if (ownerId !== null) {
+          await putStudioBlob(ownerId, blobKey, input.blob)
+          void refreshStudioStorageUsage()
+        }
+        loadedBlobs.set(blobKey, {
+          blob: input.blob,
+          url: URL.createObjectURL(input.blob),
+        })
+        source = { type: 'blob', blobKey }
+      } else {
+        source = { type: 'url', url: input.url ?? '' }
+      }
+      const asset: StudioAsset = {
+        id,
+        kind: input.kind,
+        mediaType: input.mediaType,
+        name: input.name,
+        source,
+        width: input.width,
+        height: input.height,
+        size: input.blob?.size,
+        recipe: input.recipe,
+        origin: input.origin,
+        favorite: false,
+        createdAt: now,
+        updatedAt: now,
+      }
+      // The account may have changed while the blob was being written.
+      if (get().ownerId !== ownerId) return asset
+      set({
+        assets: [asset, ...get().assets.filter((item) => item.id !== id)],
       })
-    ).catch(reportStudioSaveFailure)
-    void refreshStudioStorageUsage()
-  },
-}))
+      if (ownerId !== null) {
+        saveInBackground(putStudioRecord(ownerId, 'assets', id, asset))
+      }
+      return asset
+    },
 
-/** A URL the browser can render. Blob assets get a cached object URL. */
-export async function resolveStudioAssetUrl(
-  asset: StudioAsset
+    refresh: async () => {
+      const ownerId = get().ownerId
+      if (ownerId === null || !get().hydrated) return
+      const stored = await listStudioRecords<StudioAsset>(ownerId, 'assets')
+      if (get().ownerId !== ownerId) return
+      // Other devices only add or change records; local additions whose
+      // write is still in flight are kept.
+      const assets = keepUnchangedStudioRecords(
+        get().assets,
+        mergeStudioRecords(stored, get().assets, (asset) => asset.createdAt)
+      )
+      if (assets !== get().assets) set({ assets })
+    },
+
+    renameAsset: (id, name) => {
+      const trimmed = name.trim()
+      if (!trimmed) return
+      patch([id], (asset) => ({
+        ...asset,
+        name: trimmed,
+        updatedAt: Date.now(),
+      }))
+    },
+
+    setFavorite: (ids, favorite) =>
+      patch(ids, (asset) =>
+        asset.favorite === favorite ? null : { ...asset, favorite }
+      ),
+
+    moveToTrash: (ids) => {
+      const deletedAt = Date.now()
+      patch(ids, (asset) => (asset.deletedAt ? null : { ...asset, deletedAt }))
+    },
+
+    restore: (ids) =>
+      patch(ids, (asset) =>
+        asset.deletedAt ? { ...asset, deletedAt: undefined } : null
+      ),
+
+    deleteForever: async (ids) => {
+      const ownerId = get().ownerId
+      const targets = new Set(ids)
+      const removed = get().assets.filter((asset) => targets.has(asset.id))
+      set({ assets: get().assets.filter((asset) => !targets.has(asset.id)) })
+      if (ownerId === null) return
+      for (const asset of removed) {
+        if (asset.source.type !== 'blob') continue
+        const loaded = loadedBlobs.get(asset.source.blobKey)
+        if (loaded) URL.revokeObjectURL(loaded.url)
+        loadedBlobs.delete(asset.source.blobKey)
+      }
+      await Promise.all(
+        removed.map(async (asset) => {
+          await deleteStudioRecord(ownerId, 'assets', asset.id)
+          if (asset.source.type !== 'blob') return
+          await deleteStudioBlob(ownerId, asset.source.blobKey)
+        })
+      ).catch(reportStudioSaveFailure)
+      void refreshStudioStorageUsage()
+    },
+  }
+})
+
+/** A URL the browser can render for a stored blob, created once per blob. */
+export async function resolveStudioBlobUrl(
+  blobKey: string
 ): Promise<string | null> {
-  if (asset.source.type === 'url') return asset.source.url || null
-  const cached = objectUrls.get(asset.source.blobKey)
-  if (cached) return cached
-  const ownerId = useStudioAssetStore.getState().ownerId
-  if (ownerId === null) return null
-  const blob = await getStudioBlob(ownerId, asset.source.blobKey)
-  if (!blob) return null
-  // A concurrent caller may have created the URL while the blob was loading.
-  const raced = objectUrls.get(asset.source.blobKey)
-  if (raced) return raced
-  const url = URL.createObjectURL(blob)
-  objectUrls.set(asset.source.blobKey, url)
-  return url
+  return (await loadBlob(blobKey))?.url ?? null
 }
 
 /** The asset's bytes as a File, for reference uploads and downloads. */
 export async function readStudioAssetFile(
   asset: StudioAsset
 ): Promise<File | null> {
-  const ownerId = useStudioAssetStore.getState().ownerId
   if (asset.source.type === 'blob') {
-    if (ownerId === null) return null
-    const blob = await getStudioBlob(ownerId, asset.source.blobKey)
-    return blob ? new File([blob], asset.name, { type: blob.type }) : null
+    const loaded = await loadBlob(asset.source.blobKey)
+    if (!loaded) return null
+    return new File([loaded.blob], asset.name, { type: loaded.blob.type })
   }
   if (!asset.source.url) return null
   try {

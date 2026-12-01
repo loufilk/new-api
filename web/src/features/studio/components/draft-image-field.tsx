@@ -24,12 +24,12 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ReferenceUploader } from '@/features/image-generation/components/ReferenceUploader'
 
-import { AssetPickerDialog } from '../../components/asset-picker-dialog'
 import {
   createDraftFile,
   releaseDraftFile,
   type DraftFile,
-} from '../../stores/draft-store'
+} from '../stores/draft-store'
+import { AssetPickerDialog } from './asset-picker-dialog'
 
 type DraftImageFieldProps = {
   /** Accessible name of the upload area, e.g. "First frame". */

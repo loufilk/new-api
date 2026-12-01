@@ -24,13 +24,13 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 
 import { AssetPickerDialog } from '../../components/asset-picker-dialog'
+import { ParamField } from '../../components/param-field'
 import {
   createDraftFile,
   releaseDraftFile,
   type DraftFile,
 } from '../../stores/draft-store'
 import { IMAGE_UPLOAD_ACCEPT, sourceImageError } from '../lib/uploads'
-import { ParamField } from './param-field'
 
 type SourcePickerProps = {
   label: string

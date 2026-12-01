@@ -20,9 +20,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { StudioModel } from '../../lib/catalog'
 import {
-  pickStudioModel,
   ratioForImage,
-  resolveChoice,
   snapImageSettings,
   visibleEditTools,
   visibleImageTabs,
@@ -74,36 +72,6 @@ describe('visibleEditTools', () => {
 
   it('offers no edit tool when no model can edit', () => {
     expect(visibleEditTools([model('dall-e-3')])).toEqual([])
-  })
-})
-
-describe('resolveChoice', () => {
-  it('keeps the stored tab while it is visible', () => {
-    expect(resolveChoice('edit', ['generate', 'edit'])).toBe('edit')
-  })
-
-  it('falls back to the first visible tab when the stored one is hidden', () => {
-    expect(resolveChoice('upscale', ['generate', 'edit'])).toBe('generate')
-  })
-
-  it('returns null when nothing is visible', () => {
-    expect(resolveChoice('generate', [])).toBeNull()
-  })
-})
-
-describe('pickStudioModel', () => {
-  const models = [model('a'), model('b'), model('c')]
-
-  it('keeps the stored model when it is available', () => {
-    expect(pickStudioModel(models, 'c', ['b'])?.name).toBe('c')
-  })
-
-  it('defaults to the first favourite model', () => {
-    expect(pickStudioModel(models, '', ['b'])?.name).toBe('b')
-  })
-
-  it('defaults to the first model without favourites', () => {
-    expect(pickStudioModel(models, 'gone', [])?.name).toBe('a')
   })
 })
 

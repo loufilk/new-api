@@ -18,27 +18,36 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useEffect, useState } from 'react'
 
-import { resolveStudioAssetUrl } from '../stores/asset-store'
+import { resolveStudioBlobUrl } from '../stores/asset-store'
 import type { StudioAsset } from '../types'
 
-/** Renderable URL for an asset, or null while its blob is being read. */
+/**
+ * Renderable URL for an asset, or null while its blob is being read. Pass
+ * `enabled: false` to put the read off, for example while the asset is far
+ * off screen.
+ */
 export function useAssetUrl(
-  asset: StudioAsset | null | undefined
+  asset: StudioAsset | null | undefined,
+  enabled = true
 ): string | null {
   const direct = asset?.source.type === 'url' ? asset.source.url : null
-  const [resolved, setResolved] = useState<{ id: string; url: string } | null>(
-    null
-  )
+  const blobKey = asset?.source.type === 'blob' ? asset.source.blobKey : null
+  const [resolved, setResolved] = useState<{
+    blobKey: string
+    url: string
+  } | null>(null)
+  // Keyed on the blob, not the asset object: a refreshed asset whose blob is
+  // the same does not read it again.
   useEffect(() => {
-    if (!asset || asset.source.type !== 'blob') return
+    if (!enabled || !blobKey) return
     let active = true
-    void resolveStudioAssetUrl(asset).then((url) => {
-      if (active && url) setResolved({ id: asset.id, url })
+    void resolveStudioBlobUrl(blobKey).then((url) => {
+      if (active && url) setResolved({ blobKey, url })
     })
     return () => {
       active = false
     }
-  }, [asset])
+  }, [enabled, blobKey])
   if (direct) return direct
-  return asset && resolved?.id === asset.id ? resolved.url : null
+  return blobKey && resolved?.blobKey === blobKey ? resolved.url : null
 }

@@ -104,15 +104,18 @@ describe('video capability', () => {
   })
 
   test('ratio and tier become an even pixel size', () => {
-    expect(resolveVideoSize('16:9', '720p')).toBe('1280x720')
-    expect(resolveVideoSize('9:16', '1080p')).toBe('1080x1920')
-    expect(resolveVideoSize('1:1', '720p')).toBe('720x720')
-    expect(resolveVideoSize('4:3', '720p')).toBe('960x720')
+    const capability = getVideoCapability('sora-2')
+    expect(resolveVideoSize(capability, '16:9', '720p')).toBe('1280x720')
+    expect(resolveVideoSize(capability, '9:16', '1080p')).toBe('1080x1920')
+    expect(resolveVideoSize(capability, '1:1', '720p')).toBe('720x720')
+    expect(resolveVideoSize(capability, '4:3', '720p')).toBe('960x720')
   })
 
   test('a model with one fixed output size is sent no size', () => {
     const capability = getVideoCapability('minimax-h3')
-    expect(capability.resolutions).toEqual(['768p'])
-    expect(resolveVideoSize('16:9', capability.resolutions[0])).toBe('')
+    expect(capability.fixedSize).toBe(true)
+    expect(
+      resolveVideoSize(capability, '16:9', capability.resolutions[0])
+    ).toBeUndefined()
   })
 })

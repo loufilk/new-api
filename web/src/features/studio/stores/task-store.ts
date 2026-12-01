@@ -21,7 +21,9 @@ import { create } from 'zustand'
 import { getStudioDeviceId } from '../lib/device'
 import {
   deleteStudioRecord,
+  keepUnchangedStudioRecords,
   listStudioRecords,
+  mergeStudioRecords,
   putStudioRecord,
   saveInBackground,
 } from '../storage/studio-db'
@@ -36,6 +38,8 @@ type TaskState = {
   hydrate: (ownerId: number) => Promise<void>
   addTask: (task: StudioTask) => void
   updateTask: (id: string, change: Partial<StudioTask>) => void
+  /** The same change to several tasks in one state update. */
+  updateTasks: (ids: string[], change: Partial<StudioTask>) => void
   removeTasks: (ids: string[]) => void
   /**
    * Re-read tasks to pick up other devices' progress. Resolves true when a
@@ -54,12 +58,8 @@ export const useStudioTaskStore = create<TaskState>((set, get) => ({
     set({ ownerId, hydrated: false, tasks: [] })
     const stored = await listStudioRecords<StudioTask>(ownerId, 'tasks')
     if (get().ownerId !== ownerId) return
-    const known = new Set(get().tasks.map((task) => task.id))
     set({
-      tasks: [
-        ...get().tasks,
-        ...stored.filter((task) => !known.has(task.id)),
-      ].sort((a, b) => b.createdAt - a.createdAt),
+      tasks: mergeStudioRecords(get().tasks, stored, (task) => task.createdAt),
       hydrated: true,
     })
   },
@@ -75,14 +75,17 @@ export const useStudioTaskStore = create<TaskState>((set, get) => ({
     }
   },
 
-  updateTask: (id, change) => {
+  updateTask: (id, change) => get().updateTasks([id], change),
+
+  updateTasks: (ids, change) => {
     const ownerId = get().ownerId
+    const targets = new Set(ids)
     set({
       tasks: get().tasks.map((task) => {
-        if (task.id !== id) return task
+        if (!targets.has(task.id)) return task
         const next = { ...task, ...change }
         if (ownerId !== null) {
-          saveInBackground(putStudioRecord(ownerId, 'tasks', id, next))
+          saveInBackground(putStudioRecord(ownerId, 'tasks', task.id, next))
         }
         return next
       }),
@@ -103,9 +106,11 @@ export const useStudioTaskStore = create<TaskState>((set, get) => ({
     )
     const kept = new Set(mine.map((task) => task.id))
     const others = stored.filter((task) => !kept.has(task.id))
-    set({
-      tasks: [...mine, ...others].sort((a, b) => b.createdAt - a.createdAt),
-    })
+    const tasks = keepUnchangedStudioRecords(
+      get().tasks,
+      [...mine, ...others].sort((a, b) => b.createdAt - a.createdAt)
+    )
+    if (tasks !== get().tasks) set({ tasks })
     return others.some(
       (task) =>
         task.status === 'succeeded' &&

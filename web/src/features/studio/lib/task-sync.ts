@@ -36,8 +36,10 @@ export function syncStudioTasks(): Promise<void> {
   if (inFlight) return inFlight
   inFlight = (async () => {
     try {
-      const finished = await useStudioTaskStore.getState().refresh()
-      await useStudioNotificationStore.getState().refresh()
+      const [finished] = await Promise.all([
+        useStudioTaskStore.getState().refresh(),
+        useStudioNotificationStore.getState().refresh(),
+      ])
       if (finished) await useStudioAssetStore.getState().refresh()
       resumeStudioTasks()
     } catch {

@@ -24,6 +24,7 @@ import { Switch } from '@/components/ui/switch'
 
 import { ChoiceChips } from '../../components/choice-chips'
 import { ModelPicker } from '../../components/model-picker'
+import { ParamField } from '../../components/param-field'
 import { useStudioDraftStore } from '../../stores/draft-store'
 import { snapVideoParameters, type VideoSelection } from '../lib/video-options'
 
@@ -45,8 +46,7 @@ export function VideoParameters(props: VideoParametersProps) {
       aria-label={t('Model and parameters')}
       className='grid min-w-0 gap-3 sm:grid-cols-2'
     >
-      <div className='flex min-w-0 flex-col gap-1.5 sm:col-span-2'>
-        <span className='text-sm font-medium'>{t('Model')}</span>
+      <ParamField label={t('Model')} className='sm:col-span-2'>
         <ModelPicker
           models={selection.models}
           value={selection.model?.name ?? ''}
@@ -54,9 +54,8 @@ export function VideoParameters(props: VideoParametersProps) {
             setVideo({ model, ...snapVideoParameters(selection, model) })
           }
         />
-      </div>
-      <div className='flex min-w-0 flex-col gap-1.5'>
-        <span className='text-sm font-medium'>{t('Video length')}</span>
+      </ParamField>
+      <ParamField label={t('Video length')}>
         <ChoiceChips
           label={t('Video length')}
           value={String(selection.duration)}
@@ -66,9 +65,8 @@ export function VideoParameters(props: VideoParametersProps) {
           }))}
           onChange={(value) => setVideo({ duration: Number(value) })}
         />
-      </div>
-      <div className='flex min-w-0 flex-col gap-1.5'>
-        <span className='text-sm font-medium'>{t('Aspect ratio')}</span>
+      </ParamField>
+      <ParamField label={t('Aspect ratio')}>
         <ChoiceChips
           label={t('Aspect ratio')}
           value={selection.ratio}
@@ -78,9 +76,8 @@ export function VideoParameters(props: VideoParametersProps) {
           }))}
           onChange={(ratio) => setVideo({ ratio })}
         />
-      </div>
-      <div className='flex min-w-0 flex-col gap-1.5'>
-        <span className='text-sm font-medium'>{t('Output clarity')}</span>
+      </ParamField>
+      <ParamField label={t('Output clarity')}>
         <ChoiceChips
           label={t('Output clarity')}
           value={selection.resolution}
@@ -90,7 +87,7 @@ export function VideoParameters(props: VideoParametersProps) {
           }))}
           onChange={(resolution) => setVideo({ resolution })}
         />
-      </div>
+      </ParamField>
       {capability.audio ? (
         <div className='flex items-center gap-2'>
           <Switch

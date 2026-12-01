@@ -21,7 +21,12 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useStudioCanvasStore } from '../../stores/canvas-store'
 import { useStudioTaskStore } from '../../stores/task-store'
 import type { StudioCanvasDocument } from '../../types'
-import { pickCanvasCover, toCanvasDocument } from '../lib/document'
+import {
+  canvasDocumentUntouched,
+  canvasTaskResultsKey,
+  pickCanvasCover,
+  toCanvasDocument,
+} from '../lib/document'
 import {
   canvasEditorReducer,
   createCanvasEditorState,
@@ -82,25 +87,37 @@ export function useCanvasEditor(canvasId: string, readOnly: boolean) {
     () => toCanvasDocument(state.nodes, state.edges),
     [state.nodes, state.edges]
   )
-  const serialized = useMemo(() => JSON.stringify(document), [document])
-  const [saved, setSaved] = useState(() =>
-    JSON.stringify(storedDocument(canvasId))
+  // The stored form of the document, serialized only when a save is due.
+  const [stored] = useState(() => JSON.stringify(storedDocument(canvasId)))
+  const saved = useRef(stored)
+  // The document last known to match `saved`. Null when results that arrived
+  // while the canvas was closed still have to be saved.
+  const [settled, setSettled] = useState(() =>
+    JSON.stringify(document) === stored ? document : null
   )
   const [failed, setFailed] = useState(false)
-  const dirty = serialized !== saved
+  // Drag frames and selections arrive far more often than saves: they are
+  // told apart from edits by reference, and compared in full after the debounce.
+  const dirty = settled === null || !canvasDocumentUntouched(document, settled)
 
   useEffect(() => {
     if (!dirty) return
     const timer = window.setTimeout(() => {
+      const serialized = JSON.stringify(document)
+      if (serialized === saved.current) {
+        setSettled(document)
+        return
+      }
       saveCanvasDocument(canvasId, document)
         .then(() => {
-          setSaved(serialized)
+          saved.current = serialized
+          setSettled(document)
           setFailed(false)
         })
         .catch(() => setFailed(true))
     }, AUTOSAVE_DELAY_MS)
     return () => window.clearTimeout(timer)
-  }, [canvasId, dirty, document, serialized])
+  }, [canvasId, dirty, document])
 
   // Leaving the page inside the debounce window must not lose the last edit.
   const latest = useRef({ document, dirty })
@@ -110,6 +127,7 @@ export function useCanvasEditor(canvasId: string, readOnly: boolean) {
   useEffect(
     () => () => {
       if (!latest.current.dirty) return
+      if (JSON.stringify(latest.current.document) === saved.current) return
       void saveCanvasDocument(canvasId, latest.current.document).catch(
         () => undefined
       )
@@ -117,13 +135,17 @@ export function useCanvasEditor(canvasId: string, readOnly: boolean) {
     [canvasId]
   )
 
-  useEffect(
-    () =>
-      useStudioTaskStore.subscribe((store) =>
-        dispatch({ type: 'task-results', tasks: store.tasks })
-      ),
-    []
-  )
+  useEffect(() => {
+    // Heartbeats and progress ticks change the store without changing what a
+    // node shows; the first change after mounting is always applied.
+    let applied = ''
+    return useStudioTaskStore.subscribe((store) => {
+      const key = canvasTaskResultsKey(store.tasks)
+      if (key === applied) return
+      applied = key
+      dispatch({ type: 'task-results', tasks: store.tasks })
+    })
+  }, [])
 
   useEffect(() => {
     if (readOnly) return

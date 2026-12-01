@@ -21,6 +21,7 @@ import {
   type VideoCapability,
 } from '../../lib/capabilities'
 import type { StudioModel } from '../../lib/catalog'
+import { pickStudioModel, snapChoice } from '../../lib/choices'
 import type { DraftFile, VideoDraft } from '../../stores/draft-store'
 import type { StudioVideoMode } from '../../types'
 
@@ -56,10 +57,6 @@ export function availableVideoTabs(models: StudioModel[]): StudioVideoMode[] {
   return VIDEO_TABS.filter((tab) => modelsForVideoTab(models, tab).length > 0)
 }
 
-function snap<T>(value: T, options: T[]): T {
-  return options.includes(value) ? value : (options[0] ?? value)
-}
-
 /** The draft's parameters, moved onto values the model can render. */
 export function snapVideoParameters(
   draft: Pick<VideoDraft, 'duration' | 'ratio' | 'resolution' | 'audio'>,
@@ -67,9 +64,9 @@ export function snapVideoParameters(
 ): Pick<VideoDraft, 'duration' | 'ratio' | 'resolution' | 'audio'> {
   const capability = getVideoCapability(model)
   return {
-    duration: snap(draft.duration, capability.durations),
-    ratio: snap(draft.ratio, capability.ratios),
-    resolution: snap(draft.resolution, capability.resolutions),
+    duration: snapChoice(draft.duration, capability.durations),
+    ratio: snapChoice(draft.ratio, capability.ratios),
+    resolution: snapChoice(draft.resolution, capability.resolutions),
     audio: capability.audio && draft.audio,
   }
 }
@@ -92,15 +89,17 @@ export type VideoSelection = {
  * What the page shows and submits for a draft. Values the selected model
  * cannot render are snapped to its first supported option, so a draft written
  * for another model (a remake, a template, the home page) is always valid.
+ * Without a usable stored model, a favourite one is preferred.
  */
 export function resolveVideoSelection(
   videoModels: StudioModel[],
-  draft: VideoDraft
+  draft: VideoDraft,
+  favorites: string[]
 ): VideoSelection {
   const tabs = availableVideoTabs(videoModels)
-  const tab = snap(draft.tab, tabs)
+  const tab = snapChoice(draft.tab, tabs)
   const models = modelsForVideoTab(videoModels, tab)
-  const model = models.find((item) => item.name === draft.model) ?? models[0]
+  const model = pickStudioModel(models, draft.model, favorites) ?? undefined
   if (!model) {
     return {
       tab,

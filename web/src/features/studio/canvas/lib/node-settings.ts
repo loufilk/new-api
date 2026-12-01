@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { snapImageSettings } from '../../image/lib/modes'
 import {
   getVideoCapability,
   imageMaxReferences,
@@ -23,7 +24,9 @@ import {
   imageRatiosFor,
   imageResolutionsFor,
 } from '../../lib/capabilities'
+import { pickStudioModel } from '../../lib/choices'
 import type { StudioCanvasNodeData, StudioRecipe } from '../../types'
+import { snapVideoParameters } from '../../video/lib/video-options'
 
 export type CanvasNodeSettings = {
   /** Empty when the account has no model for this kind of node. */
@@ -42,28 +45,22 @@ export type CanvasNodeSettings = {
   needsReference: boolean
 }
 
-function supported<T>(value: T, options: T[]): T {
-  if (options.length === 0 || options.includes(value)) return value
-  return options[0]
-}
-
 /**
  * What the node will be generated with: the stored choices, moved to the
- * nearest value the available model supports.
+ * nearest value the available model supports. Without a usable stored model,
+ * a favourite one is preferred.
  */
 export function resolveCanvasNodeSettings(
   data: StudioCanvasNodeData,
-  models: string[]
+  models: { name: string }[],
+  favorites: string[]
 ): CanvasNodeSettings {
-  const model = models.includes(data.model) ? data.model : (models[0] ?? '')
+  const model = pickStudioModel(models, data.model, favorites)?.name ?? ''
   if (data.kind === 'video') {
     const capability = getVideoCapability(model)
     return {
       model,
-      ratio: supported(data.ratio, capability.ratios),
-      resolution: supported(data.resolution, capability.resolutions),
-      duration: supported(data.duration, capability.durations),
-      audio: capability.audio && data.audio,
+      ...snapVideoParameters(data, model),
       ratios: capability.ratios,
       resolutions: capability.resolutions,
       durations: capability.durations,
@@ -73,11 +70,18 @@ export function resolveCanvasNodeSettings(
     }
   }
   const resolutions = model ? imageResolutionsFor(model) : []
-  const resolution = supported(data.resolution, resolutions)
+  const snapped = snapImageSettings(model, {
+    ratio: data.ratio,
+    resolution: data.resolution,
+    count: 1,
+  })
+  // A model that lists no tiers or ratios keeps what the node stores.
+  const resolution =
+    resolutions.length > 0 ? snapped.resolution : data.resolution
   const ratios = model ? imageRatiosFor(model, resolution) : []
   return {
     model,
-    ratio: supported(data.ratio, ratios),
+    ratio: ratios.length > 0 ? snapped.ratio : data.ratio,
     resolution,
     duration: data.duration,
     audio: false,

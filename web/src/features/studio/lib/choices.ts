@@ -16,24 +16,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { ReactNode } from 'react'
-
-type ParamFieldProps = {
-  label: string
-  /** Right-aligned content on the label row. */
-  aside?: ReactNode
-  children: ReactNode
+/** The value when it is offered (or nothing is), else the first offered one. */
+export function snapChoice<T>(value: T, options: T[]): T {
+  if (options.length === 0 || options.includes(value)) return value
+  return options[0]
 }
 
-/** Caption plus control, for controls that carry their own accessible name. */
-export function ParamField(props: ParamFieldProps) {
+/** Stored model when usable, else the first favourite, else the first model. */
+export function pickStudioModel<M extends { name: string }>(
+  models: M[],
+  stored: string,
+  favorites: string[]
+): M | null {
   return (
-    <div className='flex min-w-0 flex-col gap-1.5'>
-      <div className='flex min-h-7 items-center justify-between gap-2'>
-        <span className='text-sm font-medium'>{props.label}</span>
-        {props.aside}
-      </div>
-      {props.children}
-    </div>
+    models.find((model) => model.name === stored) ??
+    models.find((model) => favorites.includes(model.name)) ??
+    models[0] ??
+    null
   )
 }

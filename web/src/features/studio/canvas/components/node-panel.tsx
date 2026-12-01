@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
+import { StudioCatalogGate } from '../../components/catalog-gate'
 import type { StudioCanvasNodeData } from '../../types'
 import { NodeGeneration, type NodeGenerationProps } from './node-generation'
 
@@ -76,13 +77,14 @@ export function CanvasNodePanel(props: CanvasNodePanelProps) {
               'Connected text nodes are added to the prompt; connected images are used as references.'
             )}
           </p>
-          <NodeGeneration
-            node={props.node}
-            document={props.document}
-            canvasId={props.canvasId}
-            canvasName={props.canvasName}
-            onChange={(patch) => props.onChange(patch, true)}
-          />
+          <StudioCatalogGate compact>
+            <NodeGeneration
+              node={props.node}
+              document={props.document}
+              canvasId={props.canvasId}
+              onChange={(patch) => props.onChange(patch, true)}
+            />
+          </StudioCatalogGate>
         </>
       )}
     </aside>

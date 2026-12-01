@@ -70,6 +70,7 @@ func SessionRelay() gin.HandlerFunc {
 		if rest, ok := strings.CutPrefix(c.Request.URL.Path, sessionRelayPrefix+"/"); ok {
 			c.Request.URL.Path = "/v1/" + rest
 			c.Request.URL.RawPath = ""
+			c.Request.RequestURI = c.Request.URL.RequestURI()
 		}
 		c.Next()
 	}

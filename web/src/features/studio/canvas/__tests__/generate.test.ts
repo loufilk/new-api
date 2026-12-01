@@ -76,9 +76,11 @@ describe('submitCanvasNodeTask', () => {
         ['two', 'clip'],
       ]
     )
-    const settings = resolveCanvasNodeSettings(document.nodes[3].data, [
-      model.name,
-    ])
+    const settings = resolveCanvasNodeSettings(
+      document.nodes[3].data,
+      [model],
+      []
+    )
 
     const result = await submitCanvasNodeTask({
       document,
@@ -86,7 +88,6 @@ describe('submitCanvasNodeTask', () => {
       settings,
       model,
       canvasId: 'canvas-1',
-      canvasName: 'Storyboard',
     })
 
     expect(result?.task.id).toBe('task-1')
@@ -101,7 +102,6 @@ describe('submitCanvasNodeTask', () => {
     expect(params.origin).toEqual({
       page: 'canvas',
       canvasId: 'canvas-1',
-      canvasName: 'Storyboard',
     })
     // The model accepts a single reference image.
     expect(params.files).toHaveLength(settings.maxReferences)
@@ -123,10 +123,9 @@ describe('submitCanvasNodeTask', () => {
     const result = await submitCanvasNodeTask({
       document,
       nodeId: 'clip',
-      settings: resolveCanvasNodeSettings(document.nodes[1].data, [model.name]),
+      settings: resolveCanvasNodeSettings(document.nodes[1].data, [model], []),
       model,
       canvasId: 'canvas-1',
-      canvasName: 'Storyboard',
     })
 
     expect(result?.unreadable).toBe(1)
@@ -140,10 +139,9 @@ describe('submitCanvasNodeTask', () => {
     const result = await submitCanvasNodeTask({
       document,
       nodeId: 'note',
-      settings: resolveCanvasNodeSettings(document.nodes[0].data, []),
+      settings: resolveCanvasNodeSettings(document.nodes[0].data, [], []),
       model,
       canvasId: 'canvas-1',
-      canvasName: 'Storyboard',
     })
 
     expect(result).toBeNull()

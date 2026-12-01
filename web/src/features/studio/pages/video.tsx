@@ -18,27 +18,15 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
-import { ErrorState } from '@/components/error-state'
-import { LoadingState } from '@/components/loading-state'
-
+import { StudioCatalogGate } from '../components/catalog-gate'
 import { StudioPageHeader } from '../components/page-header'
 import { useStudioCatalog } from '../hooks/use-studio-catalog'
 import { VideoResults } from '../video/components/video-results'
 import { VideoWorkbench } from '../video/components/video-workbench'
 
+/** Rendered once the catalog is loaded. */
 function VideoEditor() {
-  const { t } = useTranslation()
   const catalog = useStudioCatalog()
-
-  if (catalog.isLoading) return <LoadingState />
-  if (catalog.isError) {
-    return (
-      <ErrorState
-        title={t('Could not load your models')}
-        onRetry={() => void catalog.refetch()}
-      />
-    )
-  }
   return <VideoWorkbench models={catalog.videoModels} />
 }
 
@@ -48,7 +36,9 @@ export function StudioVideoPage() {
   return (
     <div className='mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-4 p-3 sm:p-6'>
       <StudioPageHeader section='video' title={t('Video')} />
-      <VideoEditor />
+      <StudioCatalogGate>
+        <VideoEditor />
+      </StudioCatalogGate>
       <VideoResults />
     </div>
   )

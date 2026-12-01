@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 
+import { StudioCostLabel } from '../../components/cost-label'
+
 type SubmitBarProps = {
   /** Display price, or null when the model is billed by usage. */
   cost: string | null
@@ -34,11 +36,11 @@ export function SubmitBar(props: SubmitBarProps) {
   const { t } = useTranslation()
   return (
     <div className='flex flex-wrap items-center justify-end gap-3 border-t pt-4'>
-      <p data-tour='cost' className='text-muted-foreground text-sm'>
-        {props.cost
-          ? t('Estimated {{cost}}', { cost: props.cost })
-          : t('Billed by usage')}
-      </p>
+      <StudioCostLabel
+        cost={props.cost}
+        className='text-muted-foreground text-sm'
+        tourStep='cost'
+      />
       <Button type='button' disabled={props.preparing} onClick={props.onSubmit}>
         <Sparkles aria-hidden='true' />
         {t('Generate')}

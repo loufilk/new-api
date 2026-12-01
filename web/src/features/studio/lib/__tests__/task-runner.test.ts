@@ -255,7 +255,7 @@ describe('studio task runner', () => {
     })
     expect(useStudioAssetStore.getState().assets[0]).toMatchObject({
       mediaType: 'video',
-      source: { type: 'blob', mime: 'video/mp4' },
+      source: { type: 'blob' },
     })
     expect(vi.mocked(submitStudioVideo).mock.calls[0][0]).toMatchObject({
       size: '1280x720',

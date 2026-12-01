@@ -25,8 +25,10 @@ import { Textarea } from '@/components/ui/textarea'
 
 import { ChoiceChips } from '../../components/choice-chips'
 import { ModelPicker } from '../../components/model-picker'
+import { ParamField } from '../../components/param-field'
 import { imageRatiosFor } from '../../lib/capabilities'
 import { estimateStudioCost, type StudioModel } from '../../lib/catalog'
+import { pickStudioModel, snapChoice } from '../../lib/choices'
 import { submitStudioTask } from '../../lib/task-runner'
 import { useStudioDraftStore } from '../../stores/draft-store'
 import { useStudioPreferencesStore } from '../../stores/preferences-store'
@@ -34,9 +36,7 @@ import { loadImage, renderOutpaint, renderStrokeMask } from '../lib/canvas-io'
 import { EDIT_TOOL_LABELS, editPromptFor } from '../lib/edit-prompts'
 import {
   modelsSupporting,
-  pickStudioModel,
   ratioForImage,
-  resolveChoice,
   snapImageSettings,
   visibleEditTools,
 } from '../lib/modes'
@@ -47,7 +47,6 @@ import {
 } from '../stores/edit-session-store'
 import { MaskPainter } from './mask-painter'
 import { OutpaintControls } from './outpaint-controls'
-import { ParamField } from './param-field'
 import { SourcePicker } from './source-picker'
 import { SubmitBar } from './submit-bar'
 
@@ -68,7 +67,7 @@ export function EditForm(props: EditFormProps) {
   const [preparing, setPreparing] = useState(false)
 
   const tools = visibleEditTools(props.models)
-  const tool = resolveChoice(draft.editTool, tools)
+  const tool = tools.length > 0 ? snapChoice(draft.editTool, tools) : null
   const candidates = tool ? modelsSupporting(props.models, tool) : []
   const model = pickStudioModel(candidates, draft.editModel, favorites)
   if (!tool || !model) return null

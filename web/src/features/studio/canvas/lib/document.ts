@@ -86,6 +86,38 @@ export function sameCanvasDocument(
   return a === b || JSON.stringify(a) === JSON.stringify(b)
 }
 
+/**
+ * Cheap check that an edit left the document alone, e.g. a selection or a
+ * measurement: the same nodes in place with the same `data` objects, and the
+ * same edges. False does not prove a difference; `sameCanvasDocument` does.
+ */
+export function canvasDocumentUntouched(
+  a: StudioCanvasDocument,
+  b: StudioCanvasDocument
+): boolean {
+  if (a === b) return true
+  if (a.nodes.length !== b.nodes.length) return false
+  if (a.edges.length !== b.edges.length) return false
+  const sameNodes = a.nodes.every((node, index) => {
+    const other = b.nodes[index]
+    return (
+      node.id === other.id &&
+      node.data === other.data &&
+      node.position.x === other.position.x &&
+      node.position.y === other.position.y
+    )
+  })
+  if (!sameNodes) return false
+  return a.edges.every((edge, index) => {
+    const other = b.edges[index]
+    return (
+      edge.id === other.id &&
+      edge.source === other.source &&
+      edge.target === other.target
+    )
+  })
+}
+
 export function createCanvasNode(
   kind: StudioCanvasNodeKind,
   position: { x: number; y: number },
@@ -116,19 +148,25 @@ export function attachCanvasTaskResults(
   document: StudioCanvasDocument,
   tasks: StudioTask[]
 ): StudioCanvasDocument {
+  if (!document.nodes.some((node) => node.data.taskId)) return document
+  const byId = new Map<string, StudioTask>()
+  const retries = new Map<string, StudioTask>()
+  for (const task of tasks) {
+    // The first match in list order wins, as a scan of the list would find it.
+    if (!byId.has(task.id)) byId.set(task.id, task)
+    if (task.retryOf && !retries.has(task.retryOf)) {
+      retries.set(task.retryOf, task)
+    }
+  }
   let changed = false
   const nodes = document.nodes.map((node) => {
     if (!node.data.taskId) return node
     // A retry from the Tasks panel is a new task; the node follows it.
     let taskId = node.data.taskId
-    for (
-      let retry = tasks.find((item) => item.retryOf === taskId);
-      retry;
-      retry = tasks.find((item) => item.retryOf === taskId)
-    ) {
+    for (let retry = retries.get(taskId); retry; retry = retries.get(taskId)) {
       taskId = retry.id
     }
-    const task = tasks.find((item) => item.id === taskId)
+    const task = byId.get(taskId)
     const assetId =
       task?.status === 'succeeded' ? task.assetIds[0] : node.data.assetId
     if (taskId === node.data.taskId && assetId === node.data.assetId) {
@@ -138,6 +176,19 @@ export function attachCanvasTaskResults(
     return { ...node, data: { ...node.data, taskId, assetId } }
   })
   return changed ? { ...document, nodes } : document
+}
+
+/**
+ * Everything `attachCanvasTaskResults` reads from the tasks. Equal keys mean
+ * attaching again cannot change a document, so progress ticks can be skipped.
+ */
+export function canvasTaskResultsKey(tasks: StudioTask[]): string {
+  return tasks
+    .map(
+      (task) =>
+        `${task.id}:${task.status}:${task.retryOf ?? ''}:${task.assetIds[0] ?? ''}`
+    )
+    .join('|')
 }
 
 /** Asset shown on the canvas card: the first image on the canvas, else any media. */

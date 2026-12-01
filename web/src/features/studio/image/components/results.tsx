@@ -20,19 +20,19 @@ import { ImagePlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Dialog } from '@/components/dialog'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import { AssetCard } from '../../components/asset-card'
-import { AssetMedia } from '../../components/asset-media'
+import { AssetPreviewDialog } from '../../components/asset-preview-dialog'
+import { FailureCard } from '../../components/failure-card'
 import { useStudioActions } from '../../lib/actions'
+import { STUDIO_TASK_STATUS_LABELS } from '../../lib/task-status'
 import { useStudioAssetStore } from '../../stores/asset-store'
 import { isStudioTaskActive, useStudioTaskStore } from '../../stores/task-store'
 import type { StudioAsset, StudioTask } from '../../types'
-import { FailureCard } from './failure-card'
 
 /** Starter prompts for an account without results. Values are i18n keys. */
 const EXAMPLE_PROMPTS = [
@@ -55,7 +55,7 @@ function PendingCard(props: { task: StudioTask }) {
       <Skeleton className='aspect-square w-full rounded-none' />
       <div className='flex flex-col gap-0.5 p-2'>
         <p className='truncate text-sm font-medium'>
-          {props.task.status === 'queued' ? t('Queued') : t('Generating')}
+          {t(STUDIO_TASK_STATUS_LABELS[props.task.status])}
         </p>
         <p className='text-muted-foreground truncate text-xs'>
           {props.task.recipe.prompt || props.task.recipe.model}
@@ -169,23 +169,7 @@ export function ImageResults(props: ImageResultsProps) {
           </li>
         ))}
       </ul>
-      <Dialog
-        open={preview !== null}
-        onOpenChange={(open) => {
-          if (!open) setPreview(null)
-        }}
-        title={preview?.name ?? ''}
-        description={preview?.recipe?.prompt}
-        contentClassName='sm:max-w-4xl'
-      >
-        {preview ? (
-          <AssetMedia
-            asset={preview}
-            fit='contain'
-            className='max-h-[70vh] min-h-48'
-          />
-        ) : null}
-      </Dialog>
+      <AssetPreviewDialog asset={preview} onClose={() => setPreview(null)} />
     </section>
   )
 }

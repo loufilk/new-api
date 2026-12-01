@@ -24,9 +24,11 @@ import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
+import { StudioCostLabel } from '../../components/cost-label'
 import { estimateStudioCost, type StudioModel } from '../../lib/catalog'
 import { submitStudioTask } from '../../lib/task-runner'
 import { useStudioDraftStore } from '../../stores/draft-store'
+import { useStudioPreferencesStore } from '../../stores/preferences-store'
 import type { StudioVideoMode } from '../../types'
 import {
   resolveVideoSelection,
@@ -52,7 +54,8 @@ export function VideoWorkbench(props: VideoWorkbenchProps) {
   const { t } = useTranslation()
   const draft = useStudioDraftStore((state) => state.video)
   const setVideo = useStudioDraftStore((state) => state.setVideo)
-  const selection = resolveVideoSelection(props.models, draft)
+  const favorites = useStudioPreferencesStore((state) => state.favoriteModels)
+  const selection = resolveVideoSelection(props.models, draft, favorites)
   const model = selection.model
 
   if (!model) {
@@ -114,9 +117,7 @@ export function VideoWorkbench(props: VideoWorkbenchProps) {
         <Button type='button' size='lg' disabled={!ready} onClick={generate}>
           {t('Generate')}
         </Button>
-        <span className='text-sm'>
-          {cost ? t('Estimated {{cost}}', { cost }) : t('Billed by usage')}
-        </span>
+        <StudioCostLabel cost={cost} className='text-sm' />
         {ready ? null : (
           <span className='text-muted-foreground text-xs'>
             {t(MISSING_INPUT[selection.tab])}

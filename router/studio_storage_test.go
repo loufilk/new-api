@@ -435,7 +435,7 @@ func TestStudioStorageBlobHeadersBothWays(t *testing.T) {
 		assert.Equal(t, "bytes", header.Get("Accept-Ranges"))
 		assert.Equal(t, `"v1"`, header.Get("ETag"))
 		assert.Equal(t, "Tue, 01 Dec 2026 10:00:00 GMT", header.Get("Last-Modified"))
-		assert.Equal(t, "private, no-store", header.Get("Cache-Control"))
+		assert.Equal(t, "private, no-cache", header.Get("Cache-Control"))
 		assert.Equal(t, "nosniff", header.Get("X-Content-Type-Options"))
 		assert.Equal(t, "sandbox; default-src 'none'", header.Get("Content-Security-Policy"))
 		assert.Empty(t, header.Get("Content-Encoding"))
@@ -443,6 +443,61 @@ func TestStudioStorageBlobHeadersBothWays(t *testing.T) {
 			assert.Empty(t, header.Get(name), "%s came back from the storage service", name)
 		}
 	}
+}
+
+func TestStudioStorageBlobIsRevalidatedInsteadOfDownloadedAgain(t *testing.T) {
+	const payload = "0123456789abcdefghij"
+	const etag, modified = `"v1"`, "Tue, 01 Dec 2026 10:00:00 GMT"
+	engine, upstream := newStudioStorageGateway(t, 42, func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/records/") {
+			// A storage service never answers a record read this way.
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Last-Modified", modified)
+		if r.Header.Get("If-None-Match") == etag || r.Header.Get("If-Modified-Since") == modified {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = io.WriteString(w, payload)
+	})
+
+	first := studioStorageRequest(engine, http.MethodGet, "/api/studio/storage/blobs/asset:1", nil, nil)
+	require.Equal(t, http.StatusOK, first.Code)
+	assert.Equal(t, payload, first.Body.String())
+	assert.Equal(t, "private, no-cache", first.Header().Get("Cache-Control"))
+
+	conditions := []map[string]string{
+		{"If-None-Match": first.Header().Get("ETag")},
+		{"If-Modified-Since": first.Header().Get("Last-Modified")},
+	}
+	for _, condition := range conditions {
+		again := studioStorageRequest(engine, http.MethodGet, "/api/studio/storage/blobs/asset:1", nil, condition)
+		require.Equal(t, http.StatusNotModified, again.Code, "%v", condition)
+		assert.Empty(t, again.Body.String())
+		assert.Equal(t, etag, again.Header().Get("ETag"))
+		assert.Equal(t, modified, again.Header().Get("Last-Modified"))
+		assert.Equal(t, "private, no-cache", again.Header().Get("Cache-Control"))
+		assert.Equal(t, "sandbox; default-src 'none'", again.Header().Get("Content-Security-Policy"))
+	}
+
+	stale := studioStorageRequest(engine, http.MethodGet, "/api/studio/storage/blobs/asset:1", nil, map[string]string{"If-None-Match": `"v0"`})
+	require.Equal(t, http.StatusOK, stale.Code)
+	assert.Equal(t, payload, stale.Body.String())
+
+	// Records are never cached, so their conditions stay at the gateway and a
+	// 304 for one is a service fault.
+	records := studioStorageRequest(engine, http.MethodGet, "/api/studio/storage/records/assets", nil, map[string]string{"If-None-Match": etag})
+	require.Equal(t, http.StatusBadGateway, records.Code)
+
+	calls := upstream.recorded()
+	require.Len(t, calls, 5)
+	assert.Empty(t, calls[0].header.Get("If-None-Match"))
+	assert.Equal(t, etag, calls[1].header.Get("If-None-Match"))
+	assert.Equal(t, modified, calls[2].header.Get("If-Modified-Since"))
+	assert.Empty(t, calls[4].header.Get("If-None-Match"))
 }
 
 func TestStudioStoragePassesServiceErrorsThrough(t *testing.T) {

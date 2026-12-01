@@ -190,7 +190,6 @@ export function CanvasEditor(props: { canvasId: string }) {
             node={selectedNode}
             document={editor.document}
             canvasId={props.canvasId}
-            canvasName={name}
             onChange={(patch, commit) =>
               editor.dispatch({
                 type: 'update-node',

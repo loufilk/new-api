@@ -56,26 +56,6 @@ export function visibleImageTabs(models: StudioModel[]): ImageTab[] {
   })
 }
 
-/** The stored choice when it is still offered, else the first offered one. */
-export function resolveChoice<T>(stored: T, offered: T[]): T | null {
-  if (offered.includes(stored)) return stored
-  return offered[0] ?? null
-}
-
-/** Stored model when usable, else the first favourite, else the first model. */
-export function pickStudioModel(
-  models: StudioModel[],
-  stored: string,
-  favorites: string[]
-): StudioModel | null {
-  return (
-    models.find((model) => model.name === stored) ??
-    models.find((model) => favorites.includes(model.name)) ??
-    models[0] ??
-    null
-  )
-}
-
 export type ImageSettings = { ratio: string; resolution: string; count: number }
 
 /** Move ratio, resolution and count onto values the model supports. */

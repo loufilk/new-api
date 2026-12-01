@@ -186,3 +186,40 @@ export async function refreshStudioStorageUsage(): Promise<void> {
     // The meter keeps its last value; nothing depends on it.
   }
 }
+
+/**
+ * Two readings of one collection as a single newest-first list. A record
+ * present in both is taken from `preferred`.
+ */
+export function mergeStudioRecords<T extends { id: string }>(
+  preferred: T[],
+  others: T[],
+  time: (record: T) => number
+): T[] {
+  const taken = new Set(preferred.map((record) => record.id))
+  return [
+    ...preferred,
+    ...others.filter((record) => !taken.has(record.id)),
+  ].sort((a, b) => time(b) - time(a))
+}
+
+/**
+ * `next` with every record that did not change replaced by its object in
+ * `previous`, so subscribers of an unchanged record do not render again.
+ * Returns `previous` itself when the whole list is unchanged.
+ */
+export function keepUnchangedStudioRecords<T extends { id: string }>(
+  previous: T[],
+  next: T[]
+): T[] {
+  const known = new Map(previous.map((record) => [record.id, record]))
+  const kept = next.map((record) => {
+    const before = known.get(record.id)
+    if (!before || before === record) return record
+    return JSON.stringify(before) === JSON.stringify(record) ? before : record
+  })
+  const unchanged =
+    kept.length === previous.length &&
+    kept.every((record, index) => record === previous[index])
+  return unchanged ? previous : kept
+}

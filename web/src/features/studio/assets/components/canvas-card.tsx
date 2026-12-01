@@ -24,10 +24,10 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 
+import { CanvasCover } from '../../components/canvas-cover'
 import { useStudioActions } from '../../lib/actions'
 import { useStudioCanvasStore } from '../../stores/canvas-store'
 import type { StudioCanvas } from '../../types'
-import { CanvasCover } from './canvas-cover'
 
 type CanvasCardProps = {
   canvas: StudioCanvas

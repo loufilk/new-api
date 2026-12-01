@@ -22,6 +22,7 @@ import { create } from 'zustand'
 import {
   deleteStudioRecord,
   listStudioRecords,
+  mergeStudioRecords,
   putStudioRecord,
   reportStudioSaveFailure,
   saveInBackground,
@@ -85,11 +86,11 @@ export const useStudioCanvasStore = create<CanvasState>((set, get) => {
       set({ ownerId, hydrated: false, canvases: [] })
       const stored = await listStudioRecords<StudioCanvas>(ownerId, 'canvases')
       if (get().ownerId !== ownerId) return
-      const known = new Set(get().canvases.map((canvas) => canvas.id))
-      const canvases = [
-        ...get().canvases,
-        ...stored.filter((canvas) => !known.has(canvas.id)),
-      ].sort((a, b) => b.updatedAt - a.updatedAt)
+      const canvases = mergeStudioRecords(
+        get().canvases,
+        stored,
+        (canvas) => canvas.updatedAt
+      )
       set({ canvases, hydrated: true })
     },
 

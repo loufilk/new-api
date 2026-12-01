@@ -26,18 +26,13 @@ import {
   useStudioStorageStore,
 } from '../storage/studio-db'
 
+/** The part of the preferences that follows the account across devices. */
 type StoredPreferences = {
   favoriteModels: string[]
   favoriteTemplates: string[]
   /** The first-visit welcome dialog was shown; never open it by itself again. */
   welcomeSeen: boolean
   dismissedAnnouncements: string[]
-  /**
-   * The user left the studio on purpose. Leaving does not touch the main-site
-   * session, so this is a navigation preference and not an access control.
-   * It is a per-browser choice: it is never sent to cloud storage.
-   */
-  signedOut: boolean
 }
 
 type PreferencesState = StoredPreferences & {
@@ -48,6 +43,12 @@ type PreferencesState = StoredPreferences & {
    * storage it is true right after `load`.
    */
   synced: boolean
+  /**
+   * The user left the studio on purpose. Leaving does not touch the main-site
+   * session, so this is a navigation preference and not an access control.
+   * It is a choice of this browser, kept apart from the account's preferences.
+   */
+  signedOut: boolean
   /** Read this browser's cache, so the first paint needs no request. */
   load: (ownerId: number) => void
   /**
@@ -62,14 +63,6 @@ type PreferencesState = StoredPreferences & {
   setSignedOut: (signedOut: boolean) => void
 }
 
-const DEFAULTS: StoredPreferences = {
-  favoriteModels: [],
-  favoriteTemplates: [],
-  welcomeSeen: false,
-  dismissedAnnouncements: [],
-  signedOut: false,
-}
-
 /** Id of the single record in the `preferences` collection. */
 const REMOTE_RECORD_ID = 'studio'
 
@@ -77,83 +70,87 @@ function storageKey(ownerId: number): string {
   return `studio-preferences:v1:user:${ownerId}`
 }
 
+function signedOutKey(ownerId: number): string {
+  return `studio-signed-out:v1:user:${ownerId}`
+}
+
 function stringList(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return value.filter((item): item is string => typeof item === 'string')
 }
 
-function parsePreferences(value: unknown): StoredPreferences {
-  if (!value || typeof value !== 'object') return DEFAULTS
-  const parsed = value as Partial<Record<keyof StoredPreferences, unknown>>
+/**
+ * The stored preferences found in a value: a cached or server copy, or the
+ * store's own state. Anything else the value carries is left out.
+ */
+function storedPreferences(value: unknown): StoredPreferences {
+  const parsed = (value && typeof value === 'object' ? value : {}) as Partial<
+    Record<keyof StoredPreferences, unknown>
+  >
   return {
     favoriteModels: stringList(parsed.favoriteModels),
     favoriteTemplates: stringList(parsed.favoriteTemplates),
     welcomeSeen: parsed.welcomeSeen === true,
     dismissedAnnouncements: stringList(parsed.dismissedAnnouncements),
-    signedOut: parsed.signedOut === true,
   }
 }
 
 export function readStudioPreferences(ownerId: number): StoredPreferences {
   try {
     const raw = localStorage.getItem(storageKey(ownerId))
-    return raw ? parsePreferences(JSON.parse(raw)) : DEFAULTS
+    return storedPreferences(raw ? JSON.parse(raw) : null)
   } catch {
-    return DEFAULTS
+    return storedPreferences(null)
   }
 }
 
-function cachePreferences(ownerId: number, state: StoredPreferences): void {
-  const stored: StoredPreferences = {
-    favoriteModels: state.favoriteModels,
-    favoriteTemplates: state.favoriteTemplates,
-    welcomeSeen: state.welcomeSeen,
-    dismissedAnnouncements: state.dismissedAnnouncements,
-    signedOut: state.signedOut,
-  }
+function readSignedOut(ownerId: number): boolean {
   try {
-    localStorage.setItem(storageKey(ownerId), JSON.stringify(stored))
+    return localStorage.getItem(signedOutKey(ownerId)) === '1'
   } catch {
-    // Storage is full or blocked: the preference lasts for this tab only.
+    return false
   }
-}
-
-function uploadPreferences(ownerId: number, state: StoredPreferences): void {
-  saveInBackground(
-    putStudioRecord(ownerId, 'preferences', REMOTE_RECORD_ID, {
-      id: REMOTE_RECORD_ID,
-      favoriteModels: state.favoriteModels,
-      favoriteTemplates: state.favoriteTemplates,
-      welcomeSeen: state.welcomeSeen,
-      dismissedAnnouncements: state.dismissedAnnouncements,
-    })
-  )
 }
 
 export const useStudioPreferencesStore = create<PreferencesState>(
   (set, get) => {
-    const update = (change: Partial<StoredPreferences>) => {
-      set(change)
+    /** Write the current preferences to the cache and, if asked, the account. */
+    const save = (upload: boolean) => {
       const state = get()
       if (state.ownerId === null) return
-      cachePreferences(state.ownerId, state)
+      const stored = storedPreferences(state)
+      try {
+        localStorage.setItem(storageKey(state.ownerId), JSON.stringify(stored))
+      } catch {
+        // Storage is full or blocked: the preference lasts for this tab only.
+      }
+      if (!upload) return
+      saveInBackground(
+        putStudioRecord(state.ownerId, 'preferences', REMOTE_RECORD_ID, {
+          id: REMOTE_RECORD_ID,
+          ...stored,
+        })
+      )
+    }
+
+    const update = (change: Partial<StoredPreferences>) => {
+      set(change)
       // Before the server copy is known, uploading could replace it with this
       // browser's stale cache.
-      const shared = Object.keys(change).some((key) => key !== 'signedOut')
-      if (shared && state.synced && getStudioStorageMode() === 'remote') {
-        uploadPreferences(state.ownerId, state)
-      }
+      save(get().synced && getStudioStorageMode() === 'remote')
     }
 
     return {
-      ...DEFAULTS,
+      ...storedPreferences(null),
       ownerId: null,
       synced: false,
+      signedOut: false,
 
       load: (ownerId) => {
         const storage = useStudioStorageStore.getState()
         set({
           ...readStudioPreferences(ownerId),
+          signedOut: readSignedOut(ownerId),
           ownerId,
           synced: storage.mode === 'local' && !storage.deciding,
         })
@@ -176,24 +173,15 @@ export const useStudioPreferencesStore = create<PreferencesState>(
           // First use of cloud storage: this browser's values become the
           // account's.
           set({ synced: true })
-          uploadPreferences(ownerId, get())
+          save(true)
           return
         }
-        const remote = parsePreferences(record)
-        const local = get()
+        const remote = storedPreferences(record)
         // The welcome dialog opens once per account, so "seen" on either side
         // is final.
-        const welcomeSeen = remote.welcomeSeen || local.welcomeSeen
-        set({
-          ...remote,
-          welcomeSeen,
-          signedOut: local.signedOut,
-          synced: true,
-        })
-        cachePreferences(ownerId, get())
-        if (welcomeSeen !== remote.welcomeSeen) {
-          uploadPreferences(ownerId, get())
-        }
+        const welcomeSeen = remote.welcomeSeen || get().welcomeSeen
+        set({ ...remote, welcomeSeen, synced: true })
+        save(welcomeSeen !== remote.welcomeSeen)
       },
 
       toggleFavoriteModel: (model) => {
@@ -220,7 +208,17 @@ export const useStudioPreferencesStore = create<PreferencesState>(
         })
       },
 
-      setSignedOut: (signedOut) => update({ signedOut }),
+      setSignedOut: (signedOut) => {
+        set({ signedOut })
+        const ownerId = get().ownerId
+        if (ownerId === null) return
+        try {
+          if (signedOut) localStorage.setItem(signedOutKey(ownerId), '1')
+          else localStorage.removeItem(signedOutKey(ownerId))
+        } catch {
+          // Storage is blocked: the choice lasts for this tab only.
+        }
+      },
     }
   }
 )

@@ -2,6 +2,7 @@ package router
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/constant"
@@ -70,27 +71,31 @@ func SetRelayRouter(router *gin.Engine) {
 		playgroundRouter.POST("/chat/completions", controller.Playground)
 	}
 	// Session relay: the signed-in account's own models and wallet, without an
-	// API key. SessionRelay rewrites each path to its /v1 form, so every route
-	// below continues with the same handlers as its token-authenticated twin.
-	sessionRelayRouter := router.Group("/pg")
-	sessionRelayRouter.Use(middleware.RouteTag("relay"), middleware.UserAuth(), middleware.SessionRelay())
-	{
-		sessionImage := []gin.HandlerFunc{
-			middleware.SystemPerformanceCheck(), middleware.UserCallInterception(),
-			middleware.ModelRequestRateLimit(), middleware.RouteTaskPluginEndpoint(), middleware.PrepareTaskPluginEndpoint(), middleware.Distribute(),
-			func(c *gin.Context) {
-				controller.RelayTaskPluginEndpoint(c, func(c *gin.Context) { controller.Relay(c, types.RelayFormatOpenAIImage) })
-			},
+	// API key. SessionRelay rewrites each path to its /v1 form before anything
+	// reads it, so every route below continues with the relay handlers of its
+	// token-authenticated twin. Reading a task skips the overload check and
+	// call interception, as it always has here.
+	sessionRead := []gin.HandlerFunc{middleware.RouteTag("relay"), middleware.UserAuth(), middleware.SessionRelay()}
+	sessionSubmit := append(slices.Clone(sessionRead), middleware.SystemPerformanceCheck(), middleware.UserCallInterception())
+	sessionRelayRoutes := []struct {
+		method    string
+		path      string
+		protocol  string
+		operation string
+		admission []gin.HandlerFunc
+	}{
+		{http.MethodPost, "/pg/images/generations", "openai_image", "generate", sessionSubmit},
+		{http.MethodPost, "/pg/images/edits", "openai_image", "edit", sessionSubmit},
+		{http.MethodPost, "/pg/videos", "openai_video", "create", sessionSubmit},
+		{http.MethodGet, "/pg/videos/:task_id", "openai_video", "retrieve", sessionRead},
+		{http.MethodGet, "/pg/videos/:task_id/content", "openai_video", "content", sessionRead},
+	}
+	for _, route := range sessionRelayRoutes {
+		handlers, err := taskPluginProtocolHandlers(route.protocol, route.operation, route.admission...)
+		if err != nil {
+			panic(err)
 		}
-		sessionRelayRouter.POST("/images/generations", sessionImage...)
-		sessionRelayRouter.POST("/images/edits", sessionImage...)
-		sessionRelayRouter.POST("/videos",
-			middleware.SystemPerformanceCheck(), middleware.UserCallInterception(),
-			middleware.RouteTaskPluginEndpoint(), middleware.TaskPluginEndpointOnly(middleware.ModelRequestRateLimit()), middleware.PrepareTaskPluginEndpoint(), middleware.Distribute(),
-			func(c *gin.Context) { controller.RelayTaskPluginEndpoint(c, controller.RelayTask) },
-		)
-		sessionRelayRouter.GET("/videos/:task_id", defaultPluginDispatcher.handOffNativeTaskQuery, middleware.Distribute(), controller.RelayTaskFetch)
-		sessionRelayRouter.GET("/videos/:task_id/content", controller.VideoProxy)
+		router.Handle(route.method, route.path, handlers...)
 	}
 	relayV1Router := router.Group("/v1")
 	relayV1Router.Use(func(c *gin.Context) {

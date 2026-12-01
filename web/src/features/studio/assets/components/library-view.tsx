@@ -24,6 +24,8 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 
+import { AssetPreviewDialog } from '../../components/asset-preview-dialog'
+import { RenameDialog } from '../../components/rename-dialog'
 import { useStudioAssetStore } from '../../stores/asset-store'
 import { useStudioCanvasStore } from '../../stores/canvas-store'
 import { useStudioPreferencesStore } from '../../stores/preferences-store'
@@ -39,7 +41,6 @@ import {
   type LibraryFilters,
   type LibraryItem,
 } from '../lib/library'
-import { AssetPreviewDialog, AssetRenameDialog } from './asset-dialogs'
 import { BatchBar } from './batch-bar'
 import { LibraryItems } from './library-items'
 import {
@@ -113,6 +114,8 @@ export function LibraryView(props: { tab: LibraryTab }) {
   const findAsset = (id: string | null) =>
     assets.find((asset) => asset.id === id && !asset.deletedAt) ?? null
 
+  const renaming = findAsset(renameId)
+
   return (
     <div className='flex flex-col gap-3'>
       {props.tab === 'materials' ? (
@@ -182,8 +185,17 @@ export function LibraryView(props: { tab: LibraryTab }) {
         asset={findAsset(previewId)}
         onClose={() => setPreviewId(null)}
       />
-      <AssetRenameDialog
-        asset={findAsset(renameId)}
+      <RenameDialog
+        open={renaming !== null}
+        title={t('Rename')}
+        label={t('Name')}
+        name={renaming?.name ?? ''}
+        maxLength={120}
+        onRename={(name) => {
+          if (renaming) {
+            useStudioAssetStore.getState().renameAsset(renaming.id, name)
+          }
+        }}
         onClose={() => setRenameId(null)}
       />
     </div>

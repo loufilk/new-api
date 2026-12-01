@@ -72,7 +72,6 @@ function renderPanel(document: StudioCanvasDocument, nodeId: string) {
       node={node}
       document={document}
       canvasId='canvas-1'
-      canvasName='Storyboard'
       onChange={onChange}
       onCommit={onCommit}
     />
@@ -154,11 +153,7 @@ describe('CanvasNodePanel', () => {
     )
     expect(mocks.submit.mock.calls[0][0]).toMatchObject({
       recipe: { kind: 'video', prompt: 'a fox runs\nslow motion', duration: 4 },
-      origin: {
-        page: 'canvas',
-        canvasId: 'canvas-1',
-        canvasName: 'Storyboard',
-      },
+      origin: { page: 'canvas', canvasId: 'canvas-1' },
     })
   })
 

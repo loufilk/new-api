@@ -20,21 +20,17 @@ import { ImageOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/empty-state'
-import { ErrorState } from '@/components/error-state'
-import { LoadingState } from '@/components/loading-state'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
+import { StudioCatalogGate } from '../components/catalog-gate'
 import { StudioPageHeader } from '../components/page-header'
 import { useStudioCatalog } from '../hooks/use-studio-catalog'
 import { EditForm } from '../image/components/edit-form'
 import { GenerateForm } from '../image/components/generate-form'
 import { ImageResults } from '../image/components/results'
 import { UpscaleForm } from '../image/components/upscale-form'
-import {
-  modelsSupporting,
-  resolveChoice,
-  visibleImageTabs,
-} from '../image/lib/modes'
+import { modelsSupporting, visibleImageTabs } from '../image/lib/modes'
+import { snapChoice } from '../lib/choices'
 import { useStudioDraftStore, type ImageTab } from '../stores/draft-store'
 
 const TAB_LABELS: Record<ImageTab, string> = {
@@ -43,24 +39,15 @@ const TAB_LABELS: Record<ImageTab, string> = {
   upscale: 'Make sharper',
 }
 
+/** Rendered once the catalog is loaded. */
 function ImageWorkspace() {
   const { t } = useTranslation()
   const catalog = useStudioCatalog()
   const storedTab = useStudioDraftStore((state) => state.image.tab)
   const setImage = useStudioDraftStore((state) => state.setImage)
 
-  if (catalog.isLoading) return <LoadingState />
-  if (catalog.isError) {
-    return (
-      <ErrorState
-        title={t('Could not load your models')}
-        onRetry={() => void catalog.refetch()}
-      />
-    )
-  }
   const tabs = visibleImageTabs(catalog.imageModels)
-  const tab = resolveChoice(storedTab, tabs)
-  if (!tab) {
+  if (tabs.length === 0) {
     return (
       <EmptyState
         icon={ImageOff}
@@ -72,6 +59,8 @@ function ImageWorkspace() {
       />
     )
   }
+
+  const tab = snapChoice(storedTab, tabs)
 
   return (
     <>
@@ -114,7 +103,9 @@ export function StudioImagePage() {
   return (
     <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 sm:p-6'>
       <StudioPageHeader section='image' title={t('Image')} />
-      <ImageWorkspace />
+      <StudioCatalogGate>
+        <ImageWorkspace />
+      </StudioCatalogGate>
     </div>
   )
 }

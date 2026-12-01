@@ -215,6 +215,9 @@ func (h *handler) getBlob(w http.ResponseWriter, r *http.Request, uid int64, key
 	defer blob.Close()
 	w.Header().Set("Content-Type", blob.MediaType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	// A blob file is replaced whole, never rewritten, so its write time and
+	// size name one version. Last-Modified alone has one-second resolution.
+	w.Header().Set("ETag", `"`+strconv.FormatInt(blob.ModTime.UnixNano(), 36)+"-"+strconv.FormatInt(blob.Content.Size(), 36)+`"`)
 	http.ServeContent(w, r, "", blob.ModTime, blob.Content)
 }
 

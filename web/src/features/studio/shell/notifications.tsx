@@ -116,9 +116,7 @@ export function StudioNotifications() {
                       }
                     />
                     <span className='min-w-0 flex-1'>
-                      <span className='block text-sm'>
-                        {t(item.title, item.params ?? {})}
-                      </span>
+                      <span className='block text-sm'>{t(item.title)}</span>
                       <span className='text-muted-foreground text-xs'>
                         {formatTimestampRelative(
                           item.createdAt,

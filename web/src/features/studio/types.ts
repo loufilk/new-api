@@ -20,7 +20,7 @@ export type StudioMediaType = 'image' | 'video' | 'audio'
 
 /** Where an asset's bytes live. Blobs are kept in studio storage under `blobKey`. */
 export type StudioAssetSource =
-  | { type: 'blob'; blobKey: string; mime: string }
+  | { type: 'blob'; blobKey: string }
   | { type: 'url'; url: string }
 
 export type StudioImageMode =
@@ -59,7 +59,6 @@ export type StudioRecipe =
 export type StudioAssetOrigin = {
   page: 'image' | 'video' | 'canvas'
   canvasId?: string
-  canvasName?: string
   taskId?: string
 }
 
@@ -138,9 +137,7 @@ export type StudioTaskStatus =
   | 'canceled'
 
 /** Server-side handle that lets a reloaded page pick a task up again. */
-export type StudioTaskRemote =
-  | { kind: 'image-async'; id: string; expiresAt: number }
-  | { kind: 'video'; id: string; group: string }
+export type StudioTaskRemote = { kind: 'video'; id: string; group: string }
 
 export type StudioTask = {
   id: string
@@ -168,14 +165,13 @@ export type StudioTask = {
   finishedAt?: number
 }
 
-export type StudioNotificationKind = 'task' | 'balance' | 'system'
+export type StudioNotificationKind = 'task' | 'balance'
 
 export type StudioNotification = {
   id: string
   kind: StudioNotificationKind
   /** i18n key (English source sentence). */
   title: string
-  params?: Record<string, string | number>
   taskId?: string
   createdAt: number
   read: boolean

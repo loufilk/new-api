@@ -225,7 +225,7 @@ acc_gateway_running() {
 
 acc_stop_gateway() {
   local pid; pid="$(acc_gateway_pid)"
-  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+  if acc_gateway_running; then
     kill "$pid" 2>/dev/null || true
     for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
   fi
@@ -261,9 +261,7 @@ acc_up() {
   need docker; need curl; need go; need python3; need openssl
   [ -r "$acc_env" ] || die "create $acc_env first (copy acceptance.env.example and fill it in)"
 
-  local port storage_port user password upstream_url upstream_key chat_models image_models video_models
-  port="$(acc_setting ACCEPTANCE_PORT 3917)"
-  storage_port="$(acc_setting ACCEPTANCE_STORAGE_PORT 3918)"
+  local user password upstream_url upstream_key chat_models image_models video_models
   user="$(acc_setting ACCEPTANCE_ADMIN_USER root)"
   password="$(acc_setting ACCEPTANCE_ADMIN_PASSWORD)"
   upstream_url="$(acc_setting ACCEPTANCE_UPSTREAM_URL)"
@@ -273,7 +271,7 @@ acc_up() {
   video_models="$(acc_setting ACCEPTANCE_VIDEO_MODELS)"
   [ "${#password}" -ge 12 ] || die "ACCEPTANCE_ADMIN_PASSWORD in $acc_env must be at least 12 characters"
   [ -n "$upstream_url" ] && [ -n "$upstream_key" ] || die "set ACCEPTANCE_UPSTREAM_URL and ACCEPTANCE_UPSTREAM_KEY in $acc_env"
-  acc_base="http://127.0.0.1:$port"
+  acc_base="http://127.0.0.1:$acc_port"
 
   # Always start from a clean slate so `up` gives the same result every time.
   acc_down quiet
@@ -293,14 +291,14 @@ acc_up() {
 
   local token; token="$(openssl rand -hex 32)"
   docker run -d --name "$acc_container" -e STUDIO_STORAGE_TOKEN="$token" \
-    -v "$acc_container:/data" -p "127.0.0.1:$storage_port:8080" "$acc_image" >/dev/null
+    -v "$acc_container:/data" -p "127.0.0.1:$acc_storage_port:8080" "$acc_image" >/dev/null
 
   echo "Starting the gateway on $acc_base ..."
   (
     cd "$acc_dir"
-    STUDIO_STORAGE_URL="http://127.0.0.1:$storage_port" STUDIO_STORAGE_TOKEN="$token" \
+    STUDIO_STORAGE_URL="http://127.0.0.1:$acc_storage_port" STUDIO_STORAGE_TOKEN="$token" \
       SQLITE_PATH="$acc_dir/gateway.db" SESSION_SECRET="$(openssl rand -hex 24)" GIN_MODE=release \
-      nohup ./new-api --port "$port" --log-dir "$acc_dir/logs" > "$acc_dir/gateway.log" 2>&1 &
+      nohup ./new-api --port "$acc_port" --log-dir "$acc_dir/logs" > "$acc_dir/gateway.log" 2>&1 &
     echo $! > "$acc_dir/gateway.pid"
   )
   local tries=0
@@ -354,16 +352,13 @@ TEXT
 }
 
 acc_status() {
-  local port storage_port
-  port="$(acc_setting ACCEPTANCE_PORT 3917)"
-  storage_port="$(acc_setting ACCEPTANCE_STORAGE_PORT 3918)"
-  if acc_gateway_running && curl -fsS -m 3 "http://127.0.0.1:$port/api/status" >/dev/null 2>&1; then
-    echo "gateway:  running on http://127.0.0.1:$port (pid $(acc_gateway_pid))"
+  if acc_gateway_running && curl -fsS -m 3 "http://127.0.0.1:$acc_port/api/status" >/dev/null 2>&1; then
+    echo "gateway:  running on http://127.0.0.1:$acc_port (pid $(acc_gateway_pid))"
   else
     echo "gateway:  not running"
   fi
-  if curl -fsS -m 3 "http://127.0.0.1:$storage_port/healthz" >/dev/null 2>&1; then
-    echo "storage:  running on http://127.0.0.1:$storage_port (container $acc_container)"
+  if curl -fsS -m 3 "http://127.0.0.1:$acc_storage_port/healthz" >/dev/null 2>&1; then
+    echo "storage:  running on http://127.0.0.1:$acc_storage_port (container $acc_container)"
   else
     echo "storage:  not running"
   fi
@@ -383,6 +378,8 @@ acc_down() {
 }
 
 cmd_acceptance() {
+  acc_port="$(acc_setting ACCEPTANCE_PORT 3917)"
+  acc_storage_port="$(acc_setting ACCEPTANCE_STORAGE_PORT 3918)"
   case "${1:-}" in
     up) shift; acc_up "$@" ;;
     status) acc_status ;;

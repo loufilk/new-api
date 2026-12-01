@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Music } from 'lucide-react'
+import { useCallback, useState } from 'react'
 
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
@@ -32,10 +33,35 @@ type AssetMediaProps = {
   fit?: 'cover' | 'contain'
 }
 
+/** How far outside the visible area an asset already starts loading. */
+const NEAR_VIEWPORT_MARGIN = '300px'
+
 export function AssetMedia(props: AssetMediaProps) {
-  const url = useAssetUrl(props.asset)
+  // Without IntersectionObserver every asset counts as near the viewport.
+  const [near, setNear] = useState(
+    () => typeof IntersectionObserver === 'undefined'
+  )
+  const watchPlaceholder = useCallback((element: HTMLDivElement | null) => {
+    if (!element || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true)
+      },
+      { rootMargin: NEAR_VIEWPORT_MARGIN, scrollMargin: NEAR_VIEWPORT_MARGIN }
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const url = useAssetUrl(props.asset, near)
   const fit = props.fit === 'contain' ? 'object-contain' : 'object-cover'
-  if (!url) return <Skeleton className={cn('size-full', props.className)} />
+  if (!url) {
+    return (
+      <Skeleton
+        ref={watchPlaceholder}
+        className={cn('size-full', props.className)}
+      />
+    )
+  }
   if (props.asset.mediaType === 'image') {
     return (
       <img

@@ -174,6 +174,8 @@ export type VideoCapability = {
   maxReferenceImages: number
   /** Accepts a first and a last frame. */
   frames: boolean
+  /** One fixed output size: the request must not carry a size at all. */
+  fixedSize: boolean
 }
 
 const VIDEO_RULES: { pattern: RegExp; capability: Partial<VideoCapability> }[] =
@@ -203,12 +205,12 @@ const VIDEO_RULES: { pattern: RegExp; capability: Partial<VideoCapability> }[] =
       capability: { durations: [5, 10], resolutions: ['720p', '1080p'] },
     },
     {
-      // One fixed output size: the request must not carry a size at all.
       pattern: /hailuo|minimax/i,
       capability: {
         durations: [4, 6, 10],
         ratios: ['16:9'],
         resolutions: ['768p'],
+        fixedSize: true,
       },
     },
     { pattern: /wan|vidu/i, capability: { durations: [5, 10] } },
@@ -221,6 +223,7 @@ const DEFAULT_VIDEO_CAPABILITY: VideoCapability = {
   audio: false,
   maxReferenceImages: 1,
   frames: true,
+  fixedSize: false,
 }
 
 export function getVideoCapability(model: string): VideoCapability {
@@ -230,10 +233,14 @@ export function getVideoCapability(model: string): VideoCapability {
 
 /**
  * Pixel size sent with a video request for a ratio and a resolution tier.
- * Empty when the tier is a model's fixed size, which is never sent.
+ * Undefined for a fixed-size model, which is sent no size.
  */
-export function resolveVideoSize(ratio: string, resolution: string): string {
-  if (resolution !== '720p' && resolution !== '1080p') return ''
+export function resolveVideoSize(
+  capability: VideoCapability,
+  ratio: string,
+  resolution: string
+): string | undefined {
+  if (capability.fixedSize) return undefined
   const shortEdge = resolution === '1080p' ? 1080 : 720
   const value = ratioValue(ratio) ?? 16 / 9
   const longEdge = Math.round((shortEdge * Math.max(value, 1 / value)) / 2) * 2

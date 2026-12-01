@@ -17,9 +17,9 @@ services:
       STUDIO_STORAGE_TOKEN: ${STUDIO_STORAGE_TOKEN:?set STUDIO_STORAGE_TOKEN to a secret of at least 32 characters}
       # Optional limits, in bytes. Unset or empty keeps the service default
       # (2 MiB per record, 512 MiB per blob, 5 GiB per user).
-      STUDIO_STORAGE_MAX_RECORD_BYTES: ${STUDIO_STORAGE_MAX_RECORD_BYTES:-2097152}
-      STUDIO_STORAGE_MAX_BLOB_BYTES: ${STUDIO_STORAGE_MAX_BLOB_BYTES:-536870912}
-      STUDIO_STORAGE_USER_QUOTA_BYTES: ${STUDIO_STORAGE_USER_QUOTA_BYTES:-5368709120}
+      STUDIO_STORAGE_MAX_RECORD_BYTES: ${STUDIO_STORAGE_MAX_RECORD_BYTES:-}
+      STUDIO_STORAGE_MAX_BLOB_BYTES: ${STUDIO_STORAGE_MAX_BLOB_BYTES:-}
+      STUDIO_STORAGE_USER_QUOTA_BYTES: ${STUDIO_STORAGE_USER_QUOTA_BYTES:-}
     ports:
       # Publish only on an address the gateway can reach and the internet
       # cannot (a private network interface), or put a TLS reverse proxy in front.

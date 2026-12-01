@@ -34,7 +34,6 @@ export async function submitCanvasNodeTask(params: {
   settings: CanvasNodeSettings
   model: StudioModel
   canvasId: string
-  canvasName: string
 }): Promise<{ task: StudioTask; unreadable: number } | null> {
   const node = params.document.nodes.find((item) => item.id === params.nodeId)
   if (!node || node.data.kind === 'text') return null
@@ -58,11 +57,7 @@ export async function submitCanvasNodeTask(params: {
       assembleCanvasPrompt(params.document, params.nodeId),
       files.length > 0
     ),
-    origin: {
-      page: 'canvas',
-      canvasId: params.canvasId,
-      canvasName: params.canvasName,
-    },
+    origin: { page: 'canvas', canvasId: params.canvasId },
     model: params.model,
     files,
     estimatedCost: estimateStudioCost(params.model, 1),

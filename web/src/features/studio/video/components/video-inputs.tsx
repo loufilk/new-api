@@ -23,12 +23,13 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
+import { DraftImageField } from '../../components/draft-image-field'
+import { ParamField } from '../../components/param-field'
 import { PromptAssistButton } from '../../components/prompt-assist-button'
 import { STUDIO_CAMERA_TERMS } from '../../constants'
 import { useStudioDraftStore } from '../../stores/draft-store'
 import type { StudioVideoMode } from '../../types'
 import type { VideoSelection } from '../lib/video-options'
-import { DraftImageField } from './draft-image-field'
 
 /** Prompt placeholders per tab. Values are i18n keys. */
 const PROMPT_PLACEHOLDERS: Record<StudioVideoMode, string> = {
@@ -78,8 +79,7 @@ export function VideoInputs(props: VideoInputsProps) {
       ) : null}
       {selection.tab === 'frames' ? (
         <div className='grid gap-3 sm:grid-cols-2'>
-          <div className='flex min-w-0 flex-col gap-1.5'>
-            <span className='text-sm font-medium'>{t('First frame')}</span>
+          <ParamField label={t('First frame')}>
             <DraftImageField
               label={t('First frame')}
               description={t('The picture the video starts from.')}
@@ -87,9 +87,8 @@ export function VideoInputs(props: VideoInputsProps) {
               max={1}
               onChange={(items) => setVideo({ firstFrame: items[0] ?? null })}
             />
-          </div>
-          <div className='flex min-w-0 flex-col gap-1.5'>
-            <span className='text-sm font-medium'>{t('Last frame')}</span>
+          </ParamField>
+          <ParamField label={t('Last frame')}>
             <DraftImageField
               label={t('Last frame')}
               description={t('The picture the video ends on.')}
@@ -97,7 +96,7 @@ export function VideoInputs(props: VideoInputsProps) {
               max={1}
               onChange={(items) => setVideo({ lastFrame: items[0] ?? null })}
             />
-          </div>
+          </ParamField>
         </div>
       ) : null}
       <div className='flex flex-col gap-1.5'>

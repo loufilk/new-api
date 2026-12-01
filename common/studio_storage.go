@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// defaultStudioStorageMaxRecordBytes is the service's own default record cap.
+const defaultStudioStorageMaxRecordBytes = 2 << 20
+
 // Studio storage service the gateway forwards /api/studio/storage to. Both
 // values are empty unless both are configured and the URL is usable; the
 // studio then keeps its data in the browser.
@@ -17,16 +20,22 @@ var (
 	StudioStorageToken string
 	// StudioStorageMaxRecordBytes caps a record upload at the gateway. Keep it
 	// equal to the service's STUDIO_STORAGE_MAX_RECORD_BYTES.
-	StudioStorageMaxRecordBytes = 2 << 20
+	StudioStorageMaxRecordBytes = defaultStudioStorageMaxRecordBytes
 )
+
+// StudioStorageEnabled reports whether the gateway has a storage service to
+// forward to.
+func StudioStorageEnabled() bool {
+	return StudioStorageURL != "" && StudioStorageToken != ""
+}
 
 // InitStudioStorageEnv reads STUDIO_STORAGE_URL and STUDIO_STORAGE_TOKEN.
 func InitStudioStorageEnv() {
 	StudioStorageURL, StudioStorageToken = "", ""
-	StudioStorageMaxRecordBytes = GetEnvOrDefault("STUDIO_STORAGE_MAX_RECORD_BYTES", 2<<20)
+	StudioStorageMaxRecordBytes = GetEnvOrDefault("STUDIO_STORAGE_MAX_RECORD_BYTES", defaultStudioStorageMaxRecordBytes)
 	if StudioStorageMaxRecordBytes <= 0 {
-		SysError(LogText("%s must be positive, using default value: %d", "STUDIO_STORAGE_MAX_RECORD_BYTES", 2<<20))
-		StudioStorageMaxRecordBytes = 2 << 20
+		SysError(LogText("%s must be positive, using default value: %d", "STUDIO_STORAGE_MAX_RECORD_BYTES", defaultStudioStorageMaxRecordBytes))
+		StudioStorageMaxRecordBytes = defaultStudioStorageMaxRecordBytes
 	}
 
 	rawURL := strings.TrimRight(strings.TrimSpace(os.Getenv("STUDIO_STORAGE_URL")), "/")
