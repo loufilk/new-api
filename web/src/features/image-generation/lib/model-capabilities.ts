@@ -163,6 +163,34 @@ export function getModelCapability(model: string): ImageModelCapability {
       supportsResponseFormat: false,
     }
   }
+  if (name.includes('nano-banana')) {
+    // Billed by pixel count: up to 1024x1024 is 1K, above 2048x2048 is 4K,
+    // anything between is 2K. Every size stays inside its tier.
+    return {
+      sizes: [
+        '1024x1024',
+        '896x1152',
+        '1152x896',
+        '768x1344',
+        '1344x768',
+        '2048x2048',
+        '1792x2304',
+        '2304x1792',
+        '1536x2688',
+        '2688x1536',
+        '4096x4096',
+        '3456x4608',
+        '4608x3456',
+        '2880x5120',
+        '5120x2880',
+      ],
+      qualities: [],
+      styles: [],
+      maxN: 4,
+      maxReferenceImages: 4,
+      supportsResponseFormat: false,
+    }
+  }
   if (name.startsWith('grok-imagine-image')) {
     return emptyCapability({
       maxN: 4,

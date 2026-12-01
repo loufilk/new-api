@@ -58,6 +58,37 @@ describe('image sizing', () => {
     })
   })
 
+  test('Gemini image models offer 1K, 2K and 4K, each sized inside its billing tier', () => {
+    for (const model of ['nano-banana-2', 'nano-banana-pro']) {
+      expect(imageResolutionsFor(model)).toEqual(['1k', '2k', '4k'])
+      expect(imageRatiosFor(model, '2k')).toEqual([
+        '1:1',
+        '3:4',
+        '4:3',
+        '9:16',
+        '16:9',
+      ])
+    }
+    const pixels = (size: string) => {
+      const [width, height] = size.split('x').map(Number)
+      return width * height
+    }
+    // The upstream bills by pixel count: up to 1024x1024 is 1K, above
+    // 2048x2048 is 4K, anything between is 2K.
+    for (const ratio of ['1:1', '3:4', '4:3', '9:16', '16:9']) {
+      const small = resolveImageSize('nano-banana-2', ratio, '1k').size
+      const medium = resolveImageSize('nano-banana-2', ratio, '2k').size
+      const large = resolveImageSize('nano-banana-2', ratio, '4k').size
+      expect(pixels(small)).toBeLessThanOrEqual(1024 * 1024)
+      expect(pixels(medium)).toBeGreaterThan(1024 * 1024)
+      expect(pixels(medium)).toBeLessThanOrEqual(2048 * 2048)
+      expect(pixels(large)).toBeGreaterThan(2048 * 2048)
+    }
+    expect(resolveImageSize('nano-banana-pro', '16:9', '4k')).toEqual({
+      size: '5120x2880',
+    })
+  })
+
   test('a ratio-based model keeps the ratio and passes the resolution', () => {
     expect(resolveImageSize('grok-imagine-image', '16:9', '2k')).toEqual({
       size: '16:9',
