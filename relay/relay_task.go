@@ -24,6 +24,7 @@ import (
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relay/requestplugin"
+	relaytypes "github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/types"
@@ -427,7 +428,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	if resp.StatusCode/100 != 2 {
 		responseBody, _ := io.ReadAll(resp.Body)
 		taskErr := service.TaskErrorWrapper(fmt.Errorf("%s", string(responseBody)), "fail_to_fetch_task", resp.StatusCode, common.UpstreamAddresses(c)...)
-		if resp.StatusCode >= 500 {
+		if resp.StatusCode >= 500 && !upstreamGatewayRefusedBeforeDispatch(responseBody) {
 			taskErr.NoRetry, taskErr.DeliveryUnknown = true, true
 		}
 		return nil, taskErr
@@ -750,4 +751,32 @@ func TaskModel2Dto(task *model.Task) *dto.TaskDto {
 		Username:   task.Username,
 		Data:       task.Data,
 	}
+}
+
+// upstreamGatewayRefusedBeforeDispatch reports whether a 5xx error body proves
+// the upstream started no work. Any other 5xx is ambiguous and keeps the hold
+// for review. The only accepted proof is a refusal an upstream New API gateway
+// raises itself before it selects a channel or reserves quota; the same code
+// forwarded from a provider, or a body that also carries a task id, proves
+// nothing.
+func upstreamGatewayRefusedBeforeDispatch(body []byte) bool {
+	var response struct {
+		ID     string `json:"id"`
+		TaskID string `json:"task_id"`
+		Error  struct {
+			Code string `json:"code"`
+			Type string `json:"type"`
+		} `json:"error"`
+	}
+	if common.Unmarshal(body, &response) != nil || response.ID != "" || response.TaskID != "" {
+		return false
+	}
+	if response.Error.Type != string(relaytypes.ErrorTypeNewAPIError) {
+		return false
+	}
+	switch relaytypes.ErrorCode(response.Error.Code) {
+	case relaytypes.ErrorCodeModelNotFound, relaytypes.ErrorCodeInsufficientUserQuota, relaytypes.ErrorCodePreConsumeTokenQuotaFailed:
+		return true
+	}
+	return false
 }

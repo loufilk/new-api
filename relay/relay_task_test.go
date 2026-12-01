@@ -950,6 +950,57 @@ export function parseTaskResult() { return {status:"SUCCESS"}; }
 	}
 }
 
+// A 5xx normally leaves delivery unknown, so the hold is kept for review. An
+// upstream gateway that answers with its own pre-dispatch refusal (no channel
+// for the model, caller out of quota) has provably started no work: that
+// attempt must be refundable and retryable on another channel.
+func TestTaskSubmitServerErrorIsUnknownUnlessUpstreamGatewayRefusedBeforeDispatch(t *testing.T) {
+	service.InitHttpClient()
+	for _, tc := range []struct {
+		name        string
+		status      int
+		body        string
+		wantUnknown bool
+	}{
+		{name: "gateway has no channel for the model", status: http.StatusServiceUnavailable, body: `{"error":{"code":"model_not_found","message":"No available channel for model m under group g","type":"new_api_error"}}`},
+		{name: "gateway caller is out of quota", status: http.StatusInternalServerError, body: `{"error":{"code":"insufficient_user_quota","message":"quota","type":"new_api_error"}}`},
+		{name: "same code from a provider, not a gateway", status: http.StatusServiceUnavailable, body: `{"error":{"code":"model_not_found","message":"x","type":"server_error"}}`, wantUnknown: true},
+		{name: "gateway error raised after dispatch", status: http.StatusBadGateway, body: `{"error":{"code":"bad_response_status_code","message":"x","type":"new_api_error"}}`, wantUnknown: true},
+		{name: "unstructured server error", status: http.StatusServiceUnavailable, body: `upstream overloaded`, wantUnknown: true},
+		{name: "task id in an error response", status: http.StatusBadGateway, body: `{"id":"job-42","error":{"code":"model_not_found","type":"new_api_error"}}`, wantUnknown: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saveBillingConfig(t)
+			require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+				"billing_setting.billing_mode": `{"declared-model":"tiered_expr"}`,
+				"billing_setting.billing_expr": `{"declared-model":"tier(\"flat\", 3)"}`,
+			}))
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+
+			c, info := newTaskSubmitContext(t, "declared-model", "")
+			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, server.URL)
+			c.Set("group", "default")
+			info.UserGroup, info.UsingGroup = "default", "default"
+			info.OriginModelName = "declared-model"
+			info.Billing = &imageReservation{limit: 1 << 30}
+			pinMappingOrderPlugin(t, c, mappingOrderSubmitPlugin)
+
+			result, taskErr := RelayTaskSubmit(c, info)
+
+			require.NotNil(t, taskErr)
+			assert.Nil(t, result)
+			assert.Equal(t, tc.status, taskErr.StatusCode)
+			assert.Equal(t, tc.wantUnknown, taskErr.DeliveryUnknown)
+			assert.Equal(t, tc.wantUnknown, taskErr.NoRetry)
+		})
+	}
+}
+
 // A retry prices the plugin it lands on from scratch and holds that price
 // before the upstream sees the request. Plugin A fails upstream on the first
 // attempt; the retry runs on plugin B, pinned the way
