@@ -38,6 +38,12 @@ type BillingReservationAttempt struct {
 // this never-dispatched attempt may request a refund through the owner barrier.
 // Replaying an existing owner never grants that failed-initial authority.
 func ReserveBillingFinalization(ctx context.Context, authorization BillingFinalization, previous *BillingFinalization, target int, apply func(*gorm.DB, *BillingFinalization) error, inspect ...func(*gorm.DB, BillingFinalization) error) (BillingFinalization, BillingReservationAttempt, error) {
+	return reserveBillingFinalizationWithDB(ctx, DB, authorization, previous, target, nil, apply, inspect...)
+}
+
+// Explicit-handle seam for an isolated caller. Ordinary reservation has no
+// scope callback; the same statements, lock ordering and replay rules apply.
+func reserveBillingFinalizationWithDB(ctx context.Context, db *gorm.DB, authorization BillingFinalization, previous *BillingFinalization, target int, scope func(*gorm.DB) error, apply func(*gorm.DB, *BillingFinalization) error, inspect ...func(*gorm.DB, BillingFinalization) error) (BillingFinalization, BillingReservationAttempt, error) {
 	var result BillingFinalization
 	if authorization.RequestID == "" || authorization.UserID <= 0 || target < 0 || target > common.MaxQuota || apply == nil {
 		return result, BillingReservationAttempt{}, errors.New("invalid billing reservation")
@@ -54,7 +60,14 @@ func ReserveBillingFinalization(ctx context.Context, authorization BillingFinali
 		result = stored
 		return nil
 	}
-	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	timing := beginWalletLockTiming(db, authorization.Source, "reservation")
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		timing.enterTransaction()
+		if scope != nil {
+			if err := scope(tx); err != nil {
+				return err
+			}
+		}
 		var nonce [8]byte
 		if _, err := rand.Read(nonce[:]); err != nil {
 			return err
@@ -71,10 +84,13 @@ func ReserveBillingFinalization(ctx context.Context, authorization BillingFinali
 		if err := lockForUpdate(tx).Where("request_id = ?", authorization.RequestID).First(&stored).Error; err != nil {
 			return err
 		}
+		if isLaneBillingOwnerMarker(stored) {
+			return ErrBillingRequestOwnerConflict
+		}
 		if !sameBillingAuthorization(stored, authorization) {
 			return billingRefundReviewError("identity_mismatch", "billing reservation authorization mismatch")
 		}
-		if err := LockFinancialUserTx(tx, stored.UserID); err != nil {
+		if err := timing.lockFinancialUser(tx, stored.UserID); err != nil {
 			return err
 		}
 		fresh := stored.State == claim.State
@@ -115,6 +131,7 @@ func ReserveBillingFinalization(ctx context.Context, authorization BillingFinali
 		attempt.FreshInitialPrepared = fresh && previous == nil
 		return nil
 	})
+	timing.finish(err)
 	attempt.Applied = attempt.Applied && err == nil
 	return result, attempt, err
 }
@@ -138,7 +155,7 @@ func ReserveBillingTokenTx(tx *gorm.DB, r *BillingFinalization, amount int, unli
 	if !unlimited && token.RemainQuota < amount {
 		return ErrBillingTokenInsufficient
 	}
-	return ApplyTokenQuotaDeltaTx(tx, token.Id, token.Key, -amount)
+	return applyLockedTokenQuotaDeltaTx(tx, token, -amount)
 }
 
 var ErrBillingTokenInsufficient = errors.New("token quota is not enough")
@@ -172,6 +189,9 @@ func ReadBillingReservation(ctx context.Context, authorization BillingFinalizati
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockForUpdate(tx).Where("request_id = ?", authorization.RequestID).First(&stored).Error; err != nil {
 			return err
+		}
+		if isLaneBillingOwnerMarker(stored) {
+			return ErrBillingRequestOwnerConflict
 		}
 		if !sameBillingAuthorization(stored, authorization) {
 			return billingRefundReviewError("identity_mismatch", "billing reservation authorization mismatch")

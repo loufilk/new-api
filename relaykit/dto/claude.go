@@ -678,6 +678,7 @@ func (c *ClaudeResponse) GetClaudeError() *types.ClaudeError {
 }
 
 type ClaudeUsage struct {
+	CacheReadReported        bool                      `json:"-"`
 	InputTokens              int                       `json:"input_tokens"`
 	CacheCreationInputTokens int                       `json:"cache_creation_input_tokens"`
 	CacheReadInputTokens     int                       `json:"cache_read_input_tokens"`
@@ -687,7 +688,32 @@ type ClaudeUsage struct {
 	ClaudeCacheCreation5mTokens int                  `json:"claude_cache_creation_5_m_tokens"`
 	ClaudeCacheCreation1hTokens int                  `json:"claude_cache_creation_1_h_tokens"`
 	ServerToolUse               *ClaudeServerToolUse `json:"server_tool_use,omitempty"`
-	BillingUsage                *BillingUsage        `json:"billing_usage,omitempty"`
+	// OutputTokensDetails breaks down output_tokens; thinking_tokens is a
+	// subset of output_tokens, which stays the billed total.
+	OutputTokensDetails *ClaudeOutputTokensDetails `json:"output_tokens_details,omitempty"`
+	BillingUsage        *BillingUsage              `json:"billing_usage,omitempty"`
+}
+
+type ClaudeOutputTokensDetails struct {
+	ThinkingTokens int `json:"thinking_tokens"`
+}
+
+// UnmarshalJSON keeps an explicit zero distinguishable from missing cache usage
+// without changing the DTO's public JSON or the billing values.
+func (u *ClaudeUsage) UnmarshalJSON(data []byte) error {
+	type plain ClaudeUsage
+	fields := struct {
+		*plain
+		CacheRead *int `json:"cache_read_input_tokens"`
+	}{plain: (*plain)(u)}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if fields.CacheRead != nil {
+		u.CacheReadInputTokens = *fields.CacheRead
+		u.CacheReadReported = true
+	}
+	return nil
 }
 
 type ClaudeCacheCreationUsage struct {
@@ -707,6 +733,15 @@ func (u *ClaudeUsage) GetCacheCreation1hTokens() int {
 		return 0
 	}
 	return u.CacheCreation.Ephemeral1hInputTokens
+}
+
+// GetThinkingTokens returns the reported reasoning tokens, bounded by
+// output_tokens so the OpenAI reasoning_tokens never exceeds completion_tokens.
+func (u *ClaudeUsage) GetThinkingTokens() int {
+	if u == nil || u.OutputTokensDetails == nil {
+		return 0
+	}
+	return min(max(u.OutputTokensDetails.ThinkingTokens, 0), max(u.OutputTokens, 0))
 }
 
 func (u *ClaudeUsage) GetCacheCreationTotalTokens() int {

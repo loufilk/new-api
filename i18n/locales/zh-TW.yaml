@@ -25,6 +25,7 @@ distributor.invalid_playground_request: "無效的playground請求，{{.Error}}"
 distributor.group_access_denied: "無權存取該分組"
 distributor.model_not_available_in_group: "目前權杖所選分組不支援此模型。請檢查模型名稱和權杖分組，並使用同一權杖存取 /v1/models 查看可用模型。"
 distributor.get_channel_failed: "獲取分組 {{.Group}} 下模型 {{.Model}} 的可用管道失敗（distributor）：{{.Error}}"
+distributor.model_not_found: "目前請求可用的分組中未設定模型 {{.Model}}"
 distributor.no_available_channel: "分組 {{.Group}} 下模型 {{.Model}} 無可用管道（distributor）"
 distributor.no_available_channel_task_plugin: "分組 {{.Group}} 下模型 {{.Model}} 無可用管道：該模型由任務插件認領，但目前沒有啟用的管道可服務此模型（distributor）"
 distributor.invalid_request_parse_model: "無法解析模型"
@@ -329,6 +330,7 @@ relay.user_call_intercepted: 該使用者的呼叫已被攔截。此介面無法
 relay.user_call_interception_unavailable: 呼叫攔截服務暫時無法使用，本請求未轉送。
 
 common.group_config_changed: "分組設定已變更或暫時無法使用，請重試請求。"
+common.user_group_pricing_unavailable: "使用者分組定價暫時無法使用，請重試請求。"
 
 # Minimal support ticket notifications
 support_email_subject: "工單 #{{.ID}}"

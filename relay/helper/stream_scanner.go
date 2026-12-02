@@ -24,8 +24,10 @@ import (
 )
 
 const (
-	InitialScannerBufferSize    = 64 << 10  // 64KB (64*1024)
-	DefaultMaxScannerBufferSize = 128 << 20 // 64MB (64*1024*1024) default SSE buffer size
+	// Most SSE deltas are small. Keep the per-active-stream buffer small and
+	// let bufio.Scanner grow for large events up to the unchanged line limit.
+	InitialScannerBufferSize    = 4 << 10   // 4 KiB, matching bufio.Scanner's initial size
+	DefaultMaxScannerBufferSize = 128 << 20 // 128 MiB maximum SSE line size
 	DefaultPingInterval         = 10 * time.Second
 	// streamWriteTimeout bounds a write blocked on a client that stopped
 	// reading so the unconditional wg.Wait() in cleanup can always finish.

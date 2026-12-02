@@ -249,6 +249,7 @@ func (s *responsesWSSession) runRequest(state *responsesWSCallState, message []b
 }
 
 func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState, create responsesWSCreateRequest) (apiErr *types.NewAPIError) {
+	appmodel.ResetRequestUserGroupPricing(c)
 	// Opening the socket does not submit a generation. Only response.create
 	// writes below can turn a failed send into unknown upstream delivery.
 	c.Set(requestBillingNotSubmittedKey, true)
@@ -777,7 +778,7 @@ func connectionOtherSettings(c *gin.Context, channel *appmodel.Channel) dto.Chan
 	otherSettings := channel.GetOtherSettings()
 	pinned, _ := common.GetContextKey(c, appconstant.ContextKeyProviderPlugin)
 	if plugin, ok := pinned.(jsplugin.PinnedPlugin); ok && channel.Type == appconstant.ChannelTypeTaskPlugin {
-		otherSettings.AdvancedCustom = plugin.Plugin.Meta.ChannelRelayConfig(plugin.Plugin.ChannelConfigFor(otherSettings.PluginConfig))
+		otherSettings.AdvancedCustom = plugin.Plugin.Meta.ChannelRelayConfig(plugin.Plugin.ChannelConfigFor(otherSettings.PluginConfig), otherSettings.PluginRoutes)
 	}
 	return otherSettings
 }

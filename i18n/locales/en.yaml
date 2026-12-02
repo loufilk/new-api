@@ -25,6 +25,7 @@ distributor.token_model_forbidden: "This token has no access to model {{.Model}}
 distributor.model_name_required: "Model name not specified, model name cannot be empty"
 distributor.invalid_playground_request: "Invalid playground request: {{.Error}}"
 distributor.group_access_denied: "No permission to access this group"
+distributor.model_not_found: "Model {{.Model}} is not configured for any group available to this request"
 distributor.model_not_available_in_group: "The requested model is not supported by this token's selected group(s). Check the model name and token group, and use the same token to query /v1/models for available models."
 distributor.get_channel_failed: "Failed to get available channel for model
   {{.Model}} under group {{.Group}} (distributor): {{.Error}}"
@@ -361,6 +362,7 @@ relay.user_call_intercepted: Calls for this user are intercepted. This endpoint 
 relay.user_call_interception_unavailable: Call interception is temporarily unavailable. The request was not forwarded.
 
 common.group_config_changed: "Group settings changed or are temporarily unavailable. Retry the request."
+common.user_group_pricing_unavailable: "User group pricing is temporarily unavailable. Retry the request."
 
 # Minimal support ticket notifications
 support_email_subject: "Support ticket #{{.ID}}"

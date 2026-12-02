@@ -50,8 +50,18 @@ func TestMain(m *testing.M) {
 	if nativeDSN != "" {
 		common.SetDatabaseTypes(common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
 		var version string
-		if err := db.Raw("SHOW server_version_num").Scan(&version).Error; err != nil || (version != "180006" && version != "180007") {
-			panic("native model tests require PostgreSQL 18.6 or 18.7")
+		if err := db.Raw("SHOW server_version_num").Scan(&version).Error; err != nil {
+			panic("failed to identify native PostgreSQL fixture")
+		}
+		// Keep historical fixtures pinned unless the new engine is explicitly
+		// requested. Never interpret a major version match as acceptance.
+		expectedVersion := os.Getenv("TEST_MODEL_POSTGRES_VERSION")
+		if expectedVersion != "" {
+			if (expectedVersion != "180006" && expectedVersion != "180007" && expectedVersion != "190000") || version != expectedVersion {
+				panic("native model fixture does not match exact TEST_MODEL_POSTGRES_VERSION")
+			}
+		} else if version != "180006" && version != "180007" {
+			panic("native model tests require PostgreSQL 18.6/18.7, or explicit 19.0 fixture")
 		}
 	} else if mysqlDSN != "" {
 		common.SetDatabaseTypes(common.DatabaseTypeMySQL, common.DatabaseTypeMySQL)
@@ -77,6 +87,7 @@ func TestMain(m *testing.M) {
 		&Task{},
 		&Option{},
 		&GroupRenameOperation{},
+		&UserGroupEntitlement{},
 		&ModelTestGate{},
 		&ModelFingerprintSiteConfig{},
 		&ModelFingerprintSiteAudit{},

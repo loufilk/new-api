@@ -1,0 +1,7 @@
+request_id|text
+username|text
+model_name|text
+use_group|text
+node_name|text
+quota|bigint
+1000|81|81|81|81|9007199254741491500

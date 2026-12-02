@@ -26,6 +26,12 @@ const requestBillingUsageObservedKey = "request_billing_usage_observed"
 const requestBillingDeliveryUnknownKey = "request_billing_delivery_unknown"
 const requestBillingNotSubmittedKey = "request_billing_not_submitted"
 
+// RequestBillingDeliveryUnknown reports the shared relay's uncertain upstream
+// delivery decision so an owner-only diagnostic never misstates it as rejected.
+func RequestBillingDeliveryUnknown(c *gin.Context) bool {
+	return c.GetBool(requestBillingDeliveryUnknownKey)
+}
+
 // PrepareRequestBilling estimates and reserves one request's charge. Transports
 // provide the current request body through BodyStorage or BillingRequestInput;
 // channel retries retain the resulting billing session and pricing snapshot.
@@ -62,6 +68,9 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 
 	priceData, err := helper.ModelPriceHelper(c, info, tokens, meta)
 	if err != nil {
+		if errors.Is(err, model.ErrUserGroupPricingUnavailable) {
+			return types.NewError(errors.New(i18n.T(c, i18n.MsgUserGroupPricingUnavailable)), "user_group_pricing_unavailable", types.ErrOptionWithStatusCode(http.StatusServiceUnavailable), types.ErrOptionWithSkipRetry())
+		}
 		if errors.Is(err, model.ErrGroupConfigChanged) {
 			return types.NewError(errors.New(i18n.T(c, i18n.MsgGroupConfigChanged)), "group_config_changed", types.ErrOptionWithStatusCode(http.StatusServiceUnavailable), types.ErrOptionWithSkipRetry())
 		}
@@ -70,6 +79,10 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 	if apiErr := service.CheckModelTestAccess(c); apiErr != nil {
 		return apiErr
 	}
+	if armed, apiErr := armLaneNativeSyntheticBilling(c, info); armed {
+		return apiErr
+	}
+	observeLaneNativeReleasePrehold(c, info)
 	if priceData.FreeModel {
 		if info.RelayFormat == types.RelayFormatOpenAIRealtime {
 			return service.PreConsumeFreeRealtimeBilling(c, info)
@@ -78,6 +91,16 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 		return nil
 	}
 	return service.PreConsumeBilling(c, priceData.QuotaToPreConsume, info)
+}
+
+// PrepareSelectedRelayBilling preserves the ordinary selected-group policy.
+// The isolated tagged fixture has already armed a fixed-group frozen quote;
+// it never lets the ordinary reprice path establish a second owner.
+func PrepareSelectedRelayBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	if armed, err := prepareLaneNativeSyntheticSelectedBilling(c, info); armed {
+		return err
+	}
+	return service.PrepareTieredBillingForSelectedGroup(c, info)
 }
 
 // RefundFailedRequestBilling applies the common final-failure policy after all
@@ -90,7 +113,14 @@ func RefundFailedRequestBilling(c *gin.Context, info *relaycommon.RelayInfo, api
 		apiErr = service.NormalizeViolationFeeError(apiErr, info.ChannelType)
 	}
 	apiErr = PreserveFailedRequestBilling(c, info, apiErr)
-	if c.GetBool(requestBillingDeliveryUnknownKey) {
+	if relaycommon.BillingHTTPDispatchOwned(c, info) && !c.GetBool(requestBillingUsageObservedKey) && !c.GetBool(requestBillingDeliveryUnknownKey) &&
+		common.GetContextKeyBool(c, constant.ContextKeyUpstreamRequestAttempted) &&
+		service.PreserveUnknownLaneNativeChatBilling(c.Request.Context(), info) {
+		c.Set(requestBillingDeliveryUnknownKey, true)
+	}
+	if c.GetBool(requestBillingDeliveryUnknownKey) || relaycommon.BillingHTTPDispatchOwned(c, info) {
+		// This owner must reconcile its own durable claim, including a lost
+		// acknowledgement. A transport rejection is not ordinary refund authority.
 		return apiErr
 	}
 	if info.Billing != nil {
@@ -106,6 +136,11 @@ func RefundFailedRequestBilling(c *gin.Context, info *relaycommon.RelayInfo, api
 func PreserveFailedRequestBilling(c *gin.Context, info *relaycommon.RelayInfo, apiErr *types.NewAPIError) *types.NewAPIError {
 	if apiErr == nil {
 		return nil
+	}
+	if relaycommon.BillingHTTPDispatchOwned(c, info) {
+		// Even DNS failure or an explicit rejection cannot grant a second
+		// dispatch or switch a bound financial owner back to ordinary funding.
+		return types.NewError(apiErr, apiErr.GetErrorCode(), types.ErrOptionWithSkipRetry())
 	}
 	if !c.GetBool(requestBillingUsageObservedKey) && !c.GetBool(requestBillingDeliveryUnknownKey) {
 		if common.GetContextKeyBool(c, constant.ContextKeyUpstreamSubmissionPending) {

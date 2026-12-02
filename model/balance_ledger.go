@@ -404,6 +404,8 @@ type LedgerEntry struct {
 	DebitOrder     []LedgerAccount // 仅内部使用：参与 debit 幂等签名
 	TargetAccount  LedgerAccount   // 仅内部使用：参与 transfer 幂等签名
 	CreditShares   []LedgerShare   // 仅内部使用：参与多账户 credit 幂等签名
+
+	lanePaidSetEpoch int64
 }
 
 // SetMetadata 便捷方法：将 map 序列化为 metadata JSON 字符串。
@@ -453,10 +455,11 @@ func validAccount(account LedgerAccount) bool {
 type ledgerOpKind string
 
 const (
-	ledgerOpCredit   ledgerOpKind = "credit"
-	ledgerOpDebit    ledgerOpKind = "debit"
-	ledgerOpOverride ledgerOpKind = "override"
-	ledgerOpTransfer ledgerOpKind = "transfer"
+	ledgerOpCredit      ledgerOpKind = "credit"
+	ledgerOpDebit       ledgerOpKind = "debit"
+	ledgerOpOverride    ledgerOpKind = "override"
+	ledgerOpLanePaidSet ledgerOpKind = "lane_paid_set"
+	ledgerOpTransfer    ledgerOpKind = "transfer"
 )
 
 func (e LedgerEntry) resolveKey(op ledgerOpKind) (string, error) {
@@ -514,17 +517,49 @@ func CreditQuota(entry LedgerEntry) (*LedgerResult, error) {
 
 // CreditQuotaTx 在调用方事务内单账户入账。调用方负责在自身事务提交后刷新缓存。
 func CreditQuotaTx(tx *gorm.DB, entry LedgerEntry) (*LedgerResult, error) {
+	return creditQuotaTx(tx, entry, nil)
+}
+
+// A non-nil approval marks new net value entering verified wallet custody.
+// Neutral treasury returns have a separate exact transfer receipt path.
+func creditQuotaTx(tx *gorm.DB, entry LedgerEntry, approval *laneNetCreditApproval) (*LedgerResult, error) {
 	if err := validateCreditEntry(entry); err != nil {
 		return nil, err
 	}
 	if entry.Delta == 0 {
+		if approval != nil {
+			return nil, ErrSharedWalletScope
+		}
 		return &LedgerResult{}, nil
 	}
 	key, err := entry.resolveKey(ledgerOpCredit)
 	if err != nil {
 		return nil, err
 	}
-	return applyLedgerTx(tx, entry, key, ledgerOpCredit, func(tx *gorm.DB, user *User) ([]accountDelta, error) {
+	var checks *ledgerApplyChecks
+	if approval != nil {
+		if approval.ledgerKey != key || approval.signature != ledgerOperationSignature(entry, ledgerOpCredit) {
+			return nil, ErrSharedWalletScope
+		}
+		tx, err = approval.scope.lockableTx(tx, entry.UserId)
+		if err != nil {
+			return nil, err
+		}
+		checks = &ledgerApplyChecks{
+			beforePlan: func(tx *gorm.DB, user *User) error {
+				custody, err := readLockedLaneWalletCustodyTx(tx, user, approval.scope.walletEpoch)
+				if err != nil {
+					return err
+				}
+				if entry.Delta > custody.headroom {
+					return ErrWalletQuotaLimitExceeded
+				}
+				return nil
+			},
+			validReplay: validLaneNetCreditReplay,
+		}
+	}
+	return applyLedgerTxWithCheck(tx, entry, key, ledgerOpCredit, checks, func(tx *gorm.DB, user *User) ([]accountDelta, error) {
 		return []accountDelta{{account: entry.Account, delta: entry.Delta}}, nil
 	})
 }
@@ -647,6 +682,12 @@ func DebitQuota(entry LedgerEntry, order ...LedgerAccount) (*LedgerResult, error
 
 // DebitQuotaTx 在调用方事务内钱包扣款。调用方负责在自身事务提交后刷新缓存。
 func DebitQuotaTx(tx *gorm.DB, entry LedgerEntry, order ...LedgerAccount) (*LedgerResult, error) {
+	return debitQuotaTx(tx, entry, nil, order...)
+}
+
+// Only the existing isolated native rehearsal supplies a non-nil plan.
+// Ordinary debits retain the same idempotency, expiry, SQL and account order.
+func debitQuotaTx(tx *gorm.DB, entry LedgerEntry, paidIdle *walletPaidIdleDebit, order ...LedgerAccount) (*LedgerResult, error) {
 	order = defaultDebitOrder(order)
 	entry.DebitOrder = append([]LedgerAccount(nil), order...)
 	if err := validateDebitEntry(entry, order); err != nil {
@@ -660,6 +701,15 @@ func DebitQuotaTx(tx *gorm.DB, entry LedgerEntry, order ...LedgerAccount) (*Ledg
 		return nil, err
 	}
 	return applyLedgerTx(tx, entry, key, ledgerOpDebit, func(tx *gorm.DB, user *User) ([]accountDelta, error) {
+		if paidIdle != nil {
+			// Resolve the escrow operation from the exact same stable
+			// ledger key used above for the ordinary replay decision.
+			witness := entry
+			witness.IdempotencyKey = key
+			if err := paidIdle.prepare(tx, witness, user, order); err != nil {
+				return nil, err
+			}
+		}
 		return planDebit(user, entry.Delta, order)
 	})
 }
@@ -776,6 +826,10 @@ func validateDebitEntry(entry LedgerEntry, order []LedgerAccount) error {
 	if entry.Delta < 0 {
 		return fmt.Errorf("%w: negative debit delta", ErrLedgerInvalidEntry)
 	}
+	return validateDebitOrder(order)
+}
+
+func validateDebitOrder(order []LedgerAccount) error {
 	seen := make(map[LedgerAccount]struct{}, len(order))
 	for _, acc := range order {
 		if !validAccount(acc) {
@@ -901,6 +955,9 @@ func ledgerOperationSignature(entry LedgerEntry, op ledgerOpKind) string {
 		entry.ReferenceId,
 		entry.OperatorId,
 	)
+	if op == ledgerOpLanePaidSet {
+		payload += fmt.Sprintf("|wallet_epoch=%d|metadata_sha256=%x", entry.lanePaidSetEpoch, sha256.Sum256([]byte(entry.Metadata)))
+	}
 	if grant := entry.bonusGrant; grant != nil {
 		payload += fmt.Sprintf("|bonus_source=%d:%d:%d:%t", grant.CampaignID, grant.ClaimID, grant.ExpiresAt, grant.Revocable)
 	}
@@ -1011,15 +1068,35 @@ func normalizeLegacyQuotaTx(tx *gorm.DB, user *User) error {
 // applyLedgerTx 在事务内执行：行锁 -> 幂等重放判定 -> 余额更新 -> 账本插入。
 // 余额更新与账本插入任一步失败都会导致调用方整体回滚。
 func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, plan ledgerPlanFunc) (*LedgerResult, error) {
+	return applyLedgerTxWithCheck(tx, entry, key, op, nil, plan)
+}
+
+// The optional check runs on the locked wallet after exact replay, but
+// before normalization, bonus expiry, or any new balance/ledger mutation.
+type ledgerApplyChecks struct {
+	beforePlan  func(tx *gorm.DB, user *User) error
+	validReplay func(LedgerEntry, *BalanceLedgerOperation, []BalanceLedger) bool
+}
+
+func applyLedgerTxWithCheck(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, checks *ledgerApplyChecks, plan ledgerPlanFunc) (*LedgerResult, error) {
 	user := User{}
 	if err := lockForUpdate(tx).Where("id = ?", entry.UserId).First(&user).Error; err != nil {
 		return nil, err
 	}
 
 	// 加锁后读取全局幂等头。已存在时只接受完全相同的操作签名。
-	existingOperation, existingRows, err := loadLedgerOperation(lockForUpdate(tx), key)
+	lookup := lockForUpdate(tx)
+	if op == ledgerOpLanePaidSet || checks != nil && checks.validReplay != nil {
+		// These exact accounting operations expect at most one detail.
+		lookup = lookup.Limit(2)
+	}
+	existingOperation, existingRows, err := loadLedgerOperation(lookup, key)
 	if err == nil {
 		if verifyReplay(existingOperation, entry, op) {
+			if op == ledgerOpLanePaidSet && !validLanePaidOverrideReplay(entry, existingOperation, existingRows) ||
+				checks != nil && checks.validReplay != nil && !checks.validReplay(entry, existingOperation, existingRows) {
+				return nil, ErrSharedWalletEvidence
+			}
 			return replayResult(existingOperation, existingRows), nil
 		}
 		return nil, fmt.Errorf("%w: key=%s user=%d", ErrLedgerIdempotencyConflict, key, entry.UserId)
@@ -1028,6 +1105,18 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 		return nil, err
 	}
 
+	// An enabled lane store must route new paid absolute writes through a
+	// separately authorized custody transaction. Never reinterpret an
+	// unscoped amount as raw, even when its raw delta would be zero.
+	if LaneStoreRuntimeCapable && op == ledgerOpOverride && entry.Account == AccountPaid {
+		return nil, ErrLanePaidOverrideAuthority
+	}
+
+	if checks != nil && checks.beforePlan != nil {
+		if err := checks.beforePlan(tx, &user); err != nil {
+			return nil, err
+		}
+	}
 	if err := normalizeLegacyQuotaTx(tx, &user); err != nil {
 		if errors.Is(err, ErrLedgerDuplicate) {
 			return nil, err

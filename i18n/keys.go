@@ -6,14 +6,15 @@ package i18n
 
 // Errors returned to AI clients
 const (
-	MsgImageTaskStillProcessing = "task.image_still_processing"
-	MsgDatabaseError            = "common.database_error"
-	MsgGroupConfigChanged       = "common.group_config_changed"
-	MsgAuthUserBanned           = "auth.user_banned"
-	MsgTokenGetInfoFailed       = "token.get_info_failed"
-	MsgTokenInvalid             = "token.invalid"
-	MsgTokenNotProvided         = "token.not_provided"
-	MsgTokenStatusUnavailable   = "token.status_unavailable"
+	MsgImageTaskStillProcessing    = "task.image_still_processing"
+	MsgDatabaseError               = "common.database_error"
+	MsgGroupConfigChanged          = "common.group_config_changed"
+	MsgUserGroupPricingUnavailable = "common.user_group_pricing_unavailable"
+	MsgAuthUserBanned              = "auth.user_banned"
+	MsgTokenGetInfoFailed          = "token.get_info_failed"
+	MsgTokenInvalid                = "token.invalid"
+	MsgTokenNotProvided            = "token.not_provided"
+	MsgTokenStatusUnavailable      = "token.status_unavailable"
 
 	MsgAuthClientIPUnresolved     = "auth.client_ip_unresolved"
 	MsgAuthTokenIPNotAllowed      = "auth.token_ip_not_allowed"
@@ -33,6 +34,7 @@ const (
 	MsgDistributorInvalidPlayground            = "distributor.invalid_playground_request"
 	MsgDistributorGroupAccessDenied            = "distributor.group_access_denied"
 	MsgDistributorGetChannelFailed             = "distributor.get_channel_failed"
+	MsgDistributorModelNotFound                = "distributor.model_not_found"
 	MsgDistributorNoAvailableChannel           = "distributor.no_available_channel"
 	MsgDistributorModelNotAvailableInGroup     = "distributor.model_not_available_in_group"
 	MsgDistributorNoAvailableChannelTaskPlugin = "distributor.no_available_channel_task_plugin"

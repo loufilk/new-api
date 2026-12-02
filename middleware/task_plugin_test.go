@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -24,11 +25,13 @@ import (
 	builtinplugins "github.com/QuantumNous/new-api/plugins"
 	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
@@ -2099,77 +2102,155 @@ func TestPrepareTaskPluginEndpointFiltersEachSharedCandidate(t *testing.T) {
 	}
 }
 
+func setupChannelRoutingTestDB(t *testing.T, dialect string) *gorm.DB {
+	t.Helper()
+	dsn := ""
+	if dialect != "sqlite" {
+		dsn = os.Getenv("TEST_" + strings.ToUpper(dialect) + "_DSN")
+		if dsn == "" {
+			t.Skip("database test DSN not configured")
+		}
+	}
+	previousDB, previousMain, previousLog := model.DB, common.MainDatabaseType(), common.LogDatabaseType()
+	previousPath, previousMaster := common.SQLitePath, common.IsMasterNode
+	previousCache, previousRedis := common.MemoryCacheEnabled, common.RedisEnabled
+	common.SQLitePath, common.IsMasterNode = t.TempDir()+"/routing.db", false
+	common.RedisEnabled = false
+	t.Setenv("SQL_DSN", dsn)
+	require.NoError(t, model.InitDB())
+	sqlDB, err := model.DB.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		model.DB = previousDB
+		common.SetDatabaseTypes(previousMain, previousLog)
+		common.SQLitePath, common.IsMasterNode = previousPath, previousMaster
+		common.MemoryCacheEnabled, common.RedisEnabled = previousCache, previousRedis
+		if previousDB != nil {
+			model.InitChannelCache()
+		}
+		require.NoError(t, sqlDB.Close())
+	})
+
+	// InitDB parses Option during startup. Changing NamingStrategy on that
+	// handle leaves cached queries pointing at unprefixed tables. Build a
+	// fresh schema cache over the owned connection pool before any migration.
+	var driver gorm.Dialector
+	switch dialect {
+	case "sqlite":
+		driver = &sqlite.Dialector{Conn: sqlDB}
+	case "postgres":
+		driver = postgres.New(postgres.Config{Conn: sqlDB, PreferSimpleProtocol: true})
+	case "mysql":
+		driver = mysql.New(mysql.Config{Conn: sqlDB})
+	default:
+		t.Fatalf("unsupported routing test database %q", dialect)
+	}
+	// Leave room below PostgreSQL's 63-byte identifier limit.
+	prefix := "ep_route_" + common.GetUUID() + "_"
+	database, err := gorm.Open(driver, &gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: prefix}})
+	require.NoError(t, err)
+	require.Same(t, sqlDB, database.ConnPool)
+	model.DB = database
+	tables := []any{&model.Ability{}, &model.Channel{}, &model.Task{}, &model.Option{}, &model.SystemSyncTopic{}}
+	t.Cleanup(func() {
+		for _, table := range tables {
+			if database.Migrator().HasTable(table) {
+				require.NoError(t, database.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(table).Error)
+			}
+		}
+		common.MemoryCacheEnabled = true
+		model.InitChannelCache()
+		require.NoError(t, database.Migrator().DropTable(tables...))
+	})
+	require.NoError(t, database.AutoMigrate(tables...))
+	for _, table := range tables {
+		statement := &gorm.Statement{DB: database}
+		require.NoError(t, statement.Parse(table))
+		require.True(t, strings.HasPrefix(statement.Schema.Table, prefix))
+		require.True(t, database.Migrator().HasTable(table))
+	}
+	query := "SELECT version()"
+	if dialect == "sqlite" {
+		query = "SELECT sqlite_version()"
+	}
+	var version string
+	require.NoError(t, database.Raw(query).Scan(&version).Error)
+	t.Logf("database version: %s", version)
+	return database
+}
+
+// Origin-task authorization joins the real abilities and channels table names.
+// An isolated PostgreSQL schema preserves those names without sharing rows
+// with unrelated tests that use the same disposable server.
+func setupTaskPluginEndpointPostgresTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	dsn := os.Getenv("TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("database test DSN not configured")
+	}
+	parsed, err := url.Parse(dsn)
+	require.NoError(t, err)
+	require.Contains(t, []string{"postgres", "postgresql"}, parsed.Scheme)
+	admin, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	require.NoError(t, err)
+	adminSQL, err := admin.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, adminSQL.Close()) })
+	testSchema := "ep_origin_" + common.GetUUID()
+	require.NoError(t, admin.Exec("CREATE SCHEMA "+testSchema).Error)
+	t.Cleanup(func() { require.NoError(t, admin.Exec("DROP SCHEMA "+testSchema+" CASCADE").Error) })
+	query := parsed.Query()
+	query.Set("search_path", testSchema)
+	parsed.RawQuery = query.Encode()
+	t.Setenv("SQL_DSN", parsed.String())
+
+	previousDB := model.DB
+	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
+	previousCache, previousRedis := common.MemoryCacheEnabled, common.RedisEnabled
+	common.SetDatabaseTypes(common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
+	common.RedisEnabled = false
+	t.Cleanup(func() {
+		model.DB = previousDB
+		common.SetDatabaseTypes(previousMain, previousLog)
+		common.MemoryCacheEnabled, common.RedisEnabled = previousCache, previousRedis
+		if previousDB != nil {
+			model.InitChannelCache()
+		}
+	})
+
+	database, err := model.OpenPrimaryForMaintenance(false)
+	require.NoError(t, err)
+	sqlDB, err := database.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+	var actualSchema, version string
+	require.NoError(t, database.Raw("SELECT current_schema()").Scan(&actualSchema).Error)
+	require.Equal(t, testSchema, actualSchema)
+	require.NoError(t, database.Raw("SELECT version()").Scan(&version).Error)
+	t.Logf("database version: %s", version)
+	require.NoError(t, database.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.Task{}, &model.Option{}, &model.SystemSyncTopic{}, &model.SystemTask{}))
+	model.DB = database
+	t.Cleanup(func() {
+		require.NoError(t, database.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&model.Channel{}).Error)
+		common.MemoryCacheEnabled = true
+		model.InitChannelCache()
+	})
+	return database
+}
+
 func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 	require.NoError(t, appI18n.Init())
+	const routeGroup, otherGroup = "route-test", "another-group"
+	originalRatios := ratio_setting.GroupRatio2JSONString()
+	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(originalRatios)) })
+	ratios := ratio_setting.GetGroupRatioCopy()
+	ratios[routeGroup] = 1
+	ratiosJSON, err := common.Marshal(ratios)
+	require.NoError(t, err)
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(string(ratiosJSON)))
 	for _, dialect := range []string{"postgres"} {
 		t.Run(dialect, func(t *testing.T) {
-			dsn := ""
-			if dialect != "sqlite" {
-				dsn = os.Getenv("TEST_" + strings.ToUpper(dialect) + "_DSN")
-				if dsn == "" {
-					t.Skip("database test DSN not configured")
-				}
-			}
-			previousDB, previousMain, previousLog := model.DB, common.MainDatabaseType(), common.LogDatabaseType()
-			previousPath, previousMaster := common.SQLitePath, common.IsMasterNode
-			previousCache, previousRedis := common.MemoryCacheEnabled, common.RedisEnabled
-			common.SQLitePath, common.IsMasterNode = t.TempDir()+"/routing.db", false
-			common.RedisEnabled = false
-			t.Setenv("SQL_DSN", dsn)
-			require.NoError(t, model.InitDB())
-			sqlDB, err := model.DB.DB()
-			require.NoError(t, err)
-			t.Cleanup(func() {
-				model.DB = previousDB
-				common.SetDatabaseTypes(previousMain, previousLog)
-				common.SQLitePath, common.IsMasterNode = previousPath, previousMaster
-				common.MemoryCacheEnabled, common.RedisEnabled = previousCache, previousRedis
-				if previousDB != nil {
-					model.InitChannelCache()
-				}
-				require.NoError(t, sqlDB.Close())
-			})
-			// The DSN must be a disposable test database: InitDB performs startup
-			// compatibility checks. It also parses Option, so changing its naming
-			// strategy afterward would retain the unprefixed cached schema. Use a
-			// fresh GORM schema cache over the same owned connection pool instead.
-			prefix := "endpoint_route_" + common.GetUUID() + "_"
-			database, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB, PreferSimpleProtocol: true}), &gorm.Config{
-				NamingStrategy: schema.NamingStrategy{TablePrefix: prefix},
-			})
-			require.NoError(t, err)
-			require.Same(t, sqlDB, database.ConnPool)
-			model.DB = database
-			for _, table := range []struct {
-				model any
-				name  string
-			}{{&model.Channel{}, "channels"}, {&model.Ability{}, "abilities"}, {&model.Task{}, "tasks"}, {&model.Option{}, "options"}} {
-				statement := &gorm.Statement{DB: database}
-				require.NoError(t, statement.Parse(table.model))
-				require.Equal(t, prefix+table.name, statement.Schema.Table)
-			}
-			tables := []any{&model.Ability{}, &model.Channel{}, &model.Task{}, &model.Option{}}
-			t.Cleanup(func() {
-				for _, table := range tables {
-					if database.Migrator().HasTable(table) {
-						require.NoError(t, database.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(table).Error)
-					}
-				}
-				common.MemoryCacheEnabled = true
-				model.InitChannelCache()
-				require.NoError(t, database.Migrator().DropTable(tables...))
-			})
-			require.NoError(t, database.AutoMigrate(tables...))
-			for _, table := range tables {
-				require.True(t, database.Migrator().HasTable(table))
-			}
-			query := "SELECT version()"
-			if dialect == "sqlite" {
-				query = "SELECT sqlite_version()"
-			}
-			var version string
-			require.NoError(t, database.Raw(query).Scan(&version).Error)
-			t.Logf("database version: %s", version)
+			database := setupTaskPluginEndpointPostgresTestDB(t)
 
 			for _, memoryCache := range []bool{false, true} {
 				t.Run(fmt.Sprintf("memory_cache=%t", memoryCache), func(t *testing.T) {
@@ -2187,6 +2268,7 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 						disabled, unrelated      bool
 						decoderRejects, syncOnly bool
 						originPin, retry         bool
+						originWrongGroup         bool
 						legacy, mapped, shared   bool
 						wantStatus               int
 					}{
@@ -2217,6 +2299,7 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 						{name: "selected plugin retains validation errors", pluginOnly: true, decoderRejects: true, wantStatus: http.StatusBadRequest},
 						{name: "selected plugin retains mode errors", path: "/v1/responses", pluginOnly: true, stream: true, syncOnly: true, wantStatus: http.StatusBadRequest},
 						{name: "origin task still pins its channel", pluginOnly: true, originPin: true, wantPlugin: true},
+						{name: "origin task outside the current Key group is denied", pluginOnly: true, originPin: true, originWrongGroup: true, wantPlugin: true, wantStatus: http.StatusForbidden},
 						{name: "ordinary retries stay on ordinary channels", ordinaryPriority: 20, pluginPriority: 10, retry: true},
 						{name: "plugin retries stay on plugin channels", pluginPriority: 20, retry: true, wantPlugin: true},
 						{name: "rejected shared candidate still allows another plugin", pluginOnly: true, shared: true, decoderRejects: true, pluginPriority: 20, wantPlugin: true},
@@ -2246,11 +2329,11 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 								require.NoError(t, err)
 								t.Cleanup(func() { require.NoError(t, jsplugin.DefaultRegistry.Unregister(key)) })
 							}
-							ordinary := &model.Channel{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: "ordinary", Key: "ordinary-key", Group: "route-test", Models: modelName, Priority: common.GetPointer(tc.ordinaryPriority + 1)}
+							ordinary := &model.Channel{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: "ordinary", Key: "ordinary-key", Group: routeGroup, Models: modelName, Priority: common.GetPointer(tc.ordinaryPriority + 1)}
 							if tc.ordinaryType != 0 {
 								ordinary.Type = tc.ordinaryType
 							}
-							plugin := &model.Channel{Type: constant.ChannelTypeTaskPlugin, Status: common.ChannelStatusEnabled, Name: "plugin", Key: "plugin-key", Group: "route-test", Models: modelName, Priority: &tc.pluginPriority}
+							plugin := &model.Channel{Type: constant.ChannelTypeTaskPlugin, Status: common.ChannelStatusEnabled, Name: "plugin", Key: "plugin-key", Group: routeGroup, Models: modelName, Priority: &tc.pluginPriority}
 							if tc.pluginType != 0 {
 								plugin.Type = tc.pluginType
 							}
@@ -2265,7 +2348,7 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 								plugin.SetSetting(kitdto.ChannelSettings{TaskPluginKey: "unrelated"})
 							}
 							if tc.wrongGroup {
-								plugin.Group = "another-group"
+								plugin.Group = otherGroup
 							}
 							if tc.wrongModel {
 								plugin.Models = "another-model"
@@ -2278,10 +2361,15 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 								channels = append(channels, ordinary)
 							}
 							if tc.originPin || tc.retry || tc.shared {
-								alternate := &model.Channel{Type: ordinary.Type, Status: common.ChannelStatusEnabled, Name: "alternate", Key: "alternate-key", Group: "route-test", Models: modelName}
+								alternate := &model.Channel{Type: ordinary.Type, Status: common.ChannelStatusEnabled, Name: "alternate", Key: "alternate-key", Group: routeGroup, Models: modelName}
 								if tc.wantPlugin {
 									alternate.Type = plugin.Type
 									alternate.SetSetting(plugin.GetSetting())
+								}
+								if tc.originWrongGroup {
+									// This channel also serves the current group, but an origin
+									// task cannot be relabeled to switch its original scope.
+									alternate.Group += "," + otherGroup
 								}
 								if tc.shared {
 									const alternateKey = "channel-route-ztest"
@@ -2297,7 +2385,14 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 								require.NoError(t, channel.Insert())
 							}
 							if tc.originPin {
-								require.NoError(t, database.Create(&model.Task{TaskID: "task-route-origin", UserId: 7, ChannelId: channels[len(channels)-1].Id, Platform: constant.TaskPlatform(key), Status: model.TaskStatusSuccess}).Error)
+								originGroup := routeGroup
+								if tc.originWrongGroup {
+									originGroup = otherGroup
+								}
+								require.NoError(t, database.Create(&model.Task{
+									TaskID: "task-route-origin", UserId: 7, ChannelId: channels[len(channels)-1].Id,
+									Platform: constant.TaskPlatform(key), Status: model.TaskStatusSuccess, Group: originGroup,
+								}).Error)
 							}
 							model.InitChannelCache()
 							body := []byte(fmt.Sprintf(`{"model":%q,"prompt":"a cat","size":"1024x1024","stream":%t}`, modelName, tc.stream))
@@ -2317,7 +2412,10 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 							reached := false
 							router := gin.New()
 							router.POST(path, func(c *gin.Context) {
-								common.SetContextKey(c, constant.ContextKeyUsingGroup, "route-test")
+								// Mirror the concrete group scope populated by TokenAuth.
+								common.SetContextKey(c, constant.ContextKeyUsingGroup, routeGroup)
+								common.SetContextKey(c, constant.ContextKeyUserGroup, routeGroup)
+								common.SetContextKey(c, constant.ContextKeyTokenGroup, routeGroup)
 								common.SetContextKey(c, constant.ContextKeyUserId, 7)
 								if tc.pinOrdinary || tc.pinPlugin {
 									id := ordinary.Id
@@ -2363,7 +2461,7 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 								assert.Equal(t, expected.Id, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
 								assert.Equal(t, expected.Key, common.GetContextKeyString(c, constant.ContextKeyChannelKey))
 								if tc.retry {
-									next, _, err := service.CacheGetRandomSatisfiedChannel(&service.RetryParam{Ctx: c, TokenGroup: "route-test", ModelName: modelName, Retry: common.GetPointer(1)})
+									next, _, err := service.CacheGetRandomSatisfiedChannel(&service.RetryParam{Ctx: c, TokenGroup: routeGroup, ModelName: modelName, Retry: common.GetPointer(1)})
 									require.NoError(t, err)
 									require.NotNil(t, next)
 									assert.Equal(t, channels[len(channels)-1].Id, next.Id)
@@ -2380,6 +2478,9 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 							}
 							assert.Equal(t, status, recorder.Code, recorder.Body.String())
 							assert.Equal(t, status == http.StatusNoContent, reached)
+							if tc.originWrongGroup {
+								assert.Contains(t, recorder.Body.String(), `"code":"access_denied"`)
+							}
 							if tc.decoderRejects && status == http.StatusBadRequest {
 								assert.Contains(t, recorder.Body.String(), "plugin rejected this request")
 							}

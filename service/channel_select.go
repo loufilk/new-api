@@ -1,9 +1,12 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -47,12 +50,15 @@ func AppendTaskPluginIdentityFilter(c *gin.Context, pluginKey string) {
 }
 
 type RetryParam struct {
-	Ctx          *gin.Context
-	TokenGroup   string
-	ModelName    string
-	RequestPath  string
-	Retry        *int
-	resetNextTry bool
+	Ctx         *gin.Context
+	TokenGroup  string
+	ModelName   string
+	RequestPath string
+	Retry       *int
+	// SkipMissingModelProbe leaves classification to the HTTP distributor
+	// (which owns that protocol-specific error) or omits it for preselection.
+	SkipMissingModelProbe bool
+	resetNextTry          bool
 }
 
 func (p *RetryParam) GetRetry() int {
@@ -129,17 +135,14 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 		}
 		return channel, group, selectionErr
 	}
-	var channel *model.Channel
-	var err error
-	selectGroup := param.TokenGroup
-	userGroup := common.GetContextKeyString(param.Ctx, constant.ContextKeyUserGroup)
 	filters := GetChannelConstraints(param.Ctx).Filters
 	affinityRetryOffset := param.Ctx.GetInt(ginKeyChannelAffinityRetryOffset)
 
 	if param.TokenGroup == "auto" {
+		userGroup := common.GetContextKeyString(param.Ctx, constant.ContextKeyUserGroup)
 		autoGroups := GetRequestAutoGroups(param.Ctx, userGroup)
 		if len(autoGroups) == 0 {
-			return nil, selectGroup, errors.New("auto groups is not enabled")
+			return nil, param.TokenGroup, errors.New("auto groups is not enabled")
 		}
 
 		// startGroupIndex: the group index to start searching from
@@ -154,6 +157,8 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			}
 		}
 
+		// A later group can still serve the model after an earlier lookup fails.
+		var lookupErr error
 		for i := startGroupIndex; i < len(autoGroups); i++ {
 			autoGroup := autoGroups[i]
 			if !crossGroupRetry && lastSelectedGroup != "" && autoGroup != lastSelectedGroup {
@@ -172,18 +177,18 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			priorityRetry := max(groupRetry-affinityRetryOffset, 0)
 			logger.LogDebug(param.Ctx, "Auto selecting group: %s, priorityRetry: %d", autoGroup, priorityRetry)
 
-			channel, err = model.GetRandomSatisfiedChannel(
+			candidate, groupErr := model.GetRandomSatisfiedChannel(
 				autoGroup,
 				param.ModelName,
 				priorityRetry,
 				filters,
 			)
-			if err != nil {
-				return nil, autoGroup, err
+			if groupErr != nil {
+				lookupErr = groupErr
 			}
-			if channel == nil {
+			if groupErr != nil || candidate == nil {
 				if !crossGroupRetry && lastSelectedGroup != "" {
-					return nil, autoGroup, nil
+					return nil, autoGroup, groupErr
 				}
 				// Current group has no available channel for this model, try next group
 				// 当前分组没有该模型的可用渠道，尝试下一个分组
@@ -199,7 +204,6 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 				continue
 			}
 			common.SetContextKey(param.Ctx, constant.ContextKeyAutoGroup, autoGroup)
-			selectGroup = autoGroup
 			logger.LogDebug(param.Ctx, "Auto selected group: %s", autoGroup)
 
 			// Prepare state for next retry
@@ -221,20 +225,21 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 				// 保持在当前分组，保存当前状态
 				common.SetContextKey(param.Ctx, constant.ContextKeyAutoGroupIndex, i)
 			}
-			break
+			return candidate, autoGroup, nil
 		}
-	} else {
-		channel, err = model.GetRandomSatisfiedChannel(
-			param.TokenGroup,
-			param.ModelName,
-			max(param.GetRetry()-affinityRetryOffset, 0),
-			filters,
-		)
-		if err != nil {
-			return nil, param.TokenGroup, err
-		}
+		return nil, param.TokenGroup, lookupErr
 	}
-	return channel, selectGroup, nil
+
+	channel, err := model.GetRandomSatisfiedChannel(
+		param.TokenGroup,
+		param.ModelName,
+		max(param.GetRetry()-affinityRetryOffset, 0),
+		filters,
+	)
+	if err != nil {
+		return nil, param.TokenGroup, err
+	}
+	return channel, param.TokenGroup, nil
 }
 
 func pinnedTaskPluginIdentities(c *gin.Context, expected string) ([]int, []string) {
@@ -314,8 +319,7 @@ type ChannelSelectError struct {
 	// FilterKind and Channel identify a candidate rejected by request filters.
 	FilterKind dto.ChannelFilterKind
 	Channel    *model.Channel
-	// NoAvailableChannel marks the "no channel for this group and model"
-	// outcome so the distributor can name the claiming task plugin.
+	// NoAvailableChannel lets the distributor log any plugins claiming the model.
 	NoAvailableChannel bool
 }
 
@@ -367,6 +371,26 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			}
 			common.SetContextKey(c, constant.ContextKeyAutoGroup, group)
 			return channel, group, nil
+		}
+		scope := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+		if retry != nil && retry.TokenGroup != "" {
+			scope = retry.TokenGroup
+		}
+		if common.GetContextKeyBool(c, constant.ContextKeyTokenSmartRouting) {
+			scope = "auto"
+		}
+		if model.IsExclusiveGroup(scope) || slices.ContainsFunc(channel.GetGroups(), model.IsExclusiveGroup) {
+			group, err := authorizeExclusiveChannelPin(c, channel.Id, modelName, scope)
+			if errors.Is(err, ErrTokenGroupForbidden) || errors.Is(err, ErrTokenGroupDeprecated) {
+				return nil, "", &ChannelSelectError{StatusCode: http.StatusForbidden, Code: types.ErrorCodeAccessDenied, MessageID: i18n.MsgDistributorGroupAccessDenied}
+			}
+			if err != nil {
+				return nil, "", &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: "group_config_changed", MessageID: i18n.MsgGroupConfigChanged}
+			}
+			if scope == "auto" {
+				common.SetContextKey(c, constant.ContextKeyAutoGroup, group)
+				return channel, group, nil
+			}
 		}
 		return channel, "", nil
 	}
@@ -420,6 +444,9 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 	if channel == nil {
 		var err error
 		if tokenRoutingEnabled(c) {
+			// This call already holds the group config read fence. Going through
+			// CacheGetRandomSatisfiedChannel would try to acquire the RLock
+			// recursively and can block forever with a queued config writer.
 			channel, selectGroup, err = selectTokenRoutingChannel(retry)
 		} else {
 			channel, selectGroup, err = CacheGetRandomSatisfiedChannel(retry)
@@ -435,8 +462,12 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			}
 		}
 		if channel == nil {
+			status, messageID := http.StatusServiceUnavailable, i18n.MsgDistributorNoAvailableChannel
+			if !retry.SkipMissingModelProbe && modelIsDefinitelyMissing(c, usingGroup, modelName) {
+				status, messageID = http.StatusNotFound, i18n.MsgDistributorModelNotFound
+			}
 			return nil, selectGroup, &ChannelSelectError{
-				StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorNoAvailableChannel,
+				StatusCode: status, Code: types.ErrorCodeModelNotFound, MessageID: messageID,
 				Params: map[string]any{"Group": usingGroup, "Model": modelName}, NoAvailableChannel: true,
 			}
 		}
@@ -449,6 +480,64 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		}
 	}
 	return channel, selectGroup, nil
+}
+
+// modelIsDefinitelyMissing is an error-path-only probe. A stale cache, an
+// unresolved scope or a failed lookup do not prove that a model is absent.
+func modelIsDefinitelyMissing(c *gin.Context, group, modelName string) bool {
+	if c.Request == nil || group == "" || modelName == "" {
+		return false
+	}
+	groups := []string{group}
+	if group == "auto" {
+		userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+		if userGroup == "" {
+			return false
+		}
+		groups = GetRequestAutoGroups(c, userGroup)
+		if len(groups) == 0 {
+			return false
+		}
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), time.Second)
+	defer cancel()
+	configured, err := model.HasConfiguredModelForGroups(ctx, groups, modelName)
+	return err == nil && ctx.Err() == nil && !configured
+}
+
+// A pin is a channel preference, not a new grant. For channels involving a
+// private group, require a live ability in the caller's concrete scope.
+// Legacy pins remain unchanged when neither side involves a private group.
+func authorizeExclusiveChannelPin(c *gin.Context, channelID int, name, scope string) (string, error) {
+	if c.Request == nil || name == "" || scope == "" {
+		return "", ErrTokenGroupForbidden
+	}
+	if common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled) {
+		limits, _ := common.GetContextKeyType[map[string]bool](c, constant.ContextKeyTokenModelLimit)
+		if !TokenModelLimitAllows(limits, name) {
+			return "", ErrTokenGroupForbidden
+		}
+	}
+	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+	var groups []string
+	if scope == "auto" {
+		groups = GetRequestAutoGroups(c, userGroup)
+	} else {
+		if err := ValidateTokenGroupForUser(c.Request.Context(), c.GetInt("id"), userGroup, scope); err != nil {
+			return "", err
+		}
+		groups = []string{scope}
+	}
+	available, err := model.EnabledGroupsForOriginChannel(c.Request.Context(), channelID, name, groups)
+	if err != nil {
+		return "", err
+	}
+	for _, group := range groups {
+		if slices.Contains(available, group) {
+			return group, nil
+		}
+	}
+	return "", ErrTokenGroupForbidden
 }
 
 // Origin-task pins report a fixed code so task polling can tell a retired

@@ -398,6 +398,16 @@ func usageSemanticFromUsage(relayInfo *relaycommon.RelayInfo, usage *dto.Usage) 
 }
 
 func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage, extraContent []*common.Message) {
+	if owner, ok := relayInfo.Billing.(LaneNativeChatObservedExecution); ok {
+		settleLaneNativeChatObserved(ctx, relayInfo, usage, owner)
+		return
+	}
+	if relaycommon.BillingHTTPDispatchOwned(ctx, relayInfo) {
+		// An already attempted special owner cannot become ordinary when
+		// the billing field is missing, replaced, or lacks measured settlement.
+		logger.LogError(ctx, "native Chat lane settlement owner unavailable")
+		return
+	}
 	originUsage := usage
 	billingUsage := effectiveBillingUsage(usage)
 	if usage == nil {
@@ -460,10 +470,10 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		logger.LogError(ctx, common.LogText("total tokens is 0, cannot consume quota, userId %d, channelId %d, tokenId %d, model %s， pre-consumed quota %d", relayInfo.UserId, relayInfo.ChannelId, relayInfo.TokenId, summary.ModelName, relayInfo.FinalPreConsumedQuota))
 	}
 
-	settleErr := SettleBilling(ctx, relayInfo, summary.Quota)
+	accountingOwned, settleErr := settleObservedTextBilling(ctx, relayInfo, summary.Quota, canRecoverObservedTextSettlement(ctx, relayInfo, originUsage) && summary.hasBillableUsage())
 	if settleErr != nil {
 		logger.LogError(ctx, "error settling billing: "+settleErr.Error())
-	} else if summary.hasBillableUsage() {
+	} else if summary.hasBillableUsage() && !accountingOwned {
 		model.UpdateUserUsedQuotaAndRequestCount(relayInfo.UserId, summary.Quota)
 		model.UpdateChannelUsedQuota(relayInfo.ChannelId, summary.Quota)
 	}
@@ -563,4 +573,11 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		Other:            other,
 	})
 	relayInfo.PerformanceOutputTokens = int64(summary.CompletionTokens)
+	if originUsage != nil {
+		if originUsage.BillingUsage != nil {
+			relayInfo.PerformanceCacheMeasured, relayInfo.PerformanceCacheHit = originUsage.BillingUsage.NativeCacheReadMeasurement()
+		} else if !common.GetContextKeyBool(ctx, constant.ContextKeyLocalCountTokens) {
+			relayInfo.PerformanceCacheMeasured, relayInfo.PerformanceCacheHit = originUsage.OpenAICacheReadMeasurement()
+		}
+	}
 }

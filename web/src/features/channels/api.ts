@@ -133,8 +133,22 @@ export type TaskPluginOption = {
   balance?: boolean
   /** The client paths of the plugin's relay routes. */
   relayPaths?: string[] | null
+  /** The relay routes a channel of the plugin can switch on or off. */
+  relayRoutes?: PluginRelayRoute[] | null
   /** A channel of the plugin can serve the Responses WebSocket. */
   responsesWebsocket?: boolean
+}
+
+/** A relay route of a plugin, as a channel switches it. */
+export type PluginRelayRoute = {
+  /** Its name in the channel's plugin_routes. */
+  key: string
+  incoming_path: string
+  upstream_path: string
+  converter?: string
+  models?: string[] | null
+  /** Whether a channel that has not switched it serves it. */
+  default_enabled: boolean
 }
 
 /** The plugins a channel can be bound to: request processing alone is not one. */
@@ -766,7 +780,10 @@ export async function updateAllChannelsBalance(): Promise<{
 }> {
   const res = await api.get(
     '/api/channel/update_balance',
-    channelActionConfig()
+    channelActionConfig({
+      timeout: 15_000,
+      singleUseAuthorization: true,
+    })
   )
   return res.data
 }
@@ -790,7 +807,15 @@ export async function getChannelBalanceTask(taskId: string): Promise<{
 }> {
   const res = await api.get(
     `/api/channel/update_balance/task/${encodeURIComponent(taskId)}`,
-    channelActionConfig()
+    channelActionConfig({ timeout: 10_000 })
+  )
+  return res.data
+}
+
+export async function getCurrentChannelBalanceTask(signal?: AbortSignal) {
+  const res = await api.get<Awaited<ReturnType<typeof getChannelBalanceTask>>>(
+    '/api/channel/update_balance/task/current',
+    channelActionConfig({ signal, timeout: 10_000 })
   )
   return res.data
 }

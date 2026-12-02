@@ -300,11 +300,14 @@ func RecordTopupLog(userId int, content *common.Message, callerIp string, paymen
 
 func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string, tokenName string, content string, tokenId int, useTimeSeconds int,
 	isStream bool, group string, other *LogOther) {
+	if common.IsPrivateKeyDiagnosticLog(c) {
+		content = "Key diagnostic relay request failed"
+	}
 	logger.LogInfo(c, common.LogText("record error log: userId=%d, channelId=%d, modelName=%s, tokenName=%s, content=%s", userId, channelId, modelName, tokenName, common.LocalLogPreview(content)))
 	username := c.GetString("username")
 	requestId := c.GetString(common.RequestIdKey)
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
-	otherStr := other.JSONString()
+	otherStr := common.RedactPrivateKeyDiagnosticSecrets(c, other.JSONString())
 	// 判断是否需要记录 IP
 	needRecordIp := false
 	if settingMap, err := GetUserSetting(userId, false); err == nil {
@@ -335,7 +338,7 @@ func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string,
 			return ""
 		}(),
 		RequestId:         requestId,
-		UpstreamRequestId: upstreamRequestId,
+		UpstreamRequestId: common.RedactPrivateKeyDiagnosticSecrets(c, upstreamRequestId),
 		Other:             otherStr,
 	}
 	err := createLog(log)
@@ -389,8 +392,8 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
 	createdAt := common.GetTimestamp()
 	other := params.Other
-	content := other.setContent(params.Content)
-	otherStr := other.JSONString()
+	content := common.RedactPrivateKeyDiagnosticSecrets(c, other.setContent(params.Content))
+	otherStr := common.RedactPrivateKeyDiagnosticSecrets(c, other.JSONString())
 	// 判断是否需要记录 IP
 	needRecordIp := false
 	if settingMap, err := GetUserSetting(userId, false); err == nil {
@@ -421,7 +424,7 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 			return ""
 		}(),
 		RequestId:         requestId,
-		UpstreamRequestId: upstreamRequestId,
+		UpstreamRequestId: common.RedactPrivateKeyDiagnosticSecrets(c, upstreamRequestId),
 		Other:             otherStr,
 	}
 	err := createLog(log)
@@ -778,6 +781,19 @@ func SumUsedQuota(filter LogFilter) (stat Stat, err error) {
 	rpmTpmQuery, err := rateFilter.apply(LOG_DB.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm"))
 	if err != nil {
 		return stat, err
+	}
+
+	// On PostgreSQL each aggregate produces exactly one row. Keep each
+	// filter and its independent time range intact while using one client
+	// round trip and one read snapshot; the planner can still choose an
+	// index strategy separately for the historical and recent parts.
+	if common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
+		if err := LOG_DB.Raw(`SELECT historical.quota, recent.rpm, recent.tpm
+			FROM (?) AS historical CROSS JOIN (?) AS recent`, tx, rpmTpmQuery).Scan(&stat).Error; err != nil {
+			common.SysError(common.LogText("failed to query log stat: %s", err.Error()))
+			return stat, common.NewMessage("Failed to query statistics")
+		}
+		return stat, nil
 	}
 
 	// 执行查询
