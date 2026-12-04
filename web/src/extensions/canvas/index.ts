@@ -34,17 +34,18 @@ export const canvasSidebarNavigationExtension: SidebarNavigationExtension = {
         if (group.items.some((item) => 'url' in item && item.url === siteUrl)) {
           return group
         }
-        const presetsIndex = group.items.findIndex(
-          (item) => item.type === 'chat-presets'
-        )
-        const items = [...group.items]
-        items.splice(presetsIndex < 0 ? items.length : presetsIndex, 0, {
-          title: t('Wanchuan Canvas'),
-          url: siteUrl,
-          icon: Palette,
-          external: true,
-        })
-        return { ...group, items }
+        return {
+          ...group,
+          items: [
+            ...group.items,
+            {
+              title: t('Wanchuan Canvas'),
+              url: siteUrl,
+              icon: Palette,
+              external: true,
+            },
+          ],
+        }
       }),
     }
   },

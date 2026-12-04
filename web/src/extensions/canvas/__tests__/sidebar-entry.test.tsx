@@ -146,7 +146,7 @@ describe('canvas sidebar entry', () => {
     await waitFor(() => expect(hasCanvasEntry(next.result.current)).toBe(true))
     expect(configRequests).toHaveLength(2)
   })
-  test('an enabled and allowed config adds a canvas site link to the chat group before third-party presets', async () => {
+  test('an enabled and allowed config adds a canvas site link at the end of the chat group', async () => {
     const { view } = await setup({
       signedIn: true,
       config: configReply(true, true),
@@ -159,10 +159,8 @@ describe('canvas sidebar entry', () => {
     const canvasIndex =
       chat?.items.findIndex((item) => 'url' in item && item.url === siteUrl) ??
       -1
-    const presetsIndex =
-      chat?.items.findIndex((item) => item.type === 'chat-presets') ?? -1
     expect(canvasIndex).toBeGreaterThanOrEqual(0)
-    expect(canvasIndex).toBe(presetsIndex - 1)
+    expect(canvasIndex).toBe((chat?.items.length ?? 0) - 1)
     expect(chat?.items[canvasIndex]?.external).toBe(true)
   })
 
