@@ -21,6 +21,8 @@ import type { SidebarData } from '@/components/layout/types'
 export type SidebarNavigationContext = {
   isAuthenticated: boolean
   role?: number
+  /** Canvas site address, present only when the member may open it. */
+  canvasSiteUrl?: string
 }
 
 export type SidebarNavigationExtension = {

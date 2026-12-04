@@ -9894,6 +9894,21 @@
     "Plugin indexes are fetched by your browser. Installing runs the same review and admission pipeline as a manual upload.": "Les index de plugins sont récupérés par votre navigateur. L’installation suit exactement le même circuit d’examen et d’admission qu’un import manuel.",
     "Disable task plugins?": "Désactiver les plugins de tâche ?",
     "Stopped waiting for the image response": "Attente de la réponse d’image arrêtée",
-    "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key": "La vérification de l’identité de paiement des nouveaux utilisateurs nécessite une passerelle Alipay HTTPS avec une clé de consultation des commandes"
+    "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key": "La vérification de l’identité de paiement des nouveaux utilisateurs nécessite une passerelle Alipay HTTPS avec une clé de consultation des commandes",
+    "Wanchuan Canvas": "Wanchuan Canvas",
+    "Entering canvas...": "Ouverture de Wanchuan Canvas…",
+    "Canvas is not available for your account": "Wanchuan Canvas n'est pas disponible pour votre compte",
+    "Your account is not in a group that can use the canvas. Contact your administrator to request access.": "Votre compte n'appartient pas à un groupe autorisé à utiliser Wanchuan Canvas. Contactez votre administrateur pour demander l'accès.",
+    "Canvas is not enabled": "Wanchuan Canvas n'est pas activé",
+    "The canvas has not been enabled on this site.": "Wanchuan Canvas n'a pas été activé sur ce site.",
+    "Invalid canvas link": "Lien Wanchuan Canvas invalide",
+    "This canvas sign-in link is invalid or has expired. Return to the canvas and try again.": "Ce lien de connexion à Wanchuan Canvas est invalide ou a expiré. Retournez à Wanchuan Canvas et réessayez.",
+    "Too many canvas sign-in attempts": "Trop de tentatives de connexion à Wanchuan Canvas",
+    "Please wait a few minutes and try again.": "Veuillez patienter quelques minutes, puis réessayez.",
+    "Retry will be available in {{duration}}.": "Vous pourrez réessayer dans {{duration}}.",
+    "Wait {{duration}}, then restart sign-in from the canvas site.": "Attendez {{duration}}, puis recommencez la connexion depuis le site de Wanchuan Canvas.",
+    "Restart sign-in from the canvas site.": "Recommencez la connexion depuis le site de Wanchuan Canvas.",
+    "Could not open the canvas": "Impossible d'ouvrir Wanchuan Canvas",
+    "Something went wrong while connecting to the canvas. Please try again.": "Une erreur s'est produite lors de la connexion à Wanchuan Canvas. Veuillez réessayer."
   }
 }

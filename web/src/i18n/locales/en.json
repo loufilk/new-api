@@ -9894,6 +9894,21 @@
     "Plugin indexes are fetched by your browser. Installing runs the same review and admission pipeline as a manual upload.": "Plugin indexes are fetched by your browser. Installing runs the same review and admission pipeline as a manual upload.",
     "Disable task plugins?": "Disable task plugins?",
     "Stopped waiting for the image response": "Stopped waiting for the image response",
-    "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key": "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key"
+    "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key": "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key",
+    "Wanchuan Canvas": "Wanchuan Canvas",
+    "Entering canvas...": "Entering Wanchuan Canvas...",
+    "Canvas is not available for your account": "Wanchuan Canvas is not available for your account",
+    "Your account is not in a group that can use the canvas. Contact your administrator to request access.": "Your account is not in a group that can use Wanchuan Canvas. Contact your administrator to request access.",
+    "Canvas is not enabled": "Wanchuan Canvas is not enabled",
+    "The canvas has not been enabled on this site.": "Wanchuan Canvas has not been enabled on this site.",
+    "Invalid canvas link": "Invalid Wanchuan Canvas link",
+    "This canvas sign-in link is invalid or has expired. Return to the canvas and try again.": "This Wanchuan Canvas sign-in link is invalid or has expired. Return to Wanchuan Canvas and try again.",
+    "Too many canvas sign-in attempts": "Too many Wanchuan Canvas sign-in attempts",
+    "Please wait a few minutes and try again.": "Please wait a few minutes and try again.",
+    "Retry will be available in {{duration}}.": "Retry will be available in {{duration}}.",
+    "Wait {{duration}}, then restart sign-in from the canvas site.": "Wait {{duration}}, then restart sign-in from the Wanchuan Canvas site.",
+    "Restart sign-in from the canvas site.": "Restart sign-in from the Wanchuan Canvas site.",
+    "Could not open the canvas": "Could not open Wanchuan Canvas",
+    "Something went wrong while connecting to the canvas. Please try again.": "Something went wrong while connecting to Wanchuan Canvas. Please try again."
   }
 }

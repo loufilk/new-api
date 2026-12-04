@@ -9894,6 +9894,21 @@
     "Plugin indexes are fetched by your browser. Installing runs the same review and admission pipeline as a manual upload.": "プラグインのインデックスはブラウザが取得します。インストール時の確認と受け入れの流れは手動アップロードと全く同じです。",
     "Disable task plugins?": "タスクプラグインを無効化しますか？",
     "Stopped waiting for the image response": "画像の応答の待機を停止しました",
-    "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key": "新規ユーザー特典の決済本人確認には、注文照会キーを設定した HTTPS Alipay ゲートウェイが必要です"
+    "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key": "新規ユーザー特典の決済本人確認には、注文照会キーを設定した HTTPS Alipay ゲートウェイが必要です",
+    "Wanchuan Canvas": "万川キャンバス",
+    "Entering canvas...": "万川キャンバスに移動しています…",
+    "Canvas is not available for your account": "このアカウントでは万川キャンバスを利用できません",
+    "Your account is not in a group that can use the canvas. Contact your administrator to request access.": "お使いのアカウントは万川キャンバスを利用できるグループに属していません。利用を希望する場合は管理者にお問い合わせください。",
+    "Canvas is not enabled": "万川キャンバスが有効になっていません",
+    "The canvas has not been enabled on this site.": "このサイトでは万川キャンバスが有効になっていません。",
+    "Invalid canvas link": "無効な万川キャンバスのリンク",
+    "This canvas sign-in link is invalid or has expired. Return to the canvas and try again.": "この万川キャンバスのログインリンクは無効か、有効期限が切れています。万川キャンバスに戻ってもう一度お試しください。",
+    "Too many canvas sign-in attempts": "万川キャンバスへのログイン試行が多すぎます",
+    "Please wait a few minutes and try again.": "数分待ってからもう一度お試しください。",
+    "Retry will be available in {{duration}}.": "{{duration}} 後に再試行できます。",
+    "Wait {{duration}}, then restart sign-in from the canvas site.": "{{duration}} 待ってから、万川キャンバスのサイトでログインをやり直してください。",
+    "Restart sign-in from the canvas site.": "万川キャンバスのサイトでログインをやり直してください。",
+    "Could not open the canvas": "万川キャンバスを開けませんでした",
+    "Something went wrong while connecting to the canvas. Please try again.": "万川キャンバスへの接続中にエラーが発生しました。もう一度お試しください。"
   }
 }

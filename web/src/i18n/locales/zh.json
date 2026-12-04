@@ -9894,6 +9894,21 @@
     "Plugin indexes are fetched by your browser. Installing runs the same review and admission pipeline as a manual upload.": "插件索引由你的浏览器拉取。安装时走的审查与准入流程与手动上传完全一致。",
     "Disable task plugins?": "禁用任务插件？",
     "Stopped waiting for the image response": "已停止等待图片响应",
-    "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key": "新用户福利支付身份核验需要使用 HTTPS 支付宝网关并配置订单查询密钥"
+    "New user benefit payment identity checks require an HTTPS Alipay gateway with an order query key": "新用户福利支付身份核验需要使用 HTTPS 支付宝网关并配置订单查询密钥",
+    "Wanchuan Canvas": "万川画布",
+    "Entering canvas...": "正在进入万川画布…",
+    "Canvas is not available for your account": "你的账号暂未开通万川画布",
+    "Your account is not in a group that can use the canvas. Contact your administrator to request access.": "你的账号不在可使用万川画布的分组中。请联系管理员开通。",
+    "Canvas is not enabled": "万川画布未开启",
+    "The canvas has not been enabled on this site.": "本站尚未开启万川画布。",
+    "Invalid canvas link": "万川画布链接无效",
+    "This canvas sign-in link is invalid or has expired. Return to the canvas and try again.": "此万川画布登录链接无效或已过期。请返回万川画布重试。",
+    "Too many canvas sign-in attempts": "万川画布登录尝试过于频繁",
+    "Please wait a few minutes and try again.": "请等待几分钟后重试。",
+    "Retry will be available in {{duration}}.": "{{duration}} 后可重试。",
+    "Wait {{duration}}, then restart sign-in from the canvas site.": "请等待 {{duration}}，然后从万川画布网站重新登录。",
+    "Restart sign-in from the canvas site.": "请从万川画布网站重新登录。",
+    "Could not open the canvas": "无法打开万川画布",
+    "Something went wrong while connecting to the canvas. Please try again.": "连接万川画布时出错，请重试。"
   }
 }
