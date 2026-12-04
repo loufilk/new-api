@@ -124,6 +124,60 @@ func TestAsyncImageOwnershipStaysInGenericModule(t *testing.T) {
 		"async image task routes must stay owned by modules/imagegen")
 }
 
+// TestCanvasLinkModuleBoundary keeps modules/canvaslink a leaf generic module:
+// only main.go composes it, and it never reaches into host runtime packages.
+func TestCanvasLinkModuleBoundary(t *testing.T) {
+	root := repoRoot(t)
+	const moduleImport = modulePath + "/modules/canvaslink"
+	forbidden := []string{"controller", "service", "router", "relay"}
+	fset := token.NewFileSet()
+	var offenders []string
+	moduleFiles := 0
+	require.NoError(t, filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if skipDir(root, path) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		rel := slashRel(t, root, path)
+		inModule := strings.HasPrefix(rel, "modules/canvaslink/")
+		if inModule {
+			moduleFiles++
+		}
+		file, parseErr := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if parseErr != nil {
+			return parseErr
+		}
+		for _, imp := range file.Imports {
+			importPath, unquoteErr := strconv.Unquote(imp.Path.Value)
+			if unquoteErr != nil {
+				return unquoteErr
+			}
+			if !inModule && rel != "main.go" && (importPath == moduleImport || strings.HasPrefix(importPath, moduleImport+"/")) {
+				offenders = append(offenders, rel+" -> "+importPath)
+			}
+			if !inModule {
+				continue
+			}
+			for _, pkg := range forbidden {
+				if importPath == modulePath+"/"+pkg || strings.HasPrefix(importPath, modulePath+"/"+pkg+"/") {
+					offenders = append(offenders, rel+" -> "+importPath)
+				}
+			}
+		}
+		return nil
+	}))
+	require.NotZero(t, moduleFiles, "modules/canvaslink has no production files; the boundary guard would silently pass")
+	assert.Empty(t, offenders, "only main.go may import modules/canvaslink, and the module must not import controller, service, router or relay")
+}
+
 func TestChuanAPICompositionRootStaysThin(t *testing.T) {
 	root := repoRoot(t)
 	path := filepath.Join(root, "chuanapi", "register.go")
