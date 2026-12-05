@@ -70,7 +70,7 @@ sleep 5
 psql "$SQL_DSN" -XAt -c 'SELECT row_to_json(t) FROM (SELECT request_id,user_id,token_id,state,actual_quota,pre_consumed,source_held,token_held,last_error_code FROM billing_finalizations WHERE user_id IN (5301,5302))t' > "$QA_EVIDENCE/receipts.jsonl"
 psql "$SQL_DSN" -XAt -c 'SELECT row_to_json(t) FROM (SELECT l.request_id,l.user_id,l.account,l.delta,o.operation,l.reference_id,l.reason FROM balance_ledger l LEFT JOIN balance_ledger_operations o ON l.operation_id=o.id WHERE l.user_id IN (5301,5302))t' > "$QA_EVIDENCE/ledger.jsonl"
 psql "$SQL_DSN" -XAt -c 'SELECT row_to_json(t) FROM (SELECT request_id,user_id,quota,prompt_tokens,completion_tokens,type FROM logs WHERE user_id IN (5301,5302))t' > "$QA_EVIDENCE/usage.jsonl"
-balance_snapshot > "$QA_EVIDENCE/balances-after.csv";token_snapshot > "$QA_EVIDENCE/tokens-after.jsonl";redis-cli -p56562 info persistence > "$QA_EVIDENCE/redis-persistence.txt"
+balance_snapshot > "$QA_EVIDENCE/balances-after.csv";token_snapshot > "$QA_EVIDENCE/tokens-after.jsonl";redis-cli -p 56562 info persistence > "$QA_EVIDENCE/redis-persistence.txt"
 rc=0;python "$ROOT/ops/qa/core-upgrade/reconcile.py" "$QA_EVIDENCE" || rc=$?
 python "$ROOT/ops/qa/core-upgrade/summarize.py" "$QA_EVIDENCE" > "$QA_EVIDENCE/result-print.json"
 echo "Evidence: $QA_EVIDENCE";exit "$rc"
