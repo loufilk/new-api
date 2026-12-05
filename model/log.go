@@ -610,7 +610,24 @@ func logPageTotal(tx *gorm.DB, skipTotal bool) (int64, error) {
 }
 
 func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
-	tx, err := filter.apply(LOG_DB)
+	return GetAllLogsWithContext(context.Background(), filter, startIdx, num)
+}
+
+// GetAllLogsWithContext ties the count, page and channel lookups to the caller.
+// An interrupted lookup cannot publish the page's partial data or total.
+func GetAllLogsWithContext(ctx context.Context, filter LogFilter, startIdx int, num int) ([]*Log, int64, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
+	logs, total, err := getAllLogs(ctx, filter, startIdx, num)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, 0, ctxErr
+	}
+	return logs, total, err
+}
+
+func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
+	tx, err := filter.apply(LOG_DB.WithContext(ctx))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -645,6 +662,9 @@ func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int
 		if common.MemoryCacheEnabled {
 			// Cache get channel
 			for _, channelId := range channelIds.Items() {
+				if err := ctx.Err(); err != nil {
+					return nil, 0, err
+				}
 				if cacheChannel, err := CacheGetChannel(channelId); err == nil {
 					channels = append(channels, struct {
 						Id   int    `gorm:"column:id"`
@@ -657,7 +677,7 @@ func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int
 			}
 		} else {
 			// Bulk query channels from DB
-			if err = DB.Table("channels").Select("id, name").Where("id IN ?", channelIds.Items()).Find(&channels).Error; err != nil {
+			if err = DB.WithContext(ctx).Table("channels").Select("id, name").Where("id IN ?", channelIds.Items()).Find(&channels).Error; err != nil {
 				return logs, total, err
 			}
 		}
@@ -770,6 +790,19 @@ type Stat struct {
 
 func SumUsedQuota(filter LogFilter) (Stat, error) {
 	return SumUsedQuotaAt(LOG_DB, filter, time.Now())
+}
+
+// SumUsedQuotaWithContext uses the same aggregate and sampling clock as the
+// non-HTTP entry, but discards any partially read statistics on cancellation.
+func SumUsedQuotaWithContext(ctx context.Context, filter LogFilter) (Stat, error) {
+	if err := ctx.Err(); err != nil {
+		return Stat{}, err
+	}
+	stat, err := SumUsedQuotaAt(LOG_DB.WithContext(ctx), filter, time.Now())
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return Stat{}, ctxErr
+	}
+	return stat, err
 }
 
 // SumUsedQuotaAt accepts the caller's context-bearing log DB and sampling time.

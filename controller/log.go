@@ -119,7 +119,7 @@ func GetAllLogs(c *gin.Context) {
 		return
 	}
 	filter.SkipTotal = c.Query("skip_total") == "1"
-	logs, total, err := model.GetAllLogs(filter, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	logs, total, err := model.GetAllLogsWithContext(c.Request.Context(), filter, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -285,7 +285,7 @@ func GetLogsStat(c *gin.Context) {
 		common.ApiErrorStatus(c, http.StatusBadRequest, err)
 		return
 	}
-	stat, err := model.SumUsedQuota(filter)
+	stat, err := model.SumUsedQuotaWithContext(c.Request.Context(), filter)
 	if err != nil {
 		common.ApiError(c, err)
 		return

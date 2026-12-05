@@ -23,6 +23,7 @@ func TestQuotaReportHTTPContextIsNotDetached(t *testing.T) {
 	}{
 		{"GetAllQuotaDates", "model.GetAllQuotaDatesWithContext"},
 		{"GetQuotaDatesByUser", "model.GetQuotaDataGroupByUserWithContext"},
+		{"GetAllFlowQuotaDates", "model.GetFlowQuotaDataWithContext"},
 	} {
 		t.Run(tc.handler, func(t *testing.T) {
 			body := quotaReportSourceBody(t, "controller/usedata.go", tc.handler)
@@ -77,6 +78,73 @@ func TestQuotaReportLegacyAPIsRemainBackgroundWrappers(t *testing.T) {
 			assert.Equal(t, tc.call, quotaReportSourceExpr(t, result.Results[0]))
 		})
 	}
+}
+
+func TestFlowQuotaReportAllQueryPathsKeepCallerContext(t *testing.T) {
+	const path = "model/usedata_flow.go"
+	for _, tc := range []struct {
+		caller string
+		callee string
+	}{
+		{"GetFlowQuotaDataWithContext", "getRootFlowQuotaData"},
+		{"GetFlowQuotaDataWithContext", "getAdminFlowQuotaData"},
+		{"GetFlowQuotaDataWithContext", "getSelfFlowQuotaData"},
+		{"getRootFlowQuotaData", "flowQuotaBaseQuery"},
+		{"getRootFlowQuotaData", "fillFlowTokenNames"},
+		{"getRootFlowQuotaData", "fillFlowChannelNames"},
+		{"getAdminFlowQuotaData", "flowQuotaBaseQuery"},
+		{"getAdminFlowQuotaData", "fillFlowChannelNames"},
+		{"getSelfFlowQuotaData", "flowQuotaBaseQuery"},
+		{"getSelfFlowQuotaData", "fillFlowTokenNames"},
+		{"flowQuotaBaseQuery", "DB.WithContext"},
+		{"fillFlowTokenNames", "DB.WithContext"},
+		{"fillFlowChannelNames", "DB.WithContext"},
+	} {
+		t.Run(tc.caller+"/"+tc.callee, func(t *testing.T) {
+			body := quotaReportSourceBody(t, path, tc.caller)
+			calls := quotaReportSourceCalls(t, body, tc.callee)
+			require.Len(t, calls, 1)
+			require.NotEmpty(t, calls[0].Args)
+			assert.Equal(t, "ctx", quotaReportSourceExpr(t, calls[0].Args[0]))
+			assert.Empty(t, quotaReportSourceCalls(t, body, "DB.Table"), "no detached table query")
+			assert.Empty(t, quotaReportSourceCalls(t, body, "DB.Model"), "no detached model query")
+			assert.Empty(t, quotaReportSourceCalls(t, body, "context.Background"), "no replacement context")
+			assert.Empty(t, quotaReportSourceCalls(t, body, "context.WithoutCancel"), "no discarded cancellation")
+		})
+	}
+
+	legacy := quotaReportSourceBody(t, path, "GetFlowQuotaData")
+	calls := quotaReportSourceCalls(t, legacy, "GetFlowQuotaDataWithContext")
+	require.Len(t, calls, 1)
+	require.NotEmpty(t, calls[0].Args)
+	assert.Equal(t, "context.Background()", quotaReportSourceExpr(t, calls[0].Args[0]))
+	self := quotaReportSourceBody(t, "controller/usedata.go", "GetUserFlowQuotaDates")
+	assert.Len(t, quotaReportSourceCalls(t, self, "model.GetFlowQuotaData"), 1, "self endpoint remains on the legacy path")
+}
+
+func TestFlowQuotaReportDiscardsRowsOnCancellationAfterLookup(t *testing.T) {
+	body := quotaReportSourceBody(t, "model/usedata_flow.go", "GetFlowQuotaDataWithContext")
+	require.GreaterOrEqual(t, len(body.List), 3)
+	last := len(body.List) - 1
+	_, ok := body.List[last].(*ast.ReturnStmt)
+	require.True(t, ok)
+	guard, ok := body.List[last-1].(*ast.IfStmt)
+	require.True(t, ok, "check for cancellation before returning report results")
+	_, ok = body.List[last-2].(*ast.SwitchStmt)
+	require.True(t, ok, "cancellation check follows the report and enrichment")
+	init, ok := guard.Init.(*ast.AssignStmt)
+	require.True(t, ok)
+	require.Len(t, init.Lhs, 1)
+	require.Len(t, init.Rhs, 1)
+	errName := quotaReportSourceExpr(t, init.Lhs[0])
+	assert.Equal(t, "ctx.Err()", quotaReportSourceExpr(t, init.Rhs[0]))
+	assert.Equal(t, errName+" != nil", quotaReportSourceExpr(t, guard.Cond))
+	require.Len(t, guard.Body.List, 1)
+	result, ok := guard.Body.List[0].(*ast.ReturnStmt)
+	require.True(t, ok)
+	require.Len(t, result.Results, 2)
+	assert.Equal(t, "nil", quotaReportSourceExpr(t, result.Results[0]))
+	assert.Equal(t, errName, quotaReportSourceExpr(t, result.Results[1]))
 }
 
 func quotaReportSourceBody(t *testing.T, path, name string) *ast.BlockStmt {

@@ -85,24 +85,62 @@ Only formatting and static diff inspection are allowed at this stage.
 
 `model/billing_ordinary_source_guard_test.go` covers:
 
-1. Empty/unknown/lane/whitespace/case-variant source rejection for initial and
-   extension calls with a deliberately unavailable DB; zero callbacks and no
+1. `TestOrdinaryReservationRejectsUnsupportedSourceBeforeSQL`: unsupported
+   source rejection for initial and extension calls; zero callbacks and no
    prepared-reservation authority.
-2. Source-evidence refusal with a nil transaction, proving it must not reach a
-   wallet lock/ledger query even through the wrapper.
-3. An opt-in real-PG fixture which refuses a nonempty database: wallet and
-   subscription initial authorizations reach the atomic callback; callback
-   failure rolls the owner back; zero wallet hold settles once; an empty-source
-   legacy task token DTO still updates its original Key counter.
+2. `TestOrdinarySourceEvidenceRejectsBeforeWalletLock`: a nil transaction must
+   not be used for a wallet lock or ledger query, including through the wrapper.
+3. `TestOrdinarySourceGuardPostgresCompatibility`: an opt-in, empty real-PG
+   fixture checks that wallet and subscription authorizations reach the atomic
+   callback; callback failure rolls the owner back; zero wallet hold settles
+   once; an empty-source legacy task DTO still updates its original Key counter.
 
-After tests are authorized, run the first two without any configured DB and the
-third with a newly provisioned empty, disposable PostgreSQL database:
+### Fixture requirements for the future authorized batch
 
-```sh
-go test ./model -run '^(TestOrdinaryReservationRejectsUnsupportedSourceBeforeSQL|TestOrdinarySourceEvidenceRejectsBeforeWalletLock)$' -count=1
-TEST_ORDINARY_SOURCE_POSTGRES_DSN='<isolated empty PostgreSQL DSN>' \
-  go test ./model -run '^TestOrdinarySourceGuardPostgresCompatibility$' -count=1
-```
+Do not launch these tests until the integrated source is complete, its
+development checkpoint has been pushed and the full remote SHA has been read
+back, and the consolidated isolated test batch is authorized. Do not use
+SQLite, MySQL, a production/borrowed database, or any previously used fixture.
+
+`-run` selects test bodies; it does not bypass package initialization or
+`TestMain`. [`model.TestMain`](../../model/task_cas_test.go#L25) opens
+`TEST_MODEL_POSTGRES_DSN` and runs broad `AutoMigrate` before `m.Run`; without
+that DSN it can fall back to MySQL or in-memory SQLite. The first two cases
+only make the DB or transaction unavailable **inside their test bodies**. They
+still require a genuine outer PostgreSQL fixture. The compatibility test opens
+its own `TEST_ORDINARY_SOURCE_POSTGRES_DSN`, refuses a nonempty database, then
+runs its own migration. That emptiness check does not verify the endpoint,
+role or version. Do not point the two DSNs at the same database.
+
+1. Provision a new isolated PostgreSQL cluster for this batch with a fresh data
+   directory and a literal loopback listener. Provision distinct initially
+   empty databases with dedicated non-superuser fixture roles for the outer
+   `TestMain` and the inner compatibility case. Do not share fixture credentials
+   with other databases. Use a clean test environment without inherited DSNs,
+   database client/default-service overrides, real credentials or outbound access.
+2. Before starting a Go test process, verify both actual connections point to
+   the newly created cluster, record its listener port and launched data
+   directory, and confirm the expected database and role, no preexisting user
+   objects, and server version `180006` (18.6). Bind those checks to the exact
+   fixture endpoints used by the test. A loopback string, a PostgreSQL 18 binary
+   path or a variable name is not sufficient. The model fixture also accepts
+   18.7 internally; that does not meet this production-matching batch's 18.6
+   requirement. Abort if any check is missing or mismatched. Keep DSN values and
+   credentials out of commands recorded in evidence, source files and logs.
+3. Only after verification, run the three named model tests with `-count=1`,
+   setting `TEST_MODEL_POSTGRES_DSN` to the outer fixture and
+   `TEST_ORDINARY_SOURCE_POSTGRES_DSN` to the separate inner fixture in the
+   test environment. If running just the first two tests, still set the outer
+   DSN and omit the inner one. A rerun needs fresh fixtures; do not reuse a
+   previously migrated one. A skipped compatibility case is not a pass.
+
+Related tests in `./service` require their own verified disposable PostgreSQL
+18.6 fixture via `TEST_SERVICE_POSTGRES_DSN`:
+[`service.TestMain`](../../service/task_billing_test.go#L52) also migrates before
+`m.Run` and otherwise defaults to SQLite. Both package fixtures intentionally
+disable Redis. These are PostgreSQL package regressions, **not** a combined
+PostgreSQL/Redis service or gateway acceptance run. Do not substitute an
+unconditional repository-wide test command for the fixture-specific gates.
 
 The ordinary wallet/subscription lifecycle, current Key-policy and task/MJ
 regressions remain required in the integrated candidate. This narrow fixture
