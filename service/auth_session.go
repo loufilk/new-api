@@ -327,6 +327,17 @@ func ValidateRefreshLoginSession(rawRefreshToken string) (AuthIdentity, *model.U
 		}
 		return AuthIdentity{}, nil, ErrRefreshTokenInvalid
 	}
+	if session.RefreshHash == "" {
+		// Redis cache entries deliberately omit refresh hashes; compare against
+		// the stored row instead of an empty hash that never matches.
+		session, err = model.GetUserSessionBySID(sid)
+		if err != nil {
+			return AuthIdentity{}, nil, ErrRefreshTokenInvalid
+		}
+		if session.Status != model.UserSessionStatusActive || session.RevokedAt != 0 || session.ExpiresAt <= time.Now().Unix() {
+			return AuthIdentity{}, nil, ErrLoginSessionRevoked
+		}
+	}
 	if !hmac.Equal([]byte(hashRefreshSecret(secret)), []byte(session.RefreshHash)) {
 		return AuthIdentity{}, nil, ErrRefreshTokenInvalid
 	}
