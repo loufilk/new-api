@@ -174,6 +174,11 @@ func validateBillingSourceTx(tx *gorm.DB, r *BillingFinalization) error {
 }
 
 func validateBillingSourceWithWalletTimingTx(tx *gorm.DB, r *BillingFinalization, timing *walletLockTiming) error {
+	// Unsupported sources have no ordinary held-evidence contract. Do not take
+	// a root-wallet lock or inspect its ledger on behalf of another owner.
+	if r.Source != "wallet" && r.Source != "subscription" {
+		return billingRefundReviewError("source_evidence", "unsupported billing finalization source")
+	}
 	if err := timing.lockFinancialUser(tx, r.UserID); err != nil {
 		return err
 	}
@@ -183,9 +188,6 @@ func validateBillingSourceWithWalletTimingTx(tx *gorm.DB, r *BillingFinalization
 			return err
 		}
 		return ValidateSubscriptionPreConsumeTx(tx, identity, int64(r.SourceHeld))
-	}
-	if r.Source != "wallet" {
-		return billingRefundReviewError("source_evidence", "unsupported billing finalization source")
 	}
 	var rows []BalanceLedger
 	if err := lockForUpdate(tx).Where("user_id = ? AND reference_type = ? AND reference_id = ?", r.UserID, "relay", r.RequestID).Order("id").Find(&rows).Error; err != nil {

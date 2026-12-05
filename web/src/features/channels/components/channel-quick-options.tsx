@@ -27,12 +27,13 @@ import { SettingsSwitchField } from '@/features/system-settings/components/setti
 import { ChannelHealthSource } from '@/features/system-settings/request-policies/related-policy-link'
 import { cn } from '@/lib/utils'
 
-import { CHANNEL_TYPE_TASK_PLUGIN, MODEL_FETCHABLE_TYPES } from '../constants'
+import { CHANNEL_TYPE_TASK_PLUGIN } from '../constants'
 import type { ChannelFormValues } from '../lib/channel-form'
 import {
   getHeaderPassthroughState,
   setHeaderPassthrough,
 } from '../lib/header-passthrough'
+import { isBuiltinChannelModelFetchable } from '../lib/model-discovery-capability'
 import { supportsResponsesWebSocket } from '../lib/responses-websocket'
 import type { PassthroughKind } from './dialogs/passthrough-warning-dialog'
 
@@ -73,7 +74,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   const id = useId()
   const formContext = useFormContext<ChannelFormValues>()
   const form = props.form ?? formContext
-  const [passthrough, headerOverride, autoBan, modelCheck, websocket] =
+  const [passthrough, headerOverride, autoBan, modelCheck, websocket, baseUrl] =
     useWatch({
       control: form.control,
       name: [
@@ -82,6 +83,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
         'auto_ban',
         'upstream_model_update_check_enabled',
         'responses_websocket_enabled',
+        'base_url',
       ],
     })
   const sensitiveDisabled = props.sensitiveLocked || props.disabled
@@ -156,7 +158,13 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       }),
     disabled: props.disabled,
   })
-  if (props.modelFetchable ?? MODEL_FETCHABLE_TYPES.has(props.channelType)) {
+  if (
+    props.modelFetchable ??
+    isBuiltinChannelModelFetchable({
+      type: props.channelType,
+      base_url: baseUrl,
+    })
+  ) {
     options.push({
       key: 'model-check',
       label: t('Detect model updates'),

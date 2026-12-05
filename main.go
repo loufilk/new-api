@@ -130,6 +130,18 @@ func runApplication(mode string) error {
 	// 加载环境变量
 	common.InitEnv()
 
+	// This policy describes a serving process, not a migration or CLI job.
+	// Reject unsupported profiles before extension registration, database/Redis
+	// initialization, or bind. Keep existing migration and NODE_TYPE semantics.
+	var processPolicy servingProcessPolicy
+	if mode != model.IM21Migrate {
+		var err error
+		processPolicy, err = parseServingProcessPolicy(os.Getenv(processRoleEnv), common.IsMasterNode)
+		if err != nil {
+			return err
+		}
+	}
+
 	logger.SetupLogger()
 
 	if !common.IM21RolloutActive() && model.UserGroupPricingEnabled() {
@@ -154,6 +166,7 @@ func runApplication(mode string) error {
 	}
 
 	common.SysLog(common.LogText("New API %s started", common.Version))
+	common.SysLog(processPolicy.description())
 	if os.Getenv("GIN_MODE") != "debug" {
 		gin.SetMode(gin.ReleaseMode)
 	}

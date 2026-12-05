@@ -1,4 +1,4 @@
-//go:build ignore
+//go:build core_upgrade_qa
 
 package main
 
@@ -6,13 +6,15 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-	"os"
-	"time"
 )
 
 func must(e error) {
@@ -55,11 +57,25 @@ func main() {
 	ch := model.Channel{Id: 5501, Type: 1, Key: "synthetic-mock-no-provider", Name: "coreqa local mock", Status: 1, BaseURL: &base, Models: "gpt-4o-mini", Group: "default"}
 	must(db.Create(&ch).Error)
 	must(db.Create(&model.Ability{Group: "default", Model: "gpt-4o-mini", ChannelId: 5501, Enabled: true}).Error)
-	for k, v := range map[string]string{"quota_setting.trust_quota_usd": "0", "PasswordRegisterEnabled": "false", "quota_setting.output_reserve_mode": mode} {
+	// Pin only the disposable synthetic fixture. Never depend on future built-in
+	// prices or the account's current site settings for an independent oracle.
+	for k, v := range map[string]string{
+		"quota_setting.trust_quota_usd": "0", "PasswordRegisterEnabled": "false", "quota_setting.output_reserve_mode": mode,
+		"ModelRatio": `{"gpt-4o-mini":0.075}`, "CompletionRatio": `{"gpt-4o-mini":4}`,
+		"GroupRatio": `{"default":1}`, "GroupGroupRatio": `{}`, "ModelPrice": `{}`,
+		"billing_setting.billing_mode": `{"gpt-4o-mini":"ratio"}`,
+	} {
 		must(db.Exec("INSERT INTO options(key,value) VALUES (?,?) ON CONFLICT (key) DO UPDATE SET value=excluded.value", k, v).Error)
 	}
 	raw, e := common.Marshal(map[string]any{"synthetic_only": true, "base_url": "http://127.0.0.1:56563", "keys": keys, "reservation_mode": mode})
 	must(e)
 	must(os.WriteFile(os.Args[1], raw, 0600))
+	contract, e := common.Marshal(map[string]any{
+		"schema": 1, "model": "gpt-4o-mini", "group": "default", "mode": "ratio",
+		"prompt_tokens": 128, "completion_tokens": 16, "model_ratio": "0.075",
+		"completion_ratio": "4", "group_ratio": "1", "rounding": "positive-half-away-from-zero", "funding": "paid-only",
+	})
+	must(e)
+	must(os.WriteFile(filepath.Join(filepath.Dir(os.Args[1]), "fixture-contract.json"), contract, 0600))
 	fmt.Println("Created synthetic accounts, bounded keys and loopback mock only; mode=" + mode)
 }

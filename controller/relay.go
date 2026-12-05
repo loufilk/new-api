@@ -102,7 +102,9 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			defer func() {
 				var firstUpstreamEvent, firstUsableOutput time.Time
 				if relayInfo != nil && relayInfo.IsStream {
-					if relayInfo.HasSendResponse() {
+					firstUpstreamEvent = relayInfo.FirstUpstreamEventTime
+					if firstUpstreamEvent.IsZero() && relayInfo.HasSendResponse() {
+						// Adaptors not using the shared scanner retain their old event timestamp.
 						firstUpstreamEvent = relayInfo.FirstResponseTime
 					}
 					firstUsableOutput = relayInfo.FirstDownstreamContentTime
@@ -240,7 +242,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		Ctx:         c,
 		TokenGroup:  relayInfo.TokenGroup,
 		ModelName:   relayInfo.OriginModelName,
-		RequestPath: c.Request.URL.Path,
+		RequestPath: common.NormalizeRelayPath(c.Request.URL.Path),
 		Retry:       common.GetPointer(0),
 	}
 	relayInfo.RetryIndex = 0
@@ -745,7 +747,7 @@ func executeTaskSubmissionWith(
 		Ctx:         c,
 		TokenGroup:  relayInfo.TokenGroup,
 		ModelName:   relayInfo.OriginModelName,
-		RequestPath: c.Request.URL.Path,
+		RequestPath: common.NormalizeRelayPath(c.Request.URL.Path),
 		Retry:       common.GetPointer(0),
 	}
 

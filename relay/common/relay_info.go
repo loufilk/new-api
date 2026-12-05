@@ -110,7 +110,8 @@ type RelayInfo struct {
 	UserGroup                  string // 用户所在分组
 	TokenUnlimited             bool
 	StartTime                  time.Time
-	FirstResponseTime          time.Time // legacy: first upstream event, not first downstream content
+	FirstResponseTime          time.Time // first qualifying upstream output (not a downstream delivery timestamp)
+	FirstUpstreamEventTime     time.Time // request-level first upstream data frame, including metadata, across attempts
 	FirstDownstreamContentTime time.Time // first successful native Chat output flush
 	isFirstResponse            bool
 	//SendLastReasoningResponse bool
@@ -396,7 +397,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	if (channelType == constant.ChannelTypeAdvancedCustom || providerPlugin) &&
 		!channelMeta.ChannelSetting.PassThroughBodyEnabled &&
 		c.Request != nil && c.Request.URL != nil {
-		route, matched := channelMeta.ChannelOtherSettings.AdvancedCustom.MatchPathForModel(c.Request.URL.Path, info.OriginModelName)
+		route, matched := channelMeta.ChannelOtherSettings.AdvancedCustom.MatchPathForModel(common.NormalizeRelayPath(c.Request.URL.Path), info.OriginModelName)
 		if matched && route.PassThroughBodyEnabled {
 			channelMeta.ChannelSetting.PassThroughBodyEnabled = true
 		}
@@ -1081,6 +1082,16 @@ func (info *RelayInfo) ConvOptions() *convmeta.Options {
 		info.convOptions = options
 	}
 	return options
+}
+
+func (info *RelayInfo) IsFirstResponsePending() bool {
+	return info != nil && info.isFirstResponse
+}
+
+func (info *RelayInfo) ObserveFirstUpstreamEvent() {
+	if info.FirstUpstreamEventTime.IsZero() {
+		info.FirstUpstreamEventTime = time.Now()
+	}
 }
 
 func (info *RelayInfo) SetFirstResponseTime() {

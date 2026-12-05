@@ -376,6 +376,9 @@ func sendFetchModelsRequest(method string, requestURL string, channel *model.Cha
 }
 
 func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
+	if err := validateVolcEngineModelDiscovery(channel); err != nil {
+		return nil, err
+	}
 	if channel.Type == constant.ChannelTypeTaskPlugin {
 		plugin, ok := jsplugin.DefaultRegistry.Get(channel.GetSetting().TaskPluginKey)
 		if !ok {
@@ -440,14 +443,10 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 			url = fmt.Sprintf("%s/api/paas/v4/models", baseURL)
 		}
 	case constant.ChannelTypeVolcEngine:
-		// 火山方舟 OpenAI 兼容 API 根路径是 /api/v3（chat/embeddings 均为
-		// {base}/api/v3/...，见 relay/channel/volcengine 的 GetRequestURL），
-		// 不存在 /v1/models 端点。原拼接会导致「获取模型列表」固定 404 失败。
-		if plan, ok := constant.ChannelSpecialBases[baseURL]; ok && plan.OpenAIBaseURL != "" {
-			url = fmt.Sprintf("%s/v1/models", plan.OpenAIBaseURL)
-		} else {
-			url = fmt.Sprintf("%s/api/v3/models", baseURL)
-		}
+		// Ordinary Ark discovery uses the existing /api/v3/models route.
+		// Coding Plan was rejected before key selection; do not guess a
+		// /v1/models endpoint on its inference-only base.
+		url = fmt.Sprintf("%s/api/v3/models", baseURL)
 	case constant.ChannelTypeMoonshot:
 		if plan, ok := constant.ChannelSpecialBases[baseURL]; ok && plan.OpenAIBaseURL != "" {
 			url = fmt.Sprintf("%s/models", plan.OpenAIBaseURL)
@@ -604,6 +603,11 @@ func checkAndPersistChannelUpstreamModelUpdates(
 	force bool,
 	allowAutoApply bool,
 ) (modelsChanged bool, autoAdded int, err error) {
+	// Guard before interval shortcuts or timestamp/config writes as well as
+	// before discovery. Unsupported plans are not successful empty catalogs.
+	if err := validateVolcEngineModelDiscovery(channel); err != nil {
+		return false, 0, err
+	}
 	now := common.GetTimestamp()
 	if !force {
 		minInterval := getUpstreamModelUpdateMinCheckIntervalSeconds()
@@ -777,12 +781,13 @@ func buildUpstreamModelUpdateTaskNotificationContent(
 }
 
 type upstreamModelUpdateSummary struct {
-	CheckedChannels      int `json:"checked_channels"`
-	ChangedChannels      int `json:"changed_channels"`
-	DetectedAddModels    int `json:"detected_add_models"`
-	DetectedRemoveModels int `json:"detected_remove_models"`
-	FailedChannels       int `json:"failed_channels"`
-	AutoAddedModels      int `json:"auto_added_models"`
+	SkippedUnsupportedChannels int `json:"skipped_unsupported_channels"`
+	CheckedChannels            int `json:"checked_channels"`
+	ChangedChannels            int `json:"changed_channels"`
+	DetectedAddModels          int `json:"detected_add_models"`
+	DetectedRemoveModels       int `json:"detected_remove_models"`
+	FailedChannels             int `json:"failed_channels"`
+	AutoAddedModels            int `json:"auto_added_models"`
 }
 
 // runChannelUpstreamModelUpdateTaskOnce runs one synchronous upstream model
@@ -795,6 +800,7 @@ type upstreamModelUpdateSummary struct {
 // and only stages changes for explicit review.
 func runChannelUpstreamModelUpdateTaskOnce(ctx context.Context, force bool, allowAutoApply bool, report func(processed, total int)) upstreamModelUpdateSummary {
 	checkedChannels := 0
+	skippedUnsupportedChannels := 0
 	failedChannels := 0
 	failedChannelIDs := make([]int, 0)
 	changedChannels := 0
@@ -857,8 +863,12 @@ scanLoop:
 				continue
 			}
 
-			checkedChannels++
 			modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, force, allowAutoApply)
+			if errors.Is(err, errVolcEngineModelDiscoveryUnavailable) {
+				skippedUnsupportedChannels++
+				continue
+			}
+			checkedChannels++
 			if err != nil {
 				failedChannels++
 				failedChannelIDs = append(failedChannelIDs, channel.Id)
@@ -913,12 +923,13 @@ scanLoop:
 	}
 
 	summary := upstreamModelUpdateSummary{
-		CheckedChannels:      checkedChannels,
-		ChangedChannels:      changedChannels,
-		DetectedAddModels:    detectedAddModels,
-		DetectedRemoveModels: detectedRemoveModels,
-		FailedChannels:       failedChannels,
-		AutoAddedModels:      autoAddedModels,
+		SkippedUnsupportedChannels: skippedUnsupportedChannels,
+		CheckedChannels:            checkedChannels,
+		ChangedChannels:            changedChannels,
+		DetectedAddModels:          detectedAddModels,
+		DetectedRemoveModels:       detectedRemoveModels,
+		FailedChannels:             failedChannels,
+		AutoAddedModels:            autoAddedModels,
 	}
 
 	if checkedChannels > 0 || common.DebugEnabled {

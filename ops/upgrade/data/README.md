@@ -33,3 +33,9 @@ psql "$SQL_DSN" -f ops/upgrade/data/reconcile-projection.sql
 尚未交付外部 ClickHouse 投影、历史回填/冷热归档、全协议统计、用户时区读接口、完整控制/数据面拆分。生成命令/tests 不证明生产压测或生产上线安全。
 
 `test-data-layer.sh` 要求独立 PG 18.6 环境和干净提交；详细日志和哈希写到脚本输出的证据目录。不传生产 DSN，不用付费上游。
+
+## 独立 ClickHouse 投递候选
+
+本轮另有默认不启动的独立投递实现，见 [clickhouse-exporter.md](clickhouse-exporter.md)。
+它不是正式已交付/验收功能，不改变上述影子开关、余额、源事件或原 PG 投影。
+新代码和回归仅已编写，尚未编译或运行；必须按最终同提交完成隔离验收。

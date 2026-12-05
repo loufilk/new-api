@@ -1,18 +1,22 @@
 import copy,json,pathlib,tempfile,unittest
 from reconcile import reconcile
+from price_oracle import CONTRACT, OPTIONS
 class ReconciliationTest(unittest.TestCase):
  def run_fixture(self,mutate=lambda x:None):
   evidence={
    'client.jsonl':[{'fixture_id':'coreqa:test:hot:short:0','account':'hot','request_id':'r1','outcome':'success','first_ms':30}],
-   'upstream.jsonl':[{'fixture_id':'coreqa:test:hot:short:0','terminal':True,'first_ms':20}],
+   'upstream.jsonl':[{'fixture_id':'coreqa:test:hot:short:0','terminal':True,'first_ms':20,'input':128,'output':16,'model':'gpt-4o-mini'}],
    'receipts.jsonl':[{'request_id':'r1','user_id':5301,'token_id':5401,'state':'settled','actual_quota':14}],
    'ledger.jsonl':[{'request_id':'r1','user_id':5301,'account':'paid','delta':-14}],
-   'usage.jsonl':[{'request_id':'r1','user_id':5301,'type':2,'quota':14,'prompt_tokens':128,'completion_tokens':16}],
+   'usage.jsonl':[{'request_id':'r1','user_id':5301,'type':2,'quota':14,'prompt_tokens':128,'completion_tokens':16,'model_name':'gpt-4o-mini','group':'default','other':json.dumps({'model_ratio':0.075,'completion_ratio':4,'group_ratio':1,'model_price':-1,'user_group_ratio':-1,'group_ratio_source':'group','cache_tokens':0})}],
    'tokens-before.jsonl':[{'id':5401,'user_id':5301,'remain_quota':1000,'used_quota':0}],
    'tokens-after.jsonl':[{'id':5401,'user_id':5301,'remain_quota':986,'used_quota':14}]}
   with tempfile.TemporaryDirectory() as d:
    mutate(evidence)
    for name,rows in evidence.items():pathlib.Path(d,name).write_text(''.join(json.dumps(x)+'\n' for x in rows))
+   pathlib.Path(d,'fixture-contract.json').write_text(json.dumps(CONTRACT))
+   for name in ('pricing-options-before.jsonl','pricing-options-after.jsonl'):
+    pathlib.Path(d,name).write_text(''.join(json.dumps({'key':k,'value':json.dumps(v)})+'\n' for k,v in OPTIONS.items()))
    pathlib.Path(d,'balances-before.csv').write_text('5301|1000|1000|0|0|0\n');pathlib.Path(d,'balances-after.csv').write_text('5301|986|986|0|0|14\n')
    return reconcile(d)
  def test_complete(self):
@@ -40,4 +44,13 @@ class ReconciliationTest(unittest.TestCase):
   r=self.run_fixture(lambda x:x['tokens-after.jsonl'][0].update(remain_quota=1000,used_quota=0));self.assertIn('token_quota_or_owner_mismatch',[e['reason'] for e in r['errors']])
  def test_orphan_dispatch(self):
   r=self.run_fixture(lambda x:x['upstream.jsonl'].append({'fixture_id':'unknown','terminal':True}));self.assertIn('upstream_without_client_record',[e['reason'] for e in r['errors']])
+ def test_internally_consistent_wrong_charge_cannot_supply_its_own_oracle(self):
+  def mutate(x):
+   x['receipts.jsonl'][0]['actual_quota']=15
+   x['usage.jsonl'][0]['quota']=15
+   x['ledger.jsonl'][0]['delta']=-15
+   x['tokens-after.jsonl'][0].update(remain_quota=985,used_quota=15)
+  r=self.run_fixture(mutate);self.assertIn('charge_differs_from_independent_price_oracle',[e['reason'] for e in r['errors']])
+ def test_missing_quote_is_not_assumed_to_cost_fourteen(self):
+  r=self.run_fixture(lambda x:x['usage.jsonl'][0].pop('other'));self.assertIn('unverifiable_settled_price_snapshot',[e['reason'] for e in r['errors']])
 if __name__=='__main__':unittest.main()

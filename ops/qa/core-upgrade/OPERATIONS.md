@@ -1,0 +1,106 @@
+# CORE upgrade qualification and operational boundaries
+
+This is a development/isolated qualification procedure, not a production switch
+script. The December 5 implementation stage is **tests paused**. Finish the code,
+cross-review overlaps, commit and non-force push the development branch, record
+the independently read-back remote SHA, then authorize one consolidated batch.
+The newly written checks are not an acceptance result until executed.
+
+## 1. Preserve a reproducible candidate
+
+- Pin the full source SHA, tree, harness SHA, all tracked harness file hashes,
+  actual binary/seed SHA-256, Go build metadata, exact PG/Redis versions and
+  effective feature configuration. Test executables must have clean Git source.
+- An artifact built at a local commit with the same tree as a connected-GitHub
+  commit is not the same source revision. Rebuild from the final remote commit.
+- For an OCI release, independently record repository **digest**, architecture,
+  complete `org.opencontainers.image.revision`, executable version and status
+  version. The native harness cannot certify an image which it did not run.
+- Keep baseline and candidate original source/events separated. Never replace a
+  failed event by a later replay; count first result, retries and final result.
+  Preserve all request IDs required to join client, upstream and PG ownership.
+- Source ZIP, patch, harness and binary must identify their own SHA. A runtime
+  overlay is a new candidate; include it in the pushed source before rerunning.
+
+## 2. Count every pool before separating workloads
+
+The read-only budget calculator accepts a **declaration**, not credentials or
+database endpoints. It does not connect to PG, change settings, or infer the
+topology. It counts primary and separately opened log/worker pools across every
+simultaneously running process, including old workers, deploy surge and migrations.
+
+```sh
+python ops/qa/core-upgrade/preflight.py budget ops/qa/core-upgrade/connection-budget.example.json
+```
+
+The shipped example intentionally fails: old and new instances each permit 50
+connections, but a PG cap of 100 must also reserve its protected and operational
+slots. Two pools against the same database are still two pools. A declared pool
+cap of zero is rejected because it may mean unlimited. Do not increase PG slots
+or app pool limits merely to pass this calculator. Its passing result says
+nothing about wallet-lock duration, capacity or allowed mixed-version writers.
+
+`NODE_TYPE=slave` is **not a pure data plane**. Current code still registers the
+full API/router, and some background functions are not master-gated. Do not claim
+`gateway/admin/worker` isolation by renaming containers or setting NODE_TYPE alone.
+Before a future role split, inventory both `service.StartRuntimeWorkers` and
+model/other worker startups; assign every recovery/expiration/outbox job an owner,
+retain per-node cache refresh and usage flush, and enforce route exposure at the
+actual router. Losing a settlement worker is not a latency optimization.
+
+Until role-specific implementation and regressions exist, use the existing
+combined role and state the limitation. Edge routing alone cannot stop periodic
+work or protect a shared SQL pool. Do not activate multiple masters to compensate.
+The separately integrated `NEWAPI_PROCESS_ROLE` guard accepts unset or exact
+`combined` only; it rejects `gateway`, `admin`, `worker` as unimplemented and
+rejects misspellings. That guard prevents accidental false isolation; it does not
+implement a separated topology or replace `NODE_TYPE`. Confirm the guard's actual
+commit is in the final candidate before relying on it.
+
+## 3. Consolidated, isolated qualification order
+
+1. Run deterministic unit and real-PG cases for the integrated changes: original
+   wallet/Key owner, known/unknown usage, reserve and settlement, cancellation,
+   stale generation, duplicate or lost acknowledgement, restart and recovery.
+   Reject undispatched requests without charges; never infer safe refund from a
+   lease expiry or unknown provider outcome. No real customer data or paid calls.
+2. Build actual frontend/backend once from the locked candidate, verify desktop
+   and 390px major flows, and embed the real frontend in both load executables.
+3. Run startup/migration twice on isolated PG18.6/Redis8.8.0; preserve balances,
+   existing Keys, long report fields, unresolved requests and new writes. Exercise
+   the candidate's restart, not an unqualified old-version downgrade.
+4. Run same-harness baseline/candidate first-attempt load with durability and pool
+   budgets unchanged. Capture pool acquisition, lock/transaction time, dispatch,
+   final usage, settlement and release separately. Retain raw timestamped resource
+   curves; sequential cloud-host results alone do not prove a code improvement.
+5. Stop arrivals, drain streams and workers, export per-ID records, reconcile all
+   wallet sources and original Keys, and explain each unresolved row. HTTP 200
+   with settlement-review is a failed accounting gate. Report error/rejection
+   classes separately rather than assigning every 429 to one concurrency limit.
+6. Freeze and durably archive evidence **before** starting another stage. Retain
+   source/harness, original event streams, reconciliation, synthetic selected-table
+   export, versions and resource curves. Do not upload `fixture.private.json`,
+   runtime secrets or a production database dump. Protect the private artifact;
+   a public development repository is not an evidence/credential store.
+
+The formal stop-file path is documented in the README. A partial interrupted run
+is useful diagnosis but cannot be stitched to another window for acceptance.
+When storage or the cloud session fails, preserve what exists and name the gap.
+
+## 4. Release and rollback remain separate
+
+No test permission authorizes production traffic, real inference, payments,
+schema change or deployment. Keep the experimental reservation, analytics and
+lane flags disabled until their exact supported scope passes qualification.
+
+The existing [CORE safe rollout](../../upgrade/core-im21-safe-rollout.md) remains
+the release control. This upgrade does not make old and new billing writers safe
+to mix. A rollback target needs an explicit compatible source/image pair and a
+same-database **upgrade → new writes → rollback → upgrade** rehearsal preserving
+new writes and unresolved ownership. Otherwise fail closed and use a forward fix.
+Never restore an old snapshot as though it preserved post-upgrade charges.
+
+PG19 migration/performance is a separate window and comparison; upgrading its
+major version is not a fix for same-wallet row contention. Keep PG18.6 and Redis
+8.8.0 in the original app qualification until the user approves an independent
+database version experiment. No environment is upgraded by these scripts.

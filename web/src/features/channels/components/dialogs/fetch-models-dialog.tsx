@@ -32,6 +32,7 @@ import {
   normalizeModelName,
   parseModelsString,
 } from '../../lib'
+import { isBuiltinChannelModelFetchable } from '../../lib/model-discovery-capability'
 import { useChannels } from '../channels-provider'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 
@@ -107,6 +108,14 @@ export function FetchModelsDialog({
 
   const handleFetchModels = async () => {
     if (!activeChannel && !customFetcher) return
+    if (
+      activeChannel?.type === 45 &&
+      !isBuiltinChannelModelFetchable(activeChannel)
+    ) {
+      setFetchedModels([])
+      toast.error(t('This channel type does not support fetching models'))
+      return
+    }
 
     setIsFetching(true)
     try {

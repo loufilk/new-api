@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -182,7 +183,9 @@ func canRecoverObservedTextSettlement(ctx *gin.Context, info *relaycommon.RelayI
 		// decoder. Do not infer it from calculated amounts, fallback usage or an
 		// older attempt. The existing v1 owner snapshot and worker are unchanged.
 		if !info.NativeBufferedOpenAIChatUsage || info.ChannelMeta == nil || info.ChannelType != constant.ChannelTypeOpenAI ||
-			info.QuotaClamp != nil ||
+			info.QuotaClamp != nil || !relaycommon.IsPlainNativeBufferedChatUsage(usage) ||
+			info.VendorToolUsage != nil || strings.HasSuffix(info.GetBillingModelName(), "search-preview") ||
+			info.ResponsesUsageInfo != nil && len(info.ResponsesUsageInfo.BuiltInTools) != 0 ||
 			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseUsageIncomplete) ||
 			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseUsageUnconfirmed) ||
 			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseDecodeFailed) ||

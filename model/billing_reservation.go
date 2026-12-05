@@ -42,6 +42,12 @@ func ReserveBillingFinalization(ctx context.Context, authorization BillingFinali
 	if authorization.RequestID == "" || authorization.UserID <= 0 || target < 0 || target > common.MaxQuota || apply == nil {
 		return result, BillingReservationAttempt{}, errors.New("invalid billing reservation")
 	}
+	// This writer owns only the ordinary source contracts. Reject an unknown
+	// source before claiming a request, locking a wallet, or invoking callbacks;
+	// no future funding owner may fall back to the ordinary wallet path.
+	if authorization.Source != "wallet" && authorization.Source != "subscription" {
+		return result, BillingReservationAttempt{}, billingRefundReviewError("receipt_invalid", "unsupported durable billing source")
+	}
 	attempt := BillingReservationAttempt{}
 	publish := func(tx *gorm.DB, stored BillingFinalization) error {
 		for _, read := range inspect {
@@ -124,7 +130,9 @@ func ReserveBillingFinalization(ctx context.Context, authorization BillingFinali
 }
 
 // ReserveBillingTokenTx uses the original authorized token identity, and keeps
-// the existing unlimited-token rule while enforcing balance for limited tokens.
+// the current credential's validity for a NEW positive hold. This check must
+// not be reused in terminal settlement/refund: completed upstream work keeps
+// its original token identity even after later revocation.
 func ReserveBillingTokenTx(tx *gorm.DB, r *BillingFinalization, amount int, unlimited bool) error {
 	if amount < 0 || amount > common.MaxQuota {
 		return errors.New("invalid token reservation")
@@ -139,7 +147,15 @@ func ReserveBillingTokenTx(tx *gorm.DB, r *BillingFinalization, amount int, unli
 	if token.UserId != r.UserID || subtle.ConstantTimeCompare([]byte(BillingTokenFingerprint(token.Key)), []byte(r.TokenFingerprint)) != 1 {
 		return billingRefundReviewError("identity_mismatch", "billing reservation token identity mismatch")
 	}
-	if !unlimited && token.RemainQuota < amount {
+	// Do not trust the request's earlier cache snapshot for a new positive hold.
+	// The transaction rolls back the wallet reservation on this error as well.
+	if token.Status != common.TokenStatusEnabled ||
+		token.ExpiredTime != -1 && token.ExpiredTime <= common.GetTimestamp() {
+		return ErrTokenInvalid
+	}
+	// Use the intersection of the original authorization and locked current
+	// setting, so changing either direction cannot broaden an in-flight grant.
+	if (!unlimited || !token.UnlimitedQuota) && token.RemainQuota < amount {
 		return ErrBillingTokenInsufficient
 	}
 	return applyLockedTokenQuotaDeltaTx(tx, token, -amount)

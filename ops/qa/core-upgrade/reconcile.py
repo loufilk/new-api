@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline per-ID financial reconciliation. Incomplete evidence fails closed."""
 import collections,json,math,pathlib,sys
+from price_oracle import load_contract, expected_quota
 
 def reconcile(directory):
     p=pathlib.Path(directory)
@@ -12,6 +13,9 @@ def reconcile(directory):
     clients=read('client.jsonl');upstream=read('upstream.jsonl');receipts=read('receipts.jsonl');ledger=read('ledger.jsonl');usage=read('usage.jsonl')
     ups=group(upstream,'fixture_id');rs=group(receipts,'request_id');ls=group(ledger,'request_id');logs=group(usage,'request_id')
     errors=[];unresolved=[];extra=[];checked=0
+    contract=None
+    try:contract=load_contract(p)
+    except (OSError,KeyError,TypeError,ValueError) as exc:errors.append({'reason':'invalid_pricing_contract','detail':str(exc)})
     for c in clients:
         rid=c.get('request_id');u=ups[c['fixture_id']];r=rs[rid];l=ls[rid];log=[x for x in logs[rid] if x['type']==2]
         def err(why):errors.append({'fixture_id':c['fixture_id'],'request_id':rid,'reason':why})
@@ -25,6 +29,11 @@ def reconcile(directory):
             if r[0]['user_id']!=uid or r[0]['token_id']!=tid:err('original_account_or_key_mismatch')
             if any(x['user_id']!=uid for x in l+log):err('cross_account_evidence')
             actual=r[0]['actual_quota']
+            if contract is not None and len(u)==1 and len(log)==1:
+                try:
+                    expected=expected_quota(contract,u[0],log[0])
+                    if actual!=expected or log[0]['quota']!=expected or sum(x['delta'] for x in l)!=-expected:err('charge_differs_from_independent_price_oracle')
+                except (KeyError,TypeError,ValueError,ArithmeticError):err('unverifiable_settled_price_snapshot')
             if sum(x['delta'] for x in l)!=-actual:err('ledger_net_differs_from_receipt')
             if len(log)!=1 or log[0]['quota']!=actual:err('usage_log_missing_duplicate_or_wrong_amount')
             elif log[0]['prompt_tokens']!=128 or log[0]['completion_tokens']!=16:err('authoritative_usage_mismatch')

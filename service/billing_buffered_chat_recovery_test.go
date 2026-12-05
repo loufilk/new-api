@@ -18,7 +18,7 @@ import (
 )
 
 func TestNativeBufferedChatRecoveryEligibility(t *testing.T) {
-	for _, scenario := range []string{"native", "no_proof", "converted", "fallback", "incomplete", "unconfirmed", "bad_response", "explicit_rejection", "local_tokens", "estimated_sidecar"} {
+	for _, scenario := range []string{"native", "no_proof", "converted", "fallback", "incomplete", "unconfirmed", "bad_response", "explicit_rejection", "local_tokens", "estimated_sidecar", "cached", "postprocessed_cache", "cache_write", "tool_fee", "search_fee"} {
 		t.Run(scenario, func(t *testing.T) {
 			c := testGinContext(t)
 			info := &relaycommon.RelayInfo{
@@ -45,6 +45,14 @@ func TestNativeBufferedChatRecoveryEligibility(t *testing.T) {
 				common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
 			case "local_tokens":
 				common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
+			case "cached", "postprocessed_cache":
+				u.PromptTokensDetails.CachedTokens = 12
+			case "cache_write":
+				u.PromptTokensDetails.CacheWriteTokens = 5
+			case "tool_fee":
+				info.ResponsesUsageInfo = &relaycommon.ResponsesUsageInfo{BuiltInTools: map[string]*relaycommon.BuildInToolInfo{"synthetic": {CallCount: 1}}}
+			case "search_fee":
+				info.OriginModelName = "synthetic-search-preview"
 			case "estimated_sidecar":
 				u.BillingUsage = &dto.BillingUsage{Estimated: true}
 			}

@@ -351,10 +351,10 @@ func (s *BillingSession) reserve(targetQuota int, requireAvailableQuota bool) er
 			return err
 		}
 	}
-	if s.taskOwned {
+	if s.taskOwned || s.settled || s.refunded {
 		return model.ErrBillingFinalized
 	}
-	if s.settled || s.refunded || s.trusted && !requireAvailableQuota || targetQuota <= s.preConsumedQuota {
+	if s.trusted && !requireAvailableQuota || targetQuota <= s.preConsumedQuota {
 		return nil
 	}
 
@@ -423,8 +423,8 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 		if fundingErr == nil {
 			return nil
 		}
-		if errors.Is(fundingErr, model.ErrBillingTokenInsufficient) {
-			return types.NewErrorWithStatusCode(fundingErr, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		if tokenErr := billingTokenReservationError(c, fundingErr); tokenErr != nil {
+			return tokenErr
 		}
 	} else {
 		// ---- 1) Alternate funding retains its declared independent contract. ----
@@ -466,7 +466,13 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 		if strings.Contains(errMsg, "no active subscription") || strings.Contains(errMsg, "subscription quota insufficient") {
 			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgQuotaSubscriptionInsufficient, map[string]any{"Error": errMsg})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
-		return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+		// Preserve an extension's explicit API error contract, as NewError did
+		// before the generic-message fallback. Do not rewrite it to HTTP 500.
+		var declared *types.NewAPIError
+		if errors.As(err, &declared) {
+			return types.NewError(declared, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+		}
+		return newBillingReservationClientError(c, err, types.ErrorCodeUpdateDataError, http.StatusInternalServerError, i18n.MsgUpdateFailed)
 	}
 
 	s.preConsumedQuota = effectiveQuota

@@ -1753,7 +1753,7 @@ func AdjustSubscriptionQuotaPeriodTx(tx *gorm.DB, userID, subscriptionID int, pe
 	}
 	newUsed := sub.AmountUsed + delta
 	if sub.AmountTotal > 0 && newUsed > sub.AmountTotal {
-		return fmt.Errorf("subscription used exceeds total, used=%d total=%d", newUsed, sub.AmountTotal)
+		return fmt.Errorf("%w, used=%d total=%d", ErrSubscriptionQuotaExceeded, newUsed, sub.AmountTotal)
 	}
 	sub.AmountUsed = newUsed
 	return tx.Select("amount_used", "updated_at").Updates(&sub).Error
