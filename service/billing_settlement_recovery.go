@@ -54,43 +54,45 @@ func settleObservedTextBilling(ctx *gin.Context, info *relaycommon.RelayInfo, ac
 // SQL-only settlement of explicit current snapshots, never provider replay or
 // a refund. The caller owns periodic scheduling and shutdown cancellation.
 func RecoverBillingSettlements(ctx context.Context, limit int) (int, error) {
-	rows, err := model.GetReadyBillingSettlements(ctx, limit)
+	ids, err := model.GetReadyBillingSettlementIDs(ctx, limit)
 	if err != nil {
 		return 0, err
 	}
 	var wg sync.WaitGroup
-	jobs := make(chan model.BillingFinalization, len(rows))
-	for range min(4, len(rows)) {
+	jobs := make(chan string, len(ids))
+	for range min(4, len(ids)) {
 		wg.Go(func() {
 			defer func() {
 				if recover() != nil {
 					common.SysError("billing settlement recovery worker panicked; durable lease retained")
 				}
 			}()
-			for receipt := range jobs {
+			for requestID := range jobs {
 				if ctx.Err() != nil {
 					return
 				}
 				operationCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-				err := recoverBillingSettlement(operationCtx, receipt)
+				// This is only a scheduling ID. Recovery replaces it with the
+				// locked current owner before reading any financial evidence.
+				err := recoverBillingSettlement(operationCtx, model.BillingFinalization{RequestID: requestID})
 				cancel()
 				if err != nil {
 					code, class := model.BillingSettlementFailureCode(err)
-					common.SysError(fmt.Sprintf("billing settlement recovery incomplete: request_id=%q code=%s class=%s", receipt.RequestID, code, class))
+					common.SysError(fmt.Sprintf("billing settlement recovery incomplete: request_id=%q code=%s class=%s", requestID, code, class))
 				}
 			}
 		})
 	}
 	processed := 0
 send:
-	for _, receipt := range rows {
+	for _, requestID := range ids {
 		if ctx.Err() != nil {
 			break
 		}
 		select {
 		case <-ctx.Done():
 			break send
-		case jobs <- receipt:
+		case jobs <- requestID:
 			processed++
 		}
 	}

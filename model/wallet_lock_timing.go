@@ -30,18 +30,20 @@ type walletLockTiming struct {
 	lockQueryStarted, lockReturned time.Time
 	lockAcquired                   bool
 	callbackReturned               time.Time
+	poolTiming                     *walletPoolTiming
 }
 
 type walletLockTimingReport struct {
-	Operation                  string `json:"operation"`
-	PoolAndBeginUS             *int64 `json:"pool_and_begin_us,omitempty"`
-	WalletLockQueryUS          *int64 `json:"wallet_lock_query_us,omitempty"`
-	AfterLockQueryToTxReturnUS *int64 `json:"after_lock_query_to_tx_return_us,omitempty"`
-	TxReturnUS                 int64  `json:"tx_return_us"`
-	CommitAcknowledged         bool   `json:"commit_acknowledged"`
-	BeforeWalletQueryUS        *int64 `json:"before_wallet_query_us,omitempty"`
-	TransactionCallbackUS      *int64 `json:"transaction_callback_us,omitempty"`
-	CallbackToTxReturnUS       *int64 `json:"callback_to_tx_return_us,omitempty"`
+	Operation                  string                  `json:"operation"`
+	PoolAndBeginUS             *int64                  `json:"pool_and_begin_us,omitempty"`
+	WalletLockQueryUS          *int64                  `json:"wallet_lock_query_us,omitempty"`
+	AfterLockQueryToTxReturnUS *int64                  `json:"after_lock_query_to_tx_return_us,omitempty"`
+	TxReturnUS                 int64                   `json:"tx_return_us"`
+	CommitAcknowledged         bool                    `json:"commit_acknowledged"`
+	BeforeWalletQueryUS        *int64                  `json:"before_wallet_query_us,omitempty"`
+	TransactionCallbackUS      *int64                  `json:"transaction_callback_us,omitempty"`
+	CallbackToTxReturnUS       *int64                  `json:"callback_to_tx_return_us,omitempty"`
+	ProcessPool                *walletPoolTimingReport `json:"process_pool,omitempty"`
 }
 
 func beginWalletLockTiming(db *gorm.DB, source, operation string) *walletLockTiming {
@@ -56,12 +58,14 @@ func beginWalletLockTiming(db *gorm.DB, source, operation string) *walletLockTim
 	if _, nested := db.Statement.ConnPool.(gorm.TxCommitter); nested {
 		return nil
 	}
-	return &walletLockTiming{operation: operation, started: time.Now()}
+	poolTiming := newWalletPoolTiming(db.Statement.ConnPool)
+	return &walletLockTiming{operation: operation, started: time.Now(), poolTiming: poolTiming}
 }
 
 func (s *walletLockTiming) enterTransaction() {
 	if s != nil {
 		s.entered = time.Now()
+		s.poolTiming.enterTransaction()
 	}
 }
 
@@ -102,6 +106,7 @@ func (s *walletLockTiming) report(returned time.Time, commitAcknowledged bool) w
 		Operation:          s.operation,
 		TxReturnUS:         returned.Sub(s.started).Microseconds(),
 		CommitAcknowledged: commitAcknowledged,
+		ProcessPool:        s.poolTiming.report(),
 	}
 	if !s.entered.IsZero() {
 		// Includes pool checkout/connection setup and BEGIN, not pure pool wait.

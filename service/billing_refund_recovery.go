@@ -22,7 +22,7 @@ func (billingRefundRecoveryHandler) NewPayload() any         { return nil }
 func (billingRefundRecoveryHandler) Enabled() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	rows, err := model.GetReadyBillingRefunds(ctx, 1)
+	rows, err := model.GetReadyBillingRefundIDs(ctx, 1)
 	if err != nil {
 		return false
 	}
@@ -79,15 +79,15 @@ func (billingRefundRecoveryHandler) Run(ctx context.Context, task *model.SystemT
 	processed := 0
 	var scanErr error
 	readyCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	rows, err := model.GetReadyBillingRefunds(readyCtx, 32)
+	rows, err := model.GetReadyBillingRefundIDs(readyCtx, 32)
 	if err != nil {
 		scanErr = err
 	}
-	for _, row := range rows {
+	for _, requestID := range rows {
 		if readyCtx.Err() != nil {
 			break
 		}
-		executeBillingRefund(readyCtx, row.RequestID)
+		executeBillingRefund(readyCtx, requestID)
 		processed++
 	}
 	cancel()

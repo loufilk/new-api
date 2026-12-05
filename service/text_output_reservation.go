@@ -26,8 +26,11 @@ func PrepareTextOutputReservation(c *gin.Context, info *relaycommon.RelayInfo, m
 		return nil
 	}
 	mode := operation_setting.GetQuotaSetting().OutputReserveMode
+	scoped := false
 	if info.OutputReservation != nil {
 		mode = info.OutputReservation.Mode
+	} else {
+		mode, scoped = selectTextOutputReservationTarget(c, info, mode)
 	}
 	if mode == "" || mode == "off" {
 		return nil
@@ -38,6 +41,9 @@ func PrepareTextOutputReservation(c *gin.Context, info *relaycommon.RelayInfo, m
 	switch info.Request.(type) {
 	case *dto.GeneralOpenAIRequest, *dto.ClaudeRequest, *dto.OpenAIResponsesRequest, *dto.GeminiChatRequest:
 	default:
+		if scoped {
+			return textReserveError("unsupported_endpoint")
+		}
 		return nil
 	}
 	if info.OutputReservation == nil {

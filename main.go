@@ -20,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/extension"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/internal/outputreservationscope"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
@@ -138,6 +139,9 @@ func runApplication(mode string) error {
 		var err error
 		processPolicy, err = parseServingProcessPolicy(os.Getenv(processRoleEnv), common.IsMasterNode)
 		if err != nil {
+			return err
+		}
+		if err := service.ConfigureTextOutputReservationTargets(os.Getenv(outputreservationscope.EnvKey)); err != nil {
 			return err
 		}
 	}
@@ -483,6 +487,7 @@ func initServingResources(managed bool) error {
 		// exemptions. Do not convert them into the upstream global filter.
 	}
 	model.InitOptionMap()
+	service.LogTextOutputReservationTargetConflict()
 
 	// 清理旧的磁盘缓存文件
 	common.CleanupOldCacheFiles()
