@@ -174,8 +174,21 @@ func recoverBillingSettlement(ctx context.Context, receipt model.BillingFinaliza
 // estimate. Empty, locally counted or explicitly estimated usage is not new
 // recovery authority, even if existing pricing bills a flat/tool fee.
 func canRecoverObservedTextSettlement(ctx *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) bool {
-	if info == nil || info.IsPlayground || !info.IsStream || info.RelayMode != relayconstant.RelayModeChatCompletions || info.RelayFormat != types.RelayFormatOpenAI || info.GetFinalRequestRelayFormat() != types.RelayFormatOpenAI {
+	if info == nil || info.IsPlayground || info.RelayMode != relayconstant.RelayModeChatCompletions || info.RelayFormat != types.RelayFormatOpenAI || info.GetFinalRequestRelayFormat() != types.RelayFormatOpenAI {
 		return false
+	}
+	if !info.IsStream {
+		// Non-stream recovery requires affirmative proof from the actual native
+		// decoder. Do not infer it from calculated amounts, fallback usage or an
+		// older attempt. The existing v1 owner snapshot and worker are unchanged.
+		if !info.NativeBufferedOpenAIChatUsage || info.ChannelMeta == nil || info.ChannelType != constant.ChannelTypeOpenAI ||
+			info.QuotaClamp != nil ||
+			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseUsageIncomplete) ||
+			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseUsageUnconfirmed) ||
+			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseDecodeFailed) ||
+			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamExplicitRejection) {
+			return false
+		}
 	}
 	if usage == nil || common.GetContextKeyBool(ctx, constant.ContextKeyLocalCountTokens) || usage.BillingUsage != nil && usage.BillingUsage.Estimated {
 		return false

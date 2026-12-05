@@ -456,6 +456,7 @@ func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[str
 }
 
 func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
+	info.NativeBufferedOpenAIChatUsage = false
 	defer service.CloseResponseBodyGracefully(resp)
 
 	var simpleResponse dto.OpenAITextResponse
@@ -517,6 +518,7 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 		forceFormat = true
 	}
 
+	observedNativeUsage := resp.StatusCode == http.StatusOK && hasNativeBufferedChatUsage(info, responseBody, &simpleResponse)
 	usageModified := false
 	if simpleResponse.Usage.PromptTokens == 0 {
 		if common.IsPrivateKeyDiagnosticLog(c) {
@@ -585,6 +587,7 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 	}
 
 	service.IOCopyBytesGracefully(c, resp, responseBody)
+	info.NativeBufferedOpenAIChatUsage = observedNativeUsage
 
 	return &simpleResponse.Usage, nil
 }

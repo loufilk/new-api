@@ -122,6 +122,11 @@ type RelayInfo struct {
 	OriginModelName        string
 	ResponseModel          *ResponseModel
 
+	// NativeBufferedOpenAIChatUsage is transient positive evidence from the
+	// complete native JSON response, before local usage estimation. Never
+	// restore it from a log, client input, previous attempt or existing receipt.
+	NativeBufferedOpenAIChatUsage bool
+
 	// BillingModelName is the pricing identity for this request. It is kept
 	// separate from OriginModelName and UpstreamModelName so virtual pricing
 	// aliases never participate in channel selection or upstream routing.
@@ -339,6 +344,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	// Per-attempt only. Do not clear StreamStatus, conversion diagnostics,
 	// LastError, or billing accumulators — those are request-scoped.
 	info.SendResponseCount = 0
+	info.NativeBufferedOpenAIChatUsage = false
 	info.ClaudeToChatStreamState = nil
 	info.ChatToGeminiStreamState = nil
 	info.RequestPluginHeaders = nil
