@@ -1,0 +1,29 @@
+# Opt-in ISOLATED rehearsal snippet, never imported by the shipped Caddyfile.
+# Import at file scope, then import the snippet inside the existing route block,
+# after the private-probe denial and before the generic /api handler.
+# args.0: ONE already-approved isolated combined instance (HTTP loopback only).
+# args.1: the SAME public-origin scheme as the unchanged surrounding proxy.
+# Legacy args.N is accepted by the reviewed v2.6.2 and v2.11.2 sources.
+# Actual target binary validation is still required; this is not production-ready.
+# No process creation, role change, migration, worker transfer or DB pool added.
+(newapi_isolated_admin_reads) {
+	# Do not use Caddy's path matcher here: it folds case, unescapes and cleans.
+	# Match the original URI exactly, allowing only a query after the six paths.
+	@isolated_admin_reads expression `{method} == 'GET' && {http.request.orig_uri}.matches(r'^/api/(log/(stat|export)?|data/(users|flow)?)(\?.*)?$')`
+	handle @isolated_admin_reads {
+		header Cache-Control "private, no-store"
+		reverse_proxy {args.0} {
+			header_up Host {hostport}
+			header_up X-Forwarded-Host {hostport}
+			header_up X-Forwarded-Proto {args.1}
+			# Outer handler owns the sole cache header, including proxy errors.
+			# Remove upstream copies before reverse_proxy adds response headers.
+			header_down -Cache-Control
+			# No configured gateway fallback/retry. Export locks and auth/audit can write.
+			lb_retries 0
+			lb_try_duration 0
+			# Keep normal cancellation/streaming behavior; in particular, do NOT
+			# set flush_interval -1 (it can continue work after client disconnect).
+		}
+	}
+}
