@@ -21,6 +21,11 @@ import (
 
 const unsupportedGeminiOutputBound = "gemini_output_bound_unverified"
 
+// Bind the additional wire guard to the reservation selected for this request,
+// not to startup settings or mutable user/route information at dispatch. Gin
+// retains this context through the HTTP retry loop; the marker is not wire data.
+const scopedTextReservationStateKey = "service.scoped_text_reservation_state"
+
 func PrepareTextOutputReservation(c *gin.Context, info *relaycommon.RelayInfo, meta *types.TokenCountMeta) *types.NewAPIError {
 	if info == nil {
 		return nil
@@ -48,6 +53,9 @@ func PrepareTextOutputReservation(c *gin.Context, info *relaycommon.RelayInfo, m
 	}
 	if info.OutputReservation == nil {
 		info.OutputReservation = &relaycommon.OutputReservationState{Mode: mode}
+		if scoped && mode == "enforce" {
+			c.Set(scopedTextReservationStateKey, info.OutputReservation)
+		}
 	}
 	state := info.OutputReservation
 	if _, ok := info.Request.(*dto.GeneralOpenAIRequest); ok && info.RelayMode != relayconstant.RelayModeChatCompletions {
@@ -147,7 +155,12 @@ func ValidateTextOutputReservationHTTP(c *gin.Context, req *http.Request, info *
 	if err != nil || len(data) > maxInspectionBytes {
 		return textReserveOutcome(info, "body_not_inspectable")
 	}
-	limit, meta, err := textReservationPayload(data, format)
+	var scopedState *relaycommon.OutputReservationState
+	if c != nil && state.Mode == "enforce" {
+		marker, _ := c.Get(scopedTextReservationStateKey)
+		scopedState, _ = marker.(*relaycommon.OutputReservationState)
+	}
+	limit, meta, err := textReservationPayloadForScope(data, format, scopedState == state)
 	if err != nil {
 		return textReserveOutcome(info, "unsupported_payload")
 	}
@@ -245,9 +258,27 @@ func applyTextReservationQuote(info *relaycommon.RelayInfo, quota int, beforeGro
 }
 
 func textReservationPayload(data []byte, format types.RelayFormat) (int, *types.TokenCountMeta, error) {
+	return textReservationPayloadForScope(data, format, false)
+}
+
+func textReservationPayloadForScope(data []byte, format types.RelayFormat, scoped bool) (int, *types.TokenCountMeta, error) {
 	var fields map[string]common.RawMessage
 	if err := common.Unmarshal(data, &fields); err != nil {
 		return 0, nil, err
+	}
+	if scoped {
+		// These compatible-client controls can survive native conversion,
+		// pass-through or parameter overrides. A text cap alone does not
+		// prove a bound for the additional tool/search work or opaque vendor
+		// options. Reject even null/empty forms: a map cannot tell which
+		// value an upstream with different duplicate-key rules would use.
+		for key := range fields {
+			for _, control := range [...]string{"functions", "function_call", "search_parameters", "enable_search", "search_options", "extra_body"} {
+				if strings.EqualFold(key, control) {
+					return 0, nil, errors.New("unsupported scoped text reservation control")
+				}
+			}
+		}
 	}
 	for _, key := range []string{"previous_response_id", "conversation", "cachedContent", "tools", "audio", "modalities", "web_search_options", "web_search", "prompt"} {
 		if raw, ok := fields[key]; ok && string(raw) != "null" && string(raw) != "[]" && string(raw) != "\"\"" {
