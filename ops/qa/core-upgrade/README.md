@@ -178,7 +178,29 @@ production approval, a latency SLO result or10,000 actual concurrent requests.
 
 Both comparison modes fail on differing recorded conditions, interrupted/incomplete windows,
 generator misses, retries, fewer than 99% first-attempt successes, or any unresolved
-ledger/discrepancy. It retains hot/control and short/long groups from `result.json`.
+ledger/discrepancy. It retains legacy producer `groups` for compatibility, but
+independently recomputes `cohorts_from_raw_first_attempts` from the raw schedule
+and `client.jsonl`: `control`, `hot_short`, and `hot_sse` are disjoint. Each shows
+scheduled, observed, actually started, first successes, gateway rejections,
+client/stream failures, generator misses and missing scheduled records. Counts
+are never padded from a final replay or a saved success summary. Invalid or
+duplicate schedule, gateway request or echoed upstream attempt IDs invalidate
+that leg's breakdown and fail the comparison. A first success requires terminal
+HTTP 200 and both transport IDs; the existing three-way reconciliation remains
+separate. Missing rows retain the full scheduled denominator and fail the raw gate.
+
+`cohort_delta_candidate_minus_baseline` reports absolute count differences and
+success **percentage-point** differences, not relative improvements. It is null
+if either raw cohort breakdown is invalid or recorded conditions differ, while
+each valid leg's own counts remain visible. A cohort
+with zero scheduled requests has a null success percentage, not 100%. No new
+per-cohort SLO is invented: the existing aggregate 99% threshold is unchanged.
+For example, 90,000 hot successes plus 882 of 1,800 control successes reaches 99%
+overall while control success is only 49%. That hypothetical case must be visible
+in the cohort breakdown and cannot support a claim of an unaffected control
+account. It is not a measurement from this environment. Review both legs' raw
+cohorts and resource curves, even when the aggregate qualification passes.
+These first-outcome counts do not replace latency-denominator or ledger review.
 Each result is cross-checked against its own preflight source revisions, Go build
 settings, version files and captured status responses. Upgrade bootstrap binaries
 are separately bound and are not interchangeable with fresh-seeded capacity legs.

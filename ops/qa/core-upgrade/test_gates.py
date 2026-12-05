@@ -21,7 +21,7 @@ class LoadGateTest(unittest.TestCase):
                 long = who == "hot" and n % summary["long_every"] == 0
                 clients.append(client_row(n, who,
                     fixture_id=f"coreqa:{summary['run']}:{who}:{'long' if long else 'short'}:{n}",
-                    stream=long, scheduled_ms=n * 60000 / rate))
+                    stream=long, scheduled_ms=n * 60000 / rate, started_ms=n * 60000 / rate + 1))
         ledger = {"evidence_schema": 2, "clients": 100, "success_checked": 100, "paired_first_timings": 100,
                   "undispatched_rejects_checked": 0, "mismatch_count": 0, "unresolved_count": 0}
         return summary, clients, ledger

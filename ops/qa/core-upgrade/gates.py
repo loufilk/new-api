@@ -70,6 +70,112 @@ def schedule_counts(arrivals):
     return {"hot": hot * seconds // 60, "control": control * seconds // 60}
 
 
+COHORT_NAMES = ("control", "hot_short", "hot_sse")
+COHORT_OUTCOMES = ("success", "gateway_reject", "stream_failure", "client_error", "generator_unsent")
+
+
+def check_first_attempt_transport(row, gateway_ids, upstream_ids):
+    """Accept only well-formed, unique transport witnesses within a run."""
+    rid = row.get("request_id")
+    if rid is not None:
+        if not valid_id(rid, REQUEST) or rid in gateway_ids:
+            raise ValueError("invalid or duplicate gateway request identity")
+        gateway_ids.add(rid)
+    upstream_id = row.get("upstream_attempt_id")
+    if upstream_id is not None:
+        if not valid_id(upstream_id, ATTEMPT) or upstream_id in upstream_ids:
+            raise ValueError("invalid or duplicate echoed upstream attempt identity")
+        upstream_ids.add(upstream_id)
+    if row["outcome"] == "generator_unsent" and (rid is not None or upstream_id is not None):
+        raise ValueError("unissued request carries transport evidence")
+    if (row["outcome"] == "success" and
+            (rid is None or upstream_id is None or type(row.get("status")) is not int or row["status"] != 200
+             or row.get("terminal") is not True)):
+        raise ValueError("raw success lacks request identity or terminal HTTP success")
+
+
+def cohort_evidence(arrivals, clients):
+    """Recount disjoint scheduled cohorts from raw first attempts, not summaries.
+
+    This is disclosure, not an additional success/latency threshold. Missing
+    scheduled rows remain missing; they are never filled in as successful or
+    silently removed from the denominator. Invalid/duplicate identities raise
+    rather than manufacturing a meaningful-looking cohort breakdown.
+    """
+    counts = schedule_counts(arrivals)
+    every, run = arrivals.get("long_every"), arrivals.get("run")
+    if type(every) is not int or every <= 0 or type(run) is not str or not re.fullmatch(r"[0-9a-f]{12}", run):
+        raise ValueError("invalid cohort schedule or run")
+    if type(clients) is not list:
+        raise ValueError("missing raw cohort clients")
+    long_count = (counts["hot"] + every - 1) // every
+    planned = {"control": counts["control"], "hot_short": counts["hot"] - long_count, "hot_sse": long_count}
+    groups = {name: {"scheduled": planned[name], "observed": 0, "started": 0,
+                     "first_success": 0, "first_reject": 0, "first_failure": 0,
+                     "generator_unsent": 0, "missing": planned[name],
+                     "outcomes": dict.fromkeys(COHORT_OUTCOMES, 0)} for name in COHORT_NAMES}
+    seen, gateway_ids, upstream_ids = set(), set(), set()
+    for row in clients:
+        if type(row) is not dict:
+            raise ValueError("invalid raw cohort row")
+        parts, who = str(row.get("fixture_id", "")).split(":"), row.get("account")
+        if (len(parts) != 5 or parts[:2] != ["coreqa", run] or who not in counts or parts[2] != who
+                or not re.fullmatch(r"0|[1-9][0-9]*", parts[4])):
+            raise ValueError("invalid raw cohort identity")
+        index = int(parts[4])
+        if index >= counts[who] or (who, index) in seen:
+            raise ValueError("duplicate or out-of-range cohort schedule index")
+        seen.add((who, index))
+        long = who == "hot" and index % every == 0
+        if (parts[3] != ("long" if long else "short") or type(row.get("stream")) is not bool or row["stream"] != long
+                or type(row.get("attempt")) is not int or row["attempt"] != 1):
+            raise ValueError("invalid cohort assignment or repeated attempt")
+        scheduled = row.get("scheduled_ms")
+        rate = arrivals["rpm"] if who == "hot" else arrivals["control_rpm"]
+        if not time_ms(scheduled) or not math.isclose(scheduled, index * 60000 / rate, rel_tol=0, abs_tol=.01):
+            raise ValueError("invalid cohort launch schedule")
+        outcome = row.get("outcome")
+        if type(outcome) is not str or outcome not in COHORT_OUTCOMES:
+            raise ValueError("invalid cohort first outcome")
+        check_first_attempt_transport(row, gateway_ids, upstream_ids)
+        started = row.get("started_ms")
+        if outcome == "generator_unsent":
+            if started is not None:
+                raise ValueError("unsent cohort row carries a launch witness")
+        elif not time_ms(started) or started < scheduled - .01:
+            raise ValueError("cohort launch lacks its first-attempt clock")
+        name = "control" if who == "control" else "hot_sse" if long else "hot_short"
+        group = groups[name]
+        group["observed"] += 1
+        group["missing"] -= 1
+        group["outcomes"][outcome] += 1
+        if outcome == "generator_unsent":
+            group["generator_unsent"] += 1
+        else:
+            group["started"] += 1
+            key = "first_success" if outcome == "success" else "first_reject" if outcome == "gateway_reject" else "first_failure"
+            group[key] += 1
+    for group in groups.values():
+        group["first_success_percent_of_scheduled"] = (group["first_success"] * 100 / group["scheduled"]
+                                                         if group["scheduled"] else None)
+    return groups
+
+
+def cohort_deltas(baseline, candidate):
+    """Candidate minus baseline: absolute counts and percentage points, not gain."""
+    if baseline is None or candidate is None:
+        return None
+    metrics = ("scheduled", "observed", "started", "first_success", "first_reject", "first_failure", "generator_unsent", "missing")
+    result = {}
+    for name in COHORT_NAMES:
+        left, right = baseline[name], candidate[name]
+        result[name] = {key: right[key] - left[key] for key in metrics}
+        result[name]["outcomes"] = {key: right["outcomes"][key] - left["outcomes"][key] for key in COHORT_OUTCOMES}
+        a, b = (group["first_success_percent_of_scheduled"] for group in (left, right))
+        result[name]["first_success_percentage_points"] = b - a if a is not None and b is not None else None
+    return result
+
+
 def load_findings(arrivals):
     reasons = []
     if not isinstance(arrivals, dict):
@@ -119,7 +225,6 @@ def raw_findings(arrivals, clients, ledger):
         if type(long_every) is not int or long_every <= 0:
             raise ValueError("invalid stream distribution")
         seen, gateway_ids, upstream_ids, observed = set(), set(), set(), collections.Counter()
-        allowed = {"success", "gateway_reject", "stream_failure", "client_error", "generator_unsent"}
         for row in clients:
             if not isinstance(row, dict):
                 raise ValueError("invalid raw client record")
@@ -143,23 +248,10 @@ def raw_findings(arrivals, clients, ledger):
             if type(scheduled) not in (float, int) or not math.isfinite(scheduled) or not math.isclose(scheduled, index * 60000 / rate, rel_tol=0, abs_tol=0.01):
                 raise ValueError("raw scheduled time disagrees with open-loop configuration")
             outcome = row.get("outcome")
-            if type(outcome) is not str or outcome not in allowed:
+            if type(outcome) is not str or outcome not in COHORT_OUTCOMES:
                 raise ValueError("invalid raw outcome")
             observed[outcome] += 1
-            rid = row.get("request_id")
-            if rid is not None:
-                if not valid_id(rid, REQUEST) or rid in gateway_ids:
-                    raise ValueError("missing or duplicate gateway request identity")
-                gateway_ids.add(rid)
-            upstream_id = row.get("upstream_attempt_id")
-            if upstream_id is not None:
-                if not valid_id(upstream_id, ATTEMPT) or upstream_id in upstream_ids:
-                    raise ValueError("invalid or duplicate echoed upstream attempt identity")
-                upstream_ids.add(upstream_id)
-            if outcome == "generator_unsent" and (rid is not None or upstream_id is not None):
-                raise ValueError("unissued request carries transport evidence")
-            if outcome == "success" and (not rid or upstream_id is None or type(row.get("status")) is not int or row["status"] != 200 or row.get("terminal") is not True):
-                raise ValueError("raw success lacks request identity or terminal HTTP success")
+            check_first_attempt_transport(row, gateway_ids, upstream_ids)
         if dict(observed) != arrivals.get("outcomes"):
             reasons.append("summary outcomes differ from raw first attempts")
         if len(seen) != expected:

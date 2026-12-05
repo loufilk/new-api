@@ -86,6 +86,42 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(result["qualification_status"], "diagnostic_only_not_qualification")
         self.assertIs(result["formal_qualification_passed"], False)
 
+    def test_cohorts_are_recomputed_not_copied_from_result_groups(self):
+        result = self.pair(lambda x: x["result.json"].update(groups={"control": {"planned": 900, "success": 900}}))
+        actual = result["legs"]["candidate"]["cohorts_from_raw_first_attempts"]
+        self.assertEqual(actual["control"]["scheduled"], 1)
+        self.assertEqual(actual["control"]["first_success"], 1)
+        self.assertEqual(actual["hot_short"]["scheduled"], 89)
+        self.assertEqual(result["cohort_delta_candidate_minus_baseline"]["control"]["first_success"], 0)
+
+    def test_duplicate_cohort_is_unavailable_not_rounded_into_totals(self):
+        result = self.pair(lambda x: x["client.jsonl"].append(copy.deepcopy(x["client.jsonl"][0])))
+        leg = result["legs"]["candidate"]
+        self.assertIsNone(leg["cohorts_from_raw_first_attempts"])
+        self.assertIsNone(result["cohort_delta_candidate_minus_baseline"])
+        self.assertTrue(any("invalid raw cohort evidence" in reason for reason in leg["blocking_findings"]))
+
+    def test_duplicate_transport_identity_suppresses_numeric_cohorts(self):
+        for key in ("request_id", "upstream_attempt_id"):
+            with self.subTest(key=key):
+                result = self.pair(lambda x: x["client.jsonl"][-1].update({key: x["client.jsonl"][0][key]}))
+                self.assertIsNotNone(result["legs"]["baseline"]["cohorts_from_raw_first_attempts"])
+                self.assertIsNone(result["legs"]["candidate"]["cohorts_from_raw_first_attempts"])
+                self.assertIsNone(result["cohort_delta_candidate_minus_baseline"])
+
+    def test_mismatched_conditions_keep_raw_counts_but_suppress_deltas(self):
+        for mutate, mismatch in (
+            (lambda x: x["preflight.json"].update(harness_sha256={"run.sh": "other"}), "harness_sha256"),
+            (lambda x: x["client.summary.json"].update(max_inflight=2400), "raw_load.max_inflight"),
+        ):
+            with self.subTest(mismatch=mismatch):
+                result = self.pair(mutate)
+                self.assertFalse(result["same_recorded_conditions"])
+                self.assertIn(mismatch, result["condition_mismatches"])
+                for leg in result["legs"].values():
+                    self.assertEqual(leg["cohorts_from_raw_first_attempts"]["control"]["first_success"], 1)
+                self.assertIsNone(result["cohort_delta_candidate_minus_baseline"])
+
     def test_same_short_profile_cannot_qualify_even_if_both_legs_agree(self):
         result = self.pair(formal=True)
         self.assertTrue(result["same_recorded_conditions"])

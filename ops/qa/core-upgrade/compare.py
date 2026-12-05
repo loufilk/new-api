@@ -5,7 +5,8 @@ import json
 import pathlib
 import re
 
-from gates import FORMAL_PROFILE, FORMAL_PROFILE_NAME, evidence_findings, formal_profile_findings, formal_timing_findings
+from gates import (FORMAL_PROFILE, FORMAL_PROFILE_NAME, cohort_deltas, cohort_evidence,
+                   evidence_findings, formal_profile_findings, formal_timing_findings)
 from preflight import verify_build, verify_version
 from reconcile import read_rows, strict_json
 
@@ -17,6 +18,8 @@ FORMAL_RUNTIME = {"gateway_gomaxprocs": "4", "sql_pool_open": "50", "sql_pool_id
 FORMAL_HARNESS_FILES = {"ops/qa/core-upgrade/" + name for name in (
     "compare.py", "gates.py", "harness.py", "preflight.py", "price_oracle.py", "reconcile.py", "run.sh", "sample.py", "seed.go", "summarize.py")}
 FORMAL_BASELINE_REVISION = "a20c3cddc26056d37b5430a70f44a64901cab283"
+LOAD_CONDITIONS = ("rpm", "control_rpm", "plateau_seconds", "stream_seconds", "long_every",
+                   "planned", "max_inflight", "max_schedule_lag_ms")
 
 
 def formal_leg_findings(root, provenance):
@@ -134,10 +137,10 @@ def compare(baseline, candidate, *, formal=False, baseline_sha=None, candidate_s
     for name in ("runtime-config.txt", "pg-settings.txt", "fixture-contract.json", "pricing-options-before.jsonl", "pricing-options-after.jsonl"):
         if (baseline / name).read_text() != (candidate / name).read_text():
             mismatches.append(name)
-    for key in ("rpm", "control_rpm", "plateau_seconds", "stream_seconds", "long_every", "planned", "max_inflight", "max_schedule_lag_ms"):
+    for key in LOAD_CONDITIONS:
         if left["arrivals"][key] != right["arrivals"][key]:
             mismatches.append("load." + key)
-    legs = {}
+    legs, cohort_conditions = {}, {}
     for label, root, provenance, record in (("baseline", baseline, a, left), ("candidate", candidate, b, right)):
         arrivals, ledger = record["arrivals"], record["reconciliation"]
         reasons = provenance_findings(root, provenance, record) + evidence_findings(root, record)
@@ -147,11 +150,25 @@ def compare(baseline, candidate, *, formal=False, baseline_sha=None, candidate_s
                 reasons.append("upgrade smoke is not a fresh-seeded formal capacity leg")
         if ledger["mismatch_count"] or ledger["unresolved_count"]:
             reasons.append("ledger discrepancy or unresolved state")
+        cohorts = None
+        try:
+            captured = read(root, "client.summary.json")
+            cohorts = cohort_evidence(captured, read_rows(root, "client.jsonl"))
+            cohort_conditions[label] = {key: captured.get(key) for key in LOAD_CONDITIONS}
+        except (OSError, KeyError, TypeError, ValueError, OverflowError) as exc:
+            reasons.append("invalid raw cohort evidence: " + str(exc))
         legs[label] = {"binary_source_commit": record["binary_source_commit"],
                        "blocking_findings": reasons, "arrivals": arrivals,
-                       "groups": record["groups"], "reconciliation": ledger,
+                       "groups": record["groups"], "cohorts_from_raw_first_attempts": cohorts,
+                       "reconciliation": ledger,
                        "resources": record["resources"]}
+    if len(cohort_conditions) == 2:
+        for key in LOAD_CONDITIONS:
+            if cohort_conditions["baseline"][key] != cohort_conditions["candidate"][key] and "load." + key not in mismatches:
+                mismatches.append("raw_load." + key)
     comparison_passed = not mismatches and all(not leg["blocking_findings"] for leg in legs.values())
+    deltas = None if mismatches else cohort_deltas(legs["baseline"]["cohorts_from_raw_first_attempts"],
+                                                  legs["candidate"]["cohorts_from_raw_first_attempts"])
     return {"mode": "formal" if formal else "diagnostic", "formal_profile": FORMAL_PROFILE_NAME,
             "formal_profile_required": dict(FORMAL_PROFILE),
             "formal_pinned_sources": {"baseline": baseline_sha, "candidate": candidate_sha} if formal else None,
@@ -160,6 +177,8 @@ def compare(baseline, candidate, *, formal=False, baseline_sha=None, candidate_s
                 if formal else "diagnostic_only_not_qualification",
             "same_recorded_conditions": not mismatches, "condition_mismatches": mismatches,
             "legs": legs,
+            "cohort_delta_candidate_minus_baseline": deltas,
+            "cohort_interpretation": "Descriptive first-attempt counts and scheduled-denominator percentage-point changes. Deltas require both cohort tables and matching recorded conditions. No per-cohort SLO is asserted; aggregate acceptance does not prove an unaffected control account. Legacy groups are producer summaries, not this independently recomputed breakdown.",
             "limitations": "Sequential same-host runs are not causal proof. Compare storage/CPU curves and repeated order. This is not a production approval or a 10k concurrency result."}
 
 
