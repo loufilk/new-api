@@ -3,9 +3,53 @@
 import argparse
 import json
 import pathlib
+import re
 
-from gates import evidence_findings
+from gates import FORMAL_PROFILE, FORMAL_PROFILE_NAME, evidence_findings, formal_profile_findings, formal_timing_findings
 from preflight import verify_build, verify_version
+from reconcile import read_rows, strict_json
+
+
+FORMAL_RUNTIME = {"gateway_gomaxprocs": "4", "sql_pool_open": "50", "sql_pool_idle": "20",
+                  "pg_max_connections": "100", "redis_appendfsync": "everysec", "memory_cache": "true",
+                  "global_api_rpm": "12000", "log_db": "shared", "mock_delay_ms": "20", "replicas": "1",
+                  "shadow_sink": "disabled", "reservation_mode": "off"}
+FORMAL_HARNESS_FILES = {"ops/qa/core-upgrade/" + name for name in (
+    "compare.py", "gates.py", "harness.py", "preflight.py", "price_oracle.py", "reconcile.py", "run.sh", "sample.py", "seed.go", "summarize.py")}
+FORMAL_BASELINE_REVISION = "a20c3cddc26056d37b5430a70f44a64901cab283"
+
+
+def formal_leg_findings(root, provenance):
+    """Validate formal raw evidence; the caller also checks A/B equivalence."""
+    reasons = []
+    try:
+        raw = strict_json((root / "client.summary.json").read_text())
+        profile_problems = formal_profile_findings(raw)
+        reasons.extend(profile_problems)
+        hashes = provenance.get("harness_sha256")
+        if (type(provenance.get("harness_revision")) is not str
+                or not re.fullmatch(r"[0-9a-f]{40}", provenance["harness_revision"])
+                or type(hashes) is not dict or not FORMAL_HARNESS_FILES <= hashes.keys()
+                or any(type(digest) is not str or not re.fullmatch(r"[0-9a-f]{64}", digest) for digest in hashes.values())):
+            reasons.append("formal profile requires full harness SHA and executable-source hash manifest")
+        runtime = {}
+        for item in (root / "runtime-config.txt").read_text().split():
+            key, value = item.split("=", 1)
+            if not key or not value or key in runtime:
+                raise ValueError("invalid captured runtime settings")
+            runtime[key] = value
+        if any(runtime.get(key) != expected for key, expected in FORMAL_RUNTIME.items()):
+            reasons.append("captured runtime settings differ from the fixed formal profile")
+        pg = (root / "pg-settings.txt").read_text().splitlines()
+        if (len(pg) != 5 or not re.fullmatch(r"18\.6(?:\s.*)?", pg[0].strip())
+                or [value.strip() for value in pg[1:]] != ["on", "on", "on", "100"]
+                or not re.search(r"\bv=8\.8\.0(?:\s|$)", provenance["redis"])):
+            reasons.append("formal profile requires captured PG 18.6 durability and Redis 8.8.0")
+        if not profile_problems:
+            reasons.extend(formal_timing_findings(read_rows(root, "client.jsonl"), read_rows(root, "upstream.jsonl")))
+    except (OSError, AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        reasons.append("missing or invalid raw formal profile evidence")
+    return reasons
 
 
 def provenance_findings(root, preflight, record):
@@ -26,7 +70,7 @@ def provenance_findings(root, preflight, record):
         if preflight["binaries"]["QA_SEED"]["revision"] != harness:
             errors.append("seed revision differs from common harness")
         for name, expected in (("status.json", binary), ("bootstrap-status.json", preflight["binaries"].get("QA_BOOTSTRAP", binary))):
-            status = json.loads((root / name).read_text())
+            status = strict_json((root / name).read_text())
             if status.get("success") is not True:
                 errors.append(name + " is not successful")
             verify_version(status["data"]["version"], expected["version"], expected["revision"])
@@ -39,12 +83,39 @@ def provenance_findings(root, preflight, record):
     return errors
 
 
-def compare(baseline, candidate):
+def compare(baseline, candidate, *, formal=False, baseline_sha=None, candidate_sha=None):
     def read(root, name):
-        return json.loads((root / name).read_text())
+        return strict_json((root / name).read_text())
     a, b = read(baseline, "preflight.json"), read(candidate, "preflight.json")
     left, right = read(baseline, "result.json"), read(candidate, "result.json")
     mismatches = []
+    if formal:
+        # Two copies of the same capture do not qualify an upgrade. Pin the
+        # intended binaries out of band instead of letting evidence choose them.
+        raw_left = read(baseline, "client.summary.json")
+        raw_right = read(candidate, "client.summary.json")
+        if baseline.samefile(candidate) or raw_left.get("run") == raw_right.get("run"):
+            mismatches.append("formal requires two independent evidence runs")
+        # Compare wire-backed identities, not file names or JSON formatting.
+        # Each leg separately proves its IDs against raw mock/ledger evidence.
+        left_clients, right_clients = (read_rows(root, "client.jsonl") for root in (baseline, candidate))
+        for key in ("request_id", "upstream_attempt_id"):
+            left_ids = {row[key] for row in left_clients if type(row.get(key)) is str}
+            if any(type(row.get(key)) is str and row[key] in left_ids for row in right_clients):
+                mismatches.append("formal reuses raw capture identity: " + key)
+        observed = [leg["binaries"]["QA_BINARY"] for leg in (a, b)]
+        requested = (baseline_sha, candidate_sha)
+        if (any(type(sha) is not str or not re.fullmatch(r"[0-9a-f]{40}", sha) for sha in requested)
+                or requested[0] == requested[1]):
+            mismatches.append("formal requires distinct explicitly pinned baseline and candidate source SHAs")
+        elif any(binary["revision"] != sha for binary, sha in zip(observed, requested)):
+            mismatches.append("formal binary revisions differ from explicitly pinned baseline and candidate SHAs")
+        if baseline_sha != FORMAL_BASELINE_REVISION or observed[0]["revision"] != FORMAL_BASELINE_REVISION:
+            mismatches.append("formal baseline is not the locked CORE production source revision")
+        digests = [binary["sha256"] for binary in observed]
+        if (any(type(sha) is not str or not re.fullmatch(r"[0-9a-f]{64}", sha) for sha in digests)
+                or digests[0] == digests[1]):
+            mismatches.append("formal requires two distinct captured executable digests")
     for key in ("harness_revision", "harness_sha256", "postgres", "redis", "go"):
         if a[key] != b[key]:
             mismatches.append(key)
@@ -70,13 +141,24 @@ def compare(baseline, candidate):
     for label, root, provenance, record in (("baseline", baseline, a, left), ("candidate", candidate, b, right)):
         arrivals, ledger = record["arrivals"], record["reconciliation"]
         reasons = provenance_findings(root, provenance, record) + evidence_findings(root, record)
+        if formal:
+            reasons += formal_leg_findings(root, provenance)
+            if record.get("run_kind") != "fresh-seeded":
+                reasons.append("upgrade smoke is not a fresh-seeded formal capacity leg")
         if ledger["mismatch_count"] or ledger["unresolved_count"]:
             reasons.append("ledger discrepancy or unresolved state")
         legs[label] = {"binary_source_commit": record["binary_source_commit"],
                        "blocking_findings": reasons, "arrivals": arrivals,
                        "groups": record["groups"], "reconciliation": ledger,
                        "resources": record["resources"]}
-    return {"same_recorded_conditions": not mismatches, "condition_mismatches": mismatches,
+    comparison_passed = not mismatches and all(not leg["blocking_findings"] for leg in legs.values())
+    return {"mode": "formal" if formal else "diagnostic", "formal_profile": FORMAL_PROFILE_NAME,
+            "formal_profile_required": dict(FORMAL_PROFILE),
+            "formal_pinned_sources": {"baseline": baseline_sha, "candidate": candidate_sha} if formal else None,
+            "formal_qualification_passed": formal and comparison_passed,
+            "qualification_status": ("formal_profile_passed" if comparison_passed else "formal_profile_failed")
+                if formal else "diagnostic_only_not_qualification",
+            "same_recorded_conditions": not mismatches, "condition_mismatches": mismatches,
             "legs": legs,
             "limitations": "Sequential same-host runs are not causal proof. Compare storage/CPU curves and repeated order. This is not a production approval or a 10k concurrency result."}
 
@@ -85,13 +167,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=pathlib.Path)
     parser.add_argument("candidate", type=pathlib.Path)
+    parser.add_argument("--formal", action="store_true", help="require the fixed 3000/60 RPM, 30-minute qualification profile")
+    parser.add_argument("--baseline-sha", help="full exact baseline binary source SHA (required for formal)")
+    parser.add_argument("--candidate-sha", help="full exact candidate binary source SHA (required for formal)")
     args = parser.parse_args()
     try:
-        result = compare(args.baseline, args.candidate)
+        result = compare(args.baseline, args.candidate, formal=args.formal,
+                         baseline_sha=args.baseline_sha, candidate_sha=args.candidate_sha)
         print(json.dumps(result, indent=2))
+        if args.formal:
+            return 0 if result["formal_qualification_passed"] else 1
         return 0 if result["same_recorded_conditions"] and all(not leg["blocking_findings"] for leg in result["legs"].values()) else 1
-    except (OSError, KeyError, TypeError, ValueError) as exc:
-        print(json.dumps({"accepted": False, "error": str(exc)}))
+    except (OSError, AttributeError, KeyError, TypeError, ValueError):
+        print(json.dumps({"mode": "formal" if args.formal else "diagnostic", "formal_qualification_passed": False,
+                          "error": "missing or invalid comparison evidence"}))
         return 2
 
 

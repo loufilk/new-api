@@ -1,7 +1,8 @@
 import unittest
 import copy
 
-from gates import load_findings, raw_findings, schedule_counts
+from gates import FORMAL_PROFILE, formal_profile_findings, formal_timing_findings, load_findings, raw_findings, schedule_counts
+from test_reconcile import client_row
 
 
 class LoadGateTest(unittest.TestCase):
@@ -18,10 +19,11 @@ class LoadGateTest(unittest.TestCase):
             rate = summary["rpm"] if who == "hot" else summary["control_rpm"]
             for n in range(count):
                 long = who == "hot" and n % summary["long_every"] == 0
-                clients.append({"fixture_id": f"coreqa:{summary['run']}:{who}:{'long' if long else 'short'}:{n}",
-                                "account": who, "attempt": 1, "stream": long, "scheduled_ms": n * 60000 / rate,
-                                "outcome": "success", "status": 200, "terminal": True, "request_id": f"{who}-{n}"})
-        ledger = {"clients": 100, "success_checked": 100, "mismatch_count": 0, "unresolved_count": 0}
+                clients.append(client_row(n, who,
+                    fixture_id=f"coreqa:{summary['run']}:{who}:{'long' if long else 'short'}:{n}",
+                    stream=long, scheduled_ms=n * 60000 / rate))
+        ledger = {"evidence_schema": 2, "clients": 100, "success_checked": 100, "paired_first_timings": 100,
+                  "undispatched_rejects_checked": 0, "mismatch_count": 0, "unresolved_count": 0}
         return summary, clients, ledger
 
     def test_exact_success_threshold_without_dropped_starts(self):
@@ -72,6 +74,8 @@ class LoadGateTest(unittest.TestCase):
         self.assertEqual(raw_findings(s, clients, ledger), [])
         mutations = [lambda c: c.pop(), lambda c: c.append(copy.deepcopy(c[0])),
                      lambda c: c[0].update(attempt=2), lambda c: c[0].update(request_id=c[1]["request_id"]),
+                     lambda c: c[0].pop("upstream_attempt_id"),
+                     lambda c: c[0].update(upstream_attempt_id=c[1]["upstream_attempt_id"]),
                      lambda c: c[0].update(scheduled_ms=float("nan")), lambda c: c[0].update(stream=False),
                      lambda c: c[0].update(outcome="gateway_reject"), lambda c: c[0].update(terminal=False),
                      lambda c: c[0].update(account="control")]
@@ -79,7 +83,28 @@ class LoadGateTest(unittest.TestCase):
             candidate = copy.deepcopy(clients)
             mutate(candidate)
             self.assertTrue(raw_findings(s, candidate, ledger))
-        for key in ("clients", "success_checked"):
+        for key in ("evidence_schema", "clients", "success_checked", "paired_first_timings", "undispatched_rejects_checked"):
             bad = copy.deepcopy(ledger)
             bad[key] = 99
             self.assertTrue(raw_findings(s, clients, bad))
+
+    def test_formal_parameters_are_not_self_defined(self):
+        fixed = dict(FORMAL_PROFILE, arrival_seconds=1800.2)
+        self.assertEqual(formal_profile_findings(fixed), [])
+        self.assertEqual(schedule_counts(fixed), {"hot": 90000, "control": 1800})
+        for change in ({"rpm": 3001}, {"control_rpm": 0}, {"plateau_seconds": 120},
+                       {"stream_seconds": 119}, {"long_every": 11}, {"planned": 90000},
+                       {"max_inflight": 2501}, {"max_schedule_lag_ms": 501},
+                       {"arrival_seconds": 1799.99}, {"arrival_seconds": 1800.51}, {"rpm": 3000.0}):
+            with self.subTest(change=change):
+                self.assertTrue(formal_profile_findings({**fixed, **change}))
+
+    def test_formal_sse_lifetime_comes_from_bound_raw_records(self):
+        client = client_row(stream=True, duration_ms=120050, scheduled_ms=0, started_ms=1.1, schedule_lag_ms=1.0)
+        upstream = {"fixture_id": client["fixture_id"], "upstream_attempt_id": client["upstream_attempt_id"],
+                    "terminal": True, "duration_ms": 120001}
+        self.assertEqual(formal_timing_findings([client], [upstream]), [])
+        for changed in ({"duration_ms": 119999.9}, {"terminal": False}, {"upstream_attempt_id": "wrong"}):
+            self.assertTrue(formal_timing_findings([client], [{**upstream, **changed}]))
+        for changed in ({"duration_ms": 119999.9}, {"started_ms": 501}, {"schedule_lag_ms": True}):
+            self.assertTrue(formal_timing_findings([{**client, **changed}], [upstream]))

@@ -61,8 +61,20 @@ ordinary account. Every tenth hot request streams120s; other responses have20ms
 mock latency. If all accepted, about600 long streams should become active; only
 observed counters count as evidence. No retry/replay. Lag>500ms or client cap2500
 is generator_unsent, distinct from gateway rejection, client/stream failure.
-Every request records fixture ID and generated X-Oneapi-Request-Id. All active
-requests drain after arrivals stop, followed by5s accounting wait.
+Every scheduled request records its fixture ID. The client independently records
+the gateway-generated `X-Oneapi-Request-Id` and the mock's fresh native completion
+ID observed on the wire; the persisted usage log must bind those same IDs. See
+[the mock witness contract](MOCK-WITNESS.md). Prompt markers alone cannot prove
+the mapping. Redirects and retries are disabled.
+
+After arrivals stop, active client requests drain. The runner then waits within
+a bounded post-client deadline for two consecutive quiet mock/settlement/
+projection samples, stops its gateway, and exports the selected ledger tables
+from one read-only repeatable-read transaction. It rechecks final mock counts,
+pending queues and shutdown status. The default post-client deadline is90s,
+separately from client stream drain and the bounded gateway shutdown allowance.
+A timeout, forced process stop, partial export, missing row or leftover queue is
+diagnostic evidence only, not a clean drain. No queue is deleted or force-repaired.
 
 To stop **new arrivals** safely, create `STOP_REQUESTED` in this run's evidence
 directory. The driver stops scheduling, drains accepted requests normally, and
@@ -72,14 +84,18 @@ the partial ledger reconciles. Do not terminate PostgreSQL, Redis or the gateway
 to make an interrupted run appear complete. An infrastructure crash is different:
 preserve partial files and report the window as incomplete, not a fresh run.
 
-Per-ID reconciliation checks one upstream dispatch/terminal, one settled receipt
-and usage log, original account/Key, authoritative usage128/16, exact ledger net,
-no charge for undispatched requests, per-source wallet and Key conservation.
-This is a per-ID **net amount and conservation** check, not independent proof
-that a settlement transaction executed exactly once. Opposite duplicate deltas
-can cancel in a net sum. Owner/operation uniqueness and valid reservation-to-final
-sequences still need their dedicated database/fault regressions; do not promote
-a clean net reconciliation into an exactly-once claim.
+Per-ID reconciliation checks one observed upstream dispatch/terminal, one settled
+receipt and usage log, original account/Key, authoritative usage128/16, exact
+original-operation IDs and signed reservation-to-terminal ledger chronology,
+independent expected price, and per-source wallet/Key conservation. Opposite
+duplicate deltas cannot pass merely because their net is correct. An undispatched
+rejection needs no consume log, zero actual charge, and either no funding operation
+or the exact original refunded reservation. A missing mock row alone is not proof
+of non-dispatch: a partial native witness or unexplained upstream ID in an error
+log remains unresolved. Saved reconciliation summaries are recomputed from raw
+records before acceptance. These checks validate the exported fixture evidence;
+they do not replace real commit/ACK, crash, cancellation and recovery regressions
+or independently prove all production transactions execute exactly once.
 Pending/ambiguous settlements fail closed. Authored self-tests inject duplicates,
 missing records, wrong Key, incorrect charge and missing Key debit. Passing
 accounting alone does not convert refusals into successful capacity: report the
@@ -124,13 +140,43 @@ working diff, binary/seed/harness SHA, versions and raw events. A formal A/B mus
 use the same reconstructed harness on both legs, matching builds/limits/load
 and durability. Do not splice short runs or pre-reset evidence into a long run.
 
-After both runs have stopped and their evidence is frozen:
+After both runs have stopped and their evidence is frozen, the default command
+produces a **diagnostic comparison only**:
 
 ```sh
 python ops/qa/core-upgrade/compare.py /absolute/baseline /absolute/candidate > comparison.json
 ```
 
-This fails on differing recorded conditions, interrupted/incomplete windows,
+Its `mode=diagnostic`, `qualification_status=diagnostic_only_not_qualification`
+and `formal_qualification_passed=false` remain explicit even if its exit code is0.
+A single `run.sh` result or matching short runs do not qualify the30-minute profile.
+
+The explicit formal comparison uses the locked CORE production source and the
+full reviewed candidate source SHA, supplied independently of the evidence:
+
+```sh
+# CANDIDATE_REV is the exact full SHA independently read back before both runs.
+python ops/qa/core-upgrade/compare.py --formal \
+  --baseline-sha a20c3cddc26056d37b5430a70f44a64901cab283 \
+  --candidate-sha "$CANDIDATE_REV" \
+  /absolute/baseline /absolute/candidate > formal-comparison.json
+```
+
+Formal profile `core-3000-hot-60-control-30m-v1` requires exactly3000RPM hot plus
+60RPM control for1800s,91,800 first starts, every tenth hot request assigned120s
+SSE, client cap2500 and maximum scheduling lag500ms. Actual starts and paired
+client/mock SSE durations must support those declarations. It locks PG18.6,
+Redis8.8.0, the original durability and runtime/pool settings, default-off
+reservation mode, common seed, and identical complete harness revision/hash
+manifest. Both legs must be fresh-seeded, not upgrade smokes. Distinct evidence
+directories, run markers, binary revisions/digests and non-overlapping observed
+gateway/native attempt IDs are required; copying one run cannot qualify an A/B.
+Formal exit0 means `formal_qualification_passed=true`; condition or evidence
+findings return1, while a top-level failure to read/parse required comparison
+inputs returns2. Even this narrow formal profile is not
+production approval, a latency SLO result or10,000 actual concurrent requests.
+
+Both comparison modes fail on differing recorded conditions, interrupted/incomplete windows,
 generator misses, retries, fewer than 99% first-attempt successes, or any unresolved
 ledger/discrepancy. It retains hot/control and short/long groups from `result.json`.
 Each result is cross-checked against its own preflight source revisions, Go build

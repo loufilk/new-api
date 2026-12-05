@@ -4,16 +4,19 @@ import pathlib
 import tempfile
 import unittest
 
-from compare import compare
+from compare import FORMAL_BASELINE_REVISION, FORMAL_HARNESS_FILES, FORMAL_RUNTIME, compare, formal_leg_findings
+from gates import FORMAL_PROFILE
 import test_gates
+from reconcile import reconcile
+from test_reconcile import export_fixture, write_export
 
 
 class ComparisonTest(unittest.TestCase):
-    def pair(self, mutate=lambda _: None):
-        h, a, b = "a" * 40, "b" * 40, "c" * 40
+    def pair(self, mutate=lambda _: None, *, formal=False, pins=None, alias=False):
+        h, a, b = "a" * 40, FORMAL_BASELINE_REVISION, "c" * 40
 
         def binary(revision):
-            return {"revision": revision, "sha256": revision,
+            return {"revision": revision, "sha256": revision + "0" * 24,
                     "version": "im.22+g" + revision[:12],
                     "build_settings": {"GOOS": "linux", "GOARCH": "amd64", "vcs": "git",
                                        "vcs.revision": revision, "vcs.modified": "false"}}
@@ -28,23 +31,41 @@ class ComparisonTest(unittest.TestCase):
                                          "run": "123456abcdef",
                                          "max_inflight": 2500, "max_schedule_lag_ms": 500,
                                          "outcomes": {"success": 100}, "retry_count": 0, "interrupted": False,
-                                         "arrival_seconds": 60, "unissued_after_stop": 0},
+                                         "arrival_seconds": 60, "unissued_after_stop": 0, "active_after_drain": 0},
                             "reconciliation": {"mismatch_count": 0, "unresolved_count": 0, "clients": 100, "success_checked": 100},
                             "groups": {}, "resources": {}}}
+        fixture.update(export_fixture(test_gates.LoadGateTest().raw_sample()[1]))
+        fixture.update({"drain-status.txt": "pre_shutdown=quiet_before_shutdown\nload_exit=0\ngateway_exit=0\nexport_exit=0\ngate=drained\n",
+                        "unresolved-owners.jsonl": "", "pending-projection.jsonl": "",
+                        "mock-final.json": {"kind": "coreqa-mock-v1", "pid": 1, "active": 0, "received": 100, "accepted": 100}})
         fixture["client.summary.json"] = copy.deepcopy(fixture["result.json"]["arrivals"])
-        fixture["reconciliation.json"] = copy.deepcopy(fixture["result.json"]["reconciliation"])
-        fixture["client.jsonl"] = test_gates.LoadGateTest().raw_sample()[1]
+        # Seal both pristine copies before mutating candidate evidence: tests
+        # may substitute raw bytes but may not regenerate a successful summary.
+        with tempfile.TemporaryDirectory() as pristine:
+            write_export(pathlib.Path(pristine), fixture)
+            exact_reconciliation = reconcile(pristine)
+            self.assertEqual(exact_reconciliation["mismatch_count"], 0, exact_reconciliation["errors"])
+        fixture["reconciliation.json"] = exact_reconciliation
+        fixture["result.json"]["reconciliation"] = copy.deepcopy(exact_reconciliation)
         right = copy.deepcopy(fixture)
         right["result.json"]["binary_source_commit"] = b
         right["preflight.json"]["binaries"]["QA_BINARY"] = binary(b)
+        # Model independent captures without reusing a run ID. The test data
+        # stays entirely artificial and preserves each three-way witness join.
+        new_clients = copy.deepcopy(right["client.jsonl"])
+        for n, row in enumerate(new_clients, start=1):
+            row["fixture_id"] = row["fixture_id"].replace("123456abcdef", "abcdef123456", 1)
+            row["request_id"] = "other-" + row["request_id"]
+            row["upstream_attempt_id"] = f"chatcmpl-coreqa-{20000+n:032x}"
+        right.update(export_fixture(new_clients))
+        right["client.summary.json"]["run"] = right["result.json"]["arrivals"]["run"] = "abcdef123456"
         mutate(right)
         with tempfile.TemporaryDirectory() as temporary:
             left_dir, right_dir = pathlib.Path(temporary, "left"), pathlib.Path(temporary, "right")
             for directory, contents in ((left_dir, fixture), (right_dir, right)):
                 directory.mkdir()
-                for name, value in contents.items():
-                    (directory / name).write_text("".join(json.dumps(row) + "\n" for row in value) if name == "client.jsonl" else json.dumps(value))
-                for name in ("runtime-config.txt", "pg-settings.txt", "fixture-contract.json", "pricing-options-before.jsonl", "pricing-options-after.jsonl"):
+                write_export(directory, contents)
+                for name in ("runtime-config.txt", "pg-settings.txt"):
                     (directory / name).write_text("identical\n")
                 provenance = contents["preflight.json"]
                 target = provenance["binaries"]["QA_BINARY"]
@@ -54,12 +75,79 @@ class ComparisonTest(unittest.TestCase):
                 (directory / "binary-version.txt").write_text(target["version"])
                 for name, binary_record in (("status.json", target), ("bootstrap-status.json", bootstrap)):
                     (directory / name).write_text(json.dumps({"success": True, "data": {"version": binary_record["version"]}}))
-            return compare(left_dir, right_dir)
+            baseline_sha, candidate_sha = (a, b) if pins is None else pins
+            target_dir = right_dir / ".." / "left" if alias else right_dir
+            return compare(left_dir, target_dir, formal=formal, baseline_sha=baseline_sha, candidate_sha=candidate_sha)
 
     def test_same_conditions_different_binary(self):
         result = self.pair()
         self.assertTrue(result["same_recorded_conditions"])
         self.assertEqual(result["legs"]["candidate"]["blocking_findings"], [])
+        self.assertEqual(result["qualification_status"], "diagnostic_only_not_qualification")
+        self.assertIs(result["formal_qualification_passed"], False)
+
+    def test_same_short_profile_cannot_qualify_even_if_both_legs_agree(self):
+        result = self.pair(formal=True)
+        self.assertTrue(result["same_recorded_conditions"])
+        self.assertIs(result["formal_qualification_passed"], False)
+        self.assertEqual(result["qualification_status"], "formal_profile_failed")
+        for leg in result["legs"].values():
+            self.assertIn("formal profile requires rpm=3000", leg["blocking_findings"])
+
+    def test_formal_rejects_self_compare_and_wrong_pinned_binaries(self):
+        def reused_capture(x):
+            x["result.json"]["arrivals"]["run"] = "123456abcdef"
+            x["client.summary.json"]["run"] = "123456abcdef"
+            x["preflight.json"]["binaries"]["QA_BINARY"]["sha256"] = FORMAL_BASELINE_REVISION + "0" * 24
+        result = self.pair(reused_capture, formal=True, pins=("a"*40, "b"*40))
+        self.assertIs(result["formal_qualification_passed"], False)
+        self.assertIn("formal requires two independent evidence runs", result["condition_mismatches"])
+        self.assertIn("formal requires two distinct captured executable digests", result["condition_mismatches"])
+        self.assertIn("formal binary revisions differ from explicitly pinned baseline and candidate SHAs", result["condition_mismatches"])
+        self.assertIn("formal baseline is not the locked CORE production source revision", result["condition_mismatches"])
+        unpinned = self.pair(formal=True, pins=(None, None))
+        self.assertIn("formal requires distinct explicitly pinned baseline and candidate source SHAs", unpinned["condition_mismatches"])
+
+        alias = self.pair(formal=True, alias=True)
+        self.assertIn("formal requires two independent evidence runs", alias["condition_mismatches"])
+        self.assertIn("formal reuses raw capture identity: request_id", alias["condition_mismatches"])
+        self.assertIn("formal reuses raw capture identity: upstream_attempt_id", alias["condition_mismatches"])
+        self.assertIn("formal binary revisions differ from explicitly pinned baseline and candidate SHAs", alias["condition_mismatches"])
+
+        reused_binary = self.pair(lambda x: x["preflight.json"]["binaries"]["QA_BINARY"].update(
+            revision=FORMAL_BASELINE_REVISION, sha256=FORMAL_BASELINE_REVISION+"0"*24), formal=True)
+        self.assertNotIn("formal requires two independent evidence runs", reused_binary["condition_mismatches"])
+        self.assertIn("formal binary revisions differ from explicitly pinned baseline and candidate SHAs", reused_binary["condition_mismatches"])
+        self.assertIn("formal requires two distinct captured executable digests", reused_binary["condition_mismatches"])
+
+    def test_formal_leg_requires_manifest_actual_runtime_profile_and_two_wire_timings(self):
+        # Narrow positive fixture for the formal leg helper. The independent
+        # raw gate (covered elsewhere) still requires all 91,800 first starts.
+        _, rows, _ = test_gates.LoadGateTest().raw_sample()
+        row = rows[0]
+        row.update(started_ms=1, schedule_lag_ms=1, duration_ms=120050)
+        evidence = {"client.summary.json": dict(FORMAL_PROFILE, arrival_seconds=1800.1),
+                    "client.jsonl": [row],
+                    "upstream.jsonl": [{"fixture_id": row["fixture_id"], "upstream_attempt_id": row["upstream_attempt_id"],
+                                        "terminal": True, "duration_ms": 120001}],
+                    "runtime-config.txt": " ".join(f"{k}={v}" for k, v in FORMAL_RUNTIME.items()),
+                    "pg-settings.txt": "18.6 (fixture)\non\non\non\n100\n"}
+        provenance = {"harness_revision": "a" * 40, "redis": "Redis server v=8.8.0 sha=synthetic",
+                      "harness_sha256": dict.fromkeys(FORMAL_HARNESS_FILES, "a" * 64)}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            write_export(root, evidence)
+            self.assertEqual(formal_leg_findings(root, provenance), [])
+            wrong_config = dict(evidence)
+            wrong_config["runtime-config.txt"] += " reservation_mode=enforce"
+            write_export(root, wrong_config)
+            self.assertTrue(formal_leg_findings(root, provenance))
+            write_export(root, evidence)
+            self.assertTrue(formal_leg_findings(root, {**provenance, "harness_sha256": {}}))
+            damaged = copy.deepcopy(evidence)
+            damaged["upstream.jsonl"][0]["duration_ms"] = 1000
+            write_export(root, damaged)
+            self.assertTrue(formal_leg_findings(root, provenance))
 
     def test_changed_harness_or_seed_cannot_be_equivalent(self):
         for mutate in (lambda x: x["preflight.json"].update(harness_revision="changed"),
@@ -112,6 +200,22 @@ class ComparisonTest(unittest.TestCase):
         for mutate in (lambda x: x["client.jsonl"].pop(),
                        lambda x: x["client.jsonl"][0].update(attempt=2),
                        lambda x: x["reconciliation.json"].update(success_checked=99)):
+            self.assertTrue(self.pair(mutate)["legs"]["candidate"]["blocking_findings"])
+
+    def test_successful_saved_summary_cannot_hide_raw_ledger_or_mock_corruption(self):
+        for mutate in (lambda x: x["usage.jsonl"][0].update(upstream_request_id="different-wire-attempt"),
+                       lambda x: x["upstream.jsonl"].pop(),
+                       lambda x: x["ledger.jsonl"][1].update(reason="billing_refund")):
+            with self.subTest(mutate=mutate):
+                findings = self.pair(mutate)["legs"]["candidate"]["blocking_findings"]
+                self.assertIn("saved reconciliation differs from independently recomputed raw joins", findings)
+
+    def test_clean_ledger_does_not_substitute_for_complete_drain(self):
+        for mutate in (lambda x: x.update({"drain-status.txt": "gate=not_drained\n"}),
+                       lambda x: x.update({"pending-projection.jsonl": [{"request_id": "hot-0"}]}),
+                       lambda x: x["mock-final.json"].update(active=True),
+                       lambda x: x["mock-final.json"].update(received=101),
+                       lambda x: x["client.summary.json"].update(active_after_drain=1)):
             self.assertTrue(self.pair(mutate)["legs"]["candidate"]["blocking_findings"])
 
 

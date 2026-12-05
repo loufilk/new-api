@@ -73,10 +73,21 @@ commit is in the final candidate before relying on it.
    budgets unchanged. Capture pool acquisition, lock/transaction time, dispatch,
    final usage, settlement and release separately. Retain raw timestamped resource
    curves; sequential cloud-host results alone do not prove a code improvement.
+   The paired `compare.py --formal` gate, not a single runner exit or diagnostic
+   comparison, locks CORE baseline `a20c3cddc26056d37b5430a70f44a64901cab283` and an
+   explicitly supplied full candidate SHA. Use the README's exact30-minute
+   3000/60RPM profile,120s assigned SSE, unchanged runtime and common harness.
+   Shortened loads and different versions/topologies remain labelled diagnostics.
 5. Stop arrivals, drain streams and workers, export per-ID records, reconcile all
    wallet sources and original Keys, and explain each unresolved row. HTTP 200
    with settlement-review is a failed accounting gate. Report error/rejection
    classes separately rather than assigning every 429 to one concurrency limit.
+   Bind each mock-generated native attempt ID independently through client wire
+   output, gateway response ID and persisted usage. Recompute reconciliation
+   from raw records and validate original reservation/terminal operation IDs;
+   zero net debit alone is insufficient. The two quiet pre-shutdown observations
+   and post-shutdown consistent export must agree with final queue/mock counts.
+   Forced shutdown, timed-out drain or partial exports cannot qualify this gate.
 6. Freeze and durably archive evidence **before** starting another stage. Retain
    source/harness, original event streams, reconciliation, synthetic selected-table
    export, versions and resource curves. Do not upload `fixture.private.json`,
@@ -86,6 +97,11 @@ commit is in the final candidate before relying on it.
 The formal stop-file path is documented in the README. A partial interrupted run
 is useful diagnosis but cannot be stitched to another window for acceptance.
 When storage or the cloud session fails, preserve what exists and name the gap.
+Default `compare.py` output is always labelled diagnostic and never claims formal
+qualification. Formal exit0 only certifies its fixed fixture/profile predicates;
+the remaining runtime, fault, UI, protocol and release qualifications above still
+need their own evidence. No authored test or source review counts as an executed
+result, and a correct ledger does not erase failed first attempts.
 
 ## 4. Release and rollback remain separate
 
