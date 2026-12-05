@@ -1,0 +1,9 @@
+# source-path function entries: worker-name=owner-class
+# The owner classes describe current source, not desired deployment roles.
+runtime.go Start websocket-invalidation=node-local system-monitor=node-local performance-flush=node-local authorization-policy-sync=node-local cpu-profile-monitor=node-local pprof-http=node-local
+model/runtime_workers.go StartRuntimeWorkers ordinary-referral-rewards=shared-durable wallet-bonus-source-maintenance=shared-durable channel-cache=node-local options=node-local quota-data=node-local batch-updater=node-local group-config-subscriber=node-local
+controller/runtime_workers.go StartRuntimeWorkers task-plugin-sync=node-local
+service/runtime_workers.go StartRuntimeWorkers support-email-outbox=shared-durable node-sync=node-local system-instance-reporter=node-local billing-settlement-recovery=legacy-master plugin-credential-refresh=legacy-master codex-credential-refresh=legacy-master subscription-maintenance=legacy-master auth-artifact-cleanup=legacy-master system-task-runner=legacy-master
+modules/chuanapi/agents/runtime.go StartRuntimeWorkers agent-commission-outbox=shared-durable agent-referral-maturity=shared-durable agent-simple-payment-maturity=shared-durable agent-simple-payment-expiry=shared-durable agent-simple-code-expiry=shared-durable agent-simple-weekly-settlement=shared-durable agent-simple-deferred-cash=shared-durable
+controller/key_diagnostic_worker.go submitKeyDiagnostic key-diagnostic-dispatch=request-attached
+modules/imagegen/async_handler.go Submit async-image=request-attached
