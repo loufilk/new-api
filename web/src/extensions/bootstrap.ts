@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { setBrandExtension } from './brand'
+import { canvasSidebarNavigationExtension } from './canvas'
 import {
   chuanapiBrandExtension,
   chuanapiConsoleToolsExtension,
@@ -45,7 +46,10 @@ setNavigationExtensions([
   chuanapiNavigationExtension,
   chuanapiToolsNavigationExtension,
 ])
-setSidebarNavigationExtensions([chuanapiSidebarNavigationExtension])
+setSidebarNavigationExtensions([
+  chuanapiSidebarNavigationExtension,
+  canvasSidebarNavigationExtension,
+])
 setBrandExtension(chuanapiBrandExtension)
 setHelpExtension(chuanapiHelpExtension)
 setI18nExtensions([chuanapiI18nExtension])

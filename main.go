@@ -23,6 +23,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/modules/canvaslink"
 	"github.com/QuantumNous/new-api/modules/imagegen"
 	"github.com/QuantumNous/new-api/oauth"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
@@ -395,6 +396,9 @@ func registerStartupExtensions(workers *lifecycle.Group) error {
 		return err
 	}
 	if err := chuanapi.Register(registry); err != nil {
+		return err
+	}
+	if err := canvaslink.Register(registry); err != nil {
 		return err
 	}
 	if err := extension.SetDefault(registry); err != nil {

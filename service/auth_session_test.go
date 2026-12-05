@@ -442,3 +442,34 @@ func TestUserAuthVersionInvalidatesExistingSession(t *testing.T) {
 	_, err = CreateLoginSessionAtAuthVersion(user.Id, identity.UserAuthVersion, "2fa", "127.0.0.1", "test-agent")
 	assert.ErrorIs(t, err, ErrLoginSessionRevoked, "a pending 2FA flow must not survive an auth-version change")
 }
+
+// The Redis session cache deliberately omits refresh hashes, so a cache hit
+// must not decide the refresh-cookie comparison on its own.
+func TestValidateRefreshLoginSessionWithRedisSessionCache(t *testing.T) {
+	useTestSessionSecret(t)
+	user := setupAuthSessionTestDB(t)
+	server, _, _, _ := useIndependentAuthSessionRedis(t)
+
+	bundle, err := CreateLoginSession(user.Id, "password", "127.0.0.1", "test-agent")
+	require.NoError(t, err)
+	cachedLoginSessionKey(t, server)
+
+	identity, validated, err := ValidateRefreshLoginSession(bundle.RefreshToken)
+	require.NoError(t, err)
+	assert.Equal(t, bundle.Session.SID, identity.SessionID)
+	assert.Equal(t, user.Id, validated.Id)
+
+	_, _, err = ValidateRefreshLoginSession(bundle.Session.SID + ".wrong-refresh-secret")
+	assert.ErrorIs(t, err, ErrRefreshTokenInvalid)
+
+	refreshed, _, err := RefreshLoginSession(bundle.RefreshToken, bundle.Session.SID, "127.0.0.1", "test-agent")
+	require.NoError(t, err)
+	_, _, err = ValidateRefreshLoginSession(refreshed.RefreshToken)
+	require.NoError(t, err)
+	_, _, err = ValidateRefreshLoginSession(bundle.RefreshToken)
+	assert.ErrorIs(t, err, ErrRefreshTokenInvalid, "a rotated refresh token must not authenticate a browser-session request")
+
+	require.NoError(t, RevokeByRefreshToken(refreshed.RefreshToken, refreshed.Session.SID, "logout"))
+	_, _, err = ValidateRefreshLoginSession(refreshed.RefreshToken)
+	assert.Error(t, err)
+}

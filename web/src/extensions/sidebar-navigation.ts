@@ -22,6 +22,8 @@ import type { AuthUser } from '@/stores/auth-store'
 export type SidebarNavigationContext = {
   isAuthenticated: boolean
   role?: number
+  /** Canvas site address, present only when the member may open it. */
+  canvasSiteUrl?: string
   user?: AuthUser | null
 }
 

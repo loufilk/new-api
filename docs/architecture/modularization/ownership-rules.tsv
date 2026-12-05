@@ -5,6 +5,7 @@ prefix	modules/chuanapi/affiliate/	CHUANAPI_MODULE	affiliate	RETAIN	Affiliate re
 prefix	modules/chuanapi/payment/	CHUANAPI_MODULE	payment-waffo	RETAIN	ChuanAPI Waffo and Waffo-Pancake provider implementation
 prefix	modules/chuanapi/console/	CHUANAPI_MODULE	console	RETAIN	ChuanAPI public console/help backend routes
 prefix	modules/imagegen/	GENERIC_MODULE	imagegen	RETAIN	Generic asynchronous image generation backend module
+prefix	modules/canvaslink/	GENERIC_MODULE	canvaslink	RETAIN	Canvas site account link and canvas token issuance backend module
 prefix	chuanapi/	COMPOSITION_ROOT	backend-composition	SPLIT	Current adapter; implementation details must migrate into individual modules
 exact	web/src/extensions/bootstrap.ts	COMPOSITION_ROOT	frontend-composition	RETAIN	Single frontend concrete extension wiring root loaded by main.tsx
 prefix	web/src/extensions/chuanapi/	CHUANAPI_MODULE	console	RETAIN	Concrete ChuanAPI frontend implementation

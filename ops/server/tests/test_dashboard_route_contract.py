@@ -113,6 +113,11 @@ class DashboardRouteContractTest(unittest.TestCase):
                         self.caddy.index("try_files {path}index.html"))
         self.assertNotIn("path /public-api/*", self.caddy)
 
+    def test_canvas_link_page_belongs_to_new_api(self) -> None:
+        matcher_tokens = set(self.ui_matcher.split())
+        self.assertIn("/canvas-link", matcher_tokens)
+        self.assertNotIn("/canvas-link*", matcher_tokens)
+
     def test_task_plugin_and_error_deep_links_belong_to_new_api(self) -> None:
         matcher_tokens = set(self.ui_matcher.split())
         for path in ("/task-plugins", "/task-plugins/*", "/401", "/403", "/404", "/500", "/503"):

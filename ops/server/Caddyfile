@@ -173,6 +173,7 @@ http://:8081 {
 			path /model-monitor /model-monitor/* /channel-status /channel-status/* /health /health/*
 			path /account-pool /account-pool/* /intelligence /intelligence/* /affiliate /affiliate/*
 			path /support /support/*
+			path /canvas-link
 			path /llms.txt /llms-full.txt
 			path /subscriptions /subscriptions/* /redemption-codes /redemption-codes/* /chat /chat/* /chat2link /chat2link/* /errors /errors/* /user-agreement /privacy-policy
 			path /channels /channels/* /model-management /model-management/* /users /users/* /system-info /system-info/* /system-settings /system-settings/* /rankings /rankings/* /setup /setup/* /auth /auth/* /billing /billing/* /content /content/* /operations /operations/* /security /security/* /site /site/*
