@@ -76,6 +76,10 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 		}
 		return types.NewError(err, types.ErrorCodeModelPriceError, types.ErrOptionWithStatusCode(http.StatusBadRequest))
 	}
+	if apiErr := service.PrepareTextOutputReservation(c, info, meta); apiErr != nil {
+		return apiErr
+	}
+	priceData = info.PriceData
 	if apiErr := service.CheckModelTestAccess(c); apiErr != nil {
 		return apiErr
 	}

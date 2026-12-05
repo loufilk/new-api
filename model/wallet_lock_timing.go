@@ -29,6 +29,7 @@ type walletLockTiming struct {
 	started, entered               time.Time
 	lockQueryStarted, lockReturned time.Time
 	lockAcquired                   bool
+	callbackReturned               time.Time
 }
 
 type walletLockTimingReport struct {
@@ -38,6 +39,9 @@ type walletLockTimingReport struct {
 	AfterLockQueryToTxReturnUS *int64 `json:"after_lock_query_to_tx_return_us,omitempty"`
 	TxReturnUS                 int64  `json:"tx_return_us"`
 	CommitAcknowledged         bool   `json:"commit_acknowledged"`
+	BeforeWalletQueryUS        *int64 `json:"before_wallet_query_us,omitempty"`
+	TransactionCallbackUS      *int64 `json:"transaction_callback_us,omitempty"`
+	CallbackToTxReturnUS       *int64 `json:"callback_to_tx_return_us,omitempty"`
 }
 
 func beginWalletLockTiming(db *gorm.DB, source, operation string) *walletLockTiming {
@@ -58,6 +62,15 @@ func beginWalletLockTiming(db *gorm.DB, source, operation string) *walletLockTim
 func (s *walletLockTiming) enterTransaction() {
 	if s != nil {
 		s.entered = time.Now()
+	}
+}
+
+// leaveTransaction must run before GORM performs COMMIT/ROLLBACK. The trailing
+// client-side duration includes driver work and the server acknowledgement, not
+// an assertion that an unacknowledged commit was rolled back.
+func (s *walletLockTiming) leaveTransaction() {
+	if s != nil {
+		s.callbackReturned = time.Now()
 	}
 }
 
@@ -94,6 +107,16 @@ func (s *walletLockTiming) report(returned time.Time, commitAcknowledged bool) w
 		// Includes pool checkout/connection setup and BEGIN, not pure pool wait.
 		us := s.entered.Sub(s.started).Microseconds()
 		report.PoolAndBeginUS = &us
+	}
+	if !s.entered.IsZero() && !s.lockQueryStarted.IsZero() {
+		us := s.lockQueryStarted.Sub(s.entered).Microseconds()
+		report.BeforeWalletQueryUS = &us
+	}
+	if !s.entered.IsZero() && !s.callbackReturned.IsZero() {
+		us := s.callbackReturned.Sub(s.entered).Microseconds()
+		report.TransactionCallbackUS = &us
+		tailUS := returned.Sub(s.callbackReturned).Microseconds()
+		report.CallbackToTxReturnUS = &tailUS
 	}
 	if !s.lockReturned.IsZero() {
 		// Wall time of SELECT FOR UPDATE includes server execution, transport

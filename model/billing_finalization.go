@@ -320,6 +320,7 @@ func settleBillingFinalization(ctx context.Context, receipt BillingFinalization,
 	applied := false
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		timing.enterTransaction()
+		defer timing.leaveTransaction()
 		r, err := claimBillingFinalizationTx(tx, receipt)
 		if err != nil {
 			return err
@@ -355,7 +356,11 @@ func settleBillingFinalization(ctx context.Context, receipt BillingFinalization,
 		if recovering && recovery != nil && recovery.LogExpected {
 			updates["settlement_log_retry_at"] = common.GetTimestamp() + 2
 		}
-		return tx.Model(r).Updates(updates).Error
+		if err := tx.Model(r).Updates(updates).Error; err != nil {
+			return err
+		}
+		r.State = BillingSettled
+		return enqueueBillingProjectionTx(tx, r, actual)
 	})
 	timing.finish(err)
 	return applied && err == nil, err

@@ -88,7 +88,20 @@ type TokenCountMeta struct {
 	estimatePromptTokens int
 }
 
+// OutputReservationState is bounded admin-only prediction metadata, not usage.
+type OutputReservationState struct {
+	Mode              string  `json:"mode"`
+	InputMultiplier   float64 `json:"input_multiplier"`
+	SettlementBlocked bool    `json:"settlement_blocked,omitempty"`
+	Status            string  `json:"status"`
+	InputEstimate     int     `json:"input_estimate"`
+	OutputLimit       int     `json:"output_limit"`
+	EstimatedQuota    int     `json:"estimated_quota"`
+}
+
 type RelayInfo struct {
+	OutputReservation *OutputReservationState
+
 	TokenId                    int
 	TokenKey                   string
 	TokenGroup                 string

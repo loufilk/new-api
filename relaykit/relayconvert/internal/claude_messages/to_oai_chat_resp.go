@@ -22,6 +22,12 @@ type ClaudeResponseInfo struct {
 	ToolUseCount int
 	Usage        *dto.Usage
 	Done         bool
+	// StreamStarted is execution evidence, not proof of complete usage. Done
+	// means message_delta was seen and alone must not release an unknown hold.
+	StreamStarted bool
+	// FinalOutputUsageReported requires a terminal message_delta with an
+	// explicit output count, including zero. message_start counts are partial.
+	FinalOutputUsageReported bool
 
 	// Only snapshots synthesized from partial display usage may be refreshed by
 	// later display deltas. Serialized BillingUsage always remains authoritative.
@@ -307,6 +313,7 @@ func UsageFromClaudeAPIUsage(usage *dto.ClaudeUsage) *dto.Usage {
 	semanticUsage.PromptTokensDetails.CachedCreationTokens = usage.CacheCreationInputTokens
 	semanticUsage.ClaudeCacheCreation5mTokens = usage.GetCacheCreation5mTokens()
 	semanticUsage.ClaudeCacheCreation1hTokens = usage.GetCacheCreation1hTokens()
+	semanticUsage.CompletionTokenDetails.ReasoningTokens = usage.GetThinkingTokens()
 	return UsageFromClaudeUsage(semanticUsage)
 }
 
@@ -500,6 +507,11 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 	if claudeInfo.Usage == nil {
 		claudeInfo.Usage = &dto.Usage{}
 	}
+	switch claudeResponse.Type {
+	case "message_start", "content_block_start", "content_block_delta", "message_delta":
+		claudeInfo.StreamStarted = true
+		claudeInfo.FinalOutputUsageReported = false
+	}
 	if claudeResponse.Type == "message_start" {
 		if claudeResponse.Message != nil {
 			claudeInfo.ResponseId = claudeResponse.Message.Id
@@ -515,6 +527,7 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 			claudeInfo.Usage.ClaudeCacheCreation5mTokens = messageUsage.GetCacheCreation5mTokens()
 			claudeInfo.Usage.ClaudeCacheCreation1hTokens = messageUsage.GetCacheCreation1hTokens()
 			claudeInfo.Usage.CompletionTokens = messageUsage.OutputTokens
+			claudeInfo.Usage.CompletionTokenDetails.ReasoningTokens = messageUsage.GetThinkingTokens()
 			updateClaudeStreamBillingUsage(messageUsage, claudeInfo, false)
 		}
 	} else if claudeResponse.Type == "content_block_delta" {
@@ -550,11 +563,30 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 			if claudeResponse.Usage.OutputTokens > 0 {
 				claudeInfo.Usage.CompletionTokens = claudeResponse.Usage.OutputTokens
 			}
+			// message_delta usage is cumulative: a reported breakdown (even 0)
+			// replaces the earlier count; an absent one keeps it.
+			if claudeResponse.Usage.OutputTokensDetails != nil {
+				claudeInfo.Usage.CompletionTokenDetails.ReasoningTokens = min(
+					max(claudeResponse.Usage.OutputTokensDetails.ThinkingTokens, 0),
+					max(claudeInfo.Usage.CompletionTokens, 0),
+				)
+			}
 			claudeInfo.Usage.TotalTokens = claudeInfo.Usage.PromptTokens + claudeInfo.Usage.CompletionTokens
 			updateClaudeStreamBillingUsage(claudeResponse.Usage, claudeInfo, true)
 		}
 
 		claudeInfo.Done = true
+		// A stop reason without an explicit final output count is not enough
+		// to settle an interrupted stream from its initial input-only usage.
+		// Preserve existing handling of zero corrections; conflicting counters
+		// remain unconfirmed rather than silently choosing a cheaper count.
+		if usage := claudeResponse.Usage; usage != nil &&
+			(usage.OutputTokensReported || usage.OutputTokens > 0) &&
+			usage.OutputTokens >= 0 && usage.OutputTokens == claudeInfo.Usage.CompletionTokens &&
+			claudeResponse.Delta != nil && claudeResponse.Delta.StopReason != nil &&
+			*claudeResponse.Delta.StopReason != "" {
+			claudeInfo.FinalOutputUsageReported = true
+		}
 	} else if claudeResponse.Type == "content_block_start" {
 		// Tool calls are most of an agent turn's output; count them for usage fallback.
 		if block := claudeResponse.ContentBlock; block != nil && block.Type == "tool_use" {

@@ -57,6 +57,7 @@ func ReserveBillingFinalization(ctx context.Context, authorization BillingFinali
 	timing := beginWalletLockTiming(DB, authorization.Source, "reservation")
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		timing.enterTransaction()
+		defer timing.leaveTransaction()
 		var nonce [8]byte
 		if _, err := rand.Read(nonce[:]); err != nil {
 			return err
