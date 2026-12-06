@@ -8,6 +8,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -159,17 +160,19 @@ func ProjectBillingBatch(ctx context.Context, db *gorm.DB, limit int) (int, erro
 		if len(events) == 0 {
 			return nil
 		}
-		grouped := make(map[string]*BillingProjectionBucket, len(events))
-		ids := make([]string, 0, len(events))
 		for _, e := range events {
 			if !e.valid() {
 				return errors.New("invalid billing projection event")
 			}
-			fresh, err := claimBillingProjectionGuard(tx, e)
-			if err != nil {
-				return err
-			}
-			if fresh {
+		}
+		fresh, err := claimBillingProjectionGuards(tx, events)
+		if err != nil {
+			return err
+		}
+		grouped := make(map[string]*BillingProjectionBucket, len(events))
+		ids := make([]string, 0, len(events))
+		for _, e := range events {
+			if fresh[e.RequestID] {
 				// Epoch flooring to 15-minute UTC intervals: never rebucket
 				// a replay according to observer timezone or delivery month.
 				at := e.SettledAt / 900 * 900
@@ -215,21 +218,75 @@ func ProjectBillingBatch(ctx context.Context, db *gorm.DB, limit int) (int, erro
 	return processed, nil
 }
 
-func claimBillingProjectionGuard(tx *gorm.DB, e BillingProjectionEvent) (bool, error) {
-	guard := BillingProjectionApplied{RequestID: e.RequestID, PayloadHash: e.PayloadHash}
-	out := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "request_id"}}, DoNothing: true}).Create(&guard)
+// claimBillingProjectionGuards handles only the reporting guard, under the
+// caller's transaction and already-locked source rows. Immutable replays never
+// change the guard or contribute to the bucket again.
+func claimBillingProjectionGuards(tx *gorm.DB, events []BillingProjectionEvent) (map[string]bool, error) {
+	if len(events) < 1 || len(events) > 128 {
+		return nil, errors.New("projection guard batch must be between 1 and 128")
+	}
+	expected := make(map[string]string, len(events))
+	orderedIDs := make([]string, 0, len(events))
+	for _, event := range events {
+		if _, duplicate := expected[event.RequestID]; duplicate {
+			return nil, errors.New("duplicate billing projection guard request")
+		}
+		expected[event.RequestID] = event.PayloadHash
+		orderedIDs = append(orderedIDs, event.RequestID)
+	}
+	sort.Strings(orderedIDs) // stable guard lock order; source traversal remains unchanged.
+	values := make([]any, 0, 2*len(orderedIDs))
+	for _, id := range orderedIDs {
+		values = append(values, id, expected[id])
+	}
+	placeholders := strings.Repeat("(?,?),", len(orderedIDs)-1) + "(?,?)"
+	var inserted []BillingProjectionApplied
+	out := tx.Raw("INSERT INTO billing_projection_applied (request_id,payload_hash) VALUES "+placeholders+
+		" ON CONFLICT (request_id) DO NOTHING RETURNING request_id,payload_hash", values...).Scan(&inserted)
 	if out.Error != nil {
-		return false, out.Error
+		return nil, out.Error
 	}
-	if out.RowsAffected == 1 {
-		return true, nil
+	if len(inserted) > len(events) || out.RowsAffected != int64(len(inserted)) {
+		return nil, errors.New("billing projection guard write result mismatch")
 	}
-	var previous BillingProjectionApplied
-	if err := tx.Where("request_id = ?", e.RequestID).First(&previous).Error; err != nil {
-		return false, err
+	fresh := make(map[string]bool, len(inserted))
+	for _, row := range inserted {
+		hash, wanted := expected[row.RequestID]
+		if !wanted || fresh[row.RequestID] || row.PayloadHash != hash {
+			return nil, errors.New("billing projection guard write result mismatch")
+		}
+		fresh[row.RequestID] = true
 	}
-	if previous.PayloadHash != e.PayloadHash {
-		return false, errors.New("billing projection replay payload conflict")
+	replay := make([]string, 0, len(events)-len(fresh))
+	for _, id := range orderedIDs {
+		if !fresh[id] {
+			replay = append(replay, id)
+		}
 	}
-	return false, nil
+	if len(replay) == 0 {
+		return fresh, nil
+	}
+
+	// Use a separate SELECT, not a single data-modifying CTE snapshot:
+	// under READ COMMITTED an ON CONFLICT row can be committed by a
+	// concurrent transaction yet not visible to the INSERT's own snapshot.
+	var previous []BillingProjectionApplied
+	if err := tx.Select("request_id", "payload_hash").Where("request_id IN ?", replay).Find(&previous).Error; err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool, len(previous))
+	for _, row := range previous {
+		hash, wanted := expected[row.RequestID]
+		if !wanted || fresh[row.RequestID] || seen[row.RequestID] {
+			return nil, errors.New("billing projection guard replay result mismatch")
+		}
+		if row.PayloadHash != hash {
+			return nil, errors.New("billing projection replay payload conflict")
+		}
+		seen[row.RequestID] = true
+	}
+	if len(seen) != len(replay) {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return fresh, nil
 }
