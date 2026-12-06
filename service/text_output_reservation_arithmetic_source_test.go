@@ -12,7 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTextReservationQuoteBeforeGroupMatchesLegacyBitForBit(t *testing.T) {
+// Keep the pre-existing arithmetic contract where it is still applicable.
+// Overlapping cache charges and invalid negative tariffs are covered against
+// settlement and explicit refusals in text_output_reservation_budget_test.go.
+func TestTextReservationQuotePreservesUnchangedContracts(t *testing.T) {
 	priorUnit := common.QuotaPerUnit
 	common.QuotaPerUnit = 32
 	t.Cleanup(func() { common.QuotaPerUnit = priorUnit })
@@ -25,7 +28,7 @@ func TestTextReservationQuoteBeforeGroupMatchesLegacyBitForBit(t *testing.T) {
 		{"legacy ratio and max cache coefficient", 1, 1, nil},
 		{"legacy reserve floor", 1, 1, func(r *relaycommon.RelayInfo) { r.PriceData.QuotaToPreConsume = 11 }},
 		{"legacy zero group", 1, 1, func(r *relaycommon.RelayInfo) { r.PriceData.GroupRatioInfo.GroupRatio = 0 }},
-		{"legacy negative group preserves old semantics", 1, 1, func(r *relaycommon.RelayInfo) { r.PriceData.GroupRatioInfo.GroupRatio = -0.25 }},
+		{"legacy positive group", 1, 1, func(r *relaycommon.RelayInfo) { r.PriceData.GroupRatioInfo.GroupRatio = 0.25 }},
 		{"legacy fixed", 1, 1, func(r *relaycommon.RelayInfo) { r.PriceData.UsePrice = true }},
 		{"legacy multiplier floor", 1, 1, func(r *relaycommon.RelayInfo) { r.OutputReservation.InputMultiplier = 0 }},
 		{"legacy nonfinite multiplier", 1, 1, func(r *relaycommon.RelayInfo) { r.OutputReservation.InputMultiplier = math.NaN() }},
@@ -59,7 +62,7 @@ func TestTextReservationQuoteBeforeGroupMatchesLegacyBitForBit(t *testing.T) {
 			info := &relaycommon.RelayInfo{
 				OutputReservation: &relaycommon.OutputReservationState{InputMultiplier: 1.5},
 				PriceData: hosttypes.PriceData{
-					ModelRatio: .25, CompletionRatio: .5, ModelPrice: .125, CacheRatio: 1.25,
+					ModelRatio: .25, CompletionRatio: .5, ModelPrice: .125, CacheRatio: 0,
 					CacheCreationRatio: 1.3, CacheCreation5mRatio: 1.4, CacheCreation1hRatio: 1.5, CacheCreation12hRatio: 2,
 					GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: .5},
 				},

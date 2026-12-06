@@ -11,7 +11,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -21,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/QuantumNous/new-api/common"
 )
 
 var identifier = regexp.MustCompile(`^[a-z][a-z0-9_]{0,47}$`)
@@ -40,10 +41,10 @@ type Event struct {
 // Seal hashes only exported fields. In particular it must not reuse the PG
 // source hash, which includes the original numeric Key ID that is NOT exported.
 func (e *Event) Seal() error {
-	if !identifier.MatchString(e.Namespace) || !requestID.MatchString(e.RequestID) || e.UserID <= 0 || e.ActualQuota < 0 || e.SettledAt <= 0 || e.Version != 1 || (e.Source != "wallet" && e.Source != "subscription") {
+	if !identifier.MatchString(e.Namespace) || !requestID.MatchString(e.RequestID) || e.UserID <= 0 || e.ActualQuota < 0 || e.ActualQuota > int64(common.MaxQuota) || e.SettledAt <= 0 || e.Version != 1 || (e.Source != "wallet" && e.Source != "subscription") {
 		return errors.New("invalid projection export event")
 	}
-	raw, err := json.Marshal([]any{e.Namespace, e.RequestID, e.UserID, e.Source, e.ActualQuota, e.SettledAt, e.Version})
+	raw, err := common.Marshal([]any{e.Namespace, e.RequestID, e.UserID, e.Source, e.ActualQuota, e.SettledAt, e.Version})
 	if err != nil {
 		return err
 	}
@@ -121,7 +122,7 @@ func validateClickHouseTarget(c Config) (*url.URL, ClickHouseTarget, error) {
 	if !identifier.MatchString(c.Database) || !identifier.MatchString(c.Table) || !identifier.MatchString(c.Namespace) {
 		return nil, ClickHouseTarget{}, errors.New("invalid analytical namespace or table")
 	}
-	raw, _ := json.Marshal([]string{u.String(), c.Database, c.Table, c.Namespace})
+	raw, _ := common.Marshal([]string{u.String(), c.Database, c.Table, c.Namespace})
 	hash := sha256.Sum256(raw)
 	return u, ClickHouseTarget{namespace: c.Namespace, destinationHash: hex.EncodeToString(hash[:])}, nil
 }
@@ -205,7 +206,6 @@ func (s *Sink) Insert(ctx context.Context, events []Event) error {
 		return errors.New("projection batch must contain 1 to 128 events")
 	}
 	var body bytes.Buffer
-	encoder := json.NewEncoder(&body)
 	for _, e := range events {
 		if e.Namespace != s.config.Namespace {
 			return errors.New("projection namespace mismatch")
@@ -214,9 +214,12 @@ func (s *Sink) Insert(ctx context.Context, events []Event) error {
 		if err := e.Seal(); err != nil || hash != e.PayloadHash {
 			return errors.New("projection payload hash mismatch")
 		}
-		if err := encoder.Encode(e); err != nil {
+		raw, err := common.Marshal(e)
+		if err != nil {
 			return err
 		}
+		body.Write(raw)
+		body.WriteByte('\n')
 	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {

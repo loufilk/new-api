@@ -376,14 +376,27 @@ func textReservationQuote(info *relaycommon.RelayInfo, input, output int) (int, 
 		if p.UsePrice {
 			beforeGroup = fixedTextReservationBeforeGroup(p.ModelPrice, common.QuotaPerUnit)
 		} else {
-			inputRatio := max(1, p.CacheRatio, p.CacheCreationRatio, p.CacheCreation5mRatio, p.CacheCreation1hRatio, p.CacheCreation12hRatio)
+			for _, coefficient := range [...]float64{p.ModelRatio, p.CompletionRatio, p.CacheRatio, p.CacheCreationRatio, p.CacheCreation5mRatio, p.CacheCreation1hRatio, p.CacheCreation12hRatio} {
+				if coefficient < 0 || math.IsNaN(coefficient) || math.IsInf(coefficient, 0) {
+					return 0, 0, errors.New("invalid price bound")
+				}
+			}
+			// OpenAI read and write prefixes may overlap. The settlement engine
+			// bills both and clamps only the remaining ordinary input at zero;
+			// choosing the larger coefficient would underfund those requests.
+			writeRatio := max(p.CacheCreationRatio, p.CacheCreation5mRatio, p.CacheCreation1hRatio, p.CacheCreation12hRatio)
+			inputRatio := max(1, p.CacheRatio+writeRatio)
 			beforeGroup = ratioTextReservationBeforeGroup(input, output, inputRatio, info.OutputReservation.InputMultiplier, p.CompletionRatio, p.ModelRatio)
 		}
+		beforeGroup = p.ApplyOtherRatiosToFloat(beforeGroup)
 	}
 	if beforeGroup < 0 || math.IsNaN(beforeGroup) || math.IsInf(beforeGroup, 0) {
 		return 0, 0, errors.New("invalid price bound")
 	}
 	ratio := info.PriceData.GroupRatioInfo.GroupRatio
+	if ratio < 0 {
+		return 0, 0, errors.New("invalid price bound")
+	}
 	quota, err := common.QuotaRoundStrict(beforeGroup * ratio)
 	if err == nil && info.TieredBillingSnapshot == nil && quota == 0 && beforeGroup > 0 && ratio > 0 {
 		quota = 1
@@ -533,12 +546,47 @@ func textReservationPayloadForScope(data []byte, format types.RelayFormat, requi
 }
 
 // The actual wire is sent unchanged. A decoded map/DTO may keep the last
-// duplicate while a provider may keep the first, and DTOs can fold a spelling
-// that a map guard does not see. For strict quote eligibility require one
-// canonical occurrence of each top-level field that this budget inspects.
-// This is not a general JSON canonicalizer or a provider capability proof.
+// duplicate while a provider may keep the first, including inside content
+// blocks. Validate the complete JSON tree before the estimator drops any
+// duplicate, and require canonical spellings of the fields the budget inspects.
 func textReservationWireKeysUnambiguous(data []byte) bool {
 	if !utf8.Valid(data) {
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if !textReservationJSONValueUnambiguous(dec, 0) {
+		return false
+	}
+	_, err := dec.Token()
+	return err == io.EOF
+}
+
+// This is a codec walk: decoding into a map first would erase the evidence.
+// A bounded depth also keeps untrusted nested input away from recursive DTO
+// token estimation; ordinary off/observe requests retain their existing parser.
+func textReservationJSONValueUnambiguous(dec *json.Decoder, depth int) bool {
+	if depth > 64 {
+		return false
+	}
+	token, err := dec.Token()
+	if err != nil || depth == 0 && token != json.Delim('{') {
+		return false
+	}
+	delim, container := token.(json.Delim)
+	if !container {
+		return true
+	}
+	if delim == '[' {
+		for dec.More() {
+			if !textReservationJSONValueUnambiguous(dec, depth+1) {
+				return false
+			}
+		}
+		end, err := dec.Token()
+		return err == nil && end == json.Delim(']')
+	}
+	if delim != '{' {
 		return false
 	}
 	protected := [...]string{
@@ -548,33 +596,33 @@ func textReservationWireKeysUnambiguous(data []byte) bool {
 		"web_search_options", "web_search", "prompt",
 		"functions", "function_call", "search_parameters", "enable_search", "search_options", "extra_body",
 		"mcp_servers", "container", "context_management",
+		"type", "role", "content", "text", "file_id", "file_url", "image_url",
+		"fileData", "inlineData", "functionCall", "functionResponse", "thinking", "signature",
+		"encrypted_content", "tool_calls", "id",
 	}
-	seen := make(map[string]bool, len(protected))
-	dec := json.NewDecoder(bytes.NewReader(data))
-	open, err := dec.Token()
-	if err != nil || open != json.Delim('{') {
-		return false
-	}
-	var raw json.RawMessage
+	seen := make(map[string]bool)
 	for dec.More() {
 		token, err := dec.Token()
 		key, ok := token.(string)
-		if err != nil || !ok || dec.Decode(&raw) != nil {
+		if err != nil || !ok || seen[key] {
 			return false
 		}
+		seen[key] = true
 		for _, canonical := range protected {
 			if !strings.EqualFold(key, canonical) {
 				continue
 			}
-			if key != canonical || seen[canonical] {
+			if key != canonical {
 				return false
 			}
-			seen[canonical] = true
 			break
+		}
+		if !textReservationJSONValueUnambiguous(dec, depth+1) {
+			return false
 		}
 	}
 	close, err := dec.Token()
-	return err == nil && close == json.Delim('}') && dec.Decode(&raw) == io.EOF
+	return err == nil && close == json.Delim('}')
 }
 
 func boundedTextReservationContent(content any) bool {

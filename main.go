@@ -155,7 +155,10 @@ func runApplication(mode string) error {
 	if !common.IM21RolloutActive() && model.UserGroupPricingEnabled() {
 		return errors.New("USER_GROUP_PRICING_ENABLED must be disabled during locked rollout")
 	}
-	app := newApplicationRuntime()
+	app, err := newServingApplicationRuntime()
+	if err != nil {
+		return fmt.Errorf("failed to install process writer drains: %w", err)
+	}
 	started := false
 	// Startup plugin synchronization can admit asynchronous hook/refresh work
 	// before the HTTP listener exists. Join it on every startup error before

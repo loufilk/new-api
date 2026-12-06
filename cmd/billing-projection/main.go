@@ -55,6 +55,7 @@ func run() int {
 			return 1
 		}
 	}
+	processed := 0
 	step := func() error {
 		deadline, cancel := context.WithTimeout(ctx, 35*time.Second)
 		defer cancel()
@@ -80,11 +81,15 @@ func run() int {
 			if *mode == "once" || n > 0 {
 				fmt.Printf("{\"processed\":%d}\n", n)
 			}
+			processed = n
 			return nil
 		}
 	}
 
 	for {
+		if ctx.Err() != nil {
+			return 0
+		}
 		if err := step(); err != nil {
 			if ctx.Err() != nil {
 				return 0
@@ -94,6 +99,9 @@ func run() int {
 		}
 		if *mode != "worker" {
 			return 0
+		}
+		if processed == *batch {
+			continue
 		}
 		select {
 		case <-ctx.Done():

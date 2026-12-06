@@ -3,6 +3,7 @@ package billingprojection
 import (
 	"encoding/json"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -108,4 +111,29 @@ func TestProjectionExportHashIsOnlyWireFields(t *testing.T) {
 	bad := e
 	bad.PayloadHash = strings.Repeat("a", 64)
 	require.Error(t, testProjectionSink(t, "http://127.0.0.1:1").Insert(t.Context(), []Event{bad})) // Validation fails before dial.
+}
+
+func TestProjectionExportRejectsImpossibleChargeBeforeNetwork(t *testing.T) {
+	var calls atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("X-ClickHouse-Query-Id", r.URL.Query().Get("query_id"))
+	}))
+	t.Cleanup(server.Close)
+	sink := testProjectionSink(t, server.URL)
+	for _, quota := range []int64{0, int64(common.MaxQuota)} {
+		event := testProjectionEvent(t)
+		event.ActualQuota = quota
+		require.NoError(t, event.Seal())
+		require.NoError(t, sink.Insert(t.Context(), []Event{event}))
+	}
+	assert.EqualValues(t, 2, calls.Load())
+	for _, quota := range []int64{-1, int64(common.MaxQuota) + 1, math.MaxInt64} {
+		event := testProjectionEvent(t)
+		event.ActualQuota = quota
+		require.Error(t, event.Seal(), "impossible committed single-request quota %d", quota)
+		// A valid leading sibling must not be sent before the entire batch is checked.
+		require.Error(t, sink.Insert(t.Context(), []Event{testProjectionEvent(t), event}))
+	}
+	assert.EqualValues(t, 2, calls.Load(), "invalid batch made no HTTP request")
 }

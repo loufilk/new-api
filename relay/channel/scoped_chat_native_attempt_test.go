@@ -36,7 +36,7 @@ func TestScopedChatNativeAttemptRejectsUnownedMalformedOrStreamingReceipt(t *tes
 		source  *scopedChatNativeWireSource
 		receipt *scopedChatNativeWireReceipt
 	}{
-		{nil, nil}, {nil, receipt}, {source, nil}, {source, {}}, {&copied, receipt}, {source, stream},
+		{nil, nil}, {nil, receipt}, {source, nil}, {source, &scopedChatNativeWireReceipt{}}, {&copied, receipt}, {source, stream},
 	} {
 		attempt, err := newScopedChatNativeAttempt(tc.source, tc.receipt)
 		require.Nil(t, attempt)

@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -121,7 +122,11 @@ func TestScopedTextReservationWireModelPinsTariffAndAttempt(t *testing.T) {
 				require.NotNil(t, apiErr)
 				require.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
 				require.True(t, types.IsSkipRetryError(apiErr))
-				require.Equal(t, unverifiedScopedTextModelTariff, info.OutputReservation.Status)
+				wantReason := unverifiedScopedTextModelTariff
+				if tc.name == "ambiguous duplicate" {
+					wantReason = "unsupported_payload" // JSON ambiguity is refused before tariff lookup.
+				}
+				require.Equal(t, wantReason, info.OutputReservation.Status)
 				require.NotContains(t, apiErr.Error(), "private-tariff-marker")
 				require.Equal(t, 1, hold.calls)
 				require.Equal(t, 200, hold.held)

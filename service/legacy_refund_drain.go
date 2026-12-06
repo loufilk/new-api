@@ -39,7 +39,8 @@ type LegacyRefundDrain struct {
 	state  LegacyRefundDrainObservation
 }
 
-// InstallLegacyRefundDrain is dormant. A future caller must install it before
+// InstallLegacyRefundDrain installs one owner; normal startup publishes the
+// paired refund owners and cache owner together. It must be installed before
 // starting every legacy producer. It cannot adopt old queued work and cannot
 // be uninstalled or replaced. The durable refund executor is independent.
 func InstallLegacyRefundDrain() (*LegacyRefundDrain, error) {

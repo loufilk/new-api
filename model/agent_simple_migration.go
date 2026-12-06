@@ -24,6 +24,9 @@ func AgentSimpleCutoverPreflight(db *gorm.DB) ([]NonAgentCutoverBlock, error) {
 	if db == nil {
 		return nil, ErrAgentSimpleInvalid
 	}
+	if err := CheckUnsupportedBillingLaneState(db); err != nil {
+		return nil, err
+	}
 	completed := false
 	if db.Migrator().HasTable(&AgentSimpleMigration{}) {
 		var migration AgentSimpleMigration

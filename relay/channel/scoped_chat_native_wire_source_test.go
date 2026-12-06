@@ -267,7 +267,6 @@ func TestScopedChatNativeWireSourceRejectsNoncanonicalTargets(t *testing.T) {
 		"http://127.0.0.1:443/v1/chat/completions",
 		"https://localhost:443/v1/chat/completions",
 		"https://[::1]:443/v1/chat/completions",
-		"https://[127.0.0.1]:443/v1/chat/completions",
 		"https://127.0.0.2:443/v1/chat/completions",
 		"https://127.0.0.1:0/v1/chat/completions",
 		"https://127.0.0.1:0443/v1/chat/completions",
@@ -287,6 +286,12 @@ func TestScopedChatNativeWireSourceRejectsNoncanonicalTargets(t *testing.T) {
 		_, err = source.newDirectClient()
 		require.ErrorIs(t, err, errScopedChatNativeWireUnqualified)
 	}
+	// Go's URL parser rejects bracketed IPv4 before it reaches the policy;
+	// still exercise the policy with a directly constructed malformed URL.
+	malformed := url.URL{Scheme: "https", Host: "[127.0.0.1]:443", Path: scopedChatNativeWirePath}
+	source := &scopedChatNativeWireSource{policy: scopedChatNativeFixtureTarget{malformed, roots}}
+	_, err := source.newDirectClient()
+	require.ErrorIs(t, err, errScopedChatNativeWireUnqualified)
 	for _, host := range []string{"", "API.OPENAI.COM", "api.openai.com:443", "127.0.0.1:443", "api.openai.com.invalid"} {
 		ep := url.URL{Scheme: "https", Host: host, Path: scopedChatNativeWirePath}
 		source := &scopedChatNativeWireSource{policy: scopedChatNativeFixtureTarget{ep, nil}}

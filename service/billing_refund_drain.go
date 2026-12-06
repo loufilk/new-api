@@ -13,8 +13,9 @@ import (
 // does not cover legacy, non-durable refunds or prove a safe schema cutover.
 type ImmediateBillingRefundDrain struct{ tracker *refunddrain.Tracker }
 
-// InstallImmediateBillingRefundDrain is deliberately unbound from normal
-// startup. An isolated pilot must install it before admitting HTTP or starting
+// InstallImmediateBillingRefundDrain installs one owner for isolated callers.
+// Normal startup publishes it with the legacy and cache owners. Install before
+// admitting HTTP or starting
 // producers and keep this exact owner until shutdown. It cannot be replaced or
 // uninstalled, which would let late submissions escape into the old executor.
 func InstallImmediateBillingRefundDrain() (*ImmediateBillingRefundDrain, error) {

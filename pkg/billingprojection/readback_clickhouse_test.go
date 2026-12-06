@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func readbackTestPlan(t *testing.T) (Config, VerifyCohort, clickHouseReadbackPlan) {
@@ -95,8 +99,8 @@ func readbackTestFrame(t *testing.T, plan clickHouseReadbackPlan, rows ...string
 func TestClickHouseReadbackPreservesVariantsWithoutQualifyingEvidence(t *testing.T) {
 	config, cohort, plan := readbackTestPlan(t)
 	first, a := readbackTestRow(t, config.Namespace, "private-A-523", 0)
-	second, z := readbackTestRow(t, config.Namespace, "private-Z-468", 9007199254740993)
-	changed, variant := readbackTestRow(t, config.Namespace, "private-Z-468", 9007199254740994)
+	second, z := readbackTestRow(t, config.Namespace, "private-Z-468", int64(common.MaxQuota)-1)
+	changed, variant := readbackTestRow(t, config.Namespace, "private-Z-468", int64(common.MaxQuota))
 	frame := readbackTestFrame(t, plan, z, a, a, variant)
 	ctx, done := context.WithTimeout(context.Background(), time.Second)
 	defer done()
@@ -121,6 +125,22 @@ func TestClickHouseReadbackPreservesVariantsWithoutQualifyingEvidence(t *testing
 	if got, err := VerifySample(cohort, source, fixtureRead); !errors.Is(err, ErrVerifyConflict) || got != (VerifyResult{}) {
 		t.Fatal("same-ID variant was lost in readback")
 	}
+}
+
+func TestClickHouseReadbackPreservesLargeIntegerIdentity(t *testing.T) {
+	if strconv.IntSize < 64 {
+		t.Skip("64-bit account identifiers require a 64-bit host")
+	}
+	largeUserID := int64(9007199254740993)
+	row := testProjectionEvent(t)
+	row.UserID = int(largeUserID)
+	require.NoError(t, row.Seal())
+	wire := fmt.Sprintf(`{"namespace":%q,"request_id":%q,"user_id":%q,"source":%q,"actual_quota":%q,"settled_at":%q,"version":%d,"payload_hash":%q}`,
+		row.Namespace, row.RequestID, strconv.FormatInt(largeUserID, 10), row.Source,
+		strconv.FormatInt(row.ActualQuota, 10), strconv.FormatInt(row.SettledAt, 10), row.Version, row.PayloadHash)
+	got, err := decodeClickHouseReadbackRow([]byte(wire))
+	require.NoError(t, err)
+	assert.Equal(t, row, got, "identifier above float64's exact integer range must not round")
 }
 
 func TestClickHouseReadbackRefusesAmbiguousOrIncompleteFrames(t *testing.T) {

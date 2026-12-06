@@ -78,12 +78,33 @@ func startRuntimeWorkers(group *lifecycle.Group, frequency int, owner *RuntimeBa
 	group.Go("group-config-subscriber", func(schedule, _ context.Context) { RunGroupConfigSubscriber(schedule) })
 }
 
-// FlushRuntimeData is best effort after the runtime joins its tracked workers
-// and HTTP handlers. Legacy gopool refunds are not joined here, and a nil
-// result is not a writer-generation drain receipt.
+// FlushRuntimeData follows the join of local producers. Failed/ambiguous
+// batches remain visible even after their in-memory maps have been detached.
+// A nil result is not a writer-generation or cross-process drain receipt.
 func FlushRuntimeData(ctx context.Context) error {
+	if ctx == nil {
+		return errors.New("runtime data flush requires a context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if common.BatchUpdateEnabled {
 		batchUpdate()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	report, ok := runtimeBatchWrites.snapshot(1)
+	if !ok || !cleanRuntimeBatchReport(report) {
+		return errors.New("runtime batch writes are incomplete or uncertain; reconciliation is required")
+	}
+	for i := range BatchUpdateTypeCount {
+		batchUpdateLocks[i].Lock()
+		pending := len(batchUpdateStores[i])
+		batchUpdateLocks[i].Unlock()
+		if pending != 0 {
+			return errors.New("runtime batch writes remain pending after final flush")
+		}
 	}
 	if common.DataExportEnabled {
 		return saveQuotaDataCache(ctx)

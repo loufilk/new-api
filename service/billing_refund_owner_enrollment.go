@@ -35,7 +35,8 @@ func (r *billingRefundOwnerRegistry) publish(bindings ...localwriterowners.Bindi
 // slots untouched. There is no uninstall, replacement, takeover or fallback.
 // This API does not prove that other writers ended, callbacks settled or
 // shared resources can be closed. The auth cache slot is not modified.
-// Normal startup does not invoke it.
+// Normal startup prepares these owners and atomically publishes them with the
+// user cache hydration owner.
 func InstallPairedBillingRefundDrains() (*ImmediateBillingRefundDrain, *LegacyRefundDrain, error) {
 	return processBillingRefundOwners.installPair()
 }

@@ -28,7 +28,8 @@ type UserAuthCacheHydrationDrain struct {
 
 var userAuthCacheHydrationSlot = localwriterowners.NewSlot[UserAuthCacheHydrationDrain](localwriterowners.AuthCacheHydration)
 
-// InstallUserAuthCacheHydrationDrain is a dormant, optional integration point.
+// InstallUserAuthCacheHydrationDrain installs one owner for isolated callers.
+// Normal startup publishes this owner atomically with both refund owners.
 // A caller must install it before any producer starts. Previously submitted
 // work cannot be adopted; the process owner cannot be replaced or uninstalled.
 func InstallUserAuthCacheHydrationDrain() (*UserAuthCacheHydrationDrain, error) {

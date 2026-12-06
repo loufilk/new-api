@@ -31,7 +31,7 @@ func newApplicationRuntime() *applicationRuntime {
 }
 
 // This constructor is only an explicit isolated-pilot binding. Normal startup
-// still uses newApplicationRuntime; no environment flag enables this pilot.
+// uses newServingApplicationRuntime to join both refund families and hydration.
 // Construction must precede all handlers and background producers so no work
 // can enter the unowned pool before the process-lifetime owner is installed.
 func newApplicationRuntimeWithImmediateRefundDrain() (*applicationRuntime, error) {
@@ -206,8 +206,8 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 	}
 
 	// Client/root cancellation must not preempt the final metric flush.
-	// The optional durable-refund owner is sealed only now, after all joined
-	// producers. Legacy non-durable gopool refunds remain outside this proof.
+	// Local refund/cache owners are sealed only after joined producers. The
+	// production constructor owns both durable and legacy refund callbacks.
 	cleanup, finish := context.WithTimeout(context.Background(), 30*time.Second)
 	defer finish()
 	// Accepted HTTP/scheduled producers may need their first shared refresh

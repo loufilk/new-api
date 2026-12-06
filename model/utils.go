@@ -29,6 +29,10 @@ const (
 var batchUpdateStores []map[int]int
 var batchUpdateLocks []sync.Mutex
 
+// Process-local write outcomes survive later empty flushes. This is not a
+// durable retry queue: an ambiguous arithmetic update must never be replayed.
+var runtimeBatchWrites = newBatchWriterDrainWitness(1)
+
 func init() {
 	for range BatchUpdateTypeCount {
 		batchUpdateStores = append(batchUpdateStores, make(map[int]int))
@@ -56,6 +60,9 @@ func addNewRecord(type_ int, id int, value int) {
 
 	sum := old + value
 	if (value > 0 && sum < old) || (value < 0 && sum > old) {
+		runtimeBatchWrites.mu.Lock()
+		runtimeBatchWrites.report.CounterOverflow = true
+		runtimeBatchWrites.mu.Unlock()
 		common.SysError(common.LogText("batch update overflow: type=%d id=%d old=%d value=%d", type_, id, old, value))
 		if value > 0 {
 			sum = math.MaxInt
@@ -70,14 +77,19 @@ func batchUpdate() {
 	batchUpdateWithDrainWitness(nil)
 }
 
-// The witness is a scoped source seam, not wired to runtime startup, workers
-// or shutdown. Ordinary runs keep the original attempts and logs.
+// Every batch contributes to ordinary shutdown status. An optional scoped
+// witness observes the same attempts without applying or retrying them twice.
 func batchUpdateWithDrainWitness(witness *batchWriterDrainWitness) {
-	if witness != nil {
-		witness.observe(collectAndApplyBatch)
-		return
-	}
-	collectAndApplyBatch(nil)
+	runtimeBatchWrites.observe(func(counts *batchWriteCounts) {
+		if witness == nil {
+			collectAndApplyBatch(counts)
+			return
+		}
+		witness.observe(func(scoped *batchWriteCounts) {
+			defer func() { *counts = *scoped }()
+			collectAndApplyBatch(scoped)
+		})
+	})
 }
 
 func collectAndApplyBatch(counts *batchWriteCounts) {

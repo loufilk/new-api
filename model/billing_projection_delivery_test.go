@@ -172,14 +172,18 @@ func TestBillingProjectionDeliveryPartialACKAndTamper(t *testing.T) {
 
 func TestBillingProjectionDeliverySourceReadOnlyRoleActuallyClaims(t *testing.T) {
 	db := deliveryTestDB(t)
+	var schema string
+	require.NoError(t, db.Raw("SELECT current_schema()").Scan(&schema).Error)
 	role := fmt.Sprintf("delivery_role_%d", time.Now().UnixNano())
 	require.NoError(t, db.Exec("CREATE ROLE "+role+" NOLOGIN").Error)
 	t.Cleanup(func() {
-		require.NoError(t, DB.Exec("DROP OWNED BY "+role).Error)
+		require.NoError(t, DB.Exec("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA "+schema+" FROM "+role).Error)
+		require.NoError(t, DB.Exec("REVOKE ALL PRIVILEGES ON SCHEMA "+schema+" FROM "+role).Error)
 		require.NoError(t, DB.Exec("DROP ROLE "+role).Error)
 	})
-	var schema string
-	require.NoError(t, db.Raw("SELECT current_schema()").Scan(&schema).Error)
+	// PG16+ CREATEROLE does not give the creator SET membership by default.
+	// Allow only this synthetic role switch without inheriting its grants.
+	require.NoError(t, db.Exec("GRANT "+role+" TO CURRENT_USER WITH INHERIT FALSE, SET TRUE").Error)
 	require.NoError(t, db.Exec("GRANT USAGE ON SCHEMA "+schema+" TO "+role).Error)
 	require.NoError(t, db.Exec("GRANT SELECT ON billing_projection_events TO "+role).Error)
 	require.NoError(t, db.Exec("GRANT SELECT,INSERT ON billing_projection_sinks TO "+role).Error)

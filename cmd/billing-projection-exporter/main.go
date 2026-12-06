@@ -141,6 +141,12 @@ func run() int {
 			}
 			return 0
 		}
+		// A full healthy batch proves more work may already be queued. Drain it
+		// without imposing a batch-per-second ceiling below normal relay load.
+		// Failed/contended batches retain the delay and durable retry deadlines.
+		if result.Claimed == *batch && result.Acknowledged == result.Claimed && result.Deferred == 0 {
+			continue
+		}
 		select {
 		case <-ctx.Done():
 			return 0

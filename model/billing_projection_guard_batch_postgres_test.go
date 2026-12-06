@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -160,4 +162,49 @@ func TestBillingProjectionGuardBatchFreshLimitDoesNotReadExistingGuards(t *testi
 	require.NoError(t, db.Take(&bucket).Error)
 	require.EqualValues(t, 130, bucket.RequestCount)
 	require.EqualValues(t, 129*130/2, bucket.TotalQuota)
+}
+
+func TestBillingProjectionGuardBatchInvalidTailKeepsWholeBatchPending(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		edit func(*BillingProjectionEvent)
+	}{
+		{"negative_charge", func(e *BillingProjectionEvent) { e.ActualQuota = -1 }},
+		{"oversized_charge", func(e *BillingProjectionEvent) { e.ActualQuota = int64(common.MaxQuota) + 1 }},
+		{"unknown_source", func(e *BillingProjectionEvent) { e.Source = "unsupported" }},
+		{"unknown_version", func(e *BillingProjectionEvent) { e.Version = 2 }},
+		{"missing_account", func(e *BillingProjectionEvent) { e.UserID = 0 }},
+		{"missing_settled_time", func(e *BillingProjectionEvent) { e.SettledAt = 0 }},
+		{"hash_corruption", func(e *BillingProjectionEvent) { e.PayloadHash = strings.Repeat("0", 64) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := deliveryTestDB(t)
+			const at = int64(1767225600)
+			first := shadowGuardFixtureEvent(t, db, "a-valid", at+20, at+20, 29)
+			invalid := BillingProjectionEvent{
+				RequestID: "z-invalid", UserID: 70, TokenID: 90, Source: "wallet", ActualQuota: 17,
+				SettledAt: at + 30, CreatedAt: at + 30, Version: 1,
+			}
+			tc.edit(&invalid)
+			if tc.name != "hash_corruption" {
+				invalid.PayloadHash = billingProjectionHash(invalid)
+			}
+			require.NoError(t, db.Create(&invalid).Error)
+			n, err := ProjectBillingBatch(t.Context(), db, 128)
+			require.ErrorContains(t, err, "invalid billing projection event")
+			assert.Zero(t, n)
+			var events []BillingProjectionEvent
+			require.NoError(t, db.Order("request_id").Find(&events).Error)
+			assert.Equal(t, []BillingProjectionEvent{first, invalid}, events)
+			for _, table := range []any{&BillingProjectionApplied{}, &BillingProjectionBucket{}} {
+				var count int64
+				require.NoError(t, db.Model(table).Count(&count).Error)
+				assert.Zero(t, count, "no guard or aggregate from the valid prefix may commit")
+			}
+			status, err := InspectBillingProjection(t.Context(), db)
+			require.NoError(t, err)
+			assert.EqualValues(t, 2, status.Pending)
+			assert.Zero(t, status.Delivered)
+		})
+	}
 }
