@@ -37,7 +37,7 @@ func StartRuntimeWorkers(group *lifecycle.Group, frequency int) {
 		group.Go("channel-cache", func(schedule, _ context.Context) { RunChannelCacheSync(schedule, frequency) })
 	}
 	group.Go("options", func(schedule, work context.Context) {
-		lifecycle.Periodic(schedule, work, func() time.Duration { return interval }, false, func(context.Context) { loadOptionsFromDatabase() })
+		lifecycle.Periodic(schedule, work, func() time.Duration { return interval }, false, loadOptionsFromDatabaseContext)
 	})
 	group.Go("quota-data", func(schedule, work context.Context) {
 		lifecycle.Periodic(schedule, work, func() time.Duration { return time.Duration(common.DataExportInterval) * time.Minute }, true, func(ctx context.Context) {

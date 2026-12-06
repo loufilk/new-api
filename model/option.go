@@ -28,9 +28,21 @@ type Option struct {
 }
 
 func AllOption() ([]*Option, error) {
+	return AllOptionContext(context.Background())
+}
+
+// AllOptionContext propagates cancellation through the SQL pool wait, query and
+// row read. A canceled read is not an applicable option snapshot. The caller
+// must supply a non-nil context; the legacy wrapper remains unbounded.
+func AllOptionContext(ctx context.Context) ([]*Option, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	var options []*Option
-	var err error
-	err = DB.Find(&options).Error
+	err := DB.WithContext(ctx).Find(&options).Error
+	if err == nil {
+		err = ctx.Err()
+	}
 	return options, err
 }
 
@@ -216,7 +228,17 @@ func InitOptionMap() {
 
 // LoadOptionsFromDatabase applies every stored option. A failed read keeps
 // the options in memory as they are.
-func LoadOptionsFromDatabase() (loadErr error) {
+func LoadOptionsFromDatabase() error {
+	return LoadOptionsFromDatabaseContext(context.Background())
+}
+
+// LoadOptionsFromDatabaseContext makes only the option snapshot SELECT
+// cancellation-aware. Keep the read inside the existing lock order: option
+// writers are not all versioned, so reading before the locks can publish stale
+// state after an administrator's newer write. Mutex acquisition and subsequent
+// dependent-cache refreshes remain context-unaware. Once the read is accepted,
+// finish the existing application sequence without mid-apply cancellation checks.
+func LoadOptionsFromDatabaseContext(ctx context.Context) (loadErr error) {
 	requestPolicyOptionMutex.Lock()
 	defer requestPolicyOptionMutex.Unlock()
 	groupConfigRuntimeMutex.Lock()
@@ -232,7 +254,7 @@ func LoadOptionsFromDatabase() (loadErr error) {
 	defer passkeyOptionMutex.Unlock()
 	modelSquareOptionMu.Lock()
 	defer modelSquareOptionMu.Unlock()
-	options, err := AllOption()
+	options, err := AllOptionContext(ctx)
 	if err != nil {
 		groupConfigRuntimeInvalid.Store(true)
 		common.SysError("failed to reload options from database: " + common.MaskSensitiveLogInfo(err.Error()))
@@ -315,7 +337,11 @@ func LoadOptionsFromDatabase() (loadErr error) {
 
 // Compatibility wrapper for existing background workers and tests.
 func loadOptionsFromDatabase() {
-	if err := LoadOptionsFromDatabase(); err != nil {
+	loadOptionsFromDatabaseContext(context.Background())
+}
+
+func loadOptionsFromDatabaseContext(ctx context.Context) {
+	if err := LoadOptionsFromDatabaseContext(ctx); err != nil {
 		common.SysError("failed to reload options: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
 }
