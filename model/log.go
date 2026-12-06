@@ -933,7 +933,20 @@ func DeleteOldLogBatch(ctx context.Context, targetTimestamp int64, limit int) (i
 		return total, nil
 	}
 
-	result := LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).Limit(limit).Delete(&Log{})
+	var result *gorm.DB
+	if common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
+		// PostgreSQL has no DELETE LIMIT, and its GORM dialect omits the
+		// LIMIT clause from DELETE. Bound the ID selection inside the same
+		// statement instead. Recheck the cutoff on the outer DELETE in case
+		// a selected row was updated while this statement waited for its lock.
+		ids := LOG_DB.WithContext(ctx).Model(&Log{}).Select("id").
+			Where("created_at < ?", targetTimestamp).
+			Order("created_at ASC").Order("id ASC").Limit(limit)
+		result = LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).
+			Where("id IN (?)", ids).Delete(&Log{})
+	} else {
+		result = LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).Limit(limit).Delete(&Log{})
+	}
 	if nil != result.Error {
 		return 0, result.Error
 	}
