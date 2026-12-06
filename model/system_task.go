@@ -275,17 +275,28 @@ func GetLatestSystemTask(taskType string) (*SystemTask, error) {
 // has one. Every type is its own MAX(id) subquery, which each database answers
 // from the (type, id) index without reading older rows.
 func GetLatestSystemTaskIDs(taskTypes []string) (map[string]int64, error) {
+	return GetLatestSystemTaskIDsContext(context.Background(), taskTypes)
+}
+
+// GetLatestSystemTaskIDsContext lets lifecycle-owned callers cancel the pool
+// wait, query and row read. The legacy wrapper keeps its original unbounded
+// behavior. A canceled read never returns a partial revision snapshot.
+func GetLatestSystemTaskIDsContext(ctx context.Context, taskTypes []string) (map[string]int64, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	ids := make(map[string]int64, len(taskTypes))
 	if len(taskTypes) == 0 {
 		return ids, nil
 	}
+	database := DB.WithContext(ctx)
 	columns := make([]string, len(taskTypes))
 	subQueries := make([]any, len(taskTypes))
 	for i, taskType := range taskTypes {
 		columns[i] = "(?)"
-		subQueries[i] = DB.Model(&SystemTask{}).Select("MAX(id)").Where("type = ?", taskType)
+		subQueries[i] = database.Model(&SystemTask{}).Select("MAX(id)").Where("type = ?", taskType)
 	}
-	rows, err := DB.Raw("SELECT "+strings.Join(columns, ", "), subQueries...).Rows()
+	rows, err := database.Raw("SELECT "+strings.Join(columns, ", "), subQueries...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -301,6 +312,9 @@ func GetLatestSystemTaskIDs(taskTypes []string) (map[string]int64, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	for i, taskType := range taskTypes {

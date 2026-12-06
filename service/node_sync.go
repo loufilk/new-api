@@ -19,6 +19,11 @@ import (
 
 const nodeSyncInterval = 3 * time.Second
 
+// The small revision read must not hold the lifecycle worker indefinitely when
+// the pool or database is unavailable. Reloads keep the original work context;
+// they do not inherit this read-only timeout.
+const nodeSyncRevisionReadTimeout = 3 * time.Second
+
 // The caps keep a node's registry row small: its info is a TEXT column, which
 // holds 64 KiB on MySQL.
 const (
@@ -122,7 +127,7 @@ func SyncTopicLoadFailed(topic string, err error) {
 func RunNodeSync(schedule, work context.Context) {
 	applyStartupSyncRevisions()
 	lifecycle.Periodic(schedule, work, func() time.Duration { return nodeSyncInterval }, false, func(ctx context.Context) {
-		if syncNodeTopics(ctx) {
+		if syncNodeTopics(ctx) && ctx.Err() == nil {
 			reportSystemInstanceWithLog()
 		}
 	})
@@ -150,6 +155,15 @@ func applyStartupSyncRevisions() {
 // A success records the task read before the reload, so a write made during
 // the reload runs it again on the next tick; a failure keeps the old one.
 func syncNodeTopics(ctx context.Context) bool {
+	return syncNodeTopicsWithReader(ctx, model.GetLatestSystemTaskIDsContext)
+}
+
+// The reader argument keeps cancellation/order regressions independent of any
+// database fixture. Production always uses the context-aware model reader.
+func syncNodeTopicsWithReader(ctx context.Context, read func(context.Context, []string) (map[string]int64, error)) bool {
+	if ctx.Err() != nil {
+		return false
+	}
 	nodeSync.mu.Lock()
 	reloads := maps.Clone(nodeSync.reloads)
 	states := maps.Clone(nodeSync.states)
@@ -159,7 +173,15 @@ func syncNodeTopics(ctx context.Context) bool {
 	for i, topic := range topics {
 		taskTypes[i] = model.SyncTaskType(topic)
 	}
-	revisions, err := model.GetLatestSystemTaskIDs(taskTypes)
+	readCtx, cancelRead := context.WithTimeout(ctx, nodeSyncRevisionReadTimeout)
+	revisions, err := read(readCtx, taskTypes)
+	if err == nil {
+		err = readCtx.Err()
+	}
+	cancelRead()
+	if ctx.Err() != nil {
+		return false
+	}
 	nodeSync.mu.Lock()
 	failedBefore := nodeSync.listFailed
 	nodeSync.listFailed = err != nil
@@ -172,6 +194,9 @@ func syncNodeTopics(ctx context.Context) bool {
 	}
 	ran := false
 	for _, topic := range topics {
+		if ctx.Err() != nil {
+			return false
+		}
 		revision := revisions[model.SyncTaskType(topic)]
 		if state := states[topic]; state.AppliedAt != 0 && revision <= state.Revision {
 			continue
@@ -186,6 +211,10 @@ func syncNodeTopics(ctx context.Context) bool {
 			return reloads[topic](ctx)
 		}()
 		nodeSync.mu.Lock()
+		if ctx.Err() != nil {
+			nodeSync.mu.Unlock()
+			return false
+		}
 		state := nodeSync.states[topic]
 		previousError := state.Error
 		if err != nil {
@@ -199,7 +228,7 @@ func syncNodeTopics(ctx context.Context) bool {
 			common.SysError(common.LogText("failed to reload sync topic %s: %v", topic, err))
 		}
 	}
-	return ran
+	return ran && ctx.Err() == nil
 }
 
 func capSyncMessage(message string) string {
