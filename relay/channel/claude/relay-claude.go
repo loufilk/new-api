@@ -283,6 +283,12 @@ func recordClaudeServerToolUse(info *relaycommon.RelayInfo, serverToolUse *dto.C
 }
 
 func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo) {
+	// A normal message_stop completes the response, but cannot turn the
+	// message_start output count into authoritative final measured usage.
+	// Preserve the legacy charge inputs; only strict consumers use this fact.
+	if !claudeInfo.FinalOutputUsageReported {
+		common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageUnconfirmed, true)
+	}
 	// Claude input_tokens excludes cache reads and writes, so a fully cached
 	// prompt reports zero input; the prompt is uncounted only when the total
 	// with cache is zero as well. Zero output is uncounted only when content
@@ -377,7 +383,9 @@ func InterruptedStreamUsage(c *gin.Context, info *relaycommon.RelayInfo, observe
 		info.StreamStatus.MarkFailed(string(failure.GetErrorCode()), string(failure.GetErrorType()), failure.StatusCode)
 	}
 	common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, info.StreamStatus)
-	if observed.ResponseText.Len() != 0 && (!observed.Done || observed.Usage == nil || observed.Usage.CompletionTokens == 0) {
+	missingFinalUsage := !observed.FinalOutputUsageReported || observed.Usage == nil
+	missingOutputCount := observed.ResponseText.Len() != 0 && (observed.Usage == nil || observed.Usage.CompletionTokens == 0)
+	if (observed.StreamStarted || observed.ResponseText.Len() != 0) && (missingFinalUsage || missingOutputCount) {
 		common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageIncomplete, true)
 	}
 	if !dto.HasOpenAIUsageTokens(observed.Usage) {
@@ -462,6 +470,7 @@ func HandleClaudeResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		claudeInfo.Usage.PromptTokensDetails.CachedCreationTokens = claudeResponse.Usage.CacheCreationInputTokens
 		claudeInfo.Usage.ClaudeCacheCreation5mTokens = claudeResponse.Usage.GetCacheCreation5mTokens()
 		claudeInfo.Usage.ClaudeCacheCreation1hTokens = claudeResponse.Usage.GetCacheCreation1hTokens()
+		claudeInfo.Usage.CompletionTokenDetails.ReasoningTokens = claudeResponse.Usage.GetThinkingTokens()
 	}
 	var responseData []byte
 	switch info.RelayFormat {

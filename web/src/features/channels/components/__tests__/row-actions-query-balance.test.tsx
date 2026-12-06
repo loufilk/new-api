@@ -145,3 +145,47 @@ test.each([
     }
   }
 )
+
+test.each([
+  { base_url: 'https://ark.cn-beijing.volces.com', available: true },
+  { base_url: 'doubao-coding-plan', available: false },
+])(
+  'VolcEngine row menu exposes discovery only for a supported saved endpoint $base_url',
+  async ({ base_url, available }) => {
+    const channel = channelSchema.parse({
+      id: 3,
+      name: 'VolcEngine',
+      type: 45,
+      base_url,
+      key: '',
+      status: 1,
+      created_time: 1,
+      test_time: 0,
+      response_time: 0,
+      balance_updated_time: 0,
+    })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const user = userEvent.setup()
+    const view = render(
+      <QueryClientProvider client={client}>
+        <ChannelsProvider>
+          <TooltipProvider>
+            <DataTableRowActions row={{ original: channel } as Row<Channel>} />
+          </TooltipProvider>
+        </ChannelsProvider>
+      </QueryClientProvider>
+    )
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    await screen.findByRole('menuitem', { name: 'Test Connection' })
+    for (const name of ['Fetch Models', 'Upstream Updates']) {
+      const item = screen.queryByRole('menuitem', { name })
+      if (available) expect(item).toBeVisible()
+      else expect(item).not.toBeInTheDocument()
+    }
+    expect(api.get).not.toHaveBeenCalled()
+    view.unmount()
+    client.clear()
+  }
+)

@@ -597,6 +597,9 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 	if stopped := service.RelayRequestCancellation(c); stopped != nil {
 		return nil, stopped
 	}
+	if apiErr := service.ValidateTextOutputReservationHTTP(c, req, info); apiErr != nil {
+		return nil, apiErr
+	}
 	if err := validateModelTestOutputBudget(c, req); err != nil {
 		common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestUnsent, true)
 		c.Set("model_test_error_code", "output_budget_changed")

@@ -9,7 +9,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/moneyport"
-	"github.com/bytedance/gopkg/util/gopool"
 	"gorm.io/gorm"
 )
 
@@ -274,7 +273,7 @@ func (s *BillingSession) refundDurableLocked() {
 			case model.BillingRefundReady:
 				// This flag means ownership is durable, not that SQL has refunded.
 				s.refunded = true
-				gopool.Go(func() { executeBillingRefund(context.Background(), receipt.RequestID) })
+				submitImmediateBillingRefund(receipt.RequestID)
 				return
 			}
 		}

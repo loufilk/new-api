@@ -225,6 +225,9 @@ func SaveUserGroupPricing(ctx context.Context, identity AuthSessionIdentity, use
 		if err := lockGroupNamespace(tx); err != nil {
 			return err
 		}
+		if err := requireBillingLaneV1NamespaceDrainedTx(tx); err != nil {
+			return err
+		}
 		// A stale authorized request may have waited on the namespace lock.
 		// Revalidate root role, browser session/PAT, auth epoch, and PAT scope
 		// inside the same transaction as the policy and audit.

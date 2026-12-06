@@ -72,6 +72,9 @@ services:
       - BATCH_UPDATE_ENABLED=true  # 是否启用批量更新 (Whether to enable batch update)
       # CORE im.21 release guard: explicit roles; migrate is for one-shot compose run only.
       - NODE_TYPE=${NODE_TYPE:-master}
+      # Pass the requested role to the app's fail-fast guard; this is not a role split.
+      # Unsupported gateway/admin/worker values must not silently boot combined.
+      - NEWAPI_PROCESS_ROLE=${NEWAPI_PROCESS_ROLE:-combined}
       - CORE_IM21_ROLLOUT_MODE=${CORE_IM21_ROLLOUT_MODE:-locked}
       - CORE_IM21_MIGRATION_MODE=serve
       - CORE_IM21_RELEASE_ID

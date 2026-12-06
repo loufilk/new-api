@@ -304,7 +304,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 			streamFailure = NewStreamResponseError(info, err)
 			sr.Stop(streamFailure)
 		}
-	})
+	}, helper.WithFirstResponsePredicate(hasOpenAIStreamOutput))
 
 	info.StreamStatus.RequireTerminal()
 	if streamFailure == nil {
@@ -456,6 +456,7 @@ func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[str
 }
 
 func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
+	info.NativeBufferedOpenAIChatUsage = false
 	defer service.CloseResponseBodyGracefully(resp)
 
 	var simpleResponse dto.OpenAITextResponse
@@ -517,13 +518,22 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 		forceFormat = true
 	}
 
+	observedNativeUsage := resp.StatusCode == http.StatusOK && hasNativeBufferedChatUsage(info, responseBody, &simpleResponse)
+	// Restrict the new strict-mode provenance check to this native wire contract;
+	// converted and legacy-off billing retain their existing behaviour.
+	if info.OutputReservation != nil && info.OutputReservation.Mode == "enforce" &&
+		!info.IsStream && info.ChannelType == constant.ChannelTypeOpenAI &&
+		info.RelayMode == relayconstant.RelayModeChatCompletions && info.RelayFormat == types.RelayFormatOpenAI &&
+		info.GetFinalRequestRelayFormat() == types.RelayFormatOpenAI &&
+		!hasConfirmedBufferedChatTokenCounts(responseBody, &simpleResponse) {
+		common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageUnconfirmed, true)
+	}
+
 	usageModified := false
 	if simpleResponse.Usage.PromptTokens == 0 {
-		if common.IsPrivateKeyDiagnosticLog(c) {
-			// Otherwise the diagnostic's read-only consume-log projection
-			// could confuse ordinary token estimation with measured usage.
-			common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
-		}
+		// Estimation provenance is needed by strict reservation and recovery too,
+		// not only the diagnostic UI. Legacy-off price calculation stays unchanged.
+		common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
 		completionTokens := simpleResponse.Usage.CompletionTokens
 		if completionTokens == 0 {
 			for _, choice := range simpleResponse.Choices {
@@ -585,6 +595,7 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 	}
 
 	service.IOCopyBytesGracefully(c, resp, responseBody)
+	info.NativeBufferedOpenAIChatUsage = observedNativeUsage
 
 	return &simpleResponse.Usage, nil
 }

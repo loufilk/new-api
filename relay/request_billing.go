@@ -5,6 +5,9 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"reflect"
+	"strconv"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -12,11 +15,13 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
@@ -30,6 +35,134 @@ const requestBillingNotSubmittedKey = "request_billing_not_submitted"
 // delivery decision so an owner-only diagnostic never misstates it as rejected.
 func RequestBillingDeliveryUnknown(c *gin.Context) bool {
 	return c.GetBool(requestBillingDeliveryUnknownKey)
+}
+
+// CheckScopedChatBillingHandoff is an intentionally uncalled, scoped-only
+// pre-estimator seam. It never authorizes estimation, a hold or a send: even a
+// structurally supported DTO returns a fixed refusal until the original bounded
+// body/parse receipt and concrete native sender/attempt proof are wired. A caller
+// MUST NOT interpret its errors as permission to fall back to ordinary billing.
+// In particular, this must not be inserted into PrepareRequestBilling to infer
+// scope from a missing marker. Ordinary/global paths remain completely separate.
+func CheckScopedChatBillingHandoff(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	refuse := func() *types.NewAPIError {
+		return types.NewError(errors.New("scoped chat billing handoff is not qualified"), "scoped_chat_billing_handoff_unavailable",
+			types.ErrOptionWithStatusCode(http.StatusServiceUnavailable), types.ErrOptionWithSkipRetry())
+	}
+	if info == nil || info.RelayFormat != types.RelayFormatOpenAI || info.RelayMode != relayconstant.RelayModeChatCompletions {
+		return refuse()
+	}
+	mode, scoped, err := service.PinnedTextOutputReservationIngress(c, info.RelayFormat, info.UserId, info.TokenId)
+	if err != nil || !scoped || mode != "enforce" {
+		return refuse() // No re-Pin, current config read or ordinary-path fallback.
+	}
+	request, ok := info.Request.(*dto.GeneralOpenAIRequest)
+	if !ok || request == nil || request.Model != info.OriginModelName || !scopedChatBillingDTOIsPlainText(request) ||
+		info.IsStream != (request.Stream != nil && *request.Stream) {
+		return types.NewError(errors.New("scoped chat billing requires an unchanged bounded plain-text request"), "scoped_chat_billing_request_unsupported",
+			types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
+	}
+	// No request methods (GetTokenCountMeta/MarshalJSON/etc.), body reads,
+	// estimator/media work, moderation bypass, pricing or wallet writes above.
+	// A matching model/cap and pin are not original-body or native-wire evidence.
+	return refuse()
+}
+
+func scopedChatBillingDTOIsPlainText(request *dto.GeneralOpenAIRequest) bool {
+	if request == nil || len(request.Model) == 0 || len(request.Model) > 256 ||
+		(request.MaxTokens == nil) == (request.MaxCompletionTokens == nil) {
+		return false
+	}
+	cap := request.MaxTokens
+	if cap == nil {
+		cap = request.MaxCompletionTokens
+	}
+	if *cap == 0 || uint64(*cap) > uint64(common.MaxRequestTokens) {
+		return false
+	}
+	// Reuse the pure raw classifier's model/alias rules with bounded primitive
+	// data only. This probe is NOT the original body and never creates a receipt.
+	modelProbe := `{"model":` + strconv.Quote(request.Model) + `,"messages":[{"role":"user","content":""}],"max_tokens":1}`
+	if service.ValidateScopedTextIngressShape([]byte(modelProbe), types.RelayFormatOpenAI) != nil {
+		return false
+	}
+	if request.StreamOptions != nil && (request.Stream == nil || !*request.Stream || !request.StreamOptions.IncludeUsage || request.StreamOptions.IncludeObfuscation) {
+		return false
+	}
+	if request.Store != nil && (len(request.Store) != 5 || string(request.Store) != "false") {
+		return false
+	}
+	// IsZero inspects fields without invoking methods. Clearing the allowlist
+	// on a shallow local copy also rejects newly added, nonzero DTO controls and
+	// nil-vs-empty raw tool fields; MarshalJSON could silently drop some of them.
+	rest := *request
+	rest.Model, rest.Messages, rest.Stream, rest.StreamOptions = "", nil, nil, nil
+	rest.MaxTokens, rest.MaxCompletionTokens, rest.Store = nil, nil, nil
+	if !reflect.ValueOf(rest).IsZero() || len(request.Messages) == 0 || len(request.Messages) > 8192 {
+		return false
+	}
+	bytesLeft, nodesLeft := service.MaxScopedTextIngressBytes-len(request.Model), 8192
+	consumeText := func(value string) bool {
+		if len(value) > bytesLeft || !utf8.ValidString(value) {
+			return false
+		}
+		bytesLeft -= len(value)
+		return true
+	}
+	for _, message := range request.Messages {
+		nodesLeft--
+		if nodesLeft < 0 {
+			return false
+		}
+		switch message.Role {
+		case "system", "developer", "user", "assistant":
+		default:
+			return false
+		}
+		if !consumeText(message.Role) {
+			return false
+		}
+		if message.Name != nil {
+			if len(*message.Name) == 0 || len(*message.Name) > 64 || !consumeText(*message.Name) {
+				return false
+			}
+			for _, ch := range *message.Name {
+				if !(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || ch == '_' || ch == '-') {
+					return false
+				}
+			}
+		}
+		remainder := message
+		remainder.Role, remainder.Content, remainder.Name = "", nil, nil
+		if !reflect.ValueOf(remainder).IsZero() {
+			return false // Includes tools, reasoning and pre-populated media cache.
+		}
+		switch content := message.Content.(type) {
+		case string:
+			if !consumeText(content) {
+				return false
+			}
+		case []any:
+			if len(content) == 0 || len(content) > nodesLeft {
+				return false
+			}
+			nodesLeft -= len(content)
+			for _, raw := range content {
+				block, ok := raw.(map[string]any)
+				if !ok || len(block) != 2 {
+					return false
+				}
+				kind, kindOK := block["type"].(string)
+				text, textOK := block["text"].(string)
+				if !kindOK || kind != "text" || !textOK || !consumeText(text) {
+					return false
+				}
+			}
+		default:
+			return false // No method calls, media objects, arbitrary maps or trees.
+		}
+	}
+	return true
 }
 
 // PrepareRequestBilling estimates and reserves one request's charge. Transports
@@ -66,16 +199,11 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 	}
 	info.SetEstimatePromptTokens(tokens)
 
-	priceData, err := helper.ModelPriceHelper(c, info, tokens, meta)
-	if err != nil {
-		if errors.Is(err, model.ErrUserGroupPricingUnavailable) {
-			return types.NewError(errors.New(i18n.T(c, i18n.MsgUserGroupPricingUnavailable)), "user_group_pricing_unavailable", types.ErrOptionWithStatusCode(http.StatusServiceUnavailable), types.ErrOptionWithSkipRetry())
-		}
-		if errors.Is(err, model.ErrGroupConfigChanged) {
-			return types.NewError(errors.New(i18n.T(c, i18n.MsgGroupConfigChanged)), "group_config_changed", types.ErrOptionWithStatusCode(http.StatusServiceUnavailable), types.ErrOptionWithSkipRetry())
-		}
-		return types.NewError(err, types.ErrorCodeModelPriceError, types.ErrOptionWithStatusCode(http.StatusBadRequest))
+	quotaSetting := operation_setting.SnapshotQuotaSetting()
+	if apiErr := prepareRequestBillingQuote(c, info, tokens, meta, quotaSetting); apiErr != nil {
+		return apiErr
 	}
+	priceData := info.PriceData
 	if apiErr := service.CheckModelTestAccess(c); apiErr != nil {
 		return apiErr
 	}
@@ -87,6 +215,22 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 		return nil
 	}
 	return service.PreConsumeBilling(c, priceData.QuotaToPreConsume, info)
+}
+
+// prepareRequestBillingQuote prepares the price and optional text reserve
+// with one quota policy for both stages, without acquiring a billing hold.
+func prepareRequestBillingQuote(c *gin.Context, info *relaycommon.RelayInfo, tokens int, meta *types.TokenCountMeta, quotaSetting operation_setting.QuotaSetting) *types.NewAPIError {
+	_, err := helper.ModelPriceHelperWithQuotaSetting(c, info, tokens, meta, quotaSetting)
+	if err != nil {
+		if errors.Is(err, model.ErrUserGroupPricingUnavailable) {
+			return types.NewError(errors.New(i18n.T(c, i18n.MsgUserGroupPricingUnavailable)), "user_group_pricing_unavailable", types.ErrOptionWithStatusCode(http.StatusServiceUnavailable), types.ErrOptionWithSkipRetry())
+		}
+		if errors.Is(err, model.ErrGroupConfigChanged) {
+			return types.NewError(errors.New(i18n.T(c, i18n.MsgGroupConfigChanged)), "group_config_changed", types.ErrOptionWithStatusCode(http.StatusServiceUnavailable), types.ErrOptionWithSkipRetry())
+		}
+		return types.NewError(err, types.ErrorCodeModelPriceError, types.ErrOptionWithStatusCode(http.StatusBadRequest))
+	}
+	return service.PrepareTextOutputReservationWithQuotaSetting(c, info, meta, quotaSetting)
 }
 
 // RefundFailedRequestBilling applies the common final-failure policy after all

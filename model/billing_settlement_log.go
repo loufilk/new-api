@@ -85,6 +85,7 @@ func ReconcileBillingSettlementLog(ctx context.Context, receipt BillingFinalizat
 		if result.RowsAffected != 1 {
 			return errors.New("settled usage log changed concurrently")
 		}
+		InvalidateLogStatistics(log.UserId)
 	}
 	return DB.WithContext(ctx).Model(&BillingFinalization{}).Where("request_id = ? AND state = ? AND actual_quota = ? AND settlement_recovery = ?", owner.RequestID, BillingSettled, owner.ActualQuota, owner.SettlementRecovery).Update("settlement_log_retry_at", 0).Error
 }

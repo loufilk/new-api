@@ -88,6 +88,10 @@ const (
 	ContextKeyUpstreamExplicitRejection    ContextKey = "upstream_explicit_rejection"
 	// UsageIncomplete records observed work whose retained snapshot cannot price all of it.
 	ContextKeyUpstreamResponseUsageIncomplete ContextKey = "upstream_response_usage_incomplete"
+	// UsageUnconfirmed reports a normal terminal whose provider usage is not
+	// authoritative. Strict reservation may require review without changing the
+	// legacy successful-settlement policy or its locally counted usage marker.
+	ContextKeyUpstreamResponseUsageUnconfirmed ContextKey = "upstream_response_usage_unconfirmed"
 
 	ContextKeyAutoGroup           ContextKey = "auto_group"
 	ContextKeyAutoGroupIndex      ContextKey = "auto_group_index"

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"strings"
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
@@ -18,7 +17,6 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
-	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -42,7 +40,9 @@ type BillingSession struct {
 	taskOwned               bool
 	actualSettled           int
 	billingIdentity         *model.BillingFinalization
+	accountAdmission        *billingAccountAdmissionSelection // Optional immutable request selection; nil preserves legacy behavior.
 	terminalReceipt         *model.BillingFinalization
+	scopedChatInitialHold   scopedChatInitialHoldObservation
 	settlementUncertain     bool
 	settlementIntent        *int                             // Frozen observed charge, even if persisting it fails.
 	settlementRecovery      *model.BillingSettlementRecovery // Explicit measured text usage only.
@@ -226,19 +226,28 @@ func (s *BillingSession) Refund(c *gin.Context) {
 	subscriptionId := s.relayInfo.SubscriptionId
 	funding := s.funding
 
-	gopool.Go(func() {
+	submitLegacyRefund(func(enqueueCache func(func() error), markUnknown func()) {
 		// 1) 退还资金来源
 		if err := funding.Refund(); err != nil {
+			if markUnknown != nil {
+				markUnknown()
+			}
 			common.SysLog(common.LogText("error refunding billing source: %s", err.Error()))
 		}
 		if extraReserved > 0 && funding.Source() == BillingSourceSubscription && subscriptionId > 0 {
 			if err := model.PostConsumeUserSubscriptionDelta(subscriptionId, -int64(extraReserved)); err != nil {
+				if markUnknown != nil {
+					markUnknown()
+				}
 				common.SysLog(common.LogText("error refunding subscription extra reserved quota: %s", err.Error()))
 			}
 		}
 		// 2) 退还令牌额度
 		if tokenConsumed > 0 && !isPlayground {
-			if err := model.IncreaseTokenQuotaForRefund(tokenId, tokenKey, tokenConsumed); err != nil {
+			if err := model.IncreaseTokenQuotaForRefundWithCacheExecutor(tokenId, tokenKey, tokenConsumed, enqueueCache); err != nil {
+				if markUnknown != nil {
+					markUnknown()
+				}
 				common.SysLog(common.LogText("error refunding token quota: %s", err.Error()))
 			}
 		}
@@ -351,10 +360,18 @@ func (s *BillingSession) reserve(targetQuota int, requireAvailableQuota bool) er
 			return err
 		}
 	}
-	if s.taskOwned {
+	if s.taskOwned || s.settled || s.refunded {
 		return model.ErrBillingFinalized
 	}
-	if s.settled || s.refunded || s.trusted && !requireAvailableQuota || targetQuota <= s.preConsumedQuota {
+	if s.accountAdmission != nil {
+		if targetQuota < 0 || targetQuota > common.MaxQuota {
+			return model.ErrBillingAccountAdmissionUnavailable
+		}
+		// Even an already-covered retry must re-read the SAME pinned policy.
+		// Revalidation does not create dispatch authority or a replacement owner.
+		return s.reserveDurableLocked(max(targetQuota, s.preConsumedQuota), false)
+	}
+	if s.trusted && !requireAvailableQuota || targetQuota <= s.preConsumedQuota {
 		return nil
 	}
 
@@ -419,12 +436,12 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 
 	var fundingErr error
 	if s.durableTerminalSource() {
-		fundingErr = s.reserveDurableLocked(effectiveQuota, true)
+		fundingErr = s.reserveDurableLocked(effectiveQuota, true, c)
 		if fundingErr == nil {
 			return nil
 		}
-		if errors.Is(fundingErr, model.ErrBillingTokenInsufficient) {
-			return types.NewErrorWithStatusCode(fundingErr, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		if tokenErr := billingTokenReservationError(c, fundingErr); tokenErr != nil {
+			return tokenErr
 		}
 	} else {
 		// ---- 1) Alternate funding retains its declared independent contract. ----
@@ -451,7 +468,6 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 		if errors.Is(err, ErrModelBonusNotSupported) {
 			return types.NewErrorWithStatusCode(err, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
-		// TODO: model 层应定义哨兵错误（如 ErrNoActiveSubscription），用 errors.Is 替代字符串匹配
 		if errors.Is(err, moneyport.ErrWalletInsufficientBalance) {
 			userQuota, quotaErr := model.GetUserQuota(s.relayInfo.UserId, false)
 			if quotaErr != nil {
@@ -462,11 +478,18 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
-		errMsg := err.Error()
-		if strings.Contains(errMsg, "no active subscription") || strings.Contains(errMsg, "subscription quota insufficient") {
-			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgQuotaSubscriptionInsufficient, map[string]any{"Error": errMsg})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		if s.funding.Source() == BillingSourceSubscription {
+			if apiErr := subscriptionPreConsumeClientError(c, err); apiErr != nil {
+				return apiErr
+			}
 		}
-		return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+		// Preserve an extension's explicit API error contract, as NewError did
+		// before the generic-message fallback. Do not rewrite it to HTTP 500.
+		var declared *types.NewAPIError
+		if errors.As(err, &declared) {
+			return types.NewError(declared, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+		}
+		return newBillingReservationClientError(c, err, types.ErrorCodeUpdateDataError, http.StatusInternalServerError, i18n.MsgUpdateFailed)
 	}
 
 	s.preConsumedQuota = effectiveQuota
@@ -475,6 +498,30 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 	s.syncRelayInfo()
 
 	return nil
+}
+
+// subscriptionPreConsumeDenialMessage retains the exact localized public error
+// without letting a generic API error code authorize another funding source.
+type subscriptionPreConsumeDenialMessage string
+
+func (m subscriptionPreConsumeDenialMessage) Error() string { return string(m) }
+
+func subscriptionPreConsumeClientError(c *gin.Context, err error) *types.NewAPIError {
+	if !errors.Is(err, model.ErrSubscriptionPreConsumeNoActive) &&
+		!errors.Is(err, model.ErrSubscriptionPreConsumeInsufficient) {
+		return nil
+	}
+	message := i18n.T(c, i18n.MsgQuotaSubscriptionInsufficient, map[string]any{"Error": err.Error()})
+	return types.NewErrorWithStatusCode(subscriptionPreConsumeDenialMessage(message), types.ErrorCodeInsufficientUserQuota,
+		http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+}
+
+func subscriptionPreConsumeAllowsWalletFallback(apiErr *types.NewAPIError) bool {
+	if apiErr == nil || apiErr.GetErrorCode() != types.ErrorCodeInsufficientUserQuota {
+		return false
+	}
+	_, confirmed := apiErr.Err.(subscriptionPreConsumeDenialMessage)
+	return confirmed
 }
 
 func (s *BillingSession) reserveFunding(delta int) error {
@@ -691,7 +738,7 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		}
 		session, apiErr := trySubscription()
 		if apiErr != nil {
-			if apiErr.GetErrorCode() == types.ErrorCodeInsufficientUserQuota {
+			if subscriptionPreConsumeAllowsWalletFallback(apiErr) {
 				// 仅当用户的活跃订阅允许钱包回退时才回退到钱包，否则返回订阅额度不足错误
 				allowOverflow, overflowErr := model.UserActiveSubscriptionsAllowWalletOverflow(relayInfo.UserId)
 				if overflowErr != nil {

@@ -604,6 +604,7 @@ func KeyDiagnosticTokenAuth(resolve func(*gin.Context) (*model.Token, error)) fu
 
 func relayTokenAuth(resolve func(*gin.Context) (*model.Token, error)) func(c *gin.Context) {
 	return func(c *gin.Context) {
+		clearAuthenticatedFiniteKeyRevision(c)
 		groupRead, groupErr := model.BeginGroupConfigRead(c.Request.Context())
 		if groupErr != nil {
 			abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgGroupConfigChanged), "group_config_changed")
@@ -755,6 +756,9 @@ func relayTokenAuth(resolve func(*gin.Context) (*model.Token, error)) func(c *gi
 			abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
 			return
 		}
+		if resolve == nil {
+			recordAuthenticatedFiniteKeyRevision(c, token)
+		}
 		c.Next()
 	}
 }
@@ -784,6 +788,7 @@ func apiKeyFromWebSocketSubprotocol(protocols string) (string, bool) {
 }
 
 func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) error {
+	clearAuthenticatedFiniteKeyRevision(c)
 	if token == nil {
 		return fmt.Errorf("token is nil")
 	}

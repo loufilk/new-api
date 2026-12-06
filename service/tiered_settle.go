@@ -207,6 +207,10 @@ func refreshTieredBillingGroup(relayInfo *relaycommon.RelayInfo) (*billingexpr.B
 // estimate before sending. If the initial group was free and skipped
 // pre-consume, switching to a paid group creates the session at that point.
 func PrepareTieredBillingForSelectedGroup(c *gin.Context, relayInfo *relaycommon.RelayInfo) *types.NewAPIError {
+	if apiErr := CheckTextOutputReservationTransport(c, relayInfo); apiErr != nil {
+		return apiErr
+	}
+
 	// A free Realtime connection owns a zero wallet identity, not permission
 	// to use paid sources. Stop here rather than dispatch and misprice its
 	// later usage (or silently switch a subscription user to wallet billing).
@@ -256,6 +260,9 @@ func PrepareTieredBillingForSelectedGroup(c *gin.Context, relayInfo *relaycommon
 					return apiErr
 				}
 			} else if err := relayInfo.Billing.ReserveBeforeSubmit(quota); err != nil {
+				if admissionErr := billingAccountAdmissionReservationError(c, err); admissionErr != nil {
+					return admissionErr
+				}
 				return types.NewErrorWithStatusCode(err, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 			}
 			relayInfo.FinalPreConsumedQuota = relayInfo.Billing.GetPreConsumedQuota()
@@ -284,9 +291,15 @@ func PrepareTieredBillingForSelectedGroup(c *gin.Context, relayInfo *relaycommon
 	}
 	if snap.EstimatedQuotaAfterGroup > previousEstimate {
 		if err := relayInfo.Billing.ReserveBeforeSubmit(snap.EstimatedQuotaAfterGroup); err != nil {
+			if admissionErr := billingAccountAdmissionReservationError(c, err); admissionErr != nil {
+				return admissionErr
+			}
 			return types.NewErrorWithStatusCode(err, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 		}
 	} else if err := relayInfo.Billing.Reserve(snap.EstimatedQuotaAfterGroup); err != nil {
+		if admissionErr := billingAccountAdmissionReservationError(c, err); admissionErr != nil {
+			return admissionErr
+		}
 		return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
 	}
 	relayInfo.FinalPreConsumedQuota = relayInfo.Billing.GetPreConsumedQuota()
@@ -314,6 +327,14 @@ func TryTieredSettle(relayInfo *relaycommon.RelayInfo, params billingexpr.TokenP
 	}
 
 	tr, err := billingexpr.ComputeTieredQuotaWithRequest(snap, params, requestInput)
+	if state := relayInfo.OutputReservation; state != nil && state.Mode == "enforce" && (err != nil || tr.Clamp != nil) {
+		state.SettlementBlocked = true
+		state.Status = "actual_price_unconfirmed"
+		if err == nil {
+			noteQuotaClamp(relayInfo, tr.Clamp)
+		}
+		return true, 0, nil
+	}
 	if err != nil {
 		quota = relayInfo.FinalPreConsumedQuota
 		if quota <= 0 {

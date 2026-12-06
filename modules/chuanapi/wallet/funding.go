@@ -46,9 +46,30 @@ func RegisterFundingFactory(reg *moneyport.FactoryRegistry) error {
 	if reg == nil {
 		return errors.New("chuanapi wallet: nil funding factory registry")
 	}
-	return reg.Register(moneyport.SourceWallet, moneyport.FundingFactoryFunc(func(request moneyport.FactoryRequest) (moneyport.FundingSource, error) {
+	return reg.RegisterWalletAdmissionFactory(moneyport.FundingFactoryFunc(func(request moneyport.FactoryRequest) (moneyport.FundingSource, error) {
 		return NewFunding(request)
-	}))
+	}), checkAccountAdmissionFunding)
+}
+
+// checkAccountAdmissionFunding is the only built-in composition validator.
+// Keep concrete identity here, not in service or the generic moneyport package.
+// Wrapped/embedded Funding implementations are intentionally not accepted.
+// Receipt state may legitimately change after a committed reserve; construction
+// identity and debit order may not. Quote/Key/authorization checks remain host-owned.
+func checkAccountAdmissionFunding(expected moneyport.FactoryRequest, original, current moneyport.FundingSource) bool {
+	pinned, pinnedOK := original.(*Funding)
+	active, activeOK := current.(*Funding)
+	if !pinnedOK || !activeOK || pinned == nil || active == nil || pinned != active ||
+		active.userID != expected.UserID || active.requestID != expected.RequestID ||
+		len(active.debitOrder) != len(expected.AccountOrder) {
+		return false
+	}
+	for i, account := range active.debitOrder {
+		if string(account) != expected.AccountOrder[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (w *Funding) UsesHostBillingFinalization() bool { return true }

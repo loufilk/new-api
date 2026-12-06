@@ -27,8 +27,9 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getTaskPluginOptions } from '../api'
-import { CHANNEL_TYPE_TASK_PLUGIN, MODEL_FETCHABLE_TYPES } from '../constants'
+import { CHANNEL_TYPE_TASK_PLUGIN } from '../constants'
 import { parseChannelSettings } from '../lib/channel-utils'
+import { isBuiltinChannelModelFetchable } from '../lib/model-discovery-capability'
 import type { Channel } from '../types'
 
 /** Whether the user may read the plugin options, which only binding needs. */
@@ -63,7 +64,7 @@ export function useTaskPluginOption(pluginKey?: string) {
  * server answers whether the plugin can list models.
  */
 export function useChannelModelFetchable(
-  channel: Pick<Channel, 'type' | 'setting'>
+  channel: Pick<Channel, 'type' | 'setting' | 'base_url'>
 ) {
   const canBind = useCanBindTaskPlugins()
   const pluginKey =
@@ -71,7 +72,7 @@ export function useChannelModelFetchable(
       ? parseChannelSettings(channel.setting)?.task_plugin_key
       : undefined
   const plugin = useTaskPluginOption(pluginKey)
-  if (MODEL_FETCHABLE_TYPES.has(channel.type)) return true
+  if (isBuiltinChannelModelFetchable(channel)) return true
   if (!pluginKey) return false
   return !canBind || plugin?.provider === true
 }

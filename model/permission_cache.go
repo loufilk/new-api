@@ -62,6 +62,9 @@ func advanceUserPermissionRevisionTx(tx *gorm.DB, id int) error {
 	if user.CacheRevision < 1 || user.CacheRevision >= maxPermissionRevision {
 		return fmt.Errorf("invalid user permission revision")
 	}
+	if err := stopBillingLaneV1UserGrantsTx(tx, id); err != nil {
+		return err
+	}
 	pending, revision := userPermissionKeys(id)
 	if err := beginPermissionCacheMutation(tx.Statement.Context, pending, getUserCacheKey(id), revision, true); err != nil {
 		return err
@@ -71,11 +74,14 @@ func advanceUserPermissionRevisionTx(tx *gorm.DB, id int) error {
 
 func advanceTokenPermissionRevisionTx(tx *gorm.DB, id int) error {
 	var token Token
-	if err := lockForUpdate(tx).Select("id", commonKeyCol, "cache_revision").First(&token, id).Error; err != nil {
+	if err := lockForUpdate(tx).Select("id", "user_id", commonKeyCol, "cache_revision").First(&token, id).Error; err != nil {
 		return err
 	}
 	if token.CacheRevision < 1 || token.CacheRevision >= maxPermissionRevision {
 		return fmt.Errorf("invalid token permission revision")
+	}
+	if err := stopBillingLaneV1TokenGrantsTx(tx, token.UserId, id); err != nil {
+		return err
 	}
 	pending, revision := tokenPermissionKeys(token.Key)
 	if err := beginPermissionCacheMutation(tx.Statement.Context, pending, getTokenCacheKey(token.Key), revision, false); err != nil {

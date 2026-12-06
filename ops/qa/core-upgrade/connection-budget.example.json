@@ -1,0 +1,15 @@
+{
+  "pg_max_connections": 100,
+  "pg_reserved_connections": 3,
+  "operator_and_recovery_reserve": 7,
+  "other_clients_max": 0,
+  "includes_surge_and_old_workers": true,
+  "process_groups": [
+    {"name": "current-combined", "simultaneous_instances": 1,
+     "primary_pool_max": 50, "log_uses_primary_pool": true,
+     "separate_log_pool_max": 0, "other_pools_max": 0},
+    {"name": "overlapping-candidate-combined", "simultaneous_instances": 1,
+     "primary_pool_max": 50, "log_uses_primary_pool": true,
+     "separate_log_pool_max": 0, "other_pools_max": 0}
+  ]
+}

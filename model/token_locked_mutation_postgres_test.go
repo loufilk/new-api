@@ -49,6 +49,55 @@ func TestBillingLockedTokenMutationPostgres(t *testing.T) {
 		return token, BillingFinalization{RequestID: name, UserID: user.Id, Source: "wallet", TokenID: token.Id, TokenFingerprint: BillingTokenFingerprint(token.Key)}
 	}
 
+	for _, scenario := range []string{"disabled", "expired", "stale_unlimited", "valid_unlimited", "no_broaden_old_limited"} {
+		t.Run("new_reservation_authorization_"+scenario, func(t *testing.T) {
+			token, receipt := seed(t)
+			snapshotUnlimited := false
+			updates := map[string]any{}
+			switch scenario {
+			case "disabled":
+				updates["status"] = common.TokenStatusDisabled
+			case "expired":
+				updates["expired_time"] = common.GetTimestamp() - 1
+			case "stale_unlimited":
+				snapshotUnlimited = true
+				updates["unlimited_quota"] = false
+				updates["remain_quota"] = 1
+			case "valid_unlimited":
+				snapshotUnlimited = true
+				updates["unlimited_quota"] = true
+				updates["remain_quota"] = 1
+			case "no_broaden_old_limited":
+				updates["unlimited_quota"] = true
+				updates["remain_quota"] = 1
+			}
+			require.NoError(t, db.Model(&token).Updates(updates).Error)
+			var before Token
+			require.NoError(t, db.First(&before, token.Id).Error)
+			err := db.Transaction(func(tx *gorm.DB) error { return ReserveBillingTokenTx(tx, &receipt, 20, snapshotUnlimited) })
+			var after Token
+			require.NoError(t, db.First(&after, token.Id).Error)
+			if scenario == "valid_unlimited" {
+				require.NoError(t, err)
+				require.Equal(t, -19, after.RemainQuota)
+			} else {
+				require.Error(t, err)
+				require.Equal(t, before.RemainQuota, after.RemainQuota)
+				require.Equal(t, before.UsedQuota, after.UsedQuota)
+			}
+			if scenario == "disabled" || scenario == "expired" {
+				require.ErrorIs(t, err, ErrTokenInvalid)
+				// A previously authorised, already-dispatched owner still finalizes on
+				// its original Key without reviving or changing that Key's permissions.
+				require.NoError(t, db.Transaction(func(tx *gorm.DB) error { return ApplyBillingTokenDeltaTx(tx, &receipt, -13) }))
+				require.NoError(t, db.First(&after, token.Id).Error)
+				require.Equal(t, before.Status, after.Status)
+				require.Equal(t, before.ExpiredTime, after.ExpiredTime)
+				require.Equal(t, before.RemainQuota-13, after.RemainQuota)
+			}
+		})
+	}
+
 	for _, path := range []struct {
 		name  string
 		apply func(*gorm.DB, Token, BillingFinalization) error

@@ -13,7 +13,10 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/internal/projectiontestpg"
+	"github.com/QuantumNous/new-api/internal/scopedoriginalpgqa"
 	"github.com/glebarez/sqlite"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/mysql"
@@ -22,11 +25,44 @@ import (
 	"gorm.io/gorm/schema"
 )
 
+// Assigned only in the dedicated source-QA build tag. Its isolated bootstrap
+// bypasses every generic migration/fixture branch below.
+var scopedOriginalPGTestMain func(*testing.M) int
+
 func TestMain(m *testing.M) {
+	laneOptIn, laneOptInSet := os.LookupEnv(laneKeyFenceQAOptInEnvironment)
+	switch laneKeyFenceQASelection(laneKeyFenceQATestMain != nil, laneOptInSet, laneOptIn, os.Getenv(scopedoriginalpgqa.OptInEnvironment)) {
+	case scopedoriginalpgqa.Refuse:
+		panic("original Key fence QA requires its dedicated build tag and exact opt-ins")
+	case scopedoriginalpgqa.Dedicated:
+		os.Exit(laneKeyFenceQATestMain(m))
+	}
+	switch scopedoriginalpgqa.Selection(scopedOriginalPGTestMain != nil, os.Getenv(scopedoriginalpgqa.OptInEnvironment)) {
+	case scopedoriginalpgqa.Refuse:
+		panic("scoped original PG QA requires both its dedicated build tag and exact opt-in")
+	case scopedoriginalpgqa.Dedicated:
+		os.Exit(scopedOriginalPGTestMain(m))
+	}
 	var dialector gorm.Dialector
 	nativeDSN := os.Getenv("TEST_MODEL_POSTGRES_DSN")
 	mysqlDSN := os.Getenv("TEST_MODEL_MYSQL_DSN")
-	if nativeDSN != "" {
+	if os.Getenv(projectiontestpg.OptInEnv) != "" {
+		cfg, err := projectiontestpg.Config(nativeDSN)
+		if err != nil {
+			panic("projection fixture config refused before connection")
+		}
+		projectionFixtureConfig = cfg
+		pool := stdlib.OpenDB(*cfg)
+		dialector = postgres.New(postgres.Config{Conn: pool, PreferSimpleProtocol: true})
+	} else if os.Getenv(laneOuterCommitOptIn) != "" {
+		// Opt-in COMMIT fixtures require pre-DDL isolation checks. Reuse the
+		// exact checked PGX configuration, never reparse the original DSN.
+		pool, err := openLaneOuterCommitTestMainPool(nativeDSN)
+		if err != nil {
+			panic(err.Error())
+		}
+		dialector = postgres.New(postgres.Config{Conn: pool, PreferSimpleProtocol: true})
+	} else if nativeDSN != "" {
 		parsed, err := url.Parse(nativeDSN)
 		if err != nil || !net.ParseIP(parsed.Hostname()).IsLoopback() {
 			panic("TEST_MODEL_POSTGRES_DSN must name a disposable loopback PostgreSQL fixture")
@@ -42,6 +78,9 @@ func TestMain(m *testing.M) {
 	}
 	db, err := gorm.Open(dialector, &gorm.Config{})
 	if err != nil {
+		if projectionFixtureConfig != nil {
+			panic("projection fixture connection failed")
+		}
 		panic("failed to open test db: " + err.Error())
 	}
 	DB = db
@@ -73,7 +112,22 @@ func TestMain(m *testing.M) {
 		sqlDB.SetMaxOpenConns(1)
 	}
 
-	if err := db.AutoMigrate(append([]any{
+	migrationDB := db
+	var cancelMigration context.CancelFunc
+	if projectionFixtureConfig != nil {
+		var migrationCtx context.Context
+		migrationCtx, cancelMigration = context.WithTimeout(context.Background(), 35*time.Second)
+		defer cancelMigration()
+		migrationDB = db.WithContext(migrationCtx).Begin()
+		if migrationDB.Error != nil {
+			panic("projection fixture transaction unavailable")
+		}
+		if err := projectiontestpg.PreDDL(migrationDB, projectionFixtureConfig, true); err != nil {
+			_ = migrationDB.Rollback().Error
+			panic("projection fixture refused before TestMain DDL")
+		}
+	}
+	if err := migrationDB.AutoMigrate(append([]any{
 		&Task{},
 		&Option{},
 		&GroupRenameOperation{},
@@ -112,9 +166,19 @@ func TestMain(m *testing.M) {
 		&ReferralCommission{},
 		&UserAccessToken{},
 	}, append(append(append([]any{&PaymentReceipt{}, &RedemptionMutation{}, &AgentRedemptionAccount{}, &AgentRedemptionLedger{}, &AgentRedemptionOperation{}, &AgentInvitation{}, &AgentInvitationPolicy{}, &AgentInvitationPolicyAudit{}}, AgentPlatformModels()...), BonusSourceModels()...), ReferralRewardModels()...)...)...); err != nil {
+		if projectionFixtureConfig != nil {
+			_ = migrationDB.Rollback().Error
+			panic("projection fixture migration failed")
+		}
 		panic("failed to migrate: " + err.Error())
 	}
+	if projectionFixtureConfig != nil && migrationDB.Commit().Error != nil {
+		panic("projection fixture migration commit unconfirmed")
+	}
 
+	if cancelMigration != nil {
+		cancelMigration()
+	}
 	os.Exit(m.Run())
 }
 

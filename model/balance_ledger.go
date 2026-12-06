@@ -424,6 +424,10 @@ type LedgerResult struct {
 	Rows        []BalanceLedger
 	TotalBefore int
 	TotalAfter  int
+	// OperationID is the numeric header ID for this operation, including a
+	// header with no details. Zero means no header was returned. A result
+	// inside a caller's transaction does not acknowledge its commit.
+	OperationID int `json:"-"`
 }
 
 // accountDelta 单个账户的单次变动。
@@ -683,6 +687,9 @@ func OverrideQuota(entry LedgerEntry) (*LedgerResult, error) {
 		return nil, err
 	}
 	result, err := runLedgerTx(entry, key, ledgerOpOverride, func(tx *gorm.DB, user *User) ([]accountDelta, error) {
+		if err := requireBillingLaneV1UserDrainedTx(tx, user.Id); err != nil {
+			return nil, err
+		}
 		delta := entry.Delta - user.AccountBalance(entry.Account)
 		if delta == 0 {
 			return nil, nil
@@ -706,6 +713,9 @@ func OverrideQuotaTx(tx *gorm.DB, entry LedgerEntry) (*LedgerResult, error) {
 		return nil, err
 	}
 	return applyLedgerTx(tx, entry, key, ledgerOpOverride, func(tx *gorm.DB, user *User) ([]accountDelta, error) {
+		if err := requireBillingLaneV1UserDrainedTx(tx, user.Id); err != nil {
+			return nil, err
+		}
 		delta := entry.Delta - user.AccountBalance(entry.Account)
 		if delta == 0 {
 			return nil, nil
@@ -932,6 +942,7 @@ func replayResult(operation *BalanceLedgerOperation, rows []BalanceLedger) *Ledg
 		Rows:        rows,
 		TotalBefore: operation.TotalBefore,
 		TotalAfter:  operation.TotalAfter,
+		OperationID: operation.Id,
 	}
 }
 
@@ -1087,7 +1098,7 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 	}
 	if len(deltas) == 0 {
 		// 无实际变动也写入幂等头，确保相同键后续不能被不同参数复用。
-		return &LedgerResult{TotalBefore: totalBefore, TotalAfter: totalAfter}, nil
+		return &LedgerResult{TotalBefore: totalBefore, TotalAfter: totalAfter, OperationID: operation.Id}, nil
 	}
 
 	updates["quota"] = totalAfter
@@ -1123,7 +1134,7 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 		}
 		rows = append(rows, row)
 	}
-	return &LedgerResult{Rows: rows, TotalBefore: totalBefore, TotalAfter: totalAfter}, nil
+	return &LedgerResult{Rows: rows, TotalBefore: totalBefore, TotalAfter: totalAfter, OperationID: operation.Id}, nil
 }
 
 // replayOrConflict 在事务回滚后（如 SQLite 并发撞唯一键）于事务外重读幂等键，

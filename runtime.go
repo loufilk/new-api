@@ -18,19 +18,95 @@ import (
 )
 
 type applicationRuntime struct {
-	gate          *lifecycle.Gate
-	workers       *lifecycle.Group
-	profileServer *http.Server
+	gate              *lifecycle.Gate
+	workers           *lifecycle.Group
+	pluginRefresh     *lifecycle.Group
+	profileServer     *http.Server
+	refundDrain       interface{ Drain(context.Context) error }
+	writerObservation *runtimeWriterObservation
 }
 
 func newApplicationRuntime() *applicationRuntime {
 	return &applicationRuntime{gate: lifecycle.NewGate(), workers: lifecycle.NewGroup()}
 }
 
+// This constructor is only an explicit isolated-pilot binding. Normal startup
+// still uses newApplicationRuntime; no environment flag enables this pilot.
+// Construction must precede all handlers and background producers so no work
+// can enter the unowned pool before the process-lifetime owner is installed.
+func newApplicationRuntimeWithImmediateRefundDrain() (*applicationRuntime, error) {
+	owner, err := service.InstallImmediateBillingRefundDrain()
+	if err != nil {
+		return nil, err
+	}
+	app := newApplicationRuntime()
+	app.refundDrain = owner
+	return app, nil
+}
+
+// drainStartupWorkers covers producers that can start before app.Start. A
+// hook ignoring cancellation remains owned; do not close shared pools on a
+// deadline. A preinstalled refund owner must join only after those producers,
+// within the same budget. A failed scoped observation never permits closing
+// shared pools. No normal worker or flush starts on failed startup.
+func (app *applicationRuntime) drainStartupWorkers() bool {
+	observation := app.writerObservation
+	if observation != nil {
+		observation.invalidate()
+	}
+	app.workers.BeginDrain()
+	app.workers.ForceCancel()
+	if app.pluginRefresh != nil {
+		app.pluginRefresh.BeginDrain()
+		app.pluginRefresh.ForceCancel()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := app.workers.Wait(ctx)
+	if app.pluginRefresh != nil {
+		err = errors.Join(err, app.pluginRefresh.Wait(ctx))
+	}
+	if observation != nil {
+		// Startup may fail before the full producer/flush prerequisites exist.
+		// Do not run normal finalization or seal individual owners piecemeal.
+		// Keep the installed group intact and let the isolated caller discard
+		// the process without explicit shared-resource closure.
+		common.SysError("scoped writer startup failed; shared pools will not be explicitly closed")
+		return false
+	}
+	owner := app.refundDrain
+	if owner == nil {
+		return !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled)
+	}
+	// Do not seal refund admission while an owned producer may still submit.
+	if err != nil || runtimeFinalizationBudgetError(ctx) != nil {
+		return false
+	}
+	done := make(chan error, 1)
+	go func() {
+		if err := runtimeFinalizationBudgetError(ctx); err != nil {
+			done <- err
+			return
+		}
+		done <- owner.Drain(ctx)
+	}()
+	err, inBudget := awaitRuntimeFinalization(ctx, done)
+	if !inBudget || err != nil {
+		common.SysError("startup refund drain incomplete; shared pools will not be explicitly closed")
+		return false
+	}
+	return true
+}
+
 // Start runs after HTTP bind and all module/task registration. No lease can be
 // claimed before the adaptor factory and handlers have been installed.
 func (app *applicationRuntime) Start(balanceInterval time.Duration, enablePprof bool) {
-	model.StartRuntimeWorkers(app.workers, common.SyncFrequency)
+	if app.writerObservation == nil {
+		model.StartRuntimeWorkers(app.workers, common.SyncFrequency)
+	} else if err := model.StartRuntimeWorkersWithBatchObservation(app.workers, common.SyncFrequency, app.writerObservation.batch); err != nil {
+		app.writerObservation.invalidate()
+		return
+	}
 	startExtensionRuntimeWorkers(app.workers)
 	controller.StartRuntimeWorkers(app.workers, balanceInterval)
 	service.StartRuntimeWorkers(app.workers)
@@ -69,9 +145,13 @@ func (app *applicationRuntime) Start(balanceInterval time.Duration, enablePprof 
 	}
 }
 
-// Shutdown reports whether all DB/Redis producers were joined. The caller must
-// not explicitly close shared pools underneath work that missed the hard bound.
+// Shutdown reports whether registered work joined and finalization succeeded
+// within the hard bounds. It does not prove untracked legacy writers stopped.
+// If false, the caller must not explicitly close shared pools under live work.
 func (app *applicationRuntime) Shutdown(server *http.Server) bool {
+	if app.writerObservation != nil && !app.writerObservation.beginShutdown() {
+		return false
+	}
 	app.gate.BeginDrain()
 	app.workers.BeginDrain()
 	socketsClosed := make(chan struct{})
@@ -94,15 +174,24 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 		joined = false
 	}
 	cancel()
+	if app.writerObservation != nil && workersErr != nil {
+		app.writerObservation.invalidate()
+	}
 	if workersErr != nil {
 		common.SysError("runtime worker shutdown: " + workersErr.Error())
 	}
 	if !joined {
 		app.workers.ForceCancel()
+		if app.pluginRefresh != nil {
+			app.pluginRefresh.ForceCancel()
+		}
 		_ = server.Close()
 		forced, stop := context.WithTimeout(context.Background(), 10*time.Second)
 		requestsErr = app.gate.Wait(forced)
 		workersErr = app.workers.Wait(forced)
+		if app.writerObservation != nil && workersErr != nil {
+			app.writerObservation.invalidate()
+		}
 		joined = requestsErr == nil && !errors.Is(workersErr, context.DeadlineExceeded) && !errors.Is(workersErr, context.Canceled)
 		select {
 		case <-socketsClosed:
@@ -117,26 +206,77 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 	}
 
 	// Client/root cancellation must not preempt the final metric flush.
-	// Official gopool refunds have no custom durable drain/retry group.
+	// The optional durable-refund owner is sealed only now, after all joined
+	// producers. Legacy non-durable gopool refunds remain outside this proof.
 	cleanup, finish := context.WithTimeout(context.Background(), 30*time.Second)
 	defer finish()
+	// Accepted HTTP/scheduled producers may need their first shared refresh
+	// while quiescing. Close this nested admission only after they all join.
+	// A canceled waiter is not evidence that its shared leader stopped.
+	if app.pluginRefresh != nil {
+		app.pluginRefresh.BeginDrain()
+		if err := app.pluginRefresh.Wait(cleanup); err != nil {
+			app.pluginRefresh.ForceCancel()
+			common.SysError("plugin refresh drain incomplete; shared pools remain open")
+			return false
+		}
+	}
 	done := make(chan error, 1)
 	go func() {
+		if app.writerObservation != nil {
+			done <- app.writerObservation.finish(cleanup)
+			return
+		}
+		if app.refundDrain != nil {
+			if err := app.refundDrain.Drain(cleanup); err != nil {
+				done <- err
+				return
+			}
+		}
 		if err := perfmetrics.Drain(cleanup); err != nil {
 			done <- err
 			return
 		}
 		done <- errors.Join(model.FlushRuntimeData(cleanup), common.StopPyroScope())
 	}()
-	select {
-	case err := <-done:
-		if err != nil {
-			common.SysError("runtime finalization failed: " + common.MaskSensitiveLogInfo(err.Error()))
-			return false
+	err, inBudget := awaitRuntimeFinalization(cleanup, done)
+	if !inBudget {
+		if app.writerObservation != nil {
+			app.writerObservation.invalidate()
 		}
-		return true
-	case <-cleanup.Done():
-		common.SysError("runtime finalization exceeded deadline; shared pools remain owned by unfinished work")
+		common.SysError("runtime finalization exceeded deadline; shared pools will not be explicitly closed")
 		return false
 	}
+	if err != nil {
+		common.SysError("runtime finalization failed: " + common.MaskSensitiveLogInfo(err.Error()))
+		return false
+	}
+	// Local completion never grants permission to close shared pools for an
+	// isolated writer observation. Ordinary success is not a writer fence.
+	return app.writerObservation == nil
+}
+
+// A completion that becomes observable after the finalization deadline must
+// not authorize closing the pools. select does not prioritize a ready
+// deadline over a ready result, and the cancellation signal can lag its timer.
+func awaitRuntimeFinalization(ctx context.Context, done <-chan error) (error, bool) {
+	select {
+	case <-ctx.Done():
+		return ctx.Err(), false
+	case err := <-done:
+		if ctxErr := runtimeFinalizationBudgetError(ctx); ctxErr != nil {
+			return ctxErr, false
+		}
+		return err, true
+	}
+}
+
+func runtimeFinalizationBudgetError(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
+	}
+	return nil
 }

@@ -67,6 +67,20 @@ func addNewRecord(type_ int, id int, value int) {
 }
 
 func batchUpdate() {
+	batchUpdateWithDrainWitness(nil)
+}
+
+// The witness is a scoped source seam, not wired to runtime startup, workers
+// or shutdown. Ordinary runs keep the original attempts and logs.
+func batchUpdateWithDrainWitness(witness *batchWriterDrainWitness) {
+	if witness != nil {
+		witness.observe(collectAndApplyBatch)
+		return
+	}
+	collectAndApplyBatch(nil)
+}
+
+func collectAndApplyBatch(counts *batchWriteCounts) {
 	// check if there's any data to update
 	hasData := false
 	for i := range BatchUpdateTypeCount {
@@ -92,6 +106,23 @@ func batchUpdate() {
 		batchUpdateLocks[i].Unlock()
 	}
 
+	applyDetachedBatch(stores, batchWriteAttempts{
+		token:   increaseTokenQuotaResult,
+		channel: updateChannelUsedQuota,
+		user:    updateUserUsedQuotaAndRequestCount,
+	}, counts)
+}
+
+type batchWriteAttempts struct {
+	token   func(id, quota int) *gorm.DB
+	channel func(id, quota int) *gorm.DB
+	user    func(id, quota, count int) *gorm.DB
+}
+
+func applyDetachedBatch(stores []map[int]int, writes batchWriteAttempts, counts *batchWriteCounts) {
+	if counts != nil {
+		counts.countDetached(stores)
+	}
 	for i, store := range stores {
 		if i == BatchUpdateTypeUsedQuota || i == BatchUpdateTypeRequestCount {
 			continue
@@ -99,12 +130,13 @@ func batchUpdate() {
 		for key, value := range store {
 			switch i {
 			case BatchUpdateTypeTokenQuota:
-				err := increaseTokenQuota(key, value)
-				if err != nil {
-					common.SysLog(common.LogText("failed to batch update token quota: %s", err.Error()))
+				result := writes.token(key, value)
+				counts.record(result)
+				if result.Error != nil {
+					common.SysLog(common.LogText("failed to batch update token quota: %s", result.Error.Error()))
 				}
 			case BatchUpdateTypeChannelUsedQuota:
-				updateChannelUsedQuota(key, value)
+				counts.record(writes.channel(key, value))
 			}
 		}
 	}
@@ -120,7 +152,7 @@ func batchUpdate() {
 		userIDs[key] = struct{}{}
 	}
 	for key := range userIDs {
-		updateUserUsedQuotaAndRequestCount(key, usedQuotaStore[key], requestCountStore[key])
+		counts.record(writes.user(key, usedQuotaStore[key], requestCountStore[key]))
 	}
 	common.SysLog(common.LogText("batch update finished"))
 }

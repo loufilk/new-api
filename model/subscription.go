@@ -1606,6 +1606,13 @@ func ReadSubscriptionPreConsumeTx(tx *gorm.DB, identity SubscriptionBillingIdent
 	}, nil
 }
 
+var (
+	// ErrSubscriptionPreConsumeNoActive reports a locked initial reservation with no active allowance.
+	ErrSubscriptionPreConsumeNoActive = errors.New("no active subscription")
+	// ErrSubscriptionPreConsumeInsufficient reports that no active allowance can cover the initial hold.
+	ErrSubscriptionPreConsumeInsufficient = errors.New("subscription quota insufficient")
+)
+
 // PreConsumeUserSubscription claims the request ID before taking an allowance
 // lock. ON CONFLICT keeps PostgreSQL races usable, and the locking read also
 // observes a MySQL winner without relying on an earlier repeatable-read snapshot.
@@ -1681,7 +1688,7 @@ func PreConsumeUserSubscriptionTx(tx *gorm.DB, requestId string, userId int, mod
 		return nil, err
 	}
 	if len(subs) == 0 {
-		return nil, errors.New("no active subscription")
+		return nil, ErrSubscriptionPreConsumeNoActive
 	}
 	for _, sub := range subs {
 		plan, err := getSubscriptionPlanByIdTx(tx, sub.PlanId)
@@ -1716,7 +1723,7 @@ func PreConsumeUserSubscriptionTx(tx *gorm.DB, requestId string, userId int, mod
 		}
 		return result, nil
 	}
-	return nil, fmt.Errorf("subscription quota insufficient, need=%d", amount)
+	return nil, fmt.Errorf("%w, need=%d", ErrSubscriptionPreConsumeInsufficient, amount)
 }
 
 // applySubscriptionReceiptDeltaTx changes only the original allowance. A reset
@@ -1753,7 +1760,7 @@ func AdjustSubscriptionQuotaPeriodTx(tx *gorm.DB, userID, subscriptionID int, pe
 	}
 	newUsed := sub.AmountUsed + delta
 	if sub.AmountTotal > 0 && newUsed > sub.AmountTotal {
-		return fmt.Errorf("subscription used exceeds total, used=%d total=%d", newUsed, sub.AmountTotal)
+		return fmt.Errorf("%w, used=%d total=%d", ErrSubscriptionQuotaExceeded, newUsed, sub.AmountTotal)
 	}
 	sub.AmountUsed = newUsed
 	return tx.Select("amount_used", "updated_at").Updates(&sub).Error

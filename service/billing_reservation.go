@@ -4,12 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/moneyport"
-	"github.com/bytedance/gopkg/util/gopool"
+	"github.com/QuantumNous/new-api/pkg/walletport"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
@@ -19,7 +27,173 @@ type transactionalReservationFunding interface {
 	ApplyReservationResult(int, moneyport.SettlementResult)
 }
 
-func (s *BillingSession) reserveDurableLocked(target int, initial bool) error {
+// billingAccountAdmissionSelection binds one already-qualified request to its
+// original billing owner and exactly one composed wallet object. Nil selection
+// retains the existing billing path and never reads an admission policy.
+type billingAccountAdmissionSelection struct {
+	policy         model.BillingAccountAdmissionPolicy
+	authorization  model.BillingFinalization
+	tokenUnlimited bool
+	billingModel   string
+	quote          int
+	fundingProof   *moneyport.WalletAdmissionProof
+}
+
+// No production caller selects this constructor. A future caller must qualify
+// the route, auth, price/group generation, bounded quote and all account writers
+// before passing the immutable policy. It must attach the returned BillingSession
+// to the existing request and never downgrade to the legacy constructor on error.
+func newBillingSessionWithAccountAdmission(c *gin.Context, info *relaycommon.RelayInfo, quota int, policy model.BillingAccountAdmissionPolicy) (*BillingSession, *types.NewAPIError) {
+	selection, err := bindBillingAccountAdmissionSelection(c, info, quota, policy)
+	if err != nil {
+		return nil, billingAccountAdmissionReservationError(c, err)
+	}
+	walletPolicy, err := walletport.Default()
+	if err != nil {
+		return nil, billingAccountAdmissionReservationError(c, model.ErrBillingAccountAdmissionUnavailable)
+	}
+	// Read the approved wallet order once from the composed wallet policy using
+	// the pinned effective billing model, never from mutable RelayInfo later.
+	request, err := selection.walletFactoryRequest(walletPolicy.AccountOrder(selection.billingModel))
+	if err != nil {
+		return nil, billingAccountAdmissionReservationError(c, err)
+	}
+	funding, proof, err := createAccountAdmissionWallet(request)
+	if err != nil {
+		return nil, billingAccountAdmissionReservationError(c, model.ErrBillingAccountAdmissionUnavailable)
+	}
+	selection.fundingProof = proof
+	pin := selection.authorization
+	session := &BillingSession{
+		lang: i18n.StatedLang(c), relayInfo: info, funding: funding,
+		billingIdentity: &pin, accountAdmission: selection,
+	}
+	// Always attempt the positive hold. The locked canonical wallet/Key write
+	// is authoritative for funds; no trust-zero or advisory cached balance gate.
+	if err := session.reserveDurableLocked(selection.quote, true); err != nil {
+		return nil, billingReservationRetryError(c, err)
+	}
+	return session, nil
+}
+
+func bindBillingAccountAdmissionSelection(c *gin.Context, info *relaycommon.RelayInfo, quota int, policy model.BillingAccountAdmissionPolicy) (*billingAccountAdmissionSelection, error) {
+	if c == nil || c.Request == nil || c.Request.Method != http.MethodPost || c.Request.Context().Err() != nil ||
+		info == nil || info.Billing != nil || info.IsPlayground || info.TaskRelayInfo != nil ||
+		info.RelayFormat == types.RelayFormatOpenAIRealtime || info.PriceData.FreeModel || info.QuotaClamp != nil ||
+		info.UserId <= 0 || info.TokenId <= 0 || info.TokenKey == "" || info.RequestId == "" ||
+		common.NormalizeBillingPreference(info.UserSetting.BillingPreference) != "wallet_only" ||
+		quota <= 0 || quota > common.MaxQuota ||
+		!policy.Enabled || policy.UserID != info.UserId || policy.MaxPending <= 0 ||
+		policy.MaxReservedQuota <= 0 || policy.MaxReservedQuota > int64(common.MaxQuota) || policy.Revision <= 0 {
+		return nil, model.ErrBillingAccountAdmissionUnavailable
+	}
+	// These are server-owned authenticated context fields, not user headers.
+	requestID, ok := c.Request.Context().Value(common.RequestIdKey).(string)
+	unlimited, unlimitedKnown := common.GetContextKeyType[bool](c, constant.ContextKeyTokenUnlimited)
+	settings, settingsKnown := common.GetContextKeyType[dto.UserSetting](c, constant.ContextKeyUserSetting)
+	billingModel := info.GetBillingModelName()
+	if !ok || !unlimitedKnown || !settingsKnown || billingModel == "" ||
+		common.NormalizeBillingPreference(settings.BillingPreference) != "wallet_only" ||
+		requestID != info.RequestId || c.GetString(common.RequestIdKey) != info.RequestId ||
+		common.GetContextKeyInt(c, constant.ContextKeyUserId) != info.UserId ||
+		common.GetContextKeyInt(c, constant.ContextKeyTokenId) != info.TokenId ||
+		common.GetContextKeyString(c, constant.ContextKeyTokenKey) != info.TokenKey ||
+		unlimited != info.TokenUnlimited {
+		return nil, model.ErrBillingAccountAdmissionUnavailable
+	}
+	return &billingAccountAdmissionSelection{
+		policy: policy, tokenUnlimited: info.TokenUnlimited, billingModel: billingModel, quote: quota,
+		authorization: model.BillingFinalization{RequestID: info.RequestId, UserID: info.UserId,
+			Source: BillingSourceWallet, TokenID: info.TokenId, TokenFingerprint: model.BillingTokenFingerprint(info.TokenKey)},
+	}, nil
+}
+
+func (s *billingAccountAdmissionSelection) walletFactoryRequest(order []string) (moneyport.FactoryRequest, error) {
+	// Accept only the reviewed wallet policy orders. Never broaden a failed,
+	// malformed or missing composition policy into a different debit order.
+	bonus := len(order) == 3 && order[0] == walletport.AccountBonus
+	if !(len(order) == 2 || bonus) ||
+		order[len(order)-2] != walletport.AccountReward || order[len(order)-1] != walletport.AccountPaid {
+		return moneyport.FactoryRequest{}, model.ErrBillingAccountAdmissionUnavailable
+	}
+	return moneyport.FactoryRequest{
+		UserID: s.authorization.UserID, RequestID: s.authorization.RequestID,
+		BillingModel: s.billingModel, Amount: s.quote, AccountOrder: append([]string(nil), order...),
+	}, nil
+}
+
+// This verifies local ownership/composition only. The model transaction still
+// re-reads the policy revision, catalog qualification and total exposure.
+func (s *BillingSession) validateBillingAccountAdmissionSelection() error {
+	if s.accountAdmission == nil {
+		return nil
+	}
+	if !hasAccountAdmissionWalletProof(s.accountAdmission.fundingProof, s.funding) ||
+		s.relayInfo == nil || s.billingIdentity == nil ||
+		s.funding.Source() != BillingSourceWallet || !s.durableTerminalSource() ||
+		s.trusted || s.taskOwned || s.realtime != nil {
+		return model.ErrBillingAccountAdmissionUnavailable
+	}
+	if _, ok := s.funding.(transactionalReservationFunding); !ok {
+		return model.ErrBillingAccountAdmissionUnavailable
+	}
+	if _, ok := s.funding.(transactionalSettlementFunding); !ok {
+		return model.ErrBillingAccountAdmissionUnavailable
+	}
+	if _, ok := s.funding.(moneyport.FundingReceipt); !ok {
+		return model.ErrBillingAccountAdmissionUnavailable
+	}
+	pinned := s.accountAdmission.authorization
+	info := s.relayInfo
+	if !s.hasOriginalAccountAdmissionIdentity() || info.RequestId != pinned.RequestID || info.UserId != pinned.UserID || info.IsPlayground ||
+		info.TokenId != pinned.TokenID || model.BillingTokenFingerprint(info.TokenKey) != pinned.TokenFingerprint ||
+		info.TokenUnlimited != s.accountAdmission.tokenUnlimited || info.GetBillingModelName() != s.accountAdmission.billingModel {
+		return model.ErrBillingAccountAdmissionUnavailable
+	}
+	return nil
+}
+
+func (s *BillingSession) hasOriginalAccountAdmissionIdentity() bool {
+	pinned, current := s.accountAdmission.authorization, s.billingIdentity
+	return current != nil && current.RequestID == pinned.RequestID && current.UserID == pinned.UserID &&
+		current.Source == pinned.Source && current.TokenID == pinned.TokenID && current.TokenFingerprint == pinned.TokenFingerprint
+}
+
+func (s *BillingSession) reserveBillingFinalization(ctx context.Context, previous *model.BillingFinalization, target int, apply func(*gorm.DB, *model.BillingFinalization) error, inspect ...func(*gorm.DB, model.BillingFinalization) error) (model.BillingFinalization, model.BillingReservationAttempt, error) {
+	if s.accountAdmission != nil {
+		return model.ReserveBillingFinalizationWithAccountAdmission(ctx, *s.billingIdentity, previous, target,
+			s.accountAdmission.policy, apply)
+	}
+	// Legacy callers retain the exact API and do not query the policy table.
+	return model.ReserveBillingFinalization(ctx, *s.billingIdentity, previous, target, apply, inspect...)
+}
+
+// The canonical wallet's TotalAfter is the same locked three-wallet aggregate
+// immediately after the fresh debit. Capture the original pre-hold quota for
+// the existing low-balance reminder without a separate advisory balance read.
+func accountAdmissionInitialQuotaBefore(result moneyport.SettlementResult, target int) (int, error) {
+	if !result.ReceiptKnown || result.Replayed || target <= 0 || target > common.MaxQuota ||
+		result.SourceHeld != target || result.TotalAfter < 0 || result.TotalAfter > common.MaxWalletQuota-target {
+		return 0, model.ErrBillingAccountAdmissionUnavailable
+	}
+	return result.TotalAfter + target, nil
+}
+
+func requireFreshAccountAdmissionInitialReceipt(attempt model.BillingReservationAttempt) error {
+	if !attempt.Applied || !attempt.FreshInitialPrepared {
+		// An existing or ambiguous hold is not permission to dispatch or refund.
+		return model.ErrBillingAccountAdmissionUnavailable
+	}
+	return nil
+}
+
+func (s *BillingSession) reserveDurableLocked(target int, initial bool, initialIngress ...*gin.Context) error {
+	if err := s.validateBillingAccountAdmissionSelection(); err != nil {
+		return err
+	}
+	if s.accountAdmission != nil && initial && target != s.accountAdmission.quote {
+		return model.ErrBillingAccountAdmissionUnavailable
+	}
 	funding, ok := s.funding.(transactionalReservationFunding)
 	if !ok {
 		return errors.New("durable funding source cannot reserve atomically")
@@ -37,8 +211,9 @@ func (s *BillingSession) reserveDurableLocked(target int, initial bool) error {
 		previous = &r
 	}
 	var result moneyport.SettlementResult
+	var selectedQuotaBefore int
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	stored, attempt, err := model.ReserveBillingFinalization(ctx, *s.billingIdentity, previous, target, func(tx *gorm.DB, receipt *model.BillingFinalization) error {
+	stored, attempt, err := s.reserveBillingFinalization(ctx, previous, target, func(tx *gorm.DB, receipt *model.BillingFinalization) error {
 		var sourceErr error
 		if initial {
 			result, sourceErr = funding.PreConsumeInTx(tx, target)
@@ -50,6 +225,13 @@ func (s *BillingSession) reserveDurableLocked(target int, initial bool) error {
 		}
 		if result.Replayed {
 			return errors.New("source reservation exists without its atomic held receipt")
+		}
+		if s.accountAdmission != nil && initial {
+			var snapshotErr error
+			selectedQuotaBefore, snapshotErr = accountAdmissionInitialQuotaBefore(result, target)
+			if snapshotErr != nil {
+				return snapshotErr
+			}
 		}
 		receipt.SourceHeld = result.SourceHeld
 		receipt.Paid, receipt.Bonus, receipt.Reward = 0, 0, 0
@@ -76,7 +258,11 @@ func (s *BillingSession) reserveDurableLocked(target int, initial bool) error {
 		if previous != nil {
 			tokenDelta -= previous.PreConsumed
 		}
-		if err := model.ReserveBillingTokenTx(tx, receipt, tokenDelta, s.relayInfo.TokenUnlimited); err != nil {
+		unlimited := s.relayInfo.TokenUnlimited
+		if s.accountAdmission != nil {
+			unlimited = s.accountAdmission.tokenUnlimited
+		}
+		if err := model.ReserveBillingTokenTx(tx, receipt, tokenDelta, unlimited); err != nil {
 			return err
 		}
 		if receipt.TokenID > 0 {
@@ -89,7 +275,11 @@ func (s *BillingSession) reserveDurableLocked(target int, initial bool) error {
 		return readErr
 	})
 	cancel()
-	model.RefreshUserQuotaCacheAfterBillingFinalization(s.relayInfo.UserId)
+	cacheUserID := s.relayInfo.UserId
+	if s.accountAdmission != nil {
+		cacheUserID = s.accountAdmission.authorization.UserID
+	}
+	model.RefreshUserQuotaCacheAfterBillingFinalization(cacheUserID)
 	if err != nil {
 		s.reservationUncertain = true
 		if initial && attempt.FreshInitialPrepared {
@@ -100,16 +290,36 @@ func (s *BillingSession) reserveDurableLocked(target int, initial bool) error {
 		}
 		return err // Preserve the original failure; never dispatch after recovery.
 	}
+	if s.accountAdmission != nil {
+		if initial {
+			if err := requireFreshAccountAdmissionInitialReceipt(attempt); err != nil {
+				return err
+			}
+			// Never publish a rejected, replayed or uncertain hold's balance.
+			s.relayInfo.UserQuota = selectedQuotaBefore
+		}
+		// Selected wallet readback is a pure projection of the committed row.
+		// Do not hand a mutable transaction to inspect after its cap check.
+		result = billingReservationResultFromReceipt(stored)
+	}
 	funding.ApplyReservationResult(stored.PreConsumed, result)
 	s.applyHeldReceipt(stored)
+	if s.accountAdmission == nil && initial && len(initialIngress) == 1 {
+		s.noteScopedChatInitialHold(initialIngress[0], target, attempt)
+	}
 	return nil
 }
 
-func (s *BillingSession) reservationResultTx(tx *gorm.DB, r model.BillingFinalization) (moneyport.SettlementResult, error) {
+func billingReservationResultFromReceipt(r model.BillingFinalization) moneyport.SettlementResult {
 	result := moneyport.SettlementResult{ReceiptKnown: true, SourceHeld: r.SourceHeld, SourceID: r.SubscriptionID, SourcePeriod: r.SubscriptionPeriod}
 	for _, share := range r.Shares() {
 		result.OutstandingShares = append(result.OutstandingShares, moneyport.AccountShare{Account: string(share.Account), Amount: share.Amount})
 	}
+	return result
+}
+
+func (s *BillingSession) reservationResultTx(tx *gorm.DB, r model.BillingFinalization) (moneyport.SettlementResult, error) {
+	result := billingReservationResultFromReceipt(r)
 	if sub, ok := s.funding.(*SubscriptionFunding); ok {
 		identity, err := model.GetSubscriptionBillingIdentityTx(tx, r.RequestID, r.UserID, r.SubscriptionID, r.SubscriptionPeriod, int64(r.SourceHeld))
 		if err != nil {
@@ -155,6 +365,12 @@ func (s *BillingSession) applyHeldReceipt(r model.BillingFinalization) {
 }
 
 func (s *BillingSession) resolveReservationLocked() error {
+	if s.accountAdmission != nil && (!s.hasOriginalAccountAdmissionIdentity() ||
+		!hasAccountAdmissionWalletProof(s.accountAdmission.fundingProof, s.funding)) {
+		return model.ErrBillingAccountAdmissionUnavailable
+	}
+	// This is original-owner recovery only. It does not select another wallet
+	// or require an enabled policy to reconcile an already-dispatched request.
 	if s.billingIdentity == nil {
 		return errors.New("missing uncertain reservation authorization")
 	}
@@ -192,7 +408,7 @@ func (s *BillingSession) refundFailedInitialReservation(receipt model.BillingFin
 	cancel()
 	if err == nil {
 		if owner.State == model.BillingRefundReady {
-			gopool.Go(func() { executeBillingRefund(context.Background(), receipt.RequestID) })
+			submitImmediateBillingRefund(receipt.RequestID)
 		}
 		return
 	}

@@ -706,6 +706,14 @@ func mutateModelPricingOptions(mutate func(*gorm.DB, map[string]map[string]any) 
 	defer modelPricingMutationMu.Unlock()
 	var committed map[string]map[string]any
 	err := DB.Transaction(func(tx *gorm.DB) error {
+		if billingLaneV1CredentialIntegration {
+			if err := lockGroupNamespace(tx); err != nil {
+				return err
+			}
+			if err := requireBillingLaneV1NamespaceDrainedTx(tx); err != nil {
+				return err
+			}
+		}
 		values, existing, duplicated, err := readModelPricingMaps(lockForUpdate(tx))
 		if err != nil {
 			return err

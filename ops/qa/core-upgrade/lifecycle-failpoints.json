@@ -1,0 +1,26 @@
+{
+  "format": "core-lifecycle-failpoint-requirements-v1",
+  "status": "requirements_only_not_executed",
+  "rules": [
+    "Use isolated synthetic identities and an actual mock-upstream receipt log; do not count transport Do invocations as network deliveries.",
+    "Keep first attempt, replay attempts and final result separate; no automatic replay or refund of an uncertain dispatch.",
+    "Bind every record to original request ID, native upstream attempt ID, wallet source, original Key, image digest, revision, body and price contract.",
+    "Capture process/connection loss and PG transaction/blocker state, not just an injected boolean. Hash and archive the exact committed harness before execution.",
+    "Each case is separate from the uninterrupted performance plateau; preserve all failed evidence and raw events."
+  ],
+  "cases": [
+    {"id":"pre_dispatch_refusal","require":"Zero mock receipts, zero charge; no reserve or an independently proved original refund."},
+    {"id":"post_receipt_disconnect","require":"Mock reads the complete POST then closes without response. Exactly one mock receipt, delivery_unknown_v2 retains the same original hold, no retry/refund after restart."},
+    {"id":"redirect_307","require":"First mock records 307 and Location to a second local mock. Count first receipt once, second mock receipts zero, no implicit POST replay or new billing owner."},
+    {"id":"redirect_308","require":"First mock records 308 and Location to a second local mock. Count first receipt once, second mock receipts zero, no implicit POST replay or new billing owner."},
+    {"id":"timeout_before_headers","require":"Capture no response headers from gateway until mapped timeout; distinguish pre-dispatch from already-sent unknown outcome using actual mock receipt."},
+    {"id":"timeout_after_headers","require":"At most one protocol error event, no forged successful terminal; observed usage/unknown state determines original ledger outcome."},
+    {"id":"client_cancel","require":"Client cancellation classified separately from upstream failure. Confirm actual receipt and authoritative usage; no automatic refund or replay based on cancel alone."},
+    {"id":"terminal_without_usage","require":"Missing or incomplete authoritative terminal usage remains unknown; never synthesize zero consumption from EOF or DONE."},
+    {"id":"duplicate_submit","require":"One original claim and at most one actual mock receipt across duplicate submissions, uncertain acknowledgements and retries."},
+    {"id":"lost_commit_ack","require":"Capture commit ambiguity and original reservation disposition; no fresh dispatch capability inferred from readback/replay."},
+    {"id":"stale_key_generation","require":"Revoke/change original Key before claim and during in-flight work. No new sends after loss of eligibility; original in-flight settlement retains original Key and source."},
+    {"id":"worker_replacement","require":"Observe old generation losing authority, denied old-writer attempts and one successor; no expiry-based reuse of unknown funds."},
+    {"id":"rollback_reupgrade","require":"External approved compatible rollback digest/revision, no rollback migration, distinct containers, same PG18.6/Redis8.8.0, all new writes and unresolved holds preserved, actual worker progress and explicit denied old writers."}
+  ]
+}

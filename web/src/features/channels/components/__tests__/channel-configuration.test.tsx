@@ -3966,3 +3966,145 @@ test.each([true, false])(
     }
   }
 )
+
+test('a new ordinary VolcEngine channel discovers models with its draft key through the preview API', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: ['doubao-seed-model'] },
+  })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness />)
+  await user.click(screen.getByRole('option', { name: /^VolcEngine / }))
+  fireEvent.change(screen.getByLabelText('API Key *'), {
+    target: { value: 'mock-discovery-key' },
+  })
+  await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
+  expect(
+    await screen.findByRole('checkbox', { name: 'doubao-seed-model' })
+  ).toBeVisible()
+  expect(post).toHaveBeenCalledWith(
+    '/api/channel/fetch_models',
+    expect.objectContaining({
+      type: 45,
+      base_url: 'https://ark.cn-beijing.volces.com',
+      key: 'mock-discovery-key',
+    }),
+    expect.anything()
+  )
+})
+
+test.each([true, false])(
+  'a saved ordinary VolcEngine channel preserves operate permission (%s) for discovery',
+  async (operate) => {
+    editingChannel = {
+      ...editingChannel,
+      type: 45,
+      base_url: 'https://ark.cn-beijing.volces.com',
+    }
+    useAuthStore.setState({
+      auth: {
+        ...originalAuth,
+        user: {
+          id: 10,
+          username: 'operator',
+          role: ROLE.ADMIN,
+          permissions: {
+            admin_permissions: {
+              channel: { read: true, write: true, operate },
+            },
+          },
+        },
+      },
+    })
+    const post = vi.spyOn(api, 'post')
+    const user = userEvent.setup()
+    render(<ConfigurationHarness currentRow={editingChannel} />)
+    await screen.findByDisplayValue('Existing channel')
+    const fetch = screen.getByRole('button', { name: 'Fetch from Upstream' })
+    if (operate) {
+      await user.click(fetch)
+      expect(
+        await screen.findByRole('checkbox', { name: 'upstream-model' })
+      ).toBeVisible()
+      expect(api.get).toHaveBeenCalledWith(
+        '/api/channel/fetch_models/42',
+        expect.anything()
+      )
+    } else {
+      expect(fetch).toBeDisabled()
+      await user.click(fetch)
+      expect(api.get).not.toHaveBeenCalledWith(
+        '/api/channel/fetch_models/42',
+        expect.anything()
+      )
+    }
+    expect(post).not.toHaveBeenCalled()
+  }
+)
+
+test('opening and saving an existing Coding Plan preserves its endpoint and never discovers from it', async () => {
+  editingChannel = {
+    ...editingChannel,
+    type: 45,
+    base_url: 'doubao-coding-plan',
+  }
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const post = vi.spyOn(api, 'post')
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  expect(
+    screen.getByRole('combobox', { name: /^API Base URL/ })
+  ).toHaveTextContent('Doubao Coding Plan')
+  expect(
+    screen.queryByRole('button', { name: 'Fetch from Upstream' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByText('This channel type does not support fetching models')
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(put.mock.calls[0]?.[1]).toMatchObject({
+    id: 42,
+    base_url: 'doubao-coding-plan',
+  })
+  expect(api.get).not.toHaveBeenCalledWith(
+    '/api/channel/fetch_models/42',
+    expect.anything()
+  )
+  expect(post).not.toHaveBeenCalled()
+})
+
+test('an unsaved explicit change from Coding Plan cannot discover against the old saved plan', async () => {
+  editingChannel = {
+    ...editingChannel,
+    type: 45,
+    base_url: 'doubao-coding-plan',
+  }
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  await user.click(screen.getByRole('combobox', { name: /^API Base URL/ }))
+  await user.click(
+    await screen.findByRole('option', {
+      name: 'https://ark.cn-beijing.volces.com',
+    })
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Fetch from Upstream' })
+  ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(put.mock.calls[0]?.[1]).toMatchObject({
+    id: 42,
+    base_url: 'https://ark.cn-beijing.volces.com',
+  })
+  expect(api.get).not.toHaveBeenCalledWith(
+    '/api/channel/fetch_models/42',
+    expect.anything()
+  )
+})

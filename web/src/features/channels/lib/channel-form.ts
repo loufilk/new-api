@@ -28,7 +28,6 @@ import {
   CHANNEL_STATUS,
   ERROR_MESSAGES,
   FIELD_PASSTHROUGH_TYPES,
-  MODEL_FETCHABLE_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../constants'
 import type { AdvancedCustomConfig, Channel } from '../types'
@@ -42,6 +41,7 @@ import {
   validateAdvancedCustomConfig,
 } from './advanced-custom'
 import { readTaskExtendPluginKeys } from './channel-plugin-extensions'
+import { isBuiltinChannelModelFetchable } from './model-discovery-capability'
 import { supportsResponsesWebSocket } from './responses-websocket'
 
 // ============================================================================
@@ -872,7 +872,7 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
   // Upstream model update settings (for model-fetchable channel types; a
   // plugin channel shows them when its plugin can list models)
   if (
-    MODEL_FETCHABLE_TYPES.has(formData.type) ||
+    isBuiltinChannelModelFetchable(formData) ||
     formData.type === CHANNEL_TYPE_TASK_PLUGIN
   ) {
     settingsObj.upstream_model_update_check_enabled =

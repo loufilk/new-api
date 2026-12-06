@@ -1,0 +1,12 @@
+{
+  "source_revision": "8bb2dec7f8bbf60e4b4c7ef89f95aaa575d7fac0",
+  "scope": "isolated-rehearsal-only",
+  "routes": [
+    {"method": "GET", "path": "/api/log/", "handler": "GetAllLogs"},
+    {"method": "GET", "path": "/api/log/stat", "handler": "GetLogsStat"},
+    {"method": "GET", "path": "/api/log/export", "handler": "ExportAllLogs"},
+    {"method": "GET", "path": "/api/data/", "handler": "GetAllQuotaDates"},
+    {"method": "GET", "path": "/api/data/users", "handler": "GetQuotaDatesByUser"},
+    {"method": "GET", "path": "/api/data/flow", "handler": "GetAllFlowQuotaDates"}
+  ]
+}

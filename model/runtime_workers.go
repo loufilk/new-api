@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -11,6 +12,23 @@ import (
 // StartRuntimeWorkers is called once by the application's composition root.
 // A periodic callback is joined before its database can be closed.
 func StartRuntimeWorkers(group *lifecycle.Group, frequency int) {
+	startRuntimeWorkers(group, frequency, nil)
+}
+
+// StartRuntimeWorkersWithBatchObservation is an isolated-process seam. It
+// requires the same serialized, once-only startup as the ordinary wrapper.
+func StartRuntimeWorkersWithBatchObservation(group *lifecycle.Group, frequency int, owner *RuntimeBatchObservation) error {
+	if group == nil || owner == nil {
+		return errors.New("runtime batch observation requires a group and owner")
+	}
+	if err := owner.start(); err != nil {
+		return err
+	}
+	startRuntimeWorkers(group, frequency, owner)
+	return nil
+}
+
+func startRuntimeWorkers(group *lifecycle.Group, frequency int, owner *RuntimeBatchObservation) {
 	if frequency <= 0 {
 		frequency = 60
 	}
@@ -37,7 +55,7 @@ func StartRuntimeWorkers(group *lifecycle.Group, frequency int) {
 		group.Go("channel-cache", func(schedule, _ context.Context) { RunChannelCacheSync(schedule, frequency) })
 	}
 	group.Go("options", func(schedule, work context.Context) {
-		lifecycle.Periodic(schedule, work, func() time.Duration { return interval }, false, func(context.Context) { loadOptionsFromDatabase() })
+		lifecycle.Periodic(schedule, work, func() time.Duration { return interval }, false, loadOptionsFromDatabaseContext)
 	})
 	group.Go("quota-data", func(schedule, work context.Context) {
 		lifecycle.Periodic(schedule, work, func() time.Duration { return time.Duration(common.DataExportInterval) * time.Minute }, true, func(ctx context.Context) {
@@ -48,14 +66,21 @@ func StartRuntimeWorkers(group *lifecycle.Group, frequency int) {
 	})
 	if common.BatchUpdateEnabled {
 		group.Go("batch-updater", func(schedule, work context.Context) {
-			lifecycle.Periodic(schedule, work, func() time.Duration { return time.Duration(common.BatchUpdateInterval) * time.Second }, false, func(context.Context) { batchUpdate() })
+			lifecycle.Periodic(schedule, work, func() time.Duration { return time.Duration(common.BatchUpdateInterval) * time.Second }, false, func(context.Context) {
+				if owner == nil {
+					batchUpdate()
+				} else {
+					owner.observeBatch(false)
+				}
+			})
 		})
 	}
 	group.Go("group-config-subscriber", func(schedule, _ context.Context) { RunGroupConfigSubscriber(schedule) })
 }
 
-// FlushRuntimeData runs only after HTTP, task handlers and detached refund
-// work have joined, so no producer can race the final flush.
+// FlushRuntimeData is best effort after the runtime joins its tracked workers
+// and HTTP handlers. Legacy gopool refunds are not joined here, and a nil
+// result is not a writer-generation drain receipt.
 func FlushRuntimeData(ctx context.Context) error {
 	if common.BatchUpdateEnabled {
 		batchUpdate()

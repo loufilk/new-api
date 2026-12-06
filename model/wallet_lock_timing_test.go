@@ -39,12 +39,21 @@ func TestWalletLockTimingReportSeparatesTransactionPhases(t *testing.T) {
 	assert.EqualValues(t, 3_000, *failedLock.WalletLockQueryUS)
 	assert.Nil(t, failedLock.AfterLockQueryToTxReturnUS)
 
+	timing.callbackReturned = now.Add(7 * time.Millisecond)
 	timing.lockAcquired = true
 	committed := timing.report(now.Add(8*time.Millisecond), true)
 	require.NotNil(t, committed.AfterLockQueryToTxReturnUS)
 	assert.EqualValues(t, 3_000, *committed.AfterLockQueryToTxReturnUS)
 	assert.EqualValues(t, 8_000, committed.TxReturnUS)
 	assert.True(t, committed.CommitAcknowledged)
+	require.NotNil(t, committed.BeforeWalletQueryUS)
+	require.NotNil(t, committed.TransactionCallbackUS)
+	require.NotNil(t, committed.CallbackToTxReturnUS)
+	assert.EqualValues(t, 1_000, *committed.BeforeWalletQueryUS)
+	assert.EqualValues(t, 6_000, *committed.TransactionCallbackUS)
+	assert.EqualValues(t, 1_000, *committed.CallbackToTxReturnUS)
+	// These disjoint client spans add up; lock-query time is a nested span.
+	assert.Equal(t, committed.TxReturnUS, *committed.PoolAndBeginUS+*committed.TransactionCallbackUS+*committed.CallbackToTxReturnUS)
 }
 
 type walletTimingLogBuffer struct {
@@ -161,6 +170,9 @@ func TestWalletLockTimingPostgresReservationAndSettlement(t *testing.T) {
 		assert.Equal(t, op, r.Operation)
 		assert.Equal(t, i != 3, r.CommitAcknowledged)
 		require.NotNil(t, r.PoolAndBeginUS)
+		require.NotNil(t, r.TransactionCallbackUS)
+		require.NotNil(t, r.CallbackToTxReturnUS)
+		assert.InDelta(t, r.TxReturnUS, *r.PoolAndBeginUS+*r.TransactionCallbackUS+*r.CallbackToTxReturnUS, 3)
 		if i == 2 {
 			assert.Nil(t, r.WalletLockQueryUS)
 			assert.Nil(t, r.AfterLockQueryToTxReturnUS)

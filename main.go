@@ -130,12 +130,45 @@ func runApplication(mode string) error {
 	// 加载环境变量
 	common.InitEnv()
 
+	// This policy describes a serving process, not a migration or CLI job.
+	// Reject unsupported profiles before extension registration, database/Redis
+	// initialization, or bind. Keep existing migration and NODE_TYPE semantics.
+	role := os.Getenv(processRoleEnv)
+	adminReadIngress, err := parseAdminReadIngress(os.Getenv(adminReadIngressEnv), adminReadIngressLaunch{
+		role: role, nodeType: os.Getenv("NODE_TYPE"), managedServe: mode == model.IM21Serve,
+		bindAddress: os.Getenv("HTTP_BIND_ADDRESS"), fallbackHost: os.Getenv("HOST"),
+		hasDesktopProof: os.Getenv("NEW_API_ELECTRON_STARTUP_PROOF") != "",
+	})
+	if err != nil {
+		return err
+	}
+	var processPolicy servingProcessPolicy
+	if mode != model.IM21Migrate {
+		processPolicy, err = parseServingProcessPolicy(role, common.IsMasterNode)
+		if err != nil {
+			return err
+		}
+	}
+
 	logger.SetupLogger()
 
 	if !common.IM21RolloutActive() && model.UserGroupPricingEnabled() {
 		return errors.New("USER_GROUP_PRICING_ENABLED must be disabled during locked rollout")
 	}
 	app := newApplicationRuntime()
+	started := false
+	// Startup plugin synchronization can admit asynchronous hook/refresh work
+	// before the HTTP listener exists. Join it on every startup error before
+	// the earlier shared-resource closer runs.
+	defer func() {
+		if !started && !app.drainStartupWorkers() {
+			safeToCloseResources = false
+		}
+	}()
+	app.pluginRefresh = lifecycle.NewGroup()
+	if err := service.BindProviderPluginRuntime(app.workers, app.pluginRefresh); err != nil {
+		return err
+	}
 	if err := registerStartupExtensions(app.workers); err != nil {
 		return err
 	}
@@ -148,12 +181,18 @@ func runApplication(mode string) error {
 			return nil
 		}
 	}
-	err := initServingResources(mode == model.IM21Serve)
+	err = initServingResources(mode == model.IM21Serve)
 	if err != nil {
 		return fmt.Errorf("failed to initialize resources: %w", err)
 	}
+	// Opt-in shadow writes must not first discover a missing/incompatible table
+	// inside a customer's financial settlement. Readiness never migrates.
+	if err := model.CheckBillingProjectionProducerReady(context.Background(), model.DB); err != nil {
+		return err
+	}
 
 	common.SysLog(common.LogText("New API %s started", common.Version))
+	common.SysLog(processPolicy.description())
 	if os.Getenv("GIN_MODE") != "debug" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -198,7 +237,7 @@ func runApplication(mode string) error {
 
 	// Every node reloads a topic within seconds of a write to it on any node.
 	// The periodic reloads below stay for writes that do not bump a topic.
-	service.RegisterSyncTopic(model.SyncTopicOptions, func(context.Context) error { return model.LoadOptionsFromDatabase() })
+	service.RegisterSyncTopic(model.SyncTopicOptions, model.LoadOptionsFromDatabaseContext)
 	if common.MemoryCacheEnabled || common.IsMasterNode {
 		service.RegisterSyncTopic(model.SyncTopicChannels, func(ctx context.Context) error {
 			if common.MemoryCacheEnabled {
@@ -276,12 +315,23 @@ func runApplication(mode string) error {
 		port = strconv.Itoa(*common.Port)
 	}
 
+	listenAddress := httpListenAddress(port)
+	httpIngress := desktopStartupHandler(server, httpBindHost(), os.Getenv("NEW_API_ELECTRON_STARTUP_PROOF"))
+	if adminReadIngress {
+		httpIngress, err = newAdminReadIngress(server)
+		if err != nil {
+			return err
+		}
+		listenAddress = net.JoinHostPort(adminReadIngressBindHost, port)
+		common.SysLog("isolated admin aggregate ingress enabled; combined worker ownership unchanged")
+	}
 	srv := &http.Server{
-		Addr:              httpListenAddress(port),
-		Handler:           app.gate.Wrap(desktopStartupHandler(server, httpBindHost(), os.Getenv("NEW_API_ELECTRON_STARTUP_PROOF"))),
-		ReadHeaderTimeout: 15 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		MaxHeaderBytes:    1 << 20,
+		Addr:                         listenAddress,
+		Handler:                      app.gate.Wrap(httpIngress),
+		DisableGeneralOptionsHandler: adminReadIngress,
+		ReadHeaderTimeout:            15 * time.Second,
+		IdleTimeout:                  120 * time.Second,
+		MaxHeaderBytes:               1 << 20,
 	}
 
 	listener, err := net.Listen("tcp", srv.Addr)
@@ -293,6 +343,7 @@ func runApplication(mode string) error {
 	defer signal.Stop(quit)
 	safeToCloseResources = false
 	app.Start(balanceInterval, os.Getenv("ENABLE_PPROF") == "true")
+	started = true
 	if err := common.StartPyroScope(); err != nil {
 		common.SysError("start pyroscope error: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
@@ -310,6 +361,9 @@ func runApplication(mode string) error {
 			common.SysError(runErr.Error())
 		}
 	case err := <-app.workers.Failures():
+		runErr = err
+		common.SysError(err.Error())
+	case err := <-app.pluginRefresh.Failures():
 		runErr = err
 		common.SysError(err.Error())
 	}

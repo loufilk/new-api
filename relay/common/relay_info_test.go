@@ -253,6 +253,7 @@ func TestInitChannelMetaAppliesAdvancedCustomRoutePassThrough(t *testing.T) {
 		name            string
 		channelType     int
 		channelSetting  dto.ChannelSettings
+		requestPath     string
 		model           string
 		wantPassThrough bool
 		wantEffort      string
@@ -263,6 +264,13 @@ func TestInitChannelMetaAppliesAdvancedCustomRoutePassThrough(t *testing.T) {
 			model:           "native-model",
 			wantPassThrough: true,
 			wantEffort:      "",
+		},
+		{
+			name:            "playground route keeps pass-through selection",
+			channelType:     constant.ChannelTypeAdvancedCustom,
+			requestPath:     "/pg/chat/completions",
+			model:           "native-model",
+			wantPassThrough: true,
 		},
 		{
 			name:            "fallback converter route keeps conversion",
@@ -291,7 +299,11 @@ func TestInitChannelMetaAppliesAdvancedCustomRoutePassThrough(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
-			ctx.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
+			path := tt.requestPath
+			if path == "" {
+				path = "/v1/chat/completions"
+			}
+			ctx.Request = httptest.NewRequest("POST", path, nil)
 			ctx.Set("original_model", tt.model)
 			common.SetContextKey(ctx, constant.ContextKeyChannelType, tt.channelType)
 			common.SetContextKey(ctx, constant.ContextKeyChannelSetting, tt.channelSetting)
@@ -304,6 +316,7 @@ func TestInitChannelMetaAppliesAdvancedCustomRoutePassThrough(t *testing.T) {
 
 			assert.Equal(t, tt.wantPassThrough, info.ChannelSetting.PassThroughBodyEnabled)
 			assert.Equal(t, tt.wantEffort, info.ReasoningEffort)
+			assert.Equal(t, path, ctx.Request.URL.Path)
 		})
 	}
 }
@@ -397,4 +410,30 @@ func TestInitChannelMetaResetsPerAttemptStreamStateAndPreservesRequestState(t *t
 
 func ptr[T any](value T) *T {
 	return &value
+}
+
+// A retry changes the channel, not the request-level ingress-to-event clock.
+func TestFirstUpstreamEventTimeRemainsRequestScopedAcrossChannelRetry(t *testing.T) {
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
+	info, err := GenRelayInfo(ctx, types.RelayFormatOpenAI, &dto.GeneralOpenAIRequest{Model: "gpt-test"}, nil)
+	require.NoError(t, err)
+
+	info.ObserveFirstUpstreamEvent() // a metadata event is not business output
+	firstEvent := info.FirstUpstreamEventTime
+	require.False(t, firstEvent.IsZero())
+	require.True(t, info.IsFirstResponsePending())
+	require.False(t, info.HasSendResponse())
+
+	info.RetryIndex++
+	info.InitChannelMeta(ctx)
+	info.ObserveFirstUpstreamEvent()
+	assert.Equal(t, firstEvent, info.FirstUpstreamEventTime)
+	assert.True(t, info.IsFirstResponsePending())
+	assert.True(t, info.FirstDownstreamContentTime.IsZero())
+
+	info.SetFirstResponseTime()
+	assert.False(t, info.FirstResponseTime.Before(firstEvent))
+	assert.Equal(t, firstEvent, info.FirstUpstreamEventTime)
+	assert.True(t, info.FirstDownstreamContentTime.IsZero(), "upstream output does not prove delivery")
 }

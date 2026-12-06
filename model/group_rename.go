@@ -228,6 +228,9 @@ func ApplyGroupRename(request GroupRenameApplyRequest) (*GroupRenameResult, erro
 		if err := lockGroupNamespace(tx); err != nil {
 			return err
 		}
+		if err := requireBillingLaneV1NamespaceDrainedTx(tx); err != nil {
+			return err
+		}
 		// Session authorization locks the actor's user row. Take the fingerprint
 		// gate first, matching manual admission's gate -> owner lock order.
 		if len(request.Mappings) > 0 {
@@ -1475,5 +1478,5 @@ func renameGroupSubscriptionReferences(tx *gorm.DB, plan *groupRenamePlan, state
 // value is re-read from the database while holding a package mutex, so a late
 // runtime apply cannot overwrite state written by a newer committed change.
 func applyGroupRenameRuntime(state *groupRenameTxState) error {
-	return applyGroupConfigInvalidation(state.groupConfigVersion, nil, true)
+	return applyCommittedGroupConfigInvalidation(state.groupConfigVersion)
 }
