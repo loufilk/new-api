@@ -604,6 +604,9 @@ CREATE TABLE public.billing_lane_cancellation_events_v1 (
   AND held_after=held_before-reserved_quota AND open_after=open_before-1),
  FOREIGN KEY(lane_id,funding_epoch) REFERENCES public.billing_lane_grants_v1(lane_id,funding_epoch)
 );
+CREATE INDEX billing_lane_cancellation_events_v1_epoch
+ ON public.billing_lane_cancellation_events_v1(lane_id,funding_epoch);
+
 CREATE FUNCTION public.reject_lane_cancellation_event_rewrite_v1() RETURNS trigger LANGUAGE plpgsql
 SET search_path TO pg_catalog AS $$ BEGIN
  RAISE EXCEPTION 'retained lane cancellation event is immutable' USING ERRCODE='23514';

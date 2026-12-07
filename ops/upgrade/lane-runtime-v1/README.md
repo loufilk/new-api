@@ -101,6 +101,12 @@ they do not aggregate all account owners. Up to 64 undrained grants are allowed
 per account. Each grant retains at most 4,096 original request owners, including
 terminal ones, so exhausted history is closed and rotated to the next epoch.
 
+Used-grant closure reads the original terminal records by lane and funding epoch.
+The cancellation-event index covers those two columns. Settlement events use the
+leading columns of their existing unique constraint on lane, funding epoch and
+prior spent quota. These indexes support scoped inventory reads and the closure
+count/sum checks as retained grant history grows.
+
 For every grant:
 
 ```

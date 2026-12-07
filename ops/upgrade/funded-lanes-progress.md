@@ -102,8 +102,21 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
 - Ordinary PostgreSQL regression tests passed: model 4.668 seconds and service
   21.626 seconds, covering original-owner refund, rollback/unknown-COMMIT,
   Key identity/deletion, policy-preserving settlement and durable recovery.
-- The same fixed-arrival delayed-header profile will be rerun on the saved
-  socket-write candidate before the clean-build sustained acceptance campaigns.
+- The saved clean `40a66308` candidate completed the identical delayed-header
+  diagnostic: all 306 first attempts succeeded; all 300 lane and six ordinary
+  owners settled exactly; all eight grants closed; held quota and statistics/log
+  queues reached zero. Hot buffered first-content p95 fell from 33,993.71 ms to
+  2,075.13 ms, with per-ID gateway overhead p95 falling from 31,972.61 ms to
+  53.92 ms. The request pool peaked at 2/16 with zero connection waits.
+- Actual socket-write fence p95 was 17.961 ms, separately from the 2,022.185 ms
+  upstream headers wait. Final owned transport race tests passed in 1.118 seconds.
+  Full before/after metrics and exact binary identities are saved under
+  `ops/qa/funded-lanes/results/headers-*-20261207.*`.
+- Final acceptance preparation adds native received-body digest verification,
+  a valid isolated analytics namespace, a cancellation inventory index, and
+  source-specific financial-state checks in the operations reconciliation SQL.
+  Full PG-to-ClickHouse integration, graceful 120-second SSE drain, sustained
+  load, rate stairs and actual process-fault recovery remain the next gates.
 
 Acceptance results belong to the exact tested commit and binary. A successful
 ordinary-wallet run does not qualify the funded-lane path. Incomplete evidence
