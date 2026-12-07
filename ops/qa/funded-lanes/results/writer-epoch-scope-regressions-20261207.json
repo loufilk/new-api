@@ -1,0 +1,196 @@
+{
+  "schema": "writer-epoch-public-scope-validation-v1",
+  "status": "PASS",
+  "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api-tuning",
+  "source_files": [
+    {
+      "path": "model/billing_account_admission_writer_epoch.go",
+      "sha256": "e6c327d6bbae55b6caa5bdd400b66fdfd8fc7c8100f2e124d21ee78464d20bcf",
+      "bytes": 10907
+    },
+    {
+      "path": "model/billing_account_admission_writer_epoch_scope_postgres_test.go",
+      "sha256": "9af285d6b07c0dff2d0fe9b18c02435129172541d3e1a6a0a7d59523156549d5",
+      "bytes": 21993
+    },
+    {
+      "path": "ops/upgrade/lane-runtime-v1/00-install-writer-epoch.sql",
+      "sha256": "b13e6eefa21cb6d263ee218da0d20ddb028af1666c70662c5b623cd027fc903e",
+      "bytes": 9987
+    },
+    {
+      "path": "ops/upgrade/billing-account-admission-writer-epoch-install-v1.sql",
+      "sha256": "3ae2cedf82287f8d6d5cce7086623acaf8c8a574325232816cafd4f9ca81c834",
+      "bytes": 16025
+    },
+    {
+      "path": "ops/upgrade/billing-account-admission-writer-epoch-verify-v1.sql",
+      "sha256": "d3103539bfbe30263aedfde6ef21f40b6a7084476f7a05b40d670d9ed0a16977",
+      "bytes": 8365
+    },
+    {
+      "path": "ops/upgrade/billing-account-admission-writer-epoch-install-v1.md",
+      "sha256": "3cfb5ff32a31dd87cfe8399e194bd13130015eeedec9285c79452486c397459a",
+      "bytes": 9344
+    }
+  ],
+  "guard_body_sha256": "809b8be111a698d21fadb3927872efde7978b7650bb403eb3cb1bfae8234aeeb",
+  "reference_guard_body_sha256": "c951bce354d9d26412eb37bc123e145a7308f0087614e50e4b8029a90108bacc",
+  "change": "Materialize the existing public r/p/v/m/f relation scope before the unchanged native owner/table/column privilege predicates. No ACL interpretation, caching, lock or financial boundary changes.",
+  "tests": {
+    "model_package_seconds": 9.373,
+    "new_real_pg_subtests": 24,
+    "existing_authority_real_pg_subtests": 10,
+    "existing_owner_outer_real_pg_subtests": 14,
+    "existing_wire_real_pg_leaf_cases": 6,
+    "existing_writer_unit_leaf_cases": 5,
+    "ordinary_http_real_pg_subtests": 16,
+    "ordinary_http_package_seconds": 8.202,
+    "first_attempt_pass": true,
+    "exact_normal_owner_sql_by_stage": [
+      10,
+      9,
+      10,
+      7,
+      13
+    ],
+    "exact_normal_owner_sql_total": 49,
+    "normal_owner_begin_count_separate": 5,
+    "normal_owner_commit_count_separate": 5,
+    "source_concordance": "Both shipped installer body strings exactly equal the Go constant; ordinary installer/verifier/README body digest updated. Live installer and ordinary body HTTP integration exercised; the closed-only operator procedure itself was not rerun."
+  },
+  "microbench": {
+    "fixture": "64 synthetic public tables x 24 bigint columns; one retired role; each invocation commits separately",
+    "warmup_each": 100,
+    "order": [
+      "old",
+      "new",
+      "new",
+      "old"
+    ],
+    "iterations_per_block": 1000,
+    "means": {
+      "old": {
+        "calls": 2000,
+        "top_level_server_mean_exec_ms": 0.6624477405000002,
+        "retired_predicate_mean_exec_ms": 0.49029724000000025,
+        "client_wall_seconds": 2.449297838000348
+      },
+      "new": {
+        "calls": 2000,
+        "top_level_server_mean_exec_ms": 0.4126972165000012,
+        "retired_predicate_mean_exec_ms": 0.22278836200000007,
+        "client_wall_seconds": 2.052480263999314
+      }
+    },
+    "reduction": {
+      "top_level_server_exec_percent": 37.70116625524198,
+      "retired_predicate_server_exec_percent": 54.560551472816776
+    },
+    "interpretation": "PGSS is server elapsed execution, not CPU or HTTP throughput; nested retired predicate is part of the top-level guard time. Cold original/new EXPLAIN timings are deliberately excluded from benefit calculations."
+  },
+  "references": [
+    "https://www.postgresql.org/docs/18/queries-with.html",
+    "https://www.postgresql.org/docs/18/functions-info.html",
+    "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
+  ],
+  "security_controls": "Server-side deny-by-default authorization remains validated each transaction. Native PostgreSQL privilege predicates and both guard FOR SHARE locks remain. Existing planner-attack, revocation, cancellation, unknown COMMIT and wire-boundary regressions passed.",
+  "fixtures": [
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/acl-plan.iPqwJZ",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-acl-20261207/postgres-fixtures/acl-plan.iPqwJZ",
+      "stopped": true,
+      "data_removed_after_confirmed_stop": true
+    },
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/epoch-scope-pg.CrPKI8",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-acl-20261207/postgres-fixtures/epoch-scope-pg.CrPKI8",
+      "stopped": true,
+      "data_removed_after_confirmed_stop": true
+    },
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/epoch-ordinary-pg.CSpOSg",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-acl-20261207/postgres-fixtures/epoch-ordinary-pg.CSpOSg",
+      "stopped": true,
+      "data_removed_after_confirmed_stop": true
+    },
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/epoch-acl-bench.x9WPzg",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-acl-20261207/postgres-fixtures/epoch-acl-bench.x9WPzg",
+      "stopped": true,
+      "data_removed_after_confirmed_stop": true
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "go-test-first.log",
+      "sha256": "29023c641c3a3fdc8f5c93ac6a8dd3f57d5cc61895fd1f492c59d7aeb8044421",
+      "bytes": 13959
+    },
+    {
+      "path": "go-test-ordinary.log",
+      "sha256": "a6904a9d8740136c5ea3f4b94605963728e864c923f46f93fce948a6e3f294db",
+      "bytes": 4937
+    },
+    {
+      "path": "original-plan.json",
+      "sha256": "1f133a2f0b279b1c8b9c8f7fa1cebaf68fe536c190cb0f21bbd15df68f6eb7f6",
+      "bytes": 14811
+    },
+    {
+      "path": "scope-plan.json",
+      "sha256": "d7334a499df1c15d868007327a0ca226c4c19ca89887533c776fe4e8abc4ae73",
+      "bytes": 16846
+    },
+    {
+      "path": "original-retired-query.sql",
+      "sha256": "2685325b42703f7082f5ab3709cdd30d17476a8e845e30604dcc2c42a490a427",
+      "bytes": 1342
+    },
+    {
+      "path": "scope-retired-query.sql",
+      "sha256": "4263d5fed2945c5434af538639bcf0fee05b6fcb2f4440537e6a23754408c87a",
+      "bytes": 1417
+    },
+    {
+      "path": "microbench.py",
+      "sha256": "524ad7a5295776790b87c13e4bd2d78a78c58b8c924985542dc80bfc8f6eff1e",
+      "bytes": 11810
+    },
+    {
+      "path": "microbench-run.sh",
+      "sha256": "6d55fc6a237fb290e04517a9569df084553a2c2aea4d6fa653556fd3c47ac8be",
+      "bytes": 738
+    },
+    {
+      "path": "microbench-results.json",
+      "sha256": "a3c56ca3cff8e2955ba72d65a333115bd87316e5ca5cdc087b2b4aef1f3ec8b3",
+      "bytes": 33127
+    },
+    {
+      "path": "microbench-stats-0.json",
+      "sha256": "1c20b0ae7bfaa48080d57c76caec90efb39dc0d81f848657684708511eec3204",
+      "bytes": 164
+    },
+    {
+      "path": "microbench-stats-1.json",
+      "sha256": "0c00b42abf18827e10bc953eedbe4384e6b93383bd20ce29273aa80d1ee08000",
+      "bytes": 6501
+    },
+    {
+      "path": "microbench-stats-2.json",
+      "sha256": "8519c7464377de6363abbbd77681565200faf8679a50efea26a024b263ed5e00",
+      "bytes": 8920
+    },
+    {
+      "path": "microbench-stats-3.json",
+      "sha256": "3085e7b0cf68f24b41db2f2b176472b4056971e130ae534c4b6ec9de3c4ab250",
+      "bytes": 8929
+    },
+    {
+      "path": "microbench-stats-4.json",
+      "sha256": "6ad5957213ec2ed623a48bed15d22cb9d5363528fc8721a85e5970ee6978ee60",
+      "bytes": 8941
+    }
+  ]
+}

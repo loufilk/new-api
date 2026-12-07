@@ -119,6 +119,14 @@ transaction ends. Function signature, language, volatility and planner-support
 checks keep unqualified routines out of query planning. These reads are never
 replaced by cached authority, and the five request transaction boundaries remain.
 
+The writer guard materializes the original `public` relation scope before
+calling PostgreSQL's native owner/table/column permission predicates. This
+prevents the planner from evaluating those predicates on unrelated system
+relations before the namespace join. The scoped identifiers last for that SQL
+statement; roles, memberships, sessions and privileges are checked afresh in
+each transaction. The two shipped installers and verifier bind the same revised
+function body. A reused ordinary epoch must match that shipped body exactly.
+
 The live Store's Reserve, Prepare, Observe and Settle calls each own a native
 outer transaction. A private, single-use mutation scope binds that runtime and
 transaction, so these four operations omit their redundant inner savepoints.

@@ -1,0 +1,717 @@
+{
+  "schema": "writer-epoch-public-scope-microbench-v1",
+  "formal_acceptance": false,
+  "fixture": "64 synthetic public tables, 24 bigint columns each; one retired role; one persistent client; each function call has its own BEGIN/COMMIT",
+  "identity": {
+    "database": "acl_cost_bench",
+    "database_oid": "16392",
+    "system_identifier": "7716507394136264719",
+    "pg_version": "180006",
+    "shared_preload_libraries": "pg_stat_statements",
+    "pgss_track": "all",
+    "pgss_track_planning": "off",
+    "pgss_track_utility": "off",
+    "plan_cache_mode": "auto",
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "full_page_writes": "on",
+    "roles": {
+      "acl_bench_runtime": "16393",
+      "acl_bench_owner": "16394",
+      "acl_bench_retired": "16395"
+    },
+    "public_tables": 64,
+    "public_user_columns": 1536
+  },
+  "warmup_iterations_each": 100,
+  "measurement_iterations_each_block": 1000,
+  "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+  ],
+  "reset": {
+    "reset_at": "2026-12-07T10:29:45.729726+00:00",
+    "database_now": "2026-12-07T10:29:45.729765+00:00"
+  },
+  "old_guard_sha256": "c951bce354d9d26412eb37bc123e145a7308f0087614e50e4b8029a90108bacc",
+  "new_guard_sha256": "809b8be111a698d21fadb3927872efde7978b7650bb403eb3cb1bfae8234aeeb",
+  "blocks": [
+    {
+      "ordinal": 1,
+      "version": "old",
+      "iterations": 1000,
+      "client_wall_seconds": 1.1839057940014754,
+      "server_top_level_exec_ms": 662.130027,
+      "server_mean_exec_ms": 0.662130027,
+      "query_deltas": [
+        {
+          "queryid": "6641724852580417633",
+          "userid": "16393",
+          "toplevel": true,
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.require_writer_epoch_reference($1,$2,$3)",
+          "sql_template_sha256": "ebd40490fc8473d391f10a36794c197ef422ab3d84f0c763aa9b3192635d0bdc",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 662.130027,
+            "rows": 1000.0,
+            "shared_blks_hit": 38000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 1000.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 54000.0
+          },
+          "mean_server_exec_ms": 0.662130027
+        },
+        {
+          "queryid": "-3166342476271614021",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "EXISTS ( SELECT ? FROM pg_catalog.jsonb_array_elements_text(p_retired::pg_catalog.jsonb) x(v) LEFT JOIN pg_catalog.pg_roles r ON r.oid::pg_catalog.int8=x.v::pg_catalog.int8 WHERE r.oid IS NULL OR r.oid=actual_login OR r.rolname=current_user OR r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls OR pg_catalog.has_database_privilege(r.oid,actual_db,'?') OR EXISTS (SELECT ? FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) OR EXISTS (SELECT ? FROM pg_catalog.pg_stat_activity a WHERE a.usesysid=r.oid) OR EXISTS (SELECT ? FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('?','?') AND pg_catalog.has_schema_privilege(r.oid,n.oid,'?')) OR EXISTS (SELECT ? FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='?' AND c.relkind IN ('?','?','?','?','?') AND (c.relowner=r.oid OR pg_catalog.has_table_privilege(r.oid,c.oid,'?') OR pg_catalog.has_any_column_privilege(r.oid,c.oid,'?'))) )",
+          "sql_template_sha256": "f596ee9586a136a6cd0ad162c3a2b79845d43363431820aa9a2dd09927102cf0",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 490.42909700000047,
+            "rows": 1000.0,
+            "shared_blks_hit": 18000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.4904290970000005
+        },
+        {
+          "queryid": "-1583925662581493192",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "g.phase IS DISTINCT FROM '?' OR g.generation IS DISTINCT FROM p_generation OR g.candidate_sha256 IS DISTINCT FROM p_candidate OR g.retired_login_ids IS DISTINCT FROM p_retired OR g.login_oid IS DISTINCT FROM actual_login OR pg_catalog.pg_is_in_recovery() OR pg_catalog.current_setting('?') <> '?' OR EXISTS (SELECT ? FROM pg_catalog.pg_prepared_xacts p WHERE p.database=pg_catalog.current_database()) OR (SELECT pg_catalog.count(*) FROM (SELECT ? FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='?' LIMIT ?) scope) > ?",
+          "sql_template_sha256": "257de3894a2fc451893c366e78d1cb3d3312661b0814ec68ed1f6e6c1e3de2fd",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 42.34928600000002,
+            "rows": 1000.0,
+            "shared_blks_hit": 15000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.04234928600000002
+        },
+        {
+          "queryid": "5888681903843904767",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT c.system_identifier::pg_catalog.text, actual_db, actual_login, g.generation FROM pg_catalog.pg_control_system() c",
+          "sql_template_sha256": "a4e144ff778aec0b5a5895cdad0e6dcbeb92a6498022a8daf918e89405ea333f",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 13.265974000000025,
+            "rows": 1000.0,
+            "shared_blks_hit": 0.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.013265974000000024
+        },
+        {
+          "queryid": "1102583125256316630",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.writer_epoch WHERE singleton FOR SHARE",
+          "sql_template_sha256": "f7599dd99239017491fca8c134066fc5ad47c4b39f7772d96f7dc12354933961",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 8.295065999999986,
+            "rows": 1000.0,
+            "shared_blks_hit": 3000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 1000.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 54000.0
+          },
+          "mean_server_exec_ms": 0.008295065999999986
+        },
+        {
+          "queryid": "-4551631375623280780",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT oid FROM pg_catalog.pg_roles WHERE rolname=session_user",
+          "sql_template_sha256": "fa063027f9b08bf83a3ba16d614621240460b5185777e52d4b5b64e3108ceef0",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 7.709345000000001,
+            "rows": 1000.0,
+            "shared_blks_hit": 1000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.007709345000000001
+        },
+        {
+          "queryid": "-2780244044124005540",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()",
+          "sql_template_sha256": "61da4f6af3a746f1774d39043b16dea35704144e77b2aa16423c506c57d2fea5",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 2.966415,
+            "rows": 1000.0,
+            "shared_blks_hit": 1000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.002966415
+        }
+      ]
+    },
+    {
+      "ordinal": 2,
+      "version": "new",
+      "iterations": 1000,
+      "client_wall_seconds": 1.0642916680008057,
+      "server_top_level_exec_ms": 430.3239180000012,
+      "server_mean_exec_ms": 0.4303239180000012,
+      "query_deltas": [
+        {
+          "queryid": "5812135318502498749",
+          "userid": "16393",
+          "toplevel": true,
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.require_writer_epoch($1,$2,$3)",
+          "sql_template_sha256": "125e398dd45745a902a5178322d49dfbec6f32402721dabf04ba992ab52b6e42",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 430.3239180000012,
+            "rows": 1000.0,
+            "shared_blks_hit": 38000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 1000.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 54000.0
+          },
+          "mean_server_exec_ms": 0.4303239180000012
+        },
+        {
+          "queryid": "-5725080627375760963",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "EXISTS ( WITH public_relations AS MATERIALIZED ( SELECT c.oid,c.relowner FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='?' AND c.relkind IN ('?','?','?','?','?') ) SELECT ? FROM pg_catalog.jsonb_array_elements_text(p_retired::pg_catalog.jsonb) x(v) LEFT JOIN pg_catalog.pg_roles r ON r.oid::pg_catalog.int8=x.v::pg_catalog.int8 WHERE r.oid IS NULL OR r.oid=actual_login OR r.rolname=current_user OR r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls OR pg_catalog.has_database_privilege(r.oid,actual_db,'?') OR EXISTS (SELECT ? FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) OR EXISTS (SELECT ? FROM pg_catalog.pg_stat_activity a WHERE a.usesysid=r.oid) OR EXISTS (SELECT ? FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('?','?') AND pg_catalog.has_schema_privilege(r.oid,n.oid,'?')) OR EXISTS (SELECT ? FROM public_relations c WHERE (c.relowner=r.oid OR pg_catalog.has_table_privilege(r.oid,c.oid,'?') OR pg_catalog.has_any_column_privilege(r.oid,c.oid,'?'))) )",
+          "sql_template_sha256": "82493583c2b6b6c241c795f718db6a2165f36fe99376eaf1be4ad4eddb6b8711",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 225.42931,
+            "rows": 1000.0,
+            "shared_blks_hit": 18000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.22542931
+        },
+        {
+          "queryid": "-1583925662581493192",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "g.phase IS DISTINCT FROM '?' OR g.generation IS DISTINCT FROM p_generation OR g.candidate_sha256 IS DISTINCT FROM p_candidate OR g.retired_login_ids IS DISTINCT FROM p_retired OR g.login_oid IS DISTINCT FROM actual_login OR pg_catalog.pg_is_in_recovery() OR pg_catalog.current_setting('?') <> '?' OR EXISTS (SELECT ? FROM pg_catalog.pg_prepared_xacts p WHERE p.database=pg_catalog.current_database()) OR (SELECT pg_catalog.count(*) FROM (SELECT ? FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='?' LIMIT ?) scope) > ?",
+          "sql_template_sha256": "257de3894a2fc451893c366e78d1cb3d3312661b0814ec68ed1f6e6c1e3de2fd",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 54.525287000000006,
+            "rows": 1000.0,
+            "shared_blks_hit": 15000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.054525287000000006
+        },
+        {
+          "queryid": "5888681903843904767",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT c.system_identifier::pg_catalog.text, actual_db, actual_login, g.generation FROM pg_catalog.pg_control_system() c",
+          "sql_template_sha256": "a4e144ff778aec0b5a5895cdad0e6dcbeb92a6498022a8daf918e89405ea333f",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 14.427542999999979,
+            "rows": 1000.0,
+            "shared_blks_hit": 0.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.014427542999999978
+        },
+        {
+          "queryid": "1102583125256316630",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.writer_epoch WHERE singleton FOR SHARE",
+          "sql_template_sha256": "f7599dd99239017491fca8c134066fc5ad47c4b39f7772d96f7dc12354933961",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 11.019997999999996,
+            "rows": 1000.0,
+            "shared_blks_hit": 3000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 1000.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 54000.0
+          },
+          "mean_server_exec_ms": 0.011019997999999996
+        },
+        {
+          "queryid": "-4551631375623280780",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT oid FROM pg_catalog.pg_roles WHERE rolname=session_user",
+          "sql_template_sha256": "fa063027f9b08bf83a3ba16d614621240460b5185777e52d4b5b64e3108ceef0",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 8.48828299999999,
+            "rows": 1000.0,
+            "shared_blks_hit": 1000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.00848828299999999
+        },
+        {
+          "queryid": "-2780244044124005540",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()",
+          "sql_template_sha256": "61da4f6af3a746f1774d39043b16dea35704144e77b2aa16423c506c57d2fea5",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 3.260604999999988,
+            "rows": 1000.0,
+            "shared_blks_hit": 1000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.003260604999999988
+        }
+      ]
+    },
+    {
+      "ordinal": 3,
+      "version": "new",
+      "iterations": 1000,
+      "client_wall_seconds": 0.9881885959985084,
+      "server_top_level_exec_ms": 395.07051500000114,
+      "server_mean_exec_ms": 0.3950705150000011,
+      "query_deltas": [
+        {
+          "queryid": "5812135318502498749",
+          "userid": "16393",
+          "toplevel": true,
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.require_writer_epoch($1,$2,$3)",
+          "sql_template_sha256": "125e398dd45745a902a5178322d49dfbec6f32402721dabf04ba992ab52b6e42",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 395.07051500000114,
+            "rows": 1000.0,
+            "shared_blks_hit": 38000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 1000.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 54000.0
+          },
+          "mean_server_exec_ms": 0.3950705150000011
+        },
+        {
+          "queryid": "-5725080627375760963",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "EXISTS ( WITH public_relations AS MATERIALIZED ( SELECT c.oid,c.relowner FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='?' AND c.relkind IN ('?','?','?','?','?') ) SELECT ? FROM pg_catalog.jsonb_array_elements_text(p_retired::pg_catalog.jsonb) x(v) LEFT JOIN pg_catalog.pg_roles r ON r.oid::pg_catalog.int8=x.v::pg_catalog.int8 WHERE r.oid IS NULL OR r.oid=actual_login OR r.rolname=current_user OR r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls OR pg_catalog.has_database_privilege(r.oid,actual_db,'?') OR EXISTS (SELECT ? FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) OR EXISTS (SELECT ? FROM pg_catalog.pg_stat_activity a WHERE a.usesysid=r.oid) OR EXISTS (SELECT ? FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('?','?') AND pg_catalog.has_schema_privilege(r.oid,n.oid,'?')) OR EXISTS (SELECT ? FROM public_relations c WHERE (c.relowner=r.oid OR pg_catalog.has_table_privilege(r.oid,c.oid,'?') OR pg_catalog.has_any_column_privilege(r.oid,c.oid,'?'))) )",
+          "sql_template_sha256": "82493583c2b6b6c241c795f718db6a2165f36fe99376eaf1be4ad4eddb6b8711",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 220.14741400000014,
+            "rows": 1000.0,
+            "shared_blks_hit": 18000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.22014741400000015
+        },
+        {
+          "queryid": "-1583925662581493192",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "g.phase IS DISTINCT FROM '?' OR g.generation IS DISTINCT FROM p_generation OR g.candidate_sha256 IS DISTINCT FROM p_candidate OR g.retired_login_ids IS DISTINCT FROM p_retired OR g.login_oid IS DISTINCT FROM actual_login OR pg_catalog.pg_is_in_recovery() OR pg_catalog.current_setting('?') <> '?' OR EXISTS (SELECT ? FROM pg_catalog.pg_prepared_xacts p WHERE p.database=pg_catalog.current_database()) OR (SELECT pg_catalog.count(*) FROM (SELECT ? FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='?' LIMIT ?) scope) > ?",
+          "sql_template_sha256": "257de3894a2fc451893c366e78d1cb3d3312661b0814ec68ed1f6e6c1e3de2fd",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 42.83967100000038,
+            "rows": 1000.0,
+            "shared_blks_hit": 15000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.04283967100000038
+        },
+        {
+          "queryid": "5888681903843904767",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT c.system_identifier::pg_catalog.text, actual_db, actual_login, g.generation FROM pg_catalog.pg_control_system() c",
+          "sql_template_sha256": "a4e144ff778aec0b5a5895cdad0e6dcbeb92a6498022a8daf918e89405ea333f",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 12.44836099999998,
+            "rows": 1000.0,
+            "shared_blks_hit": 0.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.01244836099999998
+        },
+        {
+          "queryid": "1102583125256316630",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.writer_epoch WHERE singleton FOR SHARE",
+          "sql_template_sha256": "f7599dd99239017491fca8c134066fc5ad47c4b39f7772d96f7dc12354933961",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 9.018351999999929,
+            "rows": 1000.0,
+            "shared_blks_hit": 3000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 1000.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 54000.0
+          },
+          "mean_server_exec_ms": 0.00901835199999993
+        },
+        {
+          "queryid": "-4551631375623280780",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT oid FROM pg_catalog.pg_roles WHERE rolname=session_user",
+          "sql_template_sha256": "fa063027f9b08bf83a3ba16d614621240460b5185777e52d4b5b64e3108ceef0",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 8.297917000000023,
+            "rows": 1000.0,
+            "shared_blks_hit": 1000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.008297917000000023
+        },
+        {
+          "queryid": "-2780244044124005540",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()",
+          "sql_template_sha256": "61da4f6af3a746f1774d39043b16dea35704144e77b2aa16423c506c57d2fea5",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 3.0824960000000106,
+            "rows": 1000.0,
+            "shared_blks_hit": 1000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.0030824960000000105
+        }
+      ]
+    },
+    {
+      "ordinal": 4,
+      "version": "old",
+      "iterations": 1000,
+      "client_wall_seconds": 1.2653920439988724,
+      "server_top_level_exec_ms": 662.7654540000004,
+      "server_mean_exec_ms": 0.6627654540000004,
+      "query_deltas": [
+        {
+          "queryid": "6641724852580417633",
+          "userid": "16393",
+          "toplevel": true,
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.require_writer_epoch_reference($1,$2,$3)",
+          "sql_template_sha256": "ebd40490fc8473d391f10a36794c197ef422ab3d84f0c763aa9b3192635d0bdc",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 662.7654540000004,
+            "rows": 1000.0,
+            "shared_blks_hit": 38000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 1000.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 54000.0
+          },
+          "mean_server_exec_ms": 0.6627654540000004
+        },
+        {
+          "queryid": "-3166342476271614021",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "EXISTS ( SELECT ? FROM pg_catalog.jsonb_array_elements_text(p_retired::pg_catalog.jsonb) x(v) LEFT JOIN pg_catalog.pg_roles r ON r.oid::pg_catalog.int8=x.v::pg_catalog.int8 WHERE r.oid IS NULL OR r.oid=actual_login OR r.rolname=current_user OR r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls OR pg_catalog.has_database_privilege(r.oid,actual_db,'?') OR EXISTS (SELECT ? FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) OR EXISTS (SELECT ? FROM pg_catalog.pg_stat_activity a WHERE a.usesysid=r.oid) OR EXISTS (SELECT ? FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('?','?') AND pg_catalog.has_schema_privilege(r.oid,n.oid,'?')) OR EXISTS (SELECT ? FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='?' AND c.relkind IN ('?','?','?','?','?') AND (c.relowner=r.oid OR pg_catalog.has_table_privilege(r.oid,c.oid,'?') OR pg_catalog.has_any_column_privilege(r.oid,c.oid,'?'))) )",
+          "sql_template_sha256": "f596ee9586a136a6cd0ad162c3a2b79845d43363431820aa9a2dd09927102cf0",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 490.1653830000001,
+            "rows": 1000.0,
+            "shared_blks_hit": 18000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.49016538300000007
+        },
+        {
+          "queryid": "-1583925662581493192",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "g.phase IS DISTINCT FROM '?' OR g.generation IS DISTINCT FROM p_generation OR g.candidate_sha256 IS DISTINCT FROM p_candidate OR g.retired_login_ids IS DISTINCT FROM p_retired OR g.login_oid IS DISTINCT FROM actual_login OR pg_catalog.pg_is_in_recovery() OR pg_catalog.current_setting('?') <> '?' OR EXISTS (SELECT ? FROM pg_catalog.pg_prepared_xacts p WHERE p.database=pg_catalog.current_database()) OR (SELECT pg_catalog.count(*) FROM (SELECT ? FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='?' LIMIT ?) scope) > ?",
+          "sql_template_sha256": "257de3894a2fc451893c366e78d1cb3d3312661b0814ec68ed1f6e6c1e3de2fd",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 41.27953800000017,
+            "rows": 1000.0,
+            "shared_blks_hit": 15000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.04127953800000017
+        },
+        {
+          "queryid": "5888681903843904767",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT c.system_identifier::pg_catalog.text, actual_db, actual_login, g.generation FROM pg_catalog.pg_control_system() c",
+          "sql_template_sha256": "a4e144ff778aec0b5a5895cdad0e6dcbeb92a6498022a8daf918e89405ea333f",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 13.158369,
+            "rows": 1000.0,
+            "shared_blks_hit": 0.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.013158369
+        },
+        {
+          "queryid": "1102583125256316630",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.writer_epoch WHERE singleton FOR SHARE",
+          "sql_template_sha256": "f7599dd99239017491fca8c134066fc5ad47c4b39f7772d96f7dc12354933961",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 8.571111000000027,
+            "rows": 1000.0,
+            "shared_blks_hit": 3000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 1000.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 54000.0
+          },
+          "mean_server_exec_ms": 0.008571111000000027
+        },
+        {
+          "queryid": "-4551631375623280780",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT oid FROM pg_catalog.pg_roles WHERE rolname=session_user",
+          "sql_template_sha256": "fa063027f9b08bf83a3ba16d614621240460b5185777e52d4b5b64e3108ceef0",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 8.172536000000022,
+            "rows": 1000.0,
+            "shared_blks_hit": 1000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.008172536000000022
+        },
+        {
+          "queryid": "-2780244044124005540",
+          "userid": "16394",
+          "toplevel": false,
+          "sql_template": "SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()",
+          "sql_template_sha256": "61da4f6af3a746f1774d39043b16dea35704144e77b2aa16423c506c57d2fea5",
+          "delta": {
+            "calls": 1000.0,
+            "total_exec_time": 3.2289540000000247,
+            "rows": 1000.0,
+            "shared_blks_hit": 1000.0,
+            "shared_blks_read": 0.0,
+            "shared_blks_dirtied": 0.0,
+            "shared_blks_written": 0.0,
+            "temp_blks_read": 0.0,
+            "temp_blks_written": 0.0,
+            "wal_records": 0.0,
+            "wal_fpi": 0.0,
+            "wal_bytes": 0.0
+          },
+          "mean_server_exec_ms": 0.0032289540000000247
+        }
+      ]
+    }
+  ],
+  "source_files": [
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-acl-20261207/microbench.py",
+      "sha256": "524ad7a5295776790b87c13e4bd2d78a78c58b8c924985542dc80bfc8f6eff1e"
+    },
+    {
+      "path": "/workspace/scratch/8e02e9fbbd4c/new-api-tuning/model/billing_account_admission_writer_epoch.go",
+      "sha256": "e6c327d6bbae55b6caa5bdd400b66fdfd8fc7c8100f2e124d21ee78464d20bcf"
+    },
+    {
+      "path": "/workspace/scratch/8e02e9fbbd4c/new-api/model/billing_account_admission_writer_epoch.go",
+      "sha256": "bd3322ec3807a4ecda7be2a3415297dd02b9b478ed77457dff209c76a79879df"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/pg_cost_observer.py",
+      "sha256": "70371fc249d005281cf811fad3da1d43503cc1e39cbde1eaafc0809e91283381"
+    }
+  ],
+  "interpretation": "Server PGSS elapsed excludes client/pool queues; nested totals overlap the top-level function. This guard-only synthetic microbenchmark does not establish real HTTP capacity."
+}

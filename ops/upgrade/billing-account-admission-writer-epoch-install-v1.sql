@@ -214,6 +214,11 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='ordinary_admission_epoch_denied';
   END IF;
   IF EXISTS (
+    WITH public_relations AS MATERIALIZED (
+      SELECT c.oid,c.relowner FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')
+    )
     SELECT 1 FROM pg_catalog.jsonb_array_elements_text(p_retired::pg_catalog.jsonb) x(v)
     LEFT JOIN pg_catalog.pg_roles r ON r.oid::pg_catalog.int8=x.v::pg_catalog.int8
     WHERE r.oid IS NULL OR r.oid=actual_login OR r.rolname=current_user
@@ -224,9 +229,8 @@ BEGIN
        OR EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n
                   WHERE n.nspname IN ('public','newapi_account_admission_control_v1')
                   AND pg_catalog.has_schema_privilege(r.oid,n.oid,'CREATE'))
-       OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-                  WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')
-                    AND (c.relowner=r.oid OR
+       OR EXISTS (SELECT 1 FROM public_relations c
+                  WHERE (c.relowner=r.oid OR
                          pg_catalog.has_table_privilege(r.oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') OR
                          pg_catalog.has_any_column_privilege(r.oid,c.oid,'INSERT,UPDATE,REFERENCES')))
   ) THEN
@@ -244,7 +248,7 @@ GRANT EXECUTE ON FUNCTION newapi_account_admission_control_v1.require_writer_epo
 -- exact pinned body and checking actual LOGIN happens again in the verifier.
 SELECT current_user=:'epoch_owner' AND NOT control.rolcanlogin AND n.nspowner=control.oid
  AND c.relowner=control.oid AND p.proowner=control.oid AND p.prosecdef
- AND encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')='c951bce354d9d26412eb37bc123e145a7308f0087614e50e4b8029a90108bacc'
+ AND encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')='809b8be111a698d21fadb3927872efde7978b7650bb403eb3cb1bfae8234aeeb'
  AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) x
   WHERE x.grantee NOT IN (control.oid,runtime.oid) OR (x.grantee=runtime.oid AND (x.is_grantable OR x.privilege_type<>'USAGE')))
  AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) x

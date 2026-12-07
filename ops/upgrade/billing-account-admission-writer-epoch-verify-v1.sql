@@ -82,7 +82,7 @@ SELECT coalesce(n.nspowner=control.oid AND c.relnamespace=n.oid AND p.pronamespa
  AND p.provolatile='v' AND p.proparallel='u' AND lang.lanname='plpgsql'
  AND p.prosupport::pg_catalog.oid=0::pg_catalog.oid
  AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp']::pg_catalog.text[]
- AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc,'UTF8')),'hex')='c951bce354d9d26412eb37bc123e145a7308f0087614e50e4b8029a90108bacc'
+ AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc,'UTF8')),'hex')='809b8be111a698d21fadb3927872efde7978b7650bb403eb3cb1bfae8234aeeb'
  AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint z WHERE z.conrelid=c.oid
   AND z.conname='billing_aa_epoch_v1_closed_seal' AND z.contype='c' AND z.convalidated
   AND pg_catalog.regexp_replace(pg_catalog.pg_get_expr(z.conbin,z.conrelid),'[[:space:]()]','','g')='phase=''closed''::text')

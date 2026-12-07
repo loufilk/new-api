@@ -1,0 +1,63 @@
+{
+  "schema": "funded-lanes-durable-evidence-checkpoint-v1",
+  "archive": {
+    "binary_payload_read": false,
+    "bytes": 15867918,
+    "every_member_size_and_sha256_verified": true,
+    "files": 515,
+    "finished_wall": 1796639591.9956596,
+    "fixed_summary_hashes": {
+      "graceful-10000/held-conservation.json": "4e87e1333de78a8969aecb4c056bca12c4b83653efe4c947f5fcab78bad927f4",
+      "graceful-10000/read-only-reopen/receipt.json": "1f89a90ab1dd061d8cf907e3b958ba3a5047f0c50be07e052e3ed6bf300b2da8",
+      "graceful-10000/stage-summary.json": "007dcfa882fe25aa29d1a9dc3604185003d6d013bdaad2c43f7d73a93bd8b0b7",
+      "plan.json": "4978d8e2bba7c121ef55720ccf77d75b169abf98aad840616dd12c409f08cda9",
+      "profile-pg-10000.plan.json": "4023d6b79d2a65b5a9d841150e65900de4113db5bb5c644df9593c736b98c302",
+      "profile-pg-10000/pg-arrival-cost-analysis.json": "fbaeb852a9e4a82fb483f717ead0a1ff235f344318b4c23177a846873d1e3777",
+      "profile-pg-10000/profile-summary.json": "0858d8396a733db12aabd0a1e341ceb8bacbb59ea4b9b0d133d13911f013ef1d"
+    },
+    "go_cache_read": false,
+    "library_upload_performed": false,
+    "manifest_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/archive-880e8263/MANIFEST.json",
+    "manifest_sha256": "7dac9bbd0da12e455043532e2e975c8f4fd200a5cd5ec442f1cb2930904110dd",
+    "old_workspace_read": false,
+    "original_sources_preserved": true,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/newapi-concurrency-evidence-880e8263-20261207.tar.gz",
+    "payload_files": 514,
+    "primary_source_tree_read": false,
+    "raw_bytes": 40180612,
+    "redacted_configurations": 5,
+    "regression_directories": [
+      "owner-outer-pg.Htuuco",
+      "owner-joined-pg.0gLYrU",
+      "owner-fixture-final.FpTlWP",
+      "group-snapshot-final.EbbuZl",
+      "request-connections.eKC2IY"
+    ],
+    "schema": "funded-lanes-880-archive-receipt-v1",
+    "sha256": "86be0326f7e2e4936f6191f2ec7b07069efeda6c22cfca3981fb53c5182f77ee",
+    "source_revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+    "started_wall": 1796639590.8739724,
+    "tuning_source_tree_read": false
+  },
+  "saved_file": {
+    "operation": "create_library_file",
+    "status": "succeeded",
+    "path": "/newapi-concurrency-evidence-880e8263-20261207.tar.gz",
+    "file_id": "file_000000005edc8206b7a5454b21964638",
+    "library_file_id": "libfile_fde3_f-ca6ae96509d88191b20dafd472b6bc21_9fc0f4ab199081918c2386e1658955a9",
+    "file_name": "newapi-concurrency-evidence-880e8263-20261207.tar.gz",
+    "current_version_number": 0,
+    "restored_from_version_number": null,
+    "xattrs": [
+      {
+        "name": "user.library-file-version",
+        "value": "0"
+      }
+    ],
+    "directory_id": "personal-root:v1",
+    "mime_type": "application/x-tar",
+    "library_artifact_type": "other",
+    "file_size_bytes": 15867918,
+    "external_connectors_accessed": false
+  }
+}

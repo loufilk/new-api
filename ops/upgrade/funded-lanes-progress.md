@@ -48,6 +48,37 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   original 90-second-lease gateway crash remain unstarted. Both bf capacity
   failures also remain failed. Performance qualification is pending.
 
+## PostgreSQL permission-scan repair checkpoint
+
+- PostgreSQL execution plans reproduced the retired-login hotspot: the original
+  relation scan evaluated owner/table/column privileges before joining to the
+  public namespace. In the isolated plan fixture it scanned 479 catalog
+  relations, while only 64 public tables belonged to the intended scope.
+- The writer guard now materializes exactly the original public r/p/v/m/f
+  relation set before those same native privilege predicates. Retired roster,
+  owner, role attributes, both membership directions, database/schema/session,
+  epoch and prepared-transaction checks remain unchanged. All original shared
+  locks and commit boundaries remain. Both installers and exact-body verifier
+  pins match the Go body byte for byte.
+- First-pass real PostgreSQL regressions passed: 24 new differential, prepared
+  plan and concurrent-DDL cases; 10 existing authority, 14 outer-transaction and
+  6 wire cases; 5 writer unit cases; and 16 existing ordinary HTTP cases,
+  including the original 1,021-relation allow and 4,097-relation deny boundary.
+  The frozen previous guard is the differential oracle. Normal owner SQL is
+  still 49 client statements plus five BEGIN/COMMIT pairs.
+- A separate warmed single-connection ABBA comparison used 64 synthetic public
+  tables with 24 columns each, one retired role, 100 warmups per version, one
+  PGSS reset and four 1,000-call blocks. Mean top-level server execution fell
+  from 0.66245 to 0.41270 ms (37.70%); its nested retired predicate fell from
+  0.49030 to 0.22279 ms (54.56%). These elapsed SQL costs overlap and are not
+  added or substituted for HTTP capacity. Cold initial EXPLAIN timings are
+  excluded from the comparison.
+- Raw plan, PGSS microbenchmark and regression/source hashes are saved under
+  `../qa/funded-lanes/results/writer-epoch-*-20261207.json`. Independent static
+  review passed, and every owned regression database stopped before cleanup.
+  A clean build must now rerun the original fixed 16/4/16, GOMAXPROCS=2 sequence;
+  neither earlier 10k failure has been relabelled.
+
 ## 880e8263 SQL-roundtrip diagnostic checkpoint
 
 - All four binaries were built from clean commit
@@ -115,10 +146,10 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   Observe call's wall time; it does not isolate server SQL execution from pool
   acquisition or commit. The original unified error cannot distinguish these
   substeps, so no narrower cause is invented.
-- The next source change targets the measured retired-login query while keeping
-  every transaction's live permission checks, original locks and commit ACKs.
-  Query-plan/component analysis and real PostgreSQL privilege equivalence tests
-  precede another clean candidate. All profile services stopped and source,
+- The permission-scan repair above preserves every transaction's live checks,
+  original locks and commit ACKs. Its plan and real PostgreSQL differential
+  tests are complete; formal validation awaits a clean candidate. All profile
+  services stopped and source,
   binaries, helpers and configuration remained identical through cleanup.
 
 ## bf5437fb diagnostic checkpoint

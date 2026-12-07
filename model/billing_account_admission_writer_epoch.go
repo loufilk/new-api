@@ -49,6 +49,9 @@ func (e billingAdmissionWriterEpochExpectation) canonicalRoster() (string, bool)
 // gets EXECUTE only and can neither lock the epoch table directly nor change it.
 // Replace the epoch only under FOR UPDATE while ingress remains closed; this
 // FOR SHARE is in the original native billing transaction, not a startup latch.
+// Materialize the original public relation scope before evaluating privileges:
+// otherwise the planner can run has_any_column_privilege on system catalogs
+// before the namespace join. All privilege decisions remain PostgreSQL's own.
 const billingAdmissionWriterEpochGuardBody = `
 DECLARE
   g newapi_account_admission_control_v1.writer_epoch%ROWTYPE;
@@ -73,6 +76,11 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='ordinary_admission_epoch_denied';
   END IF;
   IF EXISTS (
+    WITH public_relations AS MATERIALIZED (
+      SELECT c.oid,c.relowner FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')
+    )
     SELECT 1 FROM pg_catalog.jsonb_array_elements_text(p_retired::pg_catalog.jsonb) x(v)
     LEFT JOIN pg_catalog.pg_roles r ON r.oid::pg_catalog.int8=x.v::pg_catalog.int8
     WHERE r.oid IS NULL OR r.oid=actual_login OR r.rolname=current_user
@@ -83,9 +91,8 @@ BEGIN
        OR EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n
                   WHERE n.nspname IN ('public','newapi_account_admission_control_v1')
                   AND pg_catalog.has_schema_privilege(r.oid,n.oid,'CREATE'))
-       OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-                  WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')
-                    AND (c.relowner=r.oid OR
+       OR EXISTS (SELECT 1 FROM public_relations c
+                  WHERE (c.relowner=r.oid OR
                          pg_catalog.has_table_privilege(r.oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') OR
                          pg_catalog.has_any_column_privilege(r.oid,c.oid,'INSERT,UPDATE,REFERENCES')))
   ) THEN
