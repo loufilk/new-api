@@ -9,9 +9,10 @@ import sys
 import time
 import unittest
 
-from common import EvidenceWriter, loopback_url, read_rows, strict_json
-from check import pool_evidence, postgres_evidence
-from campaign import capture_stdout
+from analytics import fixture_namespace
+from common import EvidenceWriter, loopback_url, process_identity, read_rows, strict_json, write_json
+from check import formal_profile_evidence, graceful_evidence, pool_evidence, postgres_evidence
+from campaign import Campaign, capture_stdout
 from performance import evaluate, verify_transport
 from workload import USAGE, read_stream, schedule_count
 
@@ -42,6 +43,14 @@ def transport_fixture():
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_owned_namespace_meets_actual_exporter_identifier_contract(self):
+        namespace = fixture_namespace("abcdef123456")
+        self.assertEqual(namespace, "fundedqa_abcdef123456")
+        self.assertRegex(namespace, r"^[a-z][a-z0-9_]{0,47}$")
+        for invalid in ("abcdef12345", "ABCDEF123456", "abcdef-12345", "' OR 1=1;--", 123456789012):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                fixture_namespace(invalid)
+
     def test_duplicate_json_and_nonfinite_are_rejected(self):
         for raw in ('{"quota":1,"quota":2}', '{"time":NaN}', '{"time":Infinity}'):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
@@ -86,6 +95,27 @@ class EvidenceTests(unittest.TestCase):
 
 
 class CompressedProcessEvidence(unittest.IsolatedAsyncioTestCase):
+    async def test_cancelled_stop_keeps_owned_child_available_for_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            campaign = Campaign({"schema": "funded-lanes-campaign-v1", "root": str(root)}, root / "unused.json")
+            child = await asyncio.create_subprocess_exec(sys.executable, "-c",
+                "import signal,time; signal.signal(signal.SIGTERM,lambda *args:None); print('ready',flush=True); time.sleep(.3)",
+                stdout=asyncio.subprocess.PIPE)
+            await child.stdout.readline()
+            record = {**process_identity(child.pid), "name": "gateway"}
+            campaign.history.append(record)
+            campaign.processes["gateway"] = (child, record, {"stop_timeout_seconds": 2})
+            stopping = asyncio.create_task(campaign.stop_service("gateway"))
+            await asyncio.sleep(.01)
+            stopping.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await stopping
+            self.assertIn("gateway", campaign.processes)
+            final, _ = await campaign.stop_service("gateway")
+            self.assertEqual(final["exit_code"], 0)
+            self.assertNotIn("gateway", campaign.processes)
+
     async def test_abrupt_exit_and_restart_retain_all_original_stdout_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "gateway.log.gz"
@@ -171,6 +201,93 @@ class ArrivalGates(unittest.TestCase):
         result = evaluate(clock, clients, [row for n, row in enumerate(mocks) if n != 1], limits)
         self.assertFalse(result["accepted"])
         self.assertIn("hot_short:generator_could_not_keep_arrival_schedule", result["failures"])
+
+
+class GracefulEvidenceTests(unittest.TestCase):
+    def fixture(self, root):
+        clock = {"started_counter": 100, "plateau_seconds": 6, "stream_seconds": 120,
+                 "fixture_id": "abcdef123456", "mock_at_start": {"pid": 123}}
+        plan = {"service": "gateway", "after_arrivals_seconds": 1, "deadline_seconds": 180}
+        stopped = {"name": "gateway", "pid": 234, "startticks": "345", "binary_sha256": "a" * 64,
+                   "stop_signal": "SIGTERM", "stop_requested_counter": 107.01,
+                   "stopped_counter": 224.2, "exit_code": 0}
+        receipt = {"schema": "funded-lanes-graceful-v1", "load_clock": clock, "plan": plan,
+                   "observed_counter": 107, "stopped": stopped,
+                   "mock_before_signal": {"pid": 123, "fixture_id": "abcdef123456", "content_streams": 1}}
+        clients = [{"fixture_id": "hotmarker", "request_id": "hot1", "upstream_attempt_id": "attempt1",
+                    "outcome": "success", "status": 200, "usage": USAGE,
+                    "terminal": True, "attempt": 1, "started_counter": 101, "duration_ms": 123001}]
+        mocks = [{"fixture_id": "hotmarker", "upstream_attempt_id": "attempt1", "terminal": True,
+                  "stream": True, "usage": USAGE, "start_counter": 102, "first_ms": 2000, "duration_ms": 122000}]
+        data = {"owners": [{"request_id": "hot1", "source": "lane_paid_v1", "state": "lane_settled_v1",
+                            "next_retry_at": 0, "settlement_log_retry_at": 0}]}
+        write_json(root / "campaign.private.json", {"graceful": plan})
+        write_json(root / "provenance.json", {"binary_sha256": "a" * 64})
+        write_json(root / "processes.json", [stopped])
+        write_json(root / "graceful.json", receipt)
+        return clock, clients, mocks, data, receipt
+
+    def test_exact_original_stream_crosses_sigterm_and_finishes_within_deadline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clock, clients, mocks, data, _ = self.fixture(root)
+            result = graceful_evidence(root, clock, clients, mocks, data)
+            self.assertEqual(result["inflight_original_ids"], ["hot1"])
+            self.assertAlmostEqual(result["shutdown_seconds"], 117.19)
+
+    def test_shortened_stream_and_unresolved_original_owner_fail_shutdown_gate(self):
+        for mutation in ("shortened", "unresolved", "early_exit", "sigkill", "no_inflight"):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                clock, clients, mocks, data, receipt = self.fixture(root)
+                if mutation == "shortened":
+                    mocks[0]["duration_ms"] = 100000
+                elif mutation == "unresolved":
+                    data["owners"][0]["state"] = "lane_dispatched_v1"
+                elif mutation == "early_exit":
+                    receipt["stopped"]["stopped_counter"] = 108
+                elif mutation == "sigkill":
+                    receipt["stopped"]["stop_signal"] = "SIGKILL"
+                    receipt["stopped"]["exit_code"] = -9
+                else:
+                    mocks[0]["start_counter"] = 108
+                write_json(root / "graceful.json", receipt)
+                write_json(root / "processes.json", [receipt["stopped"]])
+                with self.assertRaises(ValueError):
+                    graceful_evidence(root, clock, clients, mocks, data)
+
+
+class FormalProfileTests(unittest.TestCase):
+    def fixture(self):
+        clock = {"rpm": 3000, "control_rpm": 60, "plateau_seconds": 1800,
+                 "stream_seconds": 120, "long_every": 10, "headers_delay_seconds": 2}
+        commands, grants = [], []
+        for number in range(64):
+            identity = {"lane_id": "lane" + str(number), "user_id": 1, "token_id": 11,
+                        "token_fingerprint": "a" * 64, "token_revision": 1,
+                        "user_auth_version": 1, "user_revision": 1}
+            commands.append({"grant": {**identity, "epoch": 1, "generation": 1}})
+            grants.append({**identity, "funding_epoch": 1, "holder_generation": 1})
+        return clock, {"grant_count": 64}, commands, grants
+
+    def test_actual_headers_and_all_original_grant_identities_are_bound(self):
+        values = self.fixture()
+        self.assertEqual(formal_profile_evidence("steady", *values)["grants"], 64)
+
+    def test_faster_upstream_fewer_grants_or_changed_identity_cannot_qualify(self):
+        for mutation in ("headers", "fewer_grants", "foreign_identity"):
+            with self.subTest(mutation=mutation):
+                clock, bootstrap, commands, grants = self.fixture()
+                if mutation == "headers":
+                    clock["headers_delay_seconds"] = 0
+                elif mutation == "fewer_grants":
+                    bootstrap["grant_count"] = 63
+                    commands.pop()
+                    grants.pop()
+                else:
+                    grants[0]["token_id"] = 22
+                with self.assertRaises(ValueError):
+                    formal_profile_evidence("steady", clock, bootstrap, commands, grants)
 
 
 class Lines:

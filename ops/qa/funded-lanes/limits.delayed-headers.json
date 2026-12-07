@@ -1,0 +1,27 @@
+{
+  "window_seconds": 20,
+  "warmup_seconds": 140,
+  "min_steady_windows": 3,
+  "min_first_success_ratio": 0.99,
+  "min_steady_completion_ratio": 0.98,
+  "max_first_p95_ms": {"hot_short": 3000, "hot_sse": 3000, "control": 2500},
+  "max_first_overhead_p95_ms": {"hot_short": 1000, "hot_sse": 1000, "control": 500},
+  "max_terminal_overhead_p95_ms": {"hot_short": 1000, "hot_sse": 1000, "control": 500},
+  "max_backlog_growth_per_minute": {"hot_short": 1, "hot_sse": 5, "control": 0.2},
+  "max_settlement_queue_p95_ms": 50,
+  "max_lane_root_wallet_locks": 0,
+  "max_lane_root_token_locks": 0,
+  "required_pools": ["ordinary", "funded_requests", "funded_control"],
+  "pipeline": {
+    "sample_interval_seconds": 5,
+    "max_sample_gap_seconds": 15,
+    "window_seconds": 20,
+    "min_steady_windows": 3,
+    "max_oldest_age_seconds": 30,
+    "depth_seconds": 30,
+    "min_depth": 64,
+    "max_growth_per_second": 0.1,
+    "fault_lease_seconds": 120,
+    "fault_catchup_seconds": 60
+  }
+}

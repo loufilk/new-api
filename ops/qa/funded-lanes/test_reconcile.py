@@ -1,5 +1,7 @@
 """Mutation cases for original owner, escrow, Key, outbox and exact CH tuple checks."""
 import copy
+import hashlib
+import json
 import unittest
 
 from reconcile import digest, verify_batches, verify_finances, verify_projection, verify_traces
@@ -7,8 +9,8 @@ from reconcile import digest, verify_batches, verify_finances, verify_projection
 
 def financial_fixture():
     fixture = {"keys": {"hot": {"user_id": 1, "token_id": 11, "billing_path": "funded_lane",
-                               "token_revision": 1, "user_auth_version": 1, "user_revision": 1},
-                        "control": {"user_id": 2, "token_id": 22, "billing_path": "wallet"}},
+                               "token_revision": 1, "user_auth_version": 1, "user_revision": 1, "max_tokens": 16},
+                        "control": {"user_id": 2, "token_id": 22, "billing_path": "wallet", "max_tokens": 64}},
                "pricing": {"prompt_tokens": 128, "completion_tokens": 16, "actual_quota": 14}, "channel_id": 3}
     binding = {"lane_id": "lane1", "funding_epoch": 1, "holder_generation": 1,
                "user_id": 1, "token_id": 11, "token_fingerprint": "a" * 64,
@@ -53,8 +55,15 @@ def financial_fixture():
         context["endpoint"], context["database"], context["table"], context["namespace"]])}]
     traces = []
     for who, rid, uid, tid, source in (("hot", "hot1", 1, 11, "lane_paid_v1"), ("control", "control1", 2, 22, "wallet")):
-        clients.append({"request_id": rid, "account": who, "fixture_id": who + "marker", "outcome": "success", "upstream_attempt_id": who + "attempt"})
-        mocks.append({"fixture_id": who + "marker", "upstream_attempt_id": who + "attempt", "terminal": True})
+        limit = fixture["keys"][who]["max_tokens"]
+        body = json.dumps({"model": "gpt-4o-mini", "max_tokens": limit, "messages": [{"content": who + "marker"}]}).encode()
+        body_digest = hashlib.sha256(body).digest()
+        clients.append({"request_id": rid, "account": who, "fixture_id": who + "marker", "outcome": "success",
+                        "requested_max_tokens": limit, "upstream_attempt_id": who + "attempt"})
+        mocks.append({"fixture_id": who + "marker", "upstream_attempt_id": who + "attempt", "terminal": True,
+                      "requested_max_tokens": limit, "request_body_sha256": body_digest.hex()})
+        if who == "hot":
+            owner["lane_quote_v1"] = json.dumps({"version": 2, "output_limit": limit, "outbound_digest": list(body_digest)})
         data["usage"].append({"request_id": rid, "user_id": uid, "token_id": tid, "channel_id": 3,
             "type": 2, "quota": 14, "prompt_tokens": 128, "completion_tokens": 16, "upstream_request_id": who + "attempt"})
         data["wallets-before"].append({"id": uid, "quota": 1000, "quota_paid": 1000, "quota_bonus": 0, "quota_reward": 0, "used_quota": 0})
@@ -96,6 +105,27 @@ class OriginalIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "original account or Key"):
             verify_finances(fixture, clients, mocks, data)
 
+    def test_recovery_without_client_response_id_keeps_unique_actual_attempt_mapping(self):
+        fixture, clients, mocks, data, *_ = financial_fixture()
+        clients[0].update(request_id=None, outcome="client_error")
+        _, summary = verify_finances(fixture, clients, mocks, data)
+        self.assertEqual(summary["lane_settled"], 1)
+
+    def test_upstream_fallback_cannot_override_known_original_client_id(self):
+        fixture, clients, mocks, data, *_ = financial_fixture()
+        data["owners"][0]["request_id"] = "second_owner"
+        data["usage"][0]["request_id"] = "second_owner"
+        with self.assertRaisesRegex(ValueError, "known original client request ID"):
+            verify_finances(fixture, clients, mocks, data)
+
+    def test_one_real_attempt_cannot_acquire_two_financial_owners(self):
+        fixture, clients, mocks, data, *_ = financial_fixture()
+        clients[0].update(request_id=None, outcome="client_error")
+        data["owners"].append({**data["owners"][0], "request_id": "second_owner"})
+        data["usage"].append({**data["usage"][0], "request_id": "second_owner"})
+        with self.assertRaisesRegex(ValueError, "arrival was assigned multiple financial owners"):
+            verify_finances(fixture, clients, mocks, data)
+
     def test_lane_success_cannot_silently_fallback_to_wallet(self):
         fixture, clients, mocks, data, *_ = financial_fixture()
         data["owners"][0]["source"] = "wallet"
@@ -114,10 +144,38 @@ class OriginalIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finite Key accounting"):
             verify_finances(fixture, clients, mocks, data)
 
+    def test_actual_outbound_body_must_match_original_frozen_quote(self):
+        fixture, clients, mocks, data, *_ = financial_fixture()
+        mocks[0]["request_body_sha256"] = "f" * 64
+        with self.assertRaisesRegex(ValueError, "actual upstream body"):
+            verify_finances(fixture, clients, mocks, data)
+
+    def test_actual_output_limit_cannot_change_with_equal_billed_usage(self):
+        fixture, clients, mocks, data, *_ = financial_fixture()
+        mocks[0]["requested_max_tokens"] = 15
+        with self.assertRaisesRegex(ValueError, "actual upstream output limit"):
+            verify_finances(fixture, clients, mocks, data)
+
+    def test_frozen_output_limit_must_match_client_and_upstream(self):
+        fixture, clients, mocks, data, *_ = financial_fixture()
+        quote = json.loads(data["owners"][0]["lane_quote_v1"])
+        quote["output_limit"] = 17
+        data["owners"][0]["lane_quote_v1"] = json.dumps(quote)
+        with self.assertRaisesRegex(ValueError, "frozen quote"):
+            verify_finances(fixture, clients, mocks, data)
+
     def test_pending_lane_cannot_be_released_by_ttl(self):
         fixture, clients, mocks, data, *_ = financial_fixture()
         data["owners"][0]["state"] = "lane_unknown_v1"
         with self.assertRaisesRegex(ValueError, "unresolved"):
+            verify_finances(fixture, clients, mocks, data)
+
+    def test_never_dispatched_cancellation_cannot_have_an_actual_upstream_attempt(self):
+        fixture, clients, mocks, data, *_ = financial_fixture()
+        clients[0]["outcome"] = "client_error"
+        data["owners"][0].update(state="lane_refunded_v1", actual_quota=0)
+        data["usage"] = data["usage"][1:]
+        with self.assertRaisesRegex(ValueError, "cancellation already reached the actual upstream"):
             verify_finances(fixture, clients, mocks, data)
 
     def test_pending_lane_display_job_prevents_final_snapshot_acceptance(self):

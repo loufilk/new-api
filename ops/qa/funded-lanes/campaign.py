@@ -128,10 +128,14 @@ class Campaign:
         return record
 
     async def stop_service(self, name, kill=False):
-        child, record, spec = self.processes.pop(name)
+        child, record, spec = self.processes[name]
         if child.returncode is None:
             verify_process(record)
+            record.setdefault("stop_requested_counter", time.perf_counter())
+            record.setdefault("stop_requested_wall", time.time())
+            record.setdefault("stop_signal", "SIGKILL" if kill else "SIGTERM")
             child.send_signal(signal.SIGKILL if kill else signal.SIGTERM)
+            write_json(self.root / "processes.json", self.history)
             try:
                 await asyncio.wait_for(child.wait(), timeout=spec.get("stop_timeout_seconds", 155))
             except asyncio.TimeoutError:
@@ -141,16 +145,20 @@ class Campaign:
                 record["forced_after_drain_deadline"] = True
         record.update(exit_code=child.returncode, stopped_counter=time.perf_counter(), stopped_wall=time.time())
         if child.pid in self.log_tasks:
-            record.update(await asyncio.wait_for(self.log_tasks.pop(child.pid), timeout=15))
+            record.update(await asyncio.wait_for(asyncio.shield(self.log_tasks[child.pid]), timeout=15))
+            self.log_tasks.pop(child.pid)
+        self.processes.pop(name)
         write_json(self.root / "processes.json", self.history)
         return record, spec
 
     async def monitor(self):
+        from pipeline_observation import queue_sql
         writer = EvidenceWriter(self.root / "pg-samples.jsonl.gz", self.config.get("min_free_mib", 1024) * 1024 ** 2)
         try:
             while True:
-                for name, (process, _, _) in self.processes.items():
-                    require(process.returncode is None, name + " exited unexpectedly during the arrival campaign")
+                for name, (process, record, _) in self.processes.items():
+                    require(process.returncode is None or "stop_requested_counter" in record,
+                            name + " exited unexpectedly during the arrival campaign")
                 for task in self.log_tasks.values():
                     if task.done():
                         await task
@@ -162,14 +170,17 @@ class Campaign:
                 'database_bytes',pg_database_size(current_database()),
                 'wal_bytes',(SELECT coalesce(sum(size),0) FROM pg_ls_waldir()),
                 'states',(SELECT coalesce(json_object_agg(state,n),'{}') FROM
-                    (SELECT state,count(*) n FROM billing_finalizations GROUP BY state)s))"""
+                    (SELECT state,count(*) n FROM billing_finalizations GROUP BY state)s),
+                'queues',""" + queue_sql() + ")"
                 env = {**self.environment({}), "PGOPTIONS": "-c statement_timeout=2000 -c lock_timeout=500"}
+                query_started = time.perf_counter()
                 child = await asyncio.create_subprocess_exec(str(Path(self.infra["pg_bin_dir"]) / "psql"),
                     self.infra["pg_dsn"], "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", sql,
                     env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
                 stdout, stderr = await child.communicate()
                 row = strict_json(stdout) if child.returncode == 0 else {"sample_error": stderr.decode()[-200:]}
                 row.update(schema="funded-lanes-pg-sample-v1", sample_counter=time.perf_counter(),
+                           sample_query_ms=(time.perf_counter() - query_started) * 1000,
                            disk_free_bytes=shutil.disk_usage(self.root).free)
                 writer.emit(row)
                 await asyncio.sleep(self.config.get("sample_seconds", 5))
@@ -232,6 +243,36 @@ class Campaign:
             require(receipt["after_restart_rows"] >= before_rows, "owned ClickHouse restart lost original stored rows")
         write_json(self.root / "fault.json", receipt)
 
+    async def graceful(self, plan):
+        require(plan["service"] == "gateway" and 0 < plan["after_arrivals_seconds"] <= 10
+                and plan["deadline_seconds"] == 180, "invalid owned long-stream shutdown plan")
+        clock_path = self.root / "load" / "load-clock.json"
+        while not clock_path.exists():
+            await asyncio.sleep(.05)
+        clock = read_json(clock_path)
+        require(clock["stream_seconds"] == 120, "shutdown evidence requires actual 120-second SSE streams")
+        due = clock["started_counter"] + clock["plateau_seconds"] + plan["after_arrivals_seconds"]
+        await asyncio.sleep(max(0, due - time.perf_counter()))
+        fixture_contract = workload.fixture_contract(self.root / "fixture.private.json")
+        async with ClientSession(timeout=ClientTimeout(total=2), trust_env=False) as client:
+            async with client.get(fixture_contract["mock_url"] + "/state", allow_redirects=False) as response:
+                require(response.status == 200, "shutdown cannot observe its actual upstream streams")
+                state = strict_json(await workload.read_body(response))
+        require(state["pid"] == clock["mock_at_start"]["pid"] and state["fixture_id"] == clock["fixture_id"]
+                and state["content_streams"] > 0, "no original in-flight SSE content before SIGTERM")
+        receipt = {"schema": "funded-lanes-graceful-v1", "plan": plan, "load_clock": clock,
+                   "mock_before_signal": state, "observed_counter": time.perf_counter()}
+        write_json(self.root / "graceful.json", receipt)
+        require(self.processes["gateway"][2]["stop_timeout_seconds"] == plan["deadline_seconds"],
+                "gateway stop deadline differs from its declared shutdown plan")
+        stopped, _ = await self.stop_service("gateway")
+        receipt["stopped"] = stopped
+        receipt["shutdown_seconds"] = stopped["stopped_counter"] - stopped["stop_requested_counter"]
+        write_json(self.root / "graceful.json", receipt)
+        require(stopped["exit_code"] == 0 and not stopped.get("forced_after_drain_deadline")
+                and receipt["shutdown_seconds"] <= plan["deadline_seconds"],
+                "owned gateway did not finish its real in-flight SSE shutdown within 180 seconds")
+
     async def run(self):
         self.source = provenance.capture(self.config, self.config_path)
         limits = self.config["acceptance_limits"]
@@ -272,8 +313,17 @@ class Campaign:
                 for index, after in enumerate(spec.get("after_start", [])):
                     await self.step(after, spec["name"] + "-after-start-" + str(index))
             self.background.append(asyncio.create_task(self.monitor()))
+            controllers = []
             if self.config.get("fault"):
-                self.background.append(asyncio.create_task(self.fault(self.config["fault"])))
+                if self.config["fault"]["service"] == "clickhouse_exporter":
+                    from faults import run_clickhouse_exporter_fault
+                    controllers.append(asyncio.create_task(run_clickhouse_exporter_fault(self, self.config["fault"])))
+                else:
+                    controllers.append(asyncio.create_task(self.fault(self.config["fault"])))
+            if self.config.get("graceful"):
+                require(not self.config.get("fault"), "run graceful shutdown and abrupt faults as separate campaigns")
+                controllers.append(asyncio.create_task(self.graceful(self.config["graceful"])))
+            self.background.extend(controllers)
             arguments = {"fixture": self.root / "fixture.private.json", "output": self.root / "load" / "clients.jsonl.gz",
                 "rpm": 3000, "control_rpm": 60, "seconds": 1800, "stream_seconds": 120, "long_every": 10,
                 "headers_delay_seconds": 0,
@@ -291,6 +341,8 @@ class Campaign:
                 if not load_task.done():
                     load_task.cancel()
                     await asyncio.gather(load_task, return_exceptions=True)
+            for controller in controllers:
+                await controller
             for index, spec in enumerate(self.config.get("drain", [])):
                 await self.step(spec, "drain-" + str(index))
             for name in self.config.get("quiesce_before_export", []):

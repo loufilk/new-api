@@ -88,7 +88,7 @@ def start(args):
         manifest["pg_identity"] = dict(zip(("system_identifier", "database_oid"), identity.split(":")))
         settings = command([args.pg_bin_dir / "psql", *connect, "-d", "funded_lanes", "-XqAt", "-v", "ON_ERROR_STOP=1", "-c",
             "SELECT json_object_agg(name,setting) FROM pg_settings WHERE name IN "
-            "('server_version','fsync','full_page_writes','synchronous_commit','max_wal_size','min_wal_size','shared_buffers','max_connections','track_io_timing','timezone')"], sql_env)
+            "('server_version','fsync','full_page_writes','synchronous_commit','max_wal_size','min_wal_size','shared_buffers','max_connections','track_io_timing','TimeZone')"], sql_env)
         manifest["postgres_settings"] = strict_json(settings)
         require(all(manifest["postgres_settings"][name] == "on" for name in ("fsync", "full_page_writes", "synchronous_commit")),
                 "actual PostgreSQL durability settings differ from the declared fixture")

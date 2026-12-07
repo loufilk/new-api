@@ -11,5 +11,17 @@
   "max_settlement_queue_p95_ms": 50,
   "max_lane_root_wallet_locks": 0,
   "max_lane_root_token_locks": 0,
-  "required_pools": ["ordinary", "funded_requests", "funded_control"]
+  "required_pools": ["ordinary", "funded_requests", "funded_control"],
+  "pipeline": {
+    "sample_interval_seconds": 5,
+    "max_sample_gap_seconds": 15,
+    "window_seconds": 20,
+    "min_steady_windows": 3,
+    "max_oldest_age_seconds": 30,
+    "depth_seconds": 30,
+    "min_depth": 64,
+    "max_growth_per_second": 0.1,
+    "fault_lease_seconds": 120,
+    "fault_catchup_seconds": 60
+  }
 }

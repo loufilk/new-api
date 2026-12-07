@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -79,6 +80,7 @@ async def mock(args):
     loopback_url(f"http://127.0.0.1:{args.port}")
     output = EvidenceWriter(args.output, args.min_free_mib * 1024 ** 2)
     active, peak, received = 0, 0, 0
+    content_streams = set()
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):
@@ -86,7 +88,9 @@ async def mock(args):
 
     async def call(request):
         nonlocal active, peak, received
-        data = await request.json(loads=strict_json)
+        raw_body = await request.read()
+        data = strict_json(raw_body)
+        require(isinstance(data, dict), "synthetic Chat body must be an object")
         messages = data.get("messages")
         require(isinstance(messages, list) and len(messages) == 1, "synthetic messages required")
         marker = messages[0].get("content", "")
@@ -104,6 +108,8 @@ async def mock(args):
         row = {"fixture_id": marker, "upstream_attempt_id": attempt, "start_counter": started,
                "start_wall": time.time(), "active": active, "peak": peak, "usage": USAGE,
                "model": args.model, "stream": streaming, "requested_max_tokens": data.get("max_tokens"),
+               "request_body_sha256": hashlib.sha256(raw_body).hexdigest(),
+               "request_body_bytes": len(raw_body),
                "headers_delay_seconds": args.headers_delay_seconds}
         try:
             await asyncio.sleep(args.headers_delay_seconds + args.delay_ms / 1000)
@@ -129,6 +135,7 @@ async def mock(args):
 
             await chunk({"content": "synthetic "})
             row["first_ms"] = (time.perf_counter() - started) * 1000
+            content_streams.add(attempt)
             deadline = time.perf_counter() + args.stream_seconds
             while time.perf_counter() < deadline:
                 await asyncio.sleep(min(1, max(0, deadline - time.perf_counter())))
@@ -145,12 +152,14 @@ async def mock(args):
             raise
         finally:
             active -= 1
+            content_streams.discard(attempt)
             row["duration_ms"] = (time.perf_counter() - started) * 1000
             output.emit(row)
 
     async def state(request):
         return web.json_response({"schema": "funded-lanes-mock-v1", "fixture_id": args.fixture_id,
             "pid": os.getpid(), "active": active, "peak": peak, "received": received,
+            "content_streams": len(content_streams),
             "stream_seconds": args.stream_seconds, "delay_ms": args.delay_ms,
             "headers_delay_seconds": args.headers_delay_seconds, "model": args.model})
 

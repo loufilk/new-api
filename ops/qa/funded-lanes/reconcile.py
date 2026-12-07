@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 import hashlib
 import json
 
-from common import REQUEST, require, valid_number
+from common import REQUEST, require, strict_json, valid_number
 
 MAX_QUOTA = 2 ** 53 - 1
 
@@ -87,14 +87,16 @@ def verify_finances(fixture, clients, mocks, data):
     returns = indexed([*data["returns"], *data["used-returns"]], ("lane_id", "funding_epoch"))
     settlements, cancellations, usage_evidence = (indexed(data[name]) for name in ("settlements", "cancellations", "usage-evidence"))
     usage = indexed([row for row in data["usage"] if row["type"] == 2])
-    client_ids = {row["request_id"]: row for row in clients if row.get("request_id")}
-    client_markers = {row["fixture_id"]: row for row in clients}
-    mock_ids = {row["upstream_attempt_id"]: row for row in mocks}
+    client_ids = {key[0]: row for key, row in indexed([row for row in clients if row.get("request_id")]).items()}
+    client_markers = {key[0]: row for key, row in indexed(clients, ("fixture_id",)).items()}
+    mock_ids = {key[0]: row for key, row in indexed(mocks, ("upstream_attempt_id",)).items()}
+    received_arrivals = {row["fixture_id"] for row in mocks}
     expected_quota = integer(fixture["pricing"]["actual_quota"], 1, 2 ** 31 - 1)
     require(expected_quota == 14 and fixture["pricing"]["prompt_tokens"] == 128
             and fixture["pricing"]["completion_tokens"] == 16, "fixture price oracle is not the pinned 128+16*4 at 0.075")
     settled, lane_settled, refunded = {}, {}, {}
     by_user, by_token = Counter(), Counter()
+    owner_by_arrival, owner_by_upstream = {}, {}
     ledger_by_request, ledger_by_operation = defaultdict(list), defaultdict(list)
     indexed(data["ledger"], ("ledger_id",))
     for row in data["ledger"]:
@@ -114,6 +116,11 @@ def verify_finances(fixture, clients, mocks, data):
             upstream = mock_ids.get(log["upstream_request_id"])
             client = client_markers.get(upstream["fixture_id"]) if upstream else None
         require(client is not None, "financial owner cannot be tied to an original arrival: " + rid)
+        require(not client.get("request_id") or client["request_id"] == rid,
+                "financial owner conflicts with the known original client request ID")
+        require(client["fixture_id"] not in owner_by_arrival,
+                "one original arrival was assigned multiple financial owners")
+        owner_by_arrival[client["fixture_id"]] = rid
         identity = fixture["keys"][client["account"]]
         require(owner["user_id"] == identity["user_id"] and owner["token_id"] == identity["token_id"],
                 "owner switched original account or Key")
@@ -133,6 +140,13 @@ def verify_finances(fixture, clients, mocks, data):
             upstream = mock_ids.get(log["upstream_request_id"])
             require(upstream and upstream["fixture_id"] == client["fixture_id"] and upstream["terminal"] is True,
                     "financial usage does not match the actual upstream attempt")
+            require(upstream["upstream_attempt_id"] not in owner_by_upstream,
+                    "one actual upstream attempt was charged by multiple financial owners")
+            owner_by_upstream[upstream["upstream_attempt_id"]] = rid
+            require(integer(client["requested_max_tokens"], 1, 2 ** 31 - 1)
+                    == integer(upstream["requested_max_tokens"], 1, 2 ** 31 - 1)
+                    == integer(identity["max_tokens"], 1, 2 ** 31 - 1),
+                    "actual upstream output limit differs from the original client and fixture")
             if client["outcome"] == "success":
                 require(log["upstream_request_id"] == client["upstream_attempt_id"], "billed a different successful upstream attempt")
             settled[key] = owner
@@ -157,6 +171,14 @@ def verify_finances(fixture, clients, mocks, data):
                     "lane owner original paid/Key reservation changed")
             if terminal:
                 lane_settled[key] = owner
+                quote = strict_json(owner["lane_quote_v1"]) if isinstance(owner["lane_quote_v1"], str) else owner["lane_quote_v1"]
+                outbound = quote["outbound_digest"]
+                require(isinstance(outbound, list) and len(outbound) == 32
+                        and all(type(value) is int and 0 <= value <= 255 for value in outbound),
+                        "lane frozen quote has no exact outbound body digest")
+                require(bytes(outbound).hex() == upstream["request_body_sha256"]
+                        and quote["output_limit"] == client["requested_max_tokens"],
+                        "actual upstream body or output limit differs from the original frozen quote")
                 event, evidence = settlements.get(key), usage_evidence.get(key)
                 require(event is not None and evidence is not None and key not in cancellations, "lane settlement lacks durable owner/usage/event chain")
                 require(all(event[field] == expected for field, expected in (("lane_id", grant_key[0]), ("funding_epoch", grant_key[1]),
@@ -172,6 +194,8 @@ def verify_finances(fixture, clients, mocks, data):
                         and event["spent_after"] == event["spent_before"] + actual
                         and event["open_after"] == event["open_before"] - 1, "lane event counter transition is not exact")
             else:
+                require(client["fixture_id"] not in received_arrivals,
+                        "never-dispatched lane cancellation already reached the actual upstream")
                 require(key in cancellations and key not in settlements and key not in usage_evidence,
                         "lane refund lacks original never-dispatched cancellation")
         else:
@@ -260,7 +284,7 @@ def verify_traces(fixture, clients, owners, traces, limits):
                       if fixture["keys"][row["account"]]["billing_path"] == "funded_lane"}
     require(lane_successful, "no successful funded lane request was observed for actual lock instrumentation")
     require(lane_successful.keys() <= terminal.keys(), "successful request lacks actual per-ID runtime instrumentation")
-    lane_locks, ordinary_locks, queues, batches = [], [], [], Counter()
+    lane_locks, lane_token_locks, ordinary_locks, queues, batches = [], [], [], [], Counter()
     phases = {field: [] for field in ("reserve_ms", "dispatch_ms", "observe_ms", "settle_ms")}
     for key, client in successful.items():
         if key not in terminal:
@@ -277,12 +301,17 @@ def verify_traces(fixture, clients, owners, traces, limits):
             require(wallet_locks <= limits["max_lane_root_wallet_locks"] and token_locks <= limits["max_lane_root_token_locks"],
                     "actual lane request still acquired a root wallet/Key write lock")
             lane_locks.append(wallet_locks)
+            lane_token_locks.append(token_locks)
         else:
             ordinary_locks.append(wallet_locks)
         for field in ("reserve_ms", "dispatch_ms", "observe_ms", "settle_ms", "settlement_queue_ms"):
             require(valid_number(row[field]), "missing actual phase/queue timing")
             if field in phases:
                 phases[field].append(row[field])
+        for field in ("write_fence_ms", "headers_wait_ms"):
+            if field in row:
+                require(valid_number(row[field]), "invalid measured write fence or headers timing")
+                phases.setdefault(field, []).append(row[field])
         require(integer(row["batch_size"], 1, 32) > 0 and isinstance(row["batch_id"], str) and row["batch_id"],
                 "missing actual settlement transaction batch identity")
         queues.append(row["settlement_queue_ms"])
@@ -291,6 +320,7 @@ def verify_traces(fixture, clients, owners, traces, limits):
     queue = distribution(queues)
     require(queue["p95"] is not None and queue["p95"] <= limits["max_settlement_queue_p95_ms"], "settlement collector queue exceeds declared p95")
     return {"lane_requests": len(lane_locks), "lane_root_wallet_locks": sum(lane_locks),
+        "lane_root_token_locks": sum(lane_token_locks),
         "ordinary_instrumented_requests": len(ordinary_locks), "ordinary_root_wallet_locks": sum(ordinary_locks),
         "settlement_queue_ms": queue, "batch_size": distribution([size for _, size in batches]),
         "distinct_batches": len(batches), "phase_ms": {name: distribution(values) for name, values in phases.items()}}

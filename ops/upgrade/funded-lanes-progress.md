@@ -117,6 +117,18 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   source-specific financial-state checks in the operations reconciliation SQL.
   Full PG-to-ClickHouse integration, graceful 120-second SSE drain, sustained
   load, rate stairs and actual process-fault recovery remain the next gates.
+- Final harness validation completed 66 checks: 65 passed in the unified run;
+  the environment-dependent PostgreSQL check passed separately against a real
+  PostgreSQL 18.6 fixture. The saved limits now bind two-second headers, 64 real
+  grants, exact native request-body identity and one financial owner per actual
+  attempt. Five-second observations cover all four background queues, including
+  events never claimed by the exporter, with fixed depth/age/growth gates.
+- The formal sequence is fixed before execution: 306-request graceful/analytics
+  integration; 3,000 RPM for 1,800 seconds with a ClickHouse/exporter fault at
+  second 600; 5,000 RPM for 300 seconds; 10,000 RPM for 300 seconds with a worker
+  restart at second 30; then a separate unknown-hold gateway-crash diagnostic.
+  Real process death, unchanged original claim evidence and natural lease expiry
+  are required. HTTP arrival denominators include the full fault periods.
 
 Acceptance results belong to the exact tested commit and binary. A successful
 ordinary-wallet run does not qualify the funded-lane path. Incomplete evidence

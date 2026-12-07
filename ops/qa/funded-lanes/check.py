@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from common import fixture_contract, read_json, read_rows, require, sha256, write_json
+from common import distribution, fixture_contract, read_json, read_rows, require, sha256, write_json
 import performance
 from reconcile import verify_batches, verify_finances, verify_projection, verify_traces
 
@@ -59,6 +59,7 @@ def postgres_evidence(rows):
         "peak_database_bytes": max(row["database_bytes"] for row in rows),
         "peak_wal_bytes": max(row["wal_bytes"] for row in rows),
         "minimum_disk_free_bytes": min(row["disk_free_bytes"] for row in rows), "deadlocks": 0,
+        "sample_query_ms": distribution([row["sample_query_ms"] for row in rows if "sample_query_ms" in row]),
         "wait_semantics": "sampled simultaneous PG waiters; per-ID phase durations and sql.DB waits are reported separately"}
 
 
@@ -92,6 +93,85 @@ def fault_evidence(root, clock, data):
                     "original failed delivery did not recover through its natural lease and immutable payload")
         report["original_ids_recovered"] = len(failed)
     return report
+
+
+def graceful_evidence(root, clock, clients, mocks, data):
+    receipt = read_json(root / "graceful.json")
+    plan = read_json(root / "campaign.private.json")["graceful"]
+    require(receipt["schema"] == "funded-lanes-graceful-v1" and receipt["load_clock"] == clock
+            and receipt["plan"] == plan and plan["service"] == "gateway"
+            and plan["deadline_seconds"] == 180 and clock["stream_seconds"] == 120,
+            "shutdown is not bound to the declared actual 120-second stream campaign")
+    stopped = receipt["stopped"]
+    signal_counter = stopped["stop_requested_counter"]
+    actual_due = clock["started_counter"] + clock["plateau_seconds"] + plan["after_arrivals_seconds"]
+    require(stopped in read_json(root / "processes.json") and stopped["name"] == "gateway"
+            and stopped["binary_sha256"] == read_json(root / "provenance.json")["binary_sha256"],
+            "shutdown did not use the actual owned candidate process")
+    require(stopped["stop_signal"] == "SIGTERM" and stopped["exit_code"] == 0
+            and not stopped.get("forced_after_drain_deadline")
+            and 0 <= signal_counter - actual_due <= 3
+            and 0 <= signal_counter - receipt["observed_counter"] <= 2
+            and 0 < stopped["stopped_counter"] - signal_counter <= 180,
+            "actual SIGTERM or graceful exit differs from the bounded in-flight shutdown plan")
+    state = receipt["mock_before_signal"]
+    require(state["pid"] == clock["mock_at_start"]["pid"] and state["fixture_id"] == clock["fixture_id"]
+            and state["content_streams"] > 0, "shutdown has no live original SSE observation before SIGTERM")
+    arrivals = {row["fixture_id"]: row for row in clients}
+    owners = {row["request_id"]: row for row in data["owners"]}
+    inflight = []
+    for upstream in mocks:
+        if not upstream.get("stream") or upstream.get("first_ms") is None:
+            continue
+        first = upstream["start_counter"] + upstream["first_ms"] / 1000
+        finished = upstream["start_counter"] + upstream["duration_ms"] / 1000
+        if not first <= signal_counter < finished:
+            continue
+        client = arrivals[upstream["fixture_id"]]
+        require(upstream["terminal"] is True and upstream["duration_ms"] - upstream["first_ms"] >= 119990
+                and client["outcome"] == "success" and client["status"] == 200
+                and client["terminal"] is True and client["attempt"] == 1
+                and client["usage"] == upstream["usage"] == {"prompt_tokens": 128, "completion_tokens": 16, "total_tokens": 144}
+                and client["upstream_attempt_id"] == upstream["upstream_attempt_id"]
+                and client["started_counter"] < signal_counter
+                and client["started_counter"] + client["duration_ms"] / 1000 > signal_counter,
+                "original in-flight SSE lost its full terminal usage during graceful shutdown")
+        owner = owners[client["request_id"]]
+        require(owner["source"] == "lane_paid_v1" and owner["state"] == "lane_settled_v1"
+                and owner["next_retry_at"] == 0 and owner["settlement_log_retry_at"] == 0,
+                "graceful shutdown left an original in-flight owner unresolved")
+        require(stopped["stopped_counter"] + .25 >= finished,
+                "gateway exited before its original in-flight upstream completed")
+        inflight.append(client["request_id"])
+    require(inflight, "shutdown has no exact-ID stream crossing the observed SIGTERM boundary")
+    return {"inflight_original_ids": sorted(inflight), "inflight_streams": len(inflight),
+            "signal_after_arrivals_seconds": signal_counter - clock["started_counter"] - clock["plateau_seconds"],
+            "shutdown_seconds": stopped["stopped_counter"] - signal_counter,
+            "deadline_seconds": 180, "exit_code": 0}
+
+
+def formal_profile_evidence(profile, clock, bootstrap, commands, grants):
+    expected = {"steady": (3000, 1800), "step5000": (5000, 300), "step10000": (10000, 300)}
+    require(profile in expected, "short diagnostic cannot qualify a sustained acceptance profile")
+    rpm, seconds = expected[profile]
+    require(clock["rpm"] == rpm and clock["plateau_seconds"] >= seconds and clock["control_rpm"] == 60
+            and clock["stream_seconds"] == 120 and clock["long_every"] == 10
+            and clock["headers_delay_seconds"] == 2,
+            "actual load clock does not meet the complete 2-second headers and 120-second SSE profile")
+    from reconcile import indexed
+    actual = indexed(grants, ("lane_id", "funding_epoch"))
+    declared = indexed([row["grant"] for row in commands], ("lane_id", "epoch"))
+    require(bootstrap["grant_count"] == len(actual) == len(declared) == 64 and actual.keys() == declared.keys(),
+            "formal campaign needs the exact 64 original grants declared before funding")
+    for key, grant in actual.items():
+        ref = declared[key]
+        for field, declared_field in (("holder_generation", "generation"), ("user_id", "user_id"),
+                ("token_id", "token_id"), ("token_fingerprint", "token_fingerprint"),
+                ("token_revision", "token_revision"), ("user_auth_version", "user_auth_version"),
+                ("user_revision", "user_revision")):
+            require(grant[field] == ref[declared_field], "actual grant identity differs from the original funding command")
+    return {"headers_delay_seconds": 2, "grants": 64, "hot_rpm": rpm,
+            "control_rpm": 60, "arrival_seconds": clock["plateau_seconds"], "stream_seconds": 120}
 
 
 def check(args):
@@ -134,8 +214,18 @@ def check(args):
                 list(read_rows(row_file(root, "batch-traces")))))
     stage("pool_isolation", lambda: pool_evidence(list(read_rows(row_file(root, "pool-samples"))), limits["required_pools"]))
     stage("postgres_observation", lambda: postgres_evidence(list(read_rows(row_file(root, "pg-samples")))))
-    if read_json(root / "campaign.private.json").get("fault") and data is not None:
-        stage("owned_fault_recovery", lambda: fault_evidence(root, clock, data))
+    from pipeline_observation import verify_pipeline
+    stage("pipeline_stability", lambda: verify_pipeline(root, clock,
+        list(read_rows(row_file(root, "pg-samples"))), limits, read_json(root / "campaign.private.json")))
+    fault = read_json(root / "campaign.private.json").get("fault")
+    if fault and data is not None:
+        if fault["service"] == "clickhouse_exporter":
+            from faults import verify_clickhouse_exporter_fault
+            stage("owned_fault_recovery", lambda: verify_clickhouse_exporter_fault(root, clock, data))
+        else:
+            stage("owned_fault_recovery", lambda: fault_evidence(root, clock, data))
+    if read_json(root / "campaign.private.json").get("graceful") and data is not None:
+        stage("graceful_shutdown", lambda: graceful_evidence(root, clock, clients, mocks, data))
 
     def provenance_check():
         provenance = read_json(root / "provenance.json")
@@ -161,14 +251,10 @@ def check(args):
         require(any(row["binary_sha256"] == provenance["binary_sha256"] for row in processes),
                 "declared binary was not observed as an actual owned process")
         require(all(not row.get("forced_after_drain_deadline") for row in processes), "owned service exceeded its drain deadline")
-        expected = {"steady": (3000, 1800), "step5000": (5000, 300), "step10000": (10000, 300)}
-        if args.profile in expected:
-            rpm, seconds = expected[args.profile]
-            require(clock["rpm"] == rpm and clock["plateau_seconds"] >= seconds and clock["control_rpm"] == 60
-                    and clock["stream_seconds"] == 120 and clock["long_every"] == 10,
-                    "actual load clock does not meet the requested complete acceptance profile")
-        require(args.profile != "diagnostic", "short diagnostic cannot qualify a sustained acceptance profile")
-        return {"source_revision": provenance["source_revision"], "binary_sha256": provenance["binary_sha256"]}
+        profile = formal_profile_evidence(args.profile, clock, read_json(root / "bootstrap.json"),
+            read_json(root / "grant-commands.json"), data["grants"] if data is not None else [])
+        return {"source_revision": provenance["source_revision"], "binary_sha256": provenance["binary_sha256"],
+                "profile": profile}
 
     stage("provenance_and_profile", provenance_check)
     result["failures"] = sorted(set(failures))

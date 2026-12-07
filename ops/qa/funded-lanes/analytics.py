@@ -5,6 +5,7 @@ import hashlib
 import http.client
 import os
 from pathlib import Path
+import re
 import secrets
 import ssl
 import subprocess
@@ -13,6 +14,12 @@ from urllib.parse import urlsplit, urlunsplit
 from xml.sax.saxutils import escape
 
 from common import EvidenceWriter, read_json, require, sha256, strict_json, write_json
+
+
+def fixture_namespace(fixture_id):
+    require(isinstance(fixture_id, str) and re.fullmatch(r"[0-9a-f]{12}", fixture_id),
+            "analytical namespace requires the exact owned fixture ID")
+    return "fundedqa_" + fixture_id
 
 
 def query(root, sql, user="reader", allow_error=False):
@@ -39,6 +46,7 @@ def prepare(args):
     infra = read_json(args.infra)
     root = Path(infra["root"])
     require(infra["synthetic_only"] is True, "owned fixture required")
+    namespace = fixture_namespace(infra["fixture_id"])
     directory = root / "analytics"
     directory.mkdir(mode=0o700)
     for name in ("data", "tmp", "access", "tls"):
@@ -96,7 +104,6 @@ def prepare(args):
     def dsn(login, password, app):
         return urlunsplit((u.scheme, login + ":" + password + "@127.0.0.1:" + str(u.port), u.path,
                           "sslmode=disable&application_name=" + app, ""))
-    namespace = "fundedqa-" + infra["fixture_id"]
     write_json(directory / "projector-env.private.json", {"SQL_DSN": dsn("funded_projection", passwords["projector"], "fundedqa-projector")})
     write_json(directory / "exporter-env.private.json", {"BILLING_EXPORT_APPROVED": "true",
         "BILLING_EXPORT_PG_DSN": dsn("funded_exporter", passwords["exporter"], "fundedqa-exporter"),
