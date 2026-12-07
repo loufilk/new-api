@@ -139,7 +139,7 @@ def verify_metadata(context, provenance, manifest, witnesses, sessions, access, 
     require(context["processes"]["clickhouse"]["version"] == "26.11.12.3"
             and context["processes"]["clickhouse"]["sha256"] == provenance["clickhouse"]["sha256"], "actual ClickHouse server differs from the pinned binary")
     for process in (context["processes"]["clickhouse"], fault["restarted"]):
-        require(process["watchdog_disabled"] is True and process["child_pids"] == [] and process["listener"]["pid"] == process["pid"], "ClickHouse PID is a watchdog or not the owned listener")
+        require(process["watchdog_disabled"] is True and process["listener"]["pid"] == process["pid"], "ClickHouse PID is a watchdog or not the owned listener")
         socket_row = process["listener"]["proc_tcp_row"].split()
         require(len(socket_row) >= 10 and socket_row[1] == f"0100007F:{56568:04X}" and socket_row[3] == "0A"
                 and socket_row[9].isdecimal() and int(socket_row[9]) > 0 and process["listener"]["proc_fd_link"] == "socket:[" + socket_row[9] + "]", "ClickHouse listener socket inode was not owned by the actual child")

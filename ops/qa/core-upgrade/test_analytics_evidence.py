@@ -45,7 +45,7 @@ def metadata_fixture():
                   "clickhouse": {"sha256": "b" * 64}, "source_asset_sha256": {"ops/upgrade/data/clickhouse-projection.sql": "d" * 64}}
     processes = {"clickhouse": {"version": "26.11.12.3", "sha256": "b" * 64, "pid": 11}}
     def listener(pid):
-        return {"watchdog_disabled": True, "child_pids": [], "listener": {"pid": pid, "proc_fd_link": "socket:[123]", "proc_tcp_row": f"0: 0100007F:{56568:04X} 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 123"}}
+        return {"watchdog_disabled": True, "listener": {"pid": pid, "proc_fd_link": "socket:[123]", "proc_tcp_row": f"0: 0100007F:{56568:04X} 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 123"}}
     processes["clickhouse"].update(listener(11))
     for name, login in (("projector", "newapi_projection_worker"), ("exporter", "newapi_projection_exporter")):
         processes[name] = {**binary, "login": login}

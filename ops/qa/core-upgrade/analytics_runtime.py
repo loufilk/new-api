@@ -190,17 +190,19 @@ class Analytics:
                 raise ValueError("owned ClickHouse exited during startup")
             try:
                 _, version = self.query("SELECT version()", "default")
-                if version.strip() != "26.11.12.3":
-                    raise ValueError("actual ClickHouse version differs from 26.11.12.3")
-                watchdog_disabled = b"CLICKHOUSE_WATCHDOG_ENABLE=0" in pathlib.Path(f"/proc/{process.pid}/environ").read_bytes().split(b"\0")
-                children = pathlib.Path(f"/proc/{process.pid}/task/{process.pid}/children").read_text().split()
-                if not watchdog_disabled or children:
-                    raise ValueError("ClickHouse watchdog/child ownership is not disabled")
-                listener = listener_witness(process.pid)
-                return {"pid": process.pid, "sha256": sha256(f"/proc/{process.pid}/exe"), "version": version.strip(), "wall": time.time(), "counter": time.perf_counter(),
-                        "watchdog_disabled": watchdog_disabled, "child_pids": children, "listener": listener}
             except (OSError, http.client.HTTPException):
                 time.sleep(.2)
+                continue
+            if version.strip() != "26.11.12.3":
+                raise ValueError("actual ClickHouse version differs from 26.11.12.3")
+            watchdog_disabled = b"CLICKHOUSE_WATCHDOG_ENABLE=0" in pathlib.Path(f"/proc/{process.pid}/environ").read_bytes().split(b"\0")
+            if not watchdog_disabled:
+                raise ValueError("ClickHouse watchdog is not disabled")
+            # Socket ownership directly distinguishes the server from a watchdog.
+            # /proc/task/.../children is not implemented by some isolated runtimes.
+            listener = listener_witness(process.pid)
+            return {"pid": process.pid, "sha256": sha256(f"/proc/{process.pid}/exe"), "version": version.strip(), "wall": time.time(), "counter": time.perf_counter(),
+                    "watchdog_disabled": watchdog_disabled, "listener": listener}
         raise ValueError("ClickHouse TLS readiness timed out")
 
     def initialize_ch(self):

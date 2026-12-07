@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import pathlib
+import re
 import socket
 import subprocess
 
@@ -21,12 +22,30 @@ ROLLBACK_STATE = """SELECT json_build_object(
  'operations',coalesce((SELECT json_agg(t) FROM (SELECT * FROM balance_ledger_operations ORDER BY id)t),'[]'),
  'logs',coalesce((SELECT json_agg(t) FROM (SELECT * FROM logs ORDER BY id)t),'[]'))"""
 
+LEGACY_ROLE = "SELECT json_build_object('rolname',rolname,'rolcanlogin',rolcanlogin) FROM pg_roles WHERE rolname='newapi_legacy_runtime'"
+
+
+def verify_old_startup_refusal(stage, exit_code, application_log, postgres_log, role):
+    """Pair the old application's sanitized error with this PG server's reason."""
+    if role != {"rolname": "newapi_legacy_runtime", "rolcanlogin": stage == "candidate-receipt"} or exit_code != 1:
+        raise ValueError("old executable or exact legacy LOGIN state differs from the barrier")
+    if stage == "candidate-receipt":
+        if "missing or invalid im21 primary receipt for this executable/schema" not in application_log:
+            raise ValueError("old executable did not reject its executable/schema receipt")
+    elif stage == "retired-login":
+        if ("SQLSTATE 28000" not in application_log
+                or "cannot open PostgreSQL database configured by SQL_DSN" not in application_log
+                or not re.search(r'FATAL:\s+role "newapi_legacy_runtime" is not permitted to log in(?:\s|$)', postgres_log)):
+            raise ValueError("retired LOGIN refusal lacks the original PG reason and sanitized application error")
+    else:
+        raise ValueError("unknown rollback barrier")
+
 
 async def reject_old_startup(c, stage, legacy_dsn):
     """Run the actual pinned old executable without giving it a new receipt."""
     cases = {
         "candidate-receipt": (56568, "missing or invalid im21 primary receipt for this executable/schema"),
-        "retired-login": (56569, 'role "newapi_legacy_runtime" is not permitted to log in'),
+        "retired-login": (56569, "SQLSTATE 28000"),
     }
     if stage not in cases or legacy_dsn != "postgres://newapi_legacy_runtime@127.0.0.1:56561/coreupgrade?sslmode=disable":
         raise ValueError("rollback probe requires an explicit owned-fixture stage and old login")
@@ -39,6 +58,9 @@ async def reject_old_startup(c, stage, legacy_dsn):
     name = "rollback-" + stage
     before = json.loads(c.sql("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; " + ROLLBACK_STATE + "; COMMIT"))
     (c.output / (name + "-before.json")).write_text(json.dumps(before, indent=2))
+    role = json.loads(c.sql(LEGACY_ROLE))
+    pg_log = c.output / "pg.log"
+    pg_log_offset = pg_log.stat().st_size
     with socket.socket() as vacant:
         vacant.bind(("127.0.0.1", port))
     proc = c.launch(name, [binary, "--port", port, "--log-dir", c.output / (name + "-logs")], {
@@ -61,10 +83,16 @@ async def reject_old_startup(c, stage, legacy_dsn):
             await asyncio.sleep(.01)
         log = c.output / (name + ".log")
         text = log.read_text()
-        if proc.returncode != 1 or expected_error not in text:
-            raise ValueError("old executable did not reject the expected upgrade barrier")
-        if stage == "retired-login" and "SQLSTATE 28000" not in text:
-            raise ValueError("retired login refusal was not witnessed from PostgreSQL")
+        with pg_log.open("rb") as source:
+            if source.seek(0, 2) < pg_log_offset:
+                raise ValueError("owned PostgreSQL log was truncated during the rollback probe")
+            source.seek(pg_log_offset)
+            pg_raw = source.read()
+        pg_evidence = c.output / (name + "-postgres.log")
+        pg_evidence.write_bytes(pg_raw)
+        verify_old_startup_refusal(stage, proc.returncode, text, pg_raw.decode(), role)
+        if json.loads(c.sql(LEGACY_ROLE)) != role:
+            raise ValueError("legacy LOGIN state changed during the rollback probe")
         with socket.socket() as vacant:
             vacant.bind(("127.0.0.1", port))
         after = json.loads(c.sql("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; " + ROLLBACK_STATE + "; COMMIT"))
@@ -76,6 +104,7 @@ async def reject_old_startup(c, stage, legacy_dsn):
             "port_probes": probes, "accepted_connections": 0, "expected_error": expected_error,
             "source_sha": baseline["revision"], "binary_sha256": baseline["sha256"],
             "candidate_sha": provenance["harness_revision"], "log": log.name, "log_sha256": sha256(log),
+            "legacy_role": role, "postgres_log": pg_evidence.name, "postgres_log_sha256": sha256(pg_evidence),
             "before": name + "-before.json", "after": name + "-after.json",
             "system_identifier": before["system_identifier"], "database_oid": before["database_oid"],
         }
