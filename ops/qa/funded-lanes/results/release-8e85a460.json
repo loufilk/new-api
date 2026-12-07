@@ -1,0 +1,85 @@
+{
+  "commit": "8e85a4603945a744d65e5b25a693224cabf39bd2",
+  "tree": "c790d84f5816b7764db31515b2b3061e8ec9e94c",
+  "clean": true,
+  "binaries": [
+    {
+      "bytes": 161988768,
+      "sha256": "15a0708817f53fc0efb66154b7f765000bcccaf8a1d2e0f879be025006a12a9d",
+      "build_seconds": 9.714,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "8e85a4603945a744d65e5b25a693224cabf39bd2",
+        "vcs.time": "2026-12-07T06:48:24Z",
+        "vcs.modified": "false"
+      },
+      "name": "gateway"
+    },
+    {
+      "bytes": 52457632,
+      "sha256": "beaa900d940aa4ec009b9362f46f2f62c8583d757c0b621352fdd70e8e1bb859",
+      "build_seconds": 1.93,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-tags": "funded_lane_qa",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "8e85a4603945a744d65e5b25a693224cabf39bd2",
+        "vcs.time": "2026-12-07T06:48:24Z",
+        "vcs.modified": "false"
+      },
+      "name": "funded-seed"
+    },
+    {
+      "bytes": 47296672,
+      "sha256": "283f70f9ae21a8c58cc7e060a45b78cce283d48ef02aa2e5c3002b8509389ab9",
+      "build_seconds": 2.209,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "8e85a4603945a744d65e5b25a693224cabf39bd2",
+        "vcs.time": "2026-12-07T06:48:24Z",
+        "vcs.modified": "false"
+      },
+      "name": "projector"
+    },
+    {
+      "bytes": 47317152,
+      "sha256": "8b21b1432b2f83df29db6148d10ee6d545c2c35ccaabd578eea343317d01603a",
+      "build_seconds": 2.254,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "8e85a4603945a744d65e5b25a693224cabf39bd2",
+        "vcs.time": "2026-12-07T06:48:24Z",
+        "vcs.modified": "false"
+      },
+      "name": "exporter"
+    }
+  ],
+  "schema": "funded-lanes-clean-release-v1"
+}
