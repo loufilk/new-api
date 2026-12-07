@@ -93,6 +93,26 @@ func TestSealedSessionOriginalAttemptObservedOnlyOnce(t *testing.T) {
 	require.Equal(t, [4]int{1, 1, 1, 1}, *counts)
 }
 
+func TestSealedSessionFullGrantRequiresRotationWithoutDispatch(t *testing.T) {
+	s, counts := paidLaneSessionFixture(t)
+	s.state.store.(*paidLaneModelStoreStub).reserve = func(context.Context, model.PaidLaneV1OwnerRef, []byte, string) (model.PaidLaneV1Receipt, error) {
+		counts[0]++
+		return model.PaidLaneV1Receipt{}, errors.Join(model.ErrBillingLaneV1GrantFull, errors.New("synthetic database detail"))
+	}
+	result, err := s.run(t.Context())
+	require.ErrorIs(t, err, errPaidLaneAdapter)
+	require.ErrorIs(t, err, model.ErrBillingLaneV1GrantFull)
+	require.NotContains(t, err.Error(), "synthetic database detail")
+	require.Equal(t, "grant_capacity_exhausted", result.Stage)
+	require.True(t, result.RequiresReconciliation)
+	require.False(t, result.AccountingCommitted)
+	require.Equal(t, paidLaneOwnerAck{}, result.Acknowledged)
+	require.Equal(t, [4]int{1, 0, 0, 0}, *counts, "no dispatch, transport, observation or fallback after capacity refusal")
+	_, err = s.run(t.Context())
+	require.Error(t, err)
+	require.Equal(t, [4]int{1, 0, 0, 0}, *counts)
+}
+
 func TestSealedSessionReserveCannotConferDispatchOrRecoveryReplay(t *testing.T) {
 	for _, kind := range []string{"replayed_held", "dispatched", "observed", "unknown", "uncommitted", "different_owner", "commit_ambiguity", "cancel_after_commit"} {
 		t.Run(kind, func(t *testing.T) {

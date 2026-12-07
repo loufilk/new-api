@@ -146,7 +146,8 @@ func billingAdmissionOutstandingRead(limit int64, rows ...[]driver.Value) billin
 	return billingAdmissionWireQuery{
 		sql: `SELECT request_id, user_id, source, state, pre_consumed, source_held
 FROM public.billing_finalizations
-WHERE user_id = $1 AND state <> 'settled' AND state <> 'refunded'
+WHERE user_id = $1 AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled'
+ AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded'
 ORDER BY request_id LIMIT $2`,
 		args: []driver.Value{int64(7), limit}, columns: []string{"request_id", "user_id", "source", "state", "pre_consumed", "source_held"}, rows: rows,
 	}

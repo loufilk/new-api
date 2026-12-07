@@ -7,6 +7,8 @@ import re
 
 from compare import FORMAL_HARNESS_FILES, FORMAL_RUNTIME, provenance_findings
 from admission_evidence import admission_findings
+from analytics_evidence import ANALYTICS_FILES, ANALYTICS_RUNTIME, analytics_findings
+from ack_loss_evidence import ack_loss_findings
 from account_cap_challenge import verify_challenge
 from gates import (cohort_evidence, evidence_findings, formal_cohort_findings,
                    formal_profile_findings, formal_timing_findings)
@@ -25,7 +27,7 @@ def integrated_runtime_findings(root, provenance):
         if not key or not value or key in runtime:
             raise ValueError("invalid captured runtime settings")
         runtime[key] = value
-    expected = {**FORMAL_RUNTIME, "reservation_mode": "enforce", "core_profile": "core-v1",
+    expected = {**FORMAL_RUNTIME, **ANALYTICS_RUNTIME, "reservation_mode": "enforce", "core_profile": "core-v1",
                 "account_cap": "1", "worker_pool_open": "10", "admin_pool_open": "10", "wallet_lock_sample_per_mille": "0"}
     if any(runtime.get(key) != value for key, value in expected.items()):
         findings.append("captured runtime settings differ from the integrated formal profile")
@@ -33,8 +35,8 @@ def integrated_runtime_findings(root, provenance):
     if (len(pg) != 5 or not re.fullmatch(r"18\.6(?:\s.*)?", pg[0].strip())
             or [value.strip() for value in pg[1:]] != ["on", "on", "on", "100"]):
         findings.append("actual PostgreSQL server is not the fixed 18.6 durable profile")
-    required = FORMAL_HARNESS_FILES | {"ops/qa/core-upgrade/" + name for name in
-                                      ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py")}
+    required = FORMAL_HARNESS_FILES | ANALYTICS_FILES | {"ops/qa/core-upgrade/" + name for name in
+                                      ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py", "ack_loss_evidence.py")}
     hashes = provenance.get("harness_sha256")
     if (type(hashes) is not dict or not required <= hashes.keys()
             or any(type(digest) is not str or not re.fullmatch(r"[0-9a-f]{64}", digest) for digest in hashes.values())):
@@ -42,7 +44,7 @@ def integrated_runtime_findings(root, provenance):
     return findings
 
 
-def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None):
+def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None, ack_loss_evidence=None):
     root = pathlib.Path(root)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("independently pinned full candidate SHA required")
@@ -88,6 +90,14 @@ def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None):
     if roles.get("profile") != "core-v1" or type(roles.get("account_cap")) is not int or roles["account_cap"] != 1:
         findings.append("integrated acceptance requires separate core roles and live account admission")
     findings += admission_findings(root, provenance)
+    analytical_findings, analytical_result = analytics_findings(root, provenance, formal=True)
+    findings += analytical_findings
+    ack_loss = None
+    if ack_loss_evidence is None:
+        findings.append("integrated analytics requires an independent same-candidate confirmed-INSERT lost-response component")
+    else:
+        component_findings, ack_loss = ack_loss_findings(ack_loss_evidence, revision, provenance["harness_tree"])
+        findings += component_findings
     challenge = None
     if account_cap_evidence is None:
         findings.append("the integrated gate requires an independent same-candidate two-Key account-cap challenge")
@@ -112,7 +122,7 @@ def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None):
             "latency_from_raw_first_attempts": latency,
             "resources": {"samples": len(resources), **summarize_pg_samples(resources)},
             "faults": strict_json((root / "faults-result.json").read_text()), "roles": roles,
-            "account_cap_challenge": challenge}
+            "account_cap_challenge": challenge, "analytics_from_raw": analytical_result, "ack_loss_component_from_raw": ack_loss}
 
 
 if __name__ == "__main__":
@@ -121,9 +131,10 @@ if __name__ == "__main__":
     parser.add_argument("--candidate-sha", required=True)
     parser.add_argument("--bootstrap-sha", required=True)
     parser.add_argument("--account-cap-evidence", required=True)
+    parser.add_argument("--ack-loss-evidence", required=True)
     args = parser.parse_args()
     try:
-        report = qualify(args.evidence, args.candidate_sha, args.bootstrap_sha, args.account_cap_evidence)
+        report = qualify(args.evidence, args.candidate_sha, args.bootstrap_sha, args.account_cap_evidence, args.ack_loss_evidence)
     except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
         report = {"mode": "single-candidate-hot-control-30m", "passed": False, "findings": [str(error)]}
     print(json.dumps(report, indent=2, allow_nan=False))

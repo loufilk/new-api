@@ -341,3 +341,98 @@ campaign while its source revision and actual executable digest match. This
 keeps challenge requests outside the 30-minute load denominator. On failure,
 the evidence directory and original database remain available; create a new
 campaign to retry rather than deleting financial owners or ledger history.
+
+## Full application PostgreSQL and ClickHouse profile
+
+The integrated single-candidate gate requires `QA_ANALYTICS_PROFILE=pg-ch-v1`,
+along with `QA_CORE_PROFILE=core-v1`, `QA_ACCOUNT_CAP=1` and enforced reservation.
+Build the two actual consumer commands from the same clean candidate as the
+gateway, seed and harness, before starting a campaign:
+
+```sh
+go build -o /absolute/artifacts/billing-projection ./cmd/billing-projection
+go build -o /absolute/artifacts/billing-projection-exporter ./cmd/billing-projection-exporter
+export QA_PROJECTION_BINARY=/absolute/artifacts/billing-projection
+export QA_EXPORTER_BINARY=/absolute/artifacts/billing-projection-exporter
+export QA_CLICKHOUSE_BINARY=/absolute/runtime/clickhouse
+export QA_ANALYTICS_PROFILE=pg-ch-v1 QA_CORE_PROFILE=core-v1 QA_ACCOUNT_CAP=1
+export QA_RESERVATION_MODE=enforce QA_SECONDS=1800 QA_STREAM_SECONDS=120
+export QA_REDIS_FAULT_MODE=pause QA_REDIS_PAUSE_AT_SECONDS=600,1200
+export QA_CH_OUTAGE_AT_SECONDS=900 QA_CH_OUTAGE_SECONDS=10
+bash ops/qa/core-upgrade/run.sh
+python ops/qa/core-upgrade/qualify_single.py "$QA_EVIDENCE" \
+  --candidate-sha "$QA_BINARY_REVISION" --bootstrap-sha "$QA_BOOTSTRAP_REVISION" \
+  --account-cap-evidence /absolute/separate-campaign/challenge \
+  --ack-loss-evidence /absolute/separate-clickhouse-component
+```
+
+Use the existing required provenance and runtime environment from the earlier
+sections and a new evidence directory. The preflight checks actual Go build
+metadata for both consumers and the real ClickHouse 26.11.12.3 binary. The
+isolated seed helper runs the additive analytical migrations twice while the
+actual legacy login still owns the empty fixture, then installs three restricted
+analytical logins after the normal admission handoff. They have no wallet, Key,
+financial-owner or ledger write permission. All three application roles enable
+the real transactional outbox; captured process settings and executable hashes
+verify that the flag reached the running programs.
+
+The owned ClickHouse server listens only on loopback HTTPS. Its locally generated
+CA and leaf pin are fixed before startup; the actual exporter uses its pinned
+qualification transport with an INSERT-only ClickHouse identity. A separate
+read-only identity exports all raw and canonical rows. Query threads are limited
+to two, server memory to 1 GiB, and each PG consumer pool to two connections. The
+extra analytical CPU, memory and PG work are part of this load profile and are
+recorded in `analytics/resources.jsonl`.
+
+At the actual load clock's 900-second point, the controller kills its owned
+ClickHouse process, records the exit and refused TCP connection, keeps it down
+for ten seconds, captures the original unconfirmed delivery claims, and restarts
+the same server with its existing data. The original exporter retains its
+120-second claim leases and retries normally. The runner never resets a cursor,
+shortens a lease, clears failure history or deletes an original request.
+
+After the application roles drain, the consumers must finish every PG aggregate
+and ClickHouse delivery before shutdown. `analytics_evidence.py` recomputes the
+complete settled-owner ID set, PG private hashes, per-Key 15-minute buckets,
+consumer generations and destination binding, exported wire hashes, every raw
+ClickHouse row and the canonical set. Identical raw replays are counted;
+conflicting, missing or extra tuples fail. It also proves that the observed
+failed IDs recovered in newer generations after their original lease deadlines.
+An empty PG-local pending cursor alone cannot pass this gate.
+
+For a short wiring rehearsal, set a shorter positive duration and choose a
+ClickHouse outage entirely inside its actual arrival window, for example
+`QA_SECONDS=30 QA_STREAM_SECONDS=5 QA_RPM=120 QA_CONTROL_RPM=60
+QA_CH_OUTAGE_AT_SECONDS=5 QA_CH_OUTAGE_SECONDS=6`. Natural lease recovery can add
+two minutes to this rehearsal. The formal qualifier still requires the unchanged
+30-minute hot/control, 120-second stream, per-cohort, latency-evidence and Redis
+fault gates plus the fixed 900-second ClickHouse interruption. Earlier runs with
+`shadow_sink=disabled` keep that definition and do not satisfy this profile.
+
+The real service outage may happen before an INSERT reaches ClickHouse. The
+independent confirmed-INSERT lost-response component covers the other ordering:
+the real server confirms the matching query ID, then the test proxy closes the
+reply before the exporter can acknowledge PG. In the dedicated existing
+loopback component fixture (the `TEST_PROJECTION_PG_QA`,
+`TEST_PROJECTION_EXPORT_POSTGRES_DSN`, `TEST_PROJECTION_CLICKHOUSE_HTTP`,
+`TEST_PROJECTION_CLICKHOUSE_USER` and `TEST_PROJECTION_CLICKHOUSE_PASSWORD`
+environment documented by its Go test), capture one clean candidate as follows:
+
+```sh
+QA_RUN_AUTHORIZED=yes python ops/qa/core-upgrade/ack_loss_evidence.py capture \
+  --source /absolute/source-tree --output /absolute/new-component-evidence \
+  --build-lock /absolute/shared-go-build.lock
+python ops/qa/core-upgrade/ack_loss_evidence.py verify \
+  /absolute/new-component-evidence --candidate-sha "$QA_BINARY_REVISION"
+```
+
+The capture builds the actual test executable under the shared build lock,
+records the clean Git revision/tree before and after, retains its actual digest
+and Go build information, and saves raw `go tool test2json` output. The new raw
+artifact preserves all three phases' original PG events/deliveries, every raw
+and canonical ClickHouse tuple, and the confirmed query IDs and dropped replies.
+Its two synthetic leases are explicitly advanced by the component test; the
+long-load controller separately waits for natural expiry. The formal qualifier
+requires this component's candidate revision/tree and validates the original
+tuples, generations, ACK windows and two identical replays instead of trusting
+a PASS line or a duplicate-count summary.

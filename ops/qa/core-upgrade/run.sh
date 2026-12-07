@@ -22,8 +22,13 @@ DRAIN_SECONDS=${QA_POST_CLIENT_DRAIN_SECONDS:-90}
 [[ $DRAIN_SECONDS =~ ^[1-9][0-9]{0,2}$ ]] && (( DRAIN_SECONDS <= 300 )) || exit 2
 CORE_PROFILE=${QA_CORE_PROFILE:-off}
 ACCOUNT_CAP=${QA_ACCOUNT_CAP:-0}
+ANALYTICS_PROFILE=${QA_ANALYTICS_PROFILE:-off}
 [[ $CORE_PROFILE = off || $CORE_PROFILE = core-v1 ]] || exit 2
 [[ $ACCOUNT_CAP = 0 || ( $ACCOUNT_CAP = 1 && $CORE_PROFILE = core-v1 ) ]] || exit 2
+[[ $ANALYTICS_PROFILE = off || ( $ANALYTICS_PROFILE = pg-ch-v1 && $CORE_PROFILE = core-v1 && $ACCOUNT_CAP = 1 ) ]] || exit 2
+export QA_ANALYTICS_PROFILE="$ANALYTICS_PROFILE"
+PROJECTION_ENABLED=false
+if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then PROJECTION_ENABLED=true; fi
 LOCK_SAMPLE=${QA_WALLET_LOCK_TIMING_SAMPLE_PERMILLE:-0}
 [[ $LOCK_SAMPLE =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOCK_SAMPLE <= 1000 )) || exit 2
 timed(){ timeout -k 2s "$@"; }
@@ -31,7 +36,7 @@ timed(){ timeout -k 2s "$@"; }
 # A baseline binary may have another SHA; the common harness must still be exact.
 timed 120s python "$ROOT/ops/qa/core-upgrade/preflight.py" source --root "$ROOT" --evidence "$QA_EVIDENCE" > "$QA_EVIDENCE/preflight.json"
 SQL_DSN='postgres://qa@127.0.0.1:56561/coreupgrade?sslmode=disable'
-A=0 M=0 S=0 R=0 P=0 F=0 W=0 D=0
+A=0 M=0 S=0 R=0 P=0 F=0 W=0 D=0 N=0
 APP_SQL_DSN=$SQL_DSN
 APP_ADMISSION_CONFIG=''
 qpsql(){ local budget=$1;shift; PGOPTIONS='-c statement_timeout=8000 -c lock_timeout=1500' timed "$budget" psql "$SQL_DSN" -XqAt -v ON_ERROR_STOP=1 "$@"; }
@@ -56,6 +61,7 @@ cleanup(){
  stop_owned "$A" 195 gateway || true
  stop_owned "$W" 195 worker || true
  stop_owned "$D" 195 admin || true
+ stop_owned "$N" 90 analytics-controller || true
  stop_owned "$M" 5 mock || true
  stop_owned "$R" 10 redis || true
  if [[ "$P" = 1 ]]; then timed 30s pg_ctl -D "$QA_EVIDENCE/pgdata" -m fast -w -t 28 stop >>"$QA_EVIDENCE/pg-stop.log" 2>&1 || true; fi
@@ -64,7 +70,7 @@ trap cleanup EXIT
 python - <<'PY'
 import socket
 s=[]
-for port in (56561,56562,56563,56564,56565,56566):
+for port in (56561,56562,56563,56564,56565,56566,56568):
  q=socket.socket();q.bind(('127.0.0.1',port));s.append(q)
 PY
 postgres --version > "$QA_EVIDENCE/versions.txt";redis-server --version >> "$QA_EVIDENCE/versions.txt";go version >> "$QA_EVIDENCE/versions.txt"
@@ -103,11 +109,14 @@ start_app(){
 start_core(){
  local role=$1 port=$2 pid_slot=$3 max_open=10 max_idle=5
  if [[ $role = gateway ]]; then max_open=50;max_idle=20;fi
- (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
+ (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" BILLING_SHADOW_PROJECTION_ENABLED="$PROJECTION_ENABLED" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
  local pid=$! deadline=$((SECONDS+120))
  printf -v "$pid_slot" '%s' "$pid"
  while (( SECONDS < deadline )); do
-  if loopback_http "http://127.0.0.1:$port/api/readyz" > "$QA_EVIDENCE/$role-ready.json" 2>/dev/null && kill -0 "$pid";then return;fi
+  if loopback_http "http://127.0.0.1:$port/api/readyz" > "$QA_EVIDENCE/$role-ready.json" 2>/dev/null && kill -0 "$pid";then
+   if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then timed 10s python "$ROOT/ops/qa/core-upgrade/analytics_runtime.py" "$QA_EVIDENCE" --witness-role "$role" --pid "$pid"; fi
+   return
+  fi
   kill -0 "$pid" || return 1;sleep 0.2
  done
  return 1
@@ -141,10 +150,23 @@ if [[ $CORE_PROFILE = core-v1 ]]; then
   snapshot_fixture > "$QA_EVIDENCE/fixture-after-migration-$migration_pass.json"
   cmp "$QA_EVIDENCE/fixture-before-target-start.json" "$QA_EVIDENCE/fixture-after-migration-$migration_pass.json"
  done
+ if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then
+  SQL_DSN="$SQL_DSN" QA_SEED_ACTION=projection-prepare timed 100s "$QA_SEED_BINARY" "$QA_EVIDENCE/projection-prepare.json" > "$QA_EVIDENCE/projection-prepare.log" 2>&1
+ fi
  if [[ $ACCOUNT_CAP = 1 ]]; then
   SQL_DSN="$SQL_DSN" QA_SEED_ACTION=admission QA_SOURCE_ROOT="$ROOT" timed 90s "$QA_SEED_BINARY" "$QA_EVIDENCE/admission-runtime.json" > "$QA_EVIDENCE/admission-install.log" 2>&1
   APP_ADMISSION_CONFIG=$(cat "$QA_EVIDENCE/admission-runtime.json")
   APP_SQL_DSN='postgres://newapi_core_runtime@127.0.0.1:56561/coreupgrade?sslmode=disable'
+ fi
+ if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then
+  SQL_DSN="$SQL_DSN" QA_SEED_ACTION=projection-runtime timed 100s "$QA_SEED_BINARY" "$QA_EVIDENCE/projection-runtime.json" > "$QA_EVIDENCE/projection-runtime.log" 2>&1
+  python "$ROOT/ops/qa/core-upgrade/analytics_runtime.py" "$QA_EVIDENCE" --source "$ROOT" > "$QA_EVIDENCE/analytics-controller.log" 2>&1 & N=$!
+  analytics_deadline=$((SECONDS+120))
+  while [[ ! -f "$QA_EVIDENCE/analytics/ready.json" ]]; do
+   kill -0 "$N" || exit 3
+   (( SECONDS < analytics_deadline )) || exit 3
+   sleep 0.2
+  done
  fi
 fi
 python "$ROOT/ops/qa/core-upgrade/harness.py" mock --output "$QA_EVIDENCE/upstream.jsonl" --stream-seconds "${QA_STREAM_SECONDS:-120}" > "$QA_EVIDENCE/mock.log" 2>&1 & M=$!
@@ -175,6 +197,13 @@ python "$ROOT/ops/qa/core-upgrade/sample.py" "$QA_EVIDENCE/resources.jsonl" "$A"
 printf '%s\n' 'gateway_gomaxprocs=4 sql_pool_open=50 sql_pool_idle=20 pg_max_connections=100 redis_appendfsync=everysec memory_cache=true global_api_rpm=12000 log_db=shared mock_delay_ms=20 replicas=1 shadow_sink=disabled' "reservation_mode=${QA_RESERVATION_MODE:-off} post_client_drain_limit_seconds=$DRAIN_SECONDS" > "$QA_EVIDENCE/runtime-config.txt"
 printf 'core_profile=%s account_cap=%s worker_pool_open=10 admin_pool_open=10\n' "$CORE_PROFILE" "$ACCOUNT_CAP" >> "$QA_EVIDENCE/runtime-config.txt"
 printf 'wallet_lock_sample_per_mille=%s\n' "$LOCK_SAMPLE" >> "$QA_EVIDENCE/runtime-config.txt"
+if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then
+ python - "$QA_EVIDENCE/runtime-config.txt" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1]);p.write_text(p.read_text().replace('shadow_sink=disabled','shadow_sink=pg-ch-v1'))
+PY
+ printf 'analytics_profile=pg-ch-v1 projection_pool_open=2 exporter_pool_open=2 clickhouse_max_threads=2 clickhouse_memory_bytes=1073741824\n' >> "$QA_EVIDENCE/runtime-config.txt"
+fi
 cat /proc/meminfo > "$QA_EVIDENCE/meminfo.txt";ulimit -a > "$QA_EVIDENCE/limits.txt";df -h "$QA_EVIDENCE" > "$QA_EVIDENCE/disk.txt"
 LOAD_SECONDS=${QA_SECONDS:-1800};STREAM_SECONDS=${QA_STREAM_SECONDS:-120}
 [[ $LOAD_SECONDS =~ ^[1-9][0-9]{0,4}$ && $STREAM_SECONDS =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOAD_SECONDS<=14400 && STREAM_SECONDS<=3600 )) || exit 2
@@ -264,11 +293,22 @@ export_status=0
 if [[ $ACCOUNT_CAP = 1 ]]; then
  qpsql 12s < "$ROOT/ops/qa/core-upgrade/admission_snapshot.sql" > "$QA_EVIDENCE/admission-after.json" || export_status=$?
 fi
+analytics_status=0
+if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then
+ : > "$QA_EVIDENCE/analytics-drain.request"
+ analytics_deadline=$((SECONDS+300))
+ while kill -0 "$N" 2>/dev/null; do
+  if (( SECONDS >= analytics_deadline )); then analytics_status=124;break;fi
+  sleep 0.2
+ done
+ if (( analytics_status == 0 )); then wait "$N" || analytics_status=$?;N=0;fi
+fi
 timed 5s redis-cli -h 127.0.0.1 -p 56562 info persistence > "$QA_EVIDENCE/redis-persistence.txt" || true
 
 rc=0
 (( fault_status == 0 )) || rc=3
 (( worker_status == 0 && admin_status == 0 )) || rc=3
+(( analytics_status == 0 )) || rc=3
 printf 'pre_shutdown=%s\nload_exit=%s\ngateway_exit=%s\nexport_exit=%s\n' "$drain_status" "$load_status" "$gateway_status" "$export_status" > "$QA_EVIDENCE/drain-status.txt"
 if [[ $drain_status = quiet_before_shutdown && $load_status = 0 && $gateway_status = 0 && $export_status = 0 && ! -s "$QA_EVIDENCE/shutdown.txt" && -f "$QA_EVIDENCE/unresolved-owners.jsonl" && ! -s "$QA_EVIDENCE/unresolved-owners.jsonl" && -f "$QA_EVIDENCE/pending-projection.jsonl" && ! -s "$QA_EVIDENCE/pending-projection.jsonl" ]] && python - "$QA_EVIDENCE" "$prev_accepted" "$mock_pid" <<'PY'
 import json,pathlib,sys
@@ -281,6 +321,9 @@ then printf 'gate=drained\n' >> "$QA_EVIDENCE/drain-status.txt";else printf 'gat
 if (( export_status != 0 )); then echo "Partial evidence: $QA_EVIDENCE";exit 3;fi
 timed 120s python "$ROOT/ops/qa/core-upgrade/reconcile.py" "$QA_EVIDENCE" || rc=$?
 timed 120s python "$ROOT/ops/qa/core-upgrade/summarize.py" "$QA_EVIDENCE" > "$QA_EVIDENCE/result-print.json"
+if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then
+ timed 120s python "$ROOT/ops/qa/core-upgrade/analytics_evidence.py" "$QA_EVIDENCE" > "$QA_EVIDENCE/analytics-reconciliation.json" || rc=3
+fi
 # A clean ledger for a partial/cancelled run is not completion of the load gate.
 python - "$QA_EVIDENCE" "$ROOT/ops/qa/core-upgrade" <<'PY' || rc=3
 import json,sys

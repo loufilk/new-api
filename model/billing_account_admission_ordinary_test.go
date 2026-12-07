@@ -29,6 +29,15 @@ func ordinaryAdmissionQualifiedPolicyRead(rows ...[]driver.Value) billingAdmissi
 	return query
 }
 
+func ordinaryAdmissionOutstandingAggregateRead(owner BillingFinalization, policy BillingAccountAdmissionPolicy, values ...driver.Value) billingAdmissionWireQuery {
+	return billingAdmissionWireQuery{
+		sql: billingAccountAdmissionOutstandingAggregateSQL,
+		args: []driver.Value{int64(owner.UserID), int64(policy.MaxPending + 1), int64(common.MaxQuota),
+			owner.RequestID, owner.Source, owner.State, int64(owner.PreConsumed), int64(owner.SourceHeld)},
+		columns: []string{"count", "invalid", "distinct", "current", "reserved"}, rows: [][]driver.Value{values},
+	}
+}
+
 // These are fake-PG source regressions, not transaction/locking acceptance.
 // They deliberately reuse the existing read-only exact-query fake driver.
 func TestOrdinaryBillingAdmissionRequiresExactEnabledPolicy(t *testing.T) {
@@ -59,12 +68,11 @@ func TestOrdinaryBillingAdmissionRequiresExactEnabledPolicy(t *testing.T) {
 
 func TestOrdinaryBillingAdmissionExactPolicyAndMeasuredCap(t *testing.T) {
 	owner := billingAdmissionSourceOwner()
-	current := []driver.Value{owner.RequestID, int64(owner.UserID), owner.Source, owner.State, int64(owner.PreConsumed), int64(owner.SourceHeld)}
 	for _, amount := range []int64{7, 8} {
 		_, tx := billingAdmissionFakePG(t,
 			ordinaryAdmissionQualifiedPolicyRead([]driver.Value{int64(7), true, int64(2), int64(16), int64(3)}),
-			billingAdmissionOutstandingRead(3, current,
-				[]driver.Value{"fixture-b", int64(7), "wallet", BillingDeliveryUnknown, amount, amount}),
+			ordinaryAdmissionOutstandingAggregateRead(owner, ordinaryAdmissionPolicy(),
+				int64(2), int64(0), int64(2), int64(1), int64(owner.PreConsumed)+amount),
 		)
 		err := checkOrdinaryBillingAccountAdmissionTx(tx, owner, ordinaryAdmissionPolicy())
 		if amount == 7 {

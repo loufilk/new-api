@@ -40,11 +40,20 @@ func main() {
 	model.LOG_DB = db
 	common.SetDatabaseTypes(common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
 	if action := os.Getenv("QA_SEED_ACTION"); action != "" {
-		if action != "admission" || len(os.Args) != 2 {
+		if len(os.Args) != 2 {
 			panic("invalid isolated fixture action")
 		}
-		if err := runAdmissionFixture(os.Args[1]); err != nil {
-			fmt.Fprintln(os.Stderr, "isolated admission fixture:", err)
+		var err error
+		switch action {
+		case "admission":
+			err = runAdmissionFixture(os.Args[1])
+		case "projection-prepare", "projection-runtime":
+			err = runProjectionFixture(action, os.Args[1])
+		default:
+			panic("invalid isolated fixture action")
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "isolated fixture:", err)
 			os.Exit(1)
 		}
 		return

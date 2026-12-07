@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"errors"
 	"sync/atomic"
 
 	"github.com/QuantumNous/new-api/internal/paidlanequote"
@@ -126,6 +127,10 @@ func (s *paidLaneSession) run(ctx context.Context) (paidLaneSessionResult, error
 		result.Stage, result.RequiresReconciliation = "reserve_pending", true
 	}
 	if err != nil || ctx.Err() != nil {
+		if ctx.Err() == nil && errors.Is(err, model.ErrBillingLaneV1GrantFull) {
+			result.Stage = "grant_capacity_exhausted"
+			return result, errors.Join(errPaidLaneAdapter, model.ErrBillingLaneV1GrantFull)
+		}
 		return result, errPaidLaneAdapter // no underlying error/URL/body disclosure
 	}
 	ack, err := paidLaneModelReceiptAck(r.owner, receipt)

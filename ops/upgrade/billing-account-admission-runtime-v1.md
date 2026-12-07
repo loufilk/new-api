@@ -1,8 +1,12 @@
 # Account admission runtime v1
 
 The optional runtime connects the ordinary `NewBillingSession` wallet path to
-the durable account reservation policy. It is off when
-`BILLING_ACCOUNT_ADMISSION_CONFIG_JSON` is empty. An enabled account reserves
+the durable account reservation policy. Empty
+`BILLING_ACCOUNT_ADMISSION_CONFIG_JSON` permits startup only when the database
+has no installed writer-epoch schema and no enabled policy; unverifiable policy
+visibility or shape refuses startup. Once the epoch is installed, all serving
+roles (gateway, admin, worker and all-in-one) require its manifest, including
+the preparation phase with all policies disabled. An enabled account reserves
 input plus its explicit output limit and shares both limits across all its Keys:
 `max_pending` counts nonterminal owners and `max_reserved_quota` sums their held
 quota. Settled/refunded owners release capacity; unknown delivery and review
@@ -40,6 +44,18 @@ inspection still measures the actual body and executes the durable reservation
 check when no increase is needed. Unexpected growth must obtain more quota;
 stale policy or writer generation refuses the send even with sufficient funds.
 Budget prediction leaves the original request and fallback token usage intact.
+
+Under the original user's financial lock, the selected reader checks the whole
+bounded `max_pending + 1` owner set in one PostgreSQL aggregate. Every row keeps
+the source/state, byte-length, exact Go whitespace and amount checks; duplicate
+IDs and the current owner's complete identity are checked before count/quota
+limits. NULL and differently cased terminal states remain visible and fail
+closed. A malformed row anywhere in the bounded set takes precedence over a
+limit refusal; missing exact current-owner evidence, including beyond that
+bounded set, also yields unavailable. The selected zero-growth/replay path
+performs one fresh qualified policy observation at its final check; it invokes no funding callback between
+locking the original user and that observation. Positive changes retain both
+the pre-callback enrollment check and post-callback qualification.
 
 After the checked native sender receives an HTTP response, the private billing
 session records a diagnostic witness. Consume logs expose its value copy under

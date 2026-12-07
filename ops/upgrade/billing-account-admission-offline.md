@@ -92,7 +92,7 @@ CREATE TABLE public.billing_account_admission_policies (
 CREATE INDEX CONCURRENTLY idx_billing_finalizations_admission_open_user_req
     ON public.billing_finalizations USING btree (user_id, request_id)
     INCLUDE (source, state, pre_consumed, source_held)
-    WHERE state <> 'settled' AND state <> 'refunded';
+    WHERE state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled' AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded';
 ```
 
 Before activation, verify exact public relation, index columns/predicate in
@@ -105,6 +105,24 @@ query bounds returned rows, not wall time, leaf pages, or heap fetches. Screen
 unsupported active states and manual backlog rather than silently filtering them.
 Measure p95/p99 in-lock time, SQL lock/pool wait, scan latency, recovery throughput,
 archive impact and index/write overhead against the same no-policy baseline.
+
+The predicate includes NULL states and compares terminal names byte for byte.
+NULL, differently cased terminal names, and unfamiliar states must reach the
+validator and fail closed. A previously installed index using `state <> ...`
+does not cover this predicate. Inspect its definition and provision the corrected
+index in a separately reviewed offline/concurrent migration before activation;
+`CREATE INDEX IF NOT EXISTS` cannot upgrade that old definition. Keep all owner
+rows intact during an index replacement.
+
+The ordinary selected writer validates the entire bounded `max_pending + 1`
+set in PostgreSQL and returns one aggregate. It checks each row's state, source,
+UTF-8 byte length, exact Go whitespace rule and amount bounds, duplicate request
+IDs, and the exact current owner before checking count/quota limits. A malformed
+row anywhere in that set yields unavailable even if an earlier row already
+exceeds the cap. Missing exact current-owner evidence also yields unavailable,
+including when that owner lies beyond an already overflowing bounded set.
+Ordering and LIMIT still precede aggregation; settled history
+and query-plan cost remain part of performance qualification.
 
 ## Authored acceptance cases and still-needed proof
 

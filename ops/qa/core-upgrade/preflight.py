@@ -96,7 +96,7 @@ def source_preflight(root, evidence):
     redis = output("redis-server", "--version")
     require(re.search(r"PostgreSQL\) 18\.6(?:\s|$)", pg), "qualification requires PostgreSQL 18.6")
     require(re.search(r"\bv=8\.8\.0(?:\s|$)", redis), "qualification requires Redis 8.8.0")
-    report = {"harness_revision": revision, "postgres": pg, "redis": redis,
+    report = {"harness_revision": revision, "harness_tree": output("git", "rev-parse", "HEAD^{tree}"), "postgres": pg, "redis": redis,
               "go": output("go", "version"), "binaries": {}}
     for prefix in ("QA_BINARY", "QA_SEED", "QA_BOOTSTRAP"):
         variable = prefix if prefix == "QA_BINARY" else prefix + "_BINARY"
@@ -115,6 +115,25 @@ def source_preflight(root, evidence):
             verify_version(version, os.environ.get(prefix + "_VERSION", ""), source)
             record["version"] = version
         report["binaries"][prefix] = record
+    analytics = os.environ.get("QA_ANALYTICS_PROFILE", "off")
+    require(analytics in ("off", "pg-ch-v1"), "unknown isolated analytical profile")
+    if analytics == "pg-ch-v1":
+        require(os.environ.get("QA_CORE_PROFILE") == "core-v1" and os.environ.get("QA_ACCOUNT_CAP") == "1",
+                "analytical load requires actual core roles and ordinary account admission")
+        require(report["binaries"]["QA_BINARY"]["revision"] == revision,
+                "integrated analytical app must use the exact harness candidate")
+        report["component_binaries"] = {}
+        for variable in ("QA_PROJECTION_BINARY", "QA_EXPORTER_BINARY"):
+            path = os.environ.get(variable, "")
+            require(path and pathlib.Path(path).is_absolute(), variable + " is required and absolute")
+            settings = verify_build(output("go", "version", "-m", path), revision)
+            report["component_binaries"][variable] = {"revision": revision, "sha256": sha256(path), "build_settings": settings}
+        path = os.environ.get("QA_CLICKHOUSE_BINARY", "")
+        require(path and pathlib.Path(path).is_absolute(), "absolute owned ClickHouse executable required")
+        version = output(path, "--version")
+        require(re.search(r"\b26\.11\.12\.3\b", version), "qualification requires ClickHouse 26.11.12.3")
+        report["clickhouse"] = {"sha256": sha256(path), "version": version}
+        report["source_asset_sha256"] = {"ops/upgrade/data/clickhouse-projection.sql": sha256(root / "ops/upgrade/data/clickhouse-projection.sql")}
     # Hash every tracked harness file, not merely a handful of extensions.
     names = output("git", "ls-files", "ops/qa/core-upgrade").splitlines()
     report["harness_sha256"] = {name: sha256(root / name) for name in names}

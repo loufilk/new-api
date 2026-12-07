@@ -47,7 +47,7 @@ var errBillingLaneV1UsedInventory = errors.New("inconsistent or unsupported offl
 
 // Limit for one exhaustively reconciled grant, not a retention policy.
 // Oversized input is refused, never silently shortened or reported complete.
-const billingLaneV1UsedInventoryMax = 4096
+const billingLaneV1UsedInventoryMax = billingLaneV1OwnerCapacity
 
 func assessOfflineBillingLaneV1UsedPaidInventory(s billingLaneV1UsedPaidInventory) (billingLaneV1UsedPaidAssessment, error) {
 	g, b := s.Grant, s.Grant.Binding

@@ -95,6 +95,9 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 	}
 	attempt := BillingReservationAttempt{}
 	publish := func(tx *gorm.DB, stored BillingFinalization) error {
+		if runtime != nil && billingAdmissionRuntimeState.Load() != runtime {
+			return ErrBillingAccountAdmissionUnavailable
+		}
 		if admission != nil {
 			// The callback may stage amounts, never substitute another owner.
 			if !common.UsingMainDatabase(common.DatabaseTypePostgreSQL) || !sameBillingAuthorization(stored, authorization) {
@@ -212,7 +215,15 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 		if err := timing.lockFinancialUser(userTx, stored.UserID); err != nil {
 			return err
 		}
-		if runtime != nil {
+		fresh := stored.State == claim.State
+		// A selected, unchanged held receipt goes straight through identity
+		// validation to publish: no callback, owner write or financial change can
+		// occur between these points. Its final qualified policy+cap observation
+		// under this user lock is also its fresh enrollment check. Positive
+		// changes and all unselected paths retain the pre-callback observation.
+		selectedReadback := admission != nil && !fresh && stored.State == BillingHeld &&
+			((previous == nil && stored.PreConsumed == target) || (previous != nil && target <= stored.PreConsumed))
+		if runtime != nil && !selectedReadback {
 			// Re-read enrollment under the same financial-user lock. A request
 			// observed before enrollment, a direct legacy constructor, or another
 			// funding source cannot silently bypass the selected account's cap.
@@ -228,7 +239,6 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 				return err
 			}
 		}
-		fresh := stored.State == claim.State
 		if !fresh {
 			if stored.State != BillingHeld {
 				return ErrBillingFinalized

@@ -77,7 +77,7 @@ func reserveBillingLaneV1OwnerTx(tx *gorm.DB, cap billingLaneV1LabCapability, b 
 			Columns: []clause.Column{{Name: "request_id"}}, DoNothing: true,
 		}).Create(values)
 		if ins.Error != nil {
-			return ins.Error
+			return classifyBillingLaneV1OwnerCapacityError(ins.Error)
 		}
 		if ins.RowsAffected != 0 && ins.RowsAffected != 1 {
 			return errBillingLaneV1Owner

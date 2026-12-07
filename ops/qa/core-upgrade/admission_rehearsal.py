@@ -10,6 +10,7 @@ import uuid
 
 from account_cap_challenge import SNAPSHOT, verify_challenge
 from preflight import source_preflight, verify_version
+from rollback_rehearsal import ROLLBACK_STATE, reject_old_startup
 from roles_rehearsal import BALANCES, TOKENS, Campaign, DSN, HERE, ROOT
 
 
@@ -23,20 +24,22 @@ async def reject_invalid_startup_options(c, config):
     if json.loads(original) != {"key": "quota_setting.output_reserve_mode", "value": "enforce"}:
         raise ValueError("strict-startup fixture requires the original seeded enforce option")
     before = json.loads(c.sql(SNAPSHOT))
-    (c.output / "strict-options-before.json").write_text(original + "\n")
-    (c.output / "strict-options-financial-before.json").write_text(json.dumps(before, indent=2))
+    prefix = "strict-options-with-cap" if config else "strict-options-without-cap"
+    (c.output / (prefix + "-before.json")).write_text(original + "\n")
+    (c.output / (prefix + "-financial-before.json")).write_text(json.dumps(before, indent=2))
     bad = "synthetic-invalid-startup-quota-mode"
     changed = c.sql("UPDATE options SET value='" + bad + "' WHERE key='quota_setting.output_reserve_mode' AND value='enforce' RETURNING key")
     if changed != "quota_setting.output_reserve_mode":
         raise ValueError("strict-startup option injection did not update exactly the original row")
-    (c.output / "strict-options-injected.json").write_text(c.sql(option_sql) + "\n")
+    (c.output / (prefix + "-injected.json")).write_text(c.sql(option_sql) + "\n")
     launch_env = dict(c.common_env)
-    results = []
+    evidence = c.output / "strict-options-startup.json"
+    results = json.loads(evidence.read_text()) if evidence.exists() else []
     proc = None
     try:
-        for name, standalone, cap in (("strict-core-cap", True, True),
-                                      ("strict-core-without-cap", True, False),
-                                      ("strict-combined-cap", False, True)):
+        cases = (("strict-core-cap", True, True), ("strict-combined-cap", False, True)) if config else (
+            ("strict-core-without-cap", True, False),)
+        for name, standalone, cap in cases:
             c.common_env.update(launch_env)
             c.common_env.update(BILLING_ACCOUNT_ADMISSION_CONFIG_JSON=config if cap else "",
                                 NODE_TYPE="slave", NEWAPI_PROCESS_PROFILE="", NEWAPI_PROCESS_ROLE="combined",
@@ -69,7 +72,7 @@ async def reject_invalid_startup_options(c, config):
                    "exit_code": proc.returncode, "port_probes": probes, "accepted_connections": 0,
                    "error": fixed_error, "log": name + ".log"}
             results.append(row)
-            (c.output / "strict-options-startup.json").write_text(json.dumps(results, indent=2))
+            evidence.write_text(json.dumps(results, indent=2))
             c.record("invalid_options_startup_rejected", **row)
     finally:
         if proc is not None and proc.poll() is None:
@@ -86,11 +89,70 @@ async def reject_invalid_startup_options(c, config):
         restored = c.sql("UPDATE options SET value='enforce' WHERE key='quota_setting.output_reserve_mode' AND value='" + bad + "' RETURNING key")
         if restored != "quota_setting.output_reserve_mode" or c.sql(option_sql) != original:
             raise ValueError("strict-startup fixture failed to restore the original option")
-        (c.output / "strict-options-restored.json").write_text(c.sql(option_sql) + "\n")
+        (c.output / (prefix + "-restored.json")).write_text(c.sql(option_sql) + "\n")
         after = json.loads(c.sql(SNAPSHOT))
-        (c.output / "strict-options-financial-after.json").write_text(json.dumps(after, indent=2))
+        (c.output / (prefix + "-financial-after.json")).write_text(json.dumps(after, indent=2))
         if after != before:
             raise ValueError("strict-startup fixture changed financial history")
+
+
+async def reject_missing_admission_configuration(c):
+    """An upgraded process cannot use enrolled credentials without its manifest."""
+    port = 56570
+    before = json.loads(c.sql(ROLLBACK_STATE))
+    (c.output / "missing-admission-before.json").write_text(json.dumps(before, indent=2))
+    launch_env = dict(c.common_env)
+    results = []
+    proc = None
+    try:
+        for role in ("gateway", "admin", "worker", "combined"):
+            c.common_env.update(launch_env)
+            c.common_env.update(BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="", NODE_TYPE="slave",
+                                NEWAPI_PROCESS_PROFILE="", NEWAPI_PROCESS_ROLE="combined",
+                                CORE_IM21_MIGRATION_MODE="serve", CORE_IM21_ROLLOUT_MODE="active",
+                                CORE_IM21_RELEASE_ID=c.release)
+            with socket.socket() as vacant:
+                vacant.bind(("127.0.0.1", port))
+            name = "missing-admission-" + role
+            proc = c.start_app(name, port, role=None if role == "combined" else role)
+            probes = 0
+            deadline = asyncio.get_running_loop().time() + 30
+            while proc.poll() is None:
+                with socket.socket() as probe:
+                    probe.settimeout(.1)
+                    if probe.connect_ex(("127.0.0.1", port)) == 0:
+                        raise ValueError("missing admission manifest exposed an HTTP listener")
+                probes += 1
+                if asyncio.get_running_loop().time() >= deadline:
+                    raise ValueError("missing admission manifest did not abort startup")
+                await asyncio.sleep(.01)
+            fixed_error = "failed to initialize resources: account admission configuration is required for this database"
+            if proc.returncode != 1 or fixed_error not in (c.output / (name + ".log")).read_text():
+                raise ValueError("process did not reject an omitted admission manifest")
+            with socket.socket() as vacant:
+                vacant.bind(("127.0.0.1", port))
+            if json.loads(c.sql(ROLLBACK_STATE)) != before:
+                raise ValueError("missing-manifest startup changed financial state or schema receipts")
+            row = {"role": role, "pid": proc.pid, "port": port, "exit_code": proc.returncode,
+                   "port_probes": probes, "accepted_connections": 0, "error": fixed_error, "log": name + ".log"}
+            results.append(row)
+            (c.output / "missing-admission-startup.json").write_text(json.dumps(results, indent=2))
+            c.record("missing_admission_startup_rejected", **row)
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                await asyncio.to_thread(proc.wait, timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                await asyncio.to_thread(proc.wait, timeout=5)
+            c.record("missing_admission_failed_process_stopped", pid=proc.pid, exit_code=proc.returncode)
+        c.common_env.clear()
+        c.common_env.update(launch_env)
+        after = json.loads(c.sql(ROLLBACK_STATE))
+        (c.output / "missing-admission-after.json").write_text(json.dumps(after, indent=2))
+        if after != before:
+            raise ValueError("missing-manifest startup changed financial state or schema receipts")
 
 
 async def run(c):
@@ -99,7 +161,7 @@ async def run(c):
     if revision != provenance["harness_revision"]:
         raise ValueError("admission rehearsal requires one committed candidate/helper/harness SHA")
     (c.output / "preflight.json").write_text(json.dumps(provenance, indent=2))
-    for port in (56561, 56562, 56563, 56564, 56565, 56566, 56567):
+    for port in (56561, 56562, 56563, 56564, 56565, 56566, 56567, 56568, 56569, 56570):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", port))
     c.command([c.pg / "initdb", "-D", c.output / "pgdata", "-L", c.runtime / "pg18/usr/share/postgresql/18", "-U", "qa", "-A", "trust", "--no-locale", "--encoding=UTF8"], capture_output=True)
@@ -130,6 +192,8 @@ async def run(c):
         if initial != (c.sql(BALANCES), c.sql(TOKENS)):
             raise ValueError("managed migration changed original balances")
         c.record("migration_preserved_balances", iteration=number)
+    await reject_old_startup(c, "candidate-receipt", legacy_dsn)
+    await reject_invalid_startup_options(c, "")
     admission_env = {**seed_env, "QA_SEED_ACTION": "admission", "QA_SOURCE_ROOT": str(ROOT), "QA_BINARY": c.candidate}
     with (c.output / "admission-fixture.log").open("w") as output:
         subprocess.run([os.environ["QA_SEED_BINARY"], str(c.output / "admission-runtime.json")], env=admission_env, check=True, cwd=c.output, timeout=65, stdout=output, stderr=subprocess.STDOUT)
@@ -137,6 +201,8 @@ async def run(c):
         raise ValueError("offline credential handoff changed original balances")
     config = (c.output / "admission-runtime.json").read_text()
     c.common_env.update(SQL_DSN="postgres://newapi_core_runtime@127.0.0.1:56561/coreupgrade?sslmode=disable", BILLING_ACCOUNT_ADMISSION_CONFIG_JSON=config)
+    await reject_old_startup(c, "retired-login", legacy_dsn)
+    await reject_missing_admission_configuration(c)
     await reject_invalid_startup_options(c, config)
     c.launch("mock", [sys.executable, HERE / "harness.py", "mock", "--output", c.output / "upstream.jsonl", "--stream-seconds", "5"])
     await c.ready("mock", 56564, "/state")
@@ -172,7 +238,9 @@ async def run(c):
     findings = verify_challenge(c.output / "challenge", revision, provenance["binaries"]["QA_BINARY"]["sha256"])
     report = {"passed": not findings, "findings": findings, "source_sha": revision, "baseline_sha": os.environ["QA_BOOTSTRAP_REVISION"],
               "migration_runs": 2, "roles": ["gateway", "admin", "worker"], "challenge_directory": "challenge", "financial_owners": len(final["owners"]),
-              "strict_options_evidence": "strict-options-startup.json"}
+              "strict_options_evidence": "strict-options-startup.json",
+              "missing_admission_evidence": "missing-admission-startup.json",
+              "rollback_barrier_evidence": ["rollback-candidate-receipt-result.json", "rollback-retired-login-result.json"]}
     (c.output / "admission-rehearsal-result.json").write_text(json.dumps(report, indent=2))
     if findings:
         raise ValueError("; ".join(findings))

@@ -553,6 +553,9 @@ func initServingResourcesForProcess(managed, standalone bool) error {
 			return err
 		}
 	}
+	if err := model.CheckBillingAccountAdmissionStartup(context.Background(), model.DB, os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
+		return err
+	}
 	// Before the loads below: a write made while they run is reloaded later.
 	service.ReadStartupSyncRevisions()
 	if standalone {

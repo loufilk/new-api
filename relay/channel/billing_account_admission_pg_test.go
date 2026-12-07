@@ -107,7 +107,7 @@ func newBillingAdmissionPGFixture(t *testing.T) (*gorm.DB, map[string]any) {
 		`CREATE TABLE public.billing_account_admission_policies (user_id bigint PRIMARY KEY,enabled boolean NOT NULL,max_pending integer NOT NULL,max_reserved_quota bigint NOT NULL,revision bigint NOT NULL)`,
 		"ALTER TABLE public.billing_account_admission_policies OWNER TO " + policyRole,
 		"GRANT SELECT ON public.billing_account_admission_policies TO " + runtimeRole,
-		`CREATE INDEX idx_billing_finalizations_admission_open_user_req ON public.billing_finalizations(user_id,request_id) INCLUDE(source,state,pre_consumed,source_held) WHERE state<>'settled' AND state<>'refunded'`,
+		`CREATE INDEX idx_billing_finalizations_admission_open_user_req ON public.billing_finalizations(user_id,request_id) INCLUDE(source,state,pre_consumed,source_held) WHERE state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled' AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded'`,
 		"CREATE SCHEMA newapi_account_admission_control_v1 AUTHORIZATION " + controlRole,
 		"GRANT USAGE ON SCHEMA newapi_account_admission_control_v1 TO " + runtimeRole,
 		`CREATE TABLE newapi_account_admission_control_v1.writer_epoch(singleton boolean PRIMARY KEY CHECK(singleton),phase text NOT NULL,generation bigint NOT NULL,login_oid oid NOT NULL,candidate_sha256 text NOT NULL,retired_login_ids text NOT NULL)`,

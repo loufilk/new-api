@@ -103,7 +103,7 @@ only nonsensitive definitions and catalog/OID evidence. The short verifier
 read-only READ COMMITTED transaction proves visible empty policy and exact
 runtime identity/ACL, not that the model acquired a write transaction or applied
 a hold. Review the index's actual predicate against
-`state <> 'settled' AND state <> 'refunded'` and all four CHECK expressions
+`state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled' AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded'` and all four CHECK expressions
 against the installer; do not accept a same-named or invalid index or a
 same-named malformed CHECK. Unexpected canonical predicate output is a hard
 refusal to investigate, not a reason to weaken qualification.

@@ -57,7 +57,8 @@ const billingAccountAdmissionIsolationSQL = `SELECT pg_catalog.current_setting('
 // Keep the operational partial covering index predicate identical.
 const billingAccountAdmissionOutstandingSQL = `SELECT request_id, user_id, source, state, pre_consumed, source_held
 FROM public.billing_finalizations
-WHERE user_id = ? AND state <> 'settled' AND state <> 'refunded'
+WHERE user_id = ? AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled'
+ AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded'
 ORDER BY request_id LIMIT ?`
 
 type billingAccountOutstandingHold struct {
@@ -126,6 +127,8 @@ func checkBillingAccountAdmissionWithPolicyTx(tx *gorm.DB, owner BillingFinaliza
 		if row == nil || row.Scan(&isolation, &readOnly, &activeRLS) != nil || isolation != "read committed" || readOnly != "off" || activeRLS {
 			return errBillingAccountAdmissionUnqualified
 		}
+	} else {
+		return checkBillingAccountAdmissionOutstandingTx(tx, owner, policy)
 	}
 	rows, err := read().Raw(billingAccountAdmissionOutstandingSQL, owner.UserID, policy.MaxPending+1).Rows()
 	if err != nil || rows == nil {

@@ -30,10 +30,43 @@ COMMIT acknowledgement after reconstruction on another connection, after funding
 a newer generation, or after a later Key change. A different return ID cannot
 credit the same allocation again. Unknown COMMIT returns no success receipt.
 
-The in-memory evidence bound is 4,096 owners per grant. Oversized inventory is
-rejected in full, without truncation or deletion. A live system must rotate and
-close grants within a qualified bound or implement a larger bounded-memory
-proof before using this contract at sustained production volume.
+The complete evidence bound is 4,096 original owners per grant. SQL 08 now
+enforces that lifetime limit when admitting a fresh owner, under the grant's
+existing `NO KEY UPDATE` lock. Its `VOLATILE`, `READ COMMITTED` count includes
+the new row and every earlier owner in the same lane and funding epoch,
+including settled and cancelled owners. `row_security=off` rejects filtered
+inventories. The 4,097th insert fails atomically before any grant-money update;
+an outer rollback does not consume a history slot. An exact existing-owner
+replay does not enter the fresh-insert trigger or consume another slot.
+
+### Handling a full grant
+
+`ErrBillingLaneV1GrantFull` identifies only PostgreSQL's named capacity
+constraint on `public.billing_finalizations`. The sealed service reports
+`grant_capacity_exhausted`, keeps the original attempt for reconciliation and
+does not mark dispatch, call transport, or fall back to the ordinary wallet.
+The error requires grant rotation; refunding an earlier request releases its
+money but cannot release its retained history slot.
+
+1. Stop admitting new request IDs to the full original grant. Existing owners
+   retain their original request, quote, grant and generation. Do not delete
+   old owners, rewrite their binding, or reconstruct an attempt to resend it.
+2. Resolve existing owners using their original terminal evidence. Only a
+   proved never-dispatched owner may be cancelled. Dispatched, unknown and
+   review owners continue to hold funds and prevent closure.
+3. Stop the grant through its control fence, drain the original requests, then
+   close it using one stable return ID. The full 4,096-owner history remains
+   present; exact terminal reconciliation returns the original remainder once.
+4. A future allocator may fund a new epoch only after the existing qualified
+   funding/generation protocol accepts that transition. Independent lanes may
+   drain separately. This error itself grants no funding, replay or send
+   authority, and it does not enable the sealed production factory.
+
+At 3,000 RPM for 30 minutes, 90,000 new request IDs require at least 22 such
+history cohorts across the account's lanes. Both the rollover scheduler and
+its concurrent-stream acceptance must be implemented before live lane use.
+An already oversized historical grant remains blocked for explicit exhaustive
+reconciliation; this change does not truncate its evidence to make it close.
 
 ## Dispatch is fenced at the transport callback
 
@@ -128,6 +161,15 @@ response headers and complete response body separately. It proves:
 - Lost mark/fence ACKs cannot create another attempt. A database backend
   terminated after HTTP headers causes the completed body to remain unconfirmed
   for accounting and leaves the original dispatched hold intact.
+
+The capacity regression builds 4,095 genuine committed histories, including
+one charged request and 4,094 never-dispatched cancellations, then exercises
+outer rollback, deferred COMMIT rejection, multirow insertion, hidden RLS
+history and a stale isolation level. Two independent sessions contend for the
+last slot; PostgreSQL's lock graph witnesses the wait before the winner
+commits, and the loser must leave no owner or money change. The resulting
+4,096-owner grant is then stopped and closed, preserving all owners and
+returning the exact remainder once, including on close replay.
 
 ## Conditions for production activation
 

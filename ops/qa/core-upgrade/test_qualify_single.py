@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from compare import FORMAL_HARNESS_FILES, FORMAL_RUNTIME
+from analytics_evidence import ANALYTICS_FILES, ANALYTICS_RUNTIME
 from qualify_single import integrated_runtime_findings, qualify
 from reconcile import reconcile
 import test_gates
@@ -37,12 +38,12 @@ class SingleCandidateEvidenceTest(unittest.TestCase):
                     "build_settings": {"vcs": "git", "vcs.revision": revision, "vcs.modified": "false"}}
 
         candidate, old = binary(self.revision), binary("b" * 40)
-        required = FORMAL_HARNESS_FILES | {"ops/qa/core-upgrade/" + name for name in
-                                          ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py")}
+        required = FORMAL_HARNESS_FILES | ANALYTICS_FILES | {"ops/qa/core-upgrade/" + name for name in
+                                          ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py", "ack_loss_evidence.py")}
         provenance = {"harness_revision": self.revision, "harness_sha256": dict.fromkeys(required, "d" * 64),
                       "postgres": "postgres (PostgreSQL) 18.6", "redis": "Redis server v=8.8.0",
                       "binaries": {"QA_BINARY": candidate, "QA_SEED": candidate, "QA_BOOTSTRAP": old}}
-        runtime = {**FORMAL_RUNTIME, "reservation_mode": "enforce", "core_profile": "core-v1",
+        runtime = {**FORMAL_RUNTIME, **ANALYTICS_RUNTIME, "reservation_mode": "enforce", "core_profile": "core-v1",
                    "account_cap": "1", "worker_pool_open": "10", "admin_pool_open": "10", "wallet_lock_sample_per_mille": "0"}
         evidence.update({
             "client.summary.json": summary, "preflight.json": provenance,

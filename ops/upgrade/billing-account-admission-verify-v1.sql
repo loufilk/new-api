@@ -123,7 +123,7 @@ SELECT (SELECT count(*) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace 
   AND i.indisvalid AND i.indisready AND i.indislive AND NOT i.indisunique
   AND i.indpred IS NOT NULL AND i.indexprs IS NULL AND i.indnkeyatts=2 AND i.indnatts=6
   AND pg_catalog.regexp_replace(pg_catalog.pg_get_expr(i.indpred,i.indrelid),'[[:space:]()]','','g')
-   = 'state::text<>''settled''::textANDstate::text<>''refunded''::text'
+   = 'state::textCOLLATE"C"ISDISTINCTFROM''settled''::textANDstate::textCOLLATE"C"ISDISTINCTFROM''refunded''::text'
   AND pg_catalog.pg_get_indexdef(i.indexrelid,1,true)='user_id'
   AND pg_catalog.pg_get_indexdef(i.indexrelid,2,true)='request_id'
   AND pg_catalog.pg_get_indexdef(i.indexrelid,3,true)='source'

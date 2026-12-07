@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net"
@@ -10,7 +12,10 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
+	"runtime/debug"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -91,6 +96,8 @@ func TestProjectionExportRealPGClickHouseOutageAndLostResponseReplay(t *testing.
 	}
 
 	var phase, persisted atomic.Int32
+	var confirmationsMu sync.Mutex
+	confirmations := make([]map[string]any, 0, 4)
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if phase.Load() == 0 {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -98,7 +105,12 @@ func TestProjectionExportRealPGClickHouseOutageAndLostResponseReplay(t *testing.
 		}
 		target := *u
 		target.RawQuery = r.URL.RawQuery
-		req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, target.String(), r.Body)
+		payload, err := io.ReadAll(io.LimitReader(r.Body, 16385))
+		if err != nil || len(payload) > 16384 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, target.String(), bytes.NewReader(payload))
 		if err != nil {
 			w.WriteHeader(http.StatusBadGateway)
 			return
@@ -117,6 +129,11 @@ func TestProjectionExportRealPGClickHouseOutageAndLostResponseReplay(t *testing.
 		}
 		if response.StatusCode == http.StatusOK && response.Header.Get("X-ClickHouse-Query-Id") == r.URL.Query().Get("query_id") {
 			persisted.Add(1)
+			confirmationsMu.Lock()
+			confirmations = append(confirmations, map[string]any{"phase": phase.Load(), "requested_query_id": r.URL.Query().Get("query_id"),
+				"confirmed_query_id": response.Header.Get("X-ClickHouse-Query-Id"), "status": response.StatusCode,
+				"reply_dropped": phase.Load() == 1, "payload_jsonl": string(payload)})
+			confirmationsMu.Unlock()
 			if phase.Load() == 1 {
 				// Close only after the actual ClickHouse server confirms INSERT.
 				// The exporter sees an uncertain transport outcome and cannot ACK.
@@ -145,6 +162,22 @@ func TestProjectionExportRealPGClickHouseOutageAndLostResponseReplay(t *testing.
 	originals := []model.BillingProjectionEvent{
 		exportTestEvent(t, db, "recovery-a"), exportTestEvent(t, db, "recovery-b"),
 	}
+	evidencePath := os.Getenv("TEST_PROJECTION_ACK_LOSS_EVIDENCE_JSON")
+	phases := make([]map[string]any, 0, 3)
+	readPG := func(table string) []string {
+		t.Helper()
+		rows, err := db.Raw("SELECT row_to_json(t)::text FROM (SELECT * FROM " + table + " ORDER BY request_id)t").Rows()
+		require.NoError(t, err)
+		defer rows.Close()
+		result := make([]string, 0)
+		for rows.Next() {
+			var row string
+			require.NoError(t, rows.Scan(&row))
+			result = append(result, row)
+		}
+		require.NoError(t, rows.Err())
+		return result
+	}
 	for stage := range 3 {
 		phase.Store(int32(stage))
 		if stage > 0 {
@@ -168,6 +201,15 @@ func TestProjectionExportRealPGClickHouseOutageAndLostResponseReplay(t *testing.
 		code, raw := query("SELECT count() FROM " + database + ".billing_events FORMAT TSV")
 		require.Equal(t, http.StatusOK, code, string(raw))
 		assert.Equal(t, []string{"0", "2", "4"}[stage], string(raw))
+		if evidencePath != "" {
+			capture := map[string]any{"phase": stage, "pg_source": readPG("billing_projection_events"), "pg_deliveries": readPG("billing_projection_deliveries")}
+			for _, table := range []string{"billing_events", "billing_events_current", "billing_event_conflicts"} {
+				code, raw := query("SELECT * FROM " + database + "." + table + " ORDER BY request_id LIMIT 5 FORMAT JSONEachRow")
+				require.Equal(t, http.StatusOK, code, string(raw))
+				capture[table] = string(raw)
+			}
+			phases = append(phases, capture)
+		}
 	}
 	assert.EqualValues(t, 4, persisted.Load(), "both per-row retries reached real ClickHouse twice")
 	code, raw = query("SELECT count(),sum(actual_quota) FROM " + database + ".billing_events_current FORMAT TSV")
@@ -203,4 +245,36 @@ func TestProjectionExportRealPGClickHouseOutageAndLostResponseReplay(t *testing.
 		billingprojection.VerifyCHRead{Observed: cohort, State: billingprojection.VerifyReadExhausted, Rows: observed})
 	require.NoError(t, err)
 	assert.Equal(t, billingprojection.VerifyResult{ComparedIDs: 2, IdenticalCHReplays: 2}, verified)
+	if evidencePath != "" {
+		require.True(t, filepath.IsAbs(evidencePath))
+		file, err := os.Open("/proc/self/exe")
+		require.NoError(t, err)
+		digest := sha256.New()
+		_, err = io.Copy(digest, file)
+		require.NoError(t, err)
+		require.NoError(t, file.Close())
+		build := ""
+		if info, ok := debug.ReadBuildInfo(); ok {
+			build = info.String()
+		}
+		var pgVersion, pgSettings string
+		require.NoError(t, db.Raw("SELECT version()").Scan(&pgVersion).Error)
+		require.NoError(t, db.Raw(`SELECT json_build_object('server_version_num',current_setting('server_version_num'),
+ 'fsync',current_setting('fsync'),'synchronous_commit',current_setting('synchronous_commit'),
+ 'full_page_writes',current_setting('full_page_writes'),'database',current_database(),
+ 'address',inet_server_addr()::text,'port',inet_server_port())::text`).Scan(&pgSettings).Error)
+		code, chVersion := query("SELECT version()")
+		require.Equal(t, http.StatusOK, code)
+		confirmationsMu.Lock()
+		artifact, err := common.Marshal(map[string]any{"schema": "projection-ack-loss-v1", "test_binary_sha256": hex.EncodeToString(digest.Sum(nil)),
+			"test_build_info": build, "postgres_version": pgVersion, "postgres_settings": pgSettings, "clickhouse_version": string(chVersion),
+			"controlled_fixture_leases": true, "phases": phases, "confirmed_inserts": confirmations})
+		confirmationsMu.Unlock()
+		require.NoError(t, err)
+		output, err := os.OpenFile(evidencePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		require.NoError(t, err)
+		_, err = output.Write(artifact)
+		require.NoError(t, err)
+		require.NoError(t, output.Close())
+	}
 }
