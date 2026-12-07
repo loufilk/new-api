@@ -16,7 +16,7 @@ import (
 
 func TestSpeedSessionHasNoRequestReservationPostgres(t *testing.T) {
 	openTaskPollingSQLFixture(t, "postgres")
-	require.NoError(t, model.DB.AutoMigrate(&model.BillingFinalization{}, &model.UserSubscription{}))
+	require.NoError(t, model.DB.AutoMigrate(&model.BillingFinalization{}, &model.UserSubscription{}, &model.Midjourney{}, &model.Model{}, &model.Ability{}))
 	require.NoError(t, model.MigrateSpeedBilling(model.DB))
 	old, oldRedis := common.SpeedBillingConfigSnapshot(), common.RedisEnabled
 	common.RedisEnabled = false

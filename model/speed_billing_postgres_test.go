@@ -64,6 +64,7 @@ func newSpeedBillingPostgresFixture(t *testing.T, paid, bonus, reward int) speed
 			"DELETE FROM bonus_source_anomalies WHERE user_id = ?",
 			"DELETE FROM speed_billing_receipts WHERE user_id = ?",
 			"DELETE FROM speed_billing_usage_buckets WHERE user_id = ?",
+			"DELETE FROM quota_data WHERE user_id = ?",
 			"DELETE FROM balance_ledger WHERE user_id = ?",
 			"DELETE FROM balance_ledger_operations WHERE user_id = ?",
 			"DELETE FROM user_subscriptions WHERE user_id = ?",
@@ -72,6 +73,7 @@ func newSpeedBillingPostgresFixture(t *testing.T, paid, bonus, reward int) speed
 		} {
 			require.NoError(t, DB.Exec(query, f.user.Id).Error)
 		}
+		require.NoError(t, LOG_DB.Exec("DELETE FROM logs WHERE user_id = ?", f.user.Id).Error)
 		require.NoError(t, DB.Exec("DELETE FROM channels WHERE id = ?", f.channel.Id).Error)
 		InvalidateLogStatistics(f.user.Id)
 	})
