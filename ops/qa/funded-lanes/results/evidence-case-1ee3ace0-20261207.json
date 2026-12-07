@@ -1,0 +1,102 @@
+{
+  "schema": "funded-case-library-receipt-v1",
+  "archive": {
+    "binary_payload_read": false,
+    "bytes": 7051490,
+    "every_member_size_and_sha256_verified": true,
+    "files": 380,
+    "finished_wall": 1796645316.7169712,
+    "fixed_summary_hashes": {
+      "graceful-10000/held-conservation.json": "ee94fd5e285c52ad0a7a857b4183e6ba764c10fd5ad12b2bf69a6fa568a3f66f",
+      "graceful-10000/phase-window-summary.json": "5c39febaf1e2c3490632af4c481316844a9fe471800b87322c887126fcb6a3b7",
+      "graceful-10000/read-only-reopen/receipt.json": "797ca51a213226fff01589fa2ab465d1526e32a19494e543f9880b21ba75d81a",
+      "graceful-10000/stage-summary.json": "fd2dc4cac67a315b4054873713f24955fd9d20e2eeae270652375153dcfdcb76",
+      "graceful-10000/unresolved32-index.json": "406cc67b966fe81dc56ad47444c705771997c873214bbd6ebb3ceeb137ab92ce",
+      "plan.json": "e352a5c82fed26fa7ceaa6374c5241647ea3f4b2b08cfe113e64b8bb818c2937"
+    },
+    "go_cache_read": false,
+    "known_credential_scan": {
+      "credential_values_examined": 12,
+      "credential_values_or_value_hashes_written": false,
+      "decoded_bytes_scanned": 49108380,
+      "encodings_checked": [
+        "literal UTF-8",
+        "percent encoding",
+        "JSON-escaped values"
+      ],
+      "engine_directories_read": false,
+      "gzip_files_decoded": 34,
+      "matches": 0,
+      "matching_files": [],
+      "schema": "funded-lanes-known-credential-scan-v1",
+      "scope": "Actual named current fixture private credentials and original CH password verifier, held in memory only.",
+      "selected_payload_files": 378,
+      "source_files_examined": [
+        "graceful-10000/fixture-infra.private.json",
+        "graceful-10000/fixture.private.json",
+        "graceful-10000/runtime-env.private.json",
+        "graceful-10000/campaign.private.json",
+        "graceful-10000/analytics/private.json",
+        "graceful-10000/analytics/projector-env.private.json",
+        "graceful-10000/analytics/exporter-env.private.json",
+        "graceful-10000/analytics/config.xml",
+        "graceful-10000/read-only-reopen/clickhouse-config.private.xml"
+      ]
+    },
+    "library_upload_performed": false,
+    "manifest_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/archive-case-1ee3ace0/MANIFEST.json",
+    "manifest_sha256": "f39db2762cf74aa574ad7998c360ed6b39a1d8d4c35bc62df27abdfe4d8add9a",
+    "old_workspace_read": false,
+    "omitted_source_copy_payloads": 11,
+    "original_sources_preserved": true,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/newapi-concurrency-evidence-1ee3ace0-case-20261207.tar.gz",
+    "payload_files": 379,
+    "pgdata_read": false,
+    "primary_source_tree_read": false,
+    "raw_bytes": 9857819,
+    "redacted_configurations": 3,
+    "regression_directories": [
+      "writer-epoch-case-20261207",
+      "writer-epoch-case-20261207/production-validation",
+      "writer-epoch-case-20261207/production-validation/postgres-fixtures/case-final-pg.7RdNzO",
+      "writer-epoch-case-20261207/production-validation/postgres-fixtures/case-ordinary-pg.DsJB3I",
+      "writer-epoch-case-20261207/production-validation/postgres-fixtures/case-plan-debug.fzK5Nx",
+      "writer-epoch-case-20261207/production-validation/postgres-fixtures/case-scope-pg.wbpmF4",
+      "writer-epoch-case-20261207/production-validation/postgres-fixtures/case-visibility-debug.TkPziK",
+      "writer-epoch-case-20261207/run",
+      "writer-epoch-case-20261207/run-v2",
+      "writer-epoch-case-20261207/run-v3"
+    ],
+    "schema": "funded-lanes-case-archive-receipt-v1",
+    "sha256": "4624a5611636ed0978f6d5b0f157587e6cc5655bc0827e07e850ecdc9280a7fe",
+    "source_revision": "1ee3ace0ba7a725c62d11d02bd543b4a15f40a17",
+    "started_wall": 1796645316.0478973,
+    "tuning_source_tree_read": false
+  },
+  "library": {
+    "operation": "create_library_file",
+    "status": "succeeded",
+    "path": "/newapi-concurrency-evidence-1ee3ace0-case-20261207.tar.gz",
+    "file_id": "file_00000000bfb082069a0b83e0aa869e4c",
+    "library_file_id": "libfile_fde3_f-4202a68272488191a0bce6b05d101de2_9fc0f4ab199081918c2386e1658955a9",
+    "file_name": "newapi-concurrency-evidence-1ee3ace0-case-20261207.tar.gz",
+    "current_version_number": 0,
+    "restored_from_version_number": null,
+    "xattrs": [
+      {
+        "name": "user.library-file-version",
+        "value": "0"
+      }
+    ],
+    "directory_id": "personal-root:v1",
+    "mime_type": "application/x-tar",
+    "library_artifact_type": "other",
+    "file_size_bytes": 7051490,
+    "external_connectors_accessed": false
+  },
+  "post_upload_verification": {
+    "bytes": 7051490,
+    "sha256": "4624a5611636ed0978f6d5b0f157587e6cc5655bc0827e07e850ecdc9280a7fe",
+    "xattrs_verified": true
+  }
+}

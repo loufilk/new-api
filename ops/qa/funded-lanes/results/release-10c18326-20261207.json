@@ -1,0 +1,88 @@
+{
+  "commit": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+  "tree": "a00551ac139e4c8df85275fcb07221b44433e9f1",
+  "clean": true,
+  "manifest": "/workspace/scratch/8e02e9fbbd4c/validation/release-10c18326-manifest.json",
+  "manifest_sha256": "e8b4c4ef32a282cd0e8d701907be5c9362e36a26a737a25e67064cbe5163f96b",
+  "build_helper_sha256": "845833949b8180d1a37e6d42b56649895cfdc4090f3146de9dae05a76277a74e",
+  "output_root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin",
+  "binaries": [
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin/release-10c18326/gateway",
+      "bytes": 162037920,
+      "sha256": "51173403a673c91eaf69b951629d84b98bd00686bfc8bf49365125a0da2ad0c5",
+      "build_seconds": 46.213,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+        "vcs.time": "2026-12-07T12:06:58Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin/release-10c18326/funded-seed",
+      "bytes": 52457632,
+      "sha256": "cd1a1cedd426fcee9b81e9a51f8f7b7a1080a34436c1426b0531c17d094cf5d9",
+      "build_seconds": 2.557,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-tags": "funded_lane_qa",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+        "vcs.time": "2026-12-07T12:06:58Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin/release-10c18326/projector",
+      "bytes": 47296672,
+      "sha256": "6bf4ba7eb99ac16de201d2ce11bf425c2f79ef6c1ecd2c8e7257286a639eb70c",
+      "build_seconds": 2.202,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+        "vcs.time": "2026-12-07T12:06:58Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin/release-10c18326/exporter",
+      "bytes": 47317152,
+      "sha256": "d4dd6af72f2789ab6be02acea237254bd4d77cca2354268a588ffadbd1698b71",
+      "build_seconds": 2.227,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+        "vcs.time": "2026-12-07T12:06:58Z",
+        "vcs.modified": "false"
+      }
+    }
+  ]
+}
