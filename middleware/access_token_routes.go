@@ -123,6 +123,10 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/verify/methods":             accessTokenAnyRule,
 	"POST /api/verify":                    accessTokenAnyRule,
 
+	"GET /api/billing/speed/status":                   accessTokenScopeRule("billing:read"),
+	"GET /api/billing/speed/dead-letters":             accessTokenScopeRule("billing:read"),
+	"POST /api/billing/speed/dead-letters/:id/replay": accessTokenScopeRule("billing:write"),
+
 	// The USDT wallet is interactive. Do not grant scoped or legacy PATs
 	// access to user order history, addresses, or checkout creation.
 	"GET /api/user/usdt/options":             accessTokenSessionRule,

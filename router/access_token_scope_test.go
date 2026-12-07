@@ -169,6 +169,19 @@ func TestAccessTokenRouteRulesCoverEveryDashboardRoute(t *testing.T) {
 		assert.Equal(t, "scope", rule.Kind(), key)
 		assert.Equal(t, service.AccessTokenScopeOf(permission), rule.Scope(), key)
 	}
+	for key, scope := range map[string]string{
+		"GET /api/billing/speed/status":                   "billing:read",
+		"GET /api/billing/speed/dead-letters":             "billing:read",
+		"POST /api/billing/speed/dead-letters/:id/replay": "billing:write",
+	} {
+		rule, ok := middleware.AccessTokenRouteRule(key)
+		require.True(t, ok, key)
+		assert.Equal(t, "scope", rule.Kind(), key)
+		assert.Equal(t, scope, rule.Scope(), key)
+		if scope == "billing:write" {
+			assert.False(t, service.AccessTokenScopeGranted([]string{"billing:read"}, rule.Scope()), key)
+		}
+	}
 }
 
 func TestDashboardPerfMetricsRequiresAdminReadAccess(t *testing.T) {
