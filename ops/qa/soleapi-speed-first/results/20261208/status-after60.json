@@ -1,0 +1,67 @@
+{
+  "data": {
+    "accounting": {
+      "enabled": true,
+      "consumer_running": true,
+      "enqueued": 10060,
+      "applied": 10060,
+      "duplicates": 0,
+      "direct_fallbacks": 0,
+      "failures": 0,
+      "lost": 0,
+      "dead_letters": 0,
+      "hold_fail_open": 0,
+      "hold_release_errors": 0,
+      "pending": 9,
+      "stream_length": 9,
+      "last_commit_unix": 1796666037,
+      "committed_batches": 680,
+      "committed_events": 10060,
+      "commit_duration_ns": 4195426248,
+      "subscription_period_skips": 0
+    },
+    "configuration": {
+      "balance_cache_ms": 5000,
+      "batch_size": 256,
+      "flush_interval_ms": 100,
+      "hold_ttl_seconds": 1800,
+      "stream_max_length": 100000,
+      "workers": 4
+    },
+    "display_logs": {
+      "accepted": 10060,
+      "written": 10060,
+      "dropped": 0,
+      "failed": 0,
+      "batches": 620,
+      "failed_batches": 0,
+      "pending": 0,
+      "buffered_bytes": 0,
+      "last_error_at": 0
+    },
+    "log_pool": {
+      "idle": 1,
+      "in_use": 0,
+      "max_open": 8,
+      "open": 1,
+      "wait_count": 0,
+      "wait_duration_ms": 0
+    },
+    "main_pool": {
+      "idle": 15,
+      "in_use": 0,
+      "max_open": 50,
+      "open": 15,
+      "wait_count": 0,
+      "wait_duration_ms": 0
+    },
+    "node_name": "speedqa-combined",
+    "sampled_at": 1796666038,
+    "tasks": {
+      "unknown_delivery_estimates": 0
+    }
+  },
+  "success": true,
+  "observed_drain_seconds": 0.007366673999968043,
+  "observed_drained": true
+}

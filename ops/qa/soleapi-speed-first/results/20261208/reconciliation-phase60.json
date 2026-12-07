@@ -1,0 +1,468 @@
+{
+  "schema": "soleapi-speed-independent-reconciliation-v1",
+  "generated_at_utc": "2026-12-07T18:07:21.372311+00:00",
+  "stage": "phase60",
+  "source_commit": "917b93a4fc3c6946cb39dd6d24a80ee66143685d",
+  "pricing": {
+    "contract": {
+      "completion_ratio": "4",
+      "completion_tokens": 16,
+      "funding": "paid-only",
+      "group": "default",
+      "group_ratio": "1",
+      "mode": "ratio",
+      "model": "gpt-4o-mini",
+      "model_ratio": "0.075",
+      "prompt_tokens": 128,
+      "rounding": "positive-half-away-from-zero",
+      "schema": 1
+    },
+    "formula": "(prompt_tokens + completion_tokens * completion_ratio) * model_ratio * group_ratio",
+    "raw_quota": "14.400",
+    "rounded_quota_per_request": 14
+  },
+  "identity_source": "before.json users.username coreqa_<account> plus the unique token owned by that user",
+  "identities": {
+    "hot": {
+      "user_id": 5301,
+      "token_id": 5401
+    },
+    "control": {
+      "user_id": 5302,
+      "token_id": 5402
+    }
+  },
+  "latency_method": {
+    "quantiles": "nearest-rank: sorted[ceil(n*p)-1]",
+    "unit": "milliseconds",
+    "minute_assignment": "floor(client scheduled_ms / 60000); minutes are 1-based",
+    "ttfb": "client first_ms",
+    "paired_difference": "client first_ms minus mock first_ms, joined by upstream_attempt_id and confirmed fixture_id; includes local transport and scheduling, without clamping negative values"
+  },
+  "phases": {
+    "phase60": {
+      "load_clock": {
+        "schema": "coreqa-load-clock-v1",
+        "run": "607edfc6c036",
+        "pid": 158,
+        "counter": "perf_counter",
+        "started_counter": 4012.589399472,
+        "started_wall": 1796665975.8166273,
+        "plateau_seconds": 60
+      },
+      "planned_requests": 10060,
+      "client_rows": 10060,
+      "client_rows_minus_planned": 0,
+      "retry_count": 0,
+      "arrival_seconds": 60.00103137199994,
+      "drain_seconds": 1.9595466939999824,
+      "active_after_drain": 0,
+      "duplicate_client_fixture_ids": {
+        "distinct_duplicated_ids": 0,
+        "extra_rows": 0,
+        "examples": {}
+      },
+      "duplicate_client_request_ids": {
+        "distinct_duplicated_ids": 0,
+        "extra_rows": 0,
+        "examples": {}
+      },
+      "successes_without_request_id": 0,
+      "mock_attempts": 10060,
+      "duplicate_mock_fixture_ids": {
+        "distinct_duplicated_ids": 0,
+        "extra_rows": 0,
+        "examples": {}
+      },
+      "duplicate_mock_attempt_ids": {
+        "distinct_duplicated_ids": 0,
+        "extra_rows": 0,
+        "examples": {}
+      },
+      "client_fixture_ids_without_mock": {
+        "count": 0,
+        "examples": []
+      },
+      "mock_fixture_ids_without_client": {
+        "count": 0,
+        "examples": []
+      },
+      "mock_contract_errors": {
+        "count": 0,
+        "examples": []
+      },
+      "accounts": {
+        "control": {
+          "requests": 60,
+          "successes": 60,
+          "outcomes": {
+            "success": 60
+          },
+          "ttfb_ms": {
+            "samples": 60,
+            "min": 21.758573000170145,
+            "p50": 22.859076999793615,
+            "p95": 24.166757999864785,
+            "p99": 35.26666700008718,
+            "max": 35.26666700008718,
+            "mean": 23.14060318335578,
+            "negative_samples": 0
+          },
+          "paired_first_minus_mock_ms": {
+            "samples": 60,
+            "min": 1.5644810005142062,
+            "p50": 2.152247999674728,
+            "p95": 3.6461939998844173,
+            "p99": 14.407077000214485,
+            "max": 14.407077000214485,
+            "mean": 2.554156600043219,
+            "negative_samples": 0
+          },
+          "schedule_lag_ms": {
+            "samples": 60,
+            "min": 0.19256599989603274,
+            "p50": 0.5559649998758687,
+            "p95": 1.0509970002203772,
+            "p99": 3.001287000188313,
+            "max": 3.001287000188313,
+            "mean": 0.6671418833775533,
+            "negative_samples": 0
+          },
+          "unmatched_first_byte_pairs": 0,
+          "mismatched_fixture_pairs": 0,
+          "per_minute": [
+            {
+              "minute": 1,
+              "scheduled_start_seconds": 0,
+              "requests": 60,
+              "successes": 60,
+              "outcomes": {
+                "success": 60
+              },
+              "ttfb_ms": {
+                "samples": 60,
+                "min": 21.758573000170145,
+                "p50": 22.859076999793615,
+                "p95": 24.166757999864785,
+                "p99": 35.26666700008718,
+                "max": 35.26666700008718,
+                "mean": 23.14060318335578,
+                "negative_samples": 0
+              },
+              "paired_first_minus_mock_ms": {
+                "samples": 60,
+                "min": 1.5644810005142062,
+                "p50": 2.152247999674728,
+                "p95": 3.6461939998844173,
+                "p99": 14.407077000214485,
+                "max": 14.407077000214485,
+                "mean": 2.554156600043219,
+                "negative_samples": 0
+              },
+              "schedule_lag_ms": {
+                "samples": 60,
+                "min": 0.19256599989603274,
+                "p50": 0.5559649998758687,
+                "p95": 1.0509970002203772,
+                "p99": 3.001287000188313,
+                "max": 3.001287000188313,
+                "mean": 0.6671418833775533,
+                "negative_samples": 0
+              },
+              "unmatched_first_byte_pairs": 0,
+              "mismatched_fixture_pairs": 0
+            }
+          ]
+        },
+        "hot": {
+          "requests": 10000,
+          "successes": 10000,
+          "outcomes": {
+            "success": 10000
+          },
+          "ttfb_ms": {
+            "samples": 10000,
+            "min": 21.474795999893104,
+            "p50": 22.490659000141022,
+            "p95": 23.4276050000517,
+            "p99": 25.785032999920077,
+            "max": 75.18709999976636,
+            "mean": 22.66791864069919,
+            "negative_samples": 0
+          },
+          "paired_first_minus_mock_ms": {
+            "samples": 10000,
+            "min": 1.1426820001361193,
+            "p50": 1.8210849998467893,
+            "p95": 2.6772499995786347,
+            "p99": 4.880579999735346,
+            "max": 40.73534899953302,
+            "mean": 2.013285124398635,
+            "negative_samples": 0
+          },
+          "schedule_lag_ms": {
+            "samples": 10000,
+            "min": 0.035320999813848175,
+            "p50": 0.6715499998790619,
+            "p95": 1.1285310001767357,
+            "p99": 1.2232580002091709,
+            "max": 26.401196999813692,
+            "mean": 0.688151748532755,
+            "negative_samples": 0
+          },
+          "unmatched_first_byte_pairs": 0,
+          "mismatched_fixture_pairs": 0,
+          "per_minute": [
+            {
+              "minute": 1,
+              "scheduled_start_seconds": 0,
+              "requests": 10000,
+              "successes": 10000,
+              "outcomes": {
+                "success": 10000
+              },
+              "ttfb_ms": {
+                "samples": 10000,
+                "min": 21.474795999893104,
+                "p50": 22.490659000141022,
+                "p95": 23.4276050000517,
+                "p99": 25.785032999920077,
+                "max": 75.18709999976636,
+                "mean": 22.66791864069919,
+                "negative_samples": 0
+              },
+              "paired_first_minus_mock_ms": {
+                "samples": 10000,
+                "min": 1.1426820001361193,
+                "p50": 1.8210849998467893,
+                "p95": 2.6772499995786347,
+                "p99": 4.880579999735346,
+                "max": 40.73534899953302,
+                "mean": 2.013285124398635,
+                "negative_samples": 0
+              },
+              "schedule_lag_ms": {
+                "samples": 10000,
+                "min": 0.035320999813848175,
+                "p50": 0.6715499998790619,
+                "p95": 1.1285310001767357,
+                "p99": 1.2232580002091709,
+                "max": 26.401196999813692,
+                "mean": 0.688151748532755,
+                "negative_samples": 0
+              },
+              "unmatched_first_byte_pairs": 0,
+              "mismatched_fixture_pairs": 0
+            }
+          ]
+        }
+      }
+    }
+  },
+  "after60_vs_before": {
+    "hot": {
+      "user_id": 5301,
+      "token_id": 5401,
+      "successful_requests": 10000,
+      "expected_quota": 140000,
+      "mismatched_fields": 0,
+      "checks": {
+        "user.quota": {
+          "actual_delta": -140000,
+          "expected_delta": -140000,
+          "error": 0
+        },
+        "user.quota_paid": {
+          "actual_delta": -140000,
+          "expected_delta": -140000,
+          "error": 0
+        },
+        "user.quota_bonus": {
+          "actual_delta": 0,
+          "expected_delta": 0,
+          "error": 0
+        },
+        "user.quota_reward": {
+          "actual_delta": 0,
+          "expected_delta": 0,
+          "error": 0
+        },
+        "user.used_quota": {
+          "actual_delta": 140000,
+          "expected_delta": 140000,
+          "error": 0
+        },
+        "user.request_count": {
+          "actual_delta": 10000,
+          "expected_delta": 10000,
+          "error": 0
+        },
+        "token.remain_quota": {
+          "actual_delta": -140000,
+          "expected_delta": -140000,
+          "error": 0
+        },
+        "token.used_quota": {
+          "actual_delta": 140000,
+          "expected_delta": 140000,
+          "error": 0
+        },
+        "buckets.quota": {
+          "actual_delta": 140000,
+          "expected_delta": 140000,
+          "error": 0
+        },
+        "buckets.requests": {
+          "actual_delta": 10000,
+          "expected_delta": 10000,
+          "error": 0
+        },
+        "buckets.prompt_tokens": {
+          "actual_delta": 1280000,
+          "expected_delta": 1280000,
+          "error": 0
+        },
+        "buckets.completion_tokens": {
+          "actual_delta": 160000,
+          "expected_delta": 160000,
+          "error": 0
+        },
+        "receipts.quota": {
+          "actual_delta": 140000,
+          "expected_delta": 140000,
+          "error": 0
+        },
+        "receipts.receipts": {
+          "actual_delta": 10000,
+          "expected_delta": 10000,
+          "error": 0
+        },
+        "receipts.request_ids": {
+          "actual_delta": 10000,
+          "expected_delta": 10000,
+          "error": 0
+        },
+        "receipts.prompt_tokens": {
+          "actual_delta": 1280000,
+          "expected_delta": 1280000,
+          "error": 0
+        },
+        "receipts.completion_tokens": {
+          "actual_delta": 160000,
+          "expected_delta": 160000,
+          "error": 0
+        }
+      }
+    },
+    "control": {
+      "user_id": 5302,
+      "token_id": 5402,
+      "successful_requests": 60,
+      "expected_quota": 840,
+      "mismatched_fields": 0,
+      "checks": {
+        "user.quota": {
+          "actual_delta": -840,
+          "expected_delta": -840,
+          "error": 0
+        },
+        "user.quota_paid": {
+          "actual_delta": -840,
+          "expected_delta": -840,
+          "error": 0
+        },
+        "user.quota_bonus": {
+          "actual_delta": 0,
+          "expected_delta": 0,
+          "error": 0
+        },
+        "user.quota_reward": {
+          "actual_delta": 0,
+          "expected_delta": 0,
+          "error": 0
+        },
+        "user.used_quota": {
+          "actual_delta": 840,
+          "expected_delta": 840,
+          "error": 0
+        },
+        "user.request_count": {
+          "actual_delta": 60,
+          "expected_delta": 60,
+          "error": 0
+        },
+        "token.remain_quota": {
+          "actual_delta": -840,
+          "expected_delta": -840,
+          "error": 0
+        },
+        "token.used_quota": {
+          "actual_delta": 840,
+          "expected_delta": 840,
+          "error": 0
+        },
+        "buckets.quota": {
+          "actual_delta": 840,
+          "expected_delta": 840,
+          "error": 0
+        },
+        "buckets.requests": {
+          "actual_delta": 60,
+          "expected_delta": 60,
+          "error": 0
+        },
+        "buckets.prompt_tokens": {
+          "actual_delta": 7680,
+          "expected_delta": 7680,
+          "error": 0
+        },
+        "buckets.completion_tokens": {
+          "actual_delta": 960,
+          "expected_delta": 960,
+          "error": 0
+        },
+        "receipts.quota": {
+          "actual_delta": 840,
+          "expected_delta": 840,
+          "error": 0
+        },
+        "receipts.receipts": {
+          "actual_delta": 60,
+          "expected_delta": 60,
+          "error": 0
+        },
+        "receipts.request_ids": {
+          "actual_delta": 60,
+          "expected_delta": 60,
+          "error": 0
+        },
+        "receipts.prompt_tokens": {
+          "actual_delta": 7680,
+          "expected_delta": 7680,
+          "error": 0
+        },
+        "receipts.completion_tokens": {
+          "actual_delta": 960,
+          "expected_delta": 960,
+          "error": 0
+        }
+      }
+    }
+  },
+  "receipt_rows": {
+    "status": "awaiting_after300_export",
+    "row_level_checks_available": false
+  },
+  "input_hash_basis": "SHA256 of uncompressed logical file contents; compression does not change the logical filename or digest",
+  "inputs_sha256": {
+    "fixture-contract.json": "7f3c94014ea233aab7bfa27331229309213752b2604d07dca0756b39081faad6",
+    "before.json": "17425b7b263c42a2a5282e09dbccb839019ba754ef077c2c2660fa428cd147cd",
+    "after60.json": "55d13ea919034b4afd26f28a0722a010b0dcfcd673d815df2881962dc13e4a02",
+    "source-commit.txt": "a4e2db6ef3a1278e85ec5bbd164eee168c8331c50ed73320e92691b84f9165b4",
+    "phase60/client.jsonl": "a8a7b60a628ccd5eabc80e09d918de2f3ba41d08991e1624996f34ec5543c0ae",
+    "phase60/mock.jsonl": "b8ffa272f2d8fba8417e69f544113a6ce792eb3353d313944a70caeebdb4e636",
+    "phase60/client.summary.json": "59f83c8f65a48e29624418e21f4f1ee829f5ef4273cfc546bbd18d6573301fe4",
+    "phase60/load-clock.json": "01a5210db467965c8423b2bdaa61d600a06d6ab06cd86e32789e377f9c140d11"
+  },
+  "script_sha256": "8b31a4201f583eb2fcd55f9441a425d9004293fc0c1628a858268b1fac64c7df"
+}

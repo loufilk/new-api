@@ -1,0 +1,124 @@
+{
+  "source_head": "beb79cdf58643cc10e39cd206b13dceda0142005",
+  "pending_test_only_diff": "diff --git a/model/speed_billing_postgres_test.go b/model/speed_billing_postgres_test.go\nindex e1b8737c..f1cfe2f8 100644\n--- a/model/speed_billing_postgres_test.go\n+++ b/model/speed_billing_postgres_test.go\n@@ -64,6 +64,7 @@ func newSpeedBillingPostgresFixture(t *testing.T, paid, bonus, reward int) speed\n \t\t\t\"DELETE FROM bonus_source_anomalies WHERE user_id = ?\",\n \t\t\t\"DELETE FROM speed_billing_receipts WHERE user_id = ?\",\n \t\t\t\"DELETE FROM speed_billing_usage_buckets WHERE user_id = ?\",\n+\t\t\t\"DELETE FROM quota_data WHERE user_id = ?\",\n \t\t\t\"DELETE FROM balance_ledger WHERE user_id = ?\",\n \t\t\t\"DELETE FROM balance_ledger_operations WHERE user_id = ?\",\n \t\t\t\"DELETE FROM user_subscriptions WHERE user_id = ?\",\n@@ -72,6 +73,7 @@ func newSpeedBillingPostgresFixture(t *testing.T, paid, bonus, reward int) speed\n \t\t} {\n \t\t\trequire.NoError(t, DB.Exec(query, f.user.Id).Error)\n \t\t}\n+\t\trequire.NoError(t, LOG_DB.Exec(\"DELETE FROM logs WHERE user_id = ?\", f.user.Id).Error)\n \t\trequire.NoError(t, DB.Exec(\"DELETE FROM channels WHERE id = ?\", f.channel.Id).Error)\n \t\tInvalidateLogStatistics(f.user.Id)\n \t})\n",
+  "command": "GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=1200MiB go test -p 1 -count=1 -json -run '^TestSpeed' ./model",
+  "versions": [
+    "18.6",
+    "on",
+    "on",
+    "on",
+    "Redis server v=8.8.0 sha=00000000:1 malloc=libc bits=64 build=ef27b95461a9a35c"
+  ],
+  "counts": {
+    "pass": 19,
+    "fail": 0,
+    "skip": 0
+  },
+  "package": [
+    {
+      "Time": "2026-12-08T02:46:15.150816511+09:00",
+      "Action": "pass",
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Elapsed": 2.447
+    }
+  ],
+  "tests": [
+    {
+      "Test": "TestSpeedBillingPostgresBatchAndReplay",
+      "Action": "pass",
+      "Elapsed": 0.15
+    },
+    {
+      "Test": "TestSpeedBillingPostgresRollbackAndOriginalAccountRefund",
+      "Action": "pass",
+      "Elapsed": 0.12
+    },
+    {
+      "Test": "TestSpeedBillingPostgresSubscriptionPeriod",
+      "Action": "pass",
+      "Elapsed": 0.1
+    },
+    {
+      "Test": "TestSpeedBillingPostgresDebtTopupAcrossStrictSwitch",
+      "Action": "pass",
+      "Elapsed": 0.11
+    },
+    {
+      "Test": "TestSpeedBillingPostgresDetailRetention",
+      "Action": "pass",
+      "Elapsed": 0.1
+    },
+    {
+      "Test": "TestSpeedBillingRedisReservation",
+      "Action": "pass",
+      "Elapsed": 0.11
+    },
+    {
+      "Test": "TestSpeedBillingRedisPendingRecoveryAndDrain",
+      "Action": "pass",
+      "Elapsed": 0.3
+    },
+    {
+      "Test": "TestSpeedBillingUsagePostgresProjectionAndExactStatistics",
+      "Action": "pass",
+      "Elapsed": 0.11
+    },
+    {
+      "Test": "TestSpeedBillingUsagePostgresRetainedTotalsAndReceiptEdges",
+      "Action": "pass",
+      "Elapsed": 0.09
+    },
+    {
+      "Test": "TestSpeedLogPostgresQueueDoesNotWaitForSinkAndDrains",
+      "Action": "pass",
+      "Elapsed": 0.01
+    },
+    {
+      "Test": "TestSpeedLogPostgresBulkFailureIsAccountedAndDoesNotRetry",
+      "Action": "pass",
+      "Elapsed": 0.01
+    },
+    {
+      "Test": "TestSpeedLogIPPreferenceUsesOwnedAuthenticationSnapshot",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Test": "TestSpeedUsageLogsDoNotDuplicateLegacyStatistics",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Test": "TestSpeedModelBonusEligibilityNegativeCachePostgres",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Test": "TestSpeedPolicyCacheCoalescesAndSeparatesIdentities",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Test": "TestSpeedPolicyCacheExpiryAndInvalidationNeverFallBackToStalePolicy",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Test": "TestSpeedPolicyCacheInvalidationDoesNotPublishOldInFlightRead",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Test": "TestSpeedGroupConfigSnapshotAvoidsPrimaryReadsAndKeepsLocalFence",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Test": "TestSpeedCallInterceptionNegativeCachePostgres",
+      "Action": "pass",
+      "Elapsed": 0.01
+    }
+  ],
+  "fixture_stop": "waiting for server to shut down..... done\nserver stopped\n",
+  "earlier_compile_attempt": "attempt1-model-tests-build.log: model compile signal killed, tests not entered; successful rerun used serial compilation and local dependencies within one exec"
+}

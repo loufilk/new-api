@@ -1,0 +1,60 @@
+{
+  "baseline_sha": "1332f2450b21f01a6db94a83e7d1e7bb05980778",
+  "tested_sha": "917b93a4fc3c6946cb39dd6d24a80ee66143685d",
+  "finding": "All four route registrations already exist at the requested baseline and have no explicit declaration in middleware/access_token_routes.go at either baseline or tested HEAD.",
+  "method": "Read-only git show comparison; no baseline test rerun.",
+  "rules_file": "middleware/access_token_routes.go",
+  "gaps": [
+    {
+      "route": "GET /api/option/public-model-lines",
+      "baseline_registration": {
+        "file": "router/api-router.go",
+        "line": 289,
+        "statement": "optionRoute.GET(\"/public-model-lines\", middleware.DisableCache(), controller.GetPublicModelLineSettings)"
+      },
+      "registration_statement_unchanged": true,
+      "baseline_static_rule_count": 0,
+      "current_static_rule_count": 0
+    },
+    {
+      "route": "PUT /api/option/public-model-lines",
+      "baseline_registration": {
+        "file": "router/api-router.go",
+        "line": 290,
+        "statement": "optionRoute.PUT(\"/public-model-lines\", middleware.DisableCache(), middleware.SessionCookieOriginGuard(), middleware.UserCriticalRateLimit(\"public-model-lines\"), controller.PutPublicModelLineSettings)"
+      },
+      "registration_statement_unchanged": true,
+      "baseline_static_rule_count": 0,
+      "current_static_rule_count": 0
+    },
+    {
+      "route": "GET /api/user/topup/history",
+      "baseline_registration": {
+        "file": "router/api-router.go",
+        "line": 165,
+        "statement": "selfRoute.GET(\"/topup/history\", controller.GetRechargeHistory)"
+      },
+      "registration_statement_unchanged": true,
+      "baseline_static_rule_count": 0,
+      "current_static_rule_count": 0
+    },
+    {
+      "route": "GET /api/user/public-model-line",
+      "baseline_registration": {
+        "file": "modules/chuanapi/console/register.go",
+        "line": 70,
+        "statement": "scopes.UserSelf.GET(\"/public-model-line\", func(c *gin.Context) {"
+      },
+      "registration_statement_unchanged": true,
+      "baseline_static_rule_count": 0,
+      "current_static_rule_count": 0
+    }
+  ],
+  "current_test": {
+    "name": "TestAccessTokenRouteRulesCoverEveryDashboardRoute",
+    "result": "failed on these four missing declarations",
+    "evidence": "routes-tests.json.gz",
+    "new_speed_route_assertion_failures": 0
+  },
+  "action": "Retain existing route permission behavior and preserve the failed test evidence; no test, route or scope edits made. This pre-existing scope gap is not used as a performance-test gate."
+}

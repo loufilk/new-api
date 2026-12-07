@@ -1,0 +1,104 @@
+{
+  "at": 1796666460.388166,
+  "logs": [
+    {
+      "logs": 60000,
+      "quota": 840000,
+      "user_id": 5301
+    },
+    {
+      "logs": 360,
+      "quota": 5040,
+      "user_id": 5302
+    }
+  ],
+  "users": [
+    {
+      "id": 5301,
+      "quota": 999160000,
+      "username": "coreqa_hot",
+      "quota_paid": 999160000,
+      "used_quota": 840000,
+      "quota_bonus": 0,
+      "quota_reward": 0,
+      "request_count": 60000
+    },
+    {
+      "id": 5302,
+      "quota": 999994960,
+      "username": "coreqa_control",
+      "quota_paid": 999994960,
+      "used_quota": 5040,
+      "quota_bonus": 0,
+      "quota_reward": 0,
+      "request_count": 360
+    }
+  ],
+  "tokens": [
+    {
+      "id": 5401,
+      "user_id": 5301,
+      "used_quota": 840000,
+      "remain_quota": 999160000
+    },
+    {
+      "id": 5402,
+      "user_id": 5302,
+      "used_quota": 5040,
+      "remain_quota": 999994960
+    }
+  ],
+  "buckets": [
+    {
+      "quota": 840000,
+      "user_id": 5301,
+      "requests": 60000,
+      "prompt_tokens": 7680000,
+      "completion_tokens": 960000
+    },
+    {
+      "quota": 5040,
+      "user_id": 5302,
+      "requests": 360,
+      "prompt_tokens": 46080,
+      "completion_tokens": 5760
+    }
+  ],
+  "database": {
+    "blks_hit": 5334708,
+    "blks_read": 14906,
+    "deadlocks": 0,
+    "temp_bytes": 0,
+    "tup_fetched": 673048,
+    "tup_updated": 88099,
+    "xact_commit": 86271,
+    "tup_inserted": 257435,
+    "tup_returned": 1484638,
+    "blk_read_time": 0,
+    "xact_rollback": 0,
+    "blk_write_time": 0
+  },
+  "receipts": [
+    {
+      "quota": 840000,
+      "user_id": 5301,
+      "receipts": 60000,
+      "request_ids": 60000,
+      "prompt_tokens": 7680000,
+      "completion_tokens": 960000
+    },
+    {
+      "quota": 5040,
+      "user_id": 5302,
+      "receipts": 360,
+      "request_ids": 360,
+      "prompt_tokens": 46080,
+      "completion_tokens": 5760
+    }
+  ],
+  "legacy_quota_data": null,
+  "receipt_export": {
+    "file": "after300.receipts.csv.gz",
+    "sha256": "ae5badd67fa794ff5dc193bd74f22c9d8277d280e954aee5e24d3c185ed8333f"
+  }
+}

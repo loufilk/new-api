@@ -1,0 +1,5 @@
+# Preserve original evidence bytes, including CSV line endings, for SHA256 checks.
+* -text
+gateway-build-info.txt -whitespace
+seed-build-info.txt -whitespace
+latency-per-minute.csv whitespace=cr-at-eol

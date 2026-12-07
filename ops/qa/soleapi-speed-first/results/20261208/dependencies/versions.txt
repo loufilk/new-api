@@ -1,0 +1,5 @@
+18.6
+on
+on
+on
+Redis server v=8.8.0 sha=00000000:1 malloc=libc bits=64 build=ef27b95461a9a35c

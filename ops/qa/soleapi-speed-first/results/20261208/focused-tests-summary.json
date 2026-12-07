@@ -1,0 +1,193 @@
+{
+  "schema": "soleapi-speed-focused-tests-v1",
+  "feature_checkpoint": "beb79cdf58643cc10e39cd206b13dceda0142005",
+  "final_application_build": "917b93a4fc3c6946cb39dd6d24a80ee66143685d",
+  "counts": {
+    "pass": 24,
+    "fail": 0,
+    "skip": 0
+  },
+  "tests": [
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingPostgresBatchAndReplay",
+      "Action": "pass",
+      "Elapsed": 0.15,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingPostgresRollbackAndOriginalAccountRefund",
+      "Action": "pass",
+      "Elapsed": 0.12,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingPostgresSubscriptionPeriod",
+      "Action": "pass",
+      "Elapsed": 0.1,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingPostgresDebtTopupAcrossStrictSwitch",
+      "Action": "pass",
+      "Elapsed": 0.11,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingPostgresDetailRetention",
+      "Action": "pass",
+      "Elapsed": 0.1,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingRedisReservation",
+      "Action": "pass",
+      "Elapsed": 0.11,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingRedisPendingRecoveryAndDrain",
+      "Action": "pass",
+      "Elapsed": 0.3,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingUsagePostgresProjectionAndExactStatistics",
+      "Action": "pass",
+      "Elapsed": 0.11,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedBillingUsagePostgresRetainedTotalsAndReceiptEdges",
+      "Action": "pass",
+      "Elapsed": 0.09,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedLogPostgresQueueDoesNotWaitForSinkAndDrains",
+      "Action": "pass",
+      "Elapsed": 0.01,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedLogPostgresBulkFailureIsAccountedAndDoesNotRetry",
+      "Action": "pass",
+      "Elapsed": 0.01,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedLogIPPreferenceUsesOwnedAuthenticationSnapshot",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedUsageLogsDoNotDuplicateLegacyStatistics",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedModelBonusEligibilityNegativeCachePostgres",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedPolicyCacheCoalescesAndSeparatesIdentities",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedPolicyCacheExpiryAndInvalidationNeverFallBackToStalePolicy",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedPolicyCacheInvalidationDoesNotPublishOldInFlightRead",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedGroupConfigSnapshotAvoidsPrimaryReadsAndKeepsLocalFence",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/model",
+      "Test": "TestSpeedCallInterceptionNegativeCachePostgres",
+      "Action": "pass",
+      "Elapsed": 0.01,
+      "evidence": "model-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/service",
+      "Test": "TestSpeedSessionHasNoRequestReservationPostgres",
+      "Action": "pass",
+      "Elapsed": 0.87,
+      "evidence": "service-session-final.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/service",
+      "Test": "TestSpeedTaskCorrectionKeepsOriginalFunding",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "service-tests-attempt2.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/service",
+      "Test": "TestSpeedTaskHandoffAndRefundPostgres",
+      "Action": "pass",
+      "Elapsed": 0.78,
+      "evidence": "service-tests-attempt2.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api/relay/helper",
+      "Test": "TestSpeedOutputEstimateDoesNotChangeProviderCap",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "helper-tests.json.gz"
+    },
+    {
+      "Package": "github.com/QuantumNous/new-api",
+      "Test": "TestSpeedProcessRolesUseIndependentWorkerOwnership",
+      "Action": "pass",
+      "Elapsed": 0,
+      "evidence": "process-tests.json.gz"
+    }
+  ],
+  "selection": "Latest completed result for each distinct named test; original service failure and final targeted rerun are both retained. No repository-wide test suite pass is claimed.",
+  "fixture_corrections": "Initial model compile was killed; serial constrained compilation succeeded. A service fixture initially used an unreachable per-exec network namespace. The same-exec service fixture then omitted unrelated task/model migration dependencies in cleanup; fixture migrations were corrected and the affected session test passed. Billing application implementation was unchanged by these fixes.",
+  "known_additional_failure": {
+    "test": "TestAccessTokenRouteRulesCoverEveryDashboardRoute",
+    "result": "fail",
+    "gaps": 4,
+    "existing_at_baseline": true,
+    "new_speed_route_assertion_failures": 0,
+    "evidence": [
+      "routes-tests.json.gz",
+      "baseline-scope-gaps.json"
+    ]
+  }
+}

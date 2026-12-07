@@ -1,0 +1,100 @@
+{
+  "at": 1796666038.226859,
+  "logs": [
+    {
+      "logs": 10000,
+      "quota": 140000,
+      "user_id": 5301
+    },
+    {
+      "logs": 60,
+      "quota": 840,
+      "user_id": 5302
+    }
+  ],
+  "users": [
+    {
+      "id": 5301,
+      "quota": 999860000,
+      "username": "coreqa_hot",
+      "quota_paid": 999860000,
+      "used_quota": 140000,
+      "quota_bonus": 0,
+      "quota_reward": 0,
+      "request_count": 10000
+    },
+    {
+      "id": 5302,
+      "quota": 999999160,
+      "username": "coreqa_control",
+      "quota_paid": 999999160,
+      "used_quota": 840,
+      "quota_bonus": 0,
+      "quota_reward": 0,
+      "request_count": 60
+    }
+  ],
+  "tokens": [
+    {
+      "id": 5401,
+      "user_id": 5301,
+      "used_quota": 140000,
+      "remain_quota": 999860000
+    },
+    {
+      "id": 5402,
+      "user_id": 5302,
+      "used_quota": 840,
+      "remain_quota": 999999160
+    }
+  ],
+  "buckets": [
+    {
+      "quota": 140000,
+      "user_id": 5301,
+      "requests": 10000,
+      "prompt_tokens": 1280000,
+      "completion_tokens": 160000
+    },
+    {
+      "quota": 840,
+      "user_id": 5302,
+      "requests": 60,
+      "prompt_tokens": 7680,
+      "completion_tokens": 960
+    }
+  ],
+  "database": {
+    "blks_hit": 1352994,
+    "blks_read": 688,
+    "deadlocks": 0,
+    "temp_bytes": 0,
+    "tup_fetched": 257732,
+    "tup_updated": 14052,
+    "xact_commit": 17827,
+    "tup_inserted": 55483,
+    "tup_returned": 736972,
+    "blk_read_time": 0,
+    "xact_rollback": 0,
+    "blk_write_time": 0
+  },
+  "receipts": [
+    {
+      "quota": 140000,
+      "user_id": 5301,
+      "receipts": 10000,
+      "request_ids": 10000,
+      "prompt_tokens": 1280000,
+      "completion_tokens": 160000
+    },
+    {
+      "quota": 840,
+      "user_id": 5302,
+      "receipts": 60,
+      "request_ids": 60,
+      "prompt_tokens": 7680,
+      "completion_tokens": 960
+    }
+  ],
+  "legacy_quota_data": null
+}

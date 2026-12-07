@@ -1,0 +1,10 @@
+{
+  "revision": "917b93a4fc3c6946cb39dd6d24a80ee66143685d",
+  "sha256": "e4a1c6e786cebfa43f046b55df8d1d3362a8a01d7d21e7b6e0f9e64fa01ff5c2",
+  "go": "1.27.4",
+  "tags": [
+    "api_only"
+  ],
+  "vcs_modified": false,
+  "size": 136881409
+}

@@ -1,0 +1,57 @@
+{
+  "at": 1796665967.259008,
+  "logs": null,
+  "users": [
+    {
+      "id": 5301,
+      "quota": 1000000000,
+      "username": "coreqa_hot",
+      "quota_paid": 1000000000,
+      "used_quota": 0,
+      "quota_bonus": 0,
+      "quota_reward": 0,
+      "request_count": 0
+    },
+    {
+      "id": 5302,
+      "quota": 1000000000,
+      "username": "coreqa_control",
+      "quota_paid": 1000000000,
+      "used_quota": 0,
+      "quota_bonus": 0,
+      "quota_reward": 0,
+      "request_count": 0
+    }
+  ],
+  "tokens": [
+    {
+      "id": 5401,
+      "user_id": 5301,
+      "used_quota": 0,
+      "remain_quota": 1000000000
+    },
+    {
+      "id": 5402,
+      "user_id": 5302,
+      "used_quota": 0,
+      "remain_quota": 1000000000
+    }
+  ],
+  "buckets": null,
+  "database": {
+    "blks_hit": 208910,
+    "blks_read": 242,
+    "deadlocks": 0,
+    "temp_bytes": 0,
+    "tup_fetched": 127834,
+    "tup_updated": 628,
+    "xact_commit": 967,
+    "tup_inserted": 15286,
+    "tup_returned": 137232,
+    "blk_read_time": 0,
+    "xact_rollback": 0,
+    "blk_write_time": 0
+  },
+  "receipts": null,
+  "legacy_quota_data": null
+}

@@ -1,0 +1,37 @@
+{
+  "run": "607edfc6c036",
+  "rpm": 10000,
+  "control_rpm": 60,
+  "plateau_seconds": 60,
+  "stream_seconds": 2,
+  "long_every": 10,
+  "planned": 10060,
+  "outcomes": {
+    "success": 10060
+  },
+  "retry_count": 0,
+  "peak_client_active": 45,
+  "active_at_plateau_end": 36,
+  "drain_seconds": 1.9595466939999824,
+  "first_ms": {
+    "0.5": 22.49292000033165,
+    "0.95": 23.445305000223016,
+    "0.99": 25.82102999986091
+  },
+  "rejections": {},
+  "interrupted": false,
+  "arrival_seconds": 60.00103137199994,
+  "unissued_after_stop": 0,
+  "max_inflight": 4096,
+  "max_schedule_lag_ms": 500,
+  "active_after_drain": 0,
+  "load_clock": {
+    "schema": "coreqa-load-clock-v1",
+    "run": "607edfc6c036",
+    "pid": 158,
+    "counter": "perf_counter",
+    "started_counter": 4012.589399472,
+    "started_wall": 1796665975.8166273,
+    "plateau_seconds": 60
+  }
+}

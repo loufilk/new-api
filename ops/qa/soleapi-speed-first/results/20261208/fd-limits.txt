@@ -1,0 +1,2 @@
+soft_open_files=16384
+hard_open_files=16384

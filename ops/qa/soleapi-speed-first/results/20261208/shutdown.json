@@ -1,0 +1,9 @@
+{
+  "supervisor_exit_code": 0,
+  "gateway_server_exited": true,
+  "gateway_shutdown_line": "[SYS] 2026/12/08 - 03:01:00 | server exited ",
+  "postgresql_shutdown_confirmed": true,
+  "redis_shutdown_confirmed": true,
+  "redis_final_aof_fsync": true,
+  "fixture_stop_output": "waiting for server to shut down.... done\nserver stopped"
+}
