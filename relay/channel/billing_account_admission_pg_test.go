@@ -139,9 +139,16 @@ func newBillingAdmissionPGFixture(t *testing.T) (*gorm.DB, map[string]any) {
 	}{{runtimeRole, &loginOID}, {controlRole, &ownerOID}, {retiredRole, &retiredOID}} {
 		require.NoError(t, admin.Raw("SELECT oid::bigint FROM pg_catalog.pg_roles WHERE rolname=?", query.name).Scan(query.into).Error)
 	}
-	digest := sha256.Sum256([]byte("synthetic-account-admission-candidate"))
+	executablePath, err := os.Executable()
+	require.NoError(t, err)
+	executable, err := os.Open(executablePath)
+	require.NoError(t, err)
+	hash := sha256.New()
+	_, err = io.Copy(hash, executable)
+	require.NoError(t, err)
+	require.NoError(t, executable.Close())
 	cfg := map[string]any{"version": "ordinary-wallet-v1", "system_identifier": systemID, "database_oid": databaseOID,
-		"login_oid": loginOID, "owner_oid": ownerOID, "generation": int64(1), "candidate_sha256": hex.EncodeToString(digest[:]), "retired_login_oids": []int64{retiredOID}}
+		"login_oid": loginOID, "owner_oid": ownerOID, "generation": int64(1), "candidate_sha256": hex.EncodeToString(hash.Sum(nil)), "retired_login_oids": []int64{retiredOID}}
 	require.NoError(t, admin.Exec(`INSERT INTO newapi_account_admission_control_v1.writer_epoch VALUES(true,'qualified',1,?,?,?)`, loginOID, cfg["candidate_sha256"], fmt.Sprintf("[%d]", retiredOID)).Error)
 	parsed.User = url.User(runtimeRole)
 	runtimeDB, err := gorm.Open(postgres.New(postgres.Config{DSN: parsed.String(), PreferSimpleProtocol: true}), &gorm.Config{Logger: logger.Discard})
@@ -153,6 +160,7 @@ func newBillingAdmissionPGFixture(t *testing.T) (*gorm.DB, map[string]any) {
 	model.DB, model.LOG_DB = runtimeDB, runtimeDB
 	common.SetDatabaseTypes(common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
 	common.RedisEnabled, common.BatchUpdateEnabled = false, false
+	common.LogConsumeEnabled = true
 	common.IsMasterNode = false
 	t.Setenv("LOG_SQL_DSN", "")
 	require.NoError(t, model.InitLogDB())
@@ -202,6 +210,14 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 	require.NoError(t, err)
 	cfg["allowed_upstream_origins"] = []string{server.URL, otherServer.URL, "https://api.openai.com"}
 	encodeConfig := func() string { b, err := common.Marshal(cfg); require.NoError(t, err); return string(b) }
+	actualCandidate := cfg["candidate_sha256"]
+	unrelated := sha256.Sum256([]byte("another-executable-with-the-same-operator-manifest"))
+	cfg["candidate_sha256"] = hex.EncodeToString(unrelated[:])
+	require.NoError(t, admin.Exec("UPDATE newapi_account_admission_control_v1.writer_epoch SET candidate_sha256=?", cfg["candidate_sha256"]).Error)
+	require.ErrorIs(t, service.ConfigureBillingAccountAdmissionRuntime(encodeConfig()), model.ErrBillingAccountAdmissionUnavailable,
+		"an internally consistent manifest and epoch cannot enable a different running executable")
+	cfg["candidate_sha256"] = actualCandidate
+	require.NoError(t, admin.Exec("UPDATE newapi_account_admission_control_v1.writer_epoch SET candidate_sha256=?", actualCandidate).Error)
 	for _, field := range []string{"system_identifier", "database_oid", "login_oid", "owner_oid", "generation", "candidate_sha256"} {
 		before := cfg[field]
 		switch value := before.(type) {
@@ -309,8 +325,8 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 		engine.ServeHTTP(httptest.NewRecorder(), req)
 		return result
 	}
-	send := func(t *testing.T, c *gin.Context, info *relaycommon.RelayInfo) error {
-		req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, target.String(), strings.NewReader(body))
+	sendBody := func(t *testing.T, c *gin.Context, info *relaycommon.RelayInfo, payload string) error {
+		req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, target.String(), strings.NewReader(payload))
 		require.NoError(t, err)
 		req.Header.Set("Authorization", "Bearer "+info.ApiKey)
 		resp, err := doRequest(c, req, info)
@@ -320,18 +336,57 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 		}
 		return err
 	}
+	send := func(t *testing.T, c *gin.Context, info *relaycommon.RelayInfo) error {
+		return sendBody(t, c, info, body)
+	}
+	ledgerCount := func(t *testing.T, requestID string) int64 {
+		t.Helper()
+		var count int64
+		require.NoError(t, admin.Model(&model.BalanceLedger{}).Where("request_id=?", requestID).Count(&count).Error)
+		return count
+	}
+	trace := func(t *testing.T, c *gin.Context, info *relaycommon.RelayInfo) string {
+		t.Helper()
+		other := model.NewLogOther()
+		service.AppendRelayLogAdminInfo(c, info, other)
+		adminInfo, ok := other.Snapshot()["admin_info"].(map[string]any)
+		require.True(t, ok)
+		raw, err := common.Marshal(adminInfo["account_admission"])
+		require.NoError(t, err)
+		return string(raw)
+	}
 	t.Run("actual ordinary session and one native send", func(t *testing.T) {
 		require.Nil(t, run(t, 1, 1, "admission-real", "/v1/chat/completions", body, func(c *gin.Context, info *relaycommon.RelayInfo) {
 			require.Equal(t, "enforce", info.OutputReservation.Mode)
+			c.Set("account_admission", map[string]any{"writer_generation": 999, "upstream_origin": "https://forged.invalid"})
+			c.Request.Header.Set("X-Account-Admission-Writer-Generation", "999")
+			require.Equal(t, "null", trace(t, c, info), "a hold and request-supplied diagnostics do not witness a send")
 			duplicate := run(t, 1, 1, "admission-real", "/v1/chat/completions", body, func(*gin.Context, *relaycommon.RelayInfo) { t.Fatal("replayed initial hold became dispatch authority") })
 			require.NotNil(t, duplicate)
 			require.Equal(t, http.StatusServiceUnavailable, duplicate.StatusCode)
+			initialQuota, initialLedger := info.Billing.GetPreConsumedQuota(), ledgerCount(t, info.RequestId)
+			require.GreaterOrEqual(t, initialQuota, len(body)+20)
 			require.NoError(t, send(t, c, info))
+			require.Equal(t, initialQuota, info.Billing.GetPreConsumedQuota(), "normal final inspection must be covered by the initial native budget")
+			require.Equal(t, initialLedger, ledgerCount(t, info.RequestId), "policy revalidation must not create a redundant wallet debit")
 			require.Equal(t, int32(1), calls.Load())
+			expectedTrace := fmt.Sprintf(`{"version":"ordinary-wallet-v1","policy_revision":1,"writer_generation":1,"upstream_origin":%q,"response_received":true}`, server.URL)
+			require.JSONEq(t, expectedTrace, trace(t, c, info))
+			copied := *info
+			require.Equal(t, "null", trace(t, c, &copied), "a copied RelayInfo cannot borrow the session's diagnostic witness")
 			require.Error(t, send(t, c, info))
 			require.Equal(t, int32(1), calls.Load())
 			require.NoError(t, info.Billing.Settle(3))
 			require.NoError(t, info.Billing.Settle(3))
+			other := service.GenerateTextOtherInfo(c, info, 1, 1, 1, 0, 0, 0, 1)
+			model.RecordConsumeLog(c, 1, model.RecordConsumeLogParams{TokenId: 11, ModelName: "gpt-4", Quota: 3, PromptTokens: 1, CompletionTokens: 2, Other: other})
+			var persisted model.Log
+			require.NoError(t, admin.Where("request_id=? AND type=?", info.RequestId, model.LogTypeConsume).First(&persisted).Error)
+			var logged map[string]any
+			require.NoError(t, common.UnmarshalJsonStr(persisted.Other, &logged))
+			loggedTrace, err := common.Marshal(logged["admin_info"].(map[string]any)["account_admission"])
+			require.NoError(t, err)
+			require.JSONEq(t, expectedTrace, string(loggedTrace), "the actual PG consume log carries the checked native attempt")
 		}))
 		var owner model.BillingFinalization
 		require.NoError(t, admin.Where("request_id=?", "admission-real").First(&owner).Error)
@@ -390,12 +445,29 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 		require.Nil(t, <-results)
 		require.Empty(t, admitted)
 	})
-	t.Run("quota cap refuses final wire growth before HTTP", func(t *testing.T) {
+	t.Run("initial native budget refuses before any owner or debit", func(t *testing.T) {
 		require.NoError(t, admin.Exec("UPDATE public.billing_account_admission_policies SET max_pending=10,max_reserved_quota=40 WHERE user_id=6").Error)
+		denied := run(t, 6, 1, "admission-initial-budget", "/v1/chat/completions", body, func(*gin.Context, *relaycommon.RelayInfo) { t.Fatal("underfunded native request reached a hold") })
+		require.NotNil(t, denied)
+		require.Equal(t, http.StatusTooManyRequests, denied.StatusCode)
+		var owners int64
+		require.NoError(t, admin.Model(&model.BillingFinalization{}).Where("request_id=?", "admission-initial-budget").Count(&owners).Error)
+		require.Zero(t, owners)
+		require.Zero(t, ledgerCount(t, "admission-initial-budget"))
+		require.Equal(t, int32(1), calls.Load())
+	})
+	t.Run("unexpected actual wire growth still refuses before HTTP", func(t *testing.T) {
+		require.NoError(t, admin.Exec("UPDATE public.billing_account_admission_policies SET max_reserved_quota=150 WHERE user_id=6").Error)
 		require.Nil(t, run(t, 6, 1, "admission-wire-budget", "/v1/chat/completions", body, func(c *gin.Context, info *relaycommon.RelayInfo) {
-			require.Equal(t, 30, info.Billing.GetPreConsumedQuota())
-			err := send(t, c, info)
+			initialQuota, initialLedger := info.Billing.GetPreConsumedQuota(), ledgerCount(t, info.RequestId)
+			require.Less(t, initialQuota, 150)
+			// Semantically identical JSON can still exceed the predicted byte
+			// bound. The actual final body must trigger a real cap check.
+			err := sendBody(t, c, info, body[:len(body)-1]+strings.Repeat(" ", 512)+"}")
 			require.ErrorIs(t, err, model.ErrBillingAccountAdmissionLimit)
+			require.Equal(t, initialQuota, info.Billing.GetPreConsumedQuota())
+			require.Equal(t, initialLedger, ledgerCount(t, info.RequestId), "failed growth rolls back every staged wallet operation")
+			require.Equal(t, "null", trace(t, c, info), "refused growth never produces a dispatch trace")
 			require.Equal(t, int32(1), calls.Load())
 			info.Billing.Refund(c)
 			awaitRefund(t, info.RequestId)
@@ -463,6 +535,23 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 		beforePlugins = func(*gin.Context) { update(enabled) }
 		require.Nil(t, run(t, 1, 1, "admission-plugin-frozen", "/v1/chat/completions", body, func(c *gin.Context, info *relaycommon.RelayInfo) { require.NoError(t, info.Billing.Settle(0)) }))
 	})
+	t.Run("connection failure cannot claim a native response witness", func(t *testing.T) {
+		otherServer.Close()
+		beforePin = func(c *gin.Context) { common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, otherServer.URL) }
+		defer func() { beforePin = nil }()
+		require.Nil(t, run(t, 1, 1, "admission-no-response", "/v1/chat/completions", body, func(c *gin.Context, info *relaycommon.RelayInfo) {
+			req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, otherServer.URL+"/v1/chat/completions", strings.NewReader(body))
+			require.NoError(t, err)
+			req.Header.Set("Authorization", "Bearer "+info.ApiKey)
+			response, err := doRequest(c, req, info)
+			require.Error(t, err)
+			require.Nil(t, response)
+			require.Equal(t, "null", trace(t, c, info))
+			require.Zero(t, otherOriginCalls.Load())
+			info.Billing.Refund(c)
+			awaitRefund(t, info.RequestId)
+		}))
+	})
 	t.Run("zero bump stale policy refuses before send", func(t *testing.T) {
 		require.Nil(t, run(t, 3, 1, "admission-revised", "/v1/chat/completions", body, func(c *gin.Context, info *relaycommon.RelayInfo) {
 			require.NoError(t, admin.Exec("UPDATE public.billing_account_admission_policies SET revision=2 WHERE user_id=3").Error)
@@ -472,6 +561,25 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 			info.Billing.Refund(c)
 			awaitRefund(t, info.RequestId)
 		}))
+	})
+	t.Run("native stream serialization is covered by its first hold", func(t *testing.T) {
+		const streamBody = `{"model":"gpt-4","messages":[{"role":"user","name":"guest","content":[{"type":"text","text":"你好 🙂 <>&"}]}],"max_tokens":20,"stream":true}`
+		require.Nil(t, run(t, 1, 1, "admission-stream-budget", "/v1/chat/completions", streamBody, func(c *gin.Context, info *relaycommon.RelayInfo) {
+			original := info.Request.(*dto.GeneralOpenAIRequest)
+			require.Nil(t, original.StreamOptions, "prediction must not modify the original request")
+			wire := *original
+			wire.StreamOptions = &dto.StreamOptions{IncludeUsage: true}
+			encoded, err := common.Marshal(&wire)
+			require.NoError(t, err)
+			initialQuota, initialLedger := info.Billing.GetPreConsumedQuota(), ledgerCount(t, info.RequestId)
+			require.GreaterOrEqual(t, initialQuota, len(encoded)+20)
+			require.NoError(t, sendBody(t, c, info, string(encoded)))
+			require.Equal(t, initialQuota, info.Billing.GetPreConsumedQuota())
+			require.Equal(t, initialLedger, ledgerCount(t, info.RequestId))
+			require.Nil(t, original.StreamOptions)
+			require.NoError(t, info.Billing.Settle(3))
+		}))
+		require.Equal(t, int32(2), calls.Load())
 	})
 	t.Run("epoch rotation waits for the actual native attempt", func(t *testing.T) {
 		responseGate.Lock()
@@ -505,14 +613,14 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 		responseGate.Lock()
 		responseGate.entered, responseGate.release = nil, nil
 		responseGate.Unlock()
-		require.Equal(t, int32(2), calls.Load())
+		require.Equal(t, int32(3), calls.Load())
 	})
 	t.Run("old generation cannot send an already covered request", func(t *testing.T) {
 		require.Nil(t, run(t, 4, 1, "admission-epoch", "/v1/chat/completions", body, func(c *gin.Context, info *relaycommon.RelayInfo) {
 			require.NoError(t, admin.Exec("UPDATE newapi_account_admission_control_v1.writer_epoch SET generation=2 WHERE singleton").Error)
 			require.ErrorIs(t, info.Billing.ReserveBeforeSubmit(info.Billing.GetPreConsumedQuota()), model.ErrBillingAccountAdmissionUnavailable)
 			require.Error(t, send(t, c, info))
-			require.Equal(t, int32(2), calls.Load())
+			require.Equal(t, int32(3), calls.Load())
 			info.Billing.Refund(c)
 			awaitRefund(t, info.RequestId)
 		}))

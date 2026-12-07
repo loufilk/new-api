@@ -155,16 +155,17 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 	err := opener.Transaction(func(tx *gorm.DB) error {
 		if admission != nil || runtime != nil {
 			// Before the first owner claim, user lock, or wallet/Key mutation.
-			if err := qualifyOrdinaryBillingAdmissionWriterTx(tx, reservationDB, mainPool); err != nil {
+			if runtime != nil {
+				// The epoch lock starts with the same native writer/session
+				// qualification; do not issue that identical read twice here.
+				if err := runtime.lock(tx); err != nil {
+					return err
+				}
+			} else if err := qualifyOrdinaryBillingAdmissionWriterTx(tx, reservationDB, mainPool); err != nil {
 				return err
 			}
 			if err := checkBillingAccountAdmissionCatalogTx(tx); err != nil {
 				return err
-			}
-			if runtime != nil {
-				if err := runtime.lock(tx); err != nil {
-					return err
-				}
 			}
 		}
 		if receiver != nil {

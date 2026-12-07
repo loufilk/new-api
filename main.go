@@ -591,7 +591,16 @@ func initServingResourcesForProcess(managed, standalone bool) error {
 		// ChuanAPI still uses legacy sensitive-word options and per-group
 		// exemptions. Do not convert them into the upstream global filter.
 	}
-	model.InitOptionMap()
+	if standalone || os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON") != "" {
+		// A selected runtime must not admit paid work from defaults or a partial
+		// option load. The strict loader returns fixed, non-sensitive errors;
+		// startup aborts before background producers and the HTTP listener.
+		if err := model.InitOptionMapStrict(); err != nil {
+			return err
+		}
+	} else {
+		model.InitOptionMap()
+	}
 
 	// 清理旧的磁盘缓存文件
 	common.CleanupOldCacheFiles()

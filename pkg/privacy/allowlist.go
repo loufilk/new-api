@@ -34,8 +34,10 @@ var clientSafeErrorTypes = map[string]struct{}{
 // new-api protocols. Provider-specific codes such as organization ids or
 // request identifiers are not listed and are therefore dropped.
 var clientSafeErrorCodes = map[string]struct{}{
-	"user_call_intercepted":              {},
-	"user_call_interception_unavailable": {},
+	"user_call_intercepted":                 {},
+	"user_call_interception_unavailable":    {},
+	"billing_account_admission_limit":       {},
+	"billing_account_admission_unavailable": {},
 	// new-api internal classifications.
 	string(types.ErrorCodeRequestRejected):              {},
 	string(types.ErrorCodeResponseRejected):             {},

@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -58,4 +59,26 @@ func TestNativeGatewayErrorDoesNotExposeProviderOrInternalDetails(t *testing.T) 
 	}
 
 	require.Contains(t, string(SanitizeClientPayload(c, []byte(`{"type":"error","message":"provider diagnostic"}`))), "upstream request failed")
+}
+
+func TestAccountAdmissionClientCodesSurvivePrivacyProjection(t *testing.T) {
+	for _, tc := range []struct {
+		code   types.ErrorCode
+		status int
+	}{
+		{"billing_account_admission_limit", http.StatusTooManyRequests},
+		{"billing_account_admission_unavailable", http.StatusServiceUnavailable},
+	} {
+		t.Run(string(tc.code), func(t *testing.T) {
+			c := newPrivacyTestContext(common.RoleCommonUser, "public-model")
+			c.Set(common.RequestIdKey, "admission-projection")
+			err := types.NewErrorWithStatusCode(errors.New("private fixture quota and credential detail"), tc.code, tc.status)
+			got := ClientOpenAIError(c, err)
+			assert.Equal(t, string(tc.code), got.Code)
+			assert.Contains(t, got.Message, "admission-projection")
+			assert.NotContains(t, got.Message, "private fixture")
+			assert.Empty(t, got.Metadata)
+			assert.Empty(t, got.Param)
+		})
+	}
 }

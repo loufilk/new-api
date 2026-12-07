@@ -6,7 +6,7 @@ import pathlib
 import re
 
 from reconcile import ATTEMPT, REQUEST, SCHEMA, read_rows, reconcile, strict_json, time_ms, valid_id
-from redis_pause import validate_report as validate_fault_report
+from redis_pause import validate_load_fault_evidence
 
 
 FORMAL_PROFILE = {"rpm": 3000, "control_rpm": 60, "plateau_seconds": 1800,
@@ -177,6 +177,17 @@ def cohort_deltas(baseline, candidate):
     return result
 
 
+def formal_cohort_findings(arrivals, clients):
+    """A large hot cohort must not conceal starvation of control or SSE traffic."""
+    try:
+        cohorts = cohort_evidence(arrivals, clients)
+    except (KeyError, TypeError, ValueError) as error:
+        return ["invalid raw cohort evidence: " + str(error)]
+    return [name + " has fewer than 99 percent first-attempt successes"
+            for name, group in cohorts.items()
+            if group["scheduled"] <= 0 or group["first_success"] * 100 < group["scheduled"] * 99]
+
+
 def load_findings(arrivals):
     reasons = []
     if not isinstance(arrivals, dict):
@@ -279,9 +290,11 @@ def evidence_findings(root, record):
         recomputed = reconcile(root)
         reasons = raw_findings(summary, clients, ledger)
         if any((root / name).exists() for name in ("faults-plan.json", "faults-result.json", "faults.jsonl")):
-            reasons += validate_fault_report(strict_json((root / "faults-plan.json").read_text()),
-                                             strict_json((root / "faults-result.json").read_text()),
-                                             read_rows(root, "faults.jsonl"))
+            plan = strict_json((root / "faults-plan.json").read_text())
+            clock = strict_json((root / "load-clock.json").read_text()) if plan.get("mode") != "off" else None
+            reasons += validate_load_fault_evidence(plan, strict_json((root / "faults-result.json").read_text()),
+                                                    read_rows(root, "faults.jsonl"), clock, summary, clients,
+                                                    read_rows(root, "upstream.jsonl"))
         if (root / "roles-status.json").exists():
             roles = strict_json((root / "roles-status.json").read_text())
             if any(type(roles.get(key)) is not int or roles[key] != 0 for key in ("gateway_exit", "worker_exit", "admin_exit")):

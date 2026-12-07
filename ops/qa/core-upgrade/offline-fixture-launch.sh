@@ -70,7 +70,7 @@ try:
                       ("postgres","initdb","pg_ctl","psql","pg_dump","createdb")}
     runtime_execs |= {"runtime/redis-oci/usr/local/bin/"+tool for tool in ("redis-server","redis-cli")}
     required = {harness+name for name in ("offline-fixture-launch.sh", "run.sh", "compare.py", "gates.py",
-        "harness.py", "metrics.py", "preflight.py", "price_oracle.py", "reconcile.py", "sample.py", "seed.go",
+        "harness.py", "load_clock.py", "redis_pause.py", "metrics.py", "preflight.py", "price_oracle.py", "reconcile.py", "sample.py", "seed.go",
         "summarize.py")} | {"artifacts/gateway", "artifacts/seed"} | runtime_execs
     allowed_artifacts = {"artifacts/gateway","artifacts/seed"}
     if boot is not None:

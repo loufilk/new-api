@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/netip"
 	"net/url"
+	"os"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -174,6 +176,10 @@ func ConfigureBillingAccountAdmissionRuntime(raw string) error {
 	if err != nil {
 		return err
 	}
+	actualCandidate, err := billingAdmissionRunningExecutableDigest()
+	if err != nil || actualCandidate != epoch.candidate {
+		return ErrBillingAccountAdmissionUnavailable
+	}
 	runtime := &billingAdmissionRuntime{main: DB, pool: ordinaryBillingAdmissionMainPool(DB), epoch: epoch, origins: origins}
 	if runtime.pool == nil {
 		return ErrBillingAccountAdmissionUnavailable
@@ -192,6 +198,36 @@ func ConfigureBillingAccountAdmissionRuntime(raw string) error {
 	return nil
 }
 
+// Bind the manifest to the running artifact, not just another database value.
+// Linux's proc handle remains bound to this process's executable inode even if
+// an operator replaces the on-disk pathname during an upgrade.
+func billingAdmissionRunningExecutableDigest() ([sha256.Size]byte, error) {
+	var digest [sha256.Size]byte
+	path := "/proc/self/exe"
+	if goruntime.GOOS != "linux" {
+		var err error
+		path, err = os.Executable()
+		if err != nil {
+			return digest, ErrBillingAccountAdmissionUnavailable
+		}
+	}
+	executable, err := os.Open(path)
+	if err != nil {
+		return digest, ErrBillingAccountAdmissionUnavailable
+	}
+	defer executable.Close()
+	info, err := executable.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 {
+		return digest, ErrBillingAccountAdmissionUnavailable
+	}
+	hash := sha256.New()
+	if _, err := io.Copy(hash, executable); err != nil {
+		return digest, ErrBillingAccountAdmissionUnavailable
+	}
+	copy(digest[:], hash.Sum(nil))
+	return digest, nil
+}
+
 func BillingAccountAdmissionRuntimeEnabled() bool { return billingAdmissionRuntimeState.Load() != nil }
 
 func (runtime *billingAdmissionRuntime) lock(tx *gorm.DB) error {
@@ -202,15 +238,7 @@ func (runtime *billingAdmissionRuntime) lock(tx *gorm.DB) error {
 }
 
 func readBillingAdmissionRuntimePolicy(tx *gorm.DB, userID int) (BillingAccountAdmissionPolicy, error) {
-	if err := checkBillingAccountAdmissionCatalogTx(tx); err != nil {
-		return BillingAccountAdmissionPolicy{}, err
-	}
-	native, ok := tx.Statement.ConnPool.(*sql.Tx)
-	if !ok {
-		return BillingAccountAdmissionPolicy{}, ErrBillingAccountAdmissionUnavailable
-	}
-	row, err := scanBillingAccountAdmissionPolicyRow(tx.Statement.Context,
-		native.QueryRowContext(tx.Statement.Context, billingAccountAdmissionPolicyQueryPrefix+"$1", userID), userID)
+	row, err := readBillingAccountAdmissionQualifiedPolicyTx(tx, userID)
 	if err != nil {
 		return BillingAccountAdmissionPolicy{}, err
 	}
@@ -255,11 +283,13 @@ func BillingAccountAdmissionIngressPolicy(ctx context.Context, userID int) (Bill
 // held receipt is locked across network I/O; the hot financial-user row is not.
 // The release rolls back a read-only-in-effect transaction and performs no
 // settlement/refund. The caller must consume its fresh local session once.
-func BeginBillingAccountAdmissionDispatch(ctx context.Context, expected BillingFinalization, policy BillingAccountAdmissionPolicy) (func(), error) {
+// The returned generation is diagnostic evidence from this exact checked epoch,
+// not authority to begin another attempt.
+func BeginBillingAccountAdmissionDispatch(ctx context.Context, expected BillingFinalization, policy BillingAccountAdmissionPolicy) (func(), int64, error) {
 	runtime := billingAdmissionRuntimeState.Load()
 	if runtime == nil || ctx == nil || ctx.Err() != nil || !policy.validForUser(expected.UserID) ||
 		expected.Source != "wallet" || expected.State != BillingHeld || expected.validate() != nil {
-		return nil, ErrBillingAccountAdmissionUnavailable
+		return nil, 0, ErrBillingAccountAdmissionUnavailable
 	}
 	// Client cancellation stops HTTP, but must not release the epoch ahead of
 	// that transport returning. The native sender owns release on every path.
@@ -269,11 +299,11 @@ func BeginBillingAccountAdmissionDispatch(ctx context.Context, expected BillingF
 	tx := runtime.main.WithContext(dispatchCtx).Begin(&sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if tx.Error != nil {
 		cancel()
-		return nil, ErrBillingAccountAdmissionUnavailable
+		return nil, 0, ErrBillingAccountAdmissionUnavailable
 	}
 	var once sync.Once
 	release := func() { once.Do(func() { _ = tx.Rollback().Error; cancel() }) }
-	fail := func() (func(), error) { release(); return nil, ErrBillingAccountAdmissionUnavailable }
+	fail := func() (func(), int64, error) { release(); return nil, 0, ErrBillingAccountAdmissionUnavailable }
 	if err := tx.Exec(`SELECT pg_catalog.set_config('idle_in_transaction_session_timeout','0',true),
  pg_catalog.set_config('transaction_timeout','0',true), pg_catalog.set_config('lock_timeout','3s',true),
  pg_catalog.set_config('statement_timeout','5s',true)`).Error; err != nil {
@@ -299,5 +329,5 @@ func BeginBillingAccountAdmissionDispatch(ctx context.Context, expected BillingF
 	if ctx.Err() != nil || dispatchCtx.Err() != nil || !preflightTimeout.Stop() || billingAdmissionRuntimeState.Load() != runtime {
 		return fail()
 	}
-	return release, nil
+	return release, runtime.epoch.generation, nil
 }

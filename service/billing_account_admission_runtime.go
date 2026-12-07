@@ -44,6 +44,17 @@ type billingAdmissionIngressPin struct {
 	pluginsAbsent bool
 }
 
+// A native HTTP response witnesses that this checked session reached its
+// configured origin. The trace is private session state, never request input or
+// reservation/dispatch authority. Log emission takes an independent value copy.
+type billingAccountAdmissionDispatchTrace struct {
+	Version          string `json:"version"`
+	PolicyRevision   int64  `json:"policy_revision"`
+	WriterGeneration int64  `json:"writer_generation"`
+	UpstreamOrigin   string `json:"upstream_origin"`
+	ResponseReceived bool   `json:"response_received"`
+}
+
 // ConfigureBillingAccountAdmissionRuntime is startup-only and performs no DDL.
 // The operator supplies the independently qualified epoch after offline drain.
 func ConfigureBillingAccountAdmissionRuntime(raw string) error {
@@ -242,10 +253,45 @@ func ValidateBillingAccountAdmissionRequest(c *gin.Context, info *relaycommon.Re
 	return nil
 }
 
+// Estimate only the private, already shape-checked native semantic request.
+// The canonical form anticipates the native handler's stream usage option;
+// the original byte length also covers an unchanged pass-through body. This
+// prediction grants no send permission: final inspection uses the actual bytes
+// and must revalidate even when the resulting hold need not increase.
+func billingAdmissionInitialInputEstimate(c *gin.Context, info *relaycommon.RelayInfo, pin *billingAdmissionIngressPin) (int, error) {
+	if c == nil || info == nil || pin == nil || pin.original == nil {
+		return 0, model.ErrBillingAccountAdmissionUnavailable
+	}
+	body, err := snapshotScopedChatBody(pin.storage)
+	if err != nil || sha256.Sum256(body) != pin.digest {
+		return 0, model.ErrBillingAccountAdmissionUnavailable
+	}
+	wire := *pin.original
+	wire.StreamOptions = nil
+	if pin.facts.stream {
+		wire.StreamOptions = &dto.StreamOptions{IncludeUsage: true}
+	}
+	canonical, err := common.Marshal(&wire)
+	if err != nil {
+		return 0, err
+	}
+	_, meta, err := textReservationPayloadForScope(canonical, types.RelayFormatOpenAI, true)
+	if err != nil {
+		return 0, err
+	}
+	estimate, err := textReservationInputEstimate(c, info, canonical, types.RelayFormatOpenAI, meta)
+	if err != nil {
+		return 0, err
+	}
+	return max(estimate, len(body)), nil
+}
+
 // BeginBillingAccountAdmissionHTTPAttempt is called only by the final native
 // sender after freezing and validating its actual bytes and client. It holds
 // the session mutex and database epoch through that single HTTP Do invocation.
-func BeginBillingAccountAdmissionHTTPAttempt(c *gin.Context, info *relaycommon.RelayInfo, body []byte, target string) (func(), *types.NewAPIError) {
+// The once-only completion must receive true only after that Do returns a
+// nonnil response. Abort/panic cleanup passes false and cannot create a trace.
+func BeginBillingAccountAdmissionHTTPAttempt(c *gin.Context, info *relaycommon.RelayInfo, body []byte, target string) (func(bool), *types.NewAPIError) {
 	pin, apiErr := checkedBillingAdmissionIngress(c)
 	if apiErr != nil || pin == nil || !pin.policy.Enabled {
 		return nil, apiErr
@@ -289,12 +335,39 @@ func BeginBillingAccountAdmissionHTTPAttempt(c *gin.Context, info *relaycommon.R
 		session.mu.Unlock()
 		return nil, billingAdmissionUnavailable(c)
 	}
-	release, err := model.BeginBillingAccountAdmissionDispatch(c.Request.Context(), held, pin.policy)
+	release, generation, err := model.BeginBillingAccountAdmissionDispatch(c.Request.Context(), held, pin.policy)
 	if err != nil {
 		session.mu.Unlock()
 		return nil, billingReservationRetryError(c, err)
 	}
 	session.accountAdmission.dispatchConsumed = true
 	var once sync.Once
-	return func() { once.Do(func() { release(); session.mu.Unlock() }) }, nil
+	return func(responseReceived bool) {
+		once.Do(func() {
+			if responseReceived {
+				session.accountAdmission.dispatchTrace = &billingAccountAdmissionDispatchTrace{
+					Version: "ordinary-wallet-v1", PolicyRevision: pin.policy.Revision,
+					WriterGeneration: generation, UpstreamOrigin: session.accountAdmission.upstreamOrigin,
+					ResponseReceived: true,
+				}
+			}
+			release()
+			session.mu.Unlock()
+		})
+	}, nil
+}
+
+func appendBillingAccountAdmissionLogTrace(info *relaycommon.RelayInfo, other *model.LogOther) {
+	if info == nil || other == nil {
+		return
+	}
+	session, ok := info.Billing.(*BillingSession)
+	if !ok || session == nil || session.relayInfo != info {
+		return
+	}
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	if selection := session.accountAdmission; selection != nil && selection.dispatchConsumed && selection.dispatchTrace != nil {
+		other.SetAdmin("account_admission", *selection.dispatchTrace)
+	}
 }

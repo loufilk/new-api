@@ -3,6 +3,7 @@
 import argparse, asyncio, collections, json, math, os, pathlib, re, time, uuid
 from aiohttp import ClientSession, ClientTimeout, TCPConnector, web
 from gates import schedule_counts
+from load_clock import publish_load_clock
 
 def emit(f, row):
     f.write(json.dumps(row, separators=(',', ':'))+'\n');f.flush()
@@ -87,7 +88,7 @@ async def mock(args):
         if not marker.startswith('coreqa:'):raise web.HTTPForbidden()
         active+=1;peak=max(peak,active);accepted+=1
         attempt='chatcmpl-coreqa-'+uuid.uuid4().hex
-        row={'fixture_id':marker,'upstream_attempt_id':attempt,'start_wall':time.time(),'active':active,'peak':peak,'input':128,'output':16,'model':data.get('model')}
+        row={'fixture_id':marker,'upstream_attempt_id':attempt,'start_counter':t,'start_wall':time.time(),'active':active,'peak':peak,'input':128,'output':16,'model':data.get('model')}
         try:
             await asyncio.sleep(args.delay_ms/1000)
             if not data.get('stream'):
@@ -119,9 +120,11 @@ async def load(args):
         raise ValueError('load requires the exact disposable loopback fixture')
     counts=schedule_counts({'rpm':args.rpm,'control_rpm':args.control_rpm,'plateau_seconds':args.seconds})
     output=pathlib.Path(args.output);out=open(output,'w',buffering=1)
-    run=uuid.uuid4().hex[:12];active=0;peak=0;rows=[];tasks=set();started=time.perf_counter();interrupted=False
+    run=uuid.uuid4().hex[:12];active=0;peak=0;rows=[];tasks=set();interrupted=False
     stop_file=pathlib.Path(args.stop_file) if args.stop_file else None
     async with ClientSession(timeout=ClientTimeout(total=args.stream_seconds+60),connector=TCPConnector(limit=0,limit_per_host=0),trust_env=False) as client:
+        clock = publish_load_clock(args.load_clock or output.with_name('load-clock.json'), run, args.seconds)
+        started = clock['started_counter']
         async def request(n,who,due):
             nonlocal active,peak
             lag=(time.perf_counter()-due)*1000;long=who=='hot' and n%args.long_every==0
@@ -129,7 +132,7 @@ async def load(args):
             row={'fixture_id':fid,'account':who,'attempt':1,'scheduled_ms':(due-started)*1000,'schedule_lag_ms':lag,'stream':long}
             if lag>args.max_schedule_lag_ms or active>=args.max_inflight:
                 row.update(outcome='generator_unsent',active=active);emit(out,row);rows.append(row);return
-            active+=1;peak=max(peak,active);t=time.perf_counter();row['started_ms']=(t-started)*1000
+            active+=1;peak=max(peak,active);t=time.perf_counter();row.update(started_ms=(t-started)*1000,started_counter=t,started_wall=time.time())
             payload={'model':'gpt-4o-mini','messages':[{'role':'user','content':fid}],'max_tokens':16,'stream':long}
             if long:payload['stream_options']={'include_usage':True}
             try:
@@ -171,11 +174,11 @@ async def load(args):
         while tasks:await asyncio.gather(*list(tasks))
     good=[r for r in rows if r['outcome']=='success'];first=[r['first_ms'] for r in good if r.get('first_ms') is not None]
     summary={'run':run,'rpm':args.rpm,'control_rpm':args.control_rpm,'plateau_seconds':args.seconds,'stream_seconds':args.stream_seconds,'long_every':args.long_every,'planned':sum(counts.values()),'outcomes':dict(collections.Counter(r['outcome'] for r in rows)),'retry_count':0,'peak_client_active':peak,'active_at_plateau_end':inflight,'drain_seconds':time.perf_counter()-arrival_end,'first_ms':{str(q):pct(first,q) for q in [.5,.95,.99]},'rejections':dict(collections.Counter(str(r.get('error_code')) for r in rows if r['outcome']=='gateway_reject'))}
-    summary.update(interrupted=interrupted,arrival_seconds=arrival_end-started,unissued_after_stop=summary['planned']-len(rows),max_inflight=args.max_inflight,max_schedule_lag_ms=args.max_schedule_lag_ms,active_after_drain=active)
+    summary.update(interrupted=interrupted,arrival_seconds=arrival_end-started,unissued_after_stop=summary['planned']-len(rows),max_inflight=args.max_inflight,max_schedule_lag_ms=args.max_schedule_lag_ms,active_after_drain=active,load_clock=clock)
     output.with_suffix('.summary.json').write_text(json.dumps(summary,indent=2));print(json.dumps(summary))
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('mode',choices=['mock','load']);p.add_argument('--output',required=True);p.add_argument('--fixture');p.add_argument('--stop-file')
+    p=argparse.ArgumentParser();p.add_argument('mode',choices=['mock','load']);p.add_argument('--output',required=True);p.add_argument('--fixture');p.add_argument('--stop-file');p.add_argument('--load-clock')
     for name,default in [('rpm',3000),('control-rpm',60),('seconds',1800),('stream-seconds',120),('long-every',10),('delay-ms',20),('max-inflight',2500),('max-schedule-lag-ms',500)]:p.add_argument('--'+name,type=int,default=default)
     args=p.parse_args()
     if not 0<=args.stream_seconds<=3600 or args.long_every<1 or args.max_inflight<1 or args.max_schedule_lag_ms<1 or not 0<=args.delay_ms<=10000 or not 0<args.seconds<=14400:

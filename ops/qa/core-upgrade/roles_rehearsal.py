@@ -26,6 +26,35 @@ BALANCES = "SELECT id,quota,quota_paid,quota_bonus,quota_reward,used_quota FROM 
 TOKENS = "SELECT row_to_json(t) FROM (SELECT id,user_id,remain_quota,used_quota FROM tokens WHERE id IN (5401,5402) ORDER BY id)t"
 
 
+ROLE_RECOVERY_FAULT_SQL = """CREATE TABLE qa_role_fault(active boolean NOT NULL); INSERT INTO qa_role_fault VALUES(true);
+CREATE TABLE qa_role_settlement_audit(request_id text NOT NULL, backend_pid integer NOT NULL,
+ application_name text NOT NULL, settled_at timestamptz NOT NULL);
+CREATE FUNCTION qa_role_record_settled() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.state='settled' AND OLD.state IS DISTINCT FROM NEW.state THEN
+  INSERT INTO qa_role_settlement_audit VALUES(NEW.request_id,pg_backend_pid(),current_setting('application_name'),clock_timestamp());
+ END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER qa_role_settlement_writer AFTER UPDATE ON billing_finalizations FOR EACH ROW EXECUTE FUNCTION qa_role_record_settled();
+CREATE FUNCTION qa_role_fail_settlement() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.id=5401 AND NEW.used_quota<OLD.used_quota AND EXISTS(SELECT 1 FROM qa_role_fault WHERE active) THEN
+  RAISE EXCEPTION 'isolated role recovery fault' USING ERRCODE='40001';
+ END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER qa_role_settlement_fault BEFORE UPDATE ON tokens FOR EACH ROW EXECUTE FUNCTION qa_role_fail_settlement();"""
+
+
+def verify_recovery_writer(rows, request_id, application_name):
+    """A committed original-ID transition must identify the replacement writer."""
+    if (type(rows) is not list or len(rows) != 1 or type(rows[0]) is not dict
+            or rows[0].get("request_id") != request_id
+            or rows[0].get("application_name") != application_name
+            or type(rows[0].get("backend_pid")) is not int or rows[0]["backend_pid"] <= 0):
+        raise ValueError("original receipt was not settled exactly once by the replacement worker")
+    return rows[0]
+
+
 class Campaign:
     def __init__(self):
         self.output = pathlib.Path(os.environ["QA_EVIDENCE"])
@@ -76,7 +105,12 @@ class Campaign:
         return proc
 
     def start_app(self, name, port, role=None, binary=None):
-        additions = {"PORT": str(port), "NODE_NAME": name}
+        # Keep the caller's actual old/new login during the offline handoff.
+        # The writer audit name identifies that connection without substituting
+        # the fixture operator's privileged qa login.
+        base_dsn = self.common_env["SQL_DSN"]
+        named_dsn = base_dsn + ("&" if "?" in base_dsn else "?") + "application_name=coreqa-" + name
+        additions = {"PORT": str(port), "NODE_NAME": name, "SQL_DSN": named_dsn}
         if role:
             additions.update(NEWAPI_PROCESS_PROFILE="core-v1", NEWAPI_PROCESS_ROLE=role,
                              CORE_IM21_MIGRATION_MODE="serve", CORE_IM21_ROLLOUT_MODE="active",
@@ -110,6 +144,16 @@ class Campaign:
         self.record("stopped", name=name, exit_code=code)
         if code != 0:
             raise RuntimeError(name + " did not drain successfully")
+
+    async def crash_worker(self):
+        worker = self.processes["worker"]
+        if worker.poll() is not None:
+            raise RuntimeError("old worker exited before the intended abrupt failure")
+        worker.kill()
+        code = await asyncio.to_thread(worker.wait, timeout=10)
+        if code != -signal.SIGKILL:
+            raise RuntimeError("old worker did not terminate from the injected SIGKILL")
+        self.record("worker_crashed", pid=worker.pid, exit_code=code)
 
     async def wait_receipt(self, request, predicate, timeout=30):
         if not request.replace("_", "").replace("-", "").isalnum():
@@ -207,14 +251,7 @@ class Campaign:
             if self.sql("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=832653146 AND granted") != "1":
                 raise RuntimeError("original worker did not retain its unique database owner")
             self.record("second_worker_refused", exit_code=code)
-            self.sql("""CREATE TABLE qa_role_fault(active boolean NOT NULL); INSERT INTO qa_role_fault VALUES(true);
-CREATE FUNCTION qa_role_fail_settlement() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
- IF NEW.id=5401 AND NEW.used_quota<OLD.used_quota AND EXISTS(SELECT 1 FROM qa_role_fault WHERE active) THEN
-  RAISE EXCEPTION 'isolated role recovery fault' USING ERRCODE='40001';
- END IF; RETURN NEW;
-END $$;
-CREATE TRIGGER qa_role_settlement_fault BEFORE UPDATE ON tokens FOR EACH ROW EXECUTE FUNCTION qa_role_fail_settlement();""")
+            self.sql(ROLE_RECOVERY_FAULT_SQL)
             fixture = json.loads((self.output / "fixture.private.json").read_text())
             run = uuid.uuid4().hex[:12]
             first = await self.request(client, fixture, run, "hot", 1)
@@ -225,14 +262,17 @@ CREATE TRIGGER qa_role_settlement_fault BEFORE UPDATE ON tokens FOR EACH ROW EXE
             await self.stop("gateway")
             pending = await self.wait_receipt(first["request_id"], lambda row: row["state"] == "settlement_review_v2")
             self.record("original_gateway_joined_with_pending_receipt", receipt=pending)
-            self.processes["worker"].kill()
-            code = await asyncio.to_thread(self.processes["worker"].wait, timeout=10)
-            self.record("worker_crashed", exit_code=code)
+            await self.crash_worker()
             self.sql("UPDATE qa_role_fault SET active=false")
             self.start_app("worker-replacement", 56566, role="worker")
             await self.ready("worker-replacement", 56566)
             recovered = await self.wait_receipt(first["request_id"], lambda row: row["state"] == "settled" and row["next_retry_at"] == 0 and row["settlement_log_retry_at"] == 0, timeout=60)
-            self.record("replacement_recovered", receipt=recovered)
+            # The SQL audit row commits with the financial transition. An admin
+            # accidentally starting a recovery loop cannot impersonate takeover.
+            raw_audit = self.sql("SELECT row_to_json(t) FROM (SELECT request_id,backend_pid,application_name,settled_at FROM qa_role_settlement_audit WHERE request_id='" + first["request_id"] + "')t")
+            audit = verify_recovery_writer([strict_json(line) for line in raw_audit.splitlines()], first["request_id"], "coreqa-worker-replacement")
+            (self.output / "recovery-writer.jsonl").write_text(raw_audit + "\n")
+            self.record("replacement_recovered", receipt=recovered, writer=audit)
             self.start_app("gateway-restarted", 56563, role="gateway")
             await self.ready("gateway-restarted", 56563)
             await self.request(client, fixture, run, "control", 0)

@@ -176,6 +176,18 @@ func PrepareTextOutputReservationWithQuotaSetting(c *gin.Context, info *relaycom
 		return textReserveOutcome(info, "explicit_output_limit_required")
 	}
 	state.InputEstimate = info.GetEstimatePromptTokens()
+	if admission != nil && admission.policy.Enabled {
+		// The selected native sender measures the final serialized body as a
+		// conservative input bound. Reserve that same expected body up front,
+		// including native stream usage options, instead of making every normal
+		// request grow its wallet hold at dispatch. The final actual body still
+		// goes through its independent estimate and durable policy recheck.
+		estimate, err := billingAdmissionInitialInputEstimate(c, info, admission)
+		if err != nil {
+			return textReserveOutcome(info, "input_estimate_failed")
+		}
+		state.InputEstimate = estimate
+	}
 	state.OutputLimit = meta.MaxTokens
 	quota, beforeGroup, err := textReservationQuote(info, state.InputEstimate, state.OutputLimit)
 	if err != nil {
@@ -277,14 +289,10 @@ func ValidateTextOutputReservationHTTP(c *gin.Context, req *http.Request, info *
 	if !constant.CountToken {
 		return textReserveOutcome(info, "input_estimation_disabled")
 	}
-	ci := *info
-	ci.RelayFormat = format
-	// Keep estimation-only context writes separate from legacy fallback usage.
-	estimate, err := CountRequestToken(c.Copy(), meta, &ci)
+	estimate, err := textReservationInputEstimate(c, info, data, format, meta)
 	if err != nil {
 		return textReserveOutcome(info, "input_estimate_failed")
 	}
-	estimate = max(estimate, info.GetEstimatePromptTokens(), len(data))
 	state.InputEstimate, state.OutputLimit = estimate, limit
 	quota, beforeGroup, err := textReservationQuote(info, estimate, limit)
 	if err != nil {
@@ -312,6 +320,17 @@ func ValidateTextOutputReservationHTTP(c *gin.Context, req *http.Request, info *
 	applyTextReservationQuote(info, quota, beforeGroup, limit)
 	info.FinalPreConsumedQuota = info.Billing.GetPreConsumedQuota()
 	return textReserveOutcome(info, "reserved")
+}
+
+func textReservationInputEstimate(c *gin.Context, info *relaycommon.RelayInfo, data []byte, format types.RelayFormat, meta *types.TokenCountMeta) (int, error) {
+	ci := *info
+	ci.RelayFormat = format
+	// Keep estimation-only context writes separate from legacy fallback usage.
+	estimate, err := CountRequestToken(c.Copy(), meta, &ci)
+	if err != nil {
+		return 0, err
+	}
+	return max(estimate, info.GetEstimatePromptTokens(), len(data)), nil
 }
 
 func (binding scopedTextReservationBinding) matchesFinalModel(c *gin.Context, info *relaycommon.RelayInfo, data []byte) bool {

@@ -650,7 +650,7 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 		common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestUnsent, true)
 		return nil, apiErr
 	}
-	var releaseAdmission func()
+	var releaseAdmission func(bool)
 	if nativeClient != nil {
 		var apiErr *types.NewAPIError
 		releaseAdmission, apiErr = service.BeginBillingAccountAdmissionHTTPAttempt(c, info, nativeBody, req.URL.String())
@@ -662,7 +662,7 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 		}
 		defer func() {
 			if releaseAdmission != nil {
-				releaseAdmission()
+				releaseAdmission(false)
 			}
 		}()
 		req.GetBody = nil
@@ -674,7 +674,7 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 	tracedReq, finishTiming := relay_timing.TraceUpstream(c, req)
 	resp, err := relayClient.Do(tracedReq)
 	if releaseAdmission != nil {
-		releaseAdmission()
+		releaseAdmission(resp != nil)
 		releaseAdmission = nil
 	}
 	if finishTiming != nil {

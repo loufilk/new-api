@@ -24,6 +24,8 @@ CORE_PROFILE=${QA_CORE_PROFILE:-off}
 ACCOUNT_CAP=${QA_ACCOUNT_CAP:-0}
 [[ $CORE_PROFILE = off || $CORE_PROFILE = core-v1 ]] || exit 2
 [[ $ACCOUNT_CAP = 0 || ( $ACCOUNT_CAP = 1 && $CORE_PROFILE = core-v1 ) ]] || exit 2
+LOCK_SAMPLE=${QA_WALLET_LOCK_TIMING_SAMPLE_PERMILLE:-0}
+[[ $LOCK_SAMPLE =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOCK_SAMPLE <= 1000 )) || exit 2
 timed(){ timeout -k 2s "$@"; }
 # Before initdb or any service, bind source, actual binary, versions and seed.
 # A baseline binary may have another SHA; the common harness must still be exact.
@@ -92,7 +94,7 @@ secret=$(openssl rand -hex 32)
 start_app(){
  local binary="${1:-$QA_BINARY}"
  local revision="${2:-$QA_BINARY_REVISION}" version="${3:-$QA_BINARY_VERSION}"
- (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=master NODE_NAME=coreqa-combined HTTP_BIND_ADDRESS=127.0.0.1 PORT=56563 SQL_MAX_OPEN_CONNS=50 SQL_MAX_IDLE_CONNS=20 GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true SHUTDOWN_TIMEOUT_SECONDS=180 "$binary" --port 56563 --log-dir "$QA_EVIDENCE/logs") >> "$QA_EVIDENCE/gateway.log" 2>&1 & A=$!
+ (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=master NODE_NAME=coreqa-combined HTTP_BIND_ADDRESS=127.0.0.1 PORT=56563 SQL_MAX_OPEN_CONNS=50 SQL_MAX_IDLE_CONNS=20 GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$binary" --port 56563 --log-dir "$QA_EVIDENCE/logs") >> "$QA_EVIDENCE/gateway.log" 2>&1 & A=$!
  local deadline=$((SECONDS+120))
  while (( SECONDS < deadline ));do if loopback_http http://127.0.0.1:56563/api/status > "$QA_EVIDENCE/status.json" 2>/dev/null && kill -0 "$A";then
   timed 10s python "$ROOT/ops/qa/core-upgrade/preflight.py" status --file "$QA_EVIDENCE/status.json" --version "$version" --revision "$revision" > "$QA_EVIDENCE/status-verified.json"; return
@@ -101,7 +103,7 @@ start_app(){
 start_core(){
  local role=$1 port=$2 pid_slot=$3 max_open=10 max_idle=5
  if [[ $role = gateway ]]; then max_open=50;max_idle=20;fi
- (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
+ (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
  local pid=$! deadline=$((SECONDS+120))
  printf -v "$pid_slot" '%s' "$pid"
  while (( SECONDS < deadline )); do
@@ -166,9 +168,13 @@ token_snapshot(){ qpsql 12s -c 'SELECT row_to_json(t) FROM (SELECT id,user_id,re
 balance_snapshot > "$QA_EVIDENCE/balances-before.csv";token_snapshot > "$QA_EVIDENCE/tokens-before.jsonl"
 pricing_snapshot(){ qpsql 12s -c "SELECT row_to_json(t) FROM (SELECT key,value FROM options WHERE key IN ('ModelRatio','CompletionRatio','GroupRatio','GroupGroupRatio','ModelPrice','billing_setting.billing_mode') ORDER BY key)t"; }
 pricing_snapshot > "$QA_EVIDENCE/pricing-options-before.jsonl"
+if [[ $ACCOUNT_CAP = 1 ]]; then
+ qpsql 12s < "$ROOT/ops/qa/core-upgrade/admission_snapshot.sql" > "$QA_EVIDENCE/admission-before.json"
+fi
 python "$ROOT/ops/qa/core-upgrade/sample.py" "$QA_EVIDENCE/resources.jsonl" "$A" "$M" > "$QA_EVIDENCE/sampler.log" 2>&1 & S=$!
 printf '%s\n' 'gateway_gomaxprocs=4 sql_pool_open=50 sql_pool_idle=20 pg_max_connections=100 redis_appendfsync=everysec memory_cache=true global_api_rpm=12000 log_db=shared mock_delay_ms=20 replicas=1 shadow_sink=disabled' "reservation_mode=${QA_RESERVATION_MODE:-off} post_client_drain_limit_seconds=$DRAIN_SECONDS" > "$QA_EVIDENCE/runtime-config.txt"
 printf 'core_profile=%s account_cap=%s worker_pool_open=10 admin_pool_open=10\n' "$CORE_PROFILE" "$ACCOUNT_CAP" >> "$QA_EVIDENCE/runtime-config.txt"
+printf 'wallet_lock_sample_per_mille=%s\n' "$LOCK_SAMPLE" >> "$QA_EVIDENCE/runtime-config.txt"
 cat /proc/meminfo > "$QA_EVIDENCE/meminfo.txt";ulimit -a > "$QA_EVIDENCE/limits.txt";df -h "$QA_EVIDENCE" > "$QA_EVIDENCE/disk.txt"
 LOAD_SECONDS=${QA_SECONDS:-1800};STREAM_SECONDS=${QA_STREAM_SECONDS:-120}
 [[ $LOAD_SECONDS =~ ^[1-9][0-9]{0,4}$ && $STREAM_SECONDS =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOAD_SECONDS<=14400 && STREAM_SECONDS<=3600 )) || exit 2
@@ -180,11 +186,11 @@ if [[ $fault_mode = off ]]; then
  printf '%s\n' '{"mode":"off","completed":true}' > "$QA_EVIDENCE/faults-result.json"
  : > "$QA_EVIDENCE/faults.jsonl"
 elif [[ $fault_mode = pause ]]; then
- python "$ROOT/ops/qa/core-upgrade/redis_pause.py" --pid "$R" --binary "$(command -v redis-server)" --output "$QA_EVIDENCE" --duration "$LOAD_SECONDS" --at-seconds "${QA_REDIS_PAUSE_AT_SECONDS:-600,1200}" > "$QA_EVIDENCE/faults.log" 2>&1 & F=$!
+ python "$ROOT/ops/qa/core-upgrade/redis_pause.py" --pid "$R" --binary "$(command -v redis-server)" --output "$QA_EVIDENCE" --load-clock "$QA_EVIDENCE/load-clock.json" --duration "$LOAD_SECONDS" --at-seconds "${QA_REDIS_PAUSE_AT_SECONDS:-600,1200}" > "$QA_EVIDENCE/faults.log" 2>&1 & F=$!
 else
  echo 'unsupported isolated Redis fault mode' >&2;exit 2
 fi
-timed "$((LOAD_SECONDS+STREAM_SECONDS+90))s" python "$ROOT/ops/qa/core-upgrade/harness.py" load --fixture "$QA_EVIDENCE/fixture.private.json" --output "$QA_EVIDENCE/client.jsonl" --rpm "${QA_RPM:-3000}" --seconds "$LOAD_SECONDS" --stream-seconds "$STREAM_SECONDS" --control-rpm "${QA_CONTROL_RPM:-60}" --stop-file "$QA_EVIDENCE/STOP_REQUESTED" || load_status=$?
+timed "$((LOAD_SECONDS+STREAM_SECONDS+90))s" python "$ROOT/ops/qa/core-upgrade/harness.py" load --fixture "$QA_EVIDENCE/fixture.private.json" --output "$QA_EVIDENCE/client.jsonl" --load-clock "$QA_EVIDENCE/load-clock.json" --rpm "${QA_RPM:-3000}" --seconds "$LOAD_SECONDS" --stream-seconds "$STREAM_SECONDS" --control-rpm "${QA_CONTROL_RPM:-60}" --stop-file "$QA_EVIDENCE/STOP_REQUESTED" || load_status=$?
 if [[ $F != 0 ]]; then
  if (( load_status != 0 )); then kill -TERM "$F" 2>/dev/null || true; fi
  wait "$F" || fault_status=$?
@@ -255,6 +261,9 @@ stop_owned "$M" 8 mock || true;M=0
 
 export_status=0
 (cd "$QA_EVIDENCE"; qpsql 120s < "$ROOT/ops/qa/core-upgrade/export.sql") || export_status=$?
+if [[ $ACCOUNT_CAP = 1 ]]; then
+ qpsql 12s < "$ROOT/ops/qa/core-upgrade/admission_snapshot.sql" > "$QA_EVIDENCE/admission-after.json" || export_status=$?
+fi
 timed 5s redis-cli -h 127.0.0.1 -p 56562 info persistence > "$QA_EVIDENCE/redis-persistence.txt" || true
 
 rc=0

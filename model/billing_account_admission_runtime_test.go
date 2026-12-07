@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/hex"
 	"strings"
 	"testing"
 
@@ -41,9 +42,11 @@ func TestBillingAdmissionRuntimeRequiresQualifiedPrimaryBeforeActivation(t *test
 	DB = nil
 	require.NoError(t, ConfigureBillingAccountAdmissionRuntime(""))
 	require.False(t, BillingAccountAdmissionRuntimeEnabled())
+	actualCandidate, err := billingAdmissionRunningExecutableDigest()
+	require.NoError(t, err)
 	raw, err := common.Marshal(billingAdmissionRuntimeConfig{Version: "ordinary-wallet-v1",
 		SystemIdentifier: "731031921313", DatabaseOID: 4001, LoginOID: 4002, OwnerOID: 4003,
-		Generation: 4, CandidateSHA256: "0100000000000000000000000000000000000000000000000000000000000000", RetiredLoginOIDs: []int64{4011}, AllowedUpstreamOrigins: []string{"https://api.openai.com"}})
+		Generation: 4, CandidateSHA256: hex.EncodeToString(actualCandidate[:]), RetiredLoginOIDs: []int64{4011}, AllowedUpstreamOrigins: []string{"https://api.openai.com"}})
 	require.NoError(t, err)
 	require.ErrorIs(t, ConfigureBillingAccountAdmissionRuntime(string(raw)), ErrBillingAccountAdmissionUnavailable)
 	require.False(t, BillingAccountAdmissionRuntimeEnabled())

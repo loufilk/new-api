@@ -26,7 +26,7 @@ RECEIPT_LIMIT = 32 * 1024
 MODES = {"0444", "0555", "0644", "0755", "0600", "0700"}
 HARNESS = "source/ops/qa/core-upgrade/"
 REQUIRED_FILES = {HARNESS + name for name in (
-    "offline-fixture-launch.sh", "run.sh", "compare.py", "gates.py", "harness.py",
+    "offline-fixture-launch.sh", "run.sh", "compare.py", "gates.py", "harness.py", "load_clock.py", "redis_pause.py",
     "metrics.py", "preflight.py", "price_oracle.py", "reconcile.py", "sample.py", "seed.go", "summarize.py")}
 REQUIRED_FILES |= {"artifacts/gateway", "artifacts/seed", "runtime/go/bin/go"}
 REQUIRED_FILES |= {"runtime/pg18/usr/lib/postgresql/18/bin/" + name for name in

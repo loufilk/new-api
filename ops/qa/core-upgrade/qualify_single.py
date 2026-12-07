@@ -5,20 +5,66 @@ import json
 import pathlib
 import re
 
-from gates import evidence_findings, formal_profile_findings, formal_timing_findings
+from compare import FORMAL_HARNESS_FILES, FORMAL_RUNTIME, provenance_findings
+from admission_evidence import admission_findings
+from account_cap_challenge import verify_challenge
+from gates import (cohort_evidence, evidence_findings, formal_cohort_findings,
+                   formal_profile_findings, formal_timing_findings)
+from metrics import latency_evidence
 from preflight import verify_version
 from reconcile import read_rows, strict_json
+from summarize import summarize_pg_samples
 
 
-def qualify(root, revision):
+def integrated_runtime_findings(root, provenance):
+    """Check the actual server and all captured role settings, not version claims."""
+    findings = []
+    runtime = {}
+    for item in (root / "runtime-config.txt").read_text().split():
+        key, value = item.split("=", 1)
+        if not key or not value or key in runtime:
+            raise ValueError("invalid captured runtime settings")
+        runtime[key] = value
+    expected = {**FORMAL_RUNTIME, "reservation_mode": "enforce", "core_profile": "core-v1",
+                "account_cap": "1", "worker_pool_open": "10", "admin_pool_open": "10", "wallet_lock_sample_per_mille": "0"}
+    if any(runtime.get(key) != value for key, value in expected.items()):
+        findings.append("captured runtime settings differ from the integrated formal profile")
+    pg = (root / "pg-settings.txt").read_text().splitlines()
+    if (len(pg) != 5 or not re.fullmatch(r"18\.6(?:\s.*)?", pg[0].strip())
+            or [value.strip() for value in pg[1:]] != ["on", "on", "on", "100"]):
+        findings.append("actual PostgreSQL server is not the fixed 18.6 durable profile")
+    required = FORMAL_HARNESS_FILES | {"ops/qa/core-upgrade/" + name for name in
+                                      ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py")}
+    hashes = provenance.get("harness_sha256")
+    if (type(hashes) is not dict or not required <= hashes.keys()
+            or any(type(digest) is not str or not re.fullmatch(r"[0-9a-f]{64}", digest) for digest in hashes.values())):
+        findings.append("integrated profile requires the complete harness source hash manifest")
+    return findings
+
+
+def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None):
     root = pathlib.Path(root)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("independently pinned full candidate SHA required")
     result = strict_json((root / "result.json").read_text())
     findings = evidence_findings(root, result)
     findings += formal_profile_findings(result["arrivals"])
-    findings += formal_timing_findings(read_rows(root, "client.jsonl"), read_rows(root, "upstream.jsonl"))
+    clients, upstream = read_rows(root, "client.jsonl"), read_rows(root, "upstream.jsonl")
+    findings += formal_timing_findings(clients, upstream)
+    findings += formal_cohort_findings(result["arrivals"], clients)
+    cohorts = latency = None
+    try:
+        cohorts = cohort_evidence(result["arrivals"], clients)
+        latency = latency_evidence(result["arrivals"], clients, upstream)
+    except (KeyError, TypeError, ValueError) as error:
+        findings.append("invalid raw cohort or latency evidence: " + str(error))
     provenance = strict_json((root / "preflight.json").read_text())
+    findings += provenance_findings(root, provenance, result)
+    findings += integrated_runtime_findings(root, provenance)
+    if (type(bootstrap_revision) is not str or not re.fullmatch(r"[0-9a-f]{40}", bootstrap_revision)
+            or provenance.get("binaries", {}).get("QA_BOOTSTRAP", {}).get("revision") != bootstrap_revision
+            or (root / "bootstrap-source-commit.txt").read_text().strip() != bootstrap_revision):
+        findings.append("upgrade evidence differs from the independently pinned deployed source")
     for name in ("source-commit.txt", "binary-source-commit.txt", "seed-source-commit.txt"):
         if (root / name).read_text().strip() != revision:
             findings.append(name + " differs from the independently pinned candidate")
@@ -41,30 +87,43 @@ def qualify(root, revision):
     roles = strict_json((root / "roles-status.json").read_text())
     if roles.get("profile") != "core-v1" or type(roles.get("account_cap")) is not int or roles["account_cap"] != 1:
         findings.append("integrated acceptance requires separate core roles and live account admission")
-    runtime = (root / "runtime-config.txt").read_text().split()
-    if "reservation_mode=enforce" not in runtime:
-        findings.append("integrated acceptance requires enforce input/output reservation")
-    for row in read_rows(root, "usage.jsonl"):
-        if row.get("type") != 2:
-            continue
-        metadata = strict_json(row["other"])
-        reservation = metadata.get("admin_info", {}).get("output_reservation", {})
-        if reservation.get("mode") != "enforce" or reservation.get("status") != "reserved":
-            findings.append("a consume log lacks enforced final-wire reservation evidence")
-            break
-    return {"mode": "single-candidate-hot-control-30m", "source_sha": revision,
+    findings += admission_findings(root, provenance)
+    challenge = None
+    if account_cap_evidence is None:
+        findings.append("the integrated gate requires an independent same-candidate two-Key account-cap challenge")
+    else:
+        challenge_root = pathlib.Path(account_cap_evidence)
+        challenge_findings = verify_challenge(challenge_root, revision, provenance["binaries"]["QA_BINARY"]["sha256"])
+        if not challenge_findings:
+            context = strict_json((challenge_root / "context.json").read_text())
+            config = strict_json((root / "admission-runtime.json").read_text())
+            script_hash = provenance["harness_sha256"]["ops/qa/core-upgrade/account_cap_challenge.py"]
+            if context.get("challenge_script_sha256") != script_hash:
+                challenge_findings.append("challenge script differs from the integrated source manifest")
+            if context.get("manifest", {}).get("system_identifier") == config.get("system_identifier"):
+                challenge_findings.append("two-Key challenge must preserve its history in a separate owned PostgreSQL cluster")
+        findings += ["account-cap challenge: " + item for item in challenge_findings]
+        challenge = {"evidence": str(challenge_root), "passed": not challenge_findings,
+                     "findings": challenge_findings}
+    resources = read_rows(root, "resources.jsonl")
+    return {"mode": "single-candidate-hot-control-30m", "source_sha": revision, "run_kind": result["run_kind"],
             "passed": not findings, "findings": findings, "arrivals": result["arrivals"],
-            "reconciliation": result["reconciliation"], "groups": result["groups"],
-            "resources": result["resources"], "faults": strict_json((root / "faults-result.json").read_text()), "roles": roles}
+            "reconciliation": result["reconciliation"], "cohorts_from_raw_first_attempts": cohorts,
+            "latency_from_raw_first_attempts": latency,
+            "resources": {"samples": len(resources), **summarize_pg_samples(resources)},
+            "faults": strict_json((root / "faults-result.json").read_text()), "roles": roles,
+            "account_cap_challenge": challenge}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence")
     parser.add_argument("--candidate-sha", required=True)
+    parser.add_argument("--bootstrap-sha", required=True)
+    parser.add_argument("--account-cap-evidence", required=True)
     args = parser.parse_args()
     try:
-        report = qualify(args.evidence, args.candidate_sha)
+        report = qualify(args.evidence, args.candidate_sha, args.bootstrap_sha, args.account_cap_evidence)
     except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
         report = {"mode": "single-candidate-hot-control-30m", "passed": False, "findings": [str(error)]}
     print(json.dumps(report, indent=2, allow_nan=False))

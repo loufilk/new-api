@@ -7,13 +7,12 @@ It accepts no production URL or provider credential. Requirements: Python3 with
 `pg18/usr/lib/x86_64-linux-gnu`, `redis-oci/usr/local/bin`). Run all children in one
 network/process namespace. Never reuse a service data directory.
 
-**Do not run during implementation.** On 2026-12-05 the owner asked to finish and
-integrate the planned changes before any further test/build/load batch. After
-integration, commit and non-force push the development checkpoint, independently
-read back its full remote SHA, and only then authorize the consolidated batch.
+For consolidated qualification, first integrate and commit the candidate,
+non-force push its review checkpoint, and independently read back its full remote
+SHA. Build and run that exact clean source for the consolidated batch.
 `QA_RUN_AUTHORIZED=yes` is an operator assertion for that batch, not standing
-deployment permission. The runner refuses to start without it. The new preflight
-and comparison checks below are authored but not yet executed at this checkpoint.
+deployment permission. The runner refuses to start without it. Short diagnostic
+runs retain their actual duration and outcomes and cannot pass the formal gate.
 
 ```sh
 # Only after the integrated checkpoint is pushed/read back and testing resumes:
@@ -116,18 +115,38 @@ For the requested single-candidate hot-account/control acceptance, use the fixed
 QA_RESERVATION_MODE=enforce QA_REDIS_FAULT_MODE=pause`. The runner migrates twice,
 retires the actual isolated bootstrap login, installs a separate restricted
 runtime login and finite account policies, then starts gateway/admin/worker.
+Before and after load, it captures the actual policies, epoch and writer roles.
+Every consume log must identify the matching policy revision, writer generation
+and actual native HTTP response, in addition to enforced output reservation.
 This disposable fixture helper is excluded from production builds; it does not
 unseal the existing closed operator installer. The runner pins its own Redis
 child by Linux pidfd, observes two three-second process pauses at 600 and 1200
 seconds, resumes the same process, and records successful PING recovery. A failed,
 missing or cancelled injection fails the evidence gate. These are cache service
 interruptions; worker ownership/crash recovery has separate PG/HTTP tests.
-Run `qualify_single.py EVIDENCE --candidate-sha FULL_REMOTE_SHA` after completion
-to recompute raw joins and validate the exact 30-minute schedule, 120-second
-streams, runtime versions and clean build provenance. This single-candidate
+Run the independent two-Key account-cap rehearsal in a separate owned database
+cluster using the same executable. Preserve its complete financial history.
+The single-candidate gate rechecks that challenge's raw HTTP, policy, ledger and
+upstream records as well as the load campaign:
+
+```sh
+python ops/qa/core-upgrade/qualify_single.py /absolute/load-evidence \
+  --candidate-sha "$CANDIDATE_REV" --bootstrap-sha "$DEPLOYED_REV" \
+  --account-cap-evidence /absolute/independent-cap-challenge
+```
+
+This recomputes raw joins and validates the exact 30-minute schedule, separate
+hot-short/hot-stream/control success rates, 120-second streams, runtime versions,
+clean build provenance and the original deployed source. This single-candidate
 result contains no baseline speedup comparison. Existing A/B gates remain intact.
 For a separate upgrade smoke, `QA_VERIFY_RESTART=1` starts the candidate twice and
 checks that both starts preserve the synthetic account/Key balances.
+
+For lock attribution in a diagnostic run, set
+`QA_WALLET_LOCK_TIMING_SAMPLE_PERMILLE` from 0 through 1000. The runner passes
+this value through its explicit process environment and records it in the
+runtime profile. The formal single-candidate profile requires the default 0;
+instrumented diagnostic timings stay distinct from its capacity result.
 
 This revision explicitly pins the disposable `gpt-4o-mini` ratio-mode fixture:
 model ratio `0.075`, completion ratio `4`, group `default` ratio `1`, no fixed
@@ -268,3 +287,57 @@ the settled-only subset. See [operational boundaries](OPERATIONS.md).
 This is not production-size DDL, real-upstream compatibility, rolling upgrade,
 crash recovery, browser acceptance or multishard qualification. No production,
 real inference, payment, deployment, branch force-push or migration is performed.
+
+## Account admission upgrade rehearsal
+
+`admission_rehearsal.py` runs the real baseline executable with its own legacy
+database login, upgrades twice with the candidate migrator, installs the isolated
+admission contract, and starts gateway, admin and worker processes with the
+restricted runtime login. Candidate, seed and harness must share one clean Git
+revision. Use the same prepared PG 18.6/Redis 8.8.0 runtime and binary provenance
+environment as `run.sh`, with a new absolute `QA_EVIDENCE` directory:
+
+```sh
+export QA_RUN_AUTHORIZED=yes
+export QA_HARNESS_REVISION="$(git rev-parse HEAD)"
+export QA_BINARY_REVISION="$QA_HARNESS_REVISION"
+export QA_SEED_REVISION="$QA_HARNESS_REVISION"
+# Also set QA_RUNTIME, QA_BINARY, QA_BINARY_VERSION, QA_SEED_BINARY,
+# QA_BOOTSTRAP_BINARY, QA_BOOTSTRAP_REVISION, QA_BOOTSTRAP_VERSION, QA_EVIDENCE.
+python ops/qa/core-upgrade/admission_rehearsal.py
+python ops/qa/core-upgrade/account_cap_challenge.py --verify \
+  --output "$QA_EVIDENCE/challenge" \
+  --expected-revision "$QA_BINARY_REVISION"
+```
+
+Before opening the three roles, the rehearsal temporarily replaces the original
+reservation-mode option with an invalid value. Real standalone launches with
+and without admission, plus a combined launch with admission, must exit with
+the fixed strict-options error before accepting an HTTP connection. It preserves
+the raw launch logs, option snapshots and financial snapshots, restores the
+original option, then starts the normal roles. Combined startup with admission
+off retains its existing option-loading behavior.
+
+The rehearsal first creates one settled request as original history. Its cap
+challenge gives a second Key to that same synthetic account, locks the financial
+user row while setting `max_pending=1` with a new policy revision, and holds a
+five-second stream on the first Key. The second Key must receive HTTP 429 with
+`billing_account_admission_limit`; the original request IDs, wallet, both Keys,
+financial owners, ledger operations and upstream counters prove that refusal
+has no financial or dispatch side effect. After the first stream settles, the
+second Key must complete successfully. The original finite policy is restored
+with another strictly increasing revision.
+
+`challenge/context.json` binds the actual gateway executable, Go source revision,
+startup manifest, PG system identifier and database OID. The verifier recomputes
+the result from raw HTTP, upstream, policy, epoch and financial snapshots, checks
+the actual consume admission trace, and preserves every original historical row.
+It ignores the `passed` summary. The orchestration joins all three roles and
+exports the final database evidence after shutdown.
+
+Run this challenge in its own fresh cluster and pass its `challenge` directory
+to the formal qualifier. Its system identifier must differ from the long-load
+campaign while its source revision and actual executable digest match. This
+keeps challenge requests outside the 30-minute load denominator. On failure,
+the evidence directory and original database remain available; create a new
+campaign to retry rather than deleting financial owners or ledger history.

@@ -38,7 +38,8 @@ type billingAccountAdmissionSelection struct {
 	quote            int
 	fundingProof     *moneyport.WalletAdmissionProof
 	ingress          *billingAdmissionIngressPin
-	dispatchConsumed bool // Protected by the owning BillingSession mutex.
+	dispatchConsumed bool                                  // Protected by the owning BillingSession mutex.
+	dispatchTrace    *billingAccountAdmissionDispatchTrace // Diagnostics only; never consulted by admission.
 	upstreamOrigin   string
 }
 

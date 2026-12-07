@@ -17,7 +17,7 @@ FORMAL_RUNTIME = {"gateway_gomaxprocs": "4", "sql_pool_open": "50", "sql_pool_id
                   "global_api_rpm": "12000", "log_db": "shared", "mock_delay_ms": "20", "replicas": "1",
                   "shadow_sink": "disabled", "reservation_mode": "off"}
 FORMAL_HARNESS_FILES = {"ops/qa/core-upgrade/" + name for name in (
-    "compare.py", "gates.py", "harness.py", "metrics.py", "preflight.py", "price_oracle.py", "reconcile.py", "run.sh", "sample.py", "seed.go", "summarize.py")}
+    "compare.py", "gates.py", "harness.py", "load_clock.py", "redis_pause.py", "metrics.py", "preflight.py", "price_oracle.py", "reconcile.py", "run.sh", "sample.py", "seed.go", "summarize.py")}
 FORMAL_BASELINE_REVISION = "a20c3cddc26056d37b5430a70f44a64901cab283"
 LOAD_CONDITIONS = ("rpm", "control_rpm", "plateau_seconds", "stream_seconds", "long_every",
                    "planned", "max_inflight", "max_schedule_lag_ms")

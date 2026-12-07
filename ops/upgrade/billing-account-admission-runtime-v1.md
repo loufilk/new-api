@@ -33,6 +33,24 @@ The final sender reads and freezes the actual `Body` before the budget check;
 an unrelated `GetBody` cannot substitute a safe payload. Both the original
 semantic body and the final positive hold are checked before dispatch.
 
+The first hold already covers the larger of the original body and the native
+canonical body, including stream usage options, as well as the token estimate.
+Normal native serialization therefore needs no second wallet debit. Final
+inspection still measures the actual body and executes the durable reservation
+check when no increase is needed. Unexpected growth must obtain more quota;
+stale policy or writer generation refuses the send even with sufficient funds.
+Budget prediction leaves the original request and fallback token usage intact.
+
+After the checked native sender receives an HTTP response, the private billing
+session records a diagnostic witness. Consume logs expose its value copy under
+`other.admin_info.account_admission`: `version`, `policy_revision`,
+`writer_generation`, `upstream_origin`, and `response_received: true`. The
+generation comes from the final epoch check and the origin from the frozen
+session. A prehold, output-reservation marker, copied request metadata or
+request-supplied header cannot produce this record. It is audit evidence and
+never grants admission, replay or settlement authority; an HTTP response alone
+does not establish successful usage or a committed charge.
+
 ## Startup manifest and database ownership
 
 Configure the manifest after the database and options have initialized, before
@@ -47,14 +65,17 @@ successfully installed only once per process:
   "login_oid": 10002,
   "owner_oid": 10003,
   "generation": 1,
-  "candidate_sha256": "SHA256_OF_REVIEWED_EXECUTABLE_OR_IMAGE_MANIFEST",
+  "candidate_sha256": "SHA256_OF_REVIEWED_EXECUTABLE",
   "retired_login_oids": [10004],
   "allowed_upstream_origins": ["https://api.openai.com"]
 }
 ```
 
 The example placeholders must be replaced by observed values. The candidate
-digest is exactly 64 lowercase hexadecimal digits. The retired roster contains
+digest is exactly 64 lowercase hexadecimal digits and must match the running
+executable itself. Startup hashes `/proc/self/exe` on Linux, which identifies
+the process's executable even after its filesystem pathname is replaced. A
+container manifest digest is not an executable digest. The retired roster contains
 1–16 distinct increasing role OIDs. At most 16 canonical origins are accepted.
 No HTTP field or admin option adds an origin or modifies the epoch.
 
@@ -68,8 +89,8 @@ control owner owns the epoch table and function; the runtime cannot read or
 write the epoch table. The policy owner is separate and NOLOGIN.
 
 The bounded catalog guard permits at most 4,096 public relations, including
-indexes and sequences. The complete application fixture contains 1,021 (194
-tables, 682 indexes, 145 sequences); the previous 512 limit rejected that
+indexes and sequences. The complete application upgrade fixture contains 1,023
+objects before admission is installed; the previous 512 limit rejected that
 schema. Retired-role privilege checks inspect the entire catalog after this
 bound check, with no truncated privilege scan.
 
@@ -123,10 +144,13 @@ go test ./relay/channel -run '^TestBillingAccountAdmissionRuntimePGHTTP$' \
 
 The regression checks restricted-role startup refusal, real ordinary session
 creation and one send, duplicate-owner refusal, two-Key contention without
-refused-write residue, quota-cap growth refusal, actual-body/replay-reader
+refused-write residue, initial native budget refusal, stream serialization
+without another debit, unexpected actual quota-cap growth refusal, actual-body/replay-reader
 mismatch, immutable initial origin, unsupported ingress/funding, frozen plugin
 planning, refunds releasing capacity, stale policy with zero growth, healthy
-epoch-lock exclusion and stale-generation send refusal. The separate model
+epoch-lock exclusion and stale-generation send refusal. It also rejects a
+manifest/epoch pair naming a different executable and reads back the actual
+PG consume log's dispatch trace after sending. The separate model
 tests reject ambiguous manifests, malformed origins and unqualified roots.
 
 The authentication-bound entry follows OWASP ASVS 5.0.0's trusted server-side

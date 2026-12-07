@@ -97,8 +97,14 @@ func checkBillingAccountAdmissionWithPolicyTx(tx *gorm.DB, owner BillingFinaliza
 	read := func() *gorm.DB {
 		return tx.Session(&gorm.Session{NewDB: true, Logger: logger.Discard})
 	}
-	row := read().Raw(billingAccountAdmissionPolicySQL, owner.UserID).Row()
-	observed, err := scanBillingAccountAdmissionPolicyRow(tx.Statement.Context, row, owner.UserID)
+	var observed billingAdmissionPolicyRow
+	var err error
+	if expected != nil {
+		observed, err = readBillingAccountAdmissionQualifiedPolicyTx(tx, owner.UserID)
+	} else {
+		observed, err = scanBillingAccountAdmissionPolicyRow(tx.Statement.Context,
+			read().Raw(billingAccountAdmissionPolicySQL, owner.UserID).Row(), owner.UserID)
+	}
 	if err != nil {
 		return err
 	}
@@ -113,11 +119,13 @@ func checkBillingAccountAdmissionWithPolicyTx(tx *gorm.DB, owner BillingFinaliza
 		owner.State != BillingHeld || owner.Source != "wallet" || owner.validate() != nil {
 		return errBillingAccountAdmissionUnqualified
 	}
-	var isolation, readOnly string
-	var activeRLS bool
-	row = read().Raw(billingAccountAdmissionIsolationSQL).Row()
-	if row == nil || row.Scan(&isolation, &readOnly, &activeRLS) != nil || isolation != "read committed" || readOnly != "off" || activeRLS {
-		return errBillingAccountAdmissionUnqualified
+	if expected == nil {
+		var isolation, readOnly string
+		var activeRLS bool
+		row := read().Raw(billingAccountAdmissionIsolationSQL).Row()
+		if row == nil || row.Scan(&isolation, &readOnly, &activeRLS) != nil || isolation != "read committed" || readOnly != "off" || activeRLS {
+			return errBillingAccountAdmissionUnqualified
+		}
 	}
 	rows, err := read().Raw(billingAccountAdmissionOutstandingSQL, owner.UserID, policy.MaxPending+1).Rows()
 	if err != nil || rows == nil {

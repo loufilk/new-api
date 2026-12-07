@@ -2,7 +2,7 @@
 import copy
 import unittest
 
-from gates import FORMAL_PROFILE, cohort_deltas, cohort_evidence, load_findings
+from gates import FORMAL_PROFILE, cohort_deltas, cohort_evidence, formal_cohort_findings, load_findings
 import test_gates
 
 
@@ -28,6 +28,8 @@ class CohortEvidenceTest(unittest.TestCase):
         clients[-1].update(outcome='gateway_reject', status=429, terminal=False)
         summary['outcomes'] = {'success': 99, 'gateway_reject': 1}
         self.assertEqual(load_findings(summary), [])  # Existing threshold stays 99%.
+        self.assertEqual(formal_cohort_findings(summary, clients),
+                         ["control has fewer than 99 percent first-attempt successes"])
         groups = cohort_evidence(summary, clients)
         self.assertEqual(groups['control']['first_success_percent_of_scheduled'], 0)
         self.assertEqual(groups['control']['first_reject'], 1)
@@ -36,6 +38,17 @@ class CohortEvidenceTest(unittest.TestCase):
                              retry_count=0, outcomes={'success': 90882, 'gateway_reject': 918})
         self.assertEqual(load_findings(exact_example), [])
         self.assertEqual(882 * 100 / 1800, 49)
+
+    def test_each_formal_cohort_has_its_own_first_attempt_gate(self):
+        summary, clients = self.fixture()
+        self.assertEqual(formal_cohort_findings(summary, clients), [])
+        for index, cohort in ((0, "hot_sse"), (1, "hot_short"), (-1, "control")):
+            with self.subTest(cohort=cohort):
+                changed = copy.deepcopy(clients)
+                changed[index].update(outcome="gateway_reject", status=429, terminal=False)
+                self.assertEqual(formal_cohort_findings(summary, changed),
+                                 [cohort + " has fewer than 99 percent first-attempt successes"])
+        self.assertTrue(formal_cohort_findings(summary, []))
 
     def test_reject_failure_unsent_and_missing_are_not_success(self):
         summary, clients = self.fixture()

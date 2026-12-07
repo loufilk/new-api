@@ -39,12 +39,8 @@ const billingAccountAdmissionCatalogSQL = `SELECT
  WHERE n.nspname='public' AND c.relname='billing_account_admission_policies'`
 
 func checkBillingAccountAdmissionCatalogTx(tx *gorm.DB) error {
-	if tx == nil || tx.Config == nil || tx.Statement == nil || tx.Statement.Context == nil ||
-		tx.Statement.Context.Err() != nil || tx.Error != nil || tx.DryRun || tx.Dialector == nil || tx.Dialector.Name() != "postgres" {
-		return errBillingAccountAdmissionUnqualified
-	}
-	if _, ok := tx.Statement.ConnPool.(*sql.Tx); !ok {
-		return errBillingAccountAdmissionUnqualified
+	if _, err := billingAccountAdmissionNativeTx(tx); err != nil {
+		return err
 	}
 	var qualified bool
 	read := tx.Session(&gorm.Session{NewDB: true, Logger: logger.Discard})
@@ -53,6 +49,37 @@ func checkBillingAccountAdmissionCatalogTx(tx *gorm.DB) error {
 		return errBillingAccountAdmissionUnqualified
 	}
 	return nil
+}
+
+func billingAccountAdmissionNativeTx(tx *gorm.DB) (*sql.Tx, error) {
+	if tx == nil || tx.Config == nil || tx.Statement == nil || tx.Statement.Context == nil ||
+		tx.Statement.Context.Err() != nil || tx.Error != nil || tx.DryRun || tx.Dialector == nil || tx.Dialector.Name() != "postgres" {
+		return nil, errBillingAccountAdmissionUnqualified
+	}
+	native, ok := tx.Statement.ConnPool.(*sql.Tx)
+	if !ok || native == nil {
+		return nil, errBillingAccountAdmissionUnqualified
+	}
+	return native, nil
+}
+
+// Observe policy, relation privileges and transaction visibility together.
+// A failed predicate yields no row, which the shared parser rejects; genuine
+// absence retains the anchored NULL row. Each call executes fresh SQL inside
+// the current transaction, including the post-callback and no-increase checks.
+const billingAccountAdmissionQualifiedPolicySQL = billingAccountAdmissionPolicyQueryPrefix + `$1
+WHERE (` + billingAccountAdmissionCatalogSQL + `) IS TRUE
+ AND pg_catalog.current_setting('transaction_isolation') OPERATOR(pg_catalog.=) 'read committed'
+ AND pg_catalog.current_setting('transaction_read_only') OPERATOR(pg_catalog.=) 'off'
+ AND NOT pg_catalog.row_security_active('public.billing_finalizations'::pg_catalog.regclass)`
+
+func readBillingAccountAdmissionQualifiedPolicyTx(tx *gorm.DB, userID int) (billingAdmissionPolicyRow, error) {
+	native, err := billingAccountAdmissionNativeTx(tx)
+	if err != nil {
+		return billingAdmissionPolicyRow{}, err
+	}
+	return scanBillingAccountAdmissionPolicyRow(tx.Statement.Context,
+		native.QueryRowContext(tx.Statement.Context, billingAccountAdmissionQualifiedPolicySQL, userID), userID)
 }
 
 // Only reserveBillingFinalization's explicit scoped receiver can call this
@@ -72,9 +99,6 @@ func checkScopedBillingAccountAdmissionTx(tx *gorm.DB, owner BillingFinalization
 func checkOrdinaryBillingAccountAdmissionTx(tx *gorm.DB, owner BillingFinalization, expected BillingAccountAdmissionPolicy) error {
 	if !expected.validForUser(owner.UserID) || owner.Source != "wallet" {
 		return errBillingAccountAdmissionUnqualified
-	}
-	if err := checkBillingAccountAdmissionCatalogTx(tx); err != nil {
-		return err
 	}
 	return checkBillingAccountAdmissionWithPolicyTx(tx, owner, &expected)
 }

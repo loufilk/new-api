@@ -23,6 +23,12 @@ func ordinaryAdmissionCatalogRead(qualified bool) billingAdmissionWireQuery {
 		columns: []string{"qualified"}, rows: [][]driver.Value{{qualified}}}
 }
 
+func ordinaryAdmissionQualifiedPolicyRead(rows ...[]driver.Value) billingAdmissionWireQuery {
+	query := billingAdmissionPolicyRead(rows...)
+	query.sql = billingAccountAdmissionQualifiedPolicySQL
+	return query
+}
+
 // These are fake-PG source regressions, not transaction/locking acceptance.
 // They deliberately reuse the existing read-only exact-query fake driver.
 func TestOrdinaryBillingAdmissionRequiresExactEnabledPolicy(t *testing.T) {
@@ -39,11 +45,11 @@ func TestOrdinaryBillingAdmissionRequiresExactEnabledPolicy(t *testing.T) {
 		{"different quota cap", []driver.Value{int64(7), true, int64(2), int64(17), int64(3)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			policyRead := billingAdmissionPolicyRead()
+			policyRead := ordinaryAdmissionQualifiedPolicyRead()
 			if tc.row != nil {
-				policyRead = billingAdmissionPolicyRead(tc.row)
+				policyRead = ordinaryAdmissionQualifiedPolicyRead(tc.row)
 			}
-			_, tx := billingAdmissionFakePG(t, ordinaryAdmissionCatalogRead(true), policyRead)
+			_, tx := billingAdmissionFakePG(t, policyRead)
 			err := checkOrdinaryBillingAccountAdmissionTx(tx, owner, ordinaryAdmissionPolicy())
 			require.ErrorIs(t, err, ErrBillingAccountAdmissionUnavailable)
 			require.NotErrorIs(t, err, ErrBillingAccountAdmissionLimit)
@@ -56,9 +62,7 @@ func TestOrdinaryBillingAdmissionExactPolicyAndMeasuredCap(t *testing.T) {
 	current := []driver.Value{owner.RequestID, int64(owner.UserID), owner.Source, owner.State, int64(owner.PreConsumed), int64(owner.SourceHeld)}
 	for _, amount := range []int64{7, 8} {
 		_, tx := billingAdmissionFakePG(t,
-			ordinaryAdmissionCatalogRead(true),
-			billingAdmissionPolicyRead([]driver.Value{int64(7), true, int64(2), int64(16), int64(3)}),
-			billingAdmissionIsolationRead("read committed", "off", false),
+			ordinaryAdmissionQualifiedPolicyRead([]driver.Value{int64(7), true, int64(2), int64(16), int64(3)}),
 			billingAdmissionOutstandingRead(3, current,
 				[]driver.Value{"fixture-b", int64(7), "wallet", BillingDeliveryUnknown, amount, amount}),
 		)
@@ -70,6 +74,13 @@ func TestOrdinaryBillingAdmissionExactPolicyAndMeasuredCap(t *testing.T) {
 			require.NotErrorIs(t, err, ErrBillingAccountAdmissionUnavailable)
 		}
 	}
+}
+
+func TestOrdinaryBillingAdmissionFailedVisibilityCannotBecomePolicyAbsence(t *testing.T) {
+	query := ordinaryAdmissionQualifiedPolicyRead()
+	query.rows = nil // The combined qualification WHERE predicate was false.
+	_, tx := billingAdmissionFakePG(t, query)
+	require.ErrorIs(t, checkOrdinaryBillingAccountAdmissionTx(tx, billingAdmissionSourceOwner(), ordinaryAdmissionPolicy()), ErrBillingAccountAdmissionUnavailable)
 }
 
 func TestOrdinaryBillingAdmissionNoPolicyOrSourceBypass(t *testing.T) {
