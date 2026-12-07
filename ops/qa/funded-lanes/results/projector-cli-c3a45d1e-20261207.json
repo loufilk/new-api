@@ -1,0 +1,92 @@
+{
+  "all_passed": true,
+  "binary": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/projector",
+  "binary_sha256": "77cba7e062bb57fe26cc0f8dec19344bcc6d69705ef8fd413e66008d50e9c71e",
+  "candidate": "c3a45d1e506417fc0686fedc4edec68b91f21d27",
+  "cases": [
+    {
+      "argv": [
+        "-poll-interval",
+        "0s"
+      ],
+      "case": "zero",
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "passed": true,
+      "stderr": "poll interval must be positive\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "-poll-interval",
+        "-100ms"
+      ],
+      "case": "negative",
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "passed": true,
+      "stderr": "poll interval must be positive\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "-poll-interval",
+        "invalid"
+      ],
+      "case": "invalid",
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "passed": true,
+      "stderr": "invalid value \"invalid\" for flag -poll-interval: parse error\nUsage of /home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/projector:\n  -batch int\n    \tbounded batch size (1..128) (default 128)\n  -help\n    \tprint help and exit\n  -log-dir string\n    \tspecify the log directory (default \"./logs\")\n  -mode string\n    \tinspect, migrate, once, or worker (default \"inspect\")\n  -poll-interval duration\n    \tpositive worker polling delay after a non-full batch (default 1s)\n  -port int\n    \tthe listening port (default 3000)\n  -version\n    \tprint version and exit\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "-poll-interval",
+        "NaN"
+      ],
+      "case": "nan",
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "passed": true,
+      "stderr": "invalid value \"NaN\" for flag -poll-interval: parse error\nUsage of /home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/projector:\n  -batch int\n    \tbounded batch size (1..128) (default 128)\n  -help\n    \tprint help and exit\n  -log-dir string\n    \tspecify the log directory (default \"./logs\")\n  -mode string\n    \tinspect, migrate, once, or worker (default \"inspect\")\n  -poll-interval duration\n    \tpositive worker polling delay after a non-full batch (default 1s)\n  -port int\n    \tthe listening port (default 3000)\n  -version\n    \tprint version and exit\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "-poll-interval",
+        "9999999999999999999h"
+      ],
+      "case": "overflow",
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "passed": true,
+      "stderr": "invalid value \"9999999999999999999h\" for flag -poll-interval: parse error\nUsage of /home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/projector:\n  -batch int\n    \tbounded batch size (1..128) (default 128)\n  -help\n    \tprint help and exit\n  -log-dir string\n    \tspecify the log directory (default \"./logs\")\n  -mode string\n    \tinspect, migrate, once, or worker (default \"inspect\")\n  -poll-interval duration\n    \tpositive worker polling delay after a non-full batch (default 1s)\n  -port int\n    \tthe listening port (default 3000)\n  -version\n    \tprint version and exit\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "-poll-interval",
+        "100ms"
+      ],
+      "case": "explicit100ms",
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "passed": true,
+      "stderr": "explicit PostgreSQL SQL_DSN required\n",
+      "stdout": ""
+    },
+    {
+      "argv": [],
+      "case": "default",
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "passed": true,
+      "stderr": "explicit PostgreSQL SQL_DSN required\n",
+      "stdout": ""
+    }
+  ],
+  "database_connection_attempted": false,
+  "schema": "funded-projector-cli-validation-v1",
+  "semantics": "Invalid durations are rejected before SQL_DSN is read. Valid durations reach the explicit missing-DSN guard; no database is contacted."
+}

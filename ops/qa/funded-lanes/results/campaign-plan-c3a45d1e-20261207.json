@@ -1,0 +1,84 @@
+{
+  "candidate_revision": "c3a45d1e506417fc0686fedc4edec68b91f21d27",
+  "limits_sha256": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11",
+  "observation_scripts": {
+    "live_progress_compact.py": "139a742a495122b67b3ddecdc3950ca1dcfec23f5521ee735c2378120de453d9",
+    "summarize.py": "d6e64163877815dc6db46bb6c2b727772629d1b4d19a72b536a572b26c5f52aa"
+  },
+  "projector_batch": 128,
+  "projector_poll_interval": "100ms",
+  "release_directory": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e",
+  "resource_budget": {
+    "max_connections": 192,
+    "max_wal_mib": 1024,
+    "min_running_free_mib": 512,
+    "min_start_free_mib": 3072,
+    "min_wal_mib": 32,
+    "shared_buffers_mib": 128
+  },
+  "schema": "funded-lanes-candidate-sequence-v1",
+  "sequence": [
+    {
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-c3a45d1e/graceful-smoke.config.json",
+      "config_sha256": "7070ae3958e7f1ee288df33f586faadf00fdf047f31acdf680853c38aa4928b9",
+      "graceful": true,
+      "lanes": 8,
+      "name": "graceful-smoke",
+      "profile": "diagnostic",
+      "rpm": 3000,
+      "seconds": 6
+    },
+    {
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-c3a45d1e/step5000.config.json",
+      "config_sha256": "7978cec873feae300cd385c07e9893519e7838b2e78c0cbadd2dbba82335beb1",
+      "lanes": 64,
+      "name": "step5000",
+      "profile": "step5000",
+      "rpm": 5000,
+      "seconds": 300
+    },
+    {
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-c3a45d1e/step10000.config.json",
+      "config_sha256": "0d5d28b2859c6d99dfe0c3ecfd9042fe7701a2dffce35f59a9d5ed1d4fb918d3",
+      "fault": {
+        "at_seconds": 30,
+        "duration_seconds": 10,
+        "service": "worker"
+      },
+      "lanes": 64,
+      "name": "step10000",
+      "profile": "step10000",
+      "rpm": 10000,
+      "seconds": 300
+    },
+    {
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-c3a45d1e/steady.config.json",
+      "config_sha256": "0b0fd1dca3a5ccf781276f2a24ec527508b539542e5f35f274ede220eab41c8d",
+      "fault": {
+        "at_seconds": 600,
+        "duration_seconds": 10,
+        "service": "clickhouse_exporter"
+      },
+      "lanes": 64,
+      "name": "steady",
+      "profile": "steady",
+      "rpm": 3000,
+      "seconds": 1800
+    },
+    {
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-c3a45d1e/gateway-crash.config.json",
+      "config_sha256": "eb2f9cd9224339e183f856979d3354fcd142f6527e1cff3714e881255880fbf7",
+      "fault": {
+        "at_seconds": 3,
+        "duration_seconds": 2,
+        "service": "gateway"
+      },
+      "lanes": 2,
+      "name": "gateway-crash",
+      "profile": "diagnostic",
+      "rpm": 60,
+      "seconds": 12
+    }
+  ],
+  "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api"
+}
