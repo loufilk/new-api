@@ -33,7 +33,15 @@ The SQL was not executed when authored.
      direction. Give only separately reviewed base gateway permissions and
      never administrative, policy mutation or control-system privileges.
 - Deny PUBLIC grants on the fixture DB and public schema; do not blanket-change
-  another DB or role. The policy owner's DB CONNECT/CREATE/TEMP and runtime's
+  another DB or role. In this exact fresh fixture database, independently read
+  back the function ACL and revoke PUBLIC EXECUTE on
+  `pg_catalog.pg_control_system()` before the temporary installer grant. A
+  PUBLIC grant would otherwise leave both logins with effective EXECUTE after
+  the installer's direct grant is revoked. Seal by revoking that direct
+  grant, then verify that neither login has effective EXECUTE. This bootstrap
+  step is scoped to the pinned owned fixture database and is not a cluster-wide
+  or production permission change. The policy owner's DB CONNECT/CREATE/TEMP
+  and runtime's
   limits are bootstrapping prerequisites, not changes this installer performs.
   Do not grant extra privileges to satisfy a failed guard. Test identities and
   credentials stay within the isolated owned environment.

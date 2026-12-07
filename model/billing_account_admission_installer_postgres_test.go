@@ -102,6 +102,7 @@ func TestBillingAccountAdmissionInstallerPostgres(t *testing.T) {
 			"GRANT USAGE ON SCHEMA public TO " + runtime,
 			"GRANT USAGE,CREATE ON SCHEMA public TO " + policy,
 			"GRANT " + policy + " TO " + installer + " WITH SET TRUE, INHERIT FALSE, ADMIN FALSE",
+			"REVOKE EXECUTE ON FUNCTION pg_catalog.pg_control_system() FROM PUBLIC",
 			"GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO " + installer,
 		} {
 			require.NoError(t, db.Exec(statement).Error)
