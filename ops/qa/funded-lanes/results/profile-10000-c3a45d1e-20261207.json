@@ -1,0 +1,1035 @@
+{
+  "artifacts": {
+    "profiles/cpu-25s.pb.gz": {
+      "bytes": 171059,
+      "sha256": "c62ddd0352f0c2184cb66a0f66cf8b372460ded2af3891fc86cc160a075da8b7"
+    },
+    "profiles/cpu-selected-cumulative.txt": {
+      "bytes": 6821,
+      "sha256": "ac08e1ba5f54fd89f47129d0b6820566720a435ce3494d352172cc4f1f34ad1d"
+    },
+    "profiles/cpu-top-cumulative.txt": {
+      "bytes": 7051,
+      "sha256": "ba1a5764262ecd22c5986e4625f4ebddfba8a0b97f50d48bcd6425886dd82875"
+    },
+    "profiles/cpu-top.txt": {
+      "bytes": 3686,
+      "sha256": "b2171b70328f90bf7fba8b00805c131a8693c52314bb0b4331acddaa8d0d2e20"
+    },
+    "profiles/goroutine-05-representative-stacks.txt": {
+      "bytes": 79173,
+      "sha256": "847e3ba56889b6f93bd0b22707022823f82294e41584819e39d6a856aebadffb"
+    },
+    "profiles/goroutine-05-sql-wait-examples.txt": {
+      "bytes": 34996,
+      "sha256": "71a905c875f51afcb4fd7878327369a367a2e188eafae28977f953862aa725f9"
+    },
+    "profiles/goroutine-05.txt": {
+      "bytes": 4610335,
+      "sha256": "07df617eb53947a44250dfa038bb988ed96699e3e04a8af4c501694511f36216"
+    },
+    "profiles/goroutine-20-representative-stacks.txt": {
+      "bytes": 83600,
+      "sha256": "c8240948e711e69578a45e7e4118f2185d9e6685f74f14ea363a2d86ba2f777d"
+    },
+    "profiles/goroutine-20-sql-wait-examples.txt": {
+      "bytes": 34993,
+      "sha256": "1f1c73731e987ded932abeea8c5d871964675261546c7124c146fb5ef60e665b"
+    },
+    "profiles/goroutine-20.txt": {
+      "bytes": 13167336,
+      "sha256": "af3ef3e8a91709fac64da48bc3e809f696d66366611692feb715d3f391da5d3e"
+    },
+    "profiles/goroutine-summary.json": {
+      "bytes": 20159,
+      "sha256": "86c9e28c5e477d7ea4825ccd1ba25207288712df3483cff37b94f807c3c8e78b"
+    },
+    "profiles/receipt.json": {
+      "bytes": 7488,
+      "sha256": "2efece18c3bc98a8b0b8a6736b43b27cab7574f2620e97de36acf7449b5b2601"
+    },
+    "profiles/sql-pool-waiter-summary.json": {
+      "bytes": 5201,
+      "sha256": "786e0cde07954893a6b22bb89617d45451e94d38963ac0ff7a57b3bb9e7293f1"
+    }
+  },
+  "binary_sha256": "eb40b82775187c130a7f7cb313b081a5c5accdcd4d70e23638a4c8eb99747e85",
+  "cleanup": {
+    "all_owned_processes_stopped": true,
+    "failures": []
+  },
+  "cohorts": {
+    "control": {
+      "first_ms": {
+        "max": 7206.582783001068,
+        "p50": 2421.1571640043985,
+        "p95": 7196.727750997525,
+        "p99": 7206.582783001068,
+        "samples": 30
+      },
+      "mock_content_ms": {
+        "max": 0.0046570057747885585,
+        "p50": 0.002553999365773052,
+        "p95": 0.0044869957491755486,
+        "p99": 0.0046570057747885585,
+        "samples": 30
+      },
+      "original_ids": 30,
+      "paired_first_ms": {
+        "max": 5184.568470001977,
+        "p50": 400.8134370087646,
+        "p95": 5175.603159994353,
+        "p99": 5184.568470001977,
+        "samples": 30
+      },
+      "paired_terminal_ms": {
+        "max": 5184.736192000855,
+        "p50": 400.82806800637627,
+        "p95": 5175.608847996045,
+        "p99": 5184.736192000855,
+        "samples": 30
+      }
+    },
+    "hot_short": {
+      "first_ms": {
+        "max": 26957.6907350056,
+        "p50": 6452.244346000953,
+        "p95": 14117.665524994663,
+        "p99": 17658.817750998423,
+        "samples": 4500
+      },
+      "mock_content_ms": {
+        "max": 1.2605180017999373,
+        "p50": 0.002382999809924513,
+        "p95": 0.004175999492872506,
+        "p99": 0.01641499693505466,
+        "samples": 4500
+      },
+      "original_ids": 4500,
+      "paired_first_ms": {
+        "max": 24937.265353008115,
+        "p50": 4430.369172005157,
+        "p95": 12095.770366999204,
+        "p99": 15637.569344995427,
+        "samples": 4500
+      },
+      "paired_terminal_ms": {
+        "max": 24937.270010006614,
+        "p50": 4430.671287002042,
+        "p95": 12095.799060996796,
+        "p99": 15637.582265000674,
+        "samples": 4500
+      }
+    },
+    "hot_sse": {
+      "first_ms": {
+        "max": 21592.25403799792,
+        "p50": 6094.906405000074,
+        "p95": 13753.910847000952,
+        "p99": 16541.35216299619,
+        "samples": 500
+      },
+      "mock_content_ms": {
+        "max": 120066.71122300031,
+        "p50": 120001.05405999784,
+        "p95": 120002.26126299822,
+        "p99": 120006.67943599547,
+        "samples": 500
+      },
+      "original_ids": 500,
+      "paired_first_ms": {
+        "max": 19571.612012994592,
+        "p50": 4073.878828996385,
+        "p95": 11733.43970499991,
+        "p99": 14520.539024990285,
+        "samples": 500
+      },
+      "paired_terminal_ms": {
+        "max": 19588.003157994535,
+        "p50": 4089.745833996858,
+        "p95": 11753.267665008025,
+        "p99": 14532.254427991575,
+        "samples": 500
+      }
+    }
+  },
+  "configuration_sha256": "758e5ff6bba145b65c4392549ab3efe946171aae221e4a1b3c8cb148959bdaa7",
+  "created_wall": 1796634707.6076643,
+  "evidence_semantics": "Instrumented diagnostic preserves all original arrivals, financially settled rows and unresolved dispatched holds. CPU/goroutine capture overhead is included. Formal performance acceptance is not evaluated.",
+  "external_runner_sha256": "2b1805d4ec51fbf3ea368c7953ec5b6125ec4ec1e0f531eae8461e08988863ba",
+  "financial_drain_error": "drain-0 failed; see its owned log",
+  "financial_drain_satisfied": false,
+  "formal_acceptance": false,
+  "genuine_settled_pg_clickhouse": {
+    "clickhouse_raw_rows": 4909,
+    "identical_replays": 0,
+    "pg_buckets": 2,
+    "settled_original_ids": 4909
+  },
+  "grant_close_performed": false,
+  "grants_open": 64,
+  "held_quota": 1815,
+  "key_returned": 0,
+  "load": {
+    "active_after_drain": 0,
+    "active_at_plateau_end": 1933,
+    "arrival_seconds": 30.096502234999207,
+    "control_rpm": 60,
+    "counter": "perf_counter",
+    "drain_seconds": 130.11218722200283,
+    "first_ms": {
+      "max": 26957.6907350056,
+      "p50": 6373.1725530014955,
+      "p95": 14093.113666996942,
+      "p99": 17607.86380100035,
+      "samples": 5030
+    },
+    "fixture_id": "e754155f24f6",
+    "headers_delay_seconds": 2.0,
+    "interrupted": false,
+    "long_every": 10,
+    "max_inflight": 4096,
+    "max_schedule_lag_ms": 500,
+    "mock_after_drain": {
+      "active": 0,
+      "content_streams": 0,
+      "delay_ms": 20,
+      "fixture_id": "e754155f24f6",
+      "headers_delay_seconds": 2.0,
+      "model": "gpt-4o-mini",
+      "peak": 865,
+      "pid": 84,
+      "received": 5030,
+      "schema": "funded-lanes-mock-v1",
+      "stream_seconds": 120
+    },
+    "mock_at_start": {
+      "active": 0,
+      "content_streams": 0,
+      "delay_ms": 20,
+      "fixture_id": "e754155f24f6",
+      "headers_delay_seconds": 2.0,
+      "model": "gpt-4o-mini",
+      "peak": 0,
+      "pid": 84,
+      "process": {
+        "cmdline_bytes": 391,
+        "cmdline_sha256": "2f120c9def168c923b0f4883c5a0c418fc721151e228b43e3305f58eddd91051",
+        "exe": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+        "pid": 84,
+        "start_ticks": 3450499
+      },
+      "received": 0,
+      "schema": "funded-lanes-mock-v1",
+      "stream_seconds": 120
+    },
+    "outcomes": {
+      "success": 5030
+    },
+    "peak_client_active": 1940,
+    "pid": 2,
+    "planned": {
+      "control": 30,
+      "hot": 5000
+    },
+    "plateau_seconds": 30,
+    "retry_count": 0,
+    "rpm": 10000,
+    "run": "2d4f1ec5bae6",
+    "schema": "funded-lanes-load-summary-v1",
+    "started_counter": 34566.703187467,
+    "started_wall": 1796634438.7010593,
+    "stream_seconds": 120,
+    "unissued_after_stop": 0
+  },
+  "original_id_body_inventory_and_conservation_verified": true,
+  "owner_states": {
+    "lane_dispatched_v1": 121,
+    "lane_settled_v1": 4879,
+    "settled": 30
+  },
+  "paid_available": 63929879,
+  "paid_budget": 64000000,
+  "paid_returned": 0,
+  "per_grant": [
+    {
+      "both_budget_equations": true,
+      "dispatched": 4,
+      "held_quota": 60,
+      "lane_id": "qa_e754155f24f6_0",
+      "owners": 86,
+      "settled": 82,
+      "spent_quota": 1148
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_e754155f24f6_1",
+      "owners": 105,
+      "settled": 102,
+      "spent_quota": 1428
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_10",
+      "owners": 76,
+      "settled": 76,
+      "spent_quota": 1064
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_11",
+      "owners": 80,
+      "settled": 79,
+      "spent_quota": 1106
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_12",
+      "owners": 75,
+      "settled": 73,
+      "spent_quota": 1022
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_13",
+      "owners": 62,
+      "settled": 60,
+      "spent_quota": 840
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_14",
+      "owners": 84,
+      "settled": 83,
+      "spent_quota": 1162
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_15",
+      "owners": 73,
+      "settled": 71,
+      "spent_quota": 994
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_16",
+      "owners": 81,
+      "settled": 79,
+      "spent_quota": 1106
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_17",
+      "owners": 78,
+      "settled": 77,
+      "spent_quota": 1078
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_18",
+      "owners": 83,
+      "settled": 81,
+      "spent_quota": 1134
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 4,
+      "held_quota": 60,
+      "lane_id": "qa_e754155f24f6_19",
+      "owners": 79,
+      "settled": 75,
+      "spent_quota": 1050
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_2",
+      "owners": 79,
+      "settled": 78,
+      "spent_quota": 1092
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_20",
+      "owners": 78,
+      "settled": 77,
+      "spent_quota": 1078
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_21",
+      "owners": 79,
+      "settled": 77,
+      "spent_quota": 1078
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 4,
+      "held_quota": 60,
+      "lane_id": "qa_e754155f24f6_22",
+      "owners": 94,
+      "settled": 90,
+      "spent_quota": 1260
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 4,
+      "held_quota": 60,
+      "lane_id": "qa_e754155f24f6_23",
+      "owners": 72,
+      "settled": 68,
+      "spent_quota": 952
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_24",
+      "owners": 99,
+      "settled": 97,
+      "spent_quota": 1358
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_25",
+      "owners": 68,
+      "settled": 68,
+      "spent_quota": 952
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_26",
+      "owners": 77,
+      "settled": 77,
+      "spent_quota": 1078
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_27",
+      "owners": 76,
+      "settled": 74,
+      "spent_quota": 1036
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_e754155f24f6_28",
+      "owners": 73,
+      "settled": 70,
+      "spent_quota": 980
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_29",
+      "owners": 72,
+      "settled": 71,
+      "spent_quota": 994
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_3",
+      "owners": 83,
+      "settled": 81,
+      "spent_quota": 1134
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_30",
+      "owners": 80,
+      "settled": 79,
+      "spent_quota": 1106
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_31",
+      "owners": 86,
+      "settled": 86,
+      "spent_quota": 1204
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_32",
+      "owners": 55,
+      "settled": 55,
+      "spent_quota": 770
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_33",
+      "owners": 87,
+      "settled": 85,
+      "spent_quota": 1190
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_34",
+      "owners": 72,
+      "settled": 70,
+      "spent_quota": 980
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_35",
+      "owners": 75,
+      "settled": 73,
+      "spent_quota": 1022
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_e754155f24f6_36",
+      "owners": 61,
+      "settled": 58,
+      "spent_quota": 812
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_37",
+      "owners": 73,
+      "settled": 71,
+      "spent_quota": 994
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_38",
+      "owners": 73,
+      "settled": 72,
+      "spent_quota": 1008
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_39",
+      "owners": 79,
+      "settled": 77,
+      "spent_quota": 1078
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_e754155f24f6_4",
+      "owners": 85,
+      "settled": 82,
+      "spent_quota": 1148
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_e754155f24f6_40",
+      "owners": 90,
+      "settled": 87,
+      "spent_quota": 1218
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_41",
+      "owners": 81,
+      "settled": 81,
+      "spent_quota": 1134
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_42",
+      "owners": 71,
+      "settled": 70,
+      "spent_quota": 980
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 4,
+      "held_quota": 60,
+      "lane_id": "qa_e754155f24f6_43",
+      "owners": 65,
+      "settled": 61,
+      "spent_quota": 854
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 4,
+      "held_quota": 60,
+      "lane_id": "qa_e754155f24f6_44",
+      "owners": 78,
+      "settled": 74,
+      "spent_quota": 1036
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_45",
+      "owners": 63,
+      "settled": 62,
+      "spent_quota": 868
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_46",
+      "owners": 75,
+      "settled": 73,
+      "spent_quota": 1022
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 5,
+      "held_quota": 75,
+      "lane_id": "qa_e754155f24f6_47",
+      "owners": 85,
+      "settled": 80,
+      "spent_quota": 1120
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_48",
+      "owners": 76,
+      "settled": 75,
+      "spent_quota": 1050
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_49",
+      "owners": 83,
+      "settled": 81,
+      "spent_quota": 1134
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 4,
+      "held_quota": 60,
+      "lane_id": "qa_e754155f24f6_5",
+      "owners": 67,
+      "settled": 63,
+      "spent_quota": 882
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_50",
+      "owners": 105,
+      "settled": 103,
+      "spent_quota": 1442
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_51",
+      "owners": 91,
+      "settled": 89,
+      "spent_quota": 1246
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_52",
+      "owners": 73,
+      "settled": 71,
+      "spent_quota": 994
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_53",
+      "owners": 78,
+      "settled": 77,
+      "spent_quota": 1078
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 4,
+      "held_quota": 60,
+      "lane_id": "qa_e754155f24f6_54",
+      "owners": 81,
+      "settled": 77,
+      "spent_quota": 1078
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_55",
+      "owners": 77,
+      "settled": 76,
+      "spent_quota": 1064
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_56",
+      "owners": 92,
+      "settled": 91,
+      "spent_quota": 1274
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_57",
+      "owners": 78,
+      "settled": 78,
+      "spent_quota": 1092
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_58",
+      "owners": 59,
+      "settled": 58,
+      "spent_quota": 812
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_59",
+      "owners": 70,
+      "settled": 68,
+      "spent_quota": 952
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_6",
+      "owners": 86,
+      "settled": 84,
+      "spent_quota": 1176
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_e754155f24f6_60",
+      "owners": 70,
+      "settled": 68,
+      "spent_quota": 952
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_e754155f24f6_61",
+      "owners": 64,
+      "settled": 63,
+      "spent_quota": 882
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_62",
+      "owners": 85,
+      "settled": 85,
+      "spent_quota": 1190
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_e754155f24f6_63",
+      "owners": 81,
+      "settled": 78,
+      "spent_quota": 1092
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_e754155f24f6_7",
+      "owners": 89,
+      "settled": 86,
+      "spent_quota": 1204
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_e754155f24f6_8",
+      "owners": 72,
+      "settled": 69,
+      "spent_quota": 966
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_e754155f24f6_9",
+      "owners": 77,
+      "settled": 77,
+      "spent_quota": 1078
+    }
+  ],
+  "pg_child_cpu_available": false,
+  "pg_child_sampling_failures": [
+    {
+      "detail": "[Errno 2] No such file or directory: '/proc/62/task/62/children'",
+      "error": "FileNotFoundError",
+      "planned_seconds": 0
+    },
+    {
+      "detail": "[Errno 2] No such file or directory: '/proc/62/task/62/children'",
+      "error": "FileNotFoundError",
+      "planned_seconds": 5
+    },
+    {
+      "detail": "[Errno 2] No such file or directory: '/proc/62/task/62/children'",
+      "error": "FileNotFoundError",
+      "planned_seconds": 10
+    },
+    {
+      "detail": "[Errno 2] No such file or directory: '/proc/62/task/62/children'",
+      "error": "FileNotFoundError",
+      "planned_seconds": 15
+    },
+    {
+      "detail": "[Errno 2] No such file or directory: '/proc/62/task/62/children'",
+      "error": "FileNotFoundError",
+      "planned_seconds": 20
+    },
+    {
+      "detail": "[Errno 2] No such file or directory: '/proc/62/task/62/children'",
+      "error": "FileNotFoundError",
+      "planned_seconds": 25
+    },
+    {
+      "detail": "[Errno 2] No such file or directory: '/proc/62/task/62/children'",
+      "error": "FileNotFoundError",
+      "planned_seconds": 30
+    },
+    {
+      "detail": "[Errno 2] No such file or directory: '/proc/62/task/62/children'",
+      "error": "FileNotFoundError",
+      "planned_seconds": 35
+    }
+  ],
+  "pool_observation": {
+    "funded_control": {
+      "configured_max_open": [
+        4
+      ],
+      "peak_in_use": 3,
+      "pool_identity": "0x275a99506d00",
+      "samples": 192,
+      "wait_count": 0,
+      "wait_duration_ms": 0.0
+    },
+    "funded_requests": {
+      "configured_max_open": [
+        16
+      ],
+      "peak_in_use": 16,
+      "pool_identity": "0x275a995065b0",
+      "samples": 192,
+      "wait_count": 23056,
+      "wait_duration_ms": 26454527.30506
+    },
+    "ordinary": {
+      "configured_max_open": [
+        16
+      ],
+      "peak_in_use": 16,
+      "pool_identity": "0x275a9981c8f0",
+      "samples": 192,
+      "wait_count": 9942,
+      "wait_duration_ms": 65716.34063
+    }
+  },
+  "postgres_observation": {
+    "deadlocks": 0,
+    "minimum_disk_free_bytes": 10072518656,
+    "peak_backends": 56,
+    "peak_database_bytes": 67049151,
+    "peak_io_waiters": 1,
+    "peak_lock_waiters": 1,
+    "peak_wal_bytes": 134217728,
+    "sample_query_ms": {
+      "max": 119.85311100579565,
+      "p50": 46.42491000413429,
+      "p95": 111.26917500223499,
+      "p99": 119.85311100579565,
+      "samples": 38
+    },
+    "samples": 38,
+    "wait_semantics": "sampled simultaneous PG waiters; per-ID phase durations and sql.DB waits are reported separately"
+  },
+  "profile_captures": [
+    {
+      "actual_start_seconds": 5.001136354003393,
+      "bytes": 4610335,
+      "captured": true,
+      "content_type": "text/plain; charset=utf-8",
+      "elapsed_ms": 242.0490910008084,
+      "ended_counter": 34571.946372912,
+      "ended_wall": 1796634443.944243,
+      "gateway_identity_after": {
+        "cmdline_bytes": 99,
+        "cmdline_sha256": "bbba3c61d73169d9fb9fec41f04833b8add674aed3d5c496ae4c33cb29a8df03",
+        "exe": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/gateway",
+        "pid": 842,
+        "start_ticks": 3456456
+      },
+      "gateway_identity_before": {
+        "cmdline_bytes": 99,
+        "cmdline_sha256": "bbba3c61d73169d9fb9fec41f04833b8add674aed3d5c496ae4c33cb29a8df03",
+        "exe": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/gateway",
+        "pid": 842,
+        "start_ticks": 3456456
+      },
+      "name": "goroutine-05.txt",
+      "planned_start_seconds": 5,
+      "sha256": "07df617eb53947a44250dfa038bb988ed96699e3e04a8af4c501694511f36216",
+      "started_counter": 34571.704323821,
+      "started_wall": 1796634443.7021935,
+      "status": 200,
+      "url": "http://127.0.0.1:8005/debug/pprof/goroutine?debug=2"
+    },
+    {
+      "actual_start_seconds": 20.00142611999763,
+      "bytes": 13167336,
+      "captured": true,
+      "content_type": "text/plain; charset=utf-8",
+      "elapsed_ms": 700.2101239995682,
+      "ended_counter": 34587.404823711,
+      "ended_wall": 1796634459.402693,
+      "gateway_identity_after": {
+        "cmdline_bytes": 99,
+        "cmdline_sha256": "bbba3c61d73169d9fb9fec41f04833b8add674aed3d5c496ae4c33cb29a8df03",
+        "exe": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/gateway",
+        "pid": 842,
+        "start_ticks": 3456456
+      },
+      "gateway_identity_before": {
+        "cmdline_bytes": 99,
+        "cmdline_sha256": "bbba3c61d73169d9fb9fec41f04833b8add674aed3d5c496ae4c33cb29a8df03",
+        "exe": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/gateway",
+        "pid": 842,
+        "start_ticks": 3456456
+      },
+      "name": "goroutine-20.txt",
+      "planned_start_seconds": 20,
+      "sha256": "af3ef3e8a91709fac64da48bc3e809f696d66366611692feb715d3f391da5d3e",
+      "started_counter": 34586.704613587,
+      "started_wall": 1796634458.7024832,
+      "status": 200,
+      "url": "http://127.0.0.1:8005/debug/pprof/goroutine?debug=2"
+    },
+    {
+      "actual_start_seconds": 5.004338396000094,
+      "bytes": 171059,
+      "captured": true,
+      "content_type": "application/octet-stream",
+      "elapsed_ms": 25260.768034997454,
+      "ended_counter": 34596.968293898,
+      "ended_wall": 1796634468.9661636,
+      "gateway_identity_after": {
+        "cmdline_bytes": 99,
+        "cmdline_sha256": "bbba3c61d73169d9fb9fec41f04833b8add674aed3d5c496ae4c33cb29a8df03",
+        "exe": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/gateway",
+        "pid": 842,
+        "start_ticks": 3456456
+      },
+      "gateway_identity_before": {
+        "cmdline_bytes": 99,
+        "cmdline_sha256": "bbba3c61d73169d9fb9fec41f04833b8add674aed3d5c496ae4c33cb29a8df03",
+        "exe": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-c3a45d1e/gateway",
+        "pid": 842,
+        "start_ticks": 3456456
+      },
+      "name": "cpu-25s.pb.gz",
+      "planned_start_seconds": 5,
+      "sha256": "c62ddd0352f0c2184cb66a0f66cf8b372460ded2af3891fc86cc160a075da8b7",
+      "started_counter": 34571.707525863,
+      "started_wall": 1796634443.7053957,
+      "status": 200,
+      "url": "http://127.0.0.1:8005/debug/pprof/profile?seconds=25"
+    }
+  ],
+  "root_balances": {
+    "control": {
+      "debited": 420,
+      "key_remaining": 999999580,
+      "root_paid_remaining": 999999580,
+      "spent": 420
+    },
+    "hot": {
+      "debited": 64000000,
+      "key_remaining": 936000000,
+      "root_paid_remaining": 936000000,
+      "spent": 68306
+    }
+  },
+  "schema": "funded-lanes-profile-diagnostic-summary-v1",
+  "source_clean_after_cleanup": true,
+  "source_revision": "c3a45d1e506417fc0686fedc4edec68b91f21d27",
+  "spent_quota": 68306
+}

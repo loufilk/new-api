@@ -1,0 +1,79 @@
+File: gateway
+Build ID: 220142f04fe44074fd008f476d3ec5877bb2576b
+Type: cpu
+Time: 2026-12-07 18:07:23 JST
+Duration: 25s, Total samples = 35.18s (140.71%)
+Showing nodes accounting for 7.83s, 22.26% of 35.18s total
+Dropped 1555 nodes (cum <= 0.18s)
+Showing top 70 nodes out of 499
+      flat  flat%   sum%        cum   cum%
+     0.01s 0.028% 0.028%     24.25s 68.93%  github.com/gin-gonic/gin.(*Context).Next
+         0     0% 0.028%     24.11s 68.53%  github.com/QuantumNous/new-api/middleware.BodyStorageCleanup.func1
+         0     0% 0.028%     24.11s 68.53%  github.com/QuantumNous/new-api/middleware.RouteTag.func1
+         0     0% 0.028%     24.11s 68.53%  github.com/QuantumNous/new-api/middleware.StatsMiddleware.func1
+         0     0% 0.028%     24.11s 68.53%  github.com/QuantumNous/new-api/middleware.SystemPerformanceCheck.func1
+     0.01s 0.028% 0.057%     24.11s 68.53%  github.com/QuantumNous/new-api/middleware.relayTokenAuth.func1
+         0     0% 0.057%     23.98s 68.16%  github.com/QuantumNous/new-api/middleware.DecompressRequestMiddleware.func1
+         0     0% 0.057%     23.93s 68.02%  github.com/QuantumNous/new-api/router.setProcessRouterWithRegistry.func2
+         0     0% 0.057%     23.62s 67.14%  github.com/gin-gonic/gin.LoggerWithConfig.func1
+         0     0% 0.057%     22.65s 64.38%  github.com/QuantumNous/new-api/middleware.snapshotAccessLogPath.func1
+         0     0% 0.057%     21.58s 61.34%  github.com/QuantumNous/new-api/middleware.redactTaskArtifactAccessQuery.func1
+         0     0% 0.057%     20.39s 57.96%  github.com/QuantumNous/new-api/middleware.I18n.func1
+         0     0% 0.057%     20.29s 57.67%  github.com/QuantumNous/new-api/middleware.ModelRequestRateLimit.func1
+         0     0% 0.057%     19.81s 56.31%  github.com/QuantumNous/new-api/middleware.Distribute.func1
+         0     0% 0.057%     19.81s 56.31%  github.com/QuantumNous/new-api/middleware.scopedChatReservationIngress.func1
+         0     0% 0.057%     19.75s 56.14%  github.com/QuantumNous/new-api/middleware.Version.func1
+     0.01s 0.028% 0.085%     19.22s 54.63%  github.com/QuantumNous/new-api/controller.Relay
+         0     0% 0.085%     19.22s 54.63%  github.com/QuantumNous/new-api/router.SetRelayRouter.func9
+         0     0% 0.085%     18.61s 52.90%  github.com/QuantumNous/new-api/middleware.RequestId.func1
+         0     0% 0.085%     18.34s 52.13%  gorm.io/gorm.(*DB).Transaction
+         0     0% 0.085%     17.48s 49.69%  github.com/gin-gonic/gin.CustomRecoveryWithWriter.func1
+         0     0% 0.085%     16.36s 46.50%  github.com/gin-gonic/gin.(*Engine).handleHTTPRequest
+         0     0% 0.085%     15.95s 45.34%  github.com/QuantumNous/new-api/controller.relayHandler
+         0     0% 0.085%     15.95s 45.34%  github.com/QuantumNous/new-api/relay.TextHelper
+     0.01s 0.028%  0.11%     15.66s 44.51%  github.com/gin-gonic/gin.(*Engine).ServeHTTP
+         0     0%  0.11%     14.97s 42.55%  github.com/QuantumNous/new-api/pkg/lifecycle.(*Gate).Wrap.func1
+         0     0%  0.11%     14.73s 41.87%  net/http.HandlerFunc.ServeHTTP
+         0     0%  0.11%     13.54s 38.49%  net/http.serverHandler.ServeHTTP
+     0.06s  0.17%  0.28%     12.63s 35.90%  gorm.io/gorm.(*processor).Execute
+     0.02s 0.057%  0.34%     12.49s 35.50%  net/http.(*conn).serve
+     0.03s 0.085%  0.43%     11.41s 32.43%  database/sql.withLock
+         0     0%  0.43%      9.42s 26.78%  github.com/QuantumNous/new-api/model.withBillingLaneV1Savepoint
+         0     0%  0.43%      9.29s 26.41%  github.com/QuantumNous/new-api/relay/channel.DoApiRequest (inline)
+         0     0%  0.43%      9.29s 26.41%  github.com/QuantumNous/new-api/relay/channel.doAdaptorHTTPRequest
+         0     0%  0.43%      9.29s 26.41%  github.com/QuantumNous/new-api/relay/channel/openai.(*Adaptor).DoRequest
+         0     0%  0.43%      9.25s 26.29%  github.com/QuantumNous/new-api/relay/channel.doPreparedChannelHTTPRequest
+     0.02s 0.057%  0.48%      8.81s 25.04%  github.com/QuantumNous/new-api/service.SendFundedLaneHTTPAttempt
+     0.03s 0.085%  0.57%      8.62s 24.50%  database/sql.(*DB).queryDC
+     0.03s 0.085%  0.65%      8.12s 23.08%  gorm.io/gorm/callbacks.Query
+     0.03s 0.085%  0.74%      8.01s 22.77%  database/sql.(*DB).queryDC.func1
+     0.02s 0.057%   0.8%      7.90s 22.46%  database/sql.ctxDriverQuery
+     0.01s 0.028%  0.82%      7.88s 22.40%  github.com/jackc/pgx/v5/stdlib.(*Conn).QueryContext
+     0.05s  0.14%  0.97%      7.60s 21.60%  github.com/jackc/pgx/v5.(*Conn).Query
+     0.01s 0.028%  0.99%      7.24s 20.58%  internal/poll.ignoringEINTRIO (inline)
+     7.24s 20.58% 21.57%      7.24s 20.58%  internal/runtime/syscall/linux.Syscall6
+     0.03s 0.085% 21.66%      7.23s 20.55%  syscall.Syscall
+     0.02s 0.057% 21.72%      7.12s 20.24%  syscall.RawSyscall6
+     0.01s 0.028% 21.75%      6.37s 18.11%  net.(*conn).Write
+     0.01s 0.028% 21.77%      6.36s 18.08%  internal/poll.(*FD).Write
+     0.04s  0.11% 21.89%      6.36s 18.08%  net.(*netFD).Write
+         0     0% 21.89%      6.29s 17.88%  syscall.Write (inline)
+         0     0% 21.89%      6.29s 17.88%  syscall.write
+     0.01s 0.028% 21.92%      6.28s 17.85%  database/sql.(*Tx).QueryContext
+     0.01s 0.028% 21.94%      5.93s 16.86%  github.com/QuantumNous/new-api/service.PostTextConsumeQuota
+         0     0% 21.94%      5.85s 16.63%  github.com/jackc/pgx/v5/pgconn.(*PgConn).flushWithPotentialWriteReadDeadlock
+     0.03s 0.085% 22.03%      5.63s 16.00%  github.com/jackc/pgx/v5/pgproto3.(*Frontend).Flush
+     0.03s 0.085% 22.11%      5.20s 14.78%  runtime.systemstack
+         0     0% 22.11%      4.85s 13.79%  github.com/QuantumNous/new-api/service.(*BillingSession).Settle
+         0     0% 22.11%      4.85s 13.79%  github.com/QuantumNous/new-api/service.(*BillingSession).settleFundedLaneLocked
+         0     0% 22.11%      4.85s 13.79%  github.com/QuantumNous/new-api/service.SettleBilling
+         0     0% 22.11%      4.85s 13.79%  github.com/QuantumNous/new-api/service.settleObservedTextBilling
+     0.03s 0.085% 22.20%      4.81s 13.67%  github.com/jackc/pgx/v5/pgconn.(*PgConn).ExecStatement
+     0.02s 0.057% 22.26%      4.40s 12.51%  github.com/jackc/pgx/v5/pgconn.(*PgConn).execExtendedSuffix
+         0     0% 22.26%      4.39s 12.48%  github.com/QuantumNous/new-api/service.(*BillingSession).prepareFundedLaneOwnerLocked
+         0     0% 22.26%      4.22s 12.00%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Reserve
+         0     0% 22.26%      4.06s 11.54%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve
+         0     0% 22.26%      4.01s 11.40%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).PrepareFencedDispatch
+         0     0% 22.26%      4.01s 11.40%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).MarkDispatch (inline)
+         0     0% 22.26%      4.01s 11.40%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).markDispatch
+         0     0% 22.26%      3.79s 10.77%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction

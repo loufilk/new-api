@@ -1,0 +1,121 @@
+{
+  "goroutine-05.txt": {
+    "by_first_application_frame": {
+      "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction": 35,
+      "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Observe": 30,
+      "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve": 42,
+      "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Settle": 32,
+      "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).markDispatch": 33
+    },
+    "sql_pool_waiters": 172,
+    "top_application_chains": [
+      {
+        "count": 42,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Reserve",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).prepareFundedLaneOwnerLocked",
+          "github.com/QuantumNous/new-api/service.SendFundedLaneHTTPAttempt"
+        ]
+      },
+      {
+        "count": 35,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneV1DispatchAttempt).sendUntilWritten.func5"
+        ]
+      },
+      {
+        "count": 33,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).markDispatch",
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).MarkDispatch",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).PrepareFencedDispatch",
+          "github.com/QuantumNous/new-api/service.SendFundedLaneHTTPAttempt"
+        ]
+      },
+      {
+        "count": 32,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Settle",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Settle",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).settleFundedLaneLocked",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).Settle"
+        ]
+      },
+      {
+        "count": 30,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Observe",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Observe",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).settleFundedLaneLocked",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).Settle"
+        ]
+      }
+    ]
+  },
+  "goroutine-20.txt": {
+    "by_first_application_frame": {
+      "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction": 191,
+      "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Observe": 152,
+      "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve": 188,
+      "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Settle": 121,
+      "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).markDispatch": 203
+    },
+    "sql_pool_waiters": 855,
+    "top_application_chains": [
+      {
+        "count": 203,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).markDispatch",
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).MarkDispatch",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).PrepareFencedDispatch",
+          "github.com/QuantumNous/new-api/service.SendFundedLaneHTTPAttempt"
+        ]
+      },
+      {
+        "count": 188,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Reserve",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).prepareFundedLaneOwnerLocked",
+          "github.com/QuantumNous/new-api/service.SendFundedLaneHTTPAttempt"
+        ]
+      },
+      {
+        "count": 187,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneV1DispatchAttempt).sendUntilWritten.func5"
+        ]
+      },
+      {
+        "count": 152,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Observe",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Observe",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).settleFundedLaneLocked",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).Settle"
+        ]
+      },
+      {
+        "count": 121,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Settle",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Settle",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).settleFundedLaneLocked",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).Settle"
+        ]
+      },
+      {
+        "count": 4,
+        "frames": [
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction",
+          "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).ActiveGrants",
+          "github.com/QuantumNous/new-api/service.(*fundedLaneService).grantHints",
+          "github.com/QuantumNous/new-api/service.(*BillingSession).prepareFundedLaneOwnerLocked"
+        ]
+      }
+    ]
+  }
+}
