@@ -42,10 +42,45 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   remain in their logs; only fixture setup was corrected, with no production
   guard relaxation. Full source and evidence hashes are recorded in
   `../qa/funded-lanes/results/sql-roundtrip-regressions-20261207.json`.
-- The next clean build must still pass the fixed 16/4/16, GOMAXPROCS=2 sequence:
-  30-second 10k graceful diagnosis, 300-second 5k and 10k steps, 1,800-second
-  sustained run and the original 90-second-lease gateway crash. Both bf
-  capacity failures below remain failed. Performance qualification is pending.
+- Clean candidate `880e8263` was built with all four binaries pinned and ran
+  the first fixed 16/4/16, GOMAXPROCS=2 diagnosis. It failed as detailed below.
+  Its successor 300-second 5k and 10k steps, 1,800-second sustained run and
+  original 90-second-lease gateway crash remain unstarted. Both bf capacity
+  failures also remain failed. Performance qualification is pending.
+
+## 880e8263 SQL-roundtrip diagnostic checkpoint
+
+- All four binaries were built from clean commit
+  `880e82639d883d1755aabaff4e8cfd9c7c9030c0`. Removing fourteen measured
+  request-path SQL statements did not make the 10,000 RPM profile pass.
+- The original 30-second profile sent all 5,030 planned requests exactly once:
+  4,861 succeeded and 169 ended with ClientOSError. Retry and unissued counts
+  were zero. All 30 ordinary requests and 481 complete 120-second SSE requests
+  succeeded. The successful-response first-content P95 was 10,475.189 ms;
+  this metric uses the complete parsed body for buffered Chat and first parsed
+  content for SSE. It is not a per-stage SQL time or a raw network TTFB.
+- The gateway had 371 already-content-producing streams at the predeclared
+  SIGTERM. Those streams drained and the gateway exited naturally with code
+  zero after 125.737 seconds. All HTTP work completed, while the original
+  300-second financial drain failed. The diagnostic remains failed under the
+  original performance, completion and evidence gates.
+- Read-only reopening of the same original PostgreSQL and ClickHouse state
+  found 4,811 lane and 30 ordinary settled owners. Every one of the 4,841
+  original settled IDs matched the exact projection tuples and acknowledged
+  payload hashes. Twenty dispatched owners retain 300 quota; lane spent is
+  67,354, all 64 grants remain open, and paid/Key returns are zero. Original
+  IDs, received-body digests, root balances and both per-grant conservation
+  equations passed. No upstream attempt was replayed.
+- Original services and the read-only reopening all stopped successfully,
+  with unchanged owner/grant state across the reopening. Raw failed summaries,
+  hold-conservation proof and the reopening receipt are saved as
+  `../qa/funded-lanes/results/sql49-graceful-10000-20261207.json`,
+  `sql49-graceful-10000-held-20261207.json` and
+  `sql49-graceful-10000-readonly-20261207.json`.
+- The next investigation uses the same frozen binaries and request load in a
+  separate owned fixture, with predeclared PG statement/wait/backend-CPU and
+  Go profiles. Its instrumentation overhead and shorter diagnostic financial
+  observation are recorded separately; it cannot replace formal acceptance.
 
 ## bf5437fb diagnostic checkpoint
 
