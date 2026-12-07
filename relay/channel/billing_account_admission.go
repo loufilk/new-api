@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/QuantumNous/new-api/internal/fundedhttp"
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
@@ -81,5 +82,8 @@ func prepareBillingAdmissionNativeHTTP(c *gin.Context, req *http.Request, info *
 	}
 	// Temporary inspection reader only; remove immediately before client.Do.
 	native.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
+	if service.IsFundedLaneSession(info) {
+		return native, fundedhttp.Client(), data, nil
+	}
 	return native, billingAdmissionNativeClient(), data, nil
 }

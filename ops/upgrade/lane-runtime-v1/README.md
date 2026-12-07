@@ -130,15 +130,30 @@ The sealed version-1 codec and fixture continue to require a positive version.
 
 `Reserve` claims the common request ID and updates the original lane atomically.
 `PrepareFencedDispatch` returns a one-use attempt only after a fresh outer
-dispatch COMMIT ACK. `Send` holds the lane control fence until response headers;
-its callback must forbid redirects/retries and return at headers. It does not
-hold a root User/Key lock. The original request context remains alive for the
-120-second SSE body after the short header transaction ends. No recovery lookup
-or copied receipt can create another attempt.
+dispatch COMMIT ACK. Serving uses `SendUntilWritten`: its owned HTTP/1 transport
+holds the lane control fence until the complete immutable request has actually
+been written to the plaintext connection, then waits for the SQL COMMIT ACK.
+The transport verifies the actual fixed Content-Length and body SHA-256 at that
+boundary. HTTPS uses the same observer outside the normally verified TLS
+connection. Redirects, HTTP/2 replay, GetBody replay and idempotency retry headers
+are unavailable on this path; idle HTTP/1 connections remain reusable.
+
+The request database connection is released before waiting for response headers
+or the 120-second SSE body. The original request cancellation remains attached
+to that network lifetime. A socket write that is still stopping retains the
+database fence; failed writes and missing COMMIT acknowledgements retain the
+original dispatched owner. No recovery lookup or copied receipt can create
+another attempt. The compatibility `Send` method keeps its original header
+boundary, but the serving adapter does not use it.
+
+`httptrace.WroteRequest` and body EOF are deliberately insufficient evidence.
+In the pinned Go transport the final buffered socket flush can occur after the
+WroteRequest callback. `internal/fundedhttp` observes successful real connection
+writes and joins their callbacks before reporting a failed attempt.
 
 `Observe` durably records trusted terminal evidence. `Settle` atomically changes
 held/spent amounts, the terminal owner, immutable settlement event, generic
-analytical outbox and lane statistics queue. Old policy, expired lease or revoked
+analytical outbox, lane statistics queue and usage-log correction queue. Old policy, expired lease or revoked
 credential cannot redirect that existing owner's settlement. Duplicate work
 must match the complete original evidence. `CancelBeforeDispatch` is restricted
 to a definitively held, never-dispatched owner and writes its own receipt.

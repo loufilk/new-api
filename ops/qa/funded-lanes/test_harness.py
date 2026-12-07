@@ -32,7 +32,7 @@ def transport_fixture():
                 "duration_ms": duration + 10, "first_ms": 20, "request_id": who + "_" + str(n),
                 "outcome": "success", "status": 200, "terminal": True, "usage": USAGE, "upstream_attempt_id": attempt})
             mocks.append({"fixture_id": marker, "upstream_attempt_id": attempt, "terminal": True, "stream": long,
-                "usage": USAGE, "first_ms": 10, "duration_ms": duration})
+                "usage": USAGE, "headers_ms": 10, "first_ms": 10, "duration_ms": duration})
     limits = {"window_seconds": 10, "warmup_seconds": 10, "min_steady_windows": 2,
         "min_first_success_ratio": .99, "min_steady_completion_ratio": .95,
         "max_first_p95_ms": {name: 1000 for name in ("hot_short", "hot_sse", "control")},
@@ -109,6 +109,30 @@ class ArrivalGates(unittest.TestCase):
     def test_complete_well_paced_evidence(self):
         clock, clients, mocks, limits = transport_fixture()
         self.assertTrue(evaluate(clock, clients, mocks, limits)["accepted"])
+
+    def test_native_headers_wait_is_reported_separately_without_hiding_end_to_end_time(self):
+        clock, clients, mocks, limits = transport_fixture()
+        clock["headers_delay_seconds"] = 2
+        for row in clients:
+            row["first_ms"] += 2000
+            row["duration_ms"] += 2000
+        for row in mocks:
+            row["headers_delay_seconds"] = 2
+            for name in ("headers_ms", "first_ms", "duration_ms"):
+                row[name] += 2000
+        result = evaluate(clock, clients, mocks, limits)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["cohorts"]["control"]["first_ms"]["p95"], 2020)
+        self.assertEqual(result["cohorts"]["control"]["first_overhead_ms"]["p95"], 10)
+        self.assertEqual(result["cohorts"]["control"]["native_headers_ms"]["p95"], 2010)
+        self.assertTrue(any("overall_first_ms_p95" in failure for failure in result["failures"]))
+        self.assertFalse(any("first_overhead_ms" in failure for failure in result["failures"]))
+
+    def test_declared_delay_cannot_replace_actual_upstream_wait(self):
+        clock, clients, mocks, _ = transport_fixture()
+        clock["headers_delay_seconds"] = 2
+        with self.assertRaisesRegex(ValueError, "actual upstream headers wait"):
+            verify_transport(clock, clients, mocks)
 
     def test_eventual_success_does_not_hide_sustained_backlog(self):
         clock, clients, mocks, limits = transport_fixture()

@@ -64,11 +64,14 @@ def verify_transport(clock, clients, mocks):
         marker, attempt = row.get("fixture_id"), row.get("upstream_attempt_id", "")
         require(marker in by_marker and ATTEMPT.fullmatch(attempt) and attempt not in upstream,
                 "orphan or duplicate actual upstream attempt")
-        require(row.get("usage") == USAGE and all(valid_number(row.get(key)) for key in ("first_ms", "duration_ms")),
+        require(row.get("usage") == USAGE and all(valid_number(row.get(key)) for key in ("headers_ms", "first_ms", "duration_ms")),
                 "mock has invalid token or duration evidence")
-        require(row["first_ms"] <= row["duration_ms"], "mock first content occurs after completion")
+        require(row["headers_ms"] <= row["first_ms"] <= row["duration_ms"], "mock native phase order is invalid")
+        delay = clock.get("headers_delay_seconds", 0)
+        require(row.get("headers_delay_seconds", 0) == delay and row["headers_ms"] >= delay * 1000 - 5,
+                "actual upstream headers wait differs from the declared delay")
         if row.get("stream") and row.get("terminal"):
-            require(row["duration_ms"] >= clock["stream_seconds"] * 1000 - 10,
+            require(row["duration_ms"] - row["first_ms"] >= clock["stream_seconds"] * 1000 - 10,
                     "long upstream stream was shortened")
         upstream[attempt] = row
         attempts_by_marker[marker] += 1
@@ -85,17 +88,25 @@ def evaluate(clock, clients, mocks, limits):
     by_marker, upstream = verify_transport(clock, clients, mocks)
     duration = clock["plateau_seconds"]
     window, warmup = limits["window_seconds"], limits["warmup_seconds"]
-    require(type(window) is int and window >= 5 and type(warmup) is int and warmup >= clock["stream_seconds"],
-            "steady windows must exclude the declared stream warmup")
+    require(type(window) is int and window >= 5 and type(warmup) is int
+            and warmup >= clock["stream_seconds"] + clock.get("headers_delay_seconds", 0),
+            "steady windows must exclude the declared headers plus stream warmup")
+    thresholds = (("first_ms", limits["max_first_p95_ms"]),
+                  ("first_overhead_ms", limits.get("max_first_overhead_p95_ms", limits["max_first_p95_ms"])),
+                  ("terminal_overhead_ms", limits["max_terminal_overhead_p95_ms"]))
     failures, groups, windows = [], {}, []
     for name in COHORTS:
         rows = [row for row in clients if cohort(row) == name]
         successes = [row for row in rows if row["outcome"] == "success"]
         first = [row["first_ms"] for row in successes]
+        first_overhead = [row["first_ms"] - upstream[row["upstream_attempt_id"]]["first_ms"] for row in successes]
         overhead = [row["duration_ms"] - upstream[row["upstream_attempt_id"]]["duration_ms"] for row in successes]
         late = [row for row in rows if row.get("schedule_lag_ms", 0) > clock["max_schedule_lag_ms"]]
         group = {"scheduled": len(rows), "first_success": len(successes), "outcomes": dict(Counter(row["outcome"] for row in rows)),
             "success_ratio": len(successes) / len(rows) if rows else 0, "first_ms": distribution(first),
+            "first_overhead_ms": distribution(first_overhead),
+            "native_headers_ms": distribution([upstream[row["upstream_attempt_id"]]["headers_ms"] for row in successes]),
+            "native_first_ms": distribution([upstream[row["upstream_attempt_id"]]["first_ms"] for row in successes]),
             "terminal_overhead_ms": distribution(overhead), "schedule_lag_ms": distribution([row["schedule_lag_ms"] for row in rows]),
             "completed_during_arrivals": sum(row["started_ms"] + row["duration_ms"] <= duration * 1000 for row in successes),
             "completed_after_arrivals": sum(row["started_ms"] + row["duration_ms"] > duration * 1000 for row in successes)}
@@ -103,9 +114,8 @@ def evaluate(clock, clients, mocks, limits):
             failures.append(name + ":first_success_ratio")
         if late or any(row["outcome"] == "generator_unsent" for row in rows):
             failures.append(name + ":generator_could_not_keep_arrival_schedule")
-        for field, maximum in (("first_ms", limits["max_first_p95_ms"][name]),
-                               ("terminal_overhead_ms", limits["max_terminal_overhead_p95_ms"][name])):
-            if group[field]["p95"] is None or group[field]["p95"] > maximum:
+        for field, maximum in thresholds:
+            if group[field]["p95"] is None or group[field]["p95"] > maximum[name]:
                 failures.append(name + ":overall_" + field + "_p95")
         backlog_points = []
         steady = []
@@ -119,6 +129,7 @@ def evaluate(clock, clients, mocks, limits):
             item = {"cohort": name, "start_seconds": begin, "end_seconds": end, "scheduled": len(arrivals),
                 "completed": len(completions), "completion_rpm": len(completions) * 60 / (end - begin),
                 "outstanding_at_end": outstanding, "first_ms": distribution([row["first_ms"] for row in arrivals_good]),
+                "first_overhead_ms": distribution([row["first_ms"] - upstream[row["upstream_attempt_id"]]["first_ms"] for row in arrivals_good]),
                 "terminal_overhead_ms": distribution([row["duration_ms"] - upstream[row["upstream_attempt_id"]]["duration_ms"] for row in arrivals_good])}
             windows.append(item)
             if begin >= warmup and end - begin == window:
@@ -126,9 +137,8 @@ def evaluate(clock, clients, mocks, limits):
                 backlog_points.append((end, outstanding))
                 if not len(arrivals) or len(completions) / len(arrivals) < limits["min_steady_completion_ratio"]:
                     failures.append(name + ":steady_completion_deficit:" + str(begin))
-                for field, maximum in (("first_ms", limits["max_first_p95_ms"][name]),
-                                       ("terminal_overhead_ms", limits["max_terminal_overhead_p95_ms"][name])):
-                    if item[field]["p95"] is None or item[field]["p95"] > maximum:
+                for field, maximum in thresholds:
+                    if item[field]["p95"] is None or item[field]["p95"] > maximum[name]:
                         failures.append(name + ":steady_" + field + "_p95:" + str(begin))
         group["steady_windows"] = len(steady)
         group["steady_backlog_growth_per_minute"] = slope(backlog_points)
@@ -141,4 +151,6 @@ def evaluate(clock, clients, mocks, limits):
     return {"accepted": not failures, "failures": failures, "cohorts": groups, "windows": windows,
         "percentile_method": "nearest-rank; success durations plus independent all-arrival success/schedule gates",
         "first_ms_semantics": "SSE: first parsed content; Chat: complete parsed body",
+        "first_overhead_semantics": "each client's first content time minus its exact paired upstream first content time; end-to-end first_ms is preserved",
+        "native_headers_delay_seconds": clock.get("headers_delay_seconds", 0),
         "terminal_overhead_semantics": "each client's duration minus its exact paired upstream duration"}

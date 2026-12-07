@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -16,12 +17,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/internal/fundedhttp"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/requestpatch"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
@@ -48,6 +51,12 @@ type fundedServicePGFixture struct {
 	token   model.Token
 	grants  []model.PaidLaneV1GrantRef
 	sends   atomic.Int32
+	headers atomic.Pointer[fundedServiceHeaderGate]
+}
+
+type fundedServiceHeaderGate struct {
+	arrived chan struct{}
+	release <-chan struct{}
 }
 
 // Startup authority is intentionally one-shot. The real installer and both
@@ -196,6 +205,14 @@ func newFundedServicePGFixture(t *testing.T) *fundedServicePGFixture {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
+		if gate := f.headers.Load(); gate != nil && bytes.Contains(body, []byte("held-headers")) {
+			gate.arrived <- struct{}{}
+			select {
+			case <-gate.release:
+			case <-r.Context().Done():
+				return
+			}
+		}
 		if facts.stream {
 			w.Header().Set("Content-Type", "text/event-stream")
 			w.WriteHeader(http.StatusOK)
@@ -331,7 +348,7 @@ func (f *fundedServicePGFixture) send(t *testing.T, c *gin.Context, info *relayc
 		request.GetBody = nil
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Authorization", "Bearer "+fundedServiceProviderKey)
-		return f.server.Client().Do(request)
+		return fundedhttp.Client().Do(request)
 	})
 }
 
@@ -475,6 +492,97 @@ func runFundedServiceCases(t *testing.T, f *fundedServicePGFixture) {
 			assert.Equal(t, before, f.sends.Load())
 			assert.False(t, session.fundedLane.reserveTried)
 		}
+	})
+	t.Run("written_requests_release_small_pool_before_slow_headers", func(t *testing.T) {
+		const concurrency = 6
+		pool := f.service.pools["funded_requests"]
+		previous := pool.Stats().MaxOpenConnections
+		pool.SetMaxOpenConns(2)
+		t.Cleanup(func() { pool.SetMaxOpenConns(previous); pool.SetMaxIdleConns(previous) })
+		release := make(chan struct{})
+		var released sync.Once
+		gate := &fundedServiceHeaderGate{arrived: make(chan struct{}, concurrency), release: release}
+		f.headers.Store(gate)
+		t.Cleanup(func() { released.Do(func() { close(release) }); f.headers.Store(nil) })
+		type pending struct {
+			context *gin.Context
+			info    *relaycommon.RelayInfo
+			session *BillingSession
+			body    []byte
+		}
+		requests := make([]pending, 0, concurrency)
+		perLane := [2]int{}
+		for sequence := 0; len(requests) < concurrency; sequence++ {
+			id := fmt.Sprintf("funded-service-held-headers-%d", sequence)
+			digest := sha256.Sum256([]byte(id))
+			lane := binary.LittleEndian.Uint64(digest[:8]) % 2
+			if perLane[lane] == concurrency/2 {
+				continue
+			}
+			perLane[lane]++
+			c, info, session, body := f.session(t, id, false, "held-headers")
+			requests = append(requests, pending{c, info, session, body})
+		}
+		type result struct {
+			index    int
+			response *http.Response
+			err      error
+		}
+		done := make(chan result, concurrency)
+		before := f.sends.Load()
+		for index, request := range requests {
+			go func() {
+				response, err := f.send(t, request.context, request.info, request.body)
+				done <- result{index, response, err}
+			}()
+		}
+		bounded, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		for range concurrency {
+			select {
+			case <-gate.arrived:
+			case premature := <-done:
+				if premature.response != nil {
+					_ = premature.response.Body.Close()
+				}
+				t.Fatalf("a request completed before the controlled headers barrier: %v", premature.err)
+			case <-bounded.Done():
+				t.Fatal("the two-connection pool retained transactions while waiting for headers")
+			}
+		}
+		// Borrow the entire request pool while all six HTTP handlers are still
+		// blocked. This proves release using the actual pool, not trace constants.
+		first, err := pool.Conn(bounded)
+		require.NoError(t, err)
+		second, err := pool.Conn(bounded)
+		if err != nil {
+			_ = first.Close()
+		}
+		require.NoError(t, err)
+		assert.Equal(t, 2, pool.Stats().InUse)
+		assert.Empty(t, done)
+		require.NoError(t, second.Close())
+		require.NoError(t, first.Close())
+		original := requests[0].session.fundedLane
+		_, replacement, err := f.service.runtime.PrepareFencedDispatch(bounded, original.owner, original.quote.OutboundDigest, "192.0.2.1")
+		require.Error(t, err)
+		assert.Nil(t, replacement, "headers waiting cannot manufacture a second dispatcher")
+		assert.EqualValues(t, concurrency, f.sends.Load()-before)
+		released.Do(func() { close(release) })
+		for range concurrency {
+			var completed result
+			select {
+			case completed = <-done:
+			case <-bounded.Done():
+				t.Fatal(bounded.Err())
+			}
+			require.NoError(t, completed.err)
+			_, err := io.ReadAll(completed.response.Body)
+			require.NoError(t, err)
+			require.NoError(t, completed.response.Body.Close())
+			require.NoError(t, requests[completed.index].session.Settle(15))
+		}
+		assert.EqualValues(t, concurrency, f.sends.Load()-before)
 	})
 	for _, stream := range []bool{false, true} {
 		t.Run(fmt.Sprintf("native_stream_%t_root_locks_do_not_block", stream), func(t *testing.T) {

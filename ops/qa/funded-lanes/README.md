@@ -44,6 +44,8 @@ python3 ops/qa/funded-lanes/check.py \
 
 热账号请求 `max_tokens=16`，普通账号请求 `max_tokens=64`；mock 两者实际使用都固定为 128 输入、16 输出、14 quota。普通账号较大的显式输出上界使其预留覆盖实际使用，真实进入严格 paid-only 退款微批路径；每个请求保存原始输出上界。
 
+`--headers-delay-seconds 2` 可模拟上游延迟两秒才返回 headers，用来检查等待上游时是否仍占有资金请求池连接。每个原 upstream ID 保存实际 `headers_ms`、`first_ms`、完整持续时间及固定延迟配置。报告同时保留客户端端到端 `first_ms` 和扣除同一 upstream 首内容时间的 `first_overhead_ms`；终态 overhead 同样按原 ID 减去完整 native 持续时间。SSE 时长从首内容发出后计满，headers 延迟不会缩短 120 秒流。带延迟的正式 profile 应在开跑前给端到端预算和 warmup 留出相应上游时间，gateway overhead 门限保持单独可见。
+
 `limits.example.json` 是可修改的事前门限样例。生成配置时用 `--limits` 指定门限文件，默认使用该样例；配置固定其 SHA-256，启动前保存原始字节，核对时拒绝事后换门限。重点看三个独立 cohort 的 p95、普通账号、稳态完成率和积压斜率。所有请求最终成功，只能通过终态计数；它不能抵消到达窗口内的完成率不足、不断增长的排队或过大的 p95。
 
 ## 真实 bootstrap 和资金入口
@@ -84,7 +86,7 @@ fault controller 核验旧 PID/start ticks/executable，记录实际 SIGKILL 退
 `check.py` 在 `acceptance.json` 中分别保存以下结果：
 
 - **固定到达/传输：** 每个计划序号、唯一 first attempt、实际发出时间、SSE 首内容、终止帧/usage/`[DONE]`、gateway ID、同一个 upstream attempt ID、实际 120 秒时长。
-- **稳态性能：** 每 20 秒窗口、120 秒 warmup 后的每个 cohort 完成率、p95、终态超过 upstream 的逐请求耗时、积压斜率、到达后排空数量。拒绝 generator 丢请求、超时追赶和重试降低分母。
+- **稳态性能：** 每 20 秒窗口、warmup 后的每个 cohort 完成率、端到端 p95、首内容及终态超过原 upstream 的逐请求耗时、native headers 等待、积压斜率、到达后排空数量。拒绝 generator 丢请求、超时追赶和重试降低分母。
 - **逐笔资金：** 原 owner 的 user/Key/source/lane generation、原始 hold、terminal usage、settlement/cancellation event、grant 两侧守恒、allocation/return ledger、root wallet 和 Key remaining/used 守恒。
 - **统计与 PG/CH：** lane applied/totals/pending、普通 log、generic outbox/applied/buckets/delivery、CH raw/canonical/conflicts；重复 raw 回放只能重复完全相同的 tuple。
 - **真实调用观察：** funded 请求逐 ID 的 reserve/dispatch/observe/settle、根钱包/Key 写锁次数、结算队列等待；ordinary batch 的原 ID、实际 batch size、SQL/钱包/Key 锁计数和分摊；实际 SQL pool identity、连接等待和 in-use 峰值。

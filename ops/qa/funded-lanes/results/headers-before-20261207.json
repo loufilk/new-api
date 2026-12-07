@@ -1,0 +1,293 @@
+{
+  "candidate_sha256": "8ccf113b787a95553cf41d043579a9137dae37463493dc19fa21949cef9c779b",
+  "cohorts": {
+    "control": {
+      "completed_after_arrivals": 2,
+      "completed_during_arrivals": 4,
+      "first_ms": {
+        "max": 2155.516759998136,
+        "p50": 2060.7031250001455,
+        "p95": 2155.516759998136,
+        "p99": 2155.516759998136,
+        "samples": 6
+      },
+      "first_overhead_ms": {
+        "max": 134.71450900033233,
+        "p50": 39.99388000011095,
+        "p95": 134.71450900033233,
+        "p99": 134.71450900033233,
+        "samples": 6
+      },
+      "first_success": 6,
+      "native_first_ms": {
+        "max": 2021.687821001251,
+        "p50": 2020.8022509978036,
+        "p95": 2021.687821001251,
+        "p99": 2021.687821001251,
+        "samples": 6
+      },
+      "native_headers_ms": {
+        "max": 2021.6113060014322,
+        "p50": 2020.646671000577,
+        "p95": 2021.6113060014322,
+        "p99": 2021.6113060014322,
+        "samples": 6
+      },
+      "outcomes": {
+        "success": 6
+      },
+      "schedule_lag_ms": {
+        "max": 2.7154429990332574,
+        "p50": 0.6199230010679457,
+        "p95": 2.7154429990332574,
+        "p99": 2.7154429990332574,
+        "samples": 6
+      },
+      "scheduled": 6,
+      "steady_backlog_growth_per_minute": null,
+      "steady_windows": 0,
+      "success_ratio": 1.0,
+      "terminal_overhead_ms": {
+        "max": 134.7294220031472,
+        "p50": 40.01066499768058,
+        "p95": 134.7294220031472,
+        "p99": 134.7294220031472,
+        "samples": 6
+      }
+    },
+    "hot_short": {
+      "completed_after_arrivals": 242,
+      "completed_during_arrivals": 28,
+      "first_ms": {
+        "max": 37565.36878100087,
+        "p50": 17500.728025999706,
+        "p95": 33993.71178000001,
+        "p99": 35529.42435099976,
+        "samples": 270
+      },
+      "first_overhead_ms": {
+        "max": 35544.34516800029,
+        "p50": 15479.445144999772,
+        "p95": 31972.60795799957,
+        "p99": 33508.062350996624,
+        "samples": 270
+      },
+      "first_success": 270,
+      "native_first_ms": {
+        "max": 2023.0236719980894,
+        "p50": 2020.9771810004895,
+        "p95": 2022.1897939991322,
+        "p99": 2023.0004779987212,
+        "samples": 270
+      },
+      "native_headers_ms": {
+        "max": 2022.9492590005975,
+        "p50": 2020.9124680004606,
+        "p95": 2022.1228010013874,
+        "p99": 2022.9109929969127,
+        "samples": 270
+      },
+      "outcomes": {
+        "success": 270
+      },
+      "schedule_lag_ms": {
+        "max": 4.1522840001562145,
+        "p50": 1.050363000103971,
+        "p95": 2.0769090006069746,
+        "p99": 2.4959190013760235,
+        "samples": 270
+      },
+      "scheduled": 270,
+      "steady_backlog_growth_per_minute": null,
+      "steady_windows": 0,
+      "success_ratio": 1.0,
+      "terminal_overhead_ms": {
+        "max": 35544.36151400296,
+        "p50": 15479.457834000641,
+        "p95": 31972.6282690026,
+        "p99": 33508.07726399944,
+        "samples": 270
+      }
+    },
+    "hot_sse": {
+      "completed_after_arrivals": 30,
+      "completed_during_arrivals": 0,
+      "first_ms": {
+        "max": 36216.42372900169,
+        "p50": 18132.817118003004,
+        "p95": 35726.78759599876,
+        "p99": 36216.42372900169,
+        "samples": 30
+      },
+      "first_overhead_ms": {
+        "max": 34195.113231002324,
+        "p50": 16111.13721300353,
+        "p95": 33705.13673699679,
+        "p99": 34195.113231002324,
+        "samples": 30
+      },
+      "first_success": 30,
+      "native_first_ms": {
+        "max": 2024.0918589988723,
+        "p50": 2020.8949119987665,
+        "p95": 2021.9559940014733,
+        "p99": 2024.0918589988723,
+        "samples": 30
+      },
+      "native_headers_ms": {
+        "max": 2024.0437770007702,
+        "p50": 2020.8439950001775,
+        "p95": 2021.9035750014882,
+        "p99": 2024.0437770007702,
+        "samples": 30
+      },
+      "outcomes": {
+        "success": 30
+      },
+      "schedule_lag_ms": {
+        "max": 2.235249998193467,
+        "p50": 1.0634290010784753,
+        "p95": 2.2279539989540353,
+        "p99": 2.235249998193467,
+        "samples": 30
+      },
+      "scheduled": 30,
+      "steady_backlog_growth_per_minute": null,
+      "steady_windows": 0,
+      "success_ratio": 1.0,
+      "terminal_overhead_ms": {
+        "max": 34208.5328510002,
+        "p50": 20736.365787000977,
+        "p95": 33717.06840699699,
+        "p99": 34208.5328510002,
+        "samples": 30
+      }
+    }
+  },
+  "execution_completed": false,
+  "failed_checks": {
+    "financial": "owner remains financially unresolved after drain: 202612070527566514239108268d9d6qg2xzcCs",
+    "performance": null,
+    "provenance_and_profile": "[Errno 2] No such file or directory: '/workspace/scratch/8e02e9fbbd4c/funded-headers-before/campaign-result.json'"
+  },
+  "financial_drain_deadline_seconds": 180,
+  "grant_totals": {
+    "held": 1410,
+    "key_available": 7995706,
+    "key_budget": 8000000,
+    "key_returned": 0,
+    "open_requests": 94,
+    "paid_available": 7995706,
+    "paid_budget": 8000000,
+    "paid_returned": 0,
+    "spent": 2884
+  },
+  "owner_states": {
+    "lane_dispatched_v1": 94,
+    "lane_settled_v1": 206,
+    "settled": 6
+  },
+  "pools": {
+    "accepted": true,
+    "evidence": {
+      "funded_control": {
+        "configured_max_open": [
+          4
+        ],
+        "peak_in_use": 2,
+        "pool_identity": "0x231a4e89de10",
+        "samples": 223,
+        "wait_count": 0,
+        "wait_duration_ms": 0.0
+      },
+      "funded_requests": {
+        "configured_max_open": [
+          16
+        ],
+        "peak_in_use": 16,
+        "pool_identity": "0x231a4e89d6c0",
+        "samples": 223,
+        "wait_count": 1447,
+        "wait_duration_ms": 5667132.169774
+      },
+      "ordinary": {
+        "configured_max_open": [
+          16
+        ],
+        "peak_in_use": 3,
+        "pool_identity": "0x231a4e5f91e0",
+        "samples": 223,
+        "wait_count": 0,
+        "wait_duration_ms": 0.0
+      }
+    }
+  },
+  "postgres": {
+    "accepted": true,
+    "evidence": {
+      "deadlocks": 0,
+      "minimum_disk_free_bytes": 4048211968,
+      "peak_backends": 44,
+      "peak_database_bytes": 25663167,
+      "peak_io_waiters": 1,
+      "peak_lock_waiters": 0,
+      "peak_wal_bytes": 33554432,
+      "samples": 45,
+      "wait_semantics": "sampled simultaneous PG waiters; per-ID phase durations and sql.DB waits are reported separately"
+    }
+  },
+  "profile": {
+    "control_rpm": 60,
+    "headers_delay_seconds": 2.0,
+    "long_every": 10,
+    "max_inflight": 4096,
+    "max_schedule_lag_ms": 500,
+    "rpm": 3000,
+    "seconds": 6,
+    "stream_seconds": 2
+  },
+  "schema": "funded-lanes-headers-diagnostic-v1",
+  "source_revision": "ece1f278f21c9d0d185674a8ca18b604c15f92c2",
+  "trace_count": 300,
+  "trace_phase_ms": {
+    "dispatch_ms": {
+      "max": 32686.286,
+      "p50": 10221.069,
+      "p95": 24590.464,
+      "p99": 32603.837,
+      "samples": 300
+    },
+    "observe_ms": {
+      "max": 5001.318,
+      "p50": 2179.639,
+      "p95": 5000.864,
+      "p99": 5001.115,
+      "samples": 300
+    },
+    "reserve_ms": {
+      "max": 31518.095,
+      "p50": 2612.204,
+      "p95": 22734.519,
+      "p99": 27186.747,
+      "samples": 300
+    },
+    "settle_ms": {
+      "max": 4984.814,
+      "p50": 92.248,
+      "p95": 4824.198,
+      "p99": 4968.289,
+      "samples": 300
+    }
+  },
+  "trace_root_token_locks": 0,
+  "trace_root_wallet_locks": 0,
+  "trace_states": {
+    "review": 94,
+    "settled": 141,
+    "settlement_pending": 65
+  },
+  "diagnostic_only": true,
+  "reference_core_commit": "c78677ed934f1fb47edf3017e340a77a75bd333c",
+  "reference_tree": "8752e25f0dadbe21d88599c6874ed6d9fde98016",
+  "build_qualification": "WIP executable; exact binary hash and observed data retained; not a clean-build acceptance result"
+}

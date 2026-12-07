@@ -259,6 +259,7 @@ class Campaign:
             mock_spec = {"argv": [sys.executable, str(HERE / "workload.py"), "mock", "--fixture-id", "{FIXTURE_ID}",
                 "--port", "{MOCK_PORT}", "--output", "{ROOT}/mock.jsonl.gz", "--stream-seconds",
                 str(profile.get("stream_seconds", 120)), "--delay-ms", str(profile.get("delay_ms", 20)),
+                "--headers-delay-seconds", str(profile.get("headers_delay_seconds", 0)),
                 "--min-free-mib", str(self.config.get("min_free_mib", 1024))],
                 "ready_url": "http://127.0.0.1:{MOCK_PORT}/state", "stop_timeout_seconds": profile.get("stream_seconds", 120) + 35}
             await self.start_service("mock", mock_spec)
@@ -275,6 +276,7 @@ class Campaign:
                 self.background.append(asyncio.create_task(self.fault(self.config["fault"])))
             arguments = {"fixture": self.root / "fixture.private.json", "output": self.root / "load" / "clients.jsonl.gz",
                 "rpm": 3000, "control_rpm": 60, "seconds": 1800, "stream_seconds": 120, "long_every": 10,
+                "headers_delay_seconds": 0,
                 "max_inflight": 4096, "max_schedule_lag_ms": 500, "min_free_mib": self.config.get("min_free_mib", 1024),
                 "drain_timeout_seconds": 60, "stop_file": str(self.root / "STOP"), **profile}
             load_task = asyncio.create_task(workload.load(SimpleNamespace(**arguments)))

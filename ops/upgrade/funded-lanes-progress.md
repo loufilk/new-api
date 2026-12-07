@@ -77,6 +77,34 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   30-minute stability, rate stairs and analytics/fault recovery remain acceptance
   work. Existing short fixture success does not substitute for those campaigns.
 
+
+- Core runtime and native serving checkpoint was pushed as `c78677ed`. The real
+  gateway diagnostic then completed all six requests (buffered, SSE and ordinary)
+  with exact owner/ledger/usage/return reconciliation and zero lane root locks.
+- A fixed 3000 RPM, six-second diagnostic with a real two-second upstream header
+  delay reproduced connection-pool exhaustion despite zero root financial locks.
+  Buffered hot-request first-content p95 was 33.994 seconds (31.973 seconds of
+  gateway overhead); the funded pool reached 16/16 and accumulated 5667 seconds
+  of connection wait. Ordinary/control pools had no wait. All 306 HTTP responses
+  succeeded, but 94 lane owners still retained their holds after the full
+  180-second financial drain, so the diagnostic correctly failed accounting.
+- Serving now releases the SQL dispatch fence after a verified complete socket
+  write and acknowledged COMMIT, before waiting for response headers. The owned
+  HTTP/1 transport verifies actual Content-Length/body digest, retains connection
+  reuse and normal TLS verification, and joins active writes before failed ACKs.
+  A real Go 1.27.4 experiment proved WroteRequest fires before the final buffered
+  socket flush; that callback is not used as write evidence.
+- Model PostgreSQL concurrency/commit tests passed in 5.897 seconds. Service
+  integration passed 16 scenarios in 8.432 seconds, including six concurrent
+  delayed-header requests with only two SQL connections, both available while
+  all six providers withheld headers. Transport tests also cover old receipt
+  cancellation racing a new writer on a reused connection.
+- Ordinary PostgreSQL regression tests passed: model 4.668 seconds and service
+  21.626 seconds, covering original-owner refund, rollback/unknown-COMMIT,
+  Key identity/deletion, policy-preserving settlement and durable recovery.
+- The same fixed-arrival delayed-header profile will be rerun on the saved
+  socket-write candidate before the clean-build sustained acceptance campaigns.
+
 Acceptance results belong to the exact tested commit and binary. A successful
 ordinary-wallet run does not qualify the funded-lane path. Incomplete evidence
 keeps a stage open.

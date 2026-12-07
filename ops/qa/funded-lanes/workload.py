@@ -103,18 +103,24 @@ async def mock(args):
         attempt = "chatcmpl-fundedlane-" + uuid.uuid4().hex
         row = {"fixture_id": marker, "upstream_attempt_id": attempt, "start_counter": started,
                "start_wall": time.time(), "active": active, "peak": peak, "usage": USAGE,
-               "model": args.model, "stream": streaming, "requested_max_tokens": data.get("max_tokens")}
+               "model": args.model, "stream": streaming, "requested_max_tokens": data.get("max_tokens"),
+               "headers_delay_seconds": args.headers_delay_seconds}
         try:
-            await asyncio.sleep(args.delay_ms / 1000)
+            await asyncio.sleep(args.headers_delay_seconds + args.delay_ms / 1000)
             if not streaming:
-                row.update(first_ms=(time.perf_counter() - started) * 1000, terminal=True)
-                return web.json_response({"id": attempt, "object": "chat.completion", "created": 1,
+                response = web.json_response({"id": attempt, "object": "chat.completion", "created": 1,
                     "model": args.model, "choices": [{"index": 0, "message": {"role": "assistant",
                     "content": "synthetic completion"}, "finish_reason": "stop"}], "usage": USAGE},
                     headers={"X-Oneapi-Request-Id": attempt})
+                await response.prepare(request)
+                row["headers_ms"] = (time.perf_counter() - started) * 1000
+                await response.write_eof()
+                row.update(first_ms=(time.perf_counter() - started) * 1000, terminal=True)
+                return response
             response = web.StreamResponse(headers={"Content-Type": "text/event-stream",
                 "Cache-Control": "no-cache", "X-Oneapi-Request-Id": attempt})
             await response.prepare(request)
+            row["headers_ms"] = (time.perf_counter() - started) * 1000
             common = {"id": attempt, "object": "chat.completion.chunk", "created": 1, "model": args.model}
 
             async def chunk(delta, finish=None):
@@ -123,7 +129,7 @@ async def mock(args):
 
             await chunk({"content": "synthetic "})
             row["first_ms"] = (time.perf_counter() - started) * 1000
-            deadline = started + args.stream_seconds
+            deadline = time.perf_counter() + args.stream_seconds
             while time.perf_counter() < deadline:
                 await asyncio.sleep(min(1, max(0, deadline - time.perf_counter())))
                 await chunk({"content": "."})
@@ -145,7 +151,8 @@ async def mock(args):
     async def state(request):
         return web.json_response({"schema": "funded-lanes-mock-v1", "fixture_id": args.fixture_id,
             "pid": os.getpid(), "active": active, "peak": peak, "received": received,
-            "stream_seconds": args.stream_seconds, "delay_ms": args.delay_ms, "model": args.model})
+            "stream_seconds": args.stream_seconds, "delay_ms": args.delay_ms,
+            "headers_delay_seconds": args.headers_delay_seconds, "model": args.model})
 
     app = web.Application(client_max_size=65536)
     app.router.add_post("/v1/chat/completions", call)
@@ -179,7 +186,7 @@ async def load(args):
     tasks, first, outcome = set(), [], Counter()
     finished_rows, interrupted = 0, False
     stop_file = Path(args.stop_file) if args.stop_file else None
-    timeout = ClientTimeout(total=args.stream_seconds + args.drain_timeout_seconds)
+    timeout = ClientTimeout(total=args.headers_delay_seconds + args.stream_seconds + args.drain_timeout_seconds)
     async with ClientSession(timeout=timeout, connector=TCPConnector(limit=0, limit_per_host=0),
                              trust_env=False) as client:
         async with client.get(fixture["mock_url"] + "/state", allow_redirects=False) as response:
@@ -188,6 +195,7 @@ async def load(args):
         require(mock_state.get("schema") == "funded-lanes-mock-v1" and
                 mock_state.get("fixture_id") == fixture["fixture_id"] and
                 mock_state.get("stream_seconds") == args.stream_seconds and
+                mock_state.get("headers_delay_seconds") == args.headers_delay_seconds and
                 mock_state.get("model") == fixture.get("model", "gpt-4o-mini"),
                 "actual upstream differs from declared fixture")
         started = time.perf_counter() + .25
@@ -195,9 +203,10 @@ async def load(args):
                  "run": run, "pid": os.getpid(), "counter": "perf_counter", "started_counter": started,
                  "started_wall": time.time() + .25, "plateau_seconds": args.seconds,
                  "rpm": args.rpm, "control_rpm": args.control_rpm, "stream_seconds": args.stream_seconds,
+                 "headers_delay_seconds": args.headers_delay_seconds,
                  "long_every": args.long_every, "max_inflight": args.max_inflight,
                  "max_schedule_lag_ms": args.max_schedule_lag_ms, "planned": counts,
-                 "mock": {**mock_state, "process": process_identity(mock_state["pid"])}}
+                 "mock_at_start": {**mock_state, "process": process_identity(mock_state["pid"])}}
         write_json(clock_path, clock)
 
         async def request(number, who, due):
@@ -279,10 +288,17 @@ async def load(args):
             at_end = active
             while tasks:
                 await asyncio.gather(*list(tasks))
+            drained = time.perf_counter()
+            async with client.get(fixture["mock_url"] + "/state", allow_redirects=False) as response:
+                require(response.status == 200, "owned mock final observation failed")
+                mock_after = strict_json(await read_body(response))
+            require(mock_after.get("fixture_id") == fixture["fixture_id"] and mock_after.get("pid") == mock_state["pid"],
+                    "owned mock process changed during the original arrival run")
             summary = {**clock, "schema": "funded-lanes-load-summary-v1", "outcomes": dict(outcome),
+                "mock_after_drain": mock_after,
                 "retry_count": 0, "peak_client_active": peak, "active_at_plateau_end": at_end,
                 "active_after_drain": active, "arrival_seconds": arrival_end - started,
-                "drain_seconds": time.perf_counter() - arrival_end, "first_ms": distribution(first),
+                "drain_seconds": drained - arrival_end, "first_ms": distribution(first),
                 "unissued_after_stop": sum(counts.values()) - finished_rows, "interrupted": interrupted}
             write_json(output_path.parent / "load-summary.json", summary)
             print(json.dumps(summary, separators=(",", ":")))
@@ -304,6 +320,7 @@ def main():
     parser.add_argument("--port", type=int)
     parser.add_argument("--model", default="gpt-4o-mini")
     parser.add_argument("--stop-file")
+    parser.add_argument("--headers-delay-seconds", type=float, default=0)
     for name, default in (("rpm", 3000), ("control-rpm", 60), ("seconds", 1800), ("stream-seconds", 120),
                           ("long-every", 10), ("delay-ms", 20), ("max-inflight", 4096),
                           ("max-schedule-lag-ms", 500), ("min-free-mib", 1024), ("drain-timeout-seconds", 60)):
@@ -312,7 +329,8 @@ def main():
     require(0 < args.seconds <= 7200 and 1 <= args.rpm <= 20000 and 1 <= args.control_rpm <= 1000 and
             1 <= args.stream_seconds <= 3600 and 1 <= args.long_every <= 100 and
             1 <= args.max_inflight <= 20000 and 1 <= args.max_schedule_lag_ms <= 5000 and
-            0 <= args.delay_ms <= 10000 and args.min_free_mib >= 0 and args.drain_timeout_seconds >= 10,
+            0 <= args.delay_ms <= 10000 and 0 <= args.headers_delay_seconds <= 30
+            and args.min_free_mib >= 0 and args.drain_timeout_seconds >= 10,
             "invalid isolated load bounds")
     if args.mode == "load":
         require(args.fixture is not None, "load requires --fixture")

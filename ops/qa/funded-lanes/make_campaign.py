@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--profile", choices=("diagnostic", "steady", "step5000", "step10000"), default="diagnostic")
     parser.add_argument("--seconds", type=int)
     parser.add_argument("--stream-seconds", type=int, default=120)
+    parser.add_argument("--headers-delay-seconds", type=float, default=0)
     parser.add_argument("--rpm", type=int)
     parser.add_argument("--lanes", type=int, default=64)
     parser.add_argument("--min-free-mib", type=int, default=512)
@@ -32,6 +33,7 @@ def main():
     require(not args.output.exists() and not args.root.exists(), "new config and run directory required")
     require(args.min_free_mib >= 512 and args.min_start_free_mib >= args.min_free_mib + 256,
             "reserve at least 512 MiB while running and another 256 MiB before fixture startup")
+    require(0 <= args.headers_delay_seconds <= 30, "upstream headers delay must be bounded at 0..30 seconds")
     source, runtime = args.source_root.resolve(), args.runtime_root.resolve()
     limits = (args.limits or source / "ops/qa/funded-lanes/limits.example.json").resolve()
     defaults = {"diagnostic": (3000, 30), "steady": (3000, 1800), "step5000": (5000, 300), "step10000": (10000, 300)}
@@ -53,6 +55,7 @@ def main():
                   "redis_bin": str(runtime / "redis-8.8.0/src/redis-server")},
         "profile": {"rpm": args.rpm if args.rpm is not None else rpm, "control_rpm": 60,
             "seconds": args.seconds if args.seconds is not None else seconds, "stream_seconds": args.stream_seconds,
+            "headers_delay_seconds": args.headers_delay_seconds,
             "long_every": 10, "max_inflight": 4096, "max_schedule_lag_ms": 500},
         "setup": [{"argv": [sys.executable, base + "bootstrap.py", "setup", *common, "--seed", str(args.seed.resolve()),
             "--source-root", "{SOURCE_ROOT}", "--mock-origin", "http://127.0.0.1:{MOCK_PORT}",

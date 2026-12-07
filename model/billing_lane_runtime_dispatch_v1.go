@@ -66,52 +66,7 @@ func (a *FundedLaneV1DispatchAttempt) Send(ctx context.Context, body []byte, hea
 	}()
 	err := s.runtime.transaction(callCtx, func(tx *gorm.DB) error {
 		fresh := func() *gorm.DB { return tx.Session(&gorm.Session{NewDB: true}) }
-		authority, err := lockBillingLaneV1GroupAuthorityForCapabilityTx(tx, s.runtime.store.cap)
-		if err != nil {
-			return err
-		}
-		b := s.owner.binding()
-		var control billingLaneV1Control
-		if err := fresh().Raw("SELECT * FROM public.lock_lane_dispatch_control_v1(?,?,?)", b.LaneID, b.Epoch, b.Generation).Scan(&control).Error; err != nil {
-			return err
-		}
-		if control.LaneID != b.LaneID || control.LastEpoch != b.Epoch || control.LastGeneration != b.Generation || control.UserID != b.UserID || control.TokenID != b.TokenID || control.TokenFingerprint != b.TokenFingerprint {
-			return errBillingLaneV1Owner
-		}
-		var owner billingLaneV1Owner
-		if err := fresh().Clauses(clause.Locking{Strength: "SHARE"}).Table("public.billing_finalizations").Where("request_id=?", s.owner.RequestID).Take(&owner).Error; err != nil {
-			return err
-		}
-		receipt, err := paidLaneV1ReceiptFromOwner(s.owner, owner, true)
-		if err != nil || owner.State != "lane_dispatched_v1" || owner.ActualQuota != 0 {
-			return errBillingLaneV1Owner
-		}
-		quote, err := paidlanequote.Decode(receipt.Quote)
-		if err != nil || quote.Version != 2 || quote.OutboundDigest != s.outbound {
-			return errBillingLaneV1Owner
-		}
-		var grant billingLaneV1Grant
-		if err := fresh().Clauses(clause.Locking{Strength: "KEY SHARE"}).Table("public.billing_lane_grants_v1").Where("lane_id=? AND funding_epoch=?", b.LaneID, b.Epoch).Take(&grant).Error; err != nil {
-			return err
-		}
-		if !grant.valid() || !grant.Binding.same(b) || grant.Held < owner.SourceHeld || grant.OpenRequests < 1 {
-			return errBillingLaneV1Owner
-		}
-		// Installed security mutation triggers first lock every affected lane's
-		// control, then stop grants. MVCC reads here therefore need no root lock.
-		var user User
-		var token Token
-		if err := fresh().First(&user, b.UserID).Error; err != nil {
-			return err
-		}
-		if err := fresh().Where("unlimited_quota IS FALSE").First(&token, b.TokenID).Error; err != nil {
-			return err
-		}
-		var now int64
-		if err := fresh().Raw("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint").Scan(&now).Error; err != nil {
-			return err
-		}
-		if err := billingLaneV1CheckKeyAuthority(user, token, grant, owner, authority, billingLaneV1KeyRequest{Source: billingLaneV1Source, ClientIP: s.clientIP, KeyFingerprint: b.TokenFingerprint, Model: quote.Model, Group: quote.Group}, now); err != nil {
+		if err := s.lockAuthorizationTx(tx); err != nil {
 			return err
 		}
 		if err := headersOnly(transportCtx, frozen); err != nil {
@@ -135,5 +90,60 @@ func (a *FundedLaneV1DispatchAttempt) Send(ctx context.Context, body []byte, hea
 		return errBillingLaneV1Owner
 	}
 	success = true
+	return nil
+}
+
+// Both send boundaries retain the same original authorization and control locks.
+// The caller chooses only when its trusted transport has completed the fence.
+func (s *fundedLaneV1DispatchState) lockAuthorizationTx(tx *gorm.DB) error {
+	fresh := func() *gorm.DB { return tx.Session(&gorm.Session{NewDB: true}) }
+	authority, err := lockBillingLaneV1GroupAuthorityForCapabilityTx(tx, s.runtime.store.cap)
+	if err != nil {
+		return err
+	}
+	b := s.owner.binding()
+	var control billingLaneV1Control
+	if err := fresh().Raw("SELECT * FROM public.lock_lane_dispatch_control_v1(?,?,?)", b.LaneID, b.Epoch, b.Generation).Scan(&control).Error; err != nil {
+		return err
+	}
+	if control.LaneID != b.LaneID || control.LastEpoch != b.Epoch || control.LastGeneration != b.Generation || control.UserID != b.UserID || control.TokenID != b.TokenID || control.TokenFingerprint != b.TokenFingerprint {
+		return errBillingLaneV1Owner
+	}
+	var owner billingLaneV1Owner
+	if err := fresh().Clauses(clause.Locking{Strength: "SHARE"}).Table("public.billing_finalizations").Where("request_id=?", s.owner.RequestID).Take(&owner).Error; err != nil {
+		return err
+	}
+	receipt, err := paidLaneV1ReceiptFromOwner(s.owner, owner, true)
+	if err != nil || owner.State != "lane_dispatched_v1" || owner.ActualQuota != 0 {
+		return errBillingLaneV1Owner
+	}
+	quote, err := paidlanequote.Decode(receipt.Quote)
+	if err != nil || quote.Version != 2 || quote.OutboundDigest != s.outbound {
+		return errBillingLaneV1Owner
+	}
+	var grant billingLaneV1Grant
+	if err := fresh().Clauses(clause.Locking{Strength: "KEY SHARE"}).Table("public.billing_lane_grants_v1").Where("lane_id=? AND funding_epoch=?", b.LaneID, b.Epoch).Take(&grant).Error; err != nil {
+		return err
+	}
+	if !grant.valid() || !grant.Binding.same(b) || grant.Held < owner.SourceHeld || grant.OpenRequests < 1 {
+		return errBillingLaneV1Owner
+	}
+	// Installed security mutation triggers first lock every affected lane's
+	// control, then stop grants. MVCC reads here therefore need no root lock.
+	var user User
+	var token Token
+	if err := fresh().First(&user, b.UserID).Error; err != nil {
+		return err
+	}
+	if err := fresh().Where("unlimited_quota IS FALSE").First(&token, b.TokenID).Error; err != nil {
+		return err
+	}
+	var now int64
+	if err := fresh().Raw("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint").Scan(&now).Error; err != nil {
+		return err
+	}
+	if err := billingLaneV1CheckKeyAuthority(user, token, grant, owner, authority, billingLaneV1KeyRequest{Source: billingLaneV1Source, ClientIP: s.clientIP, KeyFingerprint: b.TokenFingerprint, Model: quote.Model, Group: quote.Group}, now); err != nil {
+		return err
+	}
 	return nil
 }

@@ -10,10 +10,12 @@ import (
 	"math"
 	"net/http"
 	"reflect"
+	"sync/atomic"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/internal/fundedhttp"
 	"github.com/QuantumNous/new-api/internal/paidlanequote"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -37,23 +39,25 @@ func (fundedLaneFunding) Refund() error        { return model.ErrFundedLaneV1Una
 // BillingSession. Neither a replayed HTTP header nor a replaced RelayInfo can
 // manufacture a funded session or a second outbound attempt.
 type fundedLaneSession struct {
-	service      *fundedLaneService
-	ingress      *billingAdmissionIngressPin
-	provider     fundedLaneProvider
-	quote        paidlanequote.Quote
-	requestCtx   context.Context
-	owner        model.PaidLaneV1OwnerRef
-	receipt      model.PaidLaneV1Receipt
-	clientIP     string
-	reserveTried bool
-	dispatched   bool
-	response     *fundedLaneCapture
-	locks        *model.BillingRequestLockObservation
-	reserveMS    float64
-	dispatchMS   float64
-	observeMS    float64
-	settleMS     float64
-	traceWritten bool
+	service       *fundedLaneService
+	ingress       *billingAdmissionIngressPin
+	provider      fundedLaneProvider
+	quote         paidlanequote.Quote
+	requestCtx    context.Context
+	owner         model.PaidLaneV1OwnerRef
+	receipt       model.PaidLaneV1Receipt
+	clientIP      string
+	reserveTried  bool
+	dispatched    bool
+	response      *fundedLaneCapture
+	locks         *model.BillingRequestLockObservation
+	reserveMS     float64
+	dispatchMS    float64
+	writeFenceMS  float64
+	headersWaitMS float64
+	observeMS     float64
+	settleMS      float64
+	traceWritten  bool
 }
 
 func fundedLaneError(c *gin.Context, stage string, err error) *types.NewAPIError {
@@ -223,8 +227,9 @@ func (s *BillingSession) prepareFundedLaneOwnerLocked(ctx context.Context, body 
 }
 
 // SendFundedLaneHTTPAttempt is called by the owned native HTTP sender. Its
-// callback must use the given immutable body exactly once and return at response
-// headers. All response-body reads occur after the dispatch transaction ends.
+// callback must use the owned native client and the immutable body exactly once.
+// Its real connection write receipt ends the authorization transaction before
+// waiting for headers. Body reads remain bound to the original request context.
 func SendFundedLaneHTTPAttempt(c *gin.Context, info *relaycommon.RelayInfo, body []byte, target string,
 	send func(context.Context, []byte) (*http.Response, error)) (*http.Response, error) {
 	if !IsFundedLaneSession(info) || send == nil {
@@ -268,13 +273,28 @@ func SendFundedLaneHTTPAttempt(c *gin.Context, info *relaycommon.RelayInfo, body
 	}
 	lane.receipt = receipt
 	var response *http.Response
-	err = attempt.Send(lane.requestCtx, body, func(callCtx context.Context, frozen []byte) error {
+	var writeFenceNanos atomic.Int64
+	err = attempt.SendUntilWritten(lane.requestCtx, body, func(callCtx context.Context, frozen []byte, written func(error) error) error {
+		wireCtx, receiptErr := fundedhttp.WithWriteReceipt(callCtx, frozen, func(writeErr error) error {
+			ackErr := written(writeErr)
+			if writeErr == nil && ackErr == nil {
+				writeFenceNanos.Store(time.Since(started).Nanoseconds())
+			}
+			return ackErr
+		})
+		if receiptErr != nil {
+			return receiptErr
+		}
 		common.SetContextKey(c, constant.ContextKeyUpstreamRequestUnsent, false)
 		common.SetContextKey(c, constant.ContextKeyUpstreamRequestAttempted, true)
 		var sendErr error
-		response, sendErr = send(callCtx, frozen)
+		response, sendErr = send(wireCtx, frozen)
 		return sendErr
 	})
+	if fence := time.Duration(writeFenceNanos.Load()); fence > 0 {
+		lane.writeFenceMS = float64(fence.Microseconds()) / 1000
+		lane.headersWaitMS = float64(max(time.Duration(0), time.Since(started)-fence).Microseconds()) / 1000
+	}
 	if err != nil {
 		if response != nil && response.Body != nil {
 			_ = response.Body.Close()
@@ -380,6 +400,7 @@ func (lane *fundedLaneSession) emitTrace(state string) {
 		"funding_epoch": lane.owner.Epoch, "holder_generation": lane.owner.Generation,
 		"user_id": lane.owner.UserID, "token_id": lane.owner.TokenID, "root_wallet_lock_count": wallet,
 		"root_token_lock_count": token, "reserve_ms": lane.reserveMS, "dispatch_ms": lane.dispatchMS,
+		"write_fence_ms": lane.writeFenceMS, "headers_wait_ms": lane.headersWaitMS,
 		"observe_ms": lane.observeMS, "settle_ms": lane.settleMS, "settlement_queue_ms": 0,
 		"batch_size": 1, "batch_id": lane.owner.RequestID}
 	if wire, err := common.Marshal(report); err == nil {
