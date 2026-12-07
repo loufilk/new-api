@@ -1,0 +1,133 @@
+{
+  "acceptance": false,
+  "baseline_configuration": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000.config.json",
+    "sha256": "0da9f62253eaf844763ad6f1103f15349d6f52d22982b799702819fa4263189f"
+  },
+  "binaries": {
+    "exporter": {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/exporter",
+      "sha256": "737b69f815bd9443cbb5352da4ee826e127776dc4414a0d81e55b32be60009fb"
+    },
+    "funded-seed": {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/funded-seed",
+      "sha256": "0089c5614cc7b6a06cd81a6b5cf6d62bf2a70159bb59d137c96931c8ef3620b7"
+    },
+    "gateway": {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/gateway",
+      "sha256": "ebb8f125323a93168a6eb86f412809bba2f8d12830de2bbf592497e731bd6f36"
+    },
+    "projector": {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/projector",
+      "sha256": "8d18c368de5c69ddff6bbdfd5c6343931186d3a1425db3508bbabfeb5b9d030a"
+    }
+  },
+  "candidate_revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+  "configuration": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000.config.json",
+  "configuration_sha256": "0ec029648e51760ef3f6824d57ba6ffb248f957e0b1dfa439438cb097bfbbb24",
+  "driver_before_after_receipt": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-driver-preflight.json",
+  "external_artifacts": {
+    "pg_cost_observer.py": {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/pg_cost_observer.py",
+      "sha256": "70371fc249d005281cf811fad3da1d43503cc1e39cbde1eaafc0809e91283381"
+    },
+    "profile_pg_campaign.py": {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile_pg_campaign.py",
+      "sha256": "5a4ef484190ce3558daf7c8275a43409fc3ea0986f5a2a259ac71713b674c6b0"
+    }
+  },
+  "financial": {
+    "close_grants": false,
+    "export_original_ids_and_full_pg_clickhouse_state": true,
+    "failed_drain_remains_explicit_in_profile_receipt": true,
+    "financial_deadline_changed_only_in_this_predeclared_instrumented_diagnostic": true,
+    "financial_observation_seconds": 30,
+    "natural_http_drain_includes_full_original_120_second_streams": true,
+    "original_acceptance_financial_drain_seconds": 300,
+    "release_unknown_held_funds": false
+  },
+  "formal_acceptance": false,
+  "frozen_wall": 1796638284.3588018,
+  "instrumentation": {
+    "all_overhead_retained_in_observed_timing": true,
+    "go_cpu": {
+      "duration_seconds": 25,
+      "start_seconds": 5
+    },
+    "goroutine_seconds": [
+      5,
+      20
+    ],
+    "pg_cost": {
+      "components": [
+        "pg_stat_statements",
+        "pg_stat_slru",
+        "pg_stat_activity",
+        "identity_fenced_backend_proc_stat"
+      ],
+      "end_seconds": 35,
+      "extension_version": "1.12",
+      "extra_pg_settings": {
+        "compute_query_id": "on",
+        "pg_stat_statements.track": "all",
+        "pg_stat_statements.track_planning": "off",
+        "pg_stat_statements.track_utility": "off",
+        "shared_preload_libraries": "pg_stat_statements"
+      },
+      "interval_seconds": 5,
+      "original_and_appended_pg_configuration_hashes": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pgdiag-startup.json",
+      "original_pg_configuration_copy": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-startup-original.conf",
+      "pgss_schema": "pgdiag",
+      "query_export": "owned runtime/definer normalized SQL templates with strings/numbers/comments removed; no bind values or utility statements",
+      "readback_and_reset_receipt": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/receipt.json",
+      "sample_end_to_end_ms_in_receipt": true,
+      "sample_query_ms_and_work_ms_in_each_raw_sample": true,
+      "single_owned_pre_arrival_reset": true,
+      "start_seconds": 0
+    },
+    "profile_receipt": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/profiles/receipt.json",
+    "progress_reader_interval_seconds": 5,
+    "source_modified": false
+  },
+  "original_five_configuration_hashes_unchanged": {
+    "gateway-crash": "9d3259fe5f7469d0606e862ff5e916b8f946cd98cfc6dbcf96420509c46d4616",
+    "graceful-10000": "0da9f62253eaf844763ad6f1103f15349d6f52d22982b799702819fa4263189f",
+    "steady": "509de00ff635aa06af842086d5c426ee584fa989827b247eacda3778b35cbaf9",
+    "step10000": "4c6bcf977a9b05b425f12bb01d69b40e082f346e645c853764bb21212bbacc18",
+    "step5000": "a0bd557f6f049b75de3926422de1b00e8d7ff380c9b77a1b46a54b0cb3122f51"
+  },
+  "release_manifest": "/workspace/scratch/8e02e9fbbd4c/validation/release-880e8263-manifest.json",
+  "release_manifest_sha256": "6aa35a9f7d6acbd3efad355bb261eff7240e187253f2565774eece8e0040ab2b",
+  "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000",
+  "run_argv": [
+    "python3",
+    "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile_pg_campaign.py",
+    "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000.config.json"
+  ],
+  "schema": "funded-lanes-pg-cpu-diagnostic-plan-v1",
+  "source_tree": "29762c59a614722275847364e6e2b74b178ec480",
+  "startup_precondition": {
+    "no_other_load_or_build": true,
+    "previous_readonly_reopen_cleanup": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/read-only-reopen/receipt.json",
+    "previous_run_cleanup": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/cleanup.json"
+  },
+  "workload": {
+    "arrival_seconds": 30,
+    "control_connections": 4,
+    "control_rpm": 60,
+    "fault": null,
+    "funded_grants": 64,
+    "gomaxprocs": 2,
+    "headers_delay_seconds": 2,
+    "hot_rpm": 10000,
+    "limits_sha256": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11",
+    "long_every": 10,
+    "ordinary_connections": 16,
+    "planned_requests": 5030,
+    "projector_batch": 128,
+    "projector_poll_interval": "100ms",
+    "request_connections": 16,
+    "sigterm_during_arrivals": false,
+    "stream_seconds": 120
+  }
+}

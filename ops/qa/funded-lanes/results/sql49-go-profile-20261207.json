@@ -1,0 +1,116 @@
+{
+  "schema": "newapi-sql49-go-profile-analysis-v1",
+  "candidate": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+  "formal_acceptance": false,
+  "sample_cpu_seconds": 31.3,
+  "duration_seconds": 25,
+  "cpu_core_equivalent": 1.252,
+  "cpu_cumulative_lines_nonadditive": [
+    "         0     0% 21.28%      4.96s 15.85%  github.com/jackc/pgx/v5/pgconn.(*PgConn).flushWithPotentialWriteReadDeadlock",
+    "     0.01s 0.032% 21.47%      4.28s 13.67%  github.com/QuantumNous/new-api/service.settleObservedTextBilling",
+    "         0     0% 21.47%      4.27s 13.64%  github.com/QuantumNous/new-api/service.(*BillingSession).Settle",
+    "         0     0% 21.47%      4.27s 13.64%  github.com/QuantumNous/new-api/service.SettleBilling",
+    "         0     0% 21.47%      3.67s 11.73%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Reserve",
+    "         0     0% 21.50%      3.52s 11.25%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve",
+    "         0     0% 21.60%      3.26s 10.42%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve.func1",
+    "         0     0% 22.24%      2.80s  8.95%  runtime.gcBgMarkWorker",
+    "         0     0% 22.24%      2.79s  8.91%  runtime.gcBgMarkWorker.func2",
+    "     0.02s 0.064% 22.30%      2.79s  8.91%  runtime.gcDrain",
+    "     0.01s 0.032% 22.33%      2.76s  8.82%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).PrepareFencedDispatch",
+    "         0     0% 22.49%      2.63s  8.40%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Settle",
+    "         0     0% 22.49%      2.63s  8.40%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Settle",
+    "         0     0% 22.49%      2.60s  8.31%  runtime.gcDrainMarkWorkerFractional (inline)",
+    "         0     0% 22.49%      2.46s  7.86%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Settle.func1",
+    "         0     0% 22.49%      2.46s  7.86%  github.com/QuantumNous/new-api/model.settleBillingLaneV1ObservedTx",
+    "     0.01s 0.032% 22.59%      2.11s  6.74%  github.com/QuantumNous/new-api/model.settleBillingLaneV1ObservedTx.func1",
+    "     0.01s 0.032% 22.62%      2.09s  6.68%  github.com/QuantumNous/new-api/model.(*GroupConfigRead).Finish",
+    "     0.01s 0.032% 22.78%      1.81s  5.78%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).lockAuthority",
+    "         0     0% 23.19%      1.75s  5.59%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).Observe",
+    "         0     0% 23.19%      1.75s  5.59%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Observe",
+    "     0.01s 0.032% 25.08%      1.51s  4.82%  github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Observe.func1",
+    "         0     0% 26.13%      1.05s  3.35%  github.com/QuantumNous/new-api/service.recordSettlementUsage",
+    "         0     0% 33.67%      0.65s  2.08%  github.com/QuantumNous/new-api/model.BeginRequestGroupConfigRead",
+    "         0     0% 34.47%      0.60s  1.92%  runtime/pprof.writeGoroutine",
+    "         0     0% 34.47%      0.60s  1.92%  runtime/pprof.writeGoroutineStacks",
+    "     0.04s  0.13% 41.44%      0.45s  1.44%  github.com/jackc/pgx/v5/internal/sanitize.SanitizeSQL",
+    "         0     0% 43.77%      0.41s  1.31%  runtime.gcDrainN",
+    "         0     0% 50.99%      0.28s  0.89%  github.com/QuantumNous/new-api/service.(*fundedLaneCapture).Read",
+    "         0     0% 54.38%      0.22s   0.7%  github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).RecoverSettlement",
+    "         0     0% 55.43%      0.21s  0.67%  github.com/QuantumNous/new-api/model.(*FundedLaneV1DispatchAttempt).SendUntilWritten (inline)",
+    "         0     0% 57.89%      0.19s  0.61%  runtime.gcDrainMarkWorkerIdle (inline)",
+    "         0     0% 59.68%      0.16s  0.51%  github.com/QuantumNous/new-api/model.billingAdmissionObservedPredicate (inline)",
+    "     0.01s 0.032% 67.99%      0.11s  0.35%  github.com/QuantumNous/new-api/service.(*fundedLaneCapture).consumeEvent",
+    "         0     0% 67.99%      0.11s  0.35%  github.com/QuantumNous/new-api/service.(*fundedLaneCapture).consumeLines",
+    "         0     0% 70.48%      0.09s  0.29%  github.com/QuantumNous/new-api/model.ReserveBillingFinalizationWithAccountAdmission",
+    "         0     0% 76.01%      0.06s  0.19%  github.com/QuantumNous/new-api/model.planBillingLaneV1Reserve",
+    "         0     0% 78.27%      0.05s  0.16%  github.com/QuantumNous/new-api/model.SettleMeasuredWalletRefundBatch",
+    "         0     0% 78.27%      0.05s  0.16%  github.com/QuantumNous/new-api/model.SettleMeasuredWalletRefundBatch.func1",
+    "         0     0% 78.31%      0.05s  0.16%  github.com/QuantumNous/new-api/service.(*billingSettlementBatcher).worker",
+    "         0     0% 78.34%      0.05s  0.16%  github.com/QuantumNous/new-api/service.settleBillingSettlementBatchJob",
+    "         0     0% 80.86%      0.04s  0.13%  github.com/QuantumNous/new-api/service.(*BillingSession).ReserveBeforeSubmit",
+    "         0     0% 84.70%      0.03s 0.096%  github.com/QuantumNous/new-api/model.RequestRecoverableBillingSettlement",
+    "         0     0% 84.70%      0.03s 0.096%  github.com/QuantumNous/new-api/model.requestBillingSettlement",
+    "         0     0% 84.70%      0.03s 0.096%  github.com/QuantumNous/new-api/model.requestBillingSettlement.func1",
+    "         0     0% 93.93%      0.01s 0.032%  github.com/QuantumNous/new-api/model.BeginRequestGroupConfigSnapshot",
+    "         0     0% 93.99%      0.01s 0.032%  github.com/QuantumNous/new-api/model.settleBillingLaneV1ObservedTx.func1.1",
+    "         0     0% 94.25%      0.01s 0.032%  github.com/QuantumNous/new-api/service.(*fundedLaneCapture).Close",
+    "         0     0% 94.35%      0.01s 0.032%  github.com/QuantumNous/new-api/service.newFundedLaneCapture",
+    "         0     0% 94.44%      0.01s 0.032%  github.com/dlclark/regexp2/v2.(*Capture).ByteRange",
+    "         0     0% 94.44%      0.01s 0.032%  github.com/dlclark/regexp2/v2.(*Capture).String",
+    "     0.01s 0.032% 94.50%      0.01s 0.032%  github.com/dlclark/regexp2/v2.setCaptureFields"
+  ],
+  "goroutines": {
+    "goroutine-05.txt": {
+      "total": 1997,
+      "database_conn_waiters": 204,
+      "first_project_frame_counts": {
+        "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve": 15,
+        "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Observe": 65,
+        "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).markDispatch": 36,
+        "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction": 38,
+        "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Settle": 50
+      },
+      "group_rwmutex_waiters": 0,
+      "state_counts": {
+        "running": 1,
+        "select": 1023,
+        "syscall": 1,
+        "IO wait": 810,
+        "chan receive": 61,
+        "runnable": 100,
+        "chan send": 1
+      },
+      "sha256": "1552f97447d4688538c68dbb0dfa1c23981525670ea554ba5a02f3993e8ae306",
+      "runtime_transaction_caller_counts": {
+        "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction -> github.com/QuantumNous/new-api/model.(*FundedLaneV1DispatchAttempt).sendUntilWritten.func5": 37,
+        "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction -> github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).ActiveGrants -> github.com/QuantumNous/new-api/service.(*fundedLaneService).loadGrantHints": 1
+      }
+    },
+    "goroutine-20.txt": {
+      "total": 4218,
+      "database_conn_waiters": 920,
+      "first_project_frame_counts": {
+        "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Observe": 137,
+        "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Settle": 85,
+        "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).Reserve": 522,
+        "github.com/QuantumNous/new-api/model.(*PaidLaneV1Store).markDispatch": 38,
+        "github.com/QuantumNous/new-api/model.GetUserCallInterception": 2,
+        "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction": 79,
+        "github.com/QuantumNous/new-api/model.readGroupConfigVersion": 57
+      },
+      "group_rwmutex_waiters": 0,
+      "state_counts": {
+        "running": 1,
+        "select": 2244,
+        "syscall": 2,
+        "IO wait": 1591,
+        "chan receive": 243,
+        "runnable": 137
+      },
+      "sha256": "360092fc1c5e38d5bf32898ec99c418cff165e7baffd676bfc7afab144931d5b",
+      "runtime_transaction_caller_counts": {
+        "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).transaction -> github.com/QuantumNous/new-api/model.(*FundedLaneV1DispatchAttempt).sendUntilWritten.func5": 79
+      }
+    }
+  }
+}

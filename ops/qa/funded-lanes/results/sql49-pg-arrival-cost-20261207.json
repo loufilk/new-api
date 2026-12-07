@@ -1,0 +1,2122 @@
+{
+  "schema": "funded-pg-arrival-cost-analysis-v1",
+  "formal_acceptance": false,
+  "candidate_revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+  "source_module_sha256": "70371fc249d005281cf811fad3da1d43503cc1e39cbde1eaafc0809e91283381",
+  "fixture_id": "21a94dfc01a4",
+  "pg_identity": {
+    "system_identifier": "7716502784769433655",
+    "database_oid": "16384"
+  },
+  "reset_receipt": {
+    "reset_at": "2026-12-07T10:12:52.919121+00:00",
+    "database_now": "2026-12-07T10:12:52.919284+00:00",
+    "postmaster_start": "2026-12-07T10:11:51.00492+00:00"
+  },
+  "source_samples": [
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-000-before-http.json",
+      "sha256": "378d45ba5300cddef18501cbefb74bb45f71cb1ddb13ad8fa953f27d735334fc",
+      "bytes": 34165
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-001-arrival-00.json",
+      "sha256": "3d956e8faf9bd47f34c914d32d2e1c2c9cb54124ce30d48a2532b0fe1e9a41d3",
+      "bytes": 56590
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-002-arrival-05.json",
+      "sha256": "49efd6fc33ecc72af5742d08c823789875c0a1d2429db790512676079cb87768",
+      "bytes": 346790
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-003-arrival-10.json",
+      "sha256": "8d8693fa89e55ffa8e7caf00d7e26a7319d5e3902d04bd7e3d96393f09b854cc",
+      "bytes": 354166
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-004-arrival-15.json",
+      "sha256": "08b26bf8ac064b2beec315b5b6e62f5ad1c9fae0729c870e3b8973245ca18384",
+      "bytes": 382425
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-005-arrival-20.json",
+      "sha256": "2d7aa15d5b51232d0677670605c84cfd4bd70080a4c8ead7cc78bfbfd1fcb4bf",
+      "bytes": 391541
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-006-arrival-25.json",
+      "sha256": "a7bc8253b68f6fa83b8c3ecf41c69fa019fa95042ce7818e812157805106ad91",
+      "bytes": 391487
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-007-arrival-30.json",
+      "sha256": "d9e208869eb4133829629de56deab2e5f7727f1ae5a88673411183665a52738a",
+      "bytes": 397827
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-cost/sample-008-arrival-35.json",
+      "sha256": "c55aa82cf894fd60ca3975b39c7d8ab529f3dde8af3f78d04a677906a930e482",
+      "bytes": 397696
+    }
+  ],
+  "windows": {
+    "before_http_to_arrival_35": {
+      "schema": "funded-lanes-pg-cost-diagnostic-v1",
+      "formal_acceptance": false,
+      "synthetic_only": true,
+      "first_label": "before-http",
+      "last_label": "arrival-35",
+      "samples": 9,
+      "interval_seconds": 35.282004127999244,
+      "pgss_reset_unchanged": true,
+      "pgss_info_before": {
+        "dealloc": 0,
+        "stats_reset": "2026-12-07T10:12:52.919121+00:00"
+      },
+      "pgss_info_after": {
+        "dealloc": 0,
+        "stats_reset": "2026-12-07T10:12:52.919121+00:00"
+      },
+      "top_level_exec_ms": 140069.31703199944,
+      "nested_exec_ms_not_additive": 84219.09159099989,
+      "incomparable_entries": [],
+      "slru_deltas": [
+        {
+          "name": "commit_timestamp",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "multixact_member",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 419,
+            "blks_hit": 123854,
+            "blks_read": 2032,
+            "blks_written": 411,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "multixact_offset",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 24,
+            "blks_hit": 125157,
+            "blks_read": 0,
+            "blks_written": 9,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "notify",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "other",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "serializable",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "subtransaction",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 18,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "transaction",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 1,
+            "blks_hit": 161518,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        }
+      ],
+      "wait_sample_population_not_duration": [
+        {
+          "backend_type": "autovacuum launcher",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "AutovacuumMain",
+          "process_observations": 9
+        },
+        {
+          "backend_type": "background writer",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "BgwriterMain",
+          "process_observations": 9
+        },
+        {
+          "backend_type": "checkpointer",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "CheckpointerMain",
+          "process_observations": 9
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "process_observations": 8
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": "IO",
+          "wait_event": "WalSync",
+          "process_observations": 4
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": "LWLock",
+          "wait_event": "WALWrite",
+          "process_observations": 4
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": "Lock",
+          "wait_event": "transactionid",
+          "process_observations": 3
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": null,
+          "wait_event": null,
+          "process_observations": 18
+        },
+        {
+          "backend_type": "client backend",
+          "state": "idle in transaction",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "process_observations": 109
+        },
+        {
+          "backend_type": "client backend",
+          "state": "idle in transaction",
+          "wait_event_type": "IO",
+          "wait_event": "WalSync",
+          "process_observations": 1
+        },
+        {
+          "backend_type": "client backend",
+          "state": "idle in transaction",
+          "wait_event_type": null,
+          "wait_event": null,
+          "process_observations": 9
+        },
+        {
+          "backend_type": "client backend",
+          "state": "idle",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "process_observations": 285
+        },
+        {
+          "backend_type": "io worker",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "IoWorkerMain",
+          "process_observations": 27
+        },
+        {
+          "backend_type": "logical replication launcher",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "LogicalLauncherMain",
+          "process_observations": 9
+        },
+        {
+          "backend_type": "walwriter",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "WalWriterMain",
+          "process_observations": 9
+        }
+      ],
+      "backend_cpu_samples": [
+        {
+          "label": "before-http",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38500.946432708,
+          "observed_wall": 1796638372.9443102,
+          "visible_count": 33,
+          "reported_count": 33,
+          "interval_seconds": null,
+          "comparable_processes": 0,
+          "comparable_cpu_seconds": null,
+          "comparable_cpu_cores": null,
+          "new_activity": [
+            {
+              "pid": 64,
+              "backend_start": "2026-12-07T10:11:51.006286+00:00"
+            },
+            {
+              "pid": 65,
+              "backend_start": "2026-12-07T10:11:51.00664+00:00"
+            },
+            {
+              "pid": 66,
+              "backend_start": "2026-12-07T10:11:51.006908+00:00"
+            },
+            {
+              "pid": 67,
+              "backend_start": "2026-12-07T10:11:51.007162+00:00"
+            },
+            {
+              "pid": 68,
+              "backend_start": "2026-12-07T10:11:51.007699+00:00"
+            },
+            {
+              "pid": 70,
+              "backend_start": "2026-12-07T10:11:51.012487+00:00"
+            },
+            {
+              "pid": 71,
+              "backend_start": "2026-12-07T10:11:51.012848+00:00"
+            },
+            {
+              "pid": 72,
+              "backend_start": "2026-12-07T10:11:51.01294+00:00"
+            },
+            {
+              "pid": 837,
+              "backend_start": "2026-12-07T10:12:50.778687+00:00"
+            },
+            {
+              "pid": 845,
+              "backend_start": "2026-12-07T10:12:50.80675+00:00"
+            },
+            {
+              "pid": 851,
+              "backend_start": "2026-12-07T10:12:51.110704+00:00"
+            },
+            {
+              "pid": 854,
+              "backend_start": "2026-12-07T10:12:51.512666+00:00"
+            },
+            {
+              "pid": 855,
+              "backend_start": "2026-12-07T10:12:51.703617+00:00"
+            },
+            {
+              "pid": 858,
+              "backend_start": "2026-12-07T10:12:51.76638+00:00"
+            },
+            {
+              "pid": 859,
+              "backend_start": "2026-12-07T10:12:51.767092+00:00"
+            },
+            {
+              "pid": 865,
+              "backend_start": "2026-12-07T10:12:52.108623+00:00"
+            },
+            {
+              "pid": 867,
+              "backend_start": "2026-12-07T10:12:52.389293+00:00"
+            },
+            {
+              "pid": 868,
+              "backend_start": "2026-12-07T10:12:52.562001+00:00"
+            },
+            {
+              "pid": 869,
+              "backend_start": "2026-12-07T10:12:52.743436+00:00"
+            },
+            {
+              "pid": 872,
+              "backend_start": "2026-12-07T10:12:52.813227+00:00"
+            },
+            {
+              "pid": 873,
+              "backend_start": "2026-12-07T10:12:52.814+00:00"
+            },
+            {
+              "pid": 874,
+              "backend_start": "2026-12-07T10:12:52.814671+00:00"
+            },
+            {
+              "pid": 875,
+              "backend_start": "2026-12-07T10:12:52.815379+00:00"
+            },
+            {
+              "pid": 876,
+              "backend_start": "2026-12-07T10:12:52.816098+00:00"
+            },
+            {
+              "pid": 877,
+              "backend_start": "2026-12-07T10:12:52.816495+00:00"
+            },
+            {
+              "pid": 878,
+              "backend_start": "2026-12-07T10:12:52.817197+00:00"
+            },
+            {
+              "pid": 879,
+              "backend_start": "2026-12-07T10:12:52.81808+00:00"
+            },
+            {
+              "pid": 880,
+              "backend_start": "2026-12-07T10:12:52.818652+00:00"
+            },
+            {
+              "pid": 881,
+              "backend_start": "2026-12-07T10:12:52.81976+00:00"
+            },
+            {
+              "pid": 882,
+              "backend_start": "2026-12-07T10:12:52.822147+00:00"
+            },
+            {
+              "pid": 883,
+              "backend_start": "2026-12-07T10:12:52.821118+00:00"
+            },
+            {
+              "pid": 884,
+              "backend_start": "2026-12-07T10:12:52.821786+00:00"
+            },
+            {
+              "pid": 885,
+              "backend_start": "2026-12-07T10:12:52.825361+00:00"
+            }
+          ],
+          "disappeared_activity": [],
+          "new_visible_identities": 33,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 1.9794809995801188
+        },
+        {
+          "label": "arrival-00",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38501.234603095,
+          "observed_wall": 1796638373.2324805,
+          "visible_count": 35,
+          "reported_count": 35,
+          "interval_seconds": 0.2881703870007186,
+          "comparable_processes": 33,
+          "comparable_cpu_seconds": 0.01,
+          "comparable_cpu_cores": 0.034701691954125265,
+          "new_activity": [
+            {
+              "pid": 897,
+              "backend_start": "2026-12-07T10:12:53.211171+00:00"
+            },
+            {
+              "pid": 899,
+              "backend_start": "2026-12-07T10:12:53.217247+00:00"
+            }
+          ],
+          "disappeared_activity": [],
+          "new_visible_identities": 2,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 4.006312999990769
+        },
+        {
+          "label": "arrival-05",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38506.281865834,
+          "observed_wall": 1796638378.2797396,
+          "visible_count": 63,
+          "reported_count": 63,
+          "interval_seconds": 5.047262738997233,
+          "comparable_processes": 35,
+          "comparable_cpu_seconds": 3.23,
+          "comparable_cpu_cores": 0.6399508341508929,
+          "new_activity": [
+            {
+              "pid": 900,
+              "backend_start": "2026-12-07T10:12:53.223048+00:00"
+            },
+            {
+              "pid": 901,
+              "backend_start": "2026-12-07T10:12:53.230668+00:00"
+            },
+            {
+              "pid": 902,
+              "backend_start": "2026-12-07T10:12:53.258914+00:00"
+            },
+            {
+              "pid": 903,
+              "backend_start": "2026-12-07T10:12:53.259611+00:00"
+            },
+            {
+              "pid": 904,
+              "backend_start": "2026-12-07T10:12:53.264005+00:00"
+            },
+            {
+              "pid": 905,
+              "backend_start": "2026-12-07T10:12:53.267833+00:00"
+            },
+            {
+              "pid": 906,
+              "backend_start": "2026-12-07T10:12:53.30317+00:00"
+            },
+            {
+              "pid": 907,
+              "backend_start": "2026-12-07T10:12:53.303757+00:00"
+            },
+            {
+              "pid": 908,
+              "backend_start": "2026-12-07T10:12:53.324061+00:00"
+            },
+            {
+              "pid": 909,
+              "backend_start": "2026-12-07T10:12:53.324416+00:00"
+            },
+            {
+              "pid": 910,
+              "backend_start": "2026-12-07T10:12:53.324667+00:00"
+            },
+            {
+              "pid": 911,
+              "backend_start": "2026-12-07T10:12:53.324839+00:00"
+            },
+            {
+              "pid": 912,
+              "backend_start": "2026-12-07T10:12:53.35131+00:00"
+            },
+            {
+              "pid": 913,
+              "backend_start": "2026-12-07T10:12:53.351534+00:00"
+            },
+            {
+              "pid": 914,
+              "backend_start": "2026-12-07T10:12:53.352441+00:00"
+            },
+            {
+              "pid": 915,
+              "backend_start": "2026-12-07T10:12:53.35377+00:00"
+            },
+            {
+              "pid": 916,
+              "backend_start": "2026-12-07T10:12:53.355014+00:00"
+            },
+            {
+              "pid": 917,
+              "backend_start": "2026-12-07T10:12:53.355557+00:00"
+            },
+            {
+              "pid": 918,
+              "backend_start": "2026-12-07T10:12:53.356386+00:00"
+            },
+            {
+              "pid": 919,
+              "backend_start": "2026-12-07T10:12:53.374158+00:00"
+            },
+            {
+              "pid": 920,
+              "backend_start": "2026-12-07T10:12:53.372709+00:00"
+            },
+            {
+              "pid": 921,
+              "backend_start": "2026-12-07T10:12:53.374056+00:00"
+            },
+            {
+              "pid": 922,
+              "backend_start": "2026-12-07T10:12:53.377062+00:00"
+            },
+            {
+              "pid": 923,
+              "backend_start": "2026-12-07T10:12:53.378348+00:00"
+            },
+            {
+              "pid": 924,
+              "backend_start": "2026-12-07T10:12:53.379524+00:00"
+            },
+            {
+              "pid": 925,
+              "backend_start": "2026-12-07T10:12:53.380826+00:00"
+            },
+            {
+              "pid": 926,
+              "backend_start": "2026-12-07T10:12:53.381567+00:00"
+            },
+            {
+              "pid": 928,
+              "backend_start": "2026-12-07T10:12:53.807826+00:00"
+            }
+          ],
+          "disappeared_activity": [],
+          "new_visible_identities": 28,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 4.538025001238566
+        },
+        {
+          "label": "arrival-10",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38511.326269026,
+          "observed_wall": 1796638383.324143,
+          "visible_count": 63,
+          "reported_count": 63,
+          "interval_seconds": 5.04440319200512,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 21.43,
+          "comparable_cpu_cores": 4.248272626970903,
+          "new_activity": [],
+          "disappeared_activity": [],
+          "new_visible_identities": 0,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": false,
+          "sample_ms": 18.0393999980879
+        },
+        {
+          "label": "arrival-15",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38516.338876566,
+          "observed_wall": 1796638388.3367517,
+          "visible_count": 63,
+          "reported_count": 63,
+          "interval_seconds": 5.012607539996679,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 21.85,
+          "comparable_cpu_cores": 4.359008724631667,
+          "new_activity": [],
+          "disappeared_activity": [],
+          "new_visible_identities": 0,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": false,
+          "sample_ms": 26.935845002299175
+        },
+        {
+          "label": "arrival-20",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38521.269419403,
+          "observed_wall": 1796638393.2672927,
+          "visible_count": 64,
+          "reported_count": 64,
+          "interval_seconds": 4.930542836998939,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 21.11,
+          "comparable_cpu_cores": 4.281475832963044,
+          "new_activity": [
+            {
+              "pid": 949,
+              "backend_start": "2026-12-07T10:13:10.786949+00:00"
+            }
+          ],
+          "disappeared_activity": [],
+          "new_visible_identities": 1,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 4.40245999925537
+        },
+        {
+          "label": "arrival-25",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38526.304722782,
+          "observed_wall": 1796638398.3025968,
+          "visible_count": 64,
+          "reported_count": 64,
+          "interval_seconds": 5.0353033790015616,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 18.74,
+          "comparable_cpu_cores": 3.721722126644911,
+          "new_activity": [
+            {
+              "pid": 956,
+              "backend_start": "2026-12-07T10:13:16.17705+00:00"
+            }
+          ],
+          "disappeared_activity": [
+            {
+              "pid": 916,
+              "backend_start": "2026-12-07T10:12:53.355014+00:00"
+            }
+          ],
+          "new_visible_identities": 1,
+          "lost_visible_identities": 1,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 11.518455001350958
+        },
+        {
+          "label": "arrival-30",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38531.315232541,
+          "observed_wall": 1796638403.313106,
+          "visible_count": 64,
+          "reported_count": 64,
+          "interval_seconds": 5.0105097589985235,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 19.19,
+          "comparable_cpu_cores": 3.8299496304814316,
+          "new_activity": [
+            {
+              "pid": 961,
+              "backend_start": "2026-12-07T10:13:19.559196+00:00"
+            }
+          ],
+          "disappeared_activity": [
+            {
+              "pid": 918,
+              "backend_start": "2026-12-07T10:12:53.356386+00:00"
+            }
+          ],
+          "new_visible_identities": 1,
+          "lost_visible_identities": 1,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 11.103472003014758
+        },
+        {
+          "label": "arrival-35",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38536.435655086,
+          "observed_wall": 1796638408.433531,
+          "visible_count": 63,
+          "reported_count": 64,
+          "interval_seconds": 5.120422545005567,
+          "comparable_processes": 61,
+          "comparable_cpu_seconds": 17.95,
+          "comparable_cpu_cores": 3.5055700661868876,
+          "new_activity": [
+            {
+              "pid": 968,
+              "backend_start": "2026-12-07T10:13:26.566875+00:00"
+            },
+            {
+              "pid": 970,
+              "backend_start": "2026-12-07T10:13:26.968948+00:00"
+            }
+          ],
+          "disappeared_activity": [
+            {
+              "pid": 924,
+              "backend_start": "2026-12-07T10:12:53.379524+00:00"
+            },
+            {
+              "pid": 956,
+              "backend_start": "2026-12-07T10:13:16.17705+00:00"
+            }
+          ],
+          "new_visible_identities": 2,
+          "lost_visible_identities": 3,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 26.546553999651223
+        }
+      ],
+      "interpretation": "Execution elapsed is not CPU. Nested and top-level execution overlap. SLRU operation deltas do not by themselves prove contention, and 5-second wait samples cannot exclude short waits. Missing PID CPU remains unknown.",
+      "counter_totals_separate": {
+        "top_level": {
+          "calls": 352253,
+          "total_exec_time": 140069.31703199944,
+          "rows": 296733,
+          "shared_blks_hit": 8302812,
+          "shared_blks_read": 23,
+          "shared_blks_dirtied": 3886,
+          "shared_blks_written": 3871,
+          "temp_blks_read": 0,
+          "temp_blks_written": 0,
+          "shared_blk_read_time": 0.8072429999999999,
+          "shared_blk_write_time": 162.16541099999998,
+          "wal_records": 498071,
+          "wal_fpi": 13,
+          "wal_bytes": 66808123,
+          "wal_buffers_full": 0
+        },
+        "nested_not_additive": {
+          "calls": 337876,
+          "total_exec_time": 84219.09159099989,
+          "rows": 337876,
+          "shared_blks_hit": 5492576,
+          "shared_blks_read": 0,
+          "shared_blks_dirtied": 0,
+          "shared_blks_written": 0,
+          "temp_blks_read": 0,
+          "temp_blks_written": 0,
+          "shared_blk_read_time": 0,
+          "shared_blk_write_time": 0,
+          "wal_records": 127389,
+          "wal_fpi": 0,
+          "wal_bytes": 11599871,
+          "wal_buffers_full": 0
+        }
+      },
+      "key_costs": {
+        "funded_and_ordinary_top_level_guard_ms": 91873.27433399946,
+        "fraction_of_top_level_exec": 0.6559129171238167,
+        "nested_retired_permissions_ms": 64274.72175599987,
+        "fraction_of_nested_exec": 0.7631846953199459,
+        "nested_writer_share_ms": 1310.0306389999926,
+        "nested_runtime_share_ms": 1031.6426450000022
+      },
+      "all_query_entries_in_full_raw_analysis": 164,
+      "top_execution_templates": [
+        {
+          "queryid": "8616039148265591743",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "WITH writer_identity AS MATERIALIZED ( SELECT system_identifier,database_oid::pg_catalog.int8 AS database_oid, login_oid::pg_catalog.int8 AS login_oid,generation FROM newapi_account_admission_control_v1.require_writer_epoch($1::pg_catalog.int8,$2::pg_catalog.text,$3::pg_catalog.text) ) SELECT CASE WHEN (SELECT system_identifier OPERATOR(pg_catalog.=) $4::pg_catalog.text AND database_oid OPERATOR(pg_catalog.=) $5::pg_catalog.int8 AND login_oid OPERATOR(pg_catalog.=) $6::pg_catalog.int8 AND generation OPERATOR(pg_catalog.=) $1::pg_catalog.int8 FROM writer_identity) IS TRUE THEN newapi_funded_lane_control_v1.require_runtime($1::pg_catalog.int8,$2::pg_catalog.text) ELSE $7 END",
+          "sql_template_sha256": "a6c61ef1b25f084f3b3fc4f2b10f82bc875b5d0ba2d4ba0dc956df9dc9fa73d4",
+          "delta": {
+            "calls": 21887,
+            "total_exec_time": 70959.7579119995,
+            "rows": 21887,
+            "shared_blks_hit": 3939387,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 87855,
+            "wal_fpi": 0,
+            "wal_bytes": 8811612,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 3.24209612610223
+        },
+        {
+          "queryid": "5486429407340021796",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "SELECT system_identifier,database_oid::pg_catalog.int8,login_oid::pg_catalog.int8,generation FROM newapi_account_admission_control_v1.require_writer_epoch( $1 ::pg_catalog.int8, $2 ::pg_catalog.text, $3 ::pg_catalog.text)",
+          "sql_template_sha256": "ae38f97e4a28335844fe98a71cc3d84b3667d99731d66258279dadb1a8137e26",
+          "delta": {
+            "calls": 5120,
+            "total_exec_time": 20913.516421999953,
+            "rows": 5120,
+            "shared_blks_hit": 1071170,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 10301,
+            "wal_fpi": 0,
+            "wal_bytes": 1194781,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 4.084671176171866
+        },
+        {
+          "queryid": "7923549479467340524",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "INSERT INTO \"public\".\"billing_finalizations\" (\"actual_quota\",\"attempts\",\"bonus\",\"created_at\",\"lane_epoch_v1\",\"lane_generation_v1\",\"lane_id_v1\",\"lane_quote_v1\",\"lane_token_revision_v1\",\"lane_user_auth_version_v1\",\"lane_user_revision_v1\",\"next_retry_at\",\"paid\",\"pre_consumed\",\"request_id\",\"reward\",\"settlement_log_retry_at\",\"settlement_recovery\",\"source\",\"source_held\",\"state\",\"subscription_id\",\"subscription_period\",\"task_id\",\"task_public_id\",\"token_fingerprint\",\"token_held\",\"token_id\",\"updated_at\",\"user_id\") VALUES ($1,$2,$3,floor(extract($29 FROM clock_timestamp()))::bigint,$4,$5,$6,CAST($7 AS jsonb),$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,floor(extract($30 FROM clock_timestamp()))::bigint,$28) ON CONFLICT (\"request_id\") DO NOTHING",
+          "sql_template_sha256": "5b6fd343d66dbe00649560e46ba444bb6c8f9ce3fab26038ea3775c8983ecb61",
+          "delta": {
+            "calls": 4844,
+            "total_exec_time": 7388.776552999972,
+            "rows": 4844,
+            "shared_blks_hit": 445439,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 873,
+            "shared_blks_written": 869,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 34.53609599999998,
+            "wal_records": 66700,
+            "wal_fpi": 3,
+            "wal_bytes": 12098172,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 1.525346109207261
+        },
+        {
+          "queryid": "8715482291585061227",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "SELECT * FROM \"public\".\"billing_lane_grants_v1\" WHERE lane_id = $1 AND funding_epoch = $2 LIMIT $3 FOR NO KEY UPDATE",
+          "sql_template_sha256": "b91cd2df124f789a42b1b50ab057ed4e3e3fe683f314f2b38efc39f651400bb2",
+          "delta": {
+            "calls": 16400,
+            "total_exec_time": 6449.6386529999745,
+            "rows": 16400,
+            "shared_blks_hit": 55408,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 11935,
+            "wal_fpi": 0,
+            "wal_bytes": 652056,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.39327064957316915
+        },
+        {
+          "queryid": "1038514604300994907",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "SELECT (SELECT a.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $1 AND o.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $2 AND d.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $3 AND current_user OPERATOR(pg_catalog.=) session_user AND a.oid OPERATOR(pg_catalog.<>) o.oid AND d.datdba OPERATOR(pg_catalog.<>) a.oid AND d.datdba OPERATOR(pg_catalog.<>) o.oid AND a.rolcanlogin AND NOT (a.rolsuper OR a.rolcreaterole OR a.rolcreatedb OR a.rolbypassrls OR a.rolreplication) AND NOT (o.rolcanlogin OR o.rolsuper OR o.rolcreaterole OR o.rolcreatedb OR o.rolbypassrls OR o.rolreplication) AND NOT EXISTS (SELECT $4 FROM pg_catalog.pg_auth_members m WHERE m.member IN (a.oid,o.oid) OR m.roleid IN (a.oid,o.oid)) AND pg_catalog.has_schema_privilege(a.oid,n.oid,$5) AND NOT pg_catalog.has_schema_privilege(a.oid,n.oid,$6) AND NOT pg_catalog.has_schema_privilege(a.oid,$7,$8) AND NOT pg_catalog.has_database_privilege(a.oid,d.oid,$9) AND NOT EXISTS (SELECT $10 FROM pg_catalog.aclexplode(coalesce(n.nspacl,pg_catalog.acldefault($11,n.nspowner))) x WHERE x.grantee NOT IN (a.oid,o.oid) OR (x.grantee=a.oid AND x.is_grantable)) AND p.proowner=o.oid AND p.prosecdef AND p.proretset AND p.prokind=$12 AND p.provolatile=$13 AND p.proparallel=$14 AND p.prosupport::pg_catalog.oid=$15::pg_catalog.oid AND lang.lanname=$16 AND p.proconfig=ARRAY[$17]::pg_catalog.text[] AND p.prosrc OPERATOR(pg_catalog.=) $18 AND pg_catalog.has_function_privilege(a.oid,p.oid,$19) AND NOT EXISTS (SELECT $20 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault($21,p.proowner))) x WHERE x.grantee NOT IN (a.oid,o.oid) OR (x.grantee=a.oid AND x.is_grantable)) AND c.relowner=o.oid AND c.relkind=$22 AND c.relpersistence=$23 AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity AND NOT pg_catalog.has_table_privilege(a.oid,c.oid,$24) AND NOT pg_catalog.has_any_column_privilege(a.oid,c.oid,$25) AND NOT EXISTS (SELECT $26 FROM pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault($27,c.relowner))) x WHERE x.grantee<>o.oid) AND NOT EXISTS (SELECT $28 FROM pg_catalog.pg_attribute col WHERE col.attrelid=c.oid AND col.attnum>$29 AND col.attacl IS NOT NULL) AND NOT EXISTS (SELECT $30 FROM pg_catalog.pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal) AND NOT EXISTS (SELECT $31 FROM pg_catalog.pg_rewrite r WHERE r.ev_class=c.oid) AND NOT EXISTS (SELECT $32 FROM pg_catalog.pg_inherits i WHERE i.inhparent=c.oid OR i.inhrelid=c.oid) AND pg_catalog.current_setting($33)=$34 AND pg_catalog.current_setting($35)=$36 AND pg_catalog.current_setting($37)=$38 AND pg_catalog.current_setting($39)=$40 FROM pg_catalog.pg_roles a JOIN pg_catalog.pg_database d ON d.datname=pg_catalog.current_database() JOIN pg_catalog.pg_namespace n ON n.nspname=$41 JOIN pg_catalog.pg_roles o ON o.oid=n.nspowner JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure( $42)::pg_catalog.oid AND p.pronamespace=n.oid JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang JOIN pg_catalog.pg_class c ON c.oid=pg_catalog.to_regclass($43)::pg_catalog.oid AND c.relnamespace=n.oid WHERE a.rolname=session_user) IS TRUE, (SELECT n.nspowner=$44::pg_catalog.oid AND c.relowner=$45::pg_catalog.oid AND p.proowner=$46::pg_catalog.oid AND p.prosecdef AND p.provolatile=$47 AND p.prokind=$48 AND NOT p.proretset AND p.prorettype=$49::pg_catalog.regtype AND p.proparallel=$50 AND p.prosupport::pg_catalog.oid=$51::pg_catalog.oid AND lang.lanname=$52 AND p.prosrc=$53 AND p.proconfig=ARRAY[$54 ]::text[] AND c.relkind=$55 AND c.relpersistence=$56 AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity AND NOT pg_catalog.has_schema_privilege($57::oid,n.oid,$58) AND NOT pg_catalog.has_table_privilege($59::oid,c.oid,$60) AND NOT pg_catalog.has_any_column_privilege($61::oid,c.oid,$62) AND pg_catalog.has_function_privilege($63::oid,p.oid,$64) AND NOT EXISTS (SELECT $65 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault($66,p.proowner))) a WHERE a.grantee=$67 AND a.privilege_type=$68) FROM pg_catalog.pg_namespace n JOIN pg_catalog.pg_class c ON c.relnamespace=n.oid AND c.relname=$69 JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure($70)::pg_catalog.oid AND p.pronamespace=n.oid AND p.proname=$71 AND p.pronargs=$72 JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang WHERE n.nspname=$73) IS TRUE",
+          "sql_template_sha256": "388424a4164e1939e31ccfc3d2f0f0e12f7dac5d504614e9dce6ba510ee6ae50",
+          "delta": {
+            "calls": 21892,
+            "total_exec_time": 5755.489150000014,
+            "rows": 21892,
+            "shared_blks_hit": 637200,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 0,
+            "wal_fpi": 0,
+            "wal_bytes": 0,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.26290376164809126
+        },
+        {
+          "queryid": "894341103079668574",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "UPDATE \"public\".\"billing_finalizations\" SET \"state\"=$1,\"updated_at\"=floor(extract($10 FROM clock_timestamp()))::bigint WHERE (request_id = $2 AND source = $3 AND state = $11 AND actual_quota = $12) AND (lane_id_v1 = $4 AND lane_epoch_v1 = $5 AND lane_generation_v1 = $6) AND $7 > floor(extract($13 FROM clock_timestamp()))::bigint AND (($8 = $14 OR $9 > floor(extract($15 FROM clock_timestamp()))::bigint))",
+          "sql_template_sha256": "6cded7d3b75f876fecd8460a127bd6f762613efa5b6a06180cb6edde7755f0ad",
+          "delta": {
+            "calls": 4631,
+            "total_exec_time": 3116.8732990000085,
+            "rows": 4631,
+            "shared_blks_hit": 225284,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 661,
+            "shared_blks_written": 665,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 27.629525999999995,
+            "wal_records": 51571,
+            "wal_fpi": 0,
+            "wal_bytes": 9716702,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.6730454111423038
+        },
+        {
+          "queryid": "-6922349299611448764",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "UPDATE \"public\".\"billing_finalizations\" SET \"state\"=$1,\"updated_at\"=floor(extract($8 FROM clock_timestamp()))::bigint WHERE (request_id=$2 AND source=$3 AND state=$9 AND actual_quota=$4) AND (lane_id_v1=$5 AND lane_epoch_v1=$6 AND lane_generation_v1=$7)",
+          "sql_template_sha256": "0c71a0eab1b4c3cfb2a60b96fc74424224d850f7cb2b46bb41e60b4b0daf5fd8",
+          "delta": {
+            "calls": 3019,
+            "total_exec_time": 2373.384522999996,
+            "rows": 3019,
+            "shared_blks_hit": 180266,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 341,
+            "shared_blks_written": 338,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 10.334228999999995,
+            "wal_records": 33137,
+            "wal_fpi": 0,
+            "wal_bytes": 5382459,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.7861492292149705
+        },
+        {
+          "queryid": "-4648915815500240100",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "UPDATE \"public\".\"billing_finalizations\" SET \"actual_quota\"=$1,\"state\"=$2,\"updated_at\"=floor(extract($9 FROM clock_timestamp()))::bigint WHERE (request_id=$3 AND source=$4 AND state=$5 AND actual_quota=$10) AND (lane_id_v1=$6 AND lane_epoch_v1=$7 AND lane_generation_v1=$8)",
+          "sql_template_sha256": "bffff2d38807fa2b578bac5d7a5c5c9e9200d43aca6c720ef8dfb0530b0ccaa2",
+          "delta": {
+            "calls": 3306,
+            "total_exec_time": 2246.676113,
+            "rows": 3306,
+            "shared_blks_hit": 173365,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 268,
+            "shared_blks_written": 268,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 10.6034,
+            "wal_records": 35612,
+            "wal_fpi": 0,
+            "wal_bytes": 5410711,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.679575351784634
+        }
+      ],
+      "top_nested_execution_templates_not_additive": [
+        {
+          "queryid": "-3166342476271614021",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "EXISTS ( SELECT $1 FROM pg_catalog.jsonb_array_elements_text($2::pg_catalog.jsonb) x(v) LEFT JOIN pg_catalog.pg_roles r ON r.oid::pg_catalog.int8=x.v::pg_catalog.int8 WHERE r.oid IS NULL OR r.oid=$3 OR r.rolname=current_user OR r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls OR pg_catalog.has_database_privilege(r.oid,$4,$5) OR EXISTS (SELECT $6 FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) OR EXISTS (SELECT $7 FROM pg_catalog.pg_stat_activity a WHERE a.usesysid=r.oid) OR EXISTS (SELECT $8 FROM pg_catalog.pg_namespace n WHERE n.nspname IN ($9 ) AND pg_catalog.has_schema_privilege(r.oid,n.oid,$10)) OR EXISTS (SELECT $11 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$12 AND c.relkind IN ($13 ) AND (c.relowner=r.oid OR pg_catalog.has_table_privilege(r.oid,c.oid,$14) OR pg_catalog.has_any_column_privilege(r.oid,c.oid,$15))) )",
+          "sql_template_sha256": "36b878b6c9223e184c3fa3394ae3ab294bcd373f55912e5291c75beb2ddd408a",
+          "delta": {
+            "calls": 27011,
+            "total_exec_time": 64274.72175599987,
+            "rows": 27011,
+            "shared_blks_hit": 3149619,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 0,
+            "wal_fpi": 0,
+            "wal_bytes": 0,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 2.3795757934174917
+        },
+        {
+          "queryid": "-1583925662581493192",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "g.phase IS DISTINCT FROM $20 OR g.generation IS DISTINCT FROM p_generation OR g.candidate_sha256 IS DISTINCT FROM p_candidate OR g.retired_login_ids IS DISTINCT FROM p_retired OR g.login_oid IS DISTINCT FROM actual_login OR pg_catalog.pg_is_in_recovery() OR pg_catalog.current_setting($21) <> $22 OR EXISTS (SELECT $23 FROM pg_catalog.pg_prepared_xacts p WHERE p.database=pg_catalog.current_database()) OR (SELECT pg_catalog.count(*) FROM (SELECT $24 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$25 LIMIT $26) scope) > $27",
+          "sql_template_sha256": "cec0dd194aeb6ca2e1bdf93d7d1983f96f3f74e685ba38bd79a525963e2e32fd",
+          "delta": {
+            "calls": 27011,
+            "total_exec_time": 10497.480992000033,
+            "rows": 27011,
+            "shared_blks_hit": 1598998,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 0,
+            "wal_fpi": 0,
+            "wal_bytes": 0,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.3886372585983501
+        },
+        {
+          "queryid": "-2145344065352867961",
+          "userid": "16389",
+          "toplevel": false,
+          "executing_role": "funded_runtime",
+          "sql_template": "SELECT * FROM public.billing_lane_grants_v1 WHERE lane_id=NEW.lane_id_v1 AND funding_epoch=NEW.lane_epoch_v1 FOR NO KEY UPDATE",
+          "sql_template_sha256": "e789d09c4337545ea9c52e1b4788ed39149d2c3cc1db2216c32864862ac73fed",
+          "delta": {
+            "calls": 7864,
+            "total_exec_time": 2608.5387829999995,
+            "rows": 7864,
+            "shared_blks_hit": 27771,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 5299,
+            "wal_fpi": 0,
+            "wal_bytes": 287566,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.3317063559257375
+        },
+        {
+          "queryid": "1102583125256316630",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.writer_epoch WHERE singleton FOR SHARE",
+          "sql_template_sha256": "f7599dd99239017491fca8c134066fc5ad47c4b39f7772d96f7dc12354933961",
+          "delta": {
+            "calls": 27011,
+            "total_exec_time": 1310.0306389999926,
+            "rows": 27011,
+            "shared_blks_hit": 81033,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 54317,
+            "wal_fpi": 0,
+            "wal_bytes": 6073039,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.048499894080189274
+        },
+        {
+          "queryid": "-5895644747283775465",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "SELECT * FROM newapi_funded_lane_control_v1.installation WHERE singleton FOR SHARE",
+          "sql_template_sha256": "3e2bbdaf27ea89605782827f99738585504d419596e0a3a198d3ca89cab22c8a",
+          "delta": {
+            "calls": 21891,
+            "total_exec_time": 1031.6426450000022,
+            "rows": 21891,
+            "shared_blks_hit": 65673,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 43855,
+            "wal_fpi": 0,
+            "wal_bytes": 3934634,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.047126337079165054
+        },
+        {
+          "queryid": "5888681903843904767",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "SELECT c.system_identifier::pg_catalog.text, actual_db, actual_login, g.generation FROM pg_catalog.pg_control_system() c",
+          "sql_template_sha256": "a4e144ff778aec0b5a5895cdad0e6dcbeb92a6498022a8daf918e89405ea333f",
+          "delta": {
+            "calls": 27011,
+            "total_exec_time": 902.3450140000034,
+            "rows": 27011,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 0,
+            "wal_fpi": 0,
+            "wal_bytes": 0,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.03340657561734121
+        }
+      ]
+    },
+    "arrival_05_to_arrival_30": {
+      "schema": "funded-lanes-pg-cost-diagnostic-v1",
+      "formal_acceptance": false,
+      "synthetic_only": true,
+      "first_label": "arrival-05",
+      "last_label": "arrival-30",
+      "samples": 6,
+      "interval_seconds": 24.999132037999516,
+      "pgss_reset_unchanged": true,
+      "pgss_info_before": {
+        "dealloc": 0,
+        "stats_reset": "2026-12-07T10:12:52.919121+00:00"
+      },
+      "pgss_info_after": {
+        "dealloc": 0,
+        "stats_reset": "2026-12-07T10:12:52.919121+00:00"
+      },
+      "top_level_exec_ms": 99453.28506199968,
+      "nested_exec_ms_not_additive": 59590.254191999855,
+      "incomparable_entries": [],
+      "slru_deltas": [
+        {
+          "name": "commit_timestamp",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "multixact_member",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 318,
+            "blks_hit": 92993,
+            "blks_read": 1646,
+            "blks_written": 338,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "multixact_offset",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 18,
+            "blks_hit": 94083,
+            "blks_read": 0,
+            "blks_written": 5,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "notify",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "other",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "serializable",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "subtransaction",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 13,
+            "blks_hit": 0,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        },
+        {
+          "name": "transaction",
+          "comparable": true,
+          "delta": {
+            "blks_zeroed": 0,
+            "blks_hit": 124293,
+            "blks_read": 0,
+            "blks_written": 0,
+            "blks_exists": 0,
+            "flushes": 0,
+            "truncates": 0
+          }
+        }
+      ],
+      "wait_sample_population_not_duration": [
+        {
+          "backend_type": "autovacuum launcher",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "AutovacuumMain",
+          "process_observations": 6
+        },
+        {
+          "backend_type": "background writer",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "BgwriterMain",
+          "process_observations": 6
+        },
+        {
+          "backend_type": "checkpointer",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "CheckpointerMain",
+          "process_observations": 6
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "process_observations": 6
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": "IO",
+          "wait_event": "WalSync",
+          "process_observations": 4
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": "LWLock",
+          "wait_event": "WALWrite",
+          "process_observations": 4
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": "Lock",
+          "wait_event": "transactionid",
+          "process_observations": 3
+        },
+        {
+          "backend_type": "client backend",
+          "state": "active",
+          "wait_event_type": null,
+          "wait_event": null,
+          "process_observations": 15
+        },
+        {
+          "backend_type": "client backend",
+          "state": "idle in transaction",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "process_observations": 99
+        },
+        {
+          "backend_type": "client backend",
+          "state": "idle in transaction",
+          "wait_event_type": "IO",
+          "wait_event": "WalSync",
+          "process_observations": 1
+        },
+        {
+          "backend_type": "client backend",
+          "state": "idle in transaction",
+          "wait_event_type": null,
+          "wait_event": null,
+          "process_observations": 9
+        },
+        {
+          "backend_type": "client backend",
+          "state": "idle",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "process_observations": 192
+        },
+        {
+          "backend_type": "io worker",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "IoWorkerMain",
+          "process_observations": 18
+        },
+        {
+          "backend_type": "logical replication launcher",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "LogicalLauncherMain",
+          "process_observations": 6
+        },
+        {
+          "backend_type": "walwriter",
+          "state": null,
+          "wait_event_type": "Activity",
+          "wait_event": "WalWriterMain",
+          "process_observations": 6
+        }
+      ],
+      "backend_cpu_samples": [
+        {
+          "label": "arrival-05",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38506.281865834,
+          "observed_wall": 1796638378.2797396,
+          "visible_count": 63,
+          "reported_count": 63,
+          "interval_seconds": 5.047262738997233,
+          "comparable_processes": 35,
+          "comparable_cpu_seconds": 3.23,
+          "comparable_cpu_cores": 0.6399508341508929,
+          "new_activity": [
+            {
+              "pid": 900,
+              "backend_start": "2026-12-07T10:12:53.223048+00:00"
+            },
+            {
+              "pid": 901,
+              "backend_start": "2026-12-07T10:12:53.230668+00:00"
+            },
+            {
+              "pid": 902,
+              "backend_start": "2026-12-07T10:12:53.258914+00:00"
+            },
+            {
+              "pid": 903,
+              "backend_start": "2026-12-07T10:12:53.259611+00:00"
+            },
+            {
+              "pid": 904,
+              "backend_start": "2026-12-07T10:12:53.264005+00:00"
+            },
+            {
+              "pid": 905,
+              "backend_start": "2026-12-07T10:12:53.267833+00:00"
+            },
+            {
+              "pid": 906,
+              "backend_start": "2026-12-07T10:12:53.30317+00:00"
+            },
+            {
+              "pid": 907,
+              "backend_start": "2026-12-07T10:12:53.303757+00:00"
+            },
+            {
+              "pid": 908,
+              "backend_start": "2026-12-07T10:12:53.324061+00:00"
+            },
+            {
+              "pid": 909,
+              "backend_start": "2026-12-07T10:12:53.324416+00:00"
+            },
+            {
+              "pid": 910,
+              "backend_start": "2026-12-07T10:12:53.324667+00:00"
+            },
+            {
+              "pid": 911,
+              "backend_start": "2026-12-07T10:12:53.324839+00:00"
+            },
+            {
+              "pid": 912,
+              "backend_start": "2026-12-07T10:12:53.35131+00:00"
+            },
+            {
+              "pid": 913,
+              "backend_start": "2026-12-07T10:12:53.351534+00:00"
+            },
+            {
+              "pid": 914,
+              "backend_start": "2026-12-07T10:12:53.352441+00:00"
+            },
+            {
+              "pid": 915,
+              "backend_start": "2026-12-07T10:12:53.35377+00:00"
+            },
+            {
+              "pid": 916,
+              "backend_start": "2026-12-07T10:12:53.355014+00:00"
+            },
+            {
+              "pid": 917,
+              "backend_start": "2026-12-07T10:12:53.355557+00:00"
+            },
+            {
+              "pid": 918,
+              "backend_start": "2026-12-07T10:12:53.356386+00:00"
+            },
+            {
+              "pid": 919,
+              "backend_start": "2026-12-07T10:12:53.374158+00:00"
+            },
+            {
+              "pid": 920,
+              "backend_start": "2026-12-07T10:12:53.372709+00:00"
+            },
+            {
+              "pid": 921,
+              "backend_start": "2026-12-07T10:12:53.374056+00:00"
+            },
+            {
+              "pid": 922,
+              "backend_start": "2026-12-07T10:12:53.377062+00:00"
+            },
+            {
+              "pid": 923,
+              "backend_start": "2026-12-07T10:12:53.378348+00:00"
+            },
+            {
+              "pid": 924,
+              "backend_start": "2026-12-07T10:12:53.379524+00:00"
+            },
+            {
+              "pid": 925,
+              "backend_start": "2026-12-07T10:12:53.380826+00:00"
+            },
+            {
+              "pid": 926,
+              "backend_start": "2026-12-07T10:12:53.381567+00:00"
+            },
+            {
+              "pid": 928,
+              "backend_start": "2026-12-07T10:12:53.807826+00:00"
+            }
+          ],
+          "disappeared_activity": [],
+          "new_visible_identities": 28,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 4.538025001238566
+        },
+        {
+          "label": "arrival-10",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38511.326269026,
+          "observed_wall": 1796638383.324143,
+          "visible_count": 63,
+          "reported_count": 63,
+          "interval_seconds": 5.04440319200512,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 21.43,
+          "comparable_cpu_cores": 4.248272626970903,
+          "new_activity": [],
+          "disappeared_activity": [],
+          "new_visible_identities": 0,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": false,
+          "sample_ms": 18.0393999980879
+        },
+        {
+          "label": "arrival-15",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38516.338876566,
+          "observed_wall": 1796638388.3367517,
+          "visible_count": 63,
+          "reported_count": 63,
+          "interval_seconds": 5.012607539996679,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 21.85,
+          "comparable_cpu_cores": 4.359008724631667,
+          "new_activity": [],
+          "disappeared_activity": [],
+          "new_visible_identities": 0,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": false,
+          "sample_ms": 26.935845002299175
+        },
+        {
+          "label": "arrival-20",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38521.269419403,
+          "observed_wall": 1796638393.2672927,
+          "visible_count": 64,
+          "reported_count": 64,
+          "interval_seconds": 4.930542836998939,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 21.11,
+          "comparable_cpu_cores": 4.281475832963044,
+          "new_activity": [
+            {
+              "pid": 949,
+              "backend_start": "2026-12-07T10:13:10.786949+00:00"
+            }
+          ],
+          "disappeared_activity": [],
+          "new_visible_identities": 1,
+          "lost_visible_identities": 0,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 4.40245999925537
+        },
+        {
+          "label": "arrival-25",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38526.304722782,
+          "observed_wall": 1796638398.3025968,
+          "visible_count": 64,
+          "reported_count": 64,
+          "interval_seconds": 5.0353033790015616,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 18.74,
+          "comparable_cpu_cores": 3.721722126644911,
+          "new_activity": [
+            {
+              "pid": 956,
+              "backend_start": "2026-12-07T10:13:16.17705+00:00"
+            }
+          ],
+          "disappeared_activity": [
+            {
+              "pid": 916,
+              "backend_start": "2026-12-07T10:12:53.355014+00:00"
+            }
+          ],
+          "new_visible_identities": 1,
+          "lost_visible_identities": 1,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 11.518455001350958
+        },
+        {
+          "label": "arrival-30",
+          "scope": "observed PG activity PIDs in target database plus cluster auxiliary processes",
+          "clock_ticks_per_second": 100,
+          "observed_counter": 38531.315232541,
+          "observed_wall": 1796638403.313106,
+          "visible_count": 64,
+          "reported_count": 64,
+          "interval_seconds": 5.0105097589985235,
+          "comparable_processes": 63,
+          "comparable_cpu_seconds": 19.19,
+          "comparable_cpu_cores": 3.8299496304814316,
+          "new_activity": [
+            {
+              "pid": 961,
+              "backend_start": "2026-12-07T10:13:19.559196+00:00"
+            }
+          ],
+          "disappeared_activity": [
+            {
+              "pid": 918,
+              "backend_start": "2026-12-07T10:12:53.356386+00:00"
+            }
+          ],
+          "new_visible_identities": 1,
+          "lost_visible_identities": 1,
+          "counter_regressions": 0,
+          "interval_cpu_has_incomplete_coverage": true,
+          "sample_ms": 11.103472003014758
+        }
+      ],
+      "interpretation": "Execution elapsed is not CPU. Nested and top-level execution overlap. SLRU operation deltas do not by themselves prove contention, and 5-second wait samples cannot exclude short waits. Missing PID CPU remains unknown.",
+      "counter_totals_separate": {
+        "top_level": {
+          "calls": 259956,
+          "total_exec_time": 99453.28506199968,
+          "rows": 219291,
+          "shared_blks_hit": 5763884,
+          "shared_blks_read": 0,
+          "shared_blks_dirtied": 2553,
+          "shared_blks_written": 2558,
+          "temp_blks_read": 0,
+          "temp_blks_written": 0,
+          "shared_blk_read_time": 0.0,
+          "shared_blk_write_time": 103.49296200000002,
+          "wal_records": 365468,
+          "wal_fpi": 2,
+          "wal_bytes": 48991750,
+          "wal_buffers_full": 0
+        },
+        "nested_not_additive": {
+          "calls": 246455,
+          "total_exec_time": 59590.254191999855,
+          "rows": 246455,
+          "shared_blks_hit": 3660998,
+          "shared_blks_read": 0,
+          "shared_blks_dirtied": 0,
+          "shared_blks_written": 0,
+          "temp_blks_read": 0,
+          "temp_blks_written": 0,
+          "shared_blk_read_time": 0,
+          "shared_blk_write_time": 0,
+          "wal_records": 92647,
+          "wal_fpi": 0,
+          "wal_bytes": 8522272,
+          "wal_buffers_full": 0
+        }
+      },
+      "key_costs": {
+        "funded_and_ordinary_top_level_guard_ms": 64583.55785299969,
+        "fraction_of_top_level_exec": 0.6493858680760317,
+        "nested_retired_permissions_ms": 45394.32937399982,
+        "fraction_of_nested_exec": 0.7617743872637167,
+        "nested_writer_share_ms": 871.1043989999989,
+        "nested_runtime_share_ms": 637.383864000003
+      },
+      "cpu_in_window": {
+        "measured_seconds": 25.033366707000823,
+        "comparable_cpu_seconds": 102.32,
+        "intervals": 5,
+        "has_incomplete_coverage": true,
+        "interpretation": "Sum of stable-PID CPU in intervals ending at 10,15,20,25,30 seconds; new/exited/unreadable identities leave unknown CPU, never zero.",
+        "comparable_cpu_cores": 4.087344750611799
+      },
+      "all_query_entries_in_full_raw_analysis": 164,
+      "top_execution_templates": [
+        {
+          "queryid": "8616039148265591743",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "WITH writer_identity AS MATERIALIZED ( SELECT system_identifier,database_oid::pg_catalog.int8 AS database_oid, login_oid::pg_catalog.int8 AS login_oid,generation FROM newapi_account_admission_control_v1.require_writer_epoch($1::pg_catalog.int8,$2::pg_catalog.text,$3::pg_catalog.text) ) SELECT CASE WHEN (SELECT system_identifier OPERATOR(pg_catalog.=) $4::pg_catalog.text AND database_oid OPERATOR(pg_catalog.=) $5::pg_catalog.int8 AND login_oid OPERATOR(pg_catalog.=) $6::pg_catalog.int8 AND generation OPERATOR(pg_catalog.=) $1::pg_catalog.int8 FROM writer_identity) IS TRUE THEN newapi_funded_lane_control_v1.require_runtime($1::pg_catalog.int8,$2::pg_catalog.text) ELSE $7 END",
+          "sql_template_sha256": "a6c61ef1b25f084f3b3fc4f2b10f82bc875b5d0ba2d4ba0dc956df9dc9fa73d4",
+          "delta": {
+            "calls": 15788,
+            "total_exec_time": 49361.46821099974,
+            "rows": 15788,
+            "shared_blks_hit": 2674207,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 63429,
+            "wal_fpi": 0,
+            "wal_bytes": 6434252,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 3.126518128388633
+        },
+        {
+          "queryid": "5486429407340021796",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "SELECT system_identifier,database_oid::pg_catalog.int8,login_oid::pg_catalog.int8,generation FROM newapi_account_admission_control_v1.require_writer_epoch( $1 ::pg_catalog.int8, $2 ::pg_catalog.text, $3 ::pg_catalog.text)",
+          "sql_template_sha256": "ae38f97e4a28335844fe98a71cc3d84b3667d99731d66258279dadb1a8137e26",
+          "delta": {
+            "calls": 3924,
+            "total_exec_time": 15222.089641999954,
+            "rows": 3924,
+            "shared_blks_hit": 629242,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 7894,
+            "wal_fpi": 0,
+            "wal_bytes": 926270,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 3.87922773751273
+        },
+        {
+          "queryid": "7923549479467340524",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "INSERT INTO \"public\".\"billing_finalizations\" (\"actual_quota\",\"attempts\",\"bonus\",\"created_at\",\"lane_epoch_v1\",\"lane_generation_v1\",\"lane_id_v1\",\"lane_quote_v1\",\"lane_token_revision_v1\",\"lane_user_auth_version_v1\",\"lane_user_revision_v1\",\"next_retry_at\",\"paid\",\"pre_consumed\",\"request_id\",\"reward\",\"settlement_log_retry_at\",\"settlement_recovery\",\"source\",\"source_held\",\"state\",\"subscription_id\",\"subscription_period\",\"task_id\",\"task_public_id\",\"token_fingerprint\",\"token_held\",\"token_id\",\"updated_at\",\"user_id\") VALUES ($1,$2,$3,floor(extract($29 FROM clock_timestamp()))::bigint,$4,$5,$6,CAST($7 AS jsonb),$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,floor(extract($30 FROM clock_timestamp()))::bigint,$28) ON CONFLICT (\"request_id\") DO NOTHING",
+          "sql_template_sha256": "5b6fd343d66dbe00649560e46ba444bb6c8f9ce3fab26038ea3775c8983ecb61",
+          "delta": {
+            "calls": 3431,
+            "total_exec_time": 5207.189399999982,
+            "rows": 3431,
+            "shared_blks_hit": 309904,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 523,
+            "shared_blks_written": 522,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 24.19730500000002,
+            "wal_records": 47303,
+            "wal_fpi": 0,
+            "wal_bytes": 8561102,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 1.5176885456135185
+        },
+        {
+          "queryid": "8715482291585061227",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "SELECT * FROM \"public\".\"billing_lane_grants_v1\" WHERE lane_id = $1 AND funding_epoch = $2 LIMIT $3 FOR NO KEY UPDATE",
+          "sql_template_sha256": "b91cd2df124f789a42b1b50ab057ed4e3e3fe683f314f2b38efc39f651400bb2",
+          "delta": {
+            "calls": 11939,
+            "total_exec_time": 4793.870771999979,
+            "rows": 11939,
+            "shared_blks_hit": 39922,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 8788,
+            "wal_fpi": 0,
+            "wal_bytes": 480650,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.40153034357986256
+        },
+        {
+          "queryid": "1038514604300994907",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "SELECT (SELECT a.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $1 AND o.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $2 AND d.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $3 AND current_user OPERATOR(pg_catalog.=) session_user AND a.oid OPERATOR(pg_catalog.<>) o.oid AND d.datdba OPERATOR(pg_catalog.<>) a.oid AND d.datdba OPERATOR(pg_catalog.<>) o.oid AND a.rolcanlogin AND NOT (a.rolsuper OR a.rolcreaterole OR a.rolcreatedb OR a.rolbypassrls OR a.rolreplication) AND NOT (o.rolcanlogin OR o.rolsuper OR o.rolcreaterole OR o.rolcreatedb OR o.rolbypassrls OR o.rolreplication) AND NOT EXISTS (SELECT $4 FROM pg_catalog.pg_auth_members m WHERE m.member IN (a.oid,o.oid) OR m.roleid IN (a.oid,o.oid)) AND pg_catalog.has_schema_privilege(a.oid,n.oid,$5) AND NOT pg_catalog.has_schema_privilege(a.oid,n.oid,$6) AND NOT pg_catalog.has_schema_privilege(a.oid,$7,$8) AND NOT pg_catalog.has_database_privilege(a.oid,d.oid,$9) AND NOT EXISTS (SELECT $10 FROM pg_catalog.aclexplode(coalesce(n.nspacl,pg_catalog.acldefault($11,n.nspowner))) x WHERE x.grantee NOT IN (a.oid,o.oid) OR (x.grantee=a.oid AND x.is_grantable)) AND p.proowner=o.oid AND p.prosecdef AND p.proretset AND p.prokind=$12 AND p.provolatile=$13 AND p.proparallel=$14 AND p.prosupport::pg_catalog.oid=$15::pg_catalog.oid AND lang.lanname=$16 AND p.proconfig=ARRAY[$17]::pg_catalog.text[] AND p.prosrc OPERATOR(pg_catalog.=) $18 AND pg_catalog.has_function_privilege(a.oid,p.oid,$19) AND NOT EXISTS (SELECT $20 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault($21,p.proowner))) x WHERE x.grantee NOT IN (a.oid,o.oid) OR (x.grantee=a.oid AND x.is_grantable)) AND c.relowner=o.oid AND c.relkind=$22 AND c.relpersistence=$23 AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity AND NOT pg_catalog.has_table_privilege(a.oid,c.oid,$24) AND NOT pg_catalog.has_any_column_privilege(a.oid,c.oid,$25) AND NOT EXISTS (SELECT $26 FROM pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault($27,c.relowner))) x WHERE x.grantee<>o.oid) AND NOT EXISTS (SELECT $28 FROM pg_catalog.pg_attribute col WHERE col.attrelid=c.oid AND col.attnum>$29 AND col.attacl IS NOT NULL) AND NOT EXISTS (SELECT $30 FROM pg_catalog.pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal) AND NOT EXISTS (SELECT $31 FROM pg_catalog.pg_rewrite r WHERE r.ev_class=c.oid) AND NOT EXISTS (SELECT $32 FROM pg_catalog.pg_inherits i WHERE i.inhparent=c.oid OR i.inhrelid=c.oid) AND pg_catalog.current_setting($33)=$34 AND pg_catalog.current_setting($35)=$36 AND pg_catalog.current_setting($37)=$38 AND pg_catalog.current_setting($39)=$40 FROM pg_catalog.pg_roles a JOIN pg_catalog.pg_database d ON d.datname=pg_catalog.current_database() JOIN pg_catalog.pg_namespace n ON n.nspname=$41 JOIN pg_catalog.pg_roles o ON o.oid=n.nspowner JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure( $42)::pg_catalog.oid AND p.pronamespace=n.oid JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang JOIN pg_catalog.pg_class c ON c.oid=pg_catalog.to_regclass($43)::pg_catalog.oid AND c.relnamespace=n.oid WHERE a.rolname=session_user) IS TRUE, (SELECT n.nspowner=$44::pg_catalog.oid AND c.relowner=$45::pg_catalog.oid AND p.proowner=$46::pg_catalog.oid AND p.prosecdef AND p.provolatile=$47 AND p.prokind=$48 AND NOT p.proretset AND p.prorettype=$49::pg_catalog.regtype AND p.proparallel=$50 AND p.prosupport::pg_catalog.oid=$51::pg_catalog.oid AND lang.lanname=$52 AND p.prosrc=$53 AND p.proconfig=ARRAY[$54 ]::text[] AND c.relkind=$55 AND c.relpersistence=$56 AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity AND NOT pg_catalog.has_schema_privilege($57::oid,n.oid,$58) AND NOT pg_catalog.has_table_privilege($59::oid,c.oid,$60) AND NOT pg_catalog.has_any_column_privilege($61::oid,c.oid,$62) AND pg_catalog.has_function_privilege($63::oid,p.oid,$64) AND NOT EXISTS (SELECT $65 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault($66,p.proowner))) a WHERE a.grantee=$67 AND a.privilege_type=$68) FROM pg_catalog.pg_namespace n JOIN pg_catalog.pg_class c ON c.relnamespace=n.oid AND c.relname=$69 JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure($70)::pg_catalog.oid AND p.pronamespace=n.oid AND p.proname=$71 AND p.pronargs=$72 JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang WHERE n.nspname=$73) IS TRUE",
+          "sql_template_sha256": "388424a4164e1939e31ccfc3d2f0f0e12f7dac5d504614e9dce6ba510ee6ae50",
+          "delta": {
+            "calls": 15785,
+            "total_exec_time": 4054.8740650000077,
+            "rows": 15785,
+            "shared_blks_hit": 458083,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 0,
+            "wal_fpi": 0,
+            "wal_bytes": 0,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.2568814738675963
+        },
+        {
+          "queryid": "894341103079668574",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "UPDATE \"public\".\"billing_finalizations\" SET \"state\"=$1,\"updated_at\"=floor(extract($10 FROM clock_timestamp()))::bigint WHERE (request_id = $2 AND source = $3 AND state = $11 AND actual_quota = $12) AND (lane_id_v1 = $4 AND lane_epoch_v1 = $5 AND lane_generation_v1 = $6) AND $7 > floor(extract($13 FROM clock_timestamp()))::bigint AND (($8 = $14 OR $9 > floor(extract($15 FROM clock_timestamp()))::bigint))",
+          "sql_template_sha256": "6cded7d3b75f876fecd8460a127bd6f762613efa5b6a06180cb6edde7755f0ad",
+          "delta": {
+            "calls": 3215,
+            "total_exec_time": 2160.45082300001,
+            "rows": 3215,
+            "shared_blks_hit": 180478,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 403,
+            "shared_blks_written": 404,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 15.991065999999988,
+            "wal_records": 35931,
+            "wal_fpi": 0,
+            "wal_bytes": 6905064,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.6719909247278414
+        },
+        {
+          "queryid": "-6922349299611448764",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "UPDATE \"public\".\"billing_finalizations\" SET \"state\"=$1,\"updated_at\"=floor(extract($8 FROM clock_timestamp()))::bigint WHERE (request_id=$2 AND source=$3 AND state=$9 AND actual_quota=$4) AND (lane_id_v1=$5 AND lane_epoch_v1=$6 AND lane_generation_v1=$7)",
+          "sql_template_sha256": "0c71a0eab1b4c3cfb2a60b96fc74424224d850f7cb2b46bb41e60b4b0daf5fd8",
+          "delta": {
+            "calls": 2286,
+            "total_exec_time": 1771.2682940000013,
+            "rows": 2286,
+            "shared_blks_hit": 150679,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 238,
+            "shared_blks_written": 238,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 6.824675999999992,
+            "wal_records": 25113,
+            "wal_fpi": 0,
+            "wal_bytes": 4085390,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.7748330244969385
+        },
+        {
+          "queryid": "-4648915815500240100",
+          "userid": "16389",
+          "toplevel": true,
+          "executing_role": "funded_runtime",
+          "sql_template": "UPDATE \"public\".\"billing_finalizations\" SET \"actual_quota\"=$1,\"state\"=$2,\"updated_at\"=floor(extract($9 FROM clock_timestamp()))::bigint WHERE (request_id=$3 AND source=$4 AND state=$5 AND actual_quota=$10) AND (lane_id_v1=$6 AND lane_epoch_v1=$7 AND lane_generation_v1=$8)",
+          "sql_template_sha256": "bffff2d38807fa2b578bac5d7a5c5c9e9200d43aca6c720ef8dfb0530b0ccaa2",
+          "delta": {
+            "calls": 2468,
+            "total_exec_time": 1651.828493,
+            "rows": 2468,
+            "shared_blks_hit": 144651,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 192,
+            "shared_blks_written": 192,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 5.476894000000003,
+            "wal_records": 26578,
+            "wal_fpi": 0,
+            "wal_bytes": 4023481,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.6692984169367909
+        }
+      ],
+      "top_nested_execution_templates_not_additive": [
+        {
+          "queryid": "-3166342476271614021",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "EXISTS ( SELECT $1 FROM pg_catalog.jsonb_array_elements_text($2::pg_catalog.jsonb) x(v) LEFT JOIN pg_catalog.pg_roles r ON r.oid::pg_catalog.int8=x.v::pg_catalog.int8 WHERE r.oid IS NULL OR r.oid=$3 OR r.rolname=current_user OR r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls OR pg_catalog.has_database_privilege(r.oid,$4,$5) OR EXISTS (SELECT $6 FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) OR EXISTS (SELECT $7 FROM pg_catalog.pg_stat_activity a WHERE a.usesysid=r.oid) OR EXISTS (SELECT $8 FROM pg_catalog.pg_namespace n WHERE n.nspname IN ($9 ) AND pg_catalog.has_schema_privilege(r.oid,n.oid,$10)) OR EXISTS (SELECT $11 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$12 AND c.relkind IN ($13 ) AND (c.relowner=r.oid OR pg_catalog.has_table_privilege(r.oid,c.oid,$14) OR pg_catalog.has_any_column_privilege(r.oid,c.oid,$15))) )",
+          "sql_template_sha256": "36b878b6c9223e184c3fa3394ae3ab294bcd373f55912e5291c75beb2ddd408a",
+          "delta": {
+            "calls": 19708,
+            "total_exec_time": 45394.32937399982,
+            "rows": 19708,
+            "shared_blks_hit": 1921966,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 0,
+            "wal_fpi": 0,
+            "wal_bytes": 0,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 2.3033453102293393
+        },
+        {
+          "queryid": "-1583925662581493192",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "g.phase IS DISTINCT FROM $20 OR g.generation IS DISTINCT FROM p_generation OR g.candidate_sha256 IS DISTINCT FROM p_candidate OR g.retired_login_ids IS DISTINCT FROM p_retired OR g.login_oid IS DISTINCT FROM actual_login OR pg_catalog.pg_is_in_recovery() OR pg_catalog.current_setting($21) <> $22 OR EXISTS (SELECT $23 FROM pg_catalog.pg_prepared_xacts p WHERE p.database=pg_catalog.current_database()) OR (SELECT pg_catalog.count(*) FROM (SELECT $24 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$25 LIMIT $26) scope) > $27",
+          "sql_template_sha256": "cec0dd194aeb6ca2e1bdf93d7d1983f96f3f74e685ba38bd79a525963e2e32fd",
+          "delta": {
+            "calls": 19709,
+            "total_exec_time": 7507.745046000039,
+            "rows": 19709,
+            "shared_blks_hit": 1201138,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 0,
+            "wal_fpi": 0,
+            "wal_bytes": 0,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.3809297806078461
+        },
+        {
+          "queryid": "-2145344065352867961",
+          "userid": "16389",
+          "toplevel": false,
+          "executing_role": "funded_runtime",
+          "sql_template": "SELECT * FROM public.billing_lane_grants_v1 WHERE lane_id=NEW.lane_id_v1 AND funding_epoch=NEW.lane_epoch_v1 FOR NO KEY UPDATE",
+          "sql_template_sha256": "e789d09c4337545ea9c52e1b4788ed39149d2c3cc1db2216c32864862ac73fed",
+          "delta": {
+            "calls": 5720,
+            "total_exec_time": 1900.9564320000009,
+            "rows": 5720,
+            "shared_blks_hit": 20079,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 3764,
+            "wal_fpi": 0,
+            "wal_bytes": 204476,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.3323350405594407
+        },
+        {
+          "queryid": "1102583125256316630",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "SELECT * FROM newapi_account_admission_control_v1.writer_epoch WHERE singleton FOR SHARE",
+          "sql_template_sha256": "f7599dd99239017491fca8c134066fc5ad47c4b39f7772d96f7dc12354933961",
+          "delta": {
+            "calls": 19709,
+            "total_exec_time": 871.1043989999989,
+            "rows": 19709,
+            "shared_blks_hit": 59127,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 39644,
+            "wal_fpi": 0,
+            "wal_bytes": 4498804,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.04419830529199852
+        },
+        {
+          "queryid": "5888681903843904767",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "SELECT c.system_identifier::pg_catalog.text, actual_db, actual_login, g.generation FROM pg_catalog.pg_control_system() c",
+          "sql_template_sha256": "a4e144ff778aec0b5a5895cdad0e6dcbeb92a6498022a8daf918e89405ea333f",
+          "delta": {
+            "calls": 19708,
+            "total_exec_time": 684.2235649999996,
+            "rows": 19708,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 0,
+            "wal_fpi": 0,
+            "wal_bytes": 0,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.03471806195453621
+        },
+        {
+          "queryid": "-5895644747283775465",
+          "userid": "16386",
+          "toplevel": false,
+          "executing_role": "funded_control_owner",
+          "sql_template": "SELECT * FROM newapi_funded_lane_control_v1.installation WHERE singleton FOR SHARE",
+          "sql_template_sha256": "3e2bbdaf27ea89605782827f99738585504d419596e0a3a198d3ca89cab22c8a",
+          "delta": {
+            "calls": 15784,
+            "total_exec_time": 637.383864000003,
+            "rows": 15784,
+            "shared_blks_hit": 47352,
+            "shared_blks_read": 0,
+            "shared_blks_dirtied": 0,
+            "shared_blks_written": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "shared_blk_read_time": 0,
+            "shared_blk_write_time": 0,
+            "wal_records": 31665,
+            "wal_fpi": 0,
+            "wal_bytes": 2860290,
+            "wal_buffers_full": 0
+          },
+          "mean_server_exec_ms": 0.04038164368981265
+        }
+      ]
+    }
+  },
+  "interpretation": [
+    "PGSS execution elapsed is not CPU; nested and top-level execution overlap and must not be added.",
+    "The retired-login permission EXISTS is the measured server execution hotspot. Its columns/activity/membership subcomponents still need isolated EXPLAIN before choosing an optimization.",
+    "The two guard FOR SHARE queries average about 0.05 ms in this window; measured SLRU activity alone does not establish lock contention.",
+    "Wait groups are process observations at 5-second snapshots, not wait durations; short waits can be missed.",
+    "CPU uses matched PID, backend_start and proc start_ticks; new/exited/unreadable identities remain missing.",
+    "This artifact only uses immutable pre-HTTP through arrival-35 samples; it does not include later HTTP or financial drain snapshots."
+  ],
+  "full_raw_analysis": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000/pg-arrival-cost-analysis.json",
+    "bytes": 435493,
+    "sha256": "fbaeb852a9e4a82fb483f717ead0a1ff235f344318b4c23177a846873d1e3777"
+  }
+}

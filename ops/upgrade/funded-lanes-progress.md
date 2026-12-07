@@ -82,6 +82,45 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   Go profiles. Its instrumentation overhead and shorter diagnostic financial
   observation are recorded separately; it cannot replace formal acceptance.
 
+## 880e8263 PostgreSQL cost investigation
+
+- A separate predeclared instrumented profile used the same clean 880 binaries,
+  30-second 10k/60 RPM arrivals, 64 grants, 16/4/16 pools, GOMAXPROCS=2,
+  two-second headers and full 120-second streams, with no early SIGTERM or
+  fault. PostgreSQL statement/activity/SLRU and identity-fenced backend CPU
+  sampling ran every five seconds, alongside a 25-second Go CPU profile.
+  All sampler overhead remains in the measured timings.
+- All 5,030 original requests succeeded, including 500 complete long streams;
+  first-content P95 was 14,643.8 ms. The explicitly declared 30-second financial
+  observation failed: 4,882 lane plus 30 ordinary owners settled, while 118
+  dispatched owners retain 1,770 quota. All 4,912 settled original IDs match
+  PostgreSQL/ClickHouse tuples, payload hashes and ACKs. Root/per-grant paid
+  and finite-Key conservation passed, with zero returns and no upstream replay.
+  This diagnostic remains acceptance=false and cannot replace the original
+  300-second financial drain or the formal performance gates.
+- In the frozen before-HTTP through second-35 window, the two top-level writer
+  authorization queries used 91.873 of 140.069 seconds of SQL execution elapsed
+  time (65.591%). Their nested retired-login permission scan used 64.275 seconds
+  across 27,011 calls. Nested and top-level execution overlap and are never
+  added. The two nested FOR SHARE row-lock statements used 2.342 seconds.
+- In the separately matched second-5 through second-30 window, stable-PID
+  PostgreSQL backends used at least 102.32 CPU seconds over 25.033 measured
+  seconds (about 4.087 cores); PID arrivals/exits leave partial intervals
+  explicit. The Go profile sampled 31.30 CPU seconds over 25 seconds (about
+  1.252 cores). Database connection waiters grew from 204 at second 5 to 920
+  at second 20; no group RWMutex waiters appeared in those two snapshots.
+- The original graceful run's twenty unresolved IDs were all complete buffered
+  HTTP 200 responses. Their traces show Observe consuming 5,000.016 to
+  5,004.607 ms, no Settle call, and no durable usage evidence. That is the whole
+  Observe call's wall time; it does not isolate server SQL execution from pool
+  acquisition or commit. The original unified error cannot distinguish these
+  substeps, so no narrower cause is invented.
+- The next source change targets the measured retired-login query while keeping
+  every transaction's live permission checks, original locks and commit ACKs.
+  Query-plan/component analysis and real PostgreSQL privilege equivalence tests
+  precede another clean candidate. All profile services stopped and source,
+  binaries, helpers and configuration remained identical through cleanup.
+
 ## bf5437fb diagnostic checkpoint
 
 - Clean candidate `bf5437fb1f228c76bbf012b234ce6fd202dc23df` binds all
