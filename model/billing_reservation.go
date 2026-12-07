@@ -151,6 +151,15 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 		defer cancel()
 		reservationDB, txCtx = receiver.store.db, phase.ctx
 	}
+	if admission != nil {
+		release, err := selectedWalletTransactions.acquire(ctx, authorization.UserID)
+		if err != nil {
+			return result, attempt, err
+		}
+		defer release()
+	}
+	// SQL timing starts after the local queue. End-to-end request timing still
+	// includes that wait; it must not be reported as a pool or row-lock wait.
 	timing := beginWalletLockTiming(reservationDB, authorization.Source, "reservation")
 	if opener == nil {
 		opener = reservationDB.WithContext(txCtx)

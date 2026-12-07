@@ -321,10 +321,22 @@ func settleBillingFinalization(ctx context.Context, receipt BillingFinalization,
 	if err := requestBillingSettlement(ctx, receipt, actual, recovery); err != nil {
 		return false, err
 	}
+	if walletRefund != nil {
+		// Measured usage is already durable before waiting for a local slot.
+		// Cancellation here leaves that intent available to generic recovery,
+		// which does not join this queue. No slot spans an upstream request.
+		release, err := selectedWalletTransactions.acquire(ctx, receipt.UserID)
+		if err != nil {
+			return false, err
+		}
+		defer release()
+	}
 	operation := "settlement"
 	if recovering {
 		operation = "recovery_settlement"
 	}
+	// Local queuing precedes the SQL timing scope; the original caller's
+	// deadline and end-to-end elapsed time include both phases.
 	timing := beginWalletLockTiming(DB, receipt.Source, operation)
 	applied := false
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

@@ -92,6 +92,8 @@ func TestMeasuredWalletRefundCommitAcknowledgementPostgres(t *testing.T) {
 	require.ErrorIs(t, err, errMeasuredRefundCommitACK)
 	require.True(t, connector.lost.Load(), "actual money transaction COMMIT completed before the error")
 	assert.Equal(t, BillingWalletRefundSettlement{}, result, "uncertain COMMIT returns no hydration result")
+	users, _, _ := selectedWalletGateCounts(&selectedWalletTransactions, f.owner.UserID)
+	assert.Zero(t, users, "unknown COMMIT must release the local transaction slot")
 	DB = original
 	state := f.money(t)
 	assert.Equal(t, 930, state.User.Quota)
@@ -104,4 +106,6 @@ func TestMeasuredWalletRefundCommitAcknowledgementPostgres(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, BillingWalletRefundSettlement{}, replay)
 	assert.Equal(t, state, f.money(t), "readback never duplicates the committed settlement")
+	users, _, _ = selectedWalletGateCounts(&selectedWalletTransactions, f.owner.UserID)
+	assert.Zero(t, users, "terminal replay must also release its local slot")
 }
