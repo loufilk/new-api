@@ -38,6 +38,20 @@ func ordinaryAdmissionOutstandingAggregateRead(owner BillingFinalization, policy
 	}
 }
 
+func ordinaryAdmissionQualifiedOutstandingRead(owner BillingFinalization, policy BillingAccountAdmissionPolicy, policyRow []driver.Value, totals ...driver.Value) billingAdmissionWireQuery {
+	read := ordinaryAdmissionQualifiedPolicyRead()
+	if policyRow != nil {
+		read = ordinaryAdmissionQualifiedPolicyRead(policyRow)
+	}
+	aggregate := ordinaryAdmissionOutstandingAggregateRead(owner, policy, totals...)
+	read.sql, read.args = billingAccountAdmissionQualifiedOutstandingSQL, aggregate.args
+	read.columns = append(read.columns, aggregate.columns...)
+	for i := range read.rows {
+		read.rows[i] = append(read.rows[i], totals...)
+	}
+	return read
+}
+
 // These are fake-PG source regressions, not transaction/locking acceptance.
 // They deliberately reuse the existing read-only exact-query fake driver.
 func TestOrdinaryBillingAdmissionRequiresExactEnabledPolicy(t *testing.T) {
@@ -54,10 +68,8 @@ func TestOrdinaryBillingAdmissionRequiresExactEnabledPolicy(t *testing.T) {
 		{"different quota cap", []driver.Value{int64(7), true, int64(2), int64(17), int64(3)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			policyRead := ordinaryAdmissionQualifiedPolicyRead()
-			if tc.row != nil {
-				policyRead = ordinaryAdmissionQualifiedPolicyRead(tc.row)
-			}
+			policyRead := ordinaryAdmissionQualifiedOutstandingRead(owner, ordinaryAdmissionPolicy(), tc.row,
+				int64(1), int64(0), int64(1), int64(1), int64(owner.PreConsumed))
 			_, tx := billingAdmissionFakePG(t, policyRead)
 			err := checkOrdinaryBillingAccountAdmissionTx(tx, owner, ordinaryAdmissionPolicy())
 			require.ErrorIs(t, err, ErrBillingAccountAdmissionUnavailable)
@@ -70,8 +82,8 @@ func TestOrdinaryBillingAdmissionExactPolicyAndMeasuredCap(t *testing.T) {
 	owner := billingAdmissionSourceOwner()
 	for _, amount := range []int64{7, 8} {
 		_, tx := billingAdmissionFakePG(t,
-			ordinaryAdmissionQualifiedPolicyRead([]driver.Value{int64(7), true, int64(2), int64(16), int64(3)}),
-			ordinaryAdmissionOutstandingAggregateRead(owner, ordinaryAdmissionPolicy(),
+			ordinaryAdmissionQualifiedOutstandingRead(owner, ordinaryAdmissionPolicy(),
+				[]driver.Value{int64(7), true, int64(2), int64(16), int64(3)},
 				int64(2), int64(0), int64(2), int64(1), int64(owner.PreConsumed)+amount),
 		)
 		err := checkOrdinaryBillingAccountAdmissionTx(tx, owner, ordinaryAdmissionPolicy())
@@ -85,10 +97,52 @@ func TestOrdinaryBillingAdmissionExactPolicyAndMeasuredCap(t *testing.T) {
 }
 
 func TestOrdinaryBillingAdmissionFailedVisibilityCannotBecomePolicyAbsence(t *testing.T) {
-	query := ordinaryAdmissionQualifiedPolicyRead()
+	query := ordinaryAdmissionQualifiedOutstandingRead(billingAdmissionSourceOwner(), ordinaryAdmissionPolicy(), nil,
+		int64(0), int64(0), int64(0), int64(0), int64(0))
 	query.rows = nil // The combined qualification WHERE predicate was false.
 	_, tx := billingAdmissionFakePG(t, query)
 	require.ErrorIs(t, checkOrdinaryBillingAccountAdmissionTx(tx, billingAdmissionSourceOwner(), ordinaryAdmissionPolicy()), ErrBillingAccountAdmissionUnavailable)
+}
+
+func TestOrdinaryBillingAdmissionCombinedObservationRejectsMalformedProof(t *testing.T) {
+	owner, policy := billingAdmissionSourceOwner(), ordinaryAdmissionPolicy()
+	row := []driver.Value{int64(7), true, int64(2), int64(16), int64(3)}
+	for _, tc := range []struct {
+		name   string
+		values []driver.Value
+	}{
+		{"no current", []driver.Value{int64(1), int64(0), int64(1), int64(0), int64(9)}},
+		{"duplicate current", []driver.Value{int64(2), int64(0), int64(2), int64(2), int64(18)}},
+		{"duplicate peer", []driver.Value{int64(2), int64(0), int64(1), int64(1), int64(16)}},
+		{"bad row outranks cap", []driver.Value{int64(3), int64(1), int64(3), int64(1), int64(100)}},
+		{"beyond bounded window", []driver.Value{int64(4), int64(0), int64(4), int64(1), int64(36)}},
+		{"current below held proof", []driver.Value{int64(1), int64(0), int64(1), int64(1), int64(8)}},
+		{"aggregate overflow", []driver.Value{int64(1), int64(0), int64(1), int64(1), int64(common.MaxQuota) + 1}},
+		{"NULL count", []driver.Value{nil, int64(0), int64(1), int64(1), int64(9)}},
+		{"NULL invalid count", []driver.Value{int64(1), nil, int64(1), int64(1), int64(9)}},
+		{"NULL current", []driver.Value{int64(1), int64(0), int64(1), nil, int64(9)}},
+		{"NULL aggregate", []driver.Value{int64(1), int64(0), int64(1), int64(1), nil}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, tx := billingAdmissionFakePG(t, ordinaryAdmissionQualifiedOutstandingRead(owner, policy, row, tc.values...))
+			// Inherited query clauses cannot remove the catalog/RLS/current-owner
+			// checks from this one native, parameterized statement.
+			tx = tx.Table("shadow").Select("wrong").Where("id = ?", 9).Limit(0)
+			err := checkOrdinaryBillingAccountAdmissionTx(tx, owner, policy)
+			require.ErrorIs(t, err, ErrBillingAccountAdmissionUnavailable)
+			require.NotErrorIs(t, err, ErrBillingAccountAdmissionLimit)
+		})
+	}
+	for _, policyRow := range [][]driver.Value{
+		{int64(7), true, int64(2), int64(16), int64(3), true},
+		{int64(8), true, int64(2), int64(16), int64(3)},
+		{int64(7), nil, int64(2), int64(16), int64(3)},
+		{nil, false, nil, nil, nil},
+	} {
+		_, tx := billingAdmissionFakePG(t, ordinaryAdmissionQualifiedOutstandingRead(owner, policy, policyRow,
+			int64(1), int64(0), int64(1), int64(1), int64(9)))
+		require.ErrorIs(t, checkOrdinaryBillingAccountAdmissionTx(tx, owner, policy), ErrBillingAccountAdmissionUnavailable)
+	}
 }
 
 func TestOrdinaryBillingAdmissionNoPolicyOrSourceBypass(t *testing.T) {

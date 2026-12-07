@@ -552,6 +552,47 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 			awaitRefund(t, info.RequestId)
 		}))
 	})
+	t.Run("covered final wire timeout is not a balance refusal", func(t *testing.T) {
+		var userBefore model.User
+		var tokenBefore model.Token
+		require.NoError(t, admin.First(&userBefore, 1).Error)
+		require.NoError(t, admin.First(&tokenBefore, 11).Error)
+		const requestID = "admission-final-timeout"
+		require.Nil(t, run(t, 1, 1, requestID, "/v1/chat/completions", body, func(c *gin.Context, info *relaycommon.RelayInfo) {
+			held, callsBefore := info.Billing.GetPreConsumedQuota(), calls.Load()
+			require.GreaterOrEqual(t, held, len(body)+20)
+			initialLedger := ledgerCount(t, requestID)
+			blocker := admin.Begin()
+			require.NoError(t, blocker.Error)
+			defer blocker.Rollback()
+			require.NoError(t, blocker.Exec("SELECT id FROM public.users WHERE id=1 FOR UPDATE").Error)
+			// The ordinary reservation's real five-second context expires while
+			// waiting for this same user lock. No injected sender or error stub.
+			err := send(t, c, info)
+			require.NoError(t, blocker.Rollback().Error)
+			var apiErr *types.NewAPIError
+			require.ErrorAs(t, err, &apiErr)
+			require.ErrorIs(t, apiErr, context.DeadlineExceeded)
+			require.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
+			require.Equal(t, types.ErrorCodeUpdateDataError, apiErr.GetErrorCode())
+			require.True(t, types.IsSkipRetryError(apiErr))
+			require.NotContains(t, apiErr.ToOpenAIError().Message, "context deadline exceeded")
+			require.Equal(t, callsBefore, calls.Load())
+			require.Equal(t, held, info.Billing.GetPreConsumedQuota())
+			require.Equal(t, initialLedger, ledgerCount(t, requestID))
+			require.Equal(t, "null", trace(t, c, info))
+			info.Billing.Refund(c)
+			awaitRefund(t, requestID)
+		}))
+		var userAfter model.User
+		var tokenAfter model.Token
+		require.NoError(t, admin.First(&userAfter, 1).Error)
+		require.NoError(t, admin.First(&tokenAfter, 11).Error)
+		require.Equal(t, userBefore.Quota, userAfter.Quota)
+		require.Equal(t, userBefore.QuotaPaid, userAfter.QuotaPaid)
+		require.Equal(t, tokenBefore.RemainQuota, tokenAfter.RemainQuota)
+		require.Equal(t, tokenBefore.UsedQuota, tokenAfter.UsedQuota)
+	})
 	t.Run("zero bump stale policy refuses before send", func(t *testing.T) {
 		require.Nil(t, run(t, 3, 1, "admission-revised", "/v1/chat/completions", body, func(c *gin.Context, info *relaycommon.RelayInfo) {
 			require.NoError(t, admin.Exec("UPDATE public.billing_account_admission_policies SET revision=2 WHERE user_id=3").Error)

@@ -193,10 +193,17 @@ func validateBillingSourceWithWalletTimingTx(tx *gorm.DB, r *BillingFinalization
 	if err := lockForUpdate(tx).Where("user_id = ? AND reference_type = ? AND reference_id = ?", r.UserID, "relay", r.RequestID).Order("id").Find(&rows).Error; err != nil {
 		return err
 	}
+	return validateBillingWalletSourceRowsTx(tx, r, rows, nil)
+}
+
+// Both callers retain the original financial-user lock. A non-nil snapshot is
+// private to the callback-free measured-refund implementation: it is consumed
+// before any financial write and never attached to a caller's GORM session.
+func validateBillingWalletSourceRowsTx(tx *gorm.DB, r *BillingFinalization, rows []BalanceLedger, snapshot *billingWalletLedgerSnapshot) error {
 	paid, bonus, reward := 0, 0, 0
 	checked := map[string]bool{}
 	for _, row := range rows {
-		if independent, err := verifiedIndependentBillingDebitTx(tx, r, row); err != nil {
+		if independent, err := verifiedIndependentBillingDebitWithSnapshotTx(tx, r, row, snapshot); err != nil {
 			return err
 		} else if independent {
 			continue
@@ -205,7 +212,7 @@ func validateBillingSourceWithWalletTimingTx(tx *gorm.DB, r *BillingFinalization
 			return billingRefundReviewError("source_evidence", "wallet reservation already adjusted or inconsistent")
 		}
 		if !checked[row.IdempotencyKey] {
-			op, details, err := loadLedgerOperation(lockForUpdate(tx), row.IdempotencyKey)
+			op, details, err := snapshot.operation(tx, row.IdempotencyKey)
 			if err != nil {
 				return err
 			}
@@ -287,24 +294,24 @@ func ApplyBillingTokenDeltaTx(tx *gorm.DB, r *BillingFinalization, delta int) er
 // terminal owner. The callback must reject source-only legacy replays: this row
 // is the only proof that both sides and the terminal marker committed together.
 func SettleBillingFinalization(ctx context.Context, receipt BillingFinalization, actual int, apply func(*gorm.DB) error) (bool, error) {
-	return settleBillingFinalization(ctx, receipt, actual, nil, false, apply)
+	return settleBillingFinalization(ctx, receipt, actual, nil, false, apply, nil)
 }
 
 // SettleRecoverableBillingFinalization is only used after the current request
 // has measured usage and captured its original funding policy. The snapshot
 // and amount commit together before any money movement.
 func SettleRecoverableBillingFinalization(ctx context.Context, receipt BillingFinalization, actual int, recovery BillingSettlementRecovery, apply func(*gorm.DB) error) (bool, error) {
-	return settleBillingFinalization(ctx, receipt, actual, &recovery, false, apply)
+	return settleBillingFinalization(ctx, receipt, actual, &recovery, false, apply, nil)
 }
 
 // RecoverBillingFinalization additionally schedules correction of an existing
 // unconfirmed log after the background transaction commits. Normal successful
 // requests do not create log-repair traffic.
 func RecoverBillingFinalization(ctx context.Context, receipt BillingFinalization, actual int, recovery BillingSettlementRecovery, apply func(*gorm.DB) error) (bool, error) {
-	return settleBillingFinalization(ctx, receipt, actual, &recovery, true, apply)
+	return settleBillingFinalization(ctx, receipt, actual, &recovery, true, apply, nil)
 }
 
-func settleBillingFinalization(ctx context.Context, receipt BillingFinalization, actual int, recovery *BillingSettlementRecovery, recovering bool, apply func(*gorm.DB) error) (bool, error) {
+func settleBillingFinalization(ctx context.Context, receipt BillingFinalization, actual int, recovery *BillingSettlementRecovery, recovering bool, apply func(*gorm.DB) error, walletRefund *BillingWalletRefundSettlement) (bool, error) {
 	if actual < 0 || actual > common.MaxQuota {
 		return false, errors.New("invalid billing actual quota")
 	}
@@ -344,11 +351,21 @@ func settleBillingFinalization(ctx context.Context, receipt BillingFinalization,
 		if r.ActualQuota != actual {
 			return errors.New("billing settlement replay amount mismatch")
 		}
-		if err = validateBillingSourceWithWalletTimingTx(tx, r, timing); err != nil {
-			return err
-		}
-		if err = apply(tx); err != nil {
-			return err
+		if walletRefund != nil {
+			if apply != nil || recovery == nil {
+				return errors.New("wallet refund settlement cannot accept a callback")
+			}
+			*walletRefund, err = settleMeasuredWalletRefundTx(tx, r, actual, *recovery, timing)
+			if err != nil {
+				return err
+			}
+		} else {
+			if err = validateBillingSourceWithWalletTimingTx(tx, r, timing); err != nil {
+				return err
+			}
+			if err = apply(tx); err != nil {
+				return err
+			}
 		}
 		applied = true
 		updates := map[string]any{
@@ -400,6 +417,10 @@ func ProbeBillingFinalization(ctx context.Context, receipt BillingFinalization) 
 // provenance. Realtime segments already have a dedicated canonical wss:N key.
 // Neither is part of the original hold; never broadly ignore settle rows.
 func verifiedIndependentBillingDebitTx(tx *gorm.DB, r *BillingFinalization, row BalanceLedger) (bool, error) {
+	return verifiedIndependentBillingDebitWithSnapshotTx(tx, r, row, nil)
+}
+
+func verifiedIndependentBillingDebitWithSnapshotTx(tx *gorm.DB, r *BillingFinalization, row BalanceLedger, snapshot *billingWalletLedgerSnapshot) (bool, error) {
 	if row.Reason != LedgerReasonBillingSettle || row.Delta >= 0 {
 		return false, nil
 	}
@@ -426,7 +447,7 @@ func verifiedIndependentBillingDebitTx(tx *gorm.DB, r *BillingFinalization, row 
 			return false, billingRefundReviewError("source_evidence", "invalid realtime debit sequence")
 		}
 	}
-	op, details, err := loadLedgerOperation(lockForUpdate(tx), row.IdempotencyKey)
+	op, details, err := snapshot.operation(tx, row.IdempotencyKey)
 	if err != nil {
 		return false, err
 	}

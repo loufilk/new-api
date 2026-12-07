@@ -38,12 +38,16 @@ type billingAdmissionPolicyRow struct {
 // independent observer. Keep legacy missing/disabled behavior in the caller,
 // not in this parser. A nullable view, wrong account, or invisible row is not
 // evidence of absence.
-func scanBillingAccountAdmissionPolicyRow(ctx context.Context, row *sql.Row, userID int) (billingAdmissionPolicyRow, error) {
+func scanBillingAccountAdmissionPolicyRow(ctx context.Context, row *sql.Row, userID int, additional ...any) (billingAdmissionPolicyRow, error) {
 	var user, pending, quota, revision sql.NullInt64
 	var enabled sql.NullBool
 	var rls bool
+	// A selected writer may append aggregate columns from the same statement.
+	// Keep the policy's original six-column NULL/identity/RLS interpretation in
+	// this one parser; aggregate values cannot turn an absent row into authority.
+	destinations := append([]any{&user, &enabled, &pending, &quota, &revision, &rls}, additional...)
 	if ctx == nil || ctx.Err() != nil || userID <= 0 || row == nil ||
-		row.Scan(&user, &enabled, &pending, &quota, &revision, &rls) != nil || rls || ctx.Err() != nil {
+		row.Scan(destinations...) != nil || rls || ctx.Err() != nil {
 		return billingAdmissionPolicyRow{}, ErrBillingAccountAdmissionUnavailable
 	}
 	if !user.Valid {

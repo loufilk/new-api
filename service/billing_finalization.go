@@ -145,7 +145,19 @@ func (s *BillingSession) settleDurableWithAccountingLocked(actual int, accountin
 	var applied bool
 	for attempt := 0; attempt < 3; attempt++ {
 		result = moneyport.SettlementResult{}
-		if s.settlementRecovery != nil {
+		refundSelectionRejected := false
+		if s.accountAdmission != nil && s.settlementRecovery != nil && delta < 0 {
+			// Only the exact built-in wallet may select the callback-free body.
+			// A failed selection/settlement never retries through the old callback.
+			err = s.validateMeasuredWalletRefund(receipt)
+			refundSelectionRejected = err != nil
+			if err == nil {
+				var refund model.BillingWalletRefundSettlement
+				refund, err = model.SettleMeasuredWalletRefund(ctx, receipt, actual, *s.settlementRecovery)
+				applied = refund.Applied
+				result = measuredWalletRefundResult(refund)
+			}
+		} else if s.settlementRecovery != nil {
 			applied, err = model.SettleRecoverableBillingFinalization(ctx, receipt, actual, *s.settlementRecovery, apply)
 		} else {
 			applied, err = model.SettleBillingFinalization(ctx, receipt, actual, apply)
@@ -169,7 +181,12 @@ func (s *BillingSession) settleDurableWithAccountingLocked(actual int, accountin
 		if ctx.Err() != nil {
 			failure = errors.Join(err, ctx.Err())
 		}
-		if s.settlementRecovery != nil {
+		if refundSelectionRejected {
+			// A substituted funding object/order is not executable recovery
+			// policy. Preserve measured work as a manual intent; an already
+			// committed valid recovery snapshot cannot be overwritten here.
+			recordErr = model.RequestBillingSettlement(recordCtx, receipt, actual)
+		} else if s.settlementRecovery != nil {
 			recordErr = model.RequestRecoverableBillingSettlement(recordCtx, receipt, actual, *s.settlementRecovery)
 		}
 		if recordErr == nil {

@@ -308,14 +308,11 @@ func ValidateTextOutputReservationHTTP(c *gin.Context, req *http.Request, info *
 			return apiErr
 		}
 	} else if err := info.Billing.ReserveBeforeSubmit(quota); err != nil {
-		if admissionErr := billingAccountAdmissionReservationError(c, err); admissionErr != nil {
-			return admissionErr
-		}
-		var apiErr *types.NewAPIError
-		if errors.As(err, &apiErr) {
-			return apiErr
-		}
-		return types.NewErrorWithStatusCode(err, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		// A failed final revalidation may be a database/timeout error even when
+		// the original hold already covers this exact body. Only a source-proven
+		// shortage is a balance refusal; retain the same pre-dispatch mapping
+		// used by initial/retry reservations, without a new funding fallback.
+		return billingReservationRetryError(c, err)
 	}
 	applyTextReservationQuote(info, quota, beforeGroup, limit)
 	info.FinalPreConsumedQuota = info.Billing.GetPreConsumedQuota()

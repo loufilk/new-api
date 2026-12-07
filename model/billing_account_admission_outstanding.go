@@ -44,6 +44,67 @@ SELECT pg_catalog.count(*), pg_catalog.count(*) FILTER (WHERE valid IS NOT TRUE)
  COALESCE(pg_catalog.sum(CASE WHEN valid THEN GREATEST(pre_consumed,source_held) ELSE 0::bigint END),0)::bigint
 FROM checked`
 
+// Both fixed reads retain their original projections and predicates. Their
+// outer join executes in one fresh READ COMMITTED statement under the original
+// financial-user lock. No qualification or expected policy is cached: an empty
+// qualification result, hidden/missing policy, or malformed aggregate refuses.
+// The aggregate keeps its own max_pending+1 bound even for an invalid policy.
+const billingAccountAdmissionQualifiedOutstandingSQL = `SELECT policy.*, outstanding.*
+FROM (` + billingAccountAdmissionQualifiedPolicySQL + `) AS policy
+CROSS JOIN (` + billingAccountAdmissionOutstandingAggregateSQL + `) AS outstanding`
+
+type billingAccountAdmissionOutstandingTotals struct {
+	count, invalid, distinct, current, reserved int64
+}
+
+func (t *billingAccountAdmissionOutstandingTotals) scanTargets() []any {
+	return []any{&t.count, &t.invalid, &t.distinct, &t.current, &t.reserved}
+}
+
+func billingAccountAdmissionOutstandingArguments(owner BillingFinalization, policy BillingAccountAdmissionPolicy) []any {
+	return []any{owner.UserID, policy.MaxPending + 1, common.MaxQuota, owner.RequestID, owner.Source,
+		owner.State, owner.PreConsumed, owner.SourceHeld}
+}
+
+func (t billingAccountAdmissionOutstandingTotals) check(owner BillingFinalization, policy BillingAccountAdmissionPolicy) error {
+	// Each valid row is bounded by MaxQuota before the bigint result is formed;
+	// (4096+1)*MaxQuota fits int64 even when the account cap is already exceeded.
+	if t.count < 1 || t.count > int64(policy.MaxPending)+1 ||
+		t.invalid != 0 || t.distinct != t.count || t.current != 1 ||
+		t.reserved < int64(max(owner.PreConsumed, owner.SourceHeld)) || t.reserved > t.count*int64(common.MaxQuota) {
+		return errBillingAccountAdmissionUnqualified
+	}
+	if t.count > int64(policy.MaxPending) || t.reserved > policy.MaxReservedQuota {
+		return ErrBillingAccountAdmissionLimit
+	}
+	return nil
+}
+
+// This is the final selected-writer observation, including no-growth readback.
+// The caller already holds its epoch, owner and original financial-user locks;
+// positive callbacks additionally retain their pre-check and post-callback
+// native-session qualification before arriving here.
+func checkBillingAccountAdmissionQualifiedOutstandingTx(tx *gorm.DB, owner BillingFinalization, expected BillingAccountAdmissionPolicy) error {
+	native, err := billingAccountAdmissionNativeTx(tx)
+	if err != nil || !expected.validForUser(owner.UserID) || owner.State != BillingHeld ||
+		owner.Source != "wallet" || owner.validate() != nil {
+		return errBillingAccountAdmissionUnqualified
+	}
+	ctx := tx.Statement.Context
+	var totals billingAccountAdmissionOutstandingTotals
+	observed, err := scanBillingAccountAdmissionPolicyRow(ctx,
+		native.QueryRowContext(ctx, billingAccountAdmissionQualifiedOutstandingSQL,
+			billingAccountAdmissionOutstandingArguments(owner, expected)...), owner.UserID, totals.scanTargets()...)
+	if err != nil || observed.state != billingAdmissionPolicyEnabledRecorded || ctx.Err() != nil {
+		return errBillingAccountAdmissionUnqualified
+	}
+	policy, valid := observed.validatedPolicy()
+	if !valid || policy != expected {
+		return errBillingAccountAdmissionUnqualified
+	}
+	return totals.check(owner, policy)
+}
+
 // Called only after policy, native session, visibility and the original held
 // receipt have been qualified under the original financial-user lock. Returning
 // one aggregate avoids transferring/allocating hundreds of rows while that lock
@@ -54,20 +115,12 @@ func checkBillingAccountAdmissionOutstandingTx(tx *gorm.DB, owner BillingFinaliz
 		owner.Source != "wallet" || owner.validate() != nil {
 		return errBillingAccountAdmissionUnqualified
 	}
-	var count, invalid, distinct, current, reserved int64
+	var totals billingAccountAdmissionOutstandingTotals
 	ctx := tx.Statement.Context
 	err = native.QueryRowContext(ctx, billingAccountAdmissionOutstandingAggregateSQL,
-		owner.UserID, policy.MaxPending+1, common.MaxQuota, owner.RequestID, owner.Source,
-		owner.State, owner.PreConsumed, owner.SourceHeld).Scan(&count, &invalid, &distinct, &current, &reserved)
-	// Each valid row is bounded by MaxQuota before the bigint result is formed;
-	// (4096+1)*MaxQuota fits int64 even when the account cap is already exceeded.
-	if err != nil || ctx.Err() != nil || count < 1 || count > int64(policy.MaxPending)+1 ||
-		invalid != 0 || distinct != count || current != 1 ||
-		reserved < int64(max(owner.PreConsumed, owner.SourceHeld)) || reserved > count*int64(common.MaxQuota) {
+		billingAccountAdmissionOutstandingArguments(owner, policy)...).Scan(totals.scanTargets()...)
+	if err != nil || ctx.Err() != nil {
 		return errBillingAccountAdmissionUnqualified
 	}
-	if count > int64(policy.MaxPending) || reserved > policy.MaxReservedQuota {
-		return ErrBillingAccountAdmissionLimit
-	}
-	return nil
+	return totals.check(owner, policy)
 }

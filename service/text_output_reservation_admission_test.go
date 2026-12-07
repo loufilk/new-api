@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -8,8 +9,10 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/moneyport"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,7 +30,7 @@ func (hold *rejectedWireAdmissionHold) ReserveBeforeSubmit(quota int) error {
 func TestFinalWirePreservesTypedAccountAdmissionRefusals(t *testing.T) {
 	scopedReservationConfigFixture(t, "")
 	const privateDetail = "synthetic-private-final-wire-policy-detail"
-	const originalHold = 20
+	const originalHold = 200
 
 	for _, tc := range []struct {
 		name           string
@@ -41,14 +44,18 @@ func TestFinalWirePreservesTypedAccountAdmissionRefusals(t *testing.T) {
 		{"raw unavailable", model.ErrBillingAccountAdmissionUnavailable, 0, http.StatusServiceUnavailable, "billing_account_admission_unavailable", true},
 		{"unavailable outranks declared insufficient funds", model.ErrBillingAccountAdmissionUnavailable, http.StatusForbidden, http.StatusServiceUnavailable, "billing_account_admission_unavailable", true},
 		{"joined unavailable outranks cap", errors.Join(model.ErrBillingAccountAdmissionLimit, model.ErrBillingAccountAdmissionUnavailable), http.StatusForbidden, http.StatusServiceUnavailable, "billing_account_admission_unavailable", true},
-		{"legacy balance-shaped error stays forbidden", errors.New("insufficient balance"), 0, http.StatusForbidden, types.ErrorCodeInsufficientUserQuota, false},
-		{"legacy matching text is not a cap", errors.New(model.ErrBillingAccountAdmissionLimit.Error()), 0, http.StatusForbidden, types.ErrorCodeInsufficientUserQuota, false},
+		{"verified wallet shortage", moneyport.ErrWalletInsufficientBalance, 0, http.StatusForbidden, types.ErrorCodeInsufficientUserQuota, false},
+		{"database deadline is not a balance shortage", context.DeadlineExceeded, 0, http.StatusInternalServerError, types.ErrorCodeUpdateDataError, false},
+		{"request cancellation is not a balance shortage", context.Canceled, 0, http.StatusInternalServerError, types.ErrorCodeUpdateDataError, false},
+		{"SQL failure is not a balance shortage", &pgconn.PgError{Code: "57014", Message: privateDetail}, 0, http.StatusInternalServerError, types.ErrorCodeUpdateDataError, false},
+		{"unproven balance-shaped text is not a shortage", errors.New("insufficient balance"), 0, http.StatusInternalServerError, types.ErrorCodeUpdateDataError, false},
+		{"matching text is not a verified cap", errors.New(model.ErrBillingAccountAdmissionLimit.Error()), 0, http.StatusInternalServerError, types.ErrorCodeUpdateDataError, false},
 		{"legacy declared API error remains the original", errors.New("synthetic funding refusal"), http.StatusConflict, http.StatusConflict, types.ErrorCodeRequestRejected, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			outputReservationTestMode(t, "enforce")
 			c, info := outputReservationFixture(t, "c")
-			require.Nil(t, PrepareTextOutputReservation(c, info, &types.TokenCountMeta{MaxTokens: originalHold}))
+			require.Nil(t, PrepareTextOutputReservation(c, info, &types.TokenCountMeta{MaxTokens: 20}))
 			info.FinalPreConsumedQuota = originalHold
 			originalQuote := info.PriceData.QuotaToPreConsume
 			originalLimit := info.TieredBillingSnapshot.EstimatedCompletionTokens
@@ -81,6 +88,7 @@ func TestFinalWirePreservesTypedAccountAdmissionRefusals(t *testing.T) {
 			require.ErrorIs(t, apiErr, tc.cause)
 			require.Same(t, hold, info.Billing)
 			require.Equal(t, []int{200}, hold.targets)
+			require.Equal(t, originalHold, hold.targets[0], "an already-covered body still needs a fresh reservation decision")
 			require.Equal(t, originalHold, info.FinalPreConsumedQuota)
 			require.Equal(t, originalQuote, info.PriceData.QuotaToPreConsume)
 			require.Equal(t, originalLimit, info.TieredBillingSnapshot.EstimatedCompletionTokens)
@@ -88,7 +96,7 @@ func TestFinalWirePreservesTypedAccountAdmissionRefusals(t *testing.T) {
 			stillUnsent, err := io.ReadAll(req.Body)
 			require.NoError(t, err)
 			require.Equal(t, scopedReservationPlainWire, string(stillUnsent))
-			if tc.typed {
+			if tc.typed || declared == nil {
 				require.NotContains(t, apiErr.Error(), privateDetail)
 				require.NotContains(t, apiErr.ToOpenAIError().Message, privateDetail)
 				require.NotContains(t, apiErr.ToClaudeError().Message, privateDetail)

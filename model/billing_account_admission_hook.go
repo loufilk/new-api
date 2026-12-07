@@ -100,7 +100,7 @@ func checkOrdinaryBillingAccountAdmissionTx(tx *gorm.DB, owner BillingFinalizati
 	if !expected.validForUser(owner.UserID) || owner.Source != "wallet" {
 		return errBillingAccountAdmissionUnqualified
 	}
-	return checkBillingAccountAdmissionWithPolicyTx(tx, owner, &expected)
+	return checkBillingAccountAdmissionQualifiedOutstandingTx(tx, owner, expected)
 }
 
 const (
