@@ -368,7 +368,7 @@ class Analytics:
         else:
             raise ValueError("analytical delivery did not drain through its original natural leases")
         exits = {key: self.stop(key) for key in ("projector", "exporter")}
-        if any(exits.values()):
+        if any(type(code) is not int or code != 0 for code in exits.values()):
             raise ValueError("analytical consumers did not shut down cleanly")
         with (self.source / "ops/qa/core-upgrade/analytics_snapshot.sql").open("rb") as sql, (self.root / "pg-export.log").open("wb") as log:
             subprocess.run(["psql", PG.format("newapi_projection_reader"), "-XqAt", "-v", "ON_ERROR_STOP=1"], cwd=self.root,
@@ -380,16 +380,43 @@ class Analytics:
                     output.write(json.dumps(row, sort_keys=True) + "\n")
         metadata = self.ch_rows("SELECT name,engine,uuid,create_table_query FROM system.tables WHERE database='newapi_analytics' ORDER BY name", "default")
         write_json(self.root / "ch-tables.json", metadata)
-        write_json(self.root / "result.json", {"completed": True, "exits": exits, "counter": time.perf_counter(), "wall": time.time()})
+        # Readback needs the live server. Completion needs its actual final exit,
+        # including the restarted server rather than the earlier killed child.
+        exits["clickhouse"] = self.stop("clickhouse")
+        if type(exits["clickhouse"]) is not int or exits["clickhouse"] != 0:
+            raise ValueError("clickhouse did not shut down cleanly")
+        pids = {key: self.processes[key].pid for key in exits}
+        if any(type(pid) is not int or pid <= 0 for pid in pids.values()):
+            raise ValueError("analytical shutdown lacks actual child identities")
+        write_json(self.root / "result.json", {"completed": True, "exits": exits, "pids": pids,
+                                               "counter": time.perf_counter(), "wall": time.time()})
 
     def cleanup(self):
+        observed, errors = {}, []
         for key in ("projector", "exporter", "clickhouse"):
+            process = self.processes.get(key)
+            record = {"pid": process.pid if process is not None else None,
+                      "returncode": None, "not_started": process is None}
             try:
-                self.stop(key)
-            except (OSError, ValueError, subprocess.TimeoutExpired):
-                pass
-        for log in self.logs:
-            log.close()
+                record["returncode"] = self.stop(key)
+                if process is not None and (type(record["returncode"]) is not int or record["returncode"] != 0):
+                    errors.append({"process": key, "error_type": "UnexpectedExit", "returncode": record["returncode"]})
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                errors.append({"process": key, "error_type": type(error).__name__, "message": str(error)})
+                try:
+                    record["returncode"] = process.poll() if process is not None else None
+                except OSError as poll_error:
+                    errors.append({"process": key, "error_type": type(poll_error).__name__, "message": str(poll_error)})
+            observed[key] = record
+        for index, log in enumerate(self.logs):
+            try:
+                log.close()
+            except OSError as error:
+                errors.append({"log_index": index, "error_type": type(error).__name__, "message": str(error)})
+        # Failure evidence is written by run's caller and remains unchanged.
+        write_json(self.root / "cleanup.json", {"processes": observed, "errors": errors,
+                                                "counter": time.perf_counter(), "wall": time.time()})
+        return errors
 
 
 def main():
@@ -406,16 +433,18 @@ def main():
         raise ValueError("explicit isolated analytics profile and authorization required")
     runner = Analytics(args.evidence.resolve(), args.source.resolve())
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
+    status = 0
     try:
         runner.run()
-        return 0
     except (Exception, KeyboardInterrupt) as error:
         write_json(runner.root / "failure.json", {"error_type": type(error).__name__, "message": str(error), "wall": time.time()})
         if (runner.evidence / "load-clock.json").exists():
             (runner.evidence / "STOP_REQUESTED").touch(exist_ok=True)
-        return 3
+        status = 3
     finally:
-        runner.cleanup()
+        if runner.cleanup():
+            status = 3
+    return status
 
 
 if __name__ == "__main__":

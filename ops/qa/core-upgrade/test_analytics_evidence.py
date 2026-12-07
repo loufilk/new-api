@@ -4,7 +4,7 @@ import pathlib
 import tempfile
 import unittest
 
-from analytics_evidence import analytics_findings, digest, verify_metadata, verify_rows
+from analytics_evidence import analytics_findings, digest, verify_completion, verify_metadata, verify_rows
 
 
 def rows_fixture():
@@ -47,8 +47,8 @@ def metadata_fixture():
     def listener(pid):
         return {"watchdog_disabled": True, "listener": {"pid": pid, "proc_fd_link": "socket:[123]", "proc_tcp_row": f"0: 0100007F:{56568:04X} 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 123"}}
     processes["clickhouse"].update(listener(11))
-    for name, login in (("projector", "newapi_projection_worker"), ("exporter", "newapi_projection_exporter")):
-        processes[name] = {**binary, "login": login}
+    for pid, (name, login) in enumerate((("projector", "newapi_projection_worker"), ("exporter", "newapi_projection_exporter")), 13):
+        processes[name] = {**binary, "login": login, "pid": pid}
     context.update(schema="coreqa-analytics-v1", profile="pg-ch-v1", pg_identity=identity, processes=processes,
                    ddl_sha256="d" * 64, leaf_sha256="e" * 64, ca_sha256="f" * 64)
     roles = ["newapi_projection_worker", "newapi_projection_exporter", "newapi_projection_reader"]
@@ -79,6 +79,45 @@ def metadata_fixture():
 
 
 class AnalyticsEvidenceTest(unittest.TestCase):
+    def test_completion_requires_three_actual_zero_exits_after_restart_readiness(self):
+        metadata = metadata_fixture()
+        result = {"completed": True, "exits": {"projector": 0, "exporter": 0, "clickhouse": 0},
+                  "pids": {"projector": 13, "exporter": 14, "clickhouse": 15}, "counter": 2000.0}
+        cleanup = {"errors": [], "counter": 2001.0,
+                   "processes": {key: {"pid": pid, "returncode": 0, "not_started": False} for key, pid in result["pids"].items()}}
+        verify_completion(result, metadata["context"], metadata["fault"], cleanup)
+        mutations = (
+            lambda r: r.pop("completed"), lambda r: r.update(completed=False), lambda r: r.update(completed=1),
+            lambda r: r["exits"].pop("clickhouse"), lambda r: r["exits"].update(clickhouse=7),
+            lambda r: r["exits"].update(clickhouse=-9), lambda r: r["exits"].update(clickhouse=None),
+            lambda r: r["exits"].update(clickhouse=False), lambda r: r["exits"].update(projector=0.0),
+            lambda r: r["exits"].update(exporter=1), lambda r: r["exits"].update(unknown=0),
+            lambda r: r.pop("pids"), lambda r: r["pids"].pop("clickhouse"),
+            lambda r: r["pids"].update(clickhouse=11), lambda r: r["pids"].update(projector=14),
+            lambda r: r["pids"].update(exporter="14"), lambda r: r["pids"].update(clickhouse=True),
+            lambda r: r["pids"].update(clickhouse=0), lambda r: r["pids"].update(clickhouse=15.0),
+            lambda r: r.pop("counter"), lambda r: r.update(counter=1011.1),
+            lambda r: r.update(counter=1000.0), lambda r: r.update(counter=True),
+            lambda r: r.update(counter=float("inf")), lambda r: r.update(counter=float("nan")),
+        )
+        for index, mutate in enumerate(mutations):
+            bad = copy.deepcopy(result)
+            mutate(bad)
+            with self.subTest(case=index), self.assertRaises(ValueError):
+                verify_completion(bad, metadata["context"], metadata["fault"], cleanup)
+        cleanup_mutations = (
+            lambda c: c.pop("errors"), lambda c: c.update(errors=[{"message": "close failed"}]),
+            lambda c: c["processes"].pop("clickhouse"), lambda c: c["processes"]["clickhouse"].update(returncode=-9),
+            lambda c: c["processes"]["clickhouse"].update(returncode=False),
+            lambda c: c["processes"]["projector"].update(pid=99),
+            lambda c: c["processes"]["exporter"].update(not_started=True), lambda c: c.update(counter=1999.0),
+        )
+        for index, mutate in enumerate(cleanup_mutations):
+            bad = copy.deepcopy(cleanup)
+            mutate(bad)
+            with self.subTest(cleanup_case=index), self.assertRaises(ValueError):
+                verify_completion(result, metadata["context"], metadata["fault"], bad)
+
     def test_all_original_ids_and_identical_replay_are_verified(self):
         result = verify_rows(**rows_fixture())
         self.assertEqual(result, {"settled_original_ids": 2, "pg_buckets": 2, "clickhouse_raw_rows": 3,

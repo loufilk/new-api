@@ -186,6 +186,38 @@ def verify_metadata(context, provenance, manifest, witnesses, sessions, access, 
         require((at, length) == (900, 10), "formal analytics requires the observed 900s/10s ClickHouse outage")
 
 
+def verify_completion(result, context, fault, cleanup):
+    require(isinstance(result, dict) and result.get("completed") is True,
+            "analytical lifecycle did not complete")
+    expected = {key: context["processes"][key]["pid"] for key in ("projector", "exporter")}
+    expected["clickhouse"] = fault["restarted"]["pid"]
+    exits, pids = result.get("exits"), result.get("pids")
+    require(isinstance(exits, dict) and set(exits) == set(expected)
+            and all(type(code) is int and code == 0 for code in exits.values()),
+            "all three analytical processes must have observed integer zero exits")
+    require(isinstance(pids, dict) and set(pids) == set(expected), "missing analytical final process identities")
+    for key, pid in expected.items():
+        number(pid, key + " original process identity", 1)
+        require(type(pids[key]) is int and pids[key] == pid, "analytical final process identity changed: " + key)
+    require(len(set(pids.values())) == 3, "analytical process identities are not distinct")
+    counter, ready = result.get("counter"), fault["restarted"]["counter"]
+    require(type(counter) in (int, float) and math.isfinite(counter)
+            and type(ready) in (int, float) and math.isfinite(ready) and 0 < ready < counter,
+            "analytical completion did not follow actual restarted-server readiness")
+    require(isinstance(cleanup, dict) and cleanup.get("errors") == [], "analytical cleanup recorded errors")
+    observed = cleanup.get("processes")
+    require(isinstance(observed, dict) and set(observed) == set(expected), "analytical cleanup lacks complete process evidence")
+    for key, pid in expected.items():
+        row = observed[key]
+        require(isinstance(row, dict) and row.get("not_started") is False
+                and type(row.get("pid")) is int and row["pid"] == pid
+                and type(row.get("returncode")) is int and row["returncode"] == 0,
+                "analytical cleanup process differs from final exit: " + key)
+    cleanup_counter = cleanup.get("counter")
+    require(type(cleanup_counter) in (int, float) and math.isfinite(cleanup_counter) and cleanup_counter >= counter,
+            "analytical cleanup predates completion")
+
+
 def analytics_findings(root, provenance=None, *, formal=False):
     root = pathlib.Path(root)
     path = root / "analytics"
@@ -197,9 +229,9 @@ def analytics_findings(root, provenance=None, *, formal=False):
         verify_metadata(context, provenance, strict_json((root / "admission-runtime.json").read_text()),
                         read_rows(path, "core-processes.jsonl"), obj("pg-sessions.json"), obj("ch-access.json"), obj("ch-tables.json"), fault, clock,
                         {phase: strict_json((root / (phase + ".json")).read_text()) for phase in ("projection-prepare", "projection-runtime")}, obj("pg-access.json"), formal=formal)
+        verify_completion(obj("result.json"), context, fault, obj("cleanup.json"))
         result = verify_rows(read_rows(root, "receipts.jsonl"), read_rows(path, "pg-receipts.jsonl"),
                              *[read_rows(path, name) for name in ("pg-events.jsonl", "pg-applied.jsonl", "pg-buckets.jsonl", "pg-sinks.jsonl", "pg-deliveries.jsonl", "ch-raw.jsonl", "ch-current.jsonl", "ch-conflicts.jsonl", "fault-deliveries.jsonl")], context)
-        require(obj("result.json")["exits"] == {"projector": 0, "exporter": 0}, "analytical consumers did not exit normally")
         require(fault["failed_ids"] == result["outage_original_ids_recovered"], "outage cohort summary differs from raw original IDs")
         clients = read_rows(root, "client.jsonl")
         for cohort in ("hot", "control"):
