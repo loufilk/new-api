@@ -271,7 +271,7 @@ func TestOrdinaryBillingAdmissionCannotCombineLegacyReadback(t *testing.T) {
 		return nil
 	}
 	for _, read := range []func(*gorm.DB, BillingFinalization) error{nil, inspect} {
-		_, attempt, err := reserveBillingFinalizationWithAdmission(t.Context(), auth, nil, 9, apply, nil, &policy, read)
+		_, attempt, err := reserveBillingFinalizationWithAdmission(t.Context(), auth, nil, 9, apply, nil, &policy, nil, read)
 		require.ErrorIs(t, err, ErrBillingAccountAdmissionUnavailable)
 		require.False(t, attempt.Applied)
 		require.False(t, attempt.FreshInitialPrepared)

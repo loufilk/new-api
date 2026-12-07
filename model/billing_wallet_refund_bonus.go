@@ -34,7 +34,7 @@ func applyMeasuredWalletRefundLedgerTx(tx *gorm.DB, user *User, entry LedgerEntr
 		return nil, err
 	}
 	return applyLedgerToLockedUserPlanTx(tx, user, entry, entry.IdempotencyKey, ledgerOpCredit, nil,
-		&billingWalletRefundLedgerPlan{deltas: deltas})
+		&billingWalletRefundLedgerPlan{deltas: deltas}, nil)
 }
 
 // Observe the exact default-model relations, their visibility and the complete

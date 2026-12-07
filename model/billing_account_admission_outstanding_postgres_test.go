@@ -240,6 +240,27 @@ func TestBillingAccountAdmissionOutstandingPostgresDifferential(t *testing.T) {
 		admissionAggregatePGCheck(t, db, owner, p, rows, limited)
 	})
 
+	t.Run("policy prefix remains exact inside absolute ceiling", func(t *testing.T) {
+		p := policy
+		p.MaxPending, p.MaxReservedQuota = 2, int64(common.MaxQuota)
+		rows := []admissionAggregatePGRow{current}
+		for i := 1; i < billingAccountAdmissionMaxPending+3; i++ {
+			rows = append(rows, admissionAggregatePGRow{fmt.Sprintf("b_%05d", i), 7, "wallet", BillingHeld, 0, 0})
+		}
+		// Malformed rows outside this policy's original max_pending+1 prefix
+		// must not become visible just because the absolute ceiling is larger.
+		rows[3].state = nil
+		admissionAggregatePGCheck(t, db, owner, p, rows, limited)
+		rows[2].state = nil
+		admissionAggregatePGCheck(t, db, owner, p, rows, unavailable)
+		rows[2].state, rows[3].state = BillingHeld, BillingHeld
+		p.MaxPending = billingAccountAdmissionMaxPending
+		rows[billingAccountAdmissionMaxPending+1].state = nil
+		admissionAggregatePGCheck(t, db, owner, p, rows, limited)
+		rows[billingAccountAdmissionMaxPending].state = nil
+		admissionAggregatePGCheck(t, db, owner, p, rows, unavailable)
+	})
+
 	t.Run("non deterministic collation cannot hide or merge owners", func(t *testing.T) {
 		require.NoError(t, db.Exec(`CREATE COLLATION public.admission_aggregate_ci (provider=icu,locale='und-u-ks-level2',deterministic=false)`).Error)
 		defer func() { require.NoError(t, db.Exec("DROP COLLATION public.admission_aggregate_ci").Error) }()
@@ -257,6 +278,22 @@ func TestBillingAccountAdmissionOutstandingPostgresDifferential(t *testing.T) {
 			admissionAggregatePGCheck(t, db, owner, policy, []admissionAggregatePGRow{current, {"b_peer", 7, "wallet", state, 1, 1}}, unavailable)
 		}
 		admissionAggregatePGCheck(t, db, owner, policy, []admissionAggregatePGRow{current, {"b_peer", 7, "Wallet", BillingHeld, 1, 1}}, unavailable)
+		t.Run("ambiguous ordering ties over cap still refuse", func(t *testing.T) {
+			p := policy
+			p.MaxPending = 1
+			tx := db.WithContext(t.Context()).Begin()
+			require.NoError(t, tx.Error)
+			defer func() { require.NoError(t, tx.Rollback().Error) }()
+			require.NoError(t, tx.Exec(`INSERT INTO public.billing_finalizations VALUES
+ ('a_owner',7,'wallet','held_v2',9,8),('A_OWNER',7,'wallet','held_v2',1,1),('a_OWNER',7,'wallet','held_v2',1,1)`).Error)
+			// The intentionally non-unique fixture can choose different ties
+			// under either query. Either missing-current or cap refusal is
+			// correct; neither arbitrary prefix may admit this request.
+			for _, err := range []error{checkBillingAccountAdmissionOutstandingTx(tx, owner, p),
+				admissionAggregatePGReference(t, tx, owner, p)} {
+				require.True(t, errors.Is(err, unavailable) || errors.Is(err, limited), "unexpected admission result: %v", err)
+			}
+		})
 	})
 
 	t.Run("deterministic randomized difference", func(t *testing.T) {

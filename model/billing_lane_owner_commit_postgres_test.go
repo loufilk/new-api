@@ -133,6 +133,10 @@ type laneCommittedPGFixture struct {
 }
 
 func laneCommittedPostgresFixture(t *testing.T) laneCommittedPGFixture {
+	return laneCommittedPostgresFixtureFor(t, 30*time.Second)
+}
+
+func laneCommittedPostgresFixtureFor(t *testing.T, lifetime time.Duration) laneCommittedPGFixture {
 	t.Helper()
 	if os.Getenv(laneOuterCommitOptIn) != "isolated-real-commit" {
 		t.Skip("requires explicit isolated real-commit opt-in and a fresh disposable PostgreSQL DB")
@@ -142,7 +146,9 @@ func laneCommittedPostgresFixture(t *testing.T) laneCommittedPGFixture {
 	require.NotNil(t, DB)
 	require.Equal(t, "postgres", DB.Dialector.Name())
 	require.False(t, common.RedisEnabled)
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	require.GreaterOrEqual(t, lifetime, 30*time.Second)
+	require.LessOrEqual(t, lifetime, 5*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), lifetime)
 	t.Cleanup(cancel)
 	var name string
 	require.NoError(t, DB.WithContext(ctx).Raw("SELECT current_database()").Scan(&name).Error)

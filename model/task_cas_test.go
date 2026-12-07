@@ -30,6 +30,9 @@ import (
 var scopedOriginalPGTestMain func(*testing.M) int
 
 func TestMain(m *testing.M) {
+	if os.Getenv(laneSSEChildEnvironment) != "" {
+		os.Exit(runLaneSSEFixtureChild()) // qualified existing fixture; no generic DDL
+	}
 	laneOptIn, laneOptInSet := os.LookupEnv(laneKeyFenceQAOptInEnvironment)
 	switch laneKeyFenceQASelection(laneKeyFenceQATestMain != nil, laneOptInSet, laneOptIn, os.Getenv(scopedoriginalpgqa.OptInEnvironment)) {
 	case scopedoriginalpgqa.Refuse:

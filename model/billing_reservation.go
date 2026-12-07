@@ -64,17 +64,17 @@ func ReserveBillingFinalizationWithAccountAdmission(ctx context.Context, authori
 		copyOfPrevious := *previous
 		previous = &copyOfPrevious
 	}
-	return reserveBillingFinalizationWithAdmission(ctx, authorization, previous, target, apply, nil, &expected)
+	return reserveBillingFinalizationWithAdmission(ctx, authorization, previous, target, apply, nil, &expected, nil)
 }
 
 // The private sealed-fixture receiver remains dormant. The ordinary exported
 // API passes nil here; optional runtime enrollment is checked independently in
 // the shared transaction and cannot turn this receiver into dispatch authority.
 func reserveBillingFinalization(ctx context.Context, authorization BillingFinalization, previous *BillingFinalization, target int, apply func(*gorm.DB, *BillingFinalization) error, receiver *scopedChatReservationReceiver, inspect ...func(*gorm.DB, BillingFinalization) error) (BillingFinalization, BillingReservationAttempt, error) {
-	return reserveBillingFinalizationWithAdmission(ctx, authorization, previous, target, apply, receiver, nil, inspect...)
+	return reserveBillingFinalizationWithAdmission(ctx, authorization, previous, target, apply, receiver, nil, nil, inspect...)
 }
 
-func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization BillingFinalization, previous *BillingFinalization, target int, apply func(*gorm.DB, *BillingFinalization) error, receiver *scopedChatReservationReceiver, admission *BillingAccountAdmissionPolicy, inspect ...func(*gorm.DB, BillingFinalization) error) (BillingFinalization, BillingReservationAttempt, error) {
+func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization BillingFinalization, previous *BillingFinalization, target int, apply func(*gorm.DB, *BillingFinalization) error, receiver *scopedChatReservationReceiver, admission *BillingAccountAdmissionPolicy, initialWallet *billingInitialWalletPlan, inspect ...func(*gorm.DB, BillingFinalization) error) (BillingFinalization, BillingReservationAttempt, error) {
 	var result BillingFinalization
 	runtime := billingAdmissionRuntimeState.Load()
 	if runtime != nil && receiver != nil {
@@ -84,8 +84,11 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 		!admission.validForUser(authorization.UserID) || authorization.Source != "wallet") {
 		return result, BillingReservationAttempt{}, ErrBillingAccountAdmissionUnavailable
 	}
-	if authorization.RequestID == "" || authorization.UserID <= 0 || target < 0 || target > common.MaxQuota || apply == nil {
+	if authorization.RequestID == "" || authorization.UserID <= 0 || target < 0 || target > common.MaxQuota || (apply == nil) == (initialWallet == nil) {
 		return result, BillingReservationAttempt{}, errors.New("invalid billing reservation")
+	}
+	if initialWallet != nil && (previous != nil || admission == nil || receiver != nil || len(inspect) != 0 || target <= 0) {
+		return result, BillingReservationAttempt{}, ErrBillingAccountAdmissionUnavailable
 	}
 	// This writer owns only the ordinary source contracts. Reject an unknown
 	// source before claiming a request, locking a wallet, or invoking callbacks;
@@ -221,8 +224,19 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 		if admission != nil {
 			userTx = tx.Table(ordinaryBillingAdmissionUserTable)
 		}
-		if err := timing.lockFinancialUser(userTx, stored.UserID); err != nil {
-			return err
+		var lockedUser *User
+		if initialWallet != nil {
+			// Only the fixed initial body may consume this complete locked row.
+			// No caller-supplied funding callback receives or retains it.
+			var err error
+			lockedUser, err = timing.lockFinancialUserRecord(userTx, stored.UserID)
+			if err != nil {
+				return err
+			}
+		} else {
+			if err := timing.lockFinancialUser(userTx, stored.UserID); err != nil {
+				return err
+			}
 		}
 		fresh := stored.State == claim.State
 		// A selected, unchanged held receipt goes straight through identity
@@ -271,8 +285,14 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 		if receiver != nil && !common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
 			return ErrScopedChatClaimUnavailable
 		}
-		if err := apply(tx, &stored); err != nil {
-			return err
+		if initialWallet != nil {
+			if err := reserveInitialWalletTx(tx, lockedUser, &stored, target, initialWallet); err != nil {
+				return err
+			}
+		} else {
+			if err := apply(tx, &stored); err != nil {
+				return err
+			}
 		}
 		if admission != nil {
 			if !sameBillingAuthorization(stored, authorization) {

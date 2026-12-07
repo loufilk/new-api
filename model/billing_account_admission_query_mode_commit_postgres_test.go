@@ -22,12 +22,13 @@ import (
 )
 
 type preparedAdmissionCommitFault struct {
-	armed     atomic.Bool
-	commits   atomic.Int32
-	dropReply atomic.Bool
-	committed atomic.Bool
-	readyIdle atomic.Bool
-	replyLost atomic.Bool
+	dropCommit int32 // Zero keeps the intent-then-money fixture's second COMMIT.
+	armed      atomic.Bool
+	commits    atomic.Int32
+	dropReply  atomic.Bool
+	committed  atomic.Bool
+	readyIdle  atomic.Bool
+	replyLost  atomic.Bool
 }
 
 // The SQL driver and native transaction stay unchanged. Only the underlying
@@ -42,7 +43,11 @@ func (c *preparedAdmissionCommitConn) Write(data []byte) (int, error) {
 	// pgx v5 sends an argument-free transaction COMMIT with simple Query,
 	// regardless of the per-query mode used by the six selected reads.
 	if c.fault.armed.Load() && bytes.Equal(data, []byte{'Q', 0, 0, 0, 11, 'c', 'o', 'm', 'm', 'i', 't', 0}) {
-		if c.fault.commits.Add(1) == 2 {
+		drop := c.fault.dropCommit
+		if drop == 0 {
+			drop = 2
+		}
+		if c.fault.commits.Add(1) == drop {
 			c.fault.dropReply.Store(true)
 		}
 	}

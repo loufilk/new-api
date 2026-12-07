@@ -5,7 +5,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// The LIMIT applies after request-ID ordering and before validation/aggregation.
+// The policy LIMIT applies after request-ID ordering and before validation.
+// First take at most the absolute policy ceiling plus its overflow row. This
+// fixed inner LIMIT is deliberately independent of prepared-statement values:
+// a generic plan must cost the complete bounded account set, rather than price
+// an unknown small LIMIT against the ordered primary key and scan old terminal
+// history. The second bound still returns exactly max_pending+1 ordered rows.
+// 4097 is billingAccountAdmissionMaxPending+1; both bounds precede validation.
 // The operational user-only index narrows the account's open rows; the query
 // still supplies its own ordering. Every returned row is checked, including the
 // overflow row. Invalid data takes precedence over a policy refusal: an early
@@ -19,11 +25,15 @@ import (
 // request-ID ordering retains its existing collation and exact identity checks.
 // Materialize only the bounded checked rows so each validity expression is
 // evaluated once before the aggregate consumes it.
-const billingAccountAdmissionOutstandingAggregateSQL = `WITH bounded AS MATERIALIZED (
+const billingAccountAdmissionOutstandingAggregateSQL = `WITH account_ceiling AS MATERIALIZED (
  SELECT request_id, user_id, source, state, pre_consumed, source_held
  FROM public.billing_finalizations
  WHERE user_id = $1 AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled'
   AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded'
+ ORDER BY request_id LIMIT 4097
+), bounded AS MATERIALIZED (
+ SELECT request_id, user_id, source, state, pre_consumed, source_held
+ FROM account_ceiling
  ORDER BY request_id LIMIT $2
 ), checked AS MATERIALIZED (
  SELECT *, (

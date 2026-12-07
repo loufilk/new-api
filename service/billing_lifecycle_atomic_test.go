@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"sync"
 	"sync/atomic"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -328,7 +330,13 @@ func TestBillingLifecycleReservationCommitAckRecovery(t *testing.T) {
 						failed, apiErr := NewBillingSession(c, info, 100)
 						require.Nil(t, failed)
 						require.NotNil(t, apiErr)
-						require.ErrorContains(t, apiErr.Err, "synthetic committed ACK lost")
+						var clientErr *billingReservationClientError
+						require.ErrorAs(t, apiErr, &clientErr)
+						require.ErrorContains(t, clientErr.cause, "synthetic committed ACK lost")
+						require.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
+						require.Equal(t, types.ErrorCodeUpdateDataError, apiErr.GetErrorCode())
+						require.True(t, types.IsSkipRetryError(apiErr))
+						require.NotContains(t, apiErr.Error(), "synthetic committed ACK lost", "the original cause remains internal")
 						waitRefundCallback(t, nil)
 						require.Zero(t, flag.Load())
 						requireLifecycleAccounting(t, source, 100)

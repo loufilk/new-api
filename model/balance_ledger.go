@@ -1044,16 +1044,17 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 // and has performed no writes since that snapshot. Keep this private: an
 // arbitrary caller-supplied balance is never authoritative for a ledger write.
 func applyLedgerToLockedUserTx(tx *gorm.DB, user *User, entry LedgerEntry, key string, op ledgerOpKind, plan ledgerPlanFunc) (*LedgerResult, error) {
-	return applyLedgerToLockedUserPlanTx(tx, user, entry, key, op, plan, nil)
+	return applyLedgerToLockedUserPlanTx(tx, user, entry, key, op, plan, nil, nil)
 }
 
-// Only the fixed measured-refund caller supplies a closed plan. General ledger
+// Only the fixed wallet bodies supply closed plans. General ledger
 // operations retain the original callback and full bonus maintenance path.
-func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, key string, op ledgerOpKind, plan ledgerPlanFunc, refundPlan *billingWalletRefundLedgerPlan) (*LedgerResult, error) {
+func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, key string, op ledgerOpKind, plan ledgerPlanFunc, refundPlan *billingWalletRefundLedgerPlan, initialPlan *billingWalletInitialLedgerPlan) (*LedgerResult, error) {
 	if user == nil || user.Id != entry.UserId {
 		return nil, ErrLedgerInvalidEntry
 	}
-	if refundPlan != nil && plan != nil {
+	if plan == nil && refundPlan == nil && initialPlan == nil ||
+		(refundPlan != nil || initialPlan != nil) && plan != nil || refundPlan != nil && initialPlan != nil {
 		return nil, ErrLedgerInvalidEntry
 	}
 
@@ -1076,7 +1077,11 @@ func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, k
 		return nil, err
 	}
 
-	if refundPlan == nil {
+	if initialPlan != nil {
+		if err := maintainInitialWalletBonusTx(tx, user, entry); err != nil {
+			return nil, err
+		}
+	} else if refundPlan == nil {
 		if err := maintainLedgerBonusSourcesTx(tx, user, entry); err != nil {
 			return nil, err
 		}
@@ -1087,7 +1092,14 @@ func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, k
 	}
 
 	var deltas []accountDelta
-	if refundPlan != nil {
+	if initialPlan != nil {
+		// Compute the original frozen order only AFTER maintenance. A fallback
+		// may expire bonus principal and update this locked User snapshot.
+		deltas, err = planDebit(user, entry.Delta, initialPlan.order)
+		if err != nil {
+			return nil, err
+		}
+	} else if refundPlan != nil {
 		deltas = refundPlan.deltas
 	} else {
 		deltas, err = plan(tx, user)

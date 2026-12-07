@@ -217,67 +217,67 @@ func (s *BillingSession) reserveDurableLocked(target int, initial bool, initialI
 	var result moneyport.SettlementResult
 	var selectedQuotaBefore int
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	stored, attempt, err := s.reserveBillingFinalization(ctx, previous, target, func(tx *gorm.DB, receipt *model.BillingFinalization) error {
-		var sourceErr error
-		if initial {
-			result, sourceErr = funding.PreConsumeInTx(tx, target)
-		} else {
-			result, sourceErr = funding.ReserveInTx(tx, target)
-		}
-		if sourceErr != nil {
-			return sourceErr
-		}
-		if result.Replayed {
-			return errors.New("source reservation exists without its atomic held receipt")
-		}
-		if s.accountAdmission != nil && initial {
-			var snapshotErr error
-			selectedQuotaBefore, snapshotErr = accountAdmissionInitialQuotaBefore(result, target)
-			if snapshotErr != nil {
-				return snapshotErr
+	var stored model.BillingFinalization
+	var attempt model.BillingReservationAttempt
+	var err error
+	if s.accountAdmission != nil && initial {
+		stored, attempt, selectedQuotaBefore, err = s.reserveInitialWalletWithAccountAdmission(ctx, target)
+	} else {
+		stored, attempt, err = s.reserveBillingFinalization(ctx, previous, target, func(tx *gorm.DB, receipt *model.BillingFinalization) error {
+			var sourceErr error
+			if initial {
+				result, sourceErr = funding.PreConsumeInTx(tx, target)
+			} else {
+				result, sourceErr = funding.ReserveInTx(tx, target)
 			}
-		}
-		receipt.SourceHeld = result.SourceHeld
-		receipt.Paid, receipt.Bonus, receipt.Reward = 0, 0, 0
-		if receipt.Source == BillingSourceWallet {
-			if !result.ReceiptKnown {
-				return errors.New("wallet reservation has no authoritative receipt")
+			if sourceErr != nil {
+				return sourceErr
 			}
-			for _, share := range result.OutstandingShares {
-				switch model.LedgerAccount(share.Account) {
-				case model.AccountPaid:
-					receipt.Paid += share.Amount
-				case model.AccountBonus:
-					receipt.Bonus += share.Amount
-				case model.AccountReward:
-					receipt.Reward += share.Amount
-				default:
-					return errors.New("unknown wallet reservation account")
+			if result.Replayed {
+				return errors.New("source reservation exists without its atomic held receipt")
+			}
+			receipt.SourceHeld = result.SourceHeld
+			receipt.Paid, receipt.Bonus, receipt.Reward = 0, 0, 0
+			if receipt.Source == BillingSourceWallet {
+				if !result.ReceiptKnown {
+					return errors.New("wallet reservation has no authoritative receipt")
 				}
+				for _, share := range result.OutstandingShares {
+					switch model.LedgerAccount(share.Account) {
+					case model.AccountPaid:
+						receipt.Paid += share.Amount
+					case model.AccountBonus:
+						receipt.Bonus += share.Amount
+					case model.AccountReward:
+						receipt.Reward += share.Amount
+					default:
+						return errors.New("unknown wallet reservation account")
+					}
+				}
+			} else {
+				receipt.SubscriptionID, receipt.SubscriptionPeriod = result.SourceID, result.SourcePeriod
 			}
-		} else {
-			receipt.SubscriptionID, receipt.SubscriptionPeriod = result.SourceID, result.SourcePeriod
-		}
-		tokenDelta := target
-		if previous != nil {
-			tokenDelta -= previous.PreConsumed
-		}
-		unlimited := s.relayInfo.TokenUnlimited
-		if s.accountAdmission != nil {
-			unlimited = s.accountAdmission.tokenUnlimited
-		}
-		if err := model.ReserveBillingTokenTx(tx, receipt, tokenDelta, unlimited); err != nil {
-			return err
-		}
-		if receipt.TokenID > 0 {
-			receipt.TokenHeld += tokenDelta
-		}
-		return nil
-	}, func(tx *gorm.DB, r model.BillingFinalization) error {
-		var readErr error
-		result, readErr = s.reservationResultTx(tx, r)
-		return readErr
-	})
+			tokenDelta := target
+			if previous != nil {
+				tokenDelta -= previous.PreConsumed
+			}
+			unlimited := s.relayInfo.TokenUnlimited
+			if s.accountAdmission != nil {
+				unlimited = s.accountAdmission.tokenUnlimited
+			}
+			if err := model.ReserveBillingTokenTx(tx, receipt, tokenDelta, unlimited); err != nil {
+				return err
+			}
+			if receipt.TokenID > 0 {
+				receipt.TokenHeld += tokenDelta
+			}
+			return nil
+		}, func(tx *gorm.DB, r model.BillingFinalization) error {
+			var readErr error
+			result, readErr = s.reservationResultTx(tx, r)
+			return readErr
+		})
+	}
 	cancel()
 	cacheUserID := s.relayInfo.UserId
 	if s.accountAdmission != nil {

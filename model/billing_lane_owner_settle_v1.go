@@ -69,7 +69,11 @@ func settleBillingLaneV1Evidence(ref PaidLaneV1OwnerRef, q paidlanequote.Quote, 
 		return 0, errBillingLaneV1Owner
 	}
 	p.PromptTokens, p.CompletionTokens, p.TotalTokens = u.PromptTokens, u.CompletionTokens, u.TotalTokens
-	measured, actual, err := planBillingLaneV1UsageEvidence(ref, q, p)
+	kind, err := billingLaneV1StoredUsageKind(u.ProofKind)
+	if err != nil {
+		return 0, err
+	}
+	measured, actual, err := planBillingLaneV1UsageEvidenceKind(ref, q, p, kind)
 	if err != nil || u != measured || u.ReviewReason != "" || actual < 1 || actual > ref.Reserved {
 		return 0, errBillingLaneV1Owner
 	}

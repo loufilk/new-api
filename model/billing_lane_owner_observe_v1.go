@@ -11,6 +11,36 @@ import (
 )
 
 const billingLaneV1NativeUsageEvidence = "native_openai_chat_buffered_v1"
+const billingLaneV1NativeSSEUsageEvidence = "native_openai_chat_sse_v1"
+
+type billingLaneV1UsageKind uint8
+
+const (
+	billingLaneV1BufferedUsage billingLaneV1UsageKind = iota + 1
+	billingLaneV1SSEUsage
+)
+
+func (k billingLaneV1UsageKind) name() (string, error) {
+	switch k {
+	case billingLaneV1BufferedUsage:
+		return billingLaneV1NativeUsageEvidence, nil
+	case billingLaneV1SSEUsage:
+		return billingLaneV1NativeSSEUsageEvidence, nil
+	default:
+		return "", errBillingLaneV1Owner
+	}
+}
+
+func billingLaneV1StoredUsageKind(name string) (billingLaneV1UsageKind, error) {
+	switch name {
+	case billingLaneV1NativeUsageEvidence:
+		return billingLaneV1BufferedUsage, nil
+	case billingLaneV1NativeSSEUsageEvidence:
+		return billingLaneV1SSEUsage, nil
+	default:
+		return 0, errBillingLaneV1Owner
+	}
+}
 
 // Closed lab proof only. A future service must construct this only from its
 // own one-shot transport's complete native buffered response (not a client,
@@ -45,6 +75,17 @@ type billingLaneV1UsageEvidence struct {
 // keep the complete exact rounded decimal in immutable evidence and deliberately
 // write 0 as a REVIEW-ONLY unrepresentable sentinel, never a free request.
 func planBillingLaneV1UsageEvidence(ref PaidLaneV1OwnerRef, quote paidlanequote.Quote, proof billingLaneV1TerminalUsageProof) (billingLaneV1UsageEvidence, int, error) {
+	return planBillingLaneV1UsageEvidenceKind(ref, quote, proof, billingLaneV1BufferedUsage)
+}
+
+// Only the private native SSE custody selects the new kind. The public lab
+// Observe contract remains buffered; historical settlement decodes the exact
+// persisted kind rather than silently treating identical counts as a replay.
+func planBillingLaneV1UsageEvidenceKind(ref PaidLaneV1OwnerRef, quote paidlanequote.Quote, proof billingLaneV1TerminalUsageProof, kind billingLaneV1UsageKind) (billingLaneV1UsageEvidence, int, error) {
+	name, kindErr := kind.name()
+	if kindErr != nil {
+		return billingLaneV1UsageEvidence{}, 0, kindErr
+	}
 	if !ref.valid() || proof.OutboundDigest == [sha256.Size]byte{} || proof.OutboundDigest != quote.OutboundDigest ||
 		proof.TerminalResponseDigest == [sha256.Size]byte{} || proof.PromptTokens < 1 || proof.PromptTokens > common.MaxQuota ||
 		proof.CompletionTokens < 0 || proof.TotalTokens > common.MaxQuota || proof.TotalTokens < proof.PromptTokens ||
@@ -61,7 +102,7 @@ func planBillingLaneV1UsageEvidence(ref PaidLaneV1OwnerRef, quote paidlanequote.
 	if rounded.IsZero() {
 		rounded = decimal.NewFromInt(1)
 	}
-	e := billingLaneV1UsageEvidence{RequestID: ref.RequestID, ProofKind: billingLaneV1NativeUsageEvidence,
+	e := billingLaneV1UsageEvidence{RequestID: ref.RequestID, ProofKind: name,
 		QuoteDigest: hex.EncodeToString(ref.QuoteDigest[:]), OutboundDigest: hex.EncodeToString(proof.OutboundDigest[:]),
 		TerminalResponseDigest: hex.EncodeToString(proof.TerminalResponseDigest[:]), PromptTokens: proof.PromptTokens,
 		CompletionTokens: proof.CompletionTokens, TotalTokens: proof.TotalTokens, ReservedQuota: ref.Reserved, RoundedQuotaDecimal: rounded.StringFixed(0)}
@@ -87,6 +128,10 @@ func planBillingLaneV1UsageEvidence(ref PaidLaneV1OwnerRef, quote paidlanequote.
 // projection, settlement, refresh or dispatch is performed here. Stored
 // historical outcomes can be read back without consulting current authority.
 func observeBillingLaneV1TerminalUsageTx(tx *gorm.DB, cap billingLaneV1LabCapability, ref PaidLaneV1OwnerRef, proof billingLaneV1TerminalUsageProof) (PaidLaneV1Receipt, error) {
+	return observeBillingLaneV1TerminalUsageKindTx(tx, cap, ref, proof, billingLaneV1BufferedUsage)
+}
+
+func observeBillingLaneV1TerminalUsageKindTx(tx *gorm.DB, cap billingLaneV1LabCapability, ref PaidLaneV1OwnerRef, proof billingLaneV1TerminalUsageProof, kind billingLaneV1UsageKind) (PaidLaneV1Receipt, error) {
 	if err := requireBillingLaneV1OwnerFixtureTx(tx, cap); err != nil {
 		return PaidLaneV1Receipt{}, err
 	}
@@ -109,7 +154,7 @@ func observeBillingLaneV1TerminalUsageTx(tx *gorm.DB, cap billingLaneV1LabCapabi
 		if err != nil {
 			return errBillingLaneV1Owner
 		}
-		evidence, actual, err := planBillingLaneV1UsageEvidence(ref, quote, proof)
+		evidence, actual, err := planBillingLaneV1UsageEvidenceKind(ref, quote, proof, kind)
 		if err != nil {
 			return err
 		}
