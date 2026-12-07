@@ -25,6 +25,7 @@ func Register(reg *extension.Registry) error {
 		Extension: ExtensionName,
 		Name:      RoutesName,
 		Priority:  extension.PriorityBeforePlugin,
+		Owner:     extension.ProcessAdmin,
 		Register:  registerLlmsRoutes,
 	}); err != nil {
 		return err
@@ -33,6 +34,7 @@ func Register(reg *extension.Registry) error {
 		Extension:      ExtensionName,
 		Name:           PublicRoutesName,
 		Priority:       extension.PriorityBeforePlugin,
+		Owner:          extension.ProcessAdmin,
 		RegisterScoped: registerPublicRoutes,
 	})
 }

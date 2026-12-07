@@ -12,7 +12,13 @@ import (
 // StartRuntimeWorkers is called once by the application's composition root.
 // A periodic callback is joined before its database can be closed.
 func StartRuntimeWorkers(group *lifecycle.Group, frequency int) {
-	startRuntimeWorkers(group, frequency, nil)
+	startRuntimeWorkers(group, frequency, nil, true)
+}
+
+// StartProcessRuntimeWorkers retains local caches and buffers in every process,
+// while durable shared accounting is admitted only by its explicit owner.
+func StartProcessRuntimeWorkers(group *lifecycle.Group, frequency int, sharedAccounting bool) {
+	startRuntimeWorkers(group, frequency, nil, sharedAccounting)
 }
 
 // StartRuntimeWorkersWithBatchObservation is an isolated-process seam. It
@@ -24,33 +30,35 @@ func StartRuntimeWorkersWithBatchObservation(group *lifecycle.Group, frequency i
 	if err := owner.start(); err != nil {
 		return err
 	}
-	startRuntimeWorkers(group, frequency, owner)
+	startRuntimeWorkers(group, frequency, owner, true)
 	return nil
 }
 
-func startRuntimeWorkers(group *lifecycle.Group, frequency int, owner *RuntimeBatchObservation) {
+func startRuntimeWorkers(group *lifecycle.Group, frequency int, owner *RuntimeBatchObservation, sharedAccounting bool) {
 	if frequency <= 0 {
 		frequency = 60
 	}
 	interval := time.Duration(frequency) * time.Second
-	group.Go("ordinary-referral-rewards", func(schedule, work context.Context) {
-		lifecycle.Periodic(schedule, work, func() time.Duration { return 10 * time.Second }, true, func(ctx context.Context) {
-			bounded, cancel := context.WithTimeout(ctx, 30*time.Second)
-			defer cancel()
-			if _, err := ProcessReferralRewardOutbox(bounded, 100); err != nil && ctx.Err() == nil {
-				common.SysError("ordinary referral reward processing failed; durable events remain retryable")
-			}
+	if sharedAccounting {
+		group.Go("ordinary-referral-rewards", func(schedule, work context.Context) {
+			lifecycle.Periodic(schedule, work, func() time.Duration { return 10 * time.Second }, true, func(ctx context.Context) {
+				bounded, cancel := context.WithTimeout(ctx, 30*time.Second)
+				defer cancel()
+				if _, err := ProcessReferralRewardOutbox(bounded, 100); err != nil && ctx.Err() == nil {
+					common.SysError("ordinary referral reward processing failed; durable events remain retryable")
+				}
+			})
 		})
-	})
-	group.Go("wallet-bonus-source-maintenance", func(schedule, work context.Context) {
-		lifecycle.Periodic(schedule, work, func() time.Duration { return time.Minute }, true, func(ctx context.Context) {
-			bounded, cancel := context.WithTimeout(ctx, 30*time.Second)
-			defer cancel()
-			if _, err := RunBonusSourceMaintenance(bounded, 100); err != nil && ctx.Err() == nil {
-				common.SysError("wallet bonus source maintenance failed; balances remain unchanged on failed transactions")
-			}
+		group.Go("wallet-bonus-source-maintenance", func(schedule, work context.Context) {
+			lifecycle.Periodic(schedule, work, func() time.Duration { return time.Minute }, true, func(ctx context.Context) {
+				bounded, cancel := context.WithTimeout(ctx, 30*time.Second)
+				defer cancel()
+				if _, err := RunBonusSourceMaintenance(bounded, 100); err != nil && ctx.Err() == nil {
+					common.SysError("wallet bonus source maintenance failed; balances remain unchanged on failed transactions")
+				}
+			})
 		})
-	})
+	}
 	if common.MemoryCacheEnabled {
 		group.Go("channel-cache", func(schedule, _ context.Context) { RunChannelCacheSync(schedule, frequency) })
 	}

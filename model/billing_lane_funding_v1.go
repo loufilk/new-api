@@ -115,6 +115,19 @@ func billingLaneV1FundingEntry(b billingLaneV1Binding, transferID string, amount
 		DebitOrder: []LedgerAccount{AccountPaid}}
 }
 
+// Funding replay and return must verify the same complete original allocation,
+// including the persisted grant link and both ledger totals. This predicate
+// grants no new debit or credit authority.
+func billingLaneV1FundingReceiptMatches(g billingLaneV1Grant, linkedFunding string, f billingLaneV1Transfer, op *BalanceLedgerOperation, rows []BalanceLedger) bool {
+	if op == nil {
+		return false
+	}
+	_, err := deriveOfflinePaidFundingWalletIdentityV2(billingLaneFundingIdentityV2Evidence{
+		Grant: g, LinkedFundingID: linkedFunding, Funding: f, FundingOperation: *op, FundingRows: rows,
+	})
+	return err == nil
+}
+
 // fundPaidLaneGrantV1Tx prepares wallet, Key escrow, immutable transfer and grant
 // atomically in the caller's transaction. Returned success is NOT COMMIT ACK.
 // No request may be dispatched from this return. No used_quota is incremented.
@@ -168,18 +181,16 @@ func fundPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, b billin
 			if err != nil {
 				return err
 			}
-			if grant.PaidBudget != amount || grant.KeyBudget != amount {
-				return errBillingLaneV1Owner
+			var linkedFunding string
+			if err := fresh().Table("public.billing_lane_grants_v1").Select("funding_transfer_id").
+				Where("lane_id=? AND funding_epoch=?", b.LaneID, b.Epoch).Scan(&linkedFunding).Error; err != nil {
+				return err
 			}
 			op, rows, err := loadLedgerOperation(locked(), "lane:allocation:v1:"+transferID)
 			if err != nil {
 				return err
 			}
-			if op.Id != receipt.LedgerOperationID || !verifyReplay(op, billingLaneV1FundingEntry(b, transferID, amount), ledgerOpDebit) || len(rows) != 1 {
-				return errBillingLaneV1Owner
-			}
-			row := rows[0]
-			if row.UserId != b.UserID || row.Account != string(AccountPaid) || row.Delta != -amount || row.BalanceBefore != receipt.PaidBefore || row.BalanceAfter != receipt.PaidAfter || row.ReferenceType != "lane_allocation" || row.ReferenceId != transferID || row.RequestId != "" || row.Reason != "lane_allocation_v1" {
+			if !billingLaneV1FundingReceiptMatches(grant, linkedFunding, receipt, op, rows) {
 				return errBillingLaneV1Owner
 			}
 			replayed = true

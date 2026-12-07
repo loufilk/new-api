@@ -113,10 +113,12 @@ func runApplication(mode string) error {
 	kitutil.SetSystemErrorLogging(common.SysError)
 
 	safeToCloseResources := true
+	var workerOwner *standaloneWorkerOwner
 	defer func() {
 		if !safeToCloseResources {
 			return
 		}
+		workerOwner.close()
 		if common.RDB != nil {
 			if err := common.RDB.Close(); err != nil {
 				common.SysError("failed to close Redis: " + err.Error())
@@ -144,8 +146,18 @@ func runApplication(mode string) error {
 	}
 	var processPolicy servingProcessPolicy
 	if mode != model.IM21Migrate {
-		processPolicy, err = parseServingProcessPolicy(role, common.IsMasterNode)
+		processPolicy, err = parseServingProcessLaunch(role, os.Getenv(processProfileEnv), common.IsMasterNode, mode == model.IM21Serve, os.Getenv("NEW_API_ELECTRON_STARTUP_PROOF") != "")
 		if err != nil {
+			return err
+		}
+	} else if os.Getenv(processProfileEnv) != "" || role != "" && role != "combined" {
+		return errors.New("managed migrator requires the combined profile; standalone roles are serving processes")
+	}
+	if processPolicy.standalone() {
+		// This selects legacy scheduling branches only. It neither changes
+		// database authority nor proves that a previous writer stopped.
+		common.IsMasterNode = processPolicy.masterWorkers()
+		if err := jsplugin.DefaultRegistry.RejectUntrackedScheduledHooks(); err != nil {
 			return err
 		}
 	}
@@ -175,6 +187,12 @@ func runApplication(mode string) error {
 	if err := registerStartupExtensions(app.workers); err != nil {
 		return err
 	}
+	if processPolicy.standalone() {
+		if err := extension.Default().ValidateStandaloneManifest([]string{imagegen.ExtensionName, chuanapi.ExtensionName}); err != nil {
+			return err
+		}
+	}
+	var workerOwnerFailures <-chan error
 	if mode != "" {
 		if err := model.InitIM21Databases(mode); err != nil {
 			return err
@@ -184,7 +202,17 @@ func runApplication(mode string) error {
 			return nil
 		}
 	}
-	err = initServingResources(mode == model.IM21Serve)
+	if processPolicy.standalone() && processPolicy.role == string(extension.ProcessWorker) {
+		ownerCtx, finish := context.WithTimeout(context.Background(), 5*time.Second)
+		workerOwner, err = acquireStandaloneWorkerOwner(ownerCtx, model.DB)
+		finish()
+		if err != nil {
+			return err
+		}
+		workerOwnerFailures = workerOwner.failures
+		workerOwner.monitor(app)
+	}
+	err = initServingResourcesForProcess(mode == model.IM21Serve, processPolicy.standalone())
 	if err != nil {
 		return fmt.Errorf("failed to initialize resources: %w", err)
 	}
@@ -234,6 +262,9 @@ func runApplication(mode string) error {
 	// The first plugin sync finishes before the server accepts requests, so no
 	// request runs without the uploaded plugins.
 	if err := controller.SyncTaskPluginsOnceContext(context.Background()); err != nil {
+		if processPolicy.standalone() {
+			return fmt.Errorf("standalone startup plugin synchronization failed: %w", err)
+		}
 		service.SyncTopicLoadFailed(model.SyncTopicPlugins, err)
 		common.SysError("startup plugin load failed: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
@@ -280,10 +311,17 @@ func runApplication(mode string) error {
 	// (DB-lease dedup across masters + run history), then start the runner that
 	// schedules and executes them. Master-only execution and the UpdateTask
 	// switch are enforced inside the runner and each handler's Enabled().
-	if err := extension.Default().ApplyLifecycle(extension.PhaseBeforeBackgroundWorkers); err != nil {
+	if processPolicy.standalone() {
+		err = extension.Default().ApplyLifecycleForProcess(extension.PhaseBeforeBackgroundWorkers, extension.ProcessRole(processPolicy.role))
+	} else {
+		err = extension.Default().ApplyLifecycle(extension.PhaseBeforeBackgroundWorkers)
+	}
+	if err != nil {
 		return fmt.Errorf("failed to apply extension startup lifecycle: %w", err)
 	}
-	controller.RegisterScheduledSystemTasks()
+	if !processPolicy.standalone() || processPolicy.masterWorkers() {
+		controller.RegisterScheduledSystemTasks()
+	}
 
 	if os.Getenv("BATCH_UPDATE_ENABLED") == "true" {
 		common.BatchUpdateEnabled = true
@@ -306,11 +344,17 @@ func runApplication(mode string) error {
 	InjectGoogleAnalytics()
 
 	// 设置路由
-	if err := router.SetRouter(server, router.WebAssets{
+	assets := router.WebAssets{
 		BuildFS:   buildFS,
 		IndexPage: indexPage,
 		Disabled:  frontendAssetsDisabled,
-	}); err != nil {
+	}
+	if processPolicy.standalone() {
+		err = router.SetProcessRouter(server, assets, extension.ProcessRole(processPolicy.role))
+	} else {
+		err = router.SetRouter(server, assets)
+	}
+	if err != nil {
 		return fmt.Errorf("failed to initialize routes: %w", err)
 	}
 	var port = os.Getenv("PORT")
@@ -345,7 +389,7 @@ func runApplication(mode string) error {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(quit)
 	safeToCloseResources = false
-	app.Start(balanceInterval, os.Getenv("ENABLE_PPROF") == "true")
+	app.StartProcess(processPolicy, balanceInterval, os.Getenv("ENABLE_PPROF") == "true")
 	started = true
 	if err := common.StartPyroScope(); err != nil {
 		common.SysError("start pyroscope error: " + common.MaskSensitiveLogInfo(err.Error()))
@@ -367,6 +411,9 @@ func runApplication(mode string) error {
 		runErr = err
 		common.SysError(err.Error())
 	case err := <-app.pluginRefresh.Failures():
+		runErr = err
+		common.SysError(err.Error())
+	case err := <-workerOwnerFailures:
 		runErr = err
 		common.SysError(err.Error())
 	}
@@ -462,6 +509,10 @@ func registerStartupExtensions(workers *lifecycle.Group) error {
 }
 
 func initServingResources(managed bool) error {
+	return initServingResourcesForProcess(managed, false)
+}
+
+func initServingResourcesForProcess(managed, standalone bool) error {
 	var err error
 	// Initialize model settings
 	ratio_setting.InitRatioSettings()
@@ -501,11 +552,16 @@ func initServingResources(managed bool) error {
 	}
 	// Before the loads below: a write made while they run is reloaded later.
 	service.ReadStartupSyncRevisions()
-	if err = authz.Init(model.DB); err != nil {
+	if standalone {
+		err = authz.InitFromDatabase(model.DB)
+	} else {
+		err = authz.Init(model.DB)
+	}
+	if err != nil {
 		common.FatalLog(common.LogText("failed to initialize authorization: %s", err.Error()))
 		return err
 	}
-	if common.IsMasterNode {
+	if common.IsMasterNode && !standalone {
 		// The master rewrote the built-in role policies.
 		model.BumpSyncTopic(model.SyncTopicAuthz)
 	}
@@ -516,7 +572,13 @@ func initServingResources(managed bool) error {
 		}
 	}
 
-	model.CheckSetup()
+	if standalone {
+		// Initial setup belongs to the explicit control API. Runtime startup
+		// only reads this state; it does not backfill setup rows on a worker.
+		constant.Setup = model.GetSetup() != nil
+	} else {
+		model.CheckSetup()
+	}
 
 	// The managed migrator already completed these option conversions.
 	if common.IsMasterNode && !managed {

@@ -13,9 +13,9 @@ func TestBillingProjectionReadinessBeforeServingOrWorkerStart(t *testing.T) {
 	}
 	source := string(raw)
 	gate := strings.Index(source, "model.CheckBillingProjectionProducerReady(context.Background(), model.DB)")
-	resources := strings.Index(source, "err = initServingResources(")
+	resources := strings.Index(source, "err = initServingResourcesForProcess(")
 	listen := strings.Index(source, "listener, err := net.Listen(")
-	workers := strings.Index(source, "app.Start(")
+	workers := strings.Index(source, "app.StartProcess(")
 	if resources < 0 || gate <= resources || listen <= gate || workers <= gate ||
 		strings.Count(source, "model.CheckBillingProjectionProducerReady(") != 1 {
 		t.Fatal("producer readiness must occur once after main resources and before listener/workers")

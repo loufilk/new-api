@@ -118,6 +118,13 @@ func (s *paidLaneOwnerAdapter) apply(ctx context.Context, action string, actual 
 	if err != nil {
 		return paidLaneOwnerAck{}, err
 	}
+	// The port may have committed before cancellation was observed. Retain
+	// that uncertainty on the original owner, but never hand a fresh dispatch
+	// permission or a successful settlement acknowledgement to a cancelled
+	// request. Recovery must explicitly confirm the same durable owner.
+	if err := ctx.Err(); err != nil {
+		return paidLaneOwnerAck{}, err
+	}
 	return validatePaidLaneOwnerAck(s.owner, action, ack)
 }
 

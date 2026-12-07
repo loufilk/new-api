@@ -31,6 +31,11 @@ func setRouterWithRegistry(router *gin.Engine, assets WebAssets, registry *exten
 	if err != nil {
 		return err
 	}
+	setFrontendRouter(router, assets, pluginDispatcher)
+	return nil
+}
+
+func setFrontendRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.HandlerFunc) {
 	frontendBaseUrl := os.Getenv("FRONTEND_BASE_URL")
 	if common.IsMasterNode && frontendBaseUrl != "" {
 		frontendBaseUrl = ""
@@ -52,7 +57,6 @@ func setRouterWithRegistry(router *gin.Engine, assets WebAssets, registry *exten
 			},
 		)
 	}
-	return nil
 }
 
 // setPluginAndExtensionRoutes owns the two registry expansion points around

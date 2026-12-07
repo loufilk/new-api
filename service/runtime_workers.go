@@ -9,12 +9,18 @@ import (
 )
 
 func StartRuntimeWorkers(group *lifecycle.Group) {
-	group.Go("support-email-outbox", RunSupportEmailWorker)
+	StartProcessRuntimeWorkers(group, true, common.IsMasterNode)
+}
+
+func StartProcessRuntimeWorkers(group *lifecycle.Group, sharedAccounting, masterDuties bool) {
+	if sharedAccounting {
+		group.Go("support-email-outbox", RunSupportEmailWorker)
+	}
 	group.Go("node-sync", RunNodeSync)
 	group.Go("system-instance-reporter", func(schedule, work context.Context) {
 		lifecycle.Periodic(schedule, work, func() time.Duration { return systemInstanceReportInterval }, true, func(context.Context) { reportSystemInstanceWithLog() })
 	})
-	if !common.IsMasterNode {
+	if !masterDuties {
 		return
 	}
 	startMasterBillingSettlementRecovery(group)

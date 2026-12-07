@@ -100,6 +100,53 @@ func TestPaidLaneAdapterDispatchOneShot(t *testing.T) {
 	}
 }
 
+func TestPaidLaneAdapterCancelledDispatchAcknowledgementCannotSend(t *testing.T) {
+	s, p, _, _, _ := paidLaneAdapterFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	p.ack = func(e paidLaneOwnerEvent) (paidLaneOwnerAck, error) {
+		cancel()
+		return paidLaneOwnerAck{Owner: e.Owner, State: "lane_dispatched_v1", FreshDispatchCommitted: true}, nil
+	}
+	allowed, err := s.dispatch(ctx, []byte(paidLaneTestBody))
+	require.ErrorIs(t, err, context.Canceled)
+	require.False(t, allowed, "a late acknowledgement cannot authorize transport after cancellation")
+	allowed, err = s.dispatch(t.Context(), []byte(paidLaneTestBody))
+	require.Error(t, err)
+	require.False(t, allowed, "a new context cannot retry an uncertain original dispatch")
+	require.Error(t, s.releaseNeverDispatched(t.Context()))
+	require.Len(t, p.calls, 1, "retain the original hold; do not redispatch or refund")
+}
+
+func TestPaidLaneAdapterCancelledTerminalAcknowledgementRemainsUnconfirmed(t *testing.T) {
+	for _, cancelledAction := range []string{"observe", "settle"} {
+		t.Run(cancelledAction, func(t *testing.T) {
+			s, p, c, info, usage := paidLaneAdapterFixture(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			p.ack = func(e paidLaneOwnerEvent) (paidLaneOwnerAck, error) {
+				ack := paidLaneOwnerAck{Owner: e.Owner, State: "lane_observed_v1", Actual: 22}
+				if e.Action == "settle" {
+					ack.State, ack.AccountingEventID = "lane_settled_v1", e.Owner.RequestID
+				}
+				if e.Action == cancelledAction {
+					cancel()
+				}
+				return ack, nil
+			}
+			owned, err := s.observeAndSettle(ctx, c, info, usage)
+			require.True(t, owned, "cancellation must not enable the ordinary billing fallback")
+			require.ErrorIs(t, err, context.Canceled)
+			require.Error(t, s.releaseNeverDispatched(t.Context()))
+			wantCalls := 1
+			if cancelledAction == "settle" {
+				wantCalls = 2
+			}
+			require.Len(t, p.calls, wantCalls)
+		})
+	}
+}
+
 func TestPaidLaneAdapterOriginalQuoteCounterOwnership(t *testing.T) {
 	s, p, c, info, usage := paidLaneAdapterFixture(t)
 	info.PriceData.ModelRatio = 999 // new config cannot reprice an existing owner

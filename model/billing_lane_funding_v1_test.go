@@ -97,6 +97,30 @@ func TestBillingLaneV1FundingPostgresAtomicEscrowAndSeals(t *testing.T) {
 	assert.True(t, replayed)
 	assert.Equal(t, receipt, again)
 	assertCounters(70, 90, 7)
+	for _, tc := range []struct {
+		name, table, column string
+	}{
+		{"header_total", "balance_ledger_operations", "total_before"},
+		{"line_total", "balance_ledger", "total_after"},
+		{"line_operator", "balance_ledger", "operator_id"},
+	} {
+		t.Run("replay_rejects_"+tc.name, func(t *testing.T) {
+			require.NoError(t, tx.SavePoint("funding_replay_corruption").Error)
+			t.Cleanup(func() {
+				require.NoError(t, tx.RollbackTo("funding_replay_corruption").Error)
+				require.NoError(t, tx.Exec("RELEASE SAVEPOINT funding_replay_corruption").Error)
+			})
+			changed := tx.Table(tc.table).Where("idempotency_key=?", "lane:allocation:v1:fund-a").
+				Update(tc.column, gorm.Expr(tc.column+" + 1"))
+			require.NoError(t, changed.Error)
+			require.EqualValues(t, 1, changed.RowsAffected)
+			got, replayed, err := fundPaidLaneGrantV1Tx(tx, cap, b, "fund-a", 30, now+3600)
+			require.ErrorIs(t, err, errBillingLaneV1Owner)
+			require.False(t, replayed)
+			require.Equal(t, billingLaneV1Transfer{}, got)
+			assertCounters(70, 90, 7)
+		})
+	}
 	_, _, err = fundPaidLaneGrantV1Tx(tx, cap, b, "fund-a", 31, now+3600)
 	require.Error(t, err)
 	assertCounters(70, 90, 7)

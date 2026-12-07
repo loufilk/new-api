@@ -111,6 +111,19 @@ need independent tests. Observe is also supported as a separately labelled leg.
 
 ## Independent price oracle for the new consolidated fixture
 
+For the requested single-candidate hot-account/control acceptance, use the fixed
+30-minute profile with `QA_REDIS_FAULT_MODE=pause`. The runner pins its own Redis
+child by Linux pidfd, observes two three-second process pauses at 600 and 1200
+seconds, resumes the same process, and records successful PING recovery. A failed,
+missing or cancelled injection fails the evidence gate. These are cache service
+interruptions; worker ownership/crash recovery has separate PG/HTTP tests.
+Run `qualify_single.py EVIDENCE --candidate-sha FULL_REMOTE_SHA` after completion
+to recompute raw joins and validate the exact 30-minute schedule, 120-second
+streams, runtime versions and clean build provenance. This single-candidate
+result contains no baseline speedup comparison. Existing A/B gates remain intact.
+For a separate upgrade smoke, `QA_VERIFY_RESTART=1` starts the candidate twice and
+checks that both starts preserve the synthetic account/Key balances.
+
 This revision explicitly pins the disposable `gpt-4o-mini` ratio-mode fixture:
 model ratio `0.075`, completion ratio `4`, group `default` ratio `1`, no fixed
 model price or personal/group override, paid funds only. `seed.go` saves a public

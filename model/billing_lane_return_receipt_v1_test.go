@@ -67,8 +67,8 @@ func TestBillingLaneV1ReturnReceiptAndCreditRequireExactOriginalEvidence(t *test
 
 func TestBillingLaneV1ReturnFundingUsesPersistedAllocationLink(t *testing.T) {
 	s := usedPaidInventoryFixture(t)
-	require.True(t, billingLaneV1ReturnFundingMatches(s.Grant, s.LinkedFundingID, s.Funding, &s.FundingOperation, s.FundingRows))
-	require.False(t, billingLaneV1ReturnFundingMatches(s.Grant, "another-funding", s.Funding, &s.FundingOperation, s.FundingRows))
+	require.True(t, billingLaneV1FundingReceiptMatches(s.Grant, s.LinkedFundingID, s.Funding, &s.FundingOperation, s.FundingRows))
+	require.False(t, billingLaneV1FundingReceiptMatches(s.Grant, "another-funding", s.Funding, &s.FundingOperation, s.FundingRows))
 	s.FundingRows[0].TotalAfter++
-	require.False(t, billingLaneV1ReturnFundingMatches(s.Grant, s.LinkedFundingID, s.Funding, &s.FundingOperation, s.FundingRows))
+	require.False(t, billingLaneV1FundingReceiptMatches(s.Grant, s.LinkedFundingID, s.Funding, &s.FundingOperation, s.FundingRows))
 }

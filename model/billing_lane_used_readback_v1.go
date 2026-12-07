@@ -117,6 +117,18 @@ func readIsolatedBillingLaneV1Used(ctx context.Context, conn *sql.Conn, database
 // generation/source/state filters may hide a malformed owner for this epoch.
 // Limit with one additional row to detect overflow, never certify a subset.
 func readStoppedBillingLaneV1Inventory(db *gorm.DB, b billingLaneV1Binding) (billingLaneV1UsedPaidInventory, error) {
+	s, err := readBillingLaneV1TerminalInventory(db, b)
+	if err != nil || s.Grant.Phase != "stopped" ||
+		s.Control.LastEpoch != b.Epoch || s.Control.LastGeneration != b.Generation {
+		return billingLaneV1UsedPaidInventory{}, errBillingLaneV1UsedReadback
+	}
+	return s, nil
+}
+
+// A closed-generation replay also needs the same retained original records.
+// Phase and current-generation policy are checked by each caller; loading
+// history does not authorize a new credit or manufacture a stopped grant.
+func readBillingLaneV1TerminalInventory(db *gorm.DB, b billingLaneV1Binding) (billingLaneV1UsedPaidInventory, error) {
 	var s billingLaneV1UsedPaidInventory
 	failed := func() (billingLaneV1UsedPaidInventory, error) {
 		return billingLaneV1UsedPaidInventory{}, errBillingLaneV1UsedReadback
@@ -130,7 +142,7 @@ func readStoppedBillingLaneV1Inventory(db *gorm.DB, b billingLaneV1Binding) (bil
 		return failed()
 	}
 	s.Grant, s.LinkedFundingID = grants[0].Grant, grants[0].FundingTransferID
-	if !s.Grant.valid() || !s.Grant.Binding.same(b) || s.Grant.Phase != "stopped" ||
+	if !s.Grant.valid() || !s.Grant.Binding.same(b) || (s.Grant.Phase != "stopped" && s.Grant.Phase != "drained") ||
 		s.Grant.Held != 0 || s.Grant.OpenRequests != 0 || !billingLaneV1ID.MatchString(s.LinkedFundingID) {
 		return failed()
 	}
@@ -140,7 +152,7 @@ func readStoppedBillingLaneV1Inventory(db *gorm.DB, b billingLaneV1Binding) (bil
 		return failed()
 	}
 	s.Control = controls[0]
-	if s.Control.LastEpoch != b.Epoch || s.Control.LastGeneration != b.Generation {
+	if s.Control.LastEpoch < b.Epoch || s.Control.LastGeneration < b.Generation {
 		return failed()
 	}
 	var transfers []billingLaneV1Transfer

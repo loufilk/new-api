@@ -133,7 +133,8 @@ func TestBillingLaneV1OwnerReservePostgresSharedOwnerAndAtomicHold(t *testing.T)
 	_, _, err = reserveBillingLaneV1OwnerTx(tx, cap, b, owner.RequestID, 12, mutated, newDigest, "127.0.0.1")
 	require.ErrorIs(t, err, errBillingLaneV1Owner)
 	_, _, err = reserve("fixture-excessive-reserve", 19)
-	require.ErrorIs(t, err, errBillingLaneV1Owner)
+	require.ErrorContains(t, err, "fresh lane owner requires live original grant with available cap",
+		"the PostgreSQL fresh-owner guard rejects excess admission before the adapter's counter update")
 	assertMissing("fixture-excessive-reserve")
 	assertGrant(18, 12, 1)
 

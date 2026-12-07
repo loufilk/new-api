@@ -63,18 +63,6 @@ func billingLaneV1ReturnCreditMatches(r billingLaneV1Return, op *BalanceLedgerOp
 		row.Reason == entry.Reason && row.OperatorId == 0 && row.RequestId == ""
 }
 
-// Reuse the full immutable original payer/finite-Key allocation proof for both
-// preparation and replay. Its success can never authorize a new credit.
-func billingLaneV1ReturnFundingMatches(g billingLaneV1Grant, linkedFunding string, f billingLaneV1Transfer, op *BalanceLedgerOperation, rows []BalanceLedger) bool {
-	if op == nil {
-		return false
-	}
-	_, err := deriveOfflinePaidFundingWalletIdentityV2(billingLaneFundingIdentityV2Evidence{
-		Grant: g, LinkedFundingID: linkedFunding, Funding: f, FundingOperation: *op, FundingRows: rows,
-	})
-	return err == nil
-}
-
 // All records read here are immutable (including a drained grant). This is a
 // read-only exact-parameter replay, independent of current/replacement Keys.
 func verifyBillingLaneV1ReturnReplayTx(tx *gorm.DB, receipt billingLaneV1Return, b billingLaneV1Binding, fundingID string) error {
@@ -111,7 +99,7 @@ func verifyBillingLaneV1ReturnReplayTx(tx *gorm.DB, receipt billingLaneV1Return,
 	if err != nil {
 		return err
 	}
-	if !billingLaneV1ReturnFundingMatches(grant, stored.FundingTransferID, funding, fundingOp, fundingRows) {
+	if !billingLaneV1FundingReceiptMatches(grant, stored.FundingTransferID, funding, fundingOp, fundingRows) {
 		return errBillingLaneV1Owner
 	}
 	returnOp, returnRows, err := loadLedgerOperation(fresh(), billingLaneV1ReturnEntry(b, receipt.ReturnID, receipt.Amount).IdempotencyKey)
@@ -227,7 +215,7 @@ func returnUnusedPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, 
 		if err != nil {
 			return err
 		}
-		if !billingLaneV1ReturnFundingMatches(grant, linkedFunding, funding, original, rows) {
+		if !billingLaneV1FundingReceiptMatches(grant, linkedFunding, funding, original, rows) {
 			return errBillingLaneV1Owner
 		}
 		// Initial credit requires the current generation, but a committed old return

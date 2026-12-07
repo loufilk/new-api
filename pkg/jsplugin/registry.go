@@ -441,11 +441,12 @@ type Registry struct {
 	generation      atomic.Pointer[RoutingGeneration]
 	// switchedOff are, with the master switch off, the enabled plugins it
 	// leaves out of the published generation; nil with the switch on.
-	switchedOff    atomic.Pointer[map[string]*LoadedPlugin]
-	preparer       RoutingGenerationPreparer
-	routingErrors  map[string]string
-	lastRebuildErr string
-	lastRebuild    RoutingRebuildOutcome
+	switchedOff                   atomic.Pointer[map[string]*LoadedPlugin]
+	preparer                      RoutingGenerationPreparer
+	routingErrors                 map[string]string
+	lastRebuildErr                string
+	lastRebuild                   RoutingRebuildOutcome
+	rejectUntrackedScheduledHooks bool
 }
 
 func NewRegistry() *Registry {
@@ -1047,6 +1048,13 @@ func (r *Registry) prepareGeneration(
 	tolerateConflicts bool,
 	retainCurrent map[string]struct{},
 ) (*RoutingGeneration, map[string]string, error) {
+	if r.rejectUntrackedScheduledHooks {
+		for _, plugin := range effectivePlugins(factory, override) {
+			if plugin.HasProviderHook("scheduled") {
+				return nil, nil, errUntrackedScheduledHook
+			}
+		}
+	}
 	if !r.masterEnabled.Load() {
 		factory = map[string]*LoadedPlugin{}
 		override = map[string]*LoadedPlugin{}

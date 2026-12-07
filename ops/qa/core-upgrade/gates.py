@@ -6,6 +6,7 @@ import pathlib
 import re
 
 from reconcile import ATTEMPT, REQUEST, SCHEMA, read_rows, reconcile, strict_json, time_ms, valid_id
+from redis_pause import validate_report as validate_fault_report
 
 
 FORMAL_PROFILE = {"rpm": 3000, "control_rpm": 60, "plateau_seconds": 1800,
@@ -277,6 +278,10 @@ def evidence_findings(root, record):
         ledger = strict_json((root / "reconciliation.json").read_text())
         recomputed = reconcile(root)
         reasons = raw_findings(summary, clients, ledger)
+        if any((root / name).exists() for name in ("faults-plan.json", "faults-result.json", "faults.jsonl")):
+            reasons += validate_fault_report(strict_json((root / "faults-plan.json").read_text()),
+                                             strict_json((root / "faults-result.json").read_text()),
+                                             read_rows(root, "faults.jsonl"))
         reasons += [reason for reason in raw_findings(summary, clients, recomputed) if reason not in reasons]
         if (root / "drain-status.txt").read_text().splitlines() != [
                 "pre_shutdown=quiet_before_shutdown", "load_exit=0", "gateway_exit=0", "export_exit=0", "gate=drained"]:

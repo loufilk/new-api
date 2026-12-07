@@ -25,7 +25,7 @@ timed(){ timeout -k 2s "$@"; }
 # A baseline binary may have another SHA; the common harness must still be exact.
 timed 120s python "$ROOT/ops/qa/core-upgrade/preflight.py" source --root "$ROOT" --evidence "$QA_EVIDENCE" > "$QA_EVIDENCE/preflight.json"
 SQL_DSN='postgres://qa@127.0.0.1:56561/coreupgrade?sslmode=disable'
-A=0 M=0 S=0 R=0 P=0
+A=0 M=0 S=0 R=0 P=0 F=0
 qpsql(){ local budget=$1;shift; PGOPTIONS='-c statement_timeout=8000 -c lock_timeout=1500' timed "$budget" psql "$SQL_DSN" -XqAt -v ON_ERROR_STOP=1 "$@"; }
 loopback_http(){ curl --disable --noproxy '*' --connect-timeout 2 --max-time 3 -fsS "$1"; }
 stop_owned(){
@@ -43,6 +43,7 @@ stop_owned(){
  wait "$pid"
 }
 cleanup(){
+ stop_owned "$F" 5 fault-controller || true
  stop_owned "$S" 5 sampler || true
  stop_owned "$A" 165 gateway || true
  stop_owned "$M" 5 mock || true
@@ -106,6 +107,12 @@ for i in $(seq 1 20); do
 done
 [[ $mock_ready = 1 ]] || exit 2
 start_app;snapshot_fixture > "$QA_EVIDENCE/fixture-after-target-start.json";cmp "$QA_EVIDENCE/fixture-before-target-start.json" "$QA_EVIDENCE/fixture-after-target-start.json"
+if [[ ${QA_VERIFY_RESTART:-0} = 1 ]]; then
+ if stop_owned "$A" 165 restart-verification; then A=0;else A=0;exit 2;fi
+ start_app
+ snapshot_fixture > "$QA_EVIDENCE/fixture-after-second-target-start.json"
+ cmp "$QA_EVIDENCE/fixture-before-target-start.json" "$QA_EVIDENCE/fixture-after-second-target-start.json"
+fi
 if [[ -n ${QA_BOOTSTRAP_BINARY:-} ]];then timed 60s pg_dump "$SQL_DSN" --schema-only --no-owner --no-privileges > "$QA_EVIDENCE/schema-after.sql";diff -u "$QA_EVIDENCE/schema-before.sql" "$QA_EVIDENCE/schema-after.sql" > "$QA_EVIDENCE/schema-upgrade.diff" || [[ $? = 1 ]];fi
 balance_snapshot(){ qpsql 12s -c 'SELECT id,quota,quota_paid,quota_bonus,quota_reward,used_quota FROM users WHERE id IN (5301,5302) ORDER BY id'; }
 token_snapshot(){ qpsql 12s -c 'SELECT row_to_json(t) FROM (SELECT id,user_id,remain_quota,used_quota FROM tokens WHERE id IN (5401,5402) ORDER BY id)t'; }
@@ -118,7 +125,23 @@ cat /proc/meminfo > "$QA_EVIDENCE/meminfo.txt";ulimit -a > "$QA_EVIDENCE/limits.
 LOAD_SECONDS=${QA_SECONDS:-1800};STREAM_SECONDS=${QA_STREAM_SECONDS:-120}
 [[ $LOAD_SECONDS =~ ^[1-9][0-9]{0,4}$ && $STREAM_SECONDS =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOAD_SECONDS<=14400 && STREAM_SECONDS<=3600 )) || exit 2
 load_status=0
+fault_status=0
+fault_mode=${QA_REDIS_FAULT_MODE:-off}
+if [[ $fault_mode = off ]]; then
+ printf '%s\n' '{"mode":"off"}' > "$QA_EVIDENCE/faults-plan.json"
+ printf '%s\n' '{"mode":"off","completed":true}' > "$QA_EVIDENCE/faults-result.json"
+ : > "$QA_EVIDENCE/faults.jsonl"
+elif [[ $fault_mode = pause ]]; then
+ python "$ROOT/ops/qa/core-upgrade/redis_pause.py" --pid "$R" --binary "$(command -v redis-server)" --output "$QA_EVIDENCE" --duration "$LOAD_SECONDS" --at-seconds "${QA_REDIS_PAUSE_AT_SECONDS:-600,1200}" > "$QA_EVIDENCE/faults.log" 2>&1 & F=$!
+else
+ echo 'unsupported isolated Redis fault mode' >&2;exit 2
+fi
 timed "$((LOAD_SECONDS+STREAM_SECONDS+90))s" python "$ROOT/ops/qa/core-upgrade/harness.py" load --fixture "$QA_EVIDENCE/fixture.private.json" --output "$QA_EVIDENCE/client.jsonl" --rpm "${QA_RPM:-3000}" --seconds "$LOAD_SECONDS" --stream-seconds "$STREAM_SECONDS" --control-rpm "${QA_CONTROL_RPM:-60}" --stop-file "$QA_EVIDENCE/STOP_REQUESTED" || load_status=$?
+if [[ $F != 0 ]]; then
+ if (( load_status != 0 )); then kill -TERM "$F" 2>/dev/null || true; fi
+ wait "$F" || fault_status=$?
+ F=0
+fi
 
 # Idle HTTP sockets alone prove nothing. Poll the owned mock and the exact
 # durable settlement/refund/log queues; an unobserved/unknown owner overrides
@@ -179,35 +202,11 @@ mock_pid=$M
 stop_owned "$M" 8 mock || true;M=0
 
 export_status=0
-(cd "$QA_EVIDENCE"; qpsql 120s <<'SQL'
-BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
-SET LOCAL statement_timeout='45s';
-\o receipts.jsonl
-SELECT row_to_json(t) FROM (SELECT request_id,user_id,token_id,source,state,actual_quota,pre_consumed,source_held,token_held,paid,bonus,reward,last_error_code,next_retry_at,settlement_log_retry_at,attempts FROM billing_finalizations ORDER BY request_id)t;
-\o ledger.jsonl
-SELECT row_to_json(t) FROM (SELECT l.id AS ledger_id,l.operation_id,o.idempotency_key,l.request_id,l.user_id,l.account,l.delta,o.operation,l.reference_type,l.reference_id,l.reason FROM balance_ledger l LEFT JOIN balance_ledger_operations o ON l.operation_id=o.id WHERE l.user_id IN (5301,5302) OR nullif(l.request_id,'') IS NOT NULL ORDER BY l.id)t;
-\o usage.jsonl
-SELECT row_to_json(t) FROM (SELECT id AS log_id,request_id,upstream_request_id,user_id,token_id,channel_id,quota,prompt_tokens,completion_tokens,type,model_name,"group",other FROM logs WHERE user_id IN (5301,5302) OR (type IN (2,5) AND nullif(request_id,'') IS NOT NULL) ORDER BY id)t;
-\o pricing-options-after.jsonl
-SELECT row_to_json(t) FROM (SELECT key,value FROM options WHERE key IN ('ModelRatio','CompletionRatio','GroupRatio','GroupGroupRatio','ModelPrice','billing_setting.billing_mode') ORDER BY key)t;
-\o balances-after.csv
-SELECT id,quota,quota_paid,quota_bonus,quota_reward,used_quota FROM users WHERE id IN (5301,5302) ORDER BY id;
-\o tokens-after.jsonl
-SELECT row_to_json(t) FROM (SELECT id,user_id,remain_quota,used_quota FROM tokens WHERE id IN (5401,5402) ORDER BY id)t;
-\o unresolved-owners.jsonl
-SELECT row_to_json(t) FROM (SELECT request_id,state,last_error_code,next_retry_at,settlement_log_retry_at,attempts FROM billing_finalizations WHERE state NOT IN ('settled','refunded','released') OR next_retry_at<>0 OR settlement_log_retry_at<>0 ORDER BY request_id)t;
-\o pending-projection.jsonl
-SELECT to_regclass('public.billing_projection_events') IS NOT NULL AS has_projection \gset
-\if :has_projection
-SELECT row_to_json(t) FROM (SELECT request_id,created_at FROM public.billing_projection_events WHERE delivered_at=0 ORDER BY request_id)t;
-\endif
-\o
-COMMIT;
-SQL
-) || export_status=$?
+(cd "$QA_EVIDENCE"; qpsql 120s < "$ROOT/ops/qa/core-upgrade/export.sql") || export_status=$?
 timed 5s redis-cli -h 127.0.0.1 -p 56562 info persistence > "$QA_EVIDENCE/redis-persistence.txt" || true
 
 rc=0
+(( fault_status == 0 )) || rc=3
 printf 'pre_shutdown=%s\nload_exit=%s\ngateway_exit=%s\nexport_exit=%s\n' "$drain_status" "$load_status" "$gateway_status" "$export_status" > "$QA_EVIDENCE/drain-status.txt"
 if [[ $drain_status = quiet_before_shutdown && $load_status = 0 && $gateway_status = 0 && $export_status = 0 && ! -s "$QA_EVIDENCE/shutdown.txt" && -f "$QA_EVIDENCE/unresolved-owners.jsonl" && ! -s "$QA_EVIDENCE/unresolved-owners.jsonl" && -f "$QA_EVIDENCE/pending-projection.jsonl" && ! -s "$QA_EVIDENCE/pending-projection.jsonl" ]] && python - "$QA_EVIDENCE" "$prev_accepted" "$mock_pid" <<'PY'
 import json,pathlib,sys

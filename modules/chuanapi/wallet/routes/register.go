@@ -25,6 +25,7 @@ func Register(reg *extension.Registry) error {
 		Extension:      ExtensionName,
 		Name:           RoutesName,
 		Priority:       extension.PriorityBeforePlugin,
+		Owner:          extension.ProcessAdmin,
 		RegisterScoped: registerRoutes,
 	})
 }

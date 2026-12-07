@@ -69,6 +69,16 @@ type PaidLaneV1Store struct {
 var _ PaidLaneV1OwnerStore = (*PaidLaneV1Store)(nil)
 
 func (s *PaidLaneV1Store) validate(ctx context.Context, ref PaidLaneV1OwnerRef) error {
+	if err := s.validateDatabase(ctx); err != nil {
+		return err
+	}
+	if !ref.valid() {
+		return errBillingLaneV1Owner
+	}
+	return nil
+}
+
+func (s *PaidLaneV1Store) validateDatabase(ctx context.Context) error {
 	if ctx == nil || s == nil || !s.cap.isolatedFixture || s.db == nil || s.db.Config == nil || s.db.Statement == nil ||
 		s.db.Dialector == nil || s.db.Dialector.Name() != "postgres" || s.db.DryRun || s.db.Error != nil ||
 		s.db.DisableNestedTransaction || s.db.Statement.ConnPool == nil || common.RedisEnabled {
@@ -81,9 +91,6 @@ func (s *PaidLaneV1Store) validate(ctx context.Context, ref PaidLaneV1OwnerRef) 
 	}
 	if err := ctx.Err(); err != nil {
 		return err
-	}
-	if !ref.valid() {
-		return errBillingLaneV1Owner
 	}
 	return nil
 }

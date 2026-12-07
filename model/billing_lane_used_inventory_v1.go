@@ -8,19 +8,19 @@ import (
 	"github.com/QuantumNous/new-api/internal/paidlanequote"
 )
 
-// This is an OFFLINE CONSISTENCY ASSESSOR, not a return/close transition. It has
-// no DB reader, persistence adapter, capability, runtime caller or credit API.
+// This is a consistency assessment, not a return/close transition. Its result
+// does not authorize persistence or establish where the input came from.
 // Input inventory is only CLAIMED exhaustive. An internally consistent omitted
 // cancellation can be omitted from both inventory and evidence without changing
 // any spent counter. No digest, count or successful result here proves absence.
 //
-// A future producer must read the stopped grant, immutable funding, ALL same-
+// A producer must read the stopped grant, immutable funding, ALL same-
 // epoch owners, usage, terminal events and related root-ledger entries from one
 // fenced snapshot. New reservations and old writers must be excluded. Committed
 // provenance must be established separately; hashes alone do not establish it.
-// Existing 06-sealed-unused-return.sql must remain unchanged: used grants cannot
-// close through V1, even when this assessment succeeds. A separate reviewed
-// transaction/receipt contract, including a zero-remainder close, is still absent.
+// Existing 06-sealed-unused-return.sql stays unchanged. The separately sealed
+// used-return adapter must acquire its own locks and reload its own inventory;
+// this offline assessment cannot authorize that write.
 type billingLaneV1UsedPaidInventory struct {
 	Grant             billingLaneV1Grant
 	Control           billingLaneV1Control
@@ -45,20 +45,37 @@ type billingLaneV1UsedPaidAssessment struct {
 
 var errBillingLaneV1UsedInventory = errors.New("inconsistent or unsupported offline used-lane inventory")
 
-// A bounded offline sample, NOT a production capacity or truncation policy.
+// Limit for one exhaustively reconciled grant, not a retention policy.
 // Oversized input is refused, never silently shortened or reported complete.
 const billingLaneV1UsedInventoryMax = 4096
 
 func assessOfflineBillingLaneV1UsedPaidInventory(s billingLaneV1UsedPaidInventory) (billingLaneV1UsedPaidAssessment, error) {
+	g, b := s.Grant, s.Grant.Binding
+	if !g.valid() || g.Phase != "stopped" || g.Held != 0 || g.OpenRequests != 0 ||
+		g.PaidReturned != 0 || g.KeyReturned != 0 ||
+		s.Control.LastEpoch != b.Epoch || s.Control.LastGeneration != b.Generation {
+		return billingLaneV1UsedPaidAssessment{}, errBillingLaneV1UsedInventory
+	}
+	return assessBillingLaneV1TerminalInventory(s, g.PaidAvailable, g.KeyAvailable)
+}
+
+// The financial boundary is either the currently stopped remainder or the
+// immutable amount already returned by a drained grant. Both require all
+// original terminal evidence. This helper does not rewrite a grant or control
+// snapshot to make a historical replay look like a new close authorization.
+func assessBillingLaneV1TerminalInventory(s billingLaneV1UsedPaidInventory, paidRemainder, keyRemainder int) (billingLaneV1UsedPaidAssessment, error) {
 	bad := func() (billingLaneV1UsedPaidAssessment, error) {
 		return billingLaneV1UsedPaidAssessment{}, errBillingLaneV1UsedInventory
 	}
 	g, f, b := s.Grant, s.Funding, s.Grant.Binding
-	if !g.valid() || g.Phase != "stopped" || g.Held != 0 || g.OpenRequests != 0 ||
-		g.PaidReturned != 0 || g.KeyReturned != 0 || len(s.RelatedRootRows) != 0 ||
+	if !g.valid() || g.Held != 0 || g.OpenRequests != 0 || len(s.RelatedRootRows) != 0 ||
+		paidRemainder < 0 || keyRemainder < 0 ||
+		int64(paidRemainder)+int64(g.Spent) != int64(g.PaidBudget) ||
+		int64(keyRemainder)+int64(g.Spent) != int64(g.KeyBudget) ||
 		!f.Binding.same(b) || f.TransferID != s.LinkedFundingID || f.Amount != g.PaidBudget || f.Amount != g.KeyBudget ||
 		s.Control.LaneID != b.LaneID || s.Control.UserID != b.UserID || s.Control.TokenID != b.TokenID ||
-		s.Control.TokenFingerprint != b.TokenFingerprint || s.Control.LastEpoch != b.Epoch || s.Control.LastGeneration != b.Generation {
+		s.Control.TokenFingerprint != b.TokenFingerprint || s.Control.LastEpoch < b.Epoch || s.Control.LastGeneration < b.Generation ||
+		s.Control.LastEpoch-b.Epoch != s.Control.LastGeneration-b.Generation {
 		return bad()
 	}
 	signature, err := billingLaneV1FundingSignature(b, f.TransferID, f.Amount, f.InitialLeaseExpiresAt)
@@ -169,7 +186,7 @@ func assessOfflineBillingLaneV1UsedPaidInventory(s billingLaneV1UsedPaidInventor
 				!usedInventoryCounters(g.PaidBudget, e.PaidAvailableAfter, e.KeyAvailableAfter, e.HeldAfter, e.SpentAfter, e.OpenAfter) {
 				return bad()
 			}
-			finalSnapshotSeen = finalSnapshotSeen || (e.PaidAvailableAfter == g.PaidAvailable && e.KeyAvailableAfter == g.KeyAvailable && e.HeldAfter == 0 && e.OpenAfter == 0 && e.SpentAfter == g.Spent)
+			finalSnapshotSeen = finalSnapshotSeen || (e.PaidAvailableAfter == paidRemainder && e.KeyAvailableAfter == keyRemainder && e.HeldAfter == 0 && e.OpenAfter == 0 && e.SpentAfter == g.Spent)
 			total += int64(actual) // at most 4096 * MaxQuota; fits int64
 		case "lane_refunded_v1":
 			if hasUsage || hasSettlement || !hasCancellation || !c.matches(ref) ||
@@ -177,7 +194,7 @@ func assessOfflineBillingLaneV1UsedPaidInventory(s billingLaneV1UsedPaidInventor
 				!usedInventoryCounters(g.PaidBudget, c.PaidAvailableAfter, c.KeyAvailableAfter, c.HeldAfter, c.SpentAfter, c.OpenAfter) {
 				return bad()
 			}
-			finalSnapshotSeen = finalSnapshotSeen || (c.PaidAvailableAfter == g.PaidAvailable && c.KeyAvailableAfter == g.KeyAvailable && c.HeldAfter == 0 && c.OpenAfter == 0 && c.SpentAfter == g.Spent)
+			finalSnapshotSeen = finalSnapshotSeen || (c.PaidAvailableAfter == paidRemainder && c.KeyAvailableAfter == keyRemainder && c.HeldAfter == 0 && c.OpenAfter == 0 && c.SpentAfter == g.Spent)
 		default: // held, dispatched, unknown, review and ordinary refunds are not terminal proof
 			return bad()
 		}
@@ -216,8 +233,8 @@ func assessOfflineBillingLaneV1UsedPaidInventory(s billingLaneV1UsedPaidInventor
 			return bad()
 		}
 	}
-	return billingLaneV1UsedPaidAssessment{ObservedSpent: g.Spent, ObservedPaidRemainder: g.PaidAvailable,
-		ObservedKeyRemainder: g.KeyAvailable, SettledRequests: len(settled), NeverDispatchedCancellations: len(cancelled)}, nil
+	return billingLaneV1UsedPaidAssessment{ObservedSpent: g.Spent, ObservedPaidRemainder: paidRemainder,
+		ObservedKeyRemainder: keyRemainder, SettledRequests: len(settled), NeverDispatchedCancellations: len(cancelled)}, nil
 }
 
 func usedInventoryCounters(budget, paid, key, held, spent, open int) bool {

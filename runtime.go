@@ -101,15 +101,22 @@ func (app *applicationRuntime) drainStartupWorkers() bool {
 // Start runs after HTTP bind and all module/task registration. No lease can be
 // claimed before the adaptor factory and handlers have been installed.
 func (app *applicationRuntime) Start(balanceInterval time.Duration, enablePprof bool) {
+	policy, _ := parseServingProcessPolicy("combined", common.IsMasterNode)
+	app.StartProcess(policy, balanceInterval, enablePprof)
+}
+
+func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balanceInterval time.Duration, enablePprof bool) {
 	if app.writerObservation == nil {
-		model.StartRuntimeWorkers(app.workers, common.SyncFrequency)
+		model.StartProcessRuntimeWorkers(app.workers, common.SyncFrequency, policy.sharedWorkers())
 	} else if err := model.StartRuntimeWorkersWithBatchObservation(app.workers, common.SyncFrequency, app.writerObservation.batch); err != nil {
 		app.writerObservation.invalidate()
 		return
 	}
-	startExtensionRuntimeWorkers(app.workers)
-	controller.StartRuntimeWorkers(app.workers, balanceInterval)
-	service.StartRuntimeWorkers(app.workers)
+	if policy.sharedWorkers() {
+		startExtensionRuntimeWorkers(app.workers)
+	}
+	controller.StartProcessRuntimeWorkers(app.workers, balanceInterval, !policy.standalone())
+	service.StartProcessRuntimeWorkers(app.workers, policy.sharedWorkers(), policy.masterWorkers())
 	app.workers.Go("websocket-invalidation", func(schedule, _ context.Context) { wsmanager.RunSubscriber(schedule) })
 	app.workers.Go("system-monitor", common.RunSystemMonitor)
 	app.workers.Go("performance-flush", perfmetrics.RunFlush)

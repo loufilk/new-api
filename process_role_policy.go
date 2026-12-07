@@ -3,10 +3,14 @@ package main
 import (
 	"errors"
 	"strings"
+
+	"github.com/QuantumNous/new-api/extension"
 )
 
 const (
 	processRoleEnv           = "NEWAPI_PROCESS_ROLE"
+	processProfileEnv        = "NEWAPI_PROCESS_PROFILE"
+	coreProcessProfile       = "core-v1"
 	adminReadIngressEnv      = "NEWAPI_ADMIN_READ_INGRESS"
 	adminReadIngressBindHost = "127.0.0.1"
 )
@@ -37,7 +41,7 @@ func parseAdminReadIngress(raw string, launch adminReadIngressLaunch) (bool, err
 type servingProcessCapability uint8
 
 const (
-	// The router currently mounts both families together.
+	// Combined owns both ingress families; standalone ownership is explicit.
 	capabilityGatewayIngress servingProcessCapability = 1 << iota
 	capabilityControlIngress
 	// Local refresh, subscriber and buffer drain duties belong to every writer.
@@ -52,12 +56,12 @@ const (
 
 type servingProcessPolicy struct {
 	role         string
+	profile      string
 	capabilities servingProcessCapability
 }
 
-// parseServingProcessPolicy classifies the existing combined serving process.
-// Capability bits are descriptive, not switches: do not gate any worker or
-// route on them until drain, safe takeover and cross-node consistency exist.
+// The legacy entry point keeps combined NODE_TYPE behavior unchanged. The
+// standalone contract requires a separate, explicit launch profile.
 func parseServingProcessPolicy(raw string, legacyMaster bool) (servingProcessPolicy, error) {
 	switch raw {
 	case "", "combined":
@@ -73,6 +77,40 @@ func parseServingProcessPolicy(raw string, legacyMaster bool) (servingProcessPol
 		// the wrong environment variable.
 		return servingProcessPolicy{}, errors.New(processRoleEnv + ": invalid role; use combined or leave it unset")
 	}
+}
+
+func parseServingProcessLaunch(role, profile string, legacyMaster, managedServe, desktop bool) (servingProcessPolicy, error) {
+	if profile == "" {
+		return parseServingProcessPolicy(role, legacyMaster)
+	}
+	if profile != coreProcessProfile {
+		return servingProcessPolicy{}, errors.New(processProfileEnv + ": invalid process profile")
+	}
+	if !managedServe || desktop {
+		return servingProcessPolicy{}, errors.New(processProfileEnv + ": core-v1 requires managed serve and no desktop startup proof")
+	}
+	policy := servingProcessPolicy{role: role, profile: profile, capabilities: capabilityProcessLifecycle}
+	switch extension.ProcessRole(role) {
+	case extension.ProcessGateway:
+		policy.capabilities |= capabilityGatewayIngress
+	case extension.ProcessAdmin:
+		policy.capabilities |= capabilityControlIngress
+	case extension.ProcessWorker:
+		policy.capabilities |= capabilitySharedDurableWorkers | capabilityLegacyMasterDuties
+	default:
+		return servingProcessPolicy{}, errors.New(processRoleEnv + ": core-v1 requires gateway, admin or worker")
+	}
+	return policy, nil
+}
+
+func (p servingProcessPolicy) standalone() bool { return p.profile == coreProcessProfile }
+
+func (p servingProcessPolicy) sharedWorkers() bool {
+	return p.capabilities&capabilitySharedDurableWorkers != 0
+}
+
+func (p servingProcessPolicy) masterWorkers() bool {
+	return p.capabilities&capabilityLegacyMasterDuties != 0
 }
 
 func (p servingProcessPolicy) description() string {
@@ -91,5 +129,5 @@ func (p servingProcessPolicy) description() string {
 			names = append(names, item.name)
 		}
 	}
-	return "serving process role=" + p.role + " capabilities=" + strings.Join(names, ",")
+	return "serving process role=" + p.role + " profile=" + p.profile + " capabilities=" + strings.Join(names, ",")
 }
