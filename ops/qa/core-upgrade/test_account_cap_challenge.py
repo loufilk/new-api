@@ -1,5 +1,6 @@
 """Counterexamples must fail raw admission evidence verification."""
 import copy
+import hashlib
 import json
 import pathlib
 import tempfile
@@ -148,6 +149,54 @@ class AccountCapEvidenceTest(unittest.TestCase):
     def test_build_verifier_exit_becomes_finding(self):
         with patch("account_cap_challenge.verify_build", side_effect=SystemExit("invalid build")):
             self.assertEqual(["invalid build"], verify_challenge(self.root))
+
+    def cached_mode_witness(self):
+        context = json.loads((self.root / "context.json").read_text())
+        context["gateway_pid"] = 21
+        line = "[SYS] test | billing_account_admission_query_mode=pgx-cache-v1"
+        raw = ("startup metadata\n" + line + "\n").encode()
+        # This case also verifies a copied fragment from a nonzero append
+        # offset, whose length remains its original end minus start.
+        context["native_query_mode"] = {
+            "schema": "coreqa-native-query-mode-v1", "mode": "pgx-cache-v1", "pid": 21,
+            "role": "gateway", "binary_sha256": context["binary_sha256"],
+            "process_environment_value": "pgx-cache-v1", "startup_confirmations": [line],
+            "log_start_offset": 37, "log_end_offset": 37 + len(raw),
+            "startup_segment_sha256": hashlib.sha256(raw).hexdigest()}
+        (self.root / "context.json").write_text(json.dumps(context))
+        (self.root / "gateway-query-mode-startup.log").write_bytes(raw)
+        return context, raw
+
+    def test_cached_challenge_binds_actual_gateway_pid_and_original_startup_fragment(self):
+        self.cached_mode_witness()
+        self.assertEqual([], verify_challenge(self.root, "a" * 40, "b" * 64, "pgx-cache-v1"))
+        mutations = {
+            "foreign gateway": lambda context: context["native_query_mode"].update(pid=22),
+            "missing original gateway": lambda context: context.update(gateway_pid=None),
+            "boolean original gateway": lambda context: context.update(gateway_pid=True),
+            "foreign role": lambda context: context["native_query_mode"].update(role="worker"),
+            "changed original byte range": lambda context: context["native_query_mode"].update(log_start_offset=38),
+            "missing actual marker": lambda context: context["native_query_mode"].update(startup_confirmations=[]),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name=name):
+                raw_fixture(self.root)
+                context, _ = self.cached_mode_witness()
+                mutate(context)
+                (self.root / "context.json").write_text(json.dumps(context))
+                self.assertTrue(verify_challenge(self.root, "a" * 40, "b" * 64, "pgx-cache-v1"))
+        for name in ("changed bytes", "added bytes", "missing raw file"):
+            with self.subTest(name=name):
+                raw_fixture(self.root)
+                _, raw = self.cached_mode_witness()
+                path = self.root / "gateway-query-mode-startup.log"
+                if name == "changed bytes":
+                    path.write_bytes(raw.replace(b"metadata", b"modified"))
+                elif name == "added bytes":
+                    path.write_bytes(raw + b"unwitnessed bytes")
+                else:
+                    path.unlink()
+                self.assertTrue(verify_challenge(self.root, "a" * 40, "b" * 64, "pgx-cache-v1"))
 
 
 if __name__ == "__main__":

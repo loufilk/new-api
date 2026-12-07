@@ -6,6 +6,7 @@ import json
 import os
 import pathlib
 import re
+from query_mode_evidence import configured_mode
 import subprocess
 
 
@@ -97,7 +98,10 @@ def source_preflight(root, evidence):
     require(re.search(r"PostgreSQL\) 18\.6(?:\s|$)", pg), "qualification requires PostgreSQL 18.6")
     require(re.search(r"\bv=8\.8\.0(?:\s|$)", redis), "qualification requires Redis 8.8.0")
     report = {"harness_revision": revision, "harness_tree": output("git", "rev-parse", "HEAD^{tree}"), "postgres": pg, "redis": redis,
-              "go": output("go", "version"), "binaries": {}}
+              "go": output("go", "version"), "binaries": {}, "account_admission_query_mode": configured_mode()}
+    if report["account_admission_query_mode"] != "simple":
+        require(os.environ.get("QA_CORE_PROFILE") == "core-v1" and os.environ.get("QA_ACCOUNT_CAP") == "1",
+                "native query plan reuse requires actual core roles and account admission")
     for prefix in ("QA_BINARY", "QA_SEED", "QA_BOOTSTRAP"):
         variable = prefix if prefix == "QA_BINARY" else prefix + "_BINARY"
         path = os.environ.get(variable)

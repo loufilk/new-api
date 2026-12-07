@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Qualify one fixed 30-minute hot/control run without implying an A/B speedup."""
 import argparse
+from collections import Counter
 import json
 import pathlib
 import re
@@ -14,11 +15,12 @@ from gates import (cohort_evidence, evidence_findings, formal_cohort_findings,
                    formal_profile_findings, formal_timing_findings)
 from metrics import latency_evidence
 from preflight import verify_version
+from query_mode_evidence import CACHE_MODE, verify_mode
 from reconcile import read_rows, strict_json
 from summarize import summarize_pg_samples
 
 
-def integrated_runtime_findings(root, provenance):
+def integrated_runtime_findings(root, provenance, query_mode="simple"):
     """Check the actual server and all captured role settings, not version claims."""
     findings = []
     runtime = {}
@@ -28,15 +30,41 @@ def integrated_runtime_findings(root, provenance):
             raise ValueError("invalid captured runtime settings")
         runtime[key] = value
     expected = {**FORMAL_RUNTIME, **ANALYTICS_RUNTIME, "reservation_mode": "enforce", "core_profile": "core-v1",
-                "account_cap": "1", "worker_pool_open": "10", "admin_pool_open": "10", "wallet_lock_sample_per_mille": "0"}
+                "account_cap": "1", "worker_pool_open": "10", "admin_pool_open": "10", "wallet_lock_sample_per_mille": "0",
+                "account_admission_query_mode": query_mode}
+    if query_mode not in ("simple", CACHE_MODE):
+        raise ValueError("unknown independently pinned native query mode")
     if any(runtime.get(key) != value for key, value in expected.items()):
         findings.append("captured runtime settings differ from the integrated formal profile")
+    if provenance.get("account_admission_query_mode", "simple") != query_mode:
+        findings.append("preflight query mode differs from the independently pinned mode")
+    if query_mode == CACHE_MODE:
+        native_processes = []
+        for role in ("gateway", "admin", "worker"):
+            try:
+                witnesses = read_rows(root, role + "-query-mode.jsonl")
+                if not witnesses:
+                    raise ValueError("missing actual process witness")
+                log = (root / (role + ".log")).read_bytes()
+                for witness in witnesses:
+                    verify_mode(witness, query_mode, provenance["binaries"]["QA_BINARY"]["sha256"], log, role)
+                native_processes.extend((w["role"], w["pid"], w["binary_sha256"]) for w in witnesses)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                findings.append(role + " native query mode: " + str(error))
+        try:
+            outbox = read_rows(root / "analytics", "core-processes.jsonl")
+            if any(type(w.get("pid")) is not int or w["pid"] <= 0 for w in outbox):
+                raise ValueError("invalid actual outbox process identity")
+            if Counter(native_processes) != Counter((w["role"], w["pid"], w["sha256"]) for w in outbox):
+                raise ValueError("native query witnesses differ from the actual outbox process multiset")
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            findings.append("native query/outbox process binding: " + str(error))
     pg = (root / "pg-settings.txt").read_text().splitlines()
     if (len(pg) != 5 or not re.fullmatch(r"18\.6(?:\s.*)?", pg[0].strip())
             or [value.strip() for value in pg[1:]] != ["on", "on", "on", "100"]):
         findings.append("actual PostgreSQL server is not the fixed 18.6 durable profile")
     required = FORMAL_HARNESS_FILES | ANALYTICS_FILES | {"ops/qa/core-upgrade/" + name for name in
-                                      ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py", "ack_loss_evidence.py")}
+                                      ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py", "ack_loss_evidence.py", "query_mode_evidence.py")}
     hashes = provenance.get("harness_sha256")
     if (type(hashes) is not dict or not required <= hashes.keys()
             or any(type(digest) is not str or not re.fullmatch(r"[0-9a-f]{64}", digest) for digest in hashes.values())):
@@ -44,7 +72,7 @@ def integrated_runtime_findings(root, provenance):
     return findings
 
 
-def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None, ack_loss_evidence=None):
+def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None, ack_loss_evidence=None, query_mode="simple"):
     root = pathlib.Path(root)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("independently pinned full candidate SHA required")
@@ -62,7 +90,7 @@ def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None, 
         findings.append("invalid raw cohort or latency evidence: " + str(error))
     provenance = strict_json((root / "preflight.json").read_text())
     findings += provenance_findings(root, provenance, result)
-    findings += integrated_runtime_findings(root, provenance)
+    findings += integrated_runtime_findings(root, provenance, query_mode)
     if (type(bootstrap_revision) is not str or not re.fullmatch(r"[0-9a-f]{40}", bootstrap_revision)
             or provenance.get("binaries", {}).get("QA_BOOTSTRAP", {}).get("revision") != bootstrap_revision
             or (root / "bootstrap-source-commit.txt").read_text().strip() != bootstrap_revision):
@@ -103,7 +131,7 @@ def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None, 
         findings.append("the integrated gate requires an independent same-candidate two-Key account-cap challenge")
     else:
         challenge_root = pathlib.Path(account_cap_evidence)
-        challenge_findings = verify_challenge(challenge_root, revision, provenance["binaries"]["QA_BINARY"]["sha256"])
+        challenge_findings = verify_challenge(challenge_root, revision, provenance["binaries"]["QA_BINARY"]["sha256"], query_mode)
         if not challenge_findings:
             context = strict_json((challenge_root / "context.json").read_text())
             config = strict_json((root / "admission-runtime.json").read_text())
@@ -116,7 +144,7 @@ def qualify(root, revision, bootstrap_revision=None, account_cap_evidence=None, 
         challenge = {"evidence": str(challenge_root), "passed": not challenge_findings,
                      "findings": challenge_findings}
     resources = read_rows(root, "resources.jsonl")
-    return {"mode": "single-candidate-hot-control-30m", "source_sha": revision, "run_kind": result["run_kind"],
+    return {"mode": "single-candidate-hot-control-30m", "source_sha": revision, "run_kind": result["run_kind"], "account_admission_query_mode": query_mode,
             "passed": not findings, "findings": findings, "arrivals": result["arrivals"],
             "reconciliation": result["reconciliation"], "cohorts_from_raw_first_attempts": cohorts,
             "latency_from_raw_first_attempts": latency,
@@ -132,9 +160,10 @@ if __name__ == "__main__":
     parser.add_argument("--bootstrap-sha", required=True)
     parser.add_argument("--account-cap-evidence", required=True)
     parser.add_argument("--ack-loss-evidence", required=True)
+    parser.add_argument("--account-admission-query-mode", choices=("simple", CACHE_MODE), default="simple")
     args = parser.parse_args()
     try:
-        report = qualify(args.evidence, args.candidate_sha, args.bootstrap_sha, args.account_cap_evidence, args.ack_loss_evidence)
+        report = qualify(args.evidence, args.candidate_sha, args.bootstrap_sha, args.account_cap_evidence, args.ack_loss_evidence, args.account_admission_query_mode)
     except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
         report = {"mode": "single-candidate-hot-control-30m", "passed": False, "findings": [str(error)]}
     print(json.dumps(report, indent=2, allow_nan=False))

@@ -22,9 +22,11 @@ DRAIN_SECONDS=${QA_POST_CLIENT_DRAIN_SECONDS:-90}
 [[ $DRAIN_SECONDS =~ ^[1-9][0-9]{0,2}$ ]] && (( DRAIN_SECONDS <= 300 )) || exit 2
 CORE_PROFILE=${QA_CORE_PROFILE:-off}
 ACCOUNT_CAP=${QA_ACCOUNT_CAP:-0}
+ADMISSION_QUERY_MODE=${QA_ACCOUNT_ADMISSION_QUERY_MODE:-}
 ANALYTICS_PROFILE=${QA_ANALYTICS_PROFILE:-off}
 [[ $CORE_PROFILE = off || $CORE_PROFILE = core-v1 ]] || exit 2
 [[ $ACCOUNT_CAP = 0 || ( $ACCOUNT_CAP = 1 && $CORE_PROFILE = core-v1 ) ]] || exit 2
+[[ -z $ADMISSION_QUERY_MODE || ( $ADMISSION_QUERY_MODE = pgx-cache-v1 && $ACCOUNT_CAP = 1 && $CORE_PROFILE = core-v1 ) ]] || exit 2
 [[ $ANALYTICS_PROFILE = off || ( $ANALYTICS_PROFILE = pg-ch-v1 && $CORE_PROFILE = core-v1 && $ACCOUNT_CAP = 1 ) ]] || exit 2
 export QA_ANALYTICS_PROFILE="$ANALYTICS_PROFILE"
 PROJECTION_ENABLED=false
@@ -107,13 +109,15 @@ start_app(){
  fi;kill -0 "$A" || return 1;sleep 1;done;return 1
 }
 start_core(){
- local role=$1 port=$2 pid_slot=$3 max_open=10 max_idle=5
+ local role=$1 port=$2 pid_slot=$3 max_open=10 max_idle=5 log_start=0
  if [[ $role = gateway ]]; then max_open=50;max_idle=20;fi
- (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" BILLING_SHADOW_PROJECTION_ENABLED="$PROJECTION_ENABLED" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
+ if [[ -f "$QA_EVIDENCE/$role.log" ]]; then log_start=$(stat -c '%s' -- "$QA_EVIDENCE/$role.log");fi
+ (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" BILLING_ACCOUNT_ADMISSION_QUERY_MODE="$ADMISSION_QUERY_MODE" BILLING_SHADOW_PROJECTION_ENABLED="$PROJECTION_ENABLED" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
  local pid=$! deadline=$((SECONDS+120))
  printf -v "$pid_slot" '%s' "$pid"
  while (( SECONDS < deadline )); do
   if loopback_http "http://127.0.0.1:$port/api/readyz" > "$QA_EVIDENCE/$role-ready.json" 2>/dev/null && kill -0 "$pid";then
+   timed 10s python "$ROOT/ops/qa/core-upgrade/query_mode_evidence.py" --pid "$pid" --role "$role" --mode "${ADMISSION_QUERY_MODE:-simple}" --log "$QA_EVIDENCE/$role.log" --log-start-offset "$log_start" --output "$QA_EVIDENCE/$role-query-mode.jsonl"
    if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then timed 10s python "$ROOT/ops/qa/core-upgrade/analytics_runtime.py" "$QA_EVIDENCE" --witness-role "$role" --pid "$pid"; fi
    return
   fi
@@ -197,6 +201,7 @@ python "$ROOT/ops/qa/core-upgrade/sample.py" "$QA_EVIDENCE/resources.jsonl" "$A"
 printf '%s\n' 'gateway_gomaxprocs=4 sql_pool_open=50 sql_pool_idle=20 pg_max_connections=100 redis_appendfsync=everysec memory_cache=true global_api_rpm=12000 log_db=shared mock_delay_ms=20 replicas=1 shadow_sink=disabled' "reservation_mode=${QA_RESERVATION_MODE:-off} post_client_drain_limit_seconds=$DRAIN_SECONDS" > "$QA_EVIDENCE/runtime-config.txt"
 printf 'core_profile=%s account_cap=%s worker_pool_open=10 admin_pool_open=10\n' "$CORE_PROFILE" "$ACCOUNT_CAP" >> "$QA_EVIDENCE/runtime-config.txt"
 printf 'wallet_lock_sample_per_mille=%s\n' "$LOCK_SAMPLE" >> "$QA_EVIDENCE/runtime-config.txt"
+printf 'account_admission_query_mode=%s\n' "${ADMISSION_QUERY_MODE:-simple}" >> "$QA_EVIDENCE/runtime-config.txt"
 if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then
  python - "$QA_EVIDENCE/runtime-config.txt" <<'PY'
 import pathlib,sys

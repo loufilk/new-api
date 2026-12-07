@@ -78,8 +78,12 @@ func measuredWalletRefundEmptyBonusTx(tx *gorm.DB, user *User) (bool, error) {
 	if user.QuotaBonus != 0 {
 		return false, nil
 	}
+	args, err := billingAdmissionQueryArguments(tx, native, measuredWalletRefundEmptyBonusSQL, user.Id)
+	if err != nil {
+		return false, err
+	}
 	var empty sql.NullBool
-	if err := native.QueryRowContext(tx.Statement.Context, measuredWalletRefundEmptyBonusSQL, user.Id).Scan(&empty); err != nil {
+	if err := native.QueryRowContext(tx.Statement.Context, measuredWalletRefundEmptyBonusSQL, args...).Scan(&empty); err != nil {
 		return false, err
 	}
 	if !empty.Valid {

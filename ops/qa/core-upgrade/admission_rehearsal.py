@@ -220,8 +220,8 @@ async def run(c):
     async with ClientSession(timeout=ClientTimeout(total=30), trust_env=False) as client:
         first = await c.request(client, fixture, uuid.uuid4().hex[:12], "hot", 0)
     await c.wait_receipt(first["request_id"], lambda r: r["state"] == "settled" and r["actual_quota"] == 14 and r["next_retry_at"] == 0 and r["settlement_log_retry_at"] == 0)
-    challenge = c.launch("account-cap-challenge", [sys.executable, HERE / "account_cap_challenge.py", "--output", c.output / "challenge", "--fixture", c.output / "fixture.private.json", "--config", c.output / "admission-runtime.json", "--upstream-log", c.output / "upstream.jsonl", "--gateway-pid", c.processes["gateway"].pid, "--mock-pid", c.processes["mock"].pid],
-                         {"SQL_DSN": DSN, "QA_RUN_AUTHORIZED": "yes", "QA_RUNTIME": str(c.runtime), "QA_BINARY": c.candidate, "QA_BINARY_REVISION": revision})
+    challenge = c.launch("account-cap-challenge", [sys.executable, HERE / "account_cap_challenge.py", "--output", c.output / "challenge", "--fixture", c.output / "fixture.private.json", "--config", c.output / "admission-runtime.json", "--upstream-log", c.output / "upstream.jsonl", "--gateway-pid", c.processes["gateway"].pid, "--gateway-log", c.output / "gateway.log", "--mock-pid", c.processes["mock"].pid],
+                         {"SQL_DSN": DSN, "QA_RUN_AUTHORIZED": "yes", "QA_RUNTIME": str(c.runtime), "QA_BINARY": c.candidate, "QA_BINARY_REVISION": revision, "QA_ACCOUNT_ADMISSION_QUERY_MODE": "" if c.query_mode == "simple" else c.query_mode})
     if await asyncio.to_thread(challenge.wait, timeout=180) != 0:
         raise ValueError("two-Key account-cap challenge failed; preserve the original evidence and owners")
     for name in ("gateway", "admin", "worker"):
@@ -235,8 +235,9 @@ async def run(c):
         c.command([c.pg / "psql", DSN, "-XqAt", "-v", "ON_ERROR_STOP=1"], stdin=export, capture_output=True)
     if (c.output / "unresolved-owners.jsonl").read_text() or (c.output / "pending-projection.jsonl").read_text():
         raise ValueError("rehearsal left unresolved financial or projection owners")
-    findings = verify_challenge(c.output / "challenge", revision, provenance["binaries"]["QA_BINARY"]["sha256"])
+    findings = verify_challenge(c.output / "challenge", revision, provenance["binaries"]["QA_BINARY"]["sha256"], c.query_mode)
     report = {"passed": not findings, "findings": findings, "source_sha": revision, "baseline_sha": os.environ["QA_BOOTSTRAP_REVISION"],
+              "account_admission_query_mode": c.query_mode,
               "migration_runs": 2, "roles": ["gateway", "admin", "worker"], "challenge_directory": "challenge", "financial_owners": len(final["owners"]),
               "strict_options_evidence": "strict-options-startup.json",
               "missing_admission_evidence": "missing-admission-startup.json",

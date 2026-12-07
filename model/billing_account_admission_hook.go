@@ -78,8 +78,12 @@ func readBillingAccountAdmissionQualifiedPolicyTx(tx *gorm.DB, userID int) (bill
 	if err != nil {
 		return billingAdmissionPolicyRow{}, err
 	}
+	args, err := billingAdmissionQueryArguments(tx, native, billingAccountAdmissionQualifiedPolicySQL, userID)
+	if err != nil {
+		return billingAdmissionPolicyRow{}, err
+	}
 	return scanBillingAccountAdmissionPolicyRow(tx.Statement.Context,
-		native.QueryRowContext(tx.Statement.Context, billingAccountAdmissionQualifiedPolicySQL, userID), userID)
+		native.QueryRowContext(tx.Statement.Context, billingAccountAdmissionQualifiedPolicySQL, args...), userID)
 }
 
 // Only reserveBillingFinalization's explicit scoped receiver can call this
@@ -179,8 +183,12 @@ func qualifyOrdinaryBillingAdmissionWriterTx(tx, main *gorm.DB, pool *sql.DB) er
 		return ErrBillingAccountAdmissionUnavailable
 	}
 	ctx := tx.Statement.Context
+	args, err := billingAdmissionQueryArguments(tx, native, ordinaryBillingAdmissionSessionSQL)
+	if err != nil {
+		return err
+	}
 	var qualified bool
-	if native.QueryRowContext(ctx, ordinaryBillingAdmissionSessionSQL).Scan(&qualified) != nil ||
+	if native.QueryRowContext(ctx, ordinaryBillingAdmissionSessionSQL, args...).Scan(&qualified) != nil ||
 		!qualified || ctx.Err() != nil || DB != main || ordinaryBillingAdmissionMainPool(main) != pool {
 		return ErrBillingAccountAdmissionUnavailable
 	}

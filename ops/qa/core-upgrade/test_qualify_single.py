@@ -1,5 +1,6 @@
 """Offline negative qualification cases, never a shortened formal load run."""
 import copy
+import hashlib
 import json
 import pathlib
 import tempfile
@@ -39,12 +40,13 @@ class SingleCandidateEvidenceTest(unittest.TestCase):
 
         candidate, old = binary(self.revision), binary("b" * 40)
         required = FORMAL_HARNESS_FILES | ANALYTICS_FILES | {"ops/qa/core-upgrade/" + name for name in
-                                          ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py", "ack_loss_evidence.py")}
+                                          ("load_clock.py", "redis_pause.py", "qualify_single.py", "roles_rehearsal.py", "admission_fixture.go", "admission_evidence.py", "admission_snapshot.sql", "account_cap_challenge.py", "ack_loss_evidence.py", "query_mode_evidence.py")}
         provenance = {"harness_revision": self.revision, "harness_sha256": dict.fromkeys(required, "d" * 64),
                       "postgres": "postgres (PostgreSQL) 18.6", "redis": "Redis server v=8.8.0",
                       "binaries": {"QA_BINARY": candidate, "QA_SEED": candidate, "QA_BOOTSTRAP": old}}
         runtime = {**FORMAL_RUNTIME, **ANALYTICS_RUNTIME, "reservation_mode": "enforce", "core_profile": "core-v1",
-                   "account_cap": "1", "worker_pool_open": "10", "admin_pool_open": "10", "wallet_lock_sample_per_mille": "0"}
+                   "account_cap": "1", "worker_pool_open": "10", "admin_pool_open": "10", "wallet_lock_sample_per_mille": "0",
+                   "account_admission_query_mode": "simple"}
         evidence.update({
             "client.summary.json": summary, "preflight.json": provenance,
             "source-commit.txt": self.revision, "binary-source-commit.txt": self.revision,
@@ -127,3 +129,68 @@ class SingleCandidateEvidenceTest(unittest.TestCase):
             (root / "pg-settings.txt").unlink()
             with self.assertRaises(FileNotFoundError):
                 integrated_runtime_findings(root, evidence["preflight.json"])
+
+    def test_cached_mode_requires_each_actual_role_and_its_successful_startup(self):
+        evidence = self.fixture()
+        provenance = evidence["preflight.json"]
+        provenance["account_admission_query_mode"] = "pgx-cache-v1"
+        evidence["runtime-config.txt"] = evidence["runtime-config.txt"].replace(
+            "account_admission_query_mode=simple", "account_admission_query_mode=pgx-cache-v1")
+        evidence["analytics/core-processes.jsonl"] = []
+        for pid, role in enumerate(("gateway", "admin", "worker"), 10):
+            line = "[SYS] test | billing_account_admission_query_mode=pgx-cache-v1"
+            evidence[role + ".log"] = line
+            evidence[role + "-query-mode.jsonl"] = [{"schema": "coreqa-native-query-mode-v1", "mode": "pgx-cache-v1",
+                "pid": pid, "role": role, "binary_sha256": provenance["binaries"]["QA_BINARY"]["sha256"],
+                "process_environment_value": "pgx-cache-v1", "startup_confirmations": [line],
+                "log_start_offset": 0, "log_end_offset": len(line.encode()),
+                "startup_segment_sha256": hashlib.sha256(line.encode()).hexdigest()}]
+            evidence["analytics/core-processes.jsonl"].append({
+                "role": role, "pid": pid, "sha256": provenance["binaries"]["QA_BINARY"]["sha256"]})
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            (root / "analytics").mkdir()
+            write_export(root, evidence)
+            self.assertEqual(integrated_runtime_findings(root, provenance, "pgx-cache-v1"), [])
+            self.assertTrue(integrated_runtime_findings(root, provenance, "simple"))
+            for role in ("gateway", "admin", "worker"):
+                write_export(root, evidence)
+                (root / (role + "-query-mode.jsonl")).unlink()
+                self.assertTrue(integrated_runtime_findings(root, provenance, "pgx-cache-v1"))
+                write_export(root, evidence)
+                (root / (role + ".log")).write_text("startup before query-mode initialization")
+                self.assertTrue(integrated_runtime_findings(root, provenance, "pgx-cache-v1"))
+                write_export(root, evidence)
+                old = (root / (role + ".log")).read_bytes()
+                current = b"restarted process before query-mode initialization\n"
+                witness = copy.deepcopy(evidence[role + "-query-mode.jsonl"][0])
+                witness.update(log_start_offset=len(old), log_end_offset=len(old + current),
+                               startup_segment_sha256=hashlib.sha256(current).hexdigest())
+                (root / (role + ".log")).write_bytes(old + current)
+                (root / (role + "-query-mode.jsonl")).write_text(json.dumps(witness) + "\n")
+                self.assertTrue(integrated_runtime_findings(root, provenance, "pgx-cache-v1"))
+                write_export(root, evidence)
+                foreign = {**evidence[role + "-query-mode.jsonl"][0], "pid": 999}
+                (root / (role + "-query-mode.jsonl")).write_text(json.dumps(foreign) + "\n")
+                findings = integrated_runtime_findings(root, provenance, "pgx-cache-v1")
+                self.assertTrue(any("process multiset" in finding for finding in findings))
+
+            # Each actual restart contributes exactly one witness to both
+            # independent collectors; compare multiplicity, not just a set.
+            restarted = copy.deepcopy(evidence)
+            old = restarted["gateway.log"].encode()
+            marker = line.replace("test", "restarted")
+            segment = ("\n" + marker + "\n").encode()
+            restarted["gateway.log"] = (old + segment).decode()
+            restarted["gateway-query-mode.jsonl"].append({
+                **restarted["gateway-query-mode.jsonl"][0], "pid": 99,
+                "log_start_offset": len(old), "log_end_offset": len(old + segment),
+                "startup_segment_sha256": hashlib.sha256(segment).hexdigest(), "startup_confirmations": [marker]})
+            restarted["analytics/core-processes.jsonl"].append({
+                "role": "gateway", "pid": 99, "sha256": provenance["binaries"]["QA_BINARY"]["sha256"]})
+            write_export(root, restarted)
+            self.assertEqual(integrated_runtime_findings(root, provenance, "pgx-cache-v1"), [])
+            restarted["gateway-query-mode.jsonl"].append(copy.deepcopy(restarted["gateway-query-mode.jsonl"][-1]))
+            write_export(root, restarted)
+            self.assertTrue(any("process multiset" in finding for finding in
+                                integrated_runtime_findings(root, provenance, "pgx-cache-v1")))

@@ -115,6 +115,52 @@ The earlier closed installer remains closed. Use the owned integration fixture
 helper for rehearsal; a live installation needs the separately reviewed
 offline migration and role handoff for that database.
 
+## Optional query-plan reuse for direct PostgreSQL
+
+An operator-qualified direct PostgreSQL deployment may opt in at process
+startup:
+
+```sh
+BILLING_ACCOUNT_ADMISSION_QUERY_MODE=pgx-cache-v1
+```
+
+Set this together with the existing admission manifest on the serving roles.
+The empty default preserves simple protocol. Unknown values, a missing
+manifest, a non-PostgreSQL primary database, or a disabled pgx statement cache
+refuse activation. The main pool keeps its simple-protocol default and GORM
+`PrepareStmt` remains off. A fixed connection hook checks the default mode and
+positive statement-cache capacity on each future physical connection. Startup
+also runs a protocol-prepared canary twice on one actual native connection and
+checks that session's `pg_prepared_statements` before publishing the mode.
+Successful initialization emits
+`billing_account_admission_query_mode=pgx-cache-v1`.
+
+Only six fixed native reads use pgx's per-query `CacheStatement` mode: the
+combined policy/outstanding aggregate, qualified policy, native session,
+empty-bonus proof, epoch catalog and epoch guard call. Every invocation binds
+the original parameters and executes the complete SQL in its original native
+transaction. The current policy, privileges, generation and financial rows are
+still read each time. No query result becomes reusable authorization, and
+settling already-measured work does not gain a new current-epoch requirement.
+This uses protocol-prepared statements; the existing
+`max_prepared_transactions=0` requirement for two-phase transactions is unchanged.
+
+The opt-in assumes the operator has verified a direct PostgreSQL connection.
+A successful canary cannot establish a proxy's behavior when it later changes
+backends. Keep the default for unverified connection proxies. PostgreSQL may
+choose custom or generic plans under its normal `auto` policy; the option does
+not force a planner setting. See the [PostgreSQL PREPARE documentation](https://www.postgresql.org/docs/18/sql-prepare.html)
+and [PgBouncer feature matrix](https://www.pgbouncer.org/features.html) for the
+different session and protocol contracts.
+
+The isolated acceptance harness selects this deployment mode with
+`QA_ACCOUNT_ADMISSION_QUERY_MODE=pgx-cache-v1`. It records each actual process's
+environment, executable and successful startup log segment, and requires the
+same mode in the independent two-Key admission challenge and final qualifier.
+Warm-connection freshness tests and sustained application load establish the
+behavior and benefit of a particular candidate; the opt-in alone is not a
+capacity result.
+
 ## Cutover and recovery
 
 Close ingress, drain or terminate the old gateway processes, and revoke their

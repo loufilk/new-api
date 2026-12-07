@@ -15,6 +15,7 @@ import uuid
 from aiohttp import ClientSession, ClientTimeout
 from harness import observe_chat_frame, read_chat_stream
 from preflight import verify_build
+from query_mode_evidence import capture_mode, configured_mode, verify_mode
 from price_oracle import expected_quota, load_contract
 from reconcile import REQUEST, check_owner, read_rows, strict_json, valid_id, wallet_operations
 
@@ -48,7 +49,7 @@ def digest_file(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def verify_challenge(directory, expected_revision=None, expected_binary_sha256=None):
+def verify_challenge(directory, expected_revision=None, expected_binary_sha256=None, expected_query_mode=None):
     """Recompute from raw SQL/HTTP/upstream evidence; never trust result.json."""
     directory = pathlib.Path(directory)
     problems = []
@@ -69,6 +70,18 @@ def verify_challenge(directory, expected_revision=None, expected_binary_sha256=N
             require(context["source_sha"] == expected_revision, "challenge source differs from qualified candidate")
         if expected_binary_sha256 is not None:
             require(context["binary_sha256"] == expected_binary_sha256, "challenge executable differs from qualified candidate")
+        if expected_query_mode is not None:
+            proof = context.get("native_query_mode")
+            if proof is None and expected_query_mode == "simple":
+                # Historical challenges predate this opt-in transport mode.
+                pass
+            else:
+                require(type(proof) is dict, "missing actual challenge native query mode")
+                require(type(context.get("gateway_pid")) is int and context["gateway_pid"] > 0
+                        and proof.get("pid") == context["gateway_pid"], "challenge query-mode witness belongs to another gateway")
+                startup = (directory / "gateway-query-mode-startup.log").read_bytes()
+                verify_mode(proof, expected_query_mode, context["binary_sha256"], startup,
+                            expected_role="gateway", expected_pid=context["gateway_pid"], startup_log_is_fragment=True)
         manifest = context["manifest"]
         identity = context["runtime_identity"]
         expected_identity = {"database": "coreupgrade", "server_address": "127.0.0.1", "port": 56561, "version": "180006", "fsync": "on", "full_page_writes": "on", "synchronous_commit": "on",
@@ -240,6 +253,18 @@ class Challenge:
         context = {"schema": 1, "source_sha": revision, "binary_sha256": binary_sha, "gateway_exe_sha256": process_sha, "go_build_metadata": build,
                    "gateway_pid": self.args.gateway_pid, "mock_pid": self.args.mock_pid, "manifest": self.manifest, "runtime_identity": identity,
                    "challenge_script_sha256": digest_file(__file__)}
+        mode = configured_mode()
+        if self.args.gateway_log:
+            proof = capture_mode(self.args.gateway_pid, mode, self.args.gateway_log, "gateway", self.args.gateway_log_start_offset)
+            # Save the exact observed prefix/segment, independently of the
+            # context summary and later appends to the live gateway log.
+            startup = pathlib.Path(self.args.gateway_log).read_bytes()[proof["log_start_offset"]:proof["log_end_offset"]]
+            verify_mode(proof, mode, binary_sha, startup, expected_role="gateway",
+                        expected_pid=self.args.gateway_pid, startup_log_is_fragment=True)
+            (self.output / "gateway-query-mode-startup.log").write_bytes(startup)
+            context["native_query_mode"] = proof
+        elif mode != "simple":
+            raise ValueError("native plan reuse challenge requires the actual gateway startup log")
         (self.output / "context.json").write_text(json.dumps(context, indent=2))
         (self.output / "epoch-before.json").write_text(self.sql(EPOCH) + "\n")
         (self.output / "fixture-contract.json").write_bytes(pathlib.Path(self.args.fixture).with_name("fixture-contract.json").read_bytes())
@@ -297,7 +322,7 @@ class Challenge:
         (self.output / "pricing-options-after.jsonl").write_text(self.sql(PRICING) + "\n")
         new_upstream = self.upstream_path.read_text().splitlines()[self.upstream_offset:]
         (self.output / "upstream.jsonl").write_text("\n".join(new_upstream) + "\n")
-        findings = verify_challenge(self.output, revision, binary_sha)
+        findings = verify_challenge(self.output, revision, binary_sha, mode)
         report = {"passed": not findings, "findings": findings, "source_sha": revision, "binary_sha256": binary_sha}
         (self.output / "result.json").write_text(json.dumps(report, indent=2))
         require(not findings, "; ".join(findings))
@@ -310,14 +335,17 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--expected-revision")
     parser.add_argument("--expected-binary-sha256")
+    parser.add_argument("--expected-query-mode", choices=("simple", "pgx-cache-v1"))
     parser.add_argument("--fixture")
     parser.add_argument("--config")
     parser.add_argument("--upstream-log")
     parser.add_argument("--gateway-pid", type=int)
+    parser.add_argument("--gateway-log")
+    parser.add_argument("--gateway-log-start-offset", type=int, default=0)
     parser.add_argument("--mock-pid", type=int)
     args = parser.parse_args()
     if args.verify:
-        findings = verify_challenge(args.output, args.expected_revision, args.expected_binary_sha256)
+        findings = verify_challenge(args.output, args.expected_revision, args.expected_binary_sha256, args.expected_query_mode)
         print(json.dumps({"passed": not findings, "findings": findings}))
         return bool(findings)
     require(all((args.fixture, args.config, args.upstream_log, args.gateway_pid, args.mock_pid)), "actual fixture, manifest, upstream log and process IDs required")

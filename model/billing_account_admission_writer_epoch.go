@@ -162,13 +162,22 @@ func lockBillingAdmissionWriterEpochTx(tx, main *gorm.DB, nativeMain *sql.DB, ex
 	}
 	native := tx.Statement.ConnPool.(*sql.Tx)
 	ctx := tx.Statement.Context
-	if !billingAdmissionObservedPredicate(native.QueryRowContext(ctx, billingAdmissionWriterEpochCatalogSQL,
-		expected.loginOID, expected.ownerOID, expected.databaseOID, billingAdmissionWriterEpochGuardBody)) {
+	args, err := billingAdmissionQueryArguments(tx, native, billingAdmissionWriterEpochCatalogSQL,
+		expected.loginOID, expected.ownerOID, expected.databaseOID, billingAdmissionWriterEpochGuardBody)
+	if err != nil {
+		return err
+	}
+	if !billingAdmissionObservedPredicate(native.QueryRowContext(ctx, billingAdmissionWriterEpochCatalogSQL, args...)) {
 		return ErrBillingAccountAdmissionUnavailable
+	}
+	args, err = billingAdmissionQueryArguments(tx, native, billingAdmissionWriterEpochCallSQL,
+		expected.generation, hex.EncodeToString(expected.candidate[:]), roster)
+	if err != nil {
+		return err
 	}
 	var systemID string
 	var databaseOID, loginOID, generation int64
-	err := native.QueryRowContext(ctx, billingAdmissionWriterEpochCallSQL, expected.generation, hex.EncodeToString(expected.candidate[:]), roster).
+	err = native.QueryRowContext(ctx, billingAdmissionWriterEpochCallSQL, args...).
 		Scan(&systemID, &databaseOID, &loginOID, &generation)
 	if err != nil || ctx.Err() != nil || DB != main || ordinaryBillingAdmissionMainPool(main) != nativeMain ||
 		systemID != expected.systemID || databaseOID != expected.databaseOID || loginOID != expected.loginOID ||

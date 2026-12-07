@@ -27,10 +27,11 @@ import (
 // It creates no role/schema/policy and cannot retire an old process or login.
 // The restricted login must be issued only after the old writers have drained.
 type billingAdmissionRuntime struct {
-	main    *gorm.DB
-	pool    *sql.DB
-	epoch   billingAdmissionWriterEpochExpectation
-	origins map[string]struct{}
+	main      *gorm.DB
+	pool      *sql.DB
+	epoch     billingAdmissionWriterEpochExpectation
+	origins   map[string]struct{}
+	queryMode billingAdmissionQueryMode
 }
 
 var billingAdmissionRuntimeState atomic.Pointer[billingAdmissionRuntime]
@@ -169,6 +170,10 @@ func ConfigureBillingAccountAdmissionRuntime(raw string) error {
 	if billingAdmissionRuntimeState.Load() != nil {
 		return ErrBillingAccountAdmissionUnavailable
 	}
+	queryMode, err := parseBillingAdmissionQueryMode(os.Getenv(billingAdmissionQueryModeEnvironment))
+	if err != nil || (raw == "" && queryMode != billingAdmissionSimpleQueries) {
+		return ErrBillingAccountAdmissionUnavailable
+	}
 	if raw == "" {
 		return nil
 	}
@@ -180,7 +185,7 @@ func ConfigureBillingAccountAdmissionRuntime(raw string) error {
 	if err != nil || actualCandidate != epoch.candidate {
 		return ErrBillingAccountAdmissionUnavailable
 	}
-	runtime := &billingAdmissionRuntime{main: DB, pool: ordinaryBillingAdmissionMainPool(DB), epoch: epoch, origins: origins}
+	runtime := &billingAdmissionRuntime{main: DB, pool: ordinaryBillingAdmissionMainPool(DB), epoch: epoch, origins: origins, queryMode: queryMode}
 	if runtime.pool == nil {
 		return ErrBillingAccountAdmissionUnavailable
 	}
@@ -194,7 +199,13 @@ func ConfigureBillingAccountAdmissionRuntime(raw string) error {
 	}); err != nil || ctx.Err() != nil {
 		return ErrBillingAccountAdmissionUnavailable
 	}
+	if queryMode == billingAdmissionCachedQueries && probeBillingAdmissionPreparedPool(ctx, runtime.main, runtime.pool) != nil {
+		return ErrBillingAccountAdmissionUnavailable
+	}
 	billingAdmissionRuntimeState.Store(runtime)
+	if queryMode == billingAdmissionCachedQueries {
+		common.SysLog("billing_account_admission_query_mode=" + billingAdmissionCachedQueryModeName)
+	}
 	return nil
 }
 

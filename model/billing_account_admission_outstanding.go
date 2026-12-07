@@ -94,10 +94,14 @@ func checkBillingAccountAdmissionQualifiedOutstandingTx(tx *gorm.DB, owner Billi
 		return errBillingAccountAdmissionUnqualified
 	}
 	ctx := tx.Statement.Context
+	args, err := billingAdmissionQueryArguments(tx, native, billingAccountAdmissionQualifiedOutstandingSQL,
+		billingAccountAdmissionOutstandingArguments(owner, expected)...)
+	if err != nil {
+		return err
+	}
 	var totals billingAccountAdmissionOutstandingTotals
 	observed, err := scanBillingAccountAdmissionPolicyRow(ctx,
-		native.QueryRowContext(ctx, billingAccountAdmissionQualifiedOutstandingSQL,
-			billingAccountAdmissionOutstandingArguments(owner, expected)...), owner.UserID, totals.scanTargets()...)
+		native.QueryRowContext(ctx, billingAccountAdmissionQualifiedOutstandingSQL, args...), owner.UserID, totals.scanTargets()...)
 	if err != nil || observed.state != billingAdmissionPolicyEnabledRecorded || ctx.Err() != nil {
 		return errBillingAccountAdmissionUnqualified
 	}

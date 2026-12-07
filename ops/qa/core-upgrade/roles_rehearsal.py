@@ -16,6 +16,7 @@ import uuid
 from aiohttp import ClientSession, ClientTimeout
 from harness import observe_chat_frame, read_chat_stream, strict_json
 from preflight import source_preflight
+from query_mode_evidence import capture_mode, configured_mode, ENVIRONMENT_KEY
 from reconcile import reconcile
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -67,6 +68,8 @@ class Campaign:
         self.redis = self.runtime / "redis-oci/usr/local/bin/redis-server"
         self.candidate = os.environ["QA_BINARY"]
         self.processes, self.logs = {}, []
+        self.process_query_modes = {}
+        self.query_mode = configured_mode()
         self.pg_started = False
         self.events = []
         self.common_env = {
@@ -115,6 +118,9 @@ class Campaign:
             additions.update(NEWAPI_PROCESS_PROFILE="core-v1", NEWAPI_PROCESS_ROLE=role,
                              CORE_IM21_MIGRATION_MODE="serve", CORE_IM21_ROLLOUT_MODE="active",
                              CORE_IM21_RELEASE_ID=self.release)
+            mode = self.query_mode if self.common_env.get("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON") else "simple"
+            additions[ENVIRONMENT_KEY] = "" if mode == "simple" else mode
+            self.process_query_modes[name] = (role, mode)
         return self.launch(name, [binary or self.candidate, "--port", port, "--log-dir", self.output / (name + "-logs")], additions)
 
     async def ready(self, name, port, path="/api/readyz"):
@@ -130,6 +136,11 @@ class Campaign:
                             if state.get("kind") != "coreqa-mock-v1" or state.get("pid") != self.processes[name].pid or any(type(state.get(key)) is not int or state[key] < 0 for key in ("active", "peak", "accepted", "received")):
                                 raise RuntimeError("mock readiness is not bound to the owned process")
                         self.record("ready", name=name, port=port)
+                        if name in self.process_query_modes:
+                            role, mode = self.process_query_modes[name]
+                            witness = capture_mode(self.processes[name].pid, mode, self.output / (name + ".log"), role)
+                            with (self.output / (name + "-query-mode.jsonl")).open("a") as output:
+                                output.write(json.dumps(witness) + "\n")
                         return
             except OSError:
                 pass
@@ -202,12 +213,18 @@ class Campaign:
         self.command([self.pg / "pg_ctl", "-D", self.output / "pgdata", "-l", self.output / "pg.log", "-o",
                       "-p 56561 -h 127.0.0.1 -c unix_socket_directories= -c max_connections=100", "-w", "start"], capture_output=True)
         self.pg_started = True
-        self.command([self.pg / "createdb", "-h", "127.0.0.1", "-p", "56561", "-U", "qa", "coreupgrade"], capture_output=True)
+        database_owner = []
+        if self.query_mode != "simple":
+            self.command([self.pg / "psql", "postgres://qa@127.0.0.1:56561/postgres?sslmode=disable", "-XqAt", "-v", "ON_ERROR_STOP=1", "-c",
+                          "CREATE ROLE newapi_legacy_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION"], capture_output=True)
+            database_owner = ["-O", "newapi_legacy_runtime"]
+            self.common_env["SQL_DSN"] = "postgres://newapi_legacy_runtime@127.0.0.1:56561/coreupgrade?sslmode=disable"
+        self.command([self.pg / "createdb", "-h", "127.0.0.1", "-p", "56561", "-U", "qa", *database_owner, "coreupgrade"], capture_output=True)
         self.launch("redis", [self.redis, "--port", "56562", "--bind", "127.0.0.1", "--protected-mode", "yes", "--appendonly", "yes", "--appendfsync", "everysec", "--dir", self.output, "--daemonize", "no"])
         self.start_app("baseline", 56563, binary=os.environ["QA_BOOTSTRAP_BINARY"])
         await self.ready("baseline", 56563, "/api/status")
         await self.stop("baseline")
-        seed_env = {**self.common_env, "QA_RESERVATION_MODE": "enforce"}
+        seed_env = {**self.common_env, "SQL_DSN": DSN, "QA_RESERVATION_MODE": "enforce"}
         subprocess.run([os.environ["QA_SEED_BINARY"], str(self.output / "fixture.private.json")], env=seed_env, check=True,
                        cwd=self.output, timeout=60, capture_output=True)
         for name, statement in (("balances-before.csv", BALANCES), ("tokens-before.jsonl", TOKENS), ("pricing-options-before.jsonl", PRICING)):
@@ -221,6 +238,15 @@ class Campaign:
             if before != (self.sql(BALANCES), self.sql(TOKENS)):
                 raise RuntimeError("managed migration changed original fixture balances")
             self.record("migration_preserved_balances", iteration=iteration)
+        if self.query_mode != "simple":
+            admission_env = {**seed_env, "QA_SEED_ACTION": "admission", "QA_SOURCE_ROOT": str(ROOT), "QA_BINARY": self.candidate}
+            with (self.output / "admission-fixture.log").open("w") as output:
+                subprocess.run([os.environ["QA_SEED_BINARY"], str(self.output / "admission-runtime.json")],
+                               env=admission_env, check=True, cwd=self.output, timeout=65, stdout=output, stderr=subprocess.STDOUT)
+            if before != (self.sql(BALANCES), self.sql(TOKENS)):
+                raise RuntimeError("query-mode admission fixture changed original balances")
+            self.common_env.update(SQL_DSN="postgres://newapi_core_runtime@127.0.0.1:56561/coreupgrade?sslmode=disable",
+                                   BILLING_ACCOUNT_ADMISSION_CONFIG_JSON=(self.output / "admission-runtime.json").read_text())
         self.launch("mock", [sys.executable, HERE / "harness.py", "mock", "--output", self.output / "upstream.jsonl", "--stream-seconds", "120"])
         await self.ready("mock", 56564, "/state")
         for name, port in (("worker", 56566), ("admin", 56565), ("gateway", 56563)):
@@ -252,6 +278,8 @@ class Campaign:
                 raise RuntimeError("original worker did not retain its unique database owner")
             self.record("second_worker_refused", exit_code=code)
             self.sql(ROLE_RECOVERY_FAULT_SQL)
+            if self.query_mode != "simple":
+                self.sql("GRANT SELECT ON qa_role_fault TO newapi_core_runtime; GRANT INSERT ON qa_role_settlement_audit TO newapi_core_runtime")
             fixture = json.loads((self.output / "fixture.private.json").read_text())
             run = uuid.uuid4().hex[:12]
             first = await self.request(client, fixture, run, "hot", 1)
@@ -302,6 +330,7 @@ class Campaign:
         if (self.output / "unresolved-owners.jsonl").read_text() or (self.output / "pending-projection.jsonl").read_text():
             raise RuntimeError("three-role campaign left unresolved owners")
         report = {"passed": True, "source_sha": os.environ["QA_BINARY_REVISION"], "baseline_sha": os.environ["QA_BOOTSTRAP_REVISION"],
+                  "account_admission_query_mode": self.query_mode,
                   "migration_runs": 2, "roles": ["gateway", "admin", "worker"], "worker_restarts": 1,
                   "stream_seconds": terminal["duration_ms"] / 1000, "reconciliation": result}
         (self.output / "roles-result.json").write_text(json.dumps(report, indent=2))
