@@ -32,15 +32,19 @@ type laneSSEChildInput struct {
 	QuoteDigest [sha256.Size]byte
 	Reserved    int
 	Endpoint    string
+	RotationID  string
 }
 
 type laneSSEChildReceipt struct {
-	PID       int    `json:"pid"`
-	Backend   int    `json:"backend"`
-	RequestID string `json:"request_id"`
-	State     string `json:"state"`
-	Actual    int    `json:"actual"`
-	Replayed  bool   `json:"replayed"`
+	PID                   int    `json:"pid"`
+	Backend               int    `json:"backend"`
+	RequestID             string `json:"request_id"`
+	State                 string `json:"state"`
+	Actual                int    `json:"actual"`
+	Replayed              bool   `json:"replayed"`
+	RotationID            string `json:"rotation_id,omitempty"`
+	NextEpoch             int64  `json:"next_epoch,omitempty"`
+	InitialLeaseExpiresAt int64  `json:"initial_lease_expires_at,omitempty"`
 }
 
 // A dedicated TestMain branch reopens only this already-created fixture. It
@@ -49,7 +53,7 @@ type laneSSEChildReceipt struct {
 // durable original evidence; replacement processes have no transport attempt.
 func runLaneSSEFixtureChild() int {
 	mode := os.Getenv(laneSSEChildEnvironment)
-	if mode != "observe-and-wait" && mode != "settle-original" || os.Getenv(laneOuterCommitOptIn) != "isolated-real-commit" {
+	if mode != "observe-and-wait" && mode != "settle-original" && mode != "begin-rotation-and-wait" && mode != "resume-rotation" || os.Getenv(laneOuterCommitOptIn) != "isolated-real-commit" {
 		return 41
 	}
 	cfg, err := pgx.ParseConfig(os.Getenv("TEST_MODEL_POSTGRES_DSN"))
@@ -106,7 +110,34 @@ func runLaneSSEFixtureChild() int {
 	initCol()
 	store := &PaidLaneV1Store{db: db, cap: billingLaneV1LabCapability{isolatedFixture: true}}
 	var receipt PaidLaneV1Receipt
-	if mode == "observe-and-wait" {
+	output := laneSSEChildReceipt{PID: os.Getpid(), Backend: backend, RequestID: ref.RequestID}
+	if mode == "begin-rotation-and-wait" || mode == "resume-rotation" {
+		plan := laneRotationPlan(ref)
+		if input.Endpoint != "" || input.RotationID != plan.RotationID {
+			return 47
+		}
+		if _, err := store.Lookup(ctx, ref); err != nil {
+			return 48
+		}
+		output.RotationID = plan.RotationID
+		if mode == "begin-rotation-and-wait" {
+			fresh, beginErr := store.beginRotation(ctx, plan)
+			if beginErr != nil {
+				return 49
+			}
+			output.State, output.Replayed = "lane_rotation_stopped", !fresh
+		} else {
+			rotated, rotationErr := store.resumeRotation(ctx, plan.RotationID)
+			if rotationErr != nil || !rotated.Committed || rotated.RotationID != plan.RotationID || !rotated.Next.binding().same(plan.nextBinding()) {
+				return 50
+			}
+			output.State, output.Replayed = "lane_rotation_funded", rotated.Replayed
+			output.NextEpoch, output.InitialLeaseExpiresAt = rotated.Next.Epoch, rotated.InitialLeaseExpiresAt
+		}
+	} else if mode == "observe-and-wait" {
+		if input.RotationID != "" {
+			return 47
+		}
 		transport, transportErr := newPaidLaneV1LoopbackSSETransport(store.cap, input.Endpoint, 1)
 		if transportErr != nil {
 			return 47
@@ -121,23 +152,25 @@ func runLaneSSEFixtureChild() int {
 		}
 		receipt, err = custody.Observe(ctx)
 	} else {
-		if input.Endpoint != "" {
+		if input.Endpoint != "" || input.RotationID != "" {
 			return 47 // a replacement never even accepts an upstream target
 		}
 		receipt, err = store.Settle(ctx, ref)
 	}
-	if err != nil || !receipt.Committed || receipt.Owner != ref || receipt.Actual != 5 {
-		return 50
+	if mode == "observe-and-wait" || mode == "settle-original" {
+		if err != nil || !receipt.Committed || receipt.Owner != ref || receipt.Actual != 5 {
+			return 50
+		}
+		output.State, output.Actual, output.Replayed = receipt.State, receipt.Actual, receipt.Replayed
 	}
-	out, err := common.Marshal(laneSSEChildReceipt{PID: os.Getpid(), Backend: backend, RequestID: ref.RequestID,
-		State: receipt.State, Actual: receipt.Actual, Replayed: receipt.Replayed})
+	out, err := common.Marshal(output)
 	if err != nil {
 		return 51
 	}
 	if _, err = fmt.Fprintln(os.Stdout, "LANE_SSE_CHILD "+string(out)); err != nil {
 		return 52
 	}
-	if mode == "observe-and-wait" {
+	if mode == "observe-and-wait" || mode == "begin-rotation-and-wait" {
 		// Parent must witness actual SIGKILL + Wait after reading the committed
 		// owner. EOF is not counted as a simulated crash or automatic settlement.
 		_, _ = io.Copy(io.Discard, inputReader)

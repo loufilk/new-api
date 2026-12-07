@@ -275,4 +275,47 @@ func TestBillingLaneV1OwnerCapacityPostgres(t *testing.T) {
 		require.Zero(t, grant.Held)
 		require.Zero(t, grant.OpenRequests)
 	})
+
+	t.Run("closed_full_generation_rotates_without_erasing_lifetime_history", func(t *testing.T) {
+		// Reuse the actual 4096 committed owners above. A new epoch creates a
+		// new bounded inventory; none of the old owners or receipts disappear.
+		laneRotationInstall(t, f.write)
+		for _, table := range []string{"rotation_intents", "rotation_fundings"} {
+			require.NoError(t, f.write.Exec("ALTER TABLE public.billing_lane_"+table+"_v1 DROP CONSTRAINT billing_lane_"+table+"_v1_sealed").Error)
+		}
+		p := laneRotationPlan(base)
+		_, err := f.store.beginRotation(ctx, p)
+		require.NoError(t, err)
+		receipt, err := f.lookup.resumeRotation(ctx, p.RotationID)
+		require.NoError(t, err)
+		require.True(t, receipt.Committed)
+		require.EqualValues(t, 2, receipt.Next.Epoch)
+		require.EqualValues(t, billingLaneV1OwnerCapacity, countOwners(t))
+		next := base
+		next.Epoch, next.Generation, next.RequestID = receipt.Next.Epoch, receipt.Next.Generation, "capacity-first-next-generation"
+		owner, err := f.store.Reserve(ctx, next, raw, "127.0.0.1")
+		require.NoError(t, err)
+		require.True(t, owner.Committed)
+		require.False(t, owner.Replayed)
+		var allOwners int64
+		require.NoError(t, f.read.Model(&BillingFinalization{}).Where("lane_id_v1=?", base.LaneID).Count(&allOwners).Error)
+		require.EqualValues(t, billingLaneV1OwnerCapacity+1, allOwners)
+		require.EqualValues(t, billingLaneV1OwnerCapacity, countOwners(t), "the original generation remains exactly full")
+		var user User
+		var token Token
+		require.NoError(t, f.read.First(&user, base.UserID).Error)
+		require.NoError(t, f.read.First(&token, base.TokenID).Error)
+		require.Equal(t, 895, user.QuotaPaid)
+		require.Equal(t, 895, token.RemainQuota)
+		var rows []BalanceLedger
+		require.NoError(t, f.read.Where("user_id=?", base.UserID).Order("id").Find(&rows).Error)
+		require.Len(t, rows, 3)
+		again, err := f.lookup.resumeRotation(ctx, p.RotationID)
+		require.NoError(t, err)
+		require.True(t, again.Replayed)
+		require.Equal(t, receipt.InitialLeaseExpiresAt, again.InitialLeaseExpiresAt)
+		var after []BalanceLedger
+		require.NoError(t, f.read.Where("user_id=?", base.UserID).Order("id").Find(&after).Error)
+		require.Equal(t, rows, after)
+	})
 }

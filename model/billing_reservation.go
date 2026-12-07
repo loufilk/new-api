@@ -401,6 +401,22 @@ func MarkBillingDeliveryUnknown(ctx context.Context, receipt BillingFinalization
 // Only authorization is compared because an uncertain Reserve may have safely
 // increased the exact held amounts in the committed row.
 func ReadBillingReservation(ctx context.Context, authorization BillingFinalization, inspect ...func(*gorm.DB, BillingFinalization) error) (*BillingFinalization, error) {
+	if ctx == nil {
+		return nil, errors.New("billing reservation readback context is nil")
+	}
+	if authorization.Source == "wallet" {
+		// A failed reserve may need this locked original-owner readback before
+		// requesting a refund. Keep those user-lock waiters out of the pool as
+		// well; refund/settlement intent writers themselves never join the gate.
+		if authorization.UserID <= 0 {
+			return nil, billingRefundReviewError("receipt_invalid", "invalid billing readback user")
+		}
+		release, err := selectedWalletTransactions.acquire(ctx, authorization.UserID)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+	}
 	var stored BillingFinalization
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockForUpdate(tx).Where("request_id = ?", authorization.RequestID).First(&stored).Error; err != nil {

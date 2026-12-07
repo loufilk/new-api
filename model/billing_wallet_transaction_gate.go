@@ -8,9 +8,11 @@ import (
 const selectedWalletTransactionLimit = 4
 
 // selectedWalletTransactionGate bounds local contention before a selected
-// wallet transaction borrows a database connection. PostgreSQL remains the
-// authority for balances, original receipts, account limits and writer epochs.
-// Intent persistence, generic recovery and upstream dispatch never hold a slot.
+// wallet transaction borrows a database connection. It also covers original
+// wallet readback and unused-refund execution after their identity is known.
+// PostgreSQL remains the authority for balances, original receipts, account
+// limits and writer epochs. Intent persistence, generic measured-settlement
+// recovery and upstream dispatch never hold a slot.
 type selectedWalletTransactionGate struct {
 	mu    sync.Mutex
 	users map[int]*selectedWalletTransactionQueue
@@ -24,7 +26,7 @@ type selectedWalletTransactionQueue struct {
 var selectedWalletTransactions selectedWalletTransactionGate
 
 // acquire uses the caller's existing context without extending its deadline or
-// adding an overload classification. Its two private callers already validate
+// adding an overload classification. Its private callers already validate
 // the context and original user identity. A release is safe to call only once
 // semantically, and sync.OnceFunc also makes defensive duplicate calls harmless.
 func (g *selectedWalletTransactionGate) acquire(ctx context.Context, userID int) (func(), error) {

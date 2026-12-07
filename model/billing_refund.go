@@ -10,8 +10,14 @@ import (
 
 // RequestBillingRefund durably acquires the same unique terminal owner as
 // settlement, before the request can leave an asynchronous refund behind.
+// Only the owner is locked here: financial-user contention must not prevent
+// recording an unused request's intent. ApplyBillingRefund still validates all
+// original source/Key evidence under the financial locks before moving money.
 // A successful settlement (including a lost COMMIT ACK) wins over refund.
 func RequestBillingRefund(ctx context.Context, receipt BillingFinalization) (*BillingFinalization, error) {
+	if ctx == nil {
+		return nil, errors.New("billing refund context is nil")
+	}
 	var owner *BillingFinalization
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		r, err := claimBillingFinalizationTx(tx, receipt)
@@ -27,11 +33,21 @@ func RequestBillingRefund(ctx context.Context, receipt BillingFinalization) (*Bi
 			// Roll back this private claim instead of manufacturing refund authority.
 			return billingRefundReviewError("owner_missing", "refund requires an atomically reserved request owner")
 		case BillingHeld:
-			if err := validateBillingSourceTx(tx, r); err != nil {
-				return err
+			// Normal measured/task transitions change the state under this same
+			// owner lock. Inconsistent historical metadata cannot authorize an
+			// unused refund merely because its state still says held.
+			if r.ActualQuota != 0 || r.SettlementRecovery != "" || r.TaskID != 0 || r.TaskPublicID != "" {
+				return billingRefundReviewError("terminal_conflict", "held refund owner has measured or task evidence")
+			}
+			changed := tx.Model(r).Where("state = ?", BillingHeld).Update("state", BillingRefundReady)
+			if changed.Error != nil {
+				return changed.Error
+			}
+			if changed.RowsAffected != 1 {
+				return billingRefundReviewError("intent_unconfirmed", "refund intent was not persisted")
 			}
 			r.State = BillingRefundReady
-			return tx.Model(r).Update("state", BillingRefundReady).Error
+			return nil
 		default:
 			return ErrBillingFinalized
 		}
@@ -46,12 +62,41 @@ func RequestBillingRefund(ctx context.Context, receipt BillingFinalization) (*Bi
 // original source, original token, and refunded receipt either all commit or
 // all roll back. A source-only historical replay is not completion evidence.
 func ApplyBillingRefund(ctx context.Context, requestID string) (bool, error) {
+	if ctx == nil {
+		return false, errors.New("billing refund context is nil")
+	}
+	// This nonlocking observation only selects the local wallet queue. It owns
+	// no transaction/connection while waiting and conveys no financial proof.
+	// Every amount, state and source receipt is read again under the owner lock.
+	var observed BillingFinalization
+	if err := DB.WithContext(ctx).Select("request_id", "user_id", "source", "token_id", "token_fingerprint").
+		Where("request_id = ?", requestID).First(&observed).Error; err != nil {
+		return false, err
+	}
+	release := func() {}
+	if observed.Source == "wallet" {
+		if observed.UserID <= 0 {
+			return false, billingRefundReviewError("receipt_invalid", "invalid refund wallet user")
+		}
+		var err error
+		release, err = selectedWalletTransactions.acquire(ctx, observed.UserID)
+		if err != nil {
+			return false, err
+		}
+		defer release()
+	}
 	applied := false
 	userID := 0
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var r BillingFinalization
 		if err := lockForUpdate(tx).Where("request_id = ?", requestID).First(&r).Error; err != nil {
 			return err
+		}
+		// Bind the queue key to immutable authorization, not the observed
+		// amounts/state: a legitimate reserve or terminal transition may have
+		// committed while this caller waited for a slot.
+		if !sameBillingAuthorization(r, observed) {
+			return billingRefundReviewError("identity_mismatch", "refund original authorization changed while queued")
 		}
 		userID = r.UserID
 		if err := r.validate(); err != nil {
@@ -62,6 +107,9 @@ func ApplyBillingRefund(ctx context.Context, requestID string) (bool, error) {
 		}
 		if r.State != BillingRefundReady {
 			return ErrBillingFinalized
+		}
+		if r.ActualQuota != 0 || r.SettlementRecovery != "" || r.TaskID != 0 || r.TaskPublicID != "" {
+			return billingRefundReviewError("terminal_conflict", "refund intent has measured or task evidence")
 		}
 		if err := validateBillingSourceTx(tx, &r); err != nil {
 			return err
@@ -100,6 +148,9 @@ func ApplyBillingRefund(ctx context.Context, requestID string) (bool, error) {
 		applied = true
 		return nil
 	})
+	// The slot covers only the financial transaction, never post-commit cache
+	// work. The deferred idempotent release also covers a callback panic.
+	release()
 	if userID > 0 {
 		RefreshUserQuotaCacheAfterBillingFinalization(userID)
 	}
