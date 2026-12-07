@@ -1,0 +1,534 @@
+{
+  "schema": "writer-epoch-complete-case-validation-v1",
+  "status": "PASS",
+  "source": {
+    "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api-tuning",
+    "body_sha256": "8d196a19630c048a1b0c8dbf5bc46d89a2906e9ce2110d2f5f25b9427ed03e2f",
+    "body_bytes": 3194,
+    "other_29_files_unchanged": true,
+    "files": [
+      {
+        "path": "model/billing_account_admission_writer_epoch.go",
+        "sha256": "6a3e29ac2953c62f59b4e82406af5ff487110d5bad59a4dd001d0791bbe60800",
+        "bytes": 10926
+      },
+      {
+        "path": "ops/upgrade/billing-account-admission-writer-epoch-install-v1.md",
+        "sha256": "be32e19ce0ffc37fd9829dd9507efca54af6bd508b51e63db29207600c4f1b0c",
+        "bytes": 9508
+      },
+      {
+        "path": "ops/upgrade/billing-account-admission-writer-epoch-install-v1.sql",
+        "sha256": "47d92dc6ba0a2c6fc6ef24138e036663b3ad354d44d79bc2b64326c9c2c65714",
+        "bytes": 16040
+      },
+      {
+        "path": "ops/upgrade/billing-account-admission-writer-epoch-verify-v1.sql",
+        "sha256": "4163977e4688af11fbee0586a9724ae58ebdf66125e0851743e84cea60f4dae8",
+        "bytes": 8365
+      },
+      {
+        "path": "ops/upgrade/lane-runtime-v1/00-install-writer-epoch.sql",
+        "sha256": "a4add84b9650827c9ee58f45d1772cf2beddbbec3c70e5621bac15bdc717b3f7",
+        "bytes": 10002
+      },
+      {
+        "path": "model/billing_account_admission_writer_epoch_scope_postgres_test.go",
+        "sha256": "747ebcc088a886101e40b9882bf3cc3e6e3ce85af02757b041708af83e9ae006",
+        "bytes": 27940
+      }
+    ]
+  },
+  "reference_body_sha256": "c951bce354d9d26412eb37bc123e145a7308f0087614e50e4b8029a90108bacc",
+  "change": "Replace materialized public relation scope with complete-scope CASE (relation namespace equality + public namespace + unchanged r/p/v/m/f kinds); preserve original native permission masks, role predicates, live checks and row locks.",
+  "installer_body_byte_equal": true,
+  "old_test_bodies_unchanged_between_first_and_final_run": true,
+  "other_29_tuning_files_unchanged": true,
+  "tests": {
+    "required_pass_leaf_count": 77,
+    "first_model": {
+      "log": "go-test-model.log",
+      "pass_leaf_count": 59,
+      "pass_leaf_cases": [
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/epoch_acl_table_column_then_table_grants",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/epoch_acl_partition_column_then_table_grants",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/epoch_acl_child_column_then_table_grants",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/epoch_acl_view_column_then_table_grants",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/epoch_acl_materialized_column_then_table_grants",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/epoch_acl_foreign_column_then_table_grants",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/public_column_and_grant_option",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/all_table_write_masks",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/read_only_and_outside_namespace_grants_remain_allowed",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/dropped_column_acl_and_empty_acl",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/owner_cannot_regrant_after_revoking_own_write_rights",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/default_acl_applied_to_new_table",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/membership_both_directions_and_inherited_column_acl",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/role_database_and_schema_fences",
+        "TestBillingAdmissionWriterEpochPublicScopePostgres/retired_existing_backend_still_denies",
+        "TestBillingAdmissionWriterEpochScopePreparedPostgres/force_generic_plan_reference_true",
+        "TestBillingAdmissionWriterEpochScopePreparedPostgres/force_generic_plan_reference_false",
+        "TestBillingAdmissionWriterEpochScopePreparedPostgres/force_custom_plan_reference_true",
+        "TestBillingAdmissionWriterEpochScopePreparedPostgres/force_custom_plan_reference_false",
+        "TestBillingAdmissionWriterEpochScopeConcurrentDDLPostgres/reference_true_grant_true_after_statement_start",
+        "TestBillingAdmissionWriterEpochScopeConcurrentDDLPostgres/reference_true_grant_false_after_statement_start",
+        "TestBillingAdmissionWriterEpochScopeConcurrentDDLPostgres/reference_false_grant_true_after_statement_start",
+        "TestBillingAdmissionWriterEpochScopeConcurrentDDLPostgres/reference_false_grant_false_after_statement_start",
+        "TestBillingAdmissionWriterEpochScopeConcurrentDDLPostgres/new_and_moved_relations_are_not_cached",
+        "TestBillingAdmissionWriterEpochExpectsCanonicalRetiredRoster",
+        "TestBillingAdmissionWriterEpochExactSameTransactionObservation/matching_fixed_observation",
+        "TestBillingAdmissionWriterEpochExactSameTransactionObservation/catalog_unqualified_never_calls_definer",
+        "TestBillingAdmissionWriterEpochExactSameTransactionObservation/remaining_old_writer_or_guard_refusal_cannot_be_absence",
+        "TestBillingAdmissionWriterEpochExactSameTransactionObservation/wrong_generation_returned",
+        "TestFundedLaneOwnerOuterTransactionPostgres/normal_owner_uses_49_sql_and_five_acknowledged_commits",
+        "TestFundedLaneOwnerOuterTransactionPostgres/reserve_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/prepare_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/observe_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/settle_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/deferred_commit_rejection_rolls_back_all_settlement_records",
+        "TestFundedLaneOwnerOuterTransactionPostgres/cancellation_after_usage_insert_preserves_original_dispatched_hold",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/reserve_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/prepare_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/observe_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/settle_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerMutationScopePostgres/scope_is_exact_transaction_runtime_and_single_use",
+        "TestFundedLaneOwnerMutationScopePostgres/caught_error_cannot_commit",
+        "TestFundedLaneOwnerMutationScopePostgres/panic_propagates_after_outer_rollback",
+        "TestFundedLaneAuthorityPostgres/three_client_queries_and_both_original_locks_until_commit",
+        "TestFundedLaneAuthorityPostgres/wrong_session_stops_before_catalog_planning",
+        "TestFundedLaneAuthorityPostgres/writer_volatility_denies_before_either_guard",
+        "TestFundedLaneAuthorityPostgres/runtime_volatility_denies_before_either_guard",
+        "TestFundedLaneAuthorityPostgres/runtime_parallel_denies_before_either_guard",
+        "TestFundedLaneAuthorityPostgres/runtime_public_execute_denies_before_either_guard",
+        "TestFundedLaneAuthorityPostgres/unqualified_immutable_body_is_never_planned",
+        "TestFundedLaneAuthorityPostgres/mismatched_writer_identity_never_calls_runtime",
+        "TestFundedLaneAuthorityPostgres/writer_stop_is_observed_in_the_next_transaction",
+        "TestFundedLaneAuthorityPostgres/runtime_stop_is_observed_in_the_next_transaction",
+        "TestFundedLaneWireDispatchPostgresReleaseAtWrite",
+        "TestFundedLaneWireDispatchPostgresFailures/write-error",
+        "TestFundedLaneWireDispatchPostgresFailures/missing-confirmation",
+        "TestFundedLaneWireDispatchPostgresFailures/duplicate-confirmation",
+        "TestFundedLaneWireDispatchPostgresCommitAmbiguity/rejected",
+        "TestFundedLaneWireDispatchPostgresCommitAmbiguity/lost-ack"
+      ],
+      "failed_nodes": [
+        "TestBillingAdmissionWriterEpochScopeCasePlanPostgres",
+        "TestBillingAdmissionWriterEpochScopeCasePlanPostgres/force_generic_plan",
+        "TestBillingAdmissionWriterEpochScopeCasePlanPostgres/force_custom_plan"
+      ],
+      "skipped_nodes": [],
+      "package_line": [
+        "FAIL\tgithub.com/QuantumNous/new-api/model\t11.073s"
+      ]
+    },
+    "final_new_plan_and_live_guard": {
+      "log": "go-test-model-final.log",
+      "pass_leaf_count": 2,
+      "pass_leaf_cases": [
+        "TestBillingAdmissionWriterEpochScopeCasePlanPostgres/force_generic_plan",
+        "TestBillingAdmissionWriterEpochScopeCasePlanPostgres/force_custom_plan"
+      ],
+      "failed_nodes": [],
+      "skipped_nodes": [],
+      "package_line": [
+        "ok  \tgithub.com/QuantumNous/new-api/model\t2.601s"
+      ]
+    },
+    "ordinary_http": {
+      "log": "go-test-ordinary-final.log",
+      "pass_leaf_count": 16,
+      "pass_leaf_cases": [
+        "TestBillingAccountAdmissionRuntimePGHTTP/actual_ordinary_session_and_one_native_send",
+        "TestBillingAccountAdmissionRuntimePGHTTP/same_account_second_key_refuses_without_debit",
+        "TestBillingAccountAdmissionRuntimePGHTTP/cross_key_concurrent_admission_is_atomic",
+        "TestBillingAccountAdmissionRuntimePGHTTP/initial_native_budget_refuses_before_any_owner_or_debit",
+        "TestBillingAccountAdmissionRuntimePGHTTP/unexpected_actual_wire_growth_still_refuses_before_HTTP",
+        "TestBillingAccountAdmissionRuntimePGHTTP/unsupported_ingress_never_reaches_hold",
+        "TestBillingAccountAdmissionRuntimePGHTTP/unsupported_funding_rejected_before_body_or_hold",
+        "TestBillingAccountAdmissionRuntimePGHTTP/actual_body_cannot_borrow_a_safe_GetBody_proof",
+        "TestBillingAccountAdmissionRuntimePGHTTP/final_origin_remains_bound_to_its_initial_channel",
+        "TestBillingAccountAdmissionRuntimePGHTTP/plugins_refuse_at_ingress_and_negative_snapshot_stays_frozen",
+        "TestBillingAccountAdmissionRuntimePGHTTP/connection_failure_cannot_claim_a_native_response_witness",
+        "TestBillingAccountAdmissionRuntimePGHTTP/covered_final_wire_timeout_is_not_a_balance_refusal",
+        "TestBillingAccountAdmissionRuntimePGHTTP/zero_bump_stale_policy_refuses_before_send",
+        "TestBillingAccountAdmissionRuntimePGHTTP/native_stream_serialization_is_covered_by_its_first_hold",
+        "TestBillingAccountAdmissionRuntimePGHTTP/epoch_rotation_waits_for_the_actual_native_attempt",
+        "TestBillingAccountAdmissionRuntimePGHTTP/old_generation_cannot_send_an_already_covered_request"
+      ],
+      "failed_nodes": [],
+      "skipped_nodes": [],
+      "package_line": [
+        "ok  \tgithub.com/QuantumNous/new-api/relay/channel\t8.683s"
+      ]
+    },
+    "ordinary_first_missing_env_skip": {
+      "log": "go-test-ordinary.log",
+      "pass_leaf_count": 0,
+      "pass_leaf_cases": [],
+      "failed_nodes": [],
+      "skipped_nodes": [
+        "TestBillingAccountAdmissionRuntimePGHTTP"
+      ],
+      "package_line": [
+        "ok  \tgithub.com/QuantumNous/new-api/relay/channel\t0.021s"
+      ]
+    },
+    "first_attempt_pass": false,
+    "first_failure_explanation": "The two new assertions incorrectly treated an extracted prepared pure predicate in a long READ ONLY transaction as the production VOLATILE function. An external grant followed immediately by its first EXECUTE returned the preceding state equally for frozen 880, CDF and CASE, in 24 flips across six distinct backends. Native/catalog/direct/repeated probes then saw the committed state. Production source did not change; final tests retain the exact plan assertion and use the actual complete VOLATILE old/current guard under the runtime login for immediate live authorization. Each function uses one long outer transaction; SAVEPOINT precedes external DDL and guard is the first subsequent command.",
+    "visibility_diagnostic": "visibility-diagnostic-summary.json",
+    "exact_normal_owner_sql_by_stage": [
+      10,
+      9,
+      10,
+      7,
+      13
+    ],
+    "exact_normal_owner_client_query_total": 49,
+    "outer_begin_count_separate": 5,
+    "outer_commit_count_separate": 5
+  },
+  "microbench": {
+    "summary": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/plan-benchmark-analysis-v3.json",
+    "summary_sha256": "4bb898c0b9265f9373f9aaff591b19289efecd0f1c8639a1726700e0d7fe746e",
+    "body_sha256": "8d196a19630c048a1b0c8dbf5bc46d89a2906e9ce2110d2f5f25b9427ed03e2f",
+    "scope": "quiet actual application schema clone; pure retired predicate only; generic/custom ABBA; no HTTP capacity claim"
+  },
+  "cleanup": {
+    "all_owned_postgres_stopped": true,
+    "all_go_sessions_exited": true,
+    "original_service_data_untouched": true
+  },
+  "fixtures": [
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/case-scope-pg.wbpmF4",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/production-validation/postgres-fixtures/case-scope-pg.wbpmF4",
+      "stop_log_sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "stopped": true,
+      "postmaster_pid_absent": true,
+      "pg_control_sha256": "3a159d4c6a4970087fbbc6cf608382810df4e901842a1d63e794f11e9b483ee4",
+      "data_removed_after_confirmed_stop": true
+    },
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/case-plan-debug.fzK5Nx",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/production-validation/postgres-fixtures/case-plan-debug.fzK5Nx",
+      "stop_log_sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "stopped": true,
+      "postmaster_pid_absent": true,
+      "pg_control_sha256": "4a3adbdb835cb5b989cc6a340d70f4cfda2dc158c0b24e27e0c761260e04b4da",
+      "data_removed_after_confirmed_stop": true
+    },
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/case-visibility-debug.TkPziK",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/production-validation/postgres-fixtures/case-visibility-debug.TkPziK",
+      "stop_log_sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "stopped": true,
+      "postmaster_pid_absent": true,
+      "pg_control_sha256": "3a6f4643a73165e0c2d1e3cf13753d7fdc5c4fdfeb5e6ad4740afbddbaff9247",
+      "data_removed_after_confirmed_stop": true
+    },
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/case-final-pg.7RdNzO",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/production-validation/postgres-fixtures/case-final-pg.7RdNzO",
+      "stop_log_sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "stopped": true,
+      "postmaster_pid_absent": true,
+      "pg_control_sha256": "4a670c2ac44b17aaa867a30d66d42222d260ce0fdf530cd827a22df23ad3563a",
+      "data_removed_after_confirmed_stop": true
+    },
+    {
+      "original_run_directory": "/workspace/scratch/8e02e9fbbd4c/validation/case-ordinary-pg.DsJB3I",
+      "retained_logs": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/production-validation/postgres-fixtures/case-ordinary-pg.DsJB3I",
+      "stop_log_sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "stopped": true,
+      "postmaster_pid_absent": true,
+      "pg_control_sha256": "596495a2ef5a92b6dd3d87b2ac09cdf9a8528779d27763e50ecbd862fe514744",
+      "data_removed_after_confirmed_stop": true
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "before/model/billing_account_admission_writer_epoch.go",
+      "sha256": "e6c327d6bbae55b6caa5bdd400b66fdfd8fc7c8100f2e124d21ee78464d20bcf",
+      "bytes": 10907
+    },
+    {
+      "path": "before/model/billing_account_admission_writer_epoch_scope_postgres_test.go",
+      "sha256": "9af285d6b07c0dff2d0fe9b18c02435129172541d3e1a6a0a7d59523156549d5",
+      "bytes": 21993
+    },
+    {
+      "path": "before/ops/upgrade/billing-account-admission-writer-epoch-install-v1.md",
+      "sha256": "3cfb5ff32a31dd87cfe8399e194bd13130015eeedec9285c79452486c397459a",
+      "bytes": 9344
+    },
+    {
+      "path": "before/ops/upgrade/billing-account-admission-writer-epoch-install-v1.sql",
+      "sha256": "3ae2cedf82287f8d6d5cce7086623acaf8c8a574325232816cafd4f9ca81c834",
+      "bytes": 16025
+    },
+    {
+      "path": "before/ops/upgrade/billing-account-admission-writer-epoch-verify-v1.sql",
+      "sha256": "d3103539bfbe30263aedfde6ef21f40b6a7084476f7a05b40d670d9ed0a16977",
+      "bytes": 8365
+    },
+    {
+      "path": "before/ops/upgrade/lane-runtime-v1/00-install-writer-epoch.sql",
+      "sha256": "b13e6eefa21cb6d263ee218da0d20ddb028af1666c70662c5b623cd027fc903e",
+      "bytes": 9987
+    },
+    {
+      "path": "candidate-final.diff",
+      "sha256": "6510a703477f3047461aa192b260f2d77f302c1027f493926dad91dd11c3e8c4",
+      "bytes": 16303
+    },
+    {
+      "path": "candidate.diff",
+      "sha256": "7510978220ac3c2d7273fb2eb3038953b5bbb47d157238d7dc7679ca8fddcca3",
+      "bytes": 14898
+    },
+    {
+      "path": "case-plan-debug-test.go",
+      "sha256": "61b6bd97eec9b797b6c104b576246d31a21a839f7f00322e3a46e09c8fa4b6c3",
+      "bytes": 27426
+    },
+    {
+      "path": "debug-pg-run-path.txt",
+      "sha256": "305f7f890cbfeae7794e3fd0a4158363b64bc1b23f3c25c2c07c6dcd374a62a2",
+      "bytes": 66
+    },
+    {
+      "path": "final-pg-identity.json",
+      "sha256": "dccf443d719c3b93bd4cbd5e5cf0624baf2f72deff68be399656d8096b33b7f3",
+      "bytes": 232
+    },
+    {
+      "path": "final-pg-run-path.txt",
+      "sha256": "548e2905de15432c20441d0300b628bf5e220afd9a50c2e7fd70db1f27a71d5a",
+      "bytes": 64
+    },
+    {
+      "path": "first-case-plan-test.go",
+      "sha256": "bb959324e34ebe0aa028ffe16e57aeab35ea097a09e077ebff8322d3177d2fdf",
+      "bytes": 26452
+    },
+    {
+      "path": "go-test-case-plan-debug.log",
+      "sha256": "b2fa1240bad58956dc3d71764c092dca22cf70038b6ad8afa94ab4d648790458",
+      "bytes": 3606
+    },
+    {
+      "path": "go-test-model-final.log",
+      "sha256": "ea65ee71f9b80376f66f326741db17b3f4ee1b60f230a20c77ca1ea9e1673a8b",
+      "bytes": 538
+    },
+    {
+      "path": "go-test-model.log",
+      "sha256": "271dcbaeefdd106f067354ca03a84af0eed949789074be405f47ecbcdbaf3c4e",
+      "bytes": 15472
+    },
+    {
+      "path": "go-test-ordinary-final.log",
+      "sha256": "1ac00c95ebc8039265b46c4d24390db1f7c694721486f317eeeb2acffc1e835b",
+      "bytes": 4937
+    },
+    {
+      "path": "go-test-ordinary.log",
+      "sha256": "592554df21c1bb5fe68101260fb3f137e31b2e826caa5758c5346d795a670c91",
+      "bytes": 275
+    },
+    {
+      "path": "go-test-visibility-debug.log",
+      "sha256": "8bbff69d00f7507da059c6afe67a133641a5e176756cfbdf56ad81e9ffc7700f",
+      "bytes": 11514
+    },
+    {
+      "path": "go-version.txt",
+      "sha256": "a29205bd83967c2f70e6768fae009600038d6056499fa289de9d5f9b79beaef4",
+      "bytes": 32
+    },
+    {
+      "path": "ordinary-pg-identity.json",
+      "sha256": "52ef7fc15e3506513ad2454bba4d43ae1a266a034ba3a9950cbc65a1c2186baf",
+      "bytes": 235
+    },
+    {
+      "path": "ordinary-pg-run-path.txt",
+      "sha256": "13b506360348c9fc54eb361722a67c351c45c46f7221325bda1d29c89d9d7035",
+      "bytes": 67
+    },
+    {
+      "path": "pg-identity.json",
+      "sha256": "b93ce127f8ecd23c16da81efdee61274ae1f06325d00d544e95c844199bfd21f",
+      "bytes": 232
+    },
+    {
+      "path": "pg-identity.sql",
+      "sha256": "db1b23ad1917f403311943a11a6d32676a1d3f55369345aef02b6682381b460b",
+      "bytes": 281
+    },
+    {
+      "path": "pg-run-path.txt",
+      "sha256": "dddcb054355f9a9122e64963b5d014743923a31bc3175a389dbb1a5ff7370eab",
+      "bytes": 64
+    },
+    {
+      "path": "postgres-fixtures/case-final-pg.7RdNzO/initdb.log",
+      "sha256": "0bf009deb982461287f734c4f99d07328ad41efa28c68186e53a1be25baf8470",
+      "bytes": 960
+    },
+    {
+      "path": "postgres-fixtures/case-final-pg.7RdNzO/postgres-stop.log",
+      "sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "bytes": 56
+    },
+    {
+      "path": "postgres-fixtures/case-final-pg.7RdNzO/postgres.log",
+      "sha256": "c69061e01639b198018f702e7eaa32a6e5247f06dbef616209095dd4388d331f",
+      "bytes": 5402
+    },
+    {
+      "path": "postgres-fixtures/case-final-pg.7RdNzO/provision.log",
+      "sha256": "5f6fad033b52d20427c3bb578010f4d248ea70732093e96c6411e094781aceb9",
+      "bytes": 120
+    },
+    {
+      "path": "postgres-fixtures/case-ordinary-pg.DsJB3I/initdb.log",
+      "sha256": "3755aa8065bea29a6008eaaaa3d5a0ac834c1fbe3879d62a67a312994707b6a6",
+      "bytes": 966
+    },
+    {
+      "path": "postgres-fixtures/case-ordinary-pg.DsJB3I/postgres-stop.log",
+      "sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "bytes": 56
+    },
+    {
+      "path": "postgres-fixtures/case-ordinary-pg.DsJB3I/postgres.log",
+      "sha256": "66352fbb09af4a5f77f56152a2e5bfcba2056d66abc20dc4b3eb63231de49b72",
+      "bytes": 4590
+    },
+    {
+      "path": "postgres-fixtures/case-ordinary-pg.DsJB3I/provision.log",
+      "sha256": "5f6fad033b52d20427c3bb578010f4d248ea70732093e96c6411e094781aceb9",
+      "bytes": 120
+    },
+    {
+      "path": "postgres-fixtures/case-plan-debug.fzK5Nx/initdb.log",
+      "sha256": "04d4d244d4e2ad5fa085bab4b87f12921d7aa022ff3076a5ac82fbeeded1649d",
+      "bytes": 964
+    },
+    {
+      "path": "postgres-fixtures/case-plan-debug.fzK5Nx/postgres-stop.log",
+      "sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "bytes": 56
+    },
+    {
+      "path": "postgres-fixtures/case-plan-debug.fzK5Nx/postgres.log",
+      "sha256": "86f50ba3bc41eefee8ca5876966eb0b536ecac324f33c14402d90917db9fd875",
+      "bytes": 1725
+    },
+    {
+      "path": "postgres-fixtures/case-plan-debug.fzK5Nx/provision.log",
+      "sha256": "5f6fad033b52d20427c3bb578010f4d248ea70732093e96c6411e094781aceb9",
+      "bytes": 120
+    },
+    {
+      "path": "postgres-fixtures/case-scope-pg.wbpmF4/initdb.log",
+      "sha256": "cbfcf77d5e0613cc0c8a6cd17181735ed9562c2fa75f0ef72b455fe886b3a0a4",
+      "bytes": 960
+    },
+    {
+      "path": "postgres-fixtures/case-scope-pg.wbpmF4/postgres-stop.log",
+      "sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "bytes": 56
+    },
+    {
+      "path": "postgres-fixtures/case-scope-pg.wbpmF4/postgres.log",
+      "sha256": "3edc6b321b2b3d31a56a4343edbc88c5a237c06ce41e5790342191fed1af1444",
+      "bytes": 101041
+    },
+    {
+      "path": "postgres-fixtures/case-scope-pg.wbpmF4/provision.log",
+      "sha256": "5f6fad033b52d20427c3bb578010f4d248ea70732093e96c6411e094781aceb9",
+      "bytes": 120
+    },
+    {
+      "path": "postgres-fixtures/case-visibility-debug.TkPziK/initdb.log",
+      "sha256": "261a2a3bbbc02c006bf92af7c19eff3b22c8211608d3c3fe147df3665c1ae436",
+      "bytes": 976
+    },
+    {
+      "path": "postgres-fixtures/case-visibility-debug.TkPziK/postgres-stop.log",
+      "sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "bytes": 56
+    },
+    {
+      "path": "postgres-fixtures/case-visibility-debug.TkPziK/postgres.log",
+      "sha256": "478d617a9d1691f47aa0e0386b4ea4c7f8074bfcb8682dceaf57307b8e744f98",
+      "bytes": 1725
+    },
+    {
+      "path": "postgres-fixtures/case-visibility-debug.TkPziK/provision.log",
+      "sha256": "5f6fad033b52d20427c3bb578010f4d248ea70732093e96c6411e094781aceb9",
+      "bytes": 120
+    },
+    {
+      "path": "run-final-regressions.sh",
+      "sha256": "f2af15d180eb5dba969da51d3aa13a220c5411bff1c985bc5ed698fa08e8b135",
+      "bytes": 977
+    },
+    {
+      "path": "run-ordinary-regression.sh",
+      "sha256": "101b43067ff243ea27dd606c374e7891f90d5d1827de72033dc4fcffe033dcb0",
+      "bytes": 931
+    },
+    {
+      "path": "run-regressions.sh",
+      "sha256": "a03492aa239d6558e25e6399bc62637a4201a31d88fa7958bf1beaac04e46995",
+      "bytes": 1592
+    },
+    {
+      "path": "source-before.json",
+      "sha256": "f4063ea0e104f050646b7dc36c41612f95b5b18a17e038c01ee1232eabe740bf",
+      "bytes": 7174
+    },
+    {
+      "path": "source-final.json",
+      "sha256": "4db42d5ee3a653f37b667100311f6c19b34d752cc067b20fd6e233013520a7d4",
+      "bytes": 1406
+    },
+    {
+      "path": "source-frozen.json",
+      "sha256": "9da57c2440d6779a7ca8bf8d44957481e5ee518eab904f3279b8074a9af86b87",
+      "bytes": 1483
+    },
+    {
+      "path": "visibility-diagnostic-summary.json",
+      "sha256": "992c4e2a2311924d53b9a07472c47348a56e2296ff16ff074e3079e2a75028ef",
+      "bytes": 1422
+    },
+    {
+      "path": "visibility-diagnostic-test.go",
+      "sha256": "5da16132d9cbdad97b3f3b8de470c81733bfe34302e3b618e0b4d8287fd2b86f",
+      "bytes": 32341
+    },
+    {
+      "path": "visibility-pg-run-path.txt",
+      "sha256": "65ac762e8a5f5174a90d176e34157a3165933d28734eb36162d7f1c12146dea1",
+      "bytes": 72
+    },
+    {
+      "path": "wrapper-final.log",
+      "sha256": "219f42c41d5501480dc58ceb0aae5ad1f47d96cb0296075b4b1027cbe199f909",
+      "bytes": 865
+    },
+    {
+      "path": "wrapper-ordinary.log",
+      "sha256": "7e4ae2e9f72686b83fde582efe091ca4442d1b2041d7b5c490512dc8e8eb1ab9",
+      "bytes": 4989
+    },
+    {
+      "path": "wrapper.log",
+      "sha256": "c5a48c565c11469d9e6fc884f92ac01ccd53bd4e035ee22cdccdbc7d48f9bd52",
+      "bytes": 15524
+    }
+  ]
+}

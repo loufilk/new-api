@@ -6,9 +6,12 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -331,6 +334,131 @@ func TestBillingAdmissionWriterEpochScopePreparedPostgres(t *testing.T) {
 				assert.GreaterOrEqual(t, plans, int64(7))
 			})
 		}
+	}
+}
+
+func TestBillingAdmissionWriterEpochScopeCasePlanPostgres(t *testing.T) {
+	f := newFundedLaneRuntimePGFixture(t, 0)
+	retired, owner := installEpochScopeReference(t, f)
+	for _, statement := range []string{
+		"CREATE TABLE public.epoch_case_target(value bigint)",
+		"CREATE SCHEMA epoch_case_outside",
+		"CREATE TABLE epoch_case_outside.epoch_case_target(value bigint)",
+		"GRANT UPDATE(value) ON epoch_case_outside.epoch_case_target TO " + retired,
+	} {
+		require.NoError(t, f.admin.Exec(statement).Error)
+	}
+	assertEpochScopeDifferential(t, f, false)
+
+	// Explain the installed permission statement in its real definer context.
+	// The namespace equality must stay inside CASE even if the planner combines
+	// it with a join filter; a sibling AND alone does not gate native evaluation.
+	var body string
+	require.NoError(t, f.admin.Raw("SELECT prosrc FROM pg_catalog.pg_proc WHERE oid='newapi_account_admission_control_v1.require_writer_epoch(bigint,text,text)'::regprocedure").Scan(&body).Error)
+	_, permission, ok := strings.Cut(body, "\n  IF EXISTS (")
+	require.True(t, ok)
+	permission, _, ok = strings.Cut(permission, "\n  ) THEN")
+	require.True(t, ok)
+	query := strings.NewReplacer("p_retired", "$1", "actual_login", "$2::pg_catalog.oid", "actual_db", "$3::pg_catalog.oid").Replace("SELECT EXISTS (" + permission + "\n)")
+	roster, ok := f.r.epoch.canonicalRoster()
+	require.True(t, ok)
+	adminPool, err := f.admin.DB()
+	require.NoError(t, err)
+	joinPattern := regexp.MustCompile(`([a-z_][a-z_0-9]*)\.relnamespace = ([a-z_][a-z_0-9]*)\.oid`)
+	for _, mode := range []string{"force_generic_plan", "force_custom_plan"} {
+		t.Run(mode, func(t *testing.T) {
+			conn, err := adminPool.Conn(t.Context())
+			require.NoError(t, err)
+			defer conn.Close()
+			defer conn.ExecContext(context.Background(), "DEALLOCATE epoch_scope_case_plan")
+			tx, err := conn.BeginTx(t.Context(), &sql.TxOptions{ReadOnly: true})
+			require.NoError(t, err)
+			defer tx.Rollback()
+			for _, statement := range []string{
+				"SET LOCAL ROLE " + owner,
+				"SET LOCAL search_path=pg_catalog,pg_temp",
+				"SET LOCAL plan_cache_mode=" + mode,
+				"PREPARE epoch_scope_case_plan(text,oid,oid) AS " + query,
+			} {
+				_, err = tx.ExecContext(t.Context(), statement)
+				require.NoError(t, err)
+			}
+			execute := fmt.Sprintf("EXECUTE epoch_scope_case_plan('%s',%d,%d)", roster, f.cfg.LoginOID, f.cfg.DatabaseOID)
+			var raw []byte
+			require.NoError(t, tx.QueryRowContext(t.Context(), "EXPLAIN (VERBOSE,FORMAT JSON) "+execute).Scan(&raw))
+			type planNode struct {
+				Filter        string     `json:"Filter"`
+				JoinFilter    string     `json:"Join Filter"`
+				IndexCond     string     `json:"Index Cond"`
+				OneTimeFilter string     `json:"One-Time Filter"`
+				Plans         []planNode `json:"Plans"`
+			}
+			var plans []struct{ Plan planNode }
+			require.NoError(t, common.Unmarshal(raw, &plans))
+			require.Len(t, plans, 1)
+			nativeExpressions := 0
+			pending := []planNode{plans[0].Plan}
+			for len(pending) > 0 {
+				node := pending[0]
+				pending = append(pending[1:], node.Plans...)
+				for _, expression := range []string{node.Filter, node.JoinFilter, node.IndexCond, node.OneTimeFilter} {
+					if !strings.Contains(expression, "has_table_privilege(") && !strings.Contains(expression, "has_any_column_privilege(") {
+						continue
+					}
+					nativeExpressions++
+					condition, _, ok := strings.Cut(expression, " THEN ")
+					require.True(t, ok, expression)
+					_, condition, ok = strings.Cut(condition, "CASE WHEN ")
+					require.True(t, ok, expression)
+					aliases := joinPattern.FindStringSubmatch(condition)
+					require.Len(t, aliases, 3, condition)
+					assert.Contains(t, condition, aliases[2]+".nspname = 'public'")
+					assert.Contains(t, condition, aliases[1]+".relkind = ANY ('{r,p,v,m,f}'")
+				}
+			}
+			assert.Positive(t, nativeExpressions)
+			var denied bool
+			require.NoError(t, tx.QueryRowContext(t.Context(), execute).Scan(&denied))
+			assert.False(t, denied, "the same-name outside grant must remain outside the public relation scope")
+			require.NoError(t, tx.Commit())
+
+			// The extracted SELECT above checks the plan gate. Live permission
+			// changes must exercise the complete VOLATILE authorization function,
+			// including its SPI commands, under the actual runtime login. Keep one
+			// outer transaction per function: each first call after external DDL
+			// must observe it without an intervening query refreshing this backend.
+			for _, reference := range []bool{true, false} {
+				func() {
+					liveConn, err := f.r.pool.Conn(t.Context())
+					require.NoError(t, err)
+					defer liveConn.Close()
+					liveTx, err := liveConn.BeginTx(t.Context(), nil)
+					require.NoError(t, err)
+					defer liveTx.Rollback()
+					_, err = liveTx.ExecContext(t.Context(), "SET LOCAL plan_cache_mode="+mode)
+					require.NoError(t, err)
+					stmt, err := liveTx.PrepareContext(t.Context(), epochScopeGuardSQL(reference))
+					require.NoError(t, err)
+					defer stmt.Close()
+					for _, grant := range []bool{false, true, false, true, false} {
+						_, err = liveTx.ExecContext(t.Context(), "SAVEPOINT epoch_case_live")
+						require.NoError(t, err)
+						statement := "REVOKE UPDATE(value) ON public.epoch_case_target FROM " + retired
+						if grant {
+							statement = "GRANT UPDATE(value) ON public.epoch_case_target TO " + retired
+						}
+						require.NoError(t, f.admin.Exec(statement).Error)
+						got, err := readEpochScopeIdentity(stmt.QueryRowContext(t.Context(), f.cfg.Generation, f.cfg.CandidateSHA256, roster))
+						assertEpochScopeDecision(t, f, got, err, grant)
+						_, err = liveTx.ExecContext(t.Context(), "ROLLBACK TO SAVEPOINT epoch_case_live")
+						require.NoError(t, err)
+						_, err = liveTx.ExecContext(t.Context(), "RELEASE SAVEPOINT epoch_case_live")
+						require.NoError(t, err)
+					}
+					require.NoError(t, liveTx.Commit())
+				}()
+			}
+		})
 	}
 }
 

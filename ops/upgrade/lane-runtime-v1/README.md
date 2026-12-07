@@ -119,11 +119,11 @@ transaction ends. Function signature, language, volatility and planner-support
 checks keep unqualified routines out of query planning. These reads are never
 replaced by cached authority, and the five request transaction boundaries remain.
 
-The writer guard materializes the original `public` relation scope before
-calling PostgreSQL's native owner/table/column permission predicates. This
-prevents the planner from evaluating those predicates on unrelated system
-relations before the namespace join. The scoped identifiers last for that SQL
-statement; roles, memberships, sessions and privileges are checked afresh in
+The writer guard puts the complete namespace equality, `public` namespace and
+original relation kinds inside a CASE condition around PostgreSQL's native
+owner/table/column permission predicates. The original JOIN and WHERE remain;
+the CASE keeps native evaluation inside that scope without materializing the
+relation set. Roles, memberships, sessions and privileges are checked afresh in
 each transaction. The two shipped installers and verifier bind the same revised
 function body. A reused ordinary epoch must match that shipped body exactly.
 

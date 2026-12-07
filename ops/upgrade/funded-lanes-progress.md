@@ -48,6 +48,49 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   original 90-second-lease gateway crash remain unstarted. Both bf capacity
   failures also remain failed. Performance qualification is pending.
 
+## Complete-scope CASE guard checkpoint
+
+- The writer guard now keeps the complete namespace equality, public namespace
+  and original five relation kinds inside CASE around the unchanged native
+  owner/table/column predicates. Its original JOIN/WHERE, complete live role
+  checks, two authority locks, 49 client SQL statements and five financial
+  transaction boundaries remain. Both installers and the verifier match body
+  SHA256 `8d196a19630c048a1b0c8dbf5bc46d89a2906e9ce2110d2f5f25b9427ed03e2f`.
+- Independent complete-schema read-only ABBA measurements compare the prior
+  materialized predicate with the complete CASE: generic 0.535961/0.501844 ms
+  and custom 0.612153/0.547702 ms. Each variant had 1,000 measured executions
+  per mode after equal warmup. This measures the isolated predicate, not HTTP
+  capacity. The first instrument setup error and the earlier incomplete CASE
+  variant without a demonstrated improvement remain in the original evidence.
+- Real PostgreSQL 18.6 coverage passed 77 distinct leaf cases: 59 original
+  model/authority/transaction/wire cases, two new plan/live-guard cases and
+  16 ordinary HTTP cases. The first model package preserved two failed new
+  assertions: a bare prepared predicate in a long READ ONLY transaction showed
+  preceding ACL state on its first EXECUTE after external DDL. Six independent
+  backend comparisons and 24 flips reproduced that behavior equally for the
+  frozen old, materialized and CASE predicates. Production code did not change.
+  The corrected tests retain the actual generic/custom plan gate and run live
+  permission flips through the real complete VOLATILE old/current functions,
+  each in one long transaction; SAVEPOINT precedes external DDL and the guard
+  is the first subsequent command. A first ordinary HTTP invocation skipped
+  for missing fixture environment; the correctly provisioned 16 cases passed.
+- All five owned regression PostgreSQL fixtures stopped and their stop logs and
+  control-file hashes were retained before disposable test data was removed.
+  Original failed campaign data and holds remain unchanged. The frozen 880
+  reference body and other 29 implementation files were unchanged.
+- CDF's raw diagnostic archive is saved and verified: 15,800,013 bytes,
+  SHA256 `05e2c02e25e74f2bf4f08bc11e4fb28a080d4b84d720d03219783c5514cedc1f`.
+  Every one of its 577 members was read back and hash checked. The archive
+  includes both failed campaigns, all original finance/PG/CH records, profiles,
+  the three-owner index and ACL regression evidence. Its receipt records the
+  persistent file identity. CDF's Go comparison also shows DB.conn waiters at
+  t20 falling from 920 to 485, with no mutex/semacquire waits in the four sampled
+  stacks; this does not establish the absence of short lock contention elsewhere.
+- The next four components will be built from one clean published revision and
+  run under the unchanged five-stage plan. CASE has not yet passed a capacity
+  campaign. A new owned output directory stores the binaries while preserving
+  the original compiler, build flags, GOCACHE and runtime resource settings.
+
 ## cdf8128e instrumented cost checkpoint
 
 - A separate, frozen no-fault profile reused all four clean CDF binaries and

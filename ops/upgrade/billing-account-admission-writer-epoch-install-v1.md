@@ -7,12 +7,14 @@ membership/policy edit, sender, call or production rollout. It cannot provide a
 selected request proof or permission to run with mixed writers.
 
 The embedded PL/pgSQL body matches the model's epoch guard byte for byte.
-Body SHA-256: `809b8be111a698d21fadb3927872efde7978b7650bb403eb3cb1bfae8234aeeb`.
+Body SHA-256: `8d196a19630c048a1b0c8dbf5bc46d89a2906e9ce2110d2f5f25b9427ed03e2f`.
 
-The retired-login check materializes its original `public` relation scope
-before calling PostgreSQL's table and column privilege functions. This keeps
-those functions off unrelated system catalogs; every transaction still reads
-the current relation set and evaluates the same native privilege checks.
+The retired-login check binds the namespace join, `public` namespace and the
+original relation kinds inside one `CASE` condition before calling PostgreSQL's
+table and column privilege functions. The original JOIN and WHERE remain, and
+the complete condition keeps those functions inside the selected scope without
+materializing that relation set. Every transaction reads the current relations
+and evaluates the same native privilege masks; no ACL result is cached.
 The runtime integration raises the bounded public-relation count to 4,096
 because the complete application schema has 1,021 relations (194 tables, 682
 indexes, 145 sequences). Retired-role privilege checks inspect every public

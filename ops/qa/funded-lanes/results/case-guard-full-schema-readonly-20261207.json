@@ -1,0 +1,555 @@
+{
+  "schema": "funded-retired-full-schema-case-plan-benchmark-v3",
+  "formal_acceptance": false,
+  "instrumented": true,
+  "source_run": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000",
+  "source_revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+  "source_pg_identity": {
+    "database_oid": "16384",
+    "system_identifier": "7716502784769433655"
+  },
+  "source_pg_control_sha256": "e84786ec40f7451d385eda1437fc363ec4fdbb0cc85d4ad9b4763761f63d9b0c",
+  "source_inventory_sha256": "06a6b769663fe7e93596ca9da0d58bb92f090ac3af694327dd6947ade1b799d2",
+  "purpose": "Read-only MATERIALIZED versus CASE with complete namespace-join scope retired predicate EXPLAIN and small warmed ABBA benchmark on a physical copy of the actual complete app catalog. Original functions/roles/epochs/financial rows are untouched; this is not an HTTP capacity result.",
+  "source_settings": {
+    "max_connections": "192",
+    "shared_buffers": "'128MB'",
+    "dynamic_shared_memory_type": "posix",
+    "max_wal_size": "'1GB'",
+    "min_wal_size": "'32MB'",
+    "log_timezone": "'UTC'",
+    "autovacuum_worker_slots": "16",
+    "datestyle": "'iso, mdy'",
+    "timezone": "'UTC'",
+    "lc_messages": "C",
+    "lc_monetary": "C",
+    "lc_numeric": "C",
+    "lc_time": "C",
+    "default_text_search_config": "'pg_catalog.english'",
+    "listen_addresses": "'127.0.0.1'",
+    "port": "50743",
+    "unix_socket_directories": "''",
+    "fsync": "on",
+    "full_page_writes": "on",
+    "synchronous_commit": "on",
+    "log_min_messages": "warning",
+    "log_min_error_statement": "error",
+    "log_statement": "'none'",
+    "track_io_timing": "on",
+    "track_wal_io_timing": "on",
+    "log_checkpoints": "on",
+    "log_lock_waits": "on",
+    "deadlock_timeout": "'200ms'",
+    "shared_preload_libraries": "'pg_stat_statements'",
+    "compute_query_id": "'on'",
+    "pg_stat_statements.track": "'all'",
+    "pg_stat_statements.track_planning": "'off'",
+    "pg_stat_statements.track_utility": "'off'"
+  },
+  "changes_to_clone_configuration": {
+    "default_transaction_read_only": "on",
+    "autovacuum": "off",
+    "listen_addresses": "127.0.0.1",
+    "unix_socket_directories": "disabled",
+    "paths": "all write targets contained in the new output directory"
+  },
+  "files": {
+    "runner": "9d5915c59e9c9484a0140480de309604f7210bfbad160b7d04f104e4ef961307",
+    "common": "e1d7e149ebcfadcff20bbd0349a1b96c3a3355bacc799d0c0ec898cb709b7d22"
+  },
+  "plans": [
+    {
+      "path": "force_generic_plan-0-materialized-plan.json",
+      "version": "materialized",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "585223e38f5a7013439ddf412c52003a0a5640b973afc71f4671a6a7fbecd603",
+      "execution_ms": 0.583,
+      "planning_ms": 0.008
+    },
+    {
+      "path": "force_generic_plan-1-case-plan.json",
+      "version": "case",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "d155a41adb2dbe916ce993c4b34cd5fb7d3452233cc4c578f0538e8d2d73f19a",
+      "execution_ms": 0.83,
+      "planning_ms": 0.014
+    },
+    {
+      "path": "force_generic_plan-2-case-plan.json",
+      "version": "case",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "e58f56188f7879bc653329a2e90e5bae9acc59d08da6ed8b3f1e2c0d2a010625",
+      "execution_ms": 0.578,
+      "planning_ms": 0.011
+    },
+    {
+      "path": "force_generic_plan-3-materialized-plan.json",
+      "version": "materialized",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "ff524a69b01c872232a4ac8c4269e8d9f7e084c0b2c3d934e77966a935b8ee35",
+      "execution_ms": 0.949,
+      "planning_ms": 0.022
+    },
+    {
+      "path": "force_custom_plan-0-materialized-plan.json",
+      "version": "materialized",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "c558618d8999bdfed1760f66ff11bd45decade734409f581d80ae2bb7a159061",
+      "execution_ms": 0.705,
+      "planning_ms": 0.422
+    },
+    {
+      "path": "force_custom_plan-1-case-plan.json",
+      "version": "case",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "2f6cc68007f04611061461552b86d0a88a850880b583c5e11ed445f273068091",
+      "execution_ms": 1.117,
+      "planning_ms": 0.756
+    },
+    {
+      "path": "force_custom_plan-2-case-plan.json",
+      "version": "case",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "34f33ebb30bc46823e1a50e6d8b07c7944cb687a892346c2a401bf50631933de",
+      "execution_ms": 0.731,
+      "planning_ms": 0.468
+    },
+    {
+      "path": "force_custom_plan-3-materialized-plan.json",
+      "version": "materialized",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "4d3e3b3738e0bb31d87e7976edea276e9ac183c689e814c3d25cbc5ccbd28e4e",
+      "execution_ms": 0.658,
+      "planning_ms": 0.399
+    }
+  ],
+  "benchmark": [
+    {
+      "mode": "force_generic_plan",
+      "order_index": 0,
+      "variant": "materialized",
+      "warmup_each": 12,
+      "iterations": 500,
+      "wall_seconds": 0.3646987519969116,
+      "server_exec_ms": 270.7233500000002,
+      "server_mean_ms": 0.5414467000000004,
+      "deltas": {
+        "materialized": {
+          "queryid": "-5693934731041421738",
+          "delta": {
+            "calls": 500,
+            "total_exec_time": 270.7233500000002,
+            "rows": 500,
+            "shared_blks_hit": 47500,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        },
+        "case": {
+          "queryid": "-6438818949265468966",
+          "delta": {
+            "calls": 0,
+            "total_exec_time": 0.0,
+            "rows": 0,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        }
+      },
+      "stats_path": "force_generic_plan-benchmark-stats-1.json",
+      "stats_sha256": "8eedaf236fc612f0f2e8ff0260f44556995c5f9e82d6429bafbbe582966031c2",
+      "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+    },
+    {
+      "mode": "force_generic_plan",
+      "order_index": 1,
+      "variant": "case",
+      "warmup_each": 12,
+      "iterations": 500,
+      "wall_seconds": 0.3438306919997558,
+      "server_exec_ms": 254.135361,
+      "server_mean_ms": 0.508270722,
+      "deltas": {
+        "materialized": {
+          "queryid": "-5693934731041421738",
+          "delta": {
+            "calls": 0,
+            "total_exec_time": 0.0,
+            "rows": 0,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        },
+        "case": {
+          "queryid": "-6438818949265468966",
+          "delta": {
+            "calls": 500,
+            "total_exec_time": 254.135361,
+            "rows": 500,
+            "shared_blks_hit": 47500,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        }
+      },
+      "stats_path": "force_generic_plan-benchmark-stats-2.json",
+      "stats_sha256": "c1db6025b039af8a9d0bb6d81af3e92ac356c8d4d2405c4fa630d9ada063e6ae",
+      "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+    },
+    {
+      "mode": "force_generic_plan",
+      "order_index": 2,
+      "variant": "case",
+      "warmup_each": 12,
+      "iterations": 500,
+      "wall_seconds": 0.3348447039970779,
+      "server_exec_ms": 247.7090760000001,
+      "server_mean_ms": 0.49541815200000017,
+      "deltas": {
+        "materialized": {
+          "queryid": "-5693934731041421738",
+          "delta": {
+            "calls": 0,
+            "total_exec_time": 0.0,
+            "rows": 0,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        },
+        "case": {
+          "queryid": "-6438818949265468966",
+          "delta": {
+            "calls": 500,
+            "total_exec_time": 247.7090760000001,
+            "rows": 500,
+            "shared_blks_hit": 47500,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        }
+      },
+      "stats_path": "force_generic_plan-benchmark-stats-3.json",
+      "stats_sha256": "c5a7f90f8338208d98a4ed3eb8e716971e685b0bfe0a940fc04344637b9b587b",
+      "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+    },
+    {
+      "mode": "force_generic_plan",
+      "order_index": 3,
+      "variant": "materialized",
+      "warmup_each": 12,
+      "iterations": 500,
+      "wall_seconds": 0.35464823999791406,
+      "server_exec_ms": 265.23790800000063,
+      "server_mean_ms": 0.5304758160000013,
+      "deltas": {
+        "materialized": {
+          "queryid": "-5693934731041421738",
+          "delta": {
+            "calls": 500,
+            "total_exec_time": 265.23790800000063,
+            "rows": 500,
+            "shared_blks_hit": 47500,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        },
+        "case": {
+          "queryid": "-6438818949265468966",
+          "delta": {
+            "calls": 0,
+            "total_exec_time": 0.0,
+            "rows": 0,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        }
+      },
+      "stats_path": "force_generic_plan-benchmark-stats-4.json",
+      "stats_sha256": "40ad9e525e893847034e3c58d6f95f7af87ae0ae68440e4d58bfd321892649ff",
+      "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+    },
+    {
+      "mode": "force_custom_plan",
+      "order_index": 0,
+      "variant": "materialized",
+      "warmup_each": 12,
+      "iterations": 500,
+      "wall_seconds": 0.6145056890018168,
+      "server_exec_ms": 313.9284969999999,
+      "server_mean_ms": 0.6278569939999997,
+      "deltas": {
+        "materialized": {
+          "queryid": "-5693934731041421738",
+          "delta": {
+            "calls": 500,
+            "total_exec_time": 313.9284969999999,
+            "rows": 500,
+            "shared_blks_hit": 47500,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        },
+        "case": {
+          "queryid": "-6438818949265468966",
+          "delta": {
+            "calls": 0,
+            "total_exec_time": 0.0,
+            "rows": 0,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        }
+      },
+      "stats_path": "force_custom_plan-benchmark-stats-1.json",
+      "stats_sha256": "f1612d1323de856becf40c7a07c9e52b228d60efe17152000e72d0c65f8e5c86",
+      "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+    },
+    {
+      "mode": "force_custom_plan",
+      "order_index": 1,
+      "variant": "case",
+      "warmup_each": 12,
+      "iterations": 500,
+      "wall_seconds": 0.5596479110026849,
+      "server_exec_ms": 270.44640700000036,
+      "server_mean_ms": 0.5408928140000008,
+      "deltas": {
+        "materialized": {
+          "queryid": "-5693934731041421738",
+          "delta": {
+            "calls": 0,
+            "total_exec_time": 0.0,
+            "rows": 0,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        },
+        "case": {
+          "queryid": "-6438818949265468966",
+          "delta": {
+            "calls": 500,
+            "total_exec_time": 270.44640700000036,
+            "rows": 500,
+            "shared_blks_hit": 47500,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        }
+      },
+      "stats_path": "force_custom_plan-benchmark-stats-2.json",
+      "stats_sha256": "5d34895757fd9444f39a229953eac763007583c45821f5481edd01c26b7eac4d",
+      "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+    },
+    {
+      "mode": "force_custom_plan",
+      "order_index": 2,
+      "variant": "case",
+      "warmup_each": 12,
+      "iterations": 500,
+      "wall_seconds": 0.5847745860010036,
+      "server_exec_ms": 277.2556670000008,
+      "server_mean_ms": 0.5545113340000016,
+      "deltas": {
+        "materialized": {
+          "queryid": "-5693934731041421738",
+          "delta": {
+            "calls": 0,
+            "total_exec_time": 0.0,
+            "rows": 0,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        },
+        "case": {
+          "queryid": "-6438818949265468966",
+          "delta": {
+            "calls": 500,
+            "total_exec_time": 277.2556670000008,
+            "rows": 500,
+            "shared_blks_hit": 47500,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        }
+      },
+      "stats_path": "force_custom_plan-benchmark-stats-3.json",
+      "stats_sha256": "411546a8abd1aa22085eb580ca5ae5eb64213c7d7cdb8a9019906a2fc50c20b0",
+      "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+    },
+    {
+      "mode": "force_custom_plan",
+      "order_index": 3,
+      "variant": "materialized",
+      "warmup_each": 12,
+      "iterations": 500,
+      "wall_seconds": 0.6018939330024295,
+      "server_exec_ms": 298.2241330000013,
+      "server_mean_ms": 0.5964482660000026,
+      "deltas": {
+        "materialized": {
+          "queryid": "-5693934731041421738",
+          "delta": {
+            "calls": 500,
+            "total_exec_time": 298.2241330000013,
+            "rows": 500,
+            "shared_blks_hit": 47500,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        },
+        "case": {
+          "queryid": "-6438818949265468966",
+          "delta": {
+            "calls": 0,
+            "total_exec_time": 0.0,
+            "rows": 0,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0,
+            "temp_blks_read": 0,
+            "temp_blks_written": 0,
+            "wal_bytes": 0
+          }
+        }
+      },
+      "stats_path": "force_custom_plan-benchmark-stats-4.json",
+      "stats_sha256": "4a45f0b15a7e7ae856afe95acbc44a03e50485ead33f2b93f550b23938533a64",
+      "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+    }
+  ],
+  "variant_body_sha256": {
+    "materialized": "809b8be111a698d21fadb3927872efde7978b7650bb403eb3cb1bfae8234aeeb",
+    "case": "8d196a19630c048a1b0c8dbf5bc46d89a2906e9ce2110d2f5f25b9427ed03e2f"
+  },
+  "cleanup_errors": [],
+  "started_wall": 1796642246.7934666,
+  "clone_paths": {
+    "data_directory": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/pg",
+    "hba_file": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/pg_hba.conf",
+    "ident_file": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/pg_ident.conf",
+    "external_pid_file": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/postmaster.external.pid",
+    "log_directory": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/pg-log"
+  },
+  "clone_config_sha256": "569b13d6af5e9a09d11a7751651b219c54b646adc85697bc3887f69891527ea9",
+  "port": 58849,
+  "postgres_binary_sha256": "4944085dba4adcf0f65b8fb4e698c5ac353ecff890fdc89afe8007c2547b1469",
+  "process": {
+    "pid": 9,
+    "start_ticks": 4237572,
+    "exe": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/lib/postgresql/18/bin/postgres",
+    "cmdline_sha256": "b1b55fc2c3f8491628ede608cb96f69c23aa09dfd45d219daceeb284e70f1c7f",
+    "cmdline_bytes": 317,
+    "pre_signal_identity": {
+      "pid": 9,
+      "start_ticks": 4237572,
+      "exe": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/lib/postgresql/18/bin/postgres",
+      "cmdline_sha256": "b1b55fc2c3f8491628ede608cb96f69c23aa09dfd45d219daceeb284e70f1c7f",
+      "cmdline_bytes": 317
+    }
+  },
+  "read_only_completed": true,
+  "clone_stopped": true,
+  "source_inventory_unchanged": true,
+  "source_control_unchanged": true,
+  "ended_wall": 1796642252.030722
+}

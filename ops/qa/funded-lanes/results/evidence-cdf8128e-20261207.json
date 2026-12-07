@@ -1,0 +1,75 @@
+{
+  "source_revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+  "archive": {
+    "binary_payload_read": false,
+    "bytes": 15800013,
+    "every_member_size_and_sha256_verified": true,
+    "files": 577,
+    "finished_wall": 1796642216.1439683,
+    "fixed_summary_hashes": {
+      "acl-full-schema/plan-analysis.json": "db4df08b83873d54634c818fb84901bee5284a7ad66e773a4f857d38207dab6b",
+      "acl-full-schema/run/receipt.json": "c1cdb3758413aa5a46fab8c7f315563613cc7c56c5c4c5d4e07125a440e410fb",
+      "archive-credential-scan.json": "61c9ae2f7dcc4eba6d5637660a668c82a19b7d482ea9d3578777c3bbe6523405",
+      "graceful-10000/held-conservation.json": "b1332a339e5c9355a891e7153c40f075e01bfc77e47168a440edabe2d57d3756",
+      "graceful-10000/read-only-reopen/receipt.json": "d8f19fa8d10ea9249422c4486e5b34f1c12bf0b47bb97976d93d407282eba434",
+      "graceful-10000/stage-summary.json": "8df393000a2dc687b5b52d260f62cf614e2320704ac5388002ed2df65b485651",
+      "pg-arrival-cost-comparison.json": "3b702d25a4b42f53d15f10ba781f3254bc50375029921e287c3097c6deb00d74",
+      "pg-cost-window-summary.json": "a745594c231708f1865d2d139a8815f4ca9fbbaad9b5271e136cfcf8000f4226",
+      "plan.json": "b6b6b4c988a36873706c7de11205e7e3fcc927ca2d51f8e91029d0741e33c7b4",
+      "profile-pg-10000.plan.json": "e873e59d9cdd12b036f6a96d455ba3850d91f40f8dfca9fe90c064361ff10eda",
+      "profile-pg-10000/pg-arrival-cost-analysis.json": "8c21b505dc4783d2b5fc88a5f0562e0eaa88698dbf1f44d16496cf90b3cb3279",
+      "profile-pg-10000/phase-window-summary.json": "367ae8cc45a42cb709951c309e9c88df28332ed387e292ab6258771395e8cb59",
+      "profile-pg-10000/profile-summary.json": "a75e651d83fe7163e4d4e862162ed7e2aabfa40a693fb3bcc4e7f0231dcafc97",
+      "profile-pg-10000/profiles/go-profile-comparison.json": "f70cf83da030657635b7e67174285d2d0c6ab378b8e001c5721d9441332dad0b",
+      "profile-pg-10000/profiles/go-profile-summary.json": "828c909d1b44b91062d1155adfdd5f31e69d0cd85de1ae075ab13dbe3ce661d5",
+      "profile-pg-10000/profiles/goroutine-lock-transaction-summary.json": "a6836e997958e8cc681db50586495639ff5e343c79f260fceb41832b6bacbb46",
+      "profile-pg-10000/unresolved3-index.json": "32820441bfe5c4f76e089355dfc465ca7f9e0922be8f05c0651052385b5ca2da"
+    },
+    "go_cache_read": false,
+    "library_upload_performed": false,
+    "manifest_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/archive-cdf8128e/MANIFEST.json",
+    "manifest_sha256": "4af3b92c50d67af31eaa480633d1c45438930fc33d7faf7c9d3a01a334619118",
+    "old_workspace_read": false,
+    "original_sources_preserved": true,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/newapi-concurrency-evidence-cdf8128e-20261207.tar.gz",
+    "payload_files": 576,
+    "primary_source_tree_read": false,
+    "raw_bytes": 39863757,
+    "redacted_configurations": 5,
+    "regression_directories": [
+      "writer-epoch-acl-20261207",
+      "writer-epoch-acl-20261207/postgres-fixtures/acl-plan.iPqwJZ",
+      "writer-epoch-acl-20261207/postgres-fixtures/epoch-scope-pg.CrPKI8",
+      "writer-epoch-acl-20261207/postgres-fixtures/epoch-ordinary-pg.CSpOSg",
+      "writer-epoch-acl-20261207/postgres-fixtures/epoch-acl-bench.x9WPzg"
+    ],
+    "schema": "funded-lanes-cdf-archive-receipt-v1",
+    "sha256": "05e2c02e25e74f2bf4f08bc11e4fb28a080d4b84d720d03219783c5514cedc1f",
+    "source_revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+    "started_wall": 1796642215.178434,
+    "tuning_source_tree_read": false
+  },
+  "library": {
+    "operation": "create_library_file",
+    "status": "succeeded",
+    "path": "/newapi-concurrency-evidence-cdf8128e-20261207.tar.gz",
+    "file_id": "file_00000000e3a48206b6b52ed44de46d99",
+    "library_file_id": "libfile_fde3_f-6b8cf7c02720819198404e91aa0c1a4e_9fc0f4ab199081918c2386e1658955a9",
+    "file_name": "newapi-concurrency-evidence-cdf8128e-20261207.tar.gz",
+    "current_version_number": 0,
+    "restored_from_version_number": null,
+    "xattrs": [
+      {
+        "name": "user.library-file-version",
+        "value": "0"
+      }
+    ],
+    "directory_id": "personal-root:v1",
+    "mime_type": "application/x-tar",
+    "library_artifact_type": "other",
+    "file_size_bytes": 15800013,
+    "external_connectors_accessed": false
+  },
+  "local_size_sha256_after_upload_verified": true,
+  "returned_xattrs_applied_verified": true
+}

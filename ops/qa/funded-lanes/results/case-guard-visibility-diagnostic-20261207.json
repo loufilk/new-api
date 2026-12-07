@@ -1,0 +1,39 @@
+{
+  "status": "completed",
+  "test_exit": "PASS",
+  "diagnostic_cases": 6,
+  "permission_flips": 24,
+  "physical_backend_pids": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    106
+  ],
+  "isolation": "read committed",
+  "read_only": true,
+  "command_order": [
+    "external GRANT or REVOKE commits",
+    "first EXECUTE on distinct diagnostic backend",
+    "same-connection native ACL and catalog snapshot",
+    "direct predicate",
+    "repeated EXECUTE"
+  ],
+  "old_cdf_case_first_execute_same": true,
+  "direct_and_repeated_match_committed_permission": true,
+  "scope": "extracted pure predicate in prepared READ ONLY long transaction; actual VOLATILE guard regression already passed",
+  "source": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/production-validation/visibility-diagnostic-test.go",
+    "sha256": "5da16132d9cbdad97b3f3b8de470c81733bfe34302e3b618e0b4d8287fd2b86f"
+  },
+  "log": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/production-validation/go-test-visibility-debug.log",
+    "sha256": "8bbff69d00f7507da059c6afe67a133641a5e176756cfbdf56ad81e9ffc7700f"
+  },
+  "pg_fixture": "/workspace/scratch/8e02e9fbbd4c/validation/case-visibility-debug.TkPziK",
+  "cleanup": {
+    "postmaster_pid_absent": true,
+    "stop_log": "waiting for server to shut down.... done\nserver stopped"
+  }
+}

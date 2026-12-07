@@ -1,0 +1,38 @@
+{
+  "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api-tuning",
+  "body_sha256": "8d196a19630c048a1b0c8dbf5bc46d89a2906e9ce2110d2f5f25b9427ed03e2f",
+  "body_bytes": 3194,
+  "other_29_files_unchanged": true,
+  "files": [
+    {
+      "path": "model/billing_account_admission_writer_epoch.go",
+      "sha256": "6a3e29ac2953c62f59b4e82406af5ff487110d5bad59a4dd001d0791bbe60800",
+      "bytes": 10926
+    },
+    {
+      "path": "ops/upgrade/billing-account-admission-writer-epoch-install-v1.md",
+      "sha256": "be32e19ce0ffc37fd9829dd9507efca54af6bd508b51e63db29207600c4f1b0c",
+      "bytes": 9508
+    },
+    {
+      "path": "ops/upgrade/billing-account-admission-writer-epoch-install-v1.sql",
+      "sha256": "47d92dc6ba0a2c6fc6ef24138e036663b3ad354d44d79bc2b64326c9c2c65714",
+      "bytes": 16040
+    },
+    {
+      "path": "ops/upgrade/billing-account-admission-writer-epoch-verify-v1.sql",
+      "sha256": "4163977e4688af11fbee0586a9724ae58ebdf66125e0851743e84cea60f4dae8",
+      "bytes": 8365
+    },
+    {
+      "path": "ops/upgrade/lane-runtime-v1/00-install-writer-epoch.sql",
+      "sha256": "a4add84b9650827c9ee58f45d1772cf2beddbbec3c70e5621bac15bdc717b3f7",
+      "bytes": 10002
+    },
+    {
+      "path": "model/billing_account_admission_writer_epoch_scope_postgres_test.go",
+      "sha256": "747ebcc088a886101e40b9882bf3cc3e6e3ce85af02757b041708af83e9ae006",
+      "bytes": 27940
+    }
+  ]
+}

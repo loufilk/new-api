@@ -1,0 +1,943 @@
+{
+  "schema": "funded-retired-complete-case-actual-schema-analysis-v3",
+  "formal_acceptance": false,
+  "production_changed": false,
+  "scope": "Quiet read-only copy of the actual 880 application catalog; exact original role, roster, DB and native predicates; only the complete CASE scope versus production MATERIALIZED is varied.",
+  "source_receipt": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/receipt.json",
+    "bytes": 19892,
+    "sha256": "f5e3d83cd0f3b5e4bf622755fe564b6dae71bc8cd966ecc6d4630b73f4d63d7a"
+  },
+  "source_script": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/readonly_case_explain_v3.py",
+    "bytes": 25504,
+    "sha256": "9d5915c59e9c9484a0140480de309604f7210bfbad160b7d04f104e4ef961307"
+  },
+  "previous_attempts": {
+    "initial_reporter_error": {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run/receipt.json",
+      "bytes": 6445,
+      "sha256": "ba64a2c23b23a6a18ede0937f7321fc3e41fa12f57e4a3f30f65df505c496fe0"
+    },
+    "incomplete_case_no_gain": {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/plan-benchmark-analysis.json",
+      "bytes": 37300,
+      "sha256": "daa4b1851d5d9f9abc8b9237c51e70e24531e4a308778293309aa6907b5b1162"
+    }
+  },
+  "financial_before": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/financial-before.json",
+    "bytes": 415,
+    "sha256": "133154ee07ec70081404cb7f77bea683b64821c54a554467d93a853d38cb47e0"
+  },
+  "financial_after": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/financial-after.json",
+    "bytes": 415,
+    "sha256": "133154ee07ec70081404cb7f77bea683b64821c54a554467d93a853d38cb47e0"
+  },
+  "financial_equal": true,
+  "variant_body_sha256": {
+    "materialized": "809b8be111a698d21fadb3927872efde7978b7650bb403eb3cb1bfae8234aeeb",
+    "case": "8d196a19630c048a1b0c8dbf5bc46d89a2906e9ce2110d2f5f25b9427ed03e2f"
+  },
+  "plan_details": [
+    {
+      "artifact": {
+        "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/force_generic_plan-0-materialized-plan.json",
+        "bytes": 22282,
+        "sha256": "585223e38f5a7013439ddf412c52003a0a5640b973afc71f4671a6a7fbecd603"
+      },
+      "mode": "force_generic_plan",
+      "variant": "materialized",
+      "execution_ms": 0.583,
+      "planning_ms": 0.008,
+      "nodes": [
+        {
+          "type": "Seq Scan",
+          "relation": "pg_class",
+          "cte": null,
+          "subplan": null,
+          "rows": 433.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.166,
+          "filter": "(c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))",
+          "join_filter": null,
+          "rows_removed_by_filter": 1304,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": null,
+          "rows": 1.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.002,
+          "filter": "(n.nspname = 'public'::name)",
+          "join_filter": null,
+          "rows_removed_by_filter": 6,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": "SubPlan 5",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.003,
+          "filter": "((n_1.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n_1.oid, 'CREATE'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 7,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "CTE Scan",
+          "relation": null,
+          "cte": "public_relations",
+          "subplan": "SubPlan 6",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.487,
+          "filter": "((c_1.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,REFERENCES'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 214,
+          "rows_removed_by_join_filter": null
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/force_generic_plan-1-case-plan.json",
+        "bytes": 19272,
+        "sha256": "d155a41adb2dbe916ce993c4b34cd5fb7d3452233cc4c578f0538e8d2d73f19a"
+      },
+      "mode": "force_generic_plan",
+      "variant": "case",
+      "execution_ms": 0.83,
+      "planning_ms": 0.014,
+      "nodes": [
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": "SubPlan 4",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.005,
+          "filter": "((n.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n.oid, 'CREATE'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 7,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Nested Loop",
+          "relation": null,
+          "cte": null,
+          "subplan": "SubPlan 5",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.727,
+          "filter": null,
+          "join_filter": "((c.relnamespace = n_1.oid) AND CASE WHEN ((c.relnamespace = n_1.oid) AND (n_1.nspname = 'public'::name) AND (c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))) THEN ((c.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c.oid, 'INSERT,UPDATE,REFERENCES'::text)) ELSE false END)",
+          "rows_removed_by_filter": null,
+          "rows_removed_by_join_filter": 433
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": null,
+          "rows": 1.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.002,
+          "filter": "(n_1.nspname = 'public'::name)",
+          "join_filter": null,
+          "rows_removed_by_filter": 6,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_class",
+          "cte": null,
+          "subplan": null,
+          "rows": 433.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.209,
+          "filter": "(c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))",
+          "join_filter": null,
+          "rows_removed_by_filter": 1304,
+          "rows_removed_by_join_filter": null
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/force_generic_plan-2-case-plan.json",
+        "bytes": 19273,
+        "sha256": "e58f56188f7879bc653329a2e90e5bae9acc59d08da6ed8b3f1e2c0d2a010625"
+      },
+      "mode": "force_generic_plan",
+      "variant": "case",
+      "execution_ms": 0.578,
+      "planning_ms": 0.011,
+      "nodes": [
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": "SubPlan 4",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.003,
+          "filter": "((n.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n.oid, 'CREATE'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 7,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Nested Loop",
+          "relation": null,
+          "cte": null,
+          "subplan": "SubPlan 5",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.505,
+          "filter": null,
+          "join_filter": "((c.relnamespace = n_1.oid) AND CASE WHEN ((c.relnamespace = n_1.oid) AND (n_1.nspname = 'public'::name) AND (c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))) THEN ((c.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c.oid, 'INSERT,UPDATE,REFERENCES'::text)) ELSE false END)",
+          "rows_removed_by_filter": null,
+          "rows_removed_by_join_filter": 433
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": null,
+          "rows": 1.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.002,
+          "filter": "(n_1.nspname = 'public'::name)",
+          "join_filter": null,
+          "rows_removed_by_filter": 6,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_class",
+          "cte": null,
+          "subplan": null,
+          "rows": 433.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.178,
+          "filter": "(c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))",
+          "join_filter": null,
+          "rows_removed_by_filter": 1304,
+          "rows_removed_by_join_filter": null
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/force_generic_plan-3-materialized-plan.json",
+        "bytes": 22280,
+        "sha256": "ff524a69b01c872232a4ac8c4269e8d9f7e084c0b2c3d934e77966a935b8ee35"
+      },
+      "mode": "force_generic_plan",
+      "variant": "materialized",
+      "execution_ms": 0.949,
+      "planning_ms": 0.022,
+      "nodes": [
+        {
+          "type": "Seq Scan",
+          "relation": "pg_class",
+          "cte": null,
+          "subplan": null,
+          "rows": 433.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.437,
+          "filter": "(c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))",
+          "join_filter": null,
+          "rows_removed_by_filter": 1304,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": null,
+          "rows": 1.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.002,
+          "filter": "(n.nspname = 'public'::name)",
+          "join_filter": null,
+          "rows_removed_by_filter": 6,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": "SubPlan 5",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.004,
+          "filter": "((n_1.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n_1.oid, 'CREATE'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 7,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "CTE Scan",
+          "relation": null,
+          "cte": "public_relations",
+          "subplan": "SubPlan 6",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.853,
+          "filter": "((c_1.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,REFERENCES'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 214,
+          "rows_removed_by_join_filter": null
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/force_custom_plan-0-materialized-plan.json",
+        "bytes": 22301,
+        "sha256": "c558618d8999bdfed1760f66ff11bd45decade734409f581d80ae2bb7a159061"
+      },
+      "mode": "force_custom_plan",
+      "variant": "materialized",
+      "execution_ms": 0.705,
+      "planning_ms": 0.422,
+      "nodes": [
+        {
+          "type": "Seq Scan",
+          "relation": "pg_class",
+          "cte": null,
+          "subplan": null,
+          "rows": 433.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.189,
+          "filter": "(c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))",
+          "join_filter": null,
+          "rows_removed_by_filter": 1304,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": null,
+          "rows": 1.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.002,
+          "filter": "(n.nspname = 'public'::name)",
+          "join_filter": null,
+          "rows_removed_by_filter": 6,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": "SubPlan 5",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.003,
+          "filter": "((n_1.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n_1.oid, 'CREATE'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 7,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "CTE Scan",
+          "relation": null,
+          "cte": "public_relations",
+          "subplan": "SubPlan 6",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.633,
+          "filter": "((c_1.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,REFERENCES'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 214,
+          "rows_removed_by_join_filter": null
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/force_custom_plan-1-case-plan.json",
+        "bytes": 19295,
+        "sha256": "2f6cc68007f04611061461552b86d0a88a850880b583c5e11ed445f273068091"
+      },
+      "mode": "force_custom_plan",
+      "variant": "case",
+      "execution_ms": 1.117,
+      "planning_ms": 0.756,
+      "nodes": [
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": "SubPlan 4",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.005,
+          "filter": "((n.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n.oid, 'CREATE'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 7,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Nested Loop",
+          "relation": null,
+          "cte": null,
+          "subplan": "SubPlan 5",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.838,
+          "filter": null,
+          "join_filter": "((c.relnamespace = n_1.oid) AND CASE WHEN ((c.relnamespace = n_1.oid) AND (n_1.nspname = 'public'::name) AND (c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))) THEN ((c.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c.oid, 'INSERT,UPDATE,REFERENCES'::text)) ELSE false END)",
+          "rows_removed_by_filter": null,
+          "rows_removed_by_join_filter": 433
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": null,
+          "rows": 1.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.002,
+          "filter": "(n_1.nspname = 'public'::name)",
+          "join_filter": null,
+          "rows_removed_by_filter": 6,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_class",
+          "cte": null,
+          "subplan": null,
+          "rows": 433.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.298,
+          "filter": "(c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))",
+          "join_filter": null,
+          "rows_removed_by_filter": 1304,
+          "rows_removed_by_join_filter": null
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/force_custom_plan-2-case-plan.json",
+        "bytes": 19295,
+        "sha256": "34f33ebb30bc46823e1a50e6d8b07c7944cb687a892346c2a401bf50631933de"
+      },
+      "mode": "force_custom_plan",
+      "variant": "case",
+      "execution_ms": 0.731,
+      "planning_ms": 0.468,
+      "nodes": [
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": "SubPlan 4",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.004,
+          "filter": "((n.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n.oid, 'CREATE'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 7,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Nested Loop",
+          "relation": null,
+          "cte": null,
+          "subplan": "SubPlan 5",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.649,
+          "filter": null,
+          "join_filter": "((c.relnamespace = n_1.oid) AND CASE WHEN ((c.relnamespace = n_1.oid) AND (n_1.nspname = 'public'::name) AND (c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))) THEN ((c.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c.oid, 'INSERT,UPDATE,REFERENCES'::text)) ELSE false END)",
+          "rows_removed_by_filter": null,
+          "rows_removed_by_join_filter": 433
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": null,
+          "rows": 1.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.002,
+          "filter": "(n_1.nspname = 'public'::name)",
+          "join_filter": null,
+          "rows_removed_by_filter": 6,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_class",
+          "cte": null,
+          "subplan": null,
+          "rows": 433.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.244,
+          "filter": "(c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))",
+          "join_filter": null,
+          "rows_removed_by_filter": 1304,
+          "rows_removed_by_join_filter": null
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/writer-epoch-case-20261207/run-v3/force_custom_plan-3-materialized-plan.json",
+        "bytes": 22302,
+        "sha256": "4d3e3b3738e0bb31d87e7976edea276e9ac183c689e814c3d25cbc5ccbd28e4e"
+      },
+      "mode": "force_custom_plan",
+      "variant": "materialized",
+      "execution_ms": 0.658,
+      "planning_ms": 0.399,
+      "nodes": [
+        {
+          "type": "Seq Scan",
+          "relation": "pg_class",
+          "cte": null,
+          "subplan": null,
+          "rows": 433.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.231,
+          "filter": "(c.relkind = ANY ('{r,p,v,m,f}'::\"char\"[]))",
+          "join_filter": null,
+          "rows_removed_by_filter": 1304,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": null,
+          "rows": 1.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.002,
+          "filter": "(n.nspname = 'public'::name)",
+          "join_filter": null,
+          "rows_removed_by_filter": 6,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "Seq Scan",
+          "relation": "pg_namespace",
+          "cte": null,
+          "subplan": "SubPlan 5",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.004,
+          "filter": "((n_1.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n_1.oid, 'CREATE'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 7,
+          "rows_removed_by_join_filter": null
+        },
+        {
+          "type": "CTE Scan",
+          "relation": null,
+          "cte": "public_relations",
+          "subplan": "SubPlan 6",
+          "rows": 0.0,
+          "loops": 1,
+          "inclusive_total_ms": 0.586,
+          "filter": "((c_1.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,REFERENCES'::text))",
+          "join_filter": null,
+          "rows_removed_by_filter": 214,
+          "rows_removed_by_join_filter": null
+        }
+      ]
+    }
+  ],
+  "modes": {
+    "force_generic_plan": {
+      "materialized": {
+        "calls": 1000,
+        "server_exec_ms": 535.9612580000008,
+        "mean_server_exec_ms": 0.5359612580000008,
+        "wall_seconds": 0.7193469919948257,
+        "blocks": [
+          {
+            "mode": "force_generic_plan",
+            "order_index": 0,
+            "variant": "materialized",
+            "warmup_each": 12,
+            "iterations": 500,
+            "wall_seconds": 0.3646987519969116,
+            "server_exec_ms": 270.7233500000002,
+            "server_mean_ms": 0.5414467000000004,
+            "deltas": {
+              "materialized": {
+                "queryid": "-5693934731041421738",
+                "delta": {
+                  "calls": 500,
+                  "total_exec_time": 270.7233500000002,
+                  "rows": 500,
+                  "shared_blks_hit": 47500,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              },
+              "case": {
+                "queryid": "-6438818949265468966",
+                "delta": {
+                  "calls": 0,
+                  "total_exec_time": 0.0,
+                  "rows": 0,
+                  "shared_blks_hit": 0,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              }
+            },
+            "stats_path": "force_generic_plan-benchmark-stats-1.json",
+            "stats_sha256": "8eedaf236fc612f0f2e8ff0260f44556995c5f9e82d6429bafbbe582966031c2",
+            "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+          },
+          {
+            "mode": "force_generic_plan",
+            "order_index": 3,
+            "variant": "materialized",
+            "warmup_each": 12,
+            "iterations": 500,
+            "wall_seconds": 0.35464823999791406,
+            "server_exec_ms": 265.23790800000063,
+            "server_mean_ms": 0.5304758160000013,
+            "deltas": {
+              "materialized": {
+                "queryid": "-5693934731041421738",
+                "delta": {
+                  "calls": 500,
+                  "total_exec_time": 265.23790800000063,
+                  "rows": 500,
+                  "shared_blks_hit": 47500,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              },
+              "case": {
+                "queryid": "-6438818949265468966",
+                "delta": {
+                  "calls": 0,
+                  "total_exec_time": 0.0,
+                  "rows": 0,
+                  "shared_blks_hit": 0,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              }
+            },
+            "stats_path": "force_generic_plan-benchmark-stats-4.json",
+            "stats_sha256": "40ad9e525e893847034e3c58d6f95f7af87ae0ae68440e4d58bfd321892649ff",
+            "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+          }
+        ]
+      },
+      "case": {
+        "calls": 1000,
+        "server_exec_ms": 501.8444370000001,
+        "mean_server_exec_ms": 0.501844437,
+        "wall_seconds": 0.6786753959968337,
+        "blocks": [
+          {
+            "mode": "force_generic_plan",
+            "order_index": 1,
+            "variant": "case",
+            "warmup_each": 12,
+            "iterations": 500,
+            "wall_seconds": 0.3438306919997558,
+            "server_exec_ms": 254.135361,
+            "server_mean_ms": 0.508270722,
+            "deltas": {
+              "materialized": {
+                "queryid": "-5693934731041421738",
+                "delta": {
+                  "calls": 0,
+                  "total_exec_time": 0.0,
+                  "rows": 0,
+                  "shared_blks_hit": 0,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              },
+              "case": {
+                "queryid": "-6438818949265468966",
+                "delta": {
+                  "calls": 500,
+                  "total_exec_time": 254.135361,
+                  "rows": 500,
+                  "shared_blks_hit": 47500,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              }
+            },
+            "stats_path": "force_generic_plan-benchmark-stats-2.json",
+            "stats_sha256": "c1db6025b039af8a9d0bb6d81af3e92ac356c8d4d2405c4fa630d9ada063e6ae",
+            "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+          },
+          {
+            "mode": "force_generic_plan",
+            "order_index": 2,
+            "variant": "case",
+            "warmup_each": 12,
+            "iterations": 500,
+            "wall_seconds": 0.3348447039970779,
+            "server_exec_ms": 247.7090760000001,
+            "server_mean_ms": 0.49541815200000017,
+            "deltas": {
+              "materialized": {
+                "queryid": "-5693934731041421738",
+                "delta": {
+                  "calls": 0,
+                  "total_exec_time": 0.0,
+                  "rows": 0,
+                  "shared_blks_hit": 0,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              },
+              "case": {
+                "queryid": "-6438818949265468966",
+                "delta": {
+                  "calls": 500,
+                  "total_exec_time": 247.7090760000001,
+                  "rows": 500,
+                  "shared_blks_hit": 47500,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              }
+            },
+            "stats_path": "force_generic_plan-benchmark-stats-3.json",
+            "stats_sha256": "c5a7f90f8338208d98a4ed3eb8e716971e685b0bfe0a940fc04344637b9b587b",
+            "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+          }
+        ]
+      },
+      "case_server_mean_change_fraction": -0.06365538644959434,
+      "case_wall_change_fraction": -0.056539606685787724
+    },
+    "force_custom_plan": {
+      "materialized": {
+        "calls": 1000,
+        "server_exec_ms": 612.1526300000012,
+        "mean_server_exec_ms": 0.6121526300000012,
+        "wall_seconds": 1.2163996220042463,
+        "blocks": [
+          {
+            "mode": "force_custom_plan",
+            "order_index": 0,
+            "variant": "materialized",
+            "warmup_each": 12,
+            "iterations": 500,
+            "wall_seconds": 0.6145056890018168,
+            "server_exec_ms": 313.9284969999999,
+            "server_mean_ms": 0.6278569939999997,
+            "deltas": {
+              "materialized": {
+                "queryid": "-5693934731041421738",
+                "delta": {
+                  "calls": 500,
+                  "total_exec_time": 313.9284969999999,
+                  "rows": 500,
+                  "shared_blks_hit": 47500,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              },
+              "case": {
+                "queryid": "-6438818949265468966",
+                "delta": {
+                  "calls": 0,
+                  "total_exec_time": 0.0,
+                  "rows": 0,
+                  "shared_blks_hit": 0,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              }
+            },
+            "stats_path": "force_custom_plan-benchmark-stats-1.json",
+            "stats_sha256": "f1612d1323de856becf40c7a07c9e52b228d60efe17152000e72d0c65f8e5c86",
+            "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+          },
+          {
+            "mode": "force_custom_plan",
+            "order_index": 3,
+            "variant": "materialized",
+            "warmup_each": 12,
+            "iterations": 500,
+            "wall_seconds": 0.6018939330024295,
+            "server_exec_ms": 298.2241330000013,
+            "server_mean_ms": 0.5964482660000026,
+            "deltas": {
+              "materialized": {
+                "queryid": "-5693934731041421738",
+                "delta": {
+                  "calls": 500,
+                  "total_exec_time": 298.2241330000013,
+                  "rows": 500,
+                  "shared_blks_hit": 47500,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              },
+              "case": {
+                "queryid": "-6438818949265468966",
+                "delta": {
+                  "calls": 0,
+                  "total_exec_time": 0.0,
+                  "rows": 0,
+                  "shared_blks_hit": 0,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              }
+            },
+            "stats_path": "force_custom_plan-benchmark-stats-4.json",
+            "stats_sha256": "4a45f0b15a7e7ae856afe95acbc44a03e50485ead33f2b93f550b23938533a64",
+            "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+          }
+        ]
+      },
+      "case": {
+        "calls": 1000,
+        "server_exec_ms": 547.7020740000012,
+        "mean_server_exec_ms": 0.5477020740000011,
+        "wall_seconds": 1.1444224970036885,
+        "blocks": [
+          {
+            "mode": "force_custom_plan",
+            "order_index": 1,
+            "variant": "case",
+            "warmup_each": 12,
+            "iterations": 500,
+            "wall_seconds": 0.5596479110026849,
+            "server_exec_ms": 270.44640700000036,
+            "server_mean_ms": 0.5408928140000008,
+            "deltas": {
+              "materialized": {
+                "queryid": "-5693934731041421738",
+                "delta": {
+                  "calls": 0,
+                  "total_exec_time": 0.0,
+                  "rows": 0,
+                  "shared_blks_hit": 0,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              },
+              "case": {
+                "queryid": "-6438818949265468966",
+                "delta": {
+                  "calls": 500,
+                  "total_exec_time": 270.44640700000036,
+                  "rows": 500,
+                  "shared_blks_hit": 47500,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              }
+            },
+            "stats_path": "force_custom_plan-benchmark-stats-2.json",
+            "stats_sha256": "5d34895757fd9444f39a229953eac763007583c45821f5481edd01c26b7eac4d",
+            "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+          },
+          {
+            "mode": "force_custom_plan",
+            "order_index": 2,
+            "variant": "case",
+            "warmup_each": 12,
+            "iterations": 500,
+            "wall_seconds": 0.5847745860010036,
+            "server_exec_ms": 277.2556670000008,
+            "server_mean_ms": 0.5545113340000016,
+            "deltas": {
+              "materialized": {
+                "queryid": "-5693934731041421738",
+                "delta": {
+                  "calls": 0,
+                  "total_exec_time": 0.0,
+                  "rows": 0,
+                  "shared_blks_hit": 0,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              },
+              "case": {
+                "queryid": "-6438818949265468966",
+                "delta": {
+                  "calls": 500,
+                  "total_exec_time": 277.2556670000008,
+                  "rows": 500,
+                  "shared_blks_hit": 47500,
+                  "shared_blks_read": 0,
+                  "temp_blks_read": 0,
+                  "temp_blks_written": 0,
+                  "wal_bytes": 0
+                }
+              }
+            },
+            "stats_path": "force_custom_plan-benchmark-stats-3.json",
+            "stats_sha256": "411546a8abd1aa22085eb580ca5ae5eb64213c7d7cdb8a9019906a2fc50c20b0",
+            "server_semantics": "PGSS execution elapsed only; query planning is not timed separately; wall includes psql/protocol and result handling. One read-only transaction per block, no concurrent workload."
+          }
+        ]
+      },
+      "case_server_mean_change_fraction": -0.10528510838873617,
+      "case_wall_change_fraction": -0.05917226847042423
+    }
+  },
+  "interpretation": [
+    "The unchanged original JOIN and WHERE scope remain; CASE WHEN additionally binds c.relnamespace=n.oid, public namespace and all five original relation kinds before the unchanged native permission OR.",
+    "Both generic/custom plans retain complete scope inside CASE and have no materialized CTE. Native permission evaluation is guarded by complete scope; actual individual native-function call counts are not instrumented.",
+    "ABBA uses 12 equal warmups per variant, four 500-execution blocks per plan mode, one read-only transaction per block, existing PGSS track=all/planning=off/utility=off, and unchanged stats_reset/dealloc/query identity.",
+    "The full CASE has a small measured gain in this single quiet actual-schema run. This establishes a candidate worth semantic regression review, not an HTTP throughput result.",
+    "All original/native masks, role, DB, schema, membership and backend predicates remain; no attacl interpretation, cross-transaction cache, writer lock or financial commit change.",
+    "No production file was edited; original source PG inventory/control and cloned financial summary are unchanged and all owned diagnostic processes stopped."
+  ]
+}

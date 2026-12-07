@@ -1,0 +1,410 @@
+{
+  "capture_observation": {
+    "880e8263": {
+      "cpu-25s.pb.gz": {
+        "actual_start_seconds": 5.0010744749961304,
+        "bytes": 166123,
+        "elapsed_ms": 25300.66431600426,
+        "planned_start_seconds": 5,
+        "sha256": "02e0c85437c7f01e17eb3787dee6c72c3adc801ba88f0e95b5b73bd2f3968baf"
+      },
+      "goroutine-05.txt": {
+        "actual_start_seconds": 5.000923241997953,
+        "bytes": 5700145,
+        "elapsed_ms": 323.9098019985249,
+        "planned_start_seconds": 5,
+        "sha256": "1552f97447d4688538c68dbb0dfa1c23981525670ea554ba5a02f3993e8ae306"
+      },
+      "goroutine-20.txt": {
+        "actual_start_seconds": 20.002432533998217,
+        "bytes": 13712439,
+        "elapsed_ms": 715.4377760016359,
+        "planned_start_seconds": 20,
+        "sha256": "360092fc1c5e38d5bf32898ec99c418cff165e7baffd676bfc7afab144931d5b"
+      }
+    },
+    "cdf8128e": {
+      "cpu-25s.pb.gz": {
+        "actual_start_seconds": 5.00424615600059,
+        "bytes": 169387,
+        "elapsed_ms": 25122.84294100391,
+        "planned_start_seconds": 5,
+        "sha256": "fc9b6b7f779bdcb989c3aa258e9455d76b504ac0e612cb4503be7eecdb14712e"
+      },
+      "goroutine-05.txt": {
+        "actual_start_seconds": 5.004169896004896,
+        "bytes": 4706963,
+        "elapsed_ms": 281.8451919956715,
+        "planned_start_seconds": 5,
+        "sha256": "5bae5457a0c063245378a199fe9aba4b587b3058bfb95cb6bd24e7348d2f3e29"
+      },
+      "goroutine-20.txt": {
+        "actual_start_seconds": 20.018059961999825,
+        "bytes": 10576226,
+        "elapsed_ms": 583.278843005246,
+        "planned_start_seconds": 20,
+        "sha256": "99cfc50a5fe1ea553e216776ea98a9cb179ee33712f80f2da148a09b1a8f43f4"
+      }
+    }
+  },
+  "cpu": {
+    "880e8263": {
+      "duration_seconds": 25.0,
+      "sampled_core_equivalent": 1.252,
+      "sampled_cpu_seconds": 31.3,
+      "samples_not_attributed_to_flat_rows_ms": 10.0
+    },
+    "cdf8128e": {
+      "duration_seconds": 25.0,
+      "sampled_core_equivalent": 1.364,
+      "sampled_cpu_seconds": 34.1,
+      "samples_not_attributed_to_flat_rows_ms": 0.0
+    }
+  },
+  "cpu_metrics_nonadditive": {
+    "880e8263": {
+      "allocate": {
+        "cum_ms": 3120.0,
+        "cum_pct": 9.97,
+        "flat_ms": 200.0,
+        "flat_pct": 0.64,
+        "function": "runtime.mallocgc"
+      },
+      "authority_client": {
+        "cum_ms": 1810.0,
+        "cum_pct": 5.78,
+        "flat_ms": 10.0,
+        "flat_pct": 0.032,
+        "function": "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).lockAuthority"
+      },
+      "gc_assist": {
+        "cum_ms": 420.0,
+        "cum_pct": 1.34,
+        "flat_ms": 10.0,
+        "flat_pct": 0.032,
+        "function": "runtime.gcAssistAlloc"
+      },
+      "gc_background": {
+        "cum_ms": 2800.0,
+        "cum_pct": 8.95,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "runtime.gcBgMarkWorker"
+      },
+      "gorm_transaction": {
+        "cum_ms": 14940.0,
+        "cum_pct": 47.73,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "gorm.io/gorm.(*DB).Transaction"
+      },
+      "goroutine_capture": {
+        "cum_ms": 600.0,
+        "cum_pct": 1.92,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "runtime/pprof.writeGoroutineStacks"
+      },
+      "group_finish": {
+        "cum_ms": 2090.0,
+        "cum_pct": 6.68,
+        "flat_ms": 10.0,
+        "flat_pct": 0.032,
+        "function": "github.com/QuantumNous/new-api/model.(*GroupConfigRead).Finish"
+      },
+      "group_version_read": {
+        "cum_ms": 3040.0,
+        "cum_pct": 9.71,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "github.com/QuantumNous/new-api/model.readGroupConfigVersion"
+      },
+      "logger_explain": {
+        "cum_ms": 100.0,
+        "cum_pct": 0.32,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "gorm.io/gorm/logger.ExplainSQL"
+      },
+      "logger_trace": {
+        "cum_ms": 30.0,
+        "cum_pct": 0.096,
+        "flat_ms": 30.0,
+        "flat_pct": 0.096,
+        "function": "gorm.io/gorm/logger.(*logger).Trace"
+      },
+      "network_read": {
+        "cum_ms": 880.0,
+        "cum_pct": 2.81,
+        "flat_ms": 40.0,
+        "flat_pct": 0.13,
+        "function": "internal/poll.(*FD).Read"
+      },
+      "network_write": {
+        "cum_ms": 5490.0,
+        "cum_pct": 17.54,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "internal/poll.(*FD).Write"
+      },
+      "sql_flush": {
+        "cum_ms": 4960.0,
+        "cum_pct": 15.85,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "github.com/jackc/pgx/v5/pgconn.(*PgConn).flushWithPotentialWriteReadDeadlock"
+      },
+      "sql_protocol_flush": {
+        "cum_ms": 4880.0,
+        "cum_pct": 15.59,
+        "flat_ms": 40.0,
+        "flat_pct": 0.13,
+        "function": "github.com/jackc/pgx/v5/pgproto3.(*Frontend).Flush"
+      },
+      "sql_protocol_receive": {
+        "cum_ms": 1120.0,
+        "cum_pct": 3.58,
+        "flat_ms": 80.0,
+        "flat_pct": 0.26,
+        "function": "github.com/jackc/pgx/v5/pgproto3.(*Frontend).Receive"
+      },
+      "sql_query_context": {
+        "cum_ms": 6220.0,
+        "cum_pct": 19.87,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "github.com/jackc/pgx/v5/stdlib.(*Conn).QueryContext"
+      },
+      "sql_sanitize": {
+        "cum_ms": 450.0,
+        "cum_pct": 1.44,
+        "flat_ms": 40.0,
+        "flat_pct": 0.13,
+        "function": "github.com/jackc/pgx/v5/internal/sanitize.SanitizeSQL"
+      },
+      "syscall_self": {
+        "cum_ms": 6310.0,
+        "cum_pct": 20.16,
+        "flat_ms": 6310.0,
+        "flat_pct": 20.16,
+        "function": "internal/runtime/syscall/linux.Syscall6"
+      }
+    },
+    "cdf8128e": {
+      "allocate": {
+        "cum_ms": 3300.0,
+        "cum_pct": 9.68,
+        "flat_ms": 280.0,
+        "flat_pct": 0.82,
+        "function": "runtime.mallocgc"
+      },
+      "authority_client": {
+        "cum_ms": 2310.0,
+        "cum_pct": 6.77,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "github.com/QuantumNous/new-api/model.(*FundedLaneRuntimeV1).lockAuthority"
+      },
+      "gc_assist": {
+        "cum_ms": 530.0,
+        "cum_pct": 1.55,
+        "flat_ms": 10.0,
+        "flat_pct": 0.029,
+        "function": "runtime.gcAssistAlloc"
+      },
+      "gc_background": {
+        "cum_ms": 2820.0,
+        "cum_pct": 8.27,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "runtime.gcBgMarkWorker"
+      },
+      "gorm_transaction": {
+        "cum_ms": 17400.0,
+        "cum_pct": 51.03,
+        "flat_ms": 10.0,
+        "flat_pct": 0.029,
+        "function": "gorm.io/gorm.(*DB).Transaction"
+      },
+      "goroutine_capture": {
+        "cum_ms": 670.0,
+        "cum_pct": 1.96,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "runtime/pprof.writeGoroutineStacks"
+      },
+      "group_finish": {
+        "cum_ms": 2160.0,
+        "cum_pct": 6.33,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "github.com/QuantumNous/new-api/model.(*GroupConfigRead).Finish"
+      },
+      "group_version_read": {
+        "cum_ms": 3130.0,
+        "cum_pct": 9.18,
+        "flat_ms": 20.0,
+        "flat_pct": 0.059,
+        "function": "github.com/QuantumNous/new-api/model.readGroupConfigVersion"
+      },
+      "logger_explain": {
+        "cum_ms": 160.0,
+        "cum_pct": 0.47,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "gorm.io/gorm/logger.ExplainSQL"
+      },
+      "logger_trace": {
+        "cum_ms": 20.0,
+        "cum_pct": 0.059,
+        "flat_ms": 20.0,
+        "flat_pct": 0.059,
+        "function": "gorm.io/gorm/logger.(*logger).Trace"
+      },
+      "network_read": {
+        "cum_ms": 870.0,
+        "cum_pct": 2.55,
+        "flat_ms": 50.0,
+        "flat_pct": 0.15,
+        "function": "internal/poll.(*FD).Read"
+      },
+      "network_write": {
+        "cum_ms": 6050.0,
+        "cum_pct": 17.74,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "internal/poll.(*FD).Write"
+      },
+      "sql_flush": {
+        "cum_ms": 5450.0,
+        "cum_pct": 15.98,
+        "flat_ms": 20.0,
+        "flat_pct": 0.059,
+        "function": "github.com/jackc/pgx/v5/pgconn.(*PgConn).flushWithPotentialWriteReadDeadlock"
+      },
+      "sql_protocol_flush": {
+        "cum_ms": 5200.0,
+        "cum_pct": 15.25,
+        "flat_ms": 40.0,
+        "flat_pct": 0.12,
+        "function": "github.com/jackc/pgx/v5/pgproto3.(*Frontend).Flush"
+      },
+      "sql_protocol_receive": {
+        "cum_ms": 950.0,
+        "cum_pct": 2.79,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "github.com/jackc/pgx/v5/pgproto3.(*Frontend).Receive"
+      },
+      "sql_query_context": {
+        "cum_ms": 6750.0,
+        "cum_pct": 19.79,
+        "flat_ms": 30.0,
+        "flat_pct": 0.088,
+        "function": "github.com/jackc/pgx/v5/stdlib.(*Conn).QueryContext"
+      },
+      "sql_sanitize": {
+        "cum_ms": 380.0,
+        "cum_pct": 1.11,
+        "flat_ms": 0.0,
+        "flat_pct": 0.0,
+        "function": "github.com/jackc/pgx/v5/internal/sanitize.SanitizeSQL"
+      },
+      "syscall_self": {
+        "cum_ms": 6890.0,
+        "cum_pct": 20.21,
+        "flat_ms": 6890.0,
+        "flat_pct": 20.21,
+        "function": "internal/runtime/syscall/linux.Syscall6"
+      }
+    }
+  },
+  "findings_zh": [
+    "两轮均计划在 t5 开始采集 25 秒 CPU，协程快照为 t5/t20。采样 CPU 合计 31.30→34.10 秒，约 1.252→1.364 核；这是跨线程采样 CPU，不是请求墙钟或 /proc 实测计数。",
+    "DB.conn 顶层 select/runnable 的真实排队数 t5 为 204→92，t20 为 920→485。cdf t20 仍在 Reserve 216、Prepare 71、Send fence 65、Observe 51、Settle 82 等待连接，入场和终态仍共用有限池。",
+    "880 t20 的 920 中有 Group version 57、调用拦截 2，其余 861 为 funded 五阶段；cdf t20 的 485 均为 funded 五阶段。四个快照的 Group RWMutex 等待均为 0，cdf 两个快照没有 Group 取连接等待。",
+    "Group version 读取累计 CPU 3.04→3.13 秒，背景 GC 2.80→2.82 秒，GC assist 0.42→0.53 秒。快照与样本没有显示 Group 本地读写锁或 GC 成为新的主导等待/CPU 点。",
+    "SQL 客户端协议仍为主要可见调用链：PgConn flush 累计 4.96→5.45 秒，Frontend.Flush 4.88→5.20 秒，Frontend.Receive 1.12→0.95 秒。Syscall6 自身样本 6.31→6.89 秒，约各轮总 CPU 的 20%；系统调用包含其他网络，不能全归 SQL。",
+    "GORM Transaction 累计 14.94→17.40 秒，包含其子查询、协议与其他函数；所有 cum 行互相重叠，不能叠加或当作纯 GORM 开销。logger.Trace 0.03→0.02 秒、ExplainSQL 0.10→0.16 秒，没有 logger 主导采样 CPU 的证据。",
+    "goroutine 输出采集墙钟 t5 为 323.910→281.845 毫秒，t20 为 715.438→583.279 毫秒；writeGoroutineStacks 累计 CPU 0.60→0.67 秒。CPU 采样与这些采集开销保留，不能把 HTTP RTT、CPU 与墙钟相加或直接扣除。",
+    "cdf driver 另增加实际进程环境白名单及可见 cgroup 采样；该观察成本保留在新仪器化诊断中。两次同标称窗口的对照用于定位队列与调用链，不替代原正式延迟/财务 gate。"
+  ],
+  "formal_acceptance": false,
+  "schema": "funded-cdf-vs-880-go-profile-summary-v1",
+  "scope": {
+    "analysis_go_maxprocs": 1,
+    "cpu_rows_units": "milliseconds; flat=self, cum=inclusive/nonadditive",
+    "database_or_application_load_started": false,
+    "goroutine_files_read": 4,
+    "original_profile_hashes_verified": true,
+    "snapshots_are_instantaneous": true,
+    "source_and_raw_artifacts_modified": false,
+    "sql_server_execution_not_inferred_from_go_cpu": true
+  },
+  "snapshots": {
+    "goroutine-05.txt": {
+      "880e8263": {
+        "group_rwmutex_waiters": 0,
+        "other_stacks_containing_DB_conn": {},
+        "pool_queue_stage_counts": {
+          "ActiveGrants": 1,
+          "Observe": 65,
+          "PrepareMarkDispatch": 36,
+          "Reserve": 15,
+          "SendFence": 37,
+          "Settle": 50
+        },
+        "pool_queue_waiters": 204,
+        "total": 1997
+      },
+      "cdf8128e": {
+        "group_rwmutex_waiters": 0,
+        "other_stacks_containing_DB_conn": {},
+        "pool_queue_stage_counts": {
+          "Observe": 16,
+          "PrepareMarkDispatch": 18,
+          "Reserve": 21,
+          "SendFence": 25,
+          "Settle": 12
+        },
+        "pool_queue_waiters": 92,
+        "total": 1796
+      }
+    },
+    "goroutine-20.txt": {
+      "880e8263": {
+        "group_rwmutex_waiters": 0,
+        "other_stacks_containing_DB_conn": {},
+        "pool_queue_stage_counts": {
+          "CallInterception": 2,
+          "GroupVersion": 57,
+          "Observe": 137,
+          "PrepareMarkDispatch": 38,
+          "Reserve": 522,
+          "SendFence": 79,
+          "Settle": 85
+        },
+        "pool_queue_waiters": 920,
+        "total": 4218
+      },
+      "cdf8128e": {
+        "group_rwmutex_waiters": 0,
+        "other_stacks_containing_DB_conn": {},
+        "pool_queue_stage_counts": {
+          "Observe": 51,
+          "PrepareMarkDispatch": 71,
+          "Reserve": 216,
+          "SendFence": 65,
+          "Settle": 82
+        },
+        "pool_queue_waiters": 485,
+        "total": 3707
+      }
+    }
+  },
+  "source_analysis": {
+    "bytes": 145022,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/profiles/go-profile-comparison.json",
+    "sha256": "f70cf83da030657635b7e67174285d2d0c6ab378b8e001c5721d9441332dad0b"
+  }
+}
