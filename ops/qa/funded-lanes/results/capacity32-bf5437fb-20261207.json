@@ -1,0 +1,952 @@
+{
+  "schema": "funded-lanes-stage-summary-v1",
+  "profile": "diagnostic",
+  "overall_acceptance": false,
+  "critical_gates_accepted": false,
+  "failures": [
+    "financial",
+    "performance",
+    "pipeline_stability",
+    "provenance_and_profile"
+  ],
+  "checks": {
+    "financial": {
+      "accepted": false,
+      "reason": "owner remains financially unresolved after drain: 202612070933518140539528268d9d6Nmjxi8uW"
+    },
+    "performance": {
+      "accepted": false,
+      "reason": "arrival evidence omits scheduled requests"
+    },
+    "pipeline_stability": {
+      "accepted": false,
+      "reason": "pipeline stability failed: insufficient_unexcluded_steady_observation:ch_delivery, insufficient_unexcluded_steady_observation:lane_logs, insufficient_unexcluded_steady_observation:lane_statistics, insufficient_unexcluded_steady_observation:pg_projection"
+    },
+    "pool_isolation": {
+      "accepted": true,
+      "evidence": {
+        "funded_control": {
+          "configured_max_open": [
+            4
+          ],
+          "peak_in_use": 3,
+          "pool_identity": "0x28785110c4e0",
+          "samples": 462,
+          "wait_count": 0,
+          "wait_duration_ms": 0.0
+        },
+        "funded_requests": {
+          "configured_max_open": [
+            32
+          ],
+          "peak_in_use": 32,
+          "pool_identity": "0x287850fd4d00",
+          "samples": 462,
+          "wait_count": 21241,
+          "wait_duration_ms": 19117375.855268
+        },
+        "ordinary": {
+          "configured_max_open": [
+            16
+          ],
+          "peak_in_use": 16,
+          "pool_identity": "0x287850e5e4e0",
+          "samples": 462,
+          "wait_count": 82144,
+          "wait_duration_ms": 17108272.073998
+        }
+      }
+    },
+    "postgres_observation": {
+      "accepted": true,
+      "evidence": {
+        "deadlocks": 0,
+        "minimum_disk_free_bytes": 9985052672,
+        "peak_backends": 73,
+        "peak_database_bytes": 67286719,
+        "peak_io_waiters": 1,
+        "peak_lock_waiters": 2,
+        "peak_wal_bytes": 134217728,
+        "sample_query_ms": {
+          "max": 221.2642830054392,
+          "p50": 44.73828600021079,
+          "p95": 155.98015500290785,
+          "p99": 221.2642830054392,
+          "samples": 92
+        },
+        "samples": 92,
+        "wait_semantics": "sampled simultaneous PG waiters; per-ID phase durations and sql.DB waits are reported separately"
+      }
+    },
+    "provenance_and_profile": {
+      "accepted": false,
+      "reason": "[Errno 2] No such file or directory: '/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/capacity32-10000/campaign-result.json'"
+    },
+    "raw_exports": {
+      "accepted": true,
+      "evidence": {
+        "cancellations": 0,
+        "deliveries": 4472,
+        "funding-transfers": 64,
+        "grants": 64,
+        "lane-applied": 4444,
+        "lane-log-pending": 0,
+        "lane-pending": 0,
+        "lane-totals": 64,
+        "ledger": 120,
+        "outbox": 4472,
+        "owners": 4520,
+        "pg-applied": 4472,
+        "pg-buckets": 2,
+        "returns": 0,
+        "settlements": 4444,
+        "sinks": 1,
+        "tokens-after": 2,
+        "tokens-before": 2,
+        "usage": 4520,
+        "usage-evidence": 4444,
+        "used-returns": 0,
+        "wallets-after": 2,
+        "wallets-before": 2
+      }
+    }
+  },
+  "provenance": {
+    "actual_runner_pid": 2,
+    "binary": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/gateway",
+    "binary_sha256": "9b814386a75d8eeadaa7da8662126256e42cd53943d02aedae6621452b1cc985",
+    "build_settings": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "0",
+      "GOAMD64": "v1",
+      "GOARCH": "amd64",
+      "GOOS": "linux",
+      "vcs": "git",
+      "vcs.modified": "false",
+      "vcs.revision": "bf5437fb1f228c76bbf012b234ce6fd202dc23df",
+      "vcs.time": "2026-12-07T09:19:16Z"
+    },
+    "component_binaries": {
+      "exporter": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "bf5437fb1f228c76bbf012b234ce6fd202dc23df",
+          "vcs.time": "2026-12-07T09:19:16Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/exporter",
+        "sha256": "15dd289c5ecfa7518439a8c1a63958554c8380b9f90b9f942de6591a87af5acb"
+      },
+      "projector": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "bf5437fb1f228c76bbf012b234ce6fd202dc23df",
+          "vcs.time": "2026-12-07T09:19:16Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/projector",
+        "sha256": "faeeef90538fbf72726430bf73bdc7f05a25936225ef7c40c32522f6405a0406"
+      },
+      "seed": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-tags": "funded_lane_qa",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "bf5437fb1f228c76bbf012b234ce6fd202dc23df",
+          "vcs.time": "2026-12-07T09:19:16Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/funded-seed",
+        "sha256": "39a8c828376f43209d67b45b5846665a3ff6249632dcfaa7c35346df30c60201"
+      }
+    },
+    "configuration_sha256": "946084013a3310c67f2653171e272bb63a35cef2410161ac7500b054102b4b15",
+    "go": "go version go1.27.4 linux/amd64",
+    "harness_sha256": {
+      "ops/qa/funded-lanes/.gitignore": "6feaded4e28ea86e001a6751b4e3d960e8b7c31b9616ff9936b79297086e809b",
+      "ops/qa/funded-lanes/README.md": "7938f663b565d685fbb4daf8178597358ea697942aa3fa671f1bafb7554af3f6",
+      "ops/qa/funded-lanes/analytics.py": "34c2fde17fb9d87344f537edf3076d38a182a6c0c0dbfd14268d4067db51b218",
+      "ops/qa/funded-lanes/bootstrap.py": "92fff4fbbdd32aaa7c5c8af4131a765acb6bc2092bdf546c441b0f368da3b9ee",
+      "ops/qa/funded-lanes/campaign.py": "60e504debb1404d533d906a3dc3cabaf5b0844b050f4340c063faf348c3436b4",
+      "ops/qa/funded-lanes/check.py": "974a6862433bbe3bd9255f8176eee3edf6c34240aac56fcbca599b49c1d8fc6e",
+      "ops/qa/funded-lanes/common.py": "e1d7e149ebcfadcff20bbd0349a1b96c3a3355bacc799d0c0ec898cb709b7d22",
+      "ops/qa/funded-lanes/drain.py": "4b19a45a16ff2e441905d51d2f81a87dd6384a92f3615b72f343245bb91ca90c",
+      "ops/qa/funded-lanes/export.py": "940778e2d7abe3b0ea117ab9298a37ae2161282622544ad8866a06386d3bb4f1",
+      "ops/qa/funded-lanes/extract_traces.py": "f02684d6af80ad9282d823d140bc7e73a40983d19e5ee0ba5fe407cfaaa1e52b",
+      "ops/qa/funded-lanes/faults.py": "eea4a811199efa40bc68342bf180cb042c932c3e9b2708b4e234e6a5eae6f047",
+      "ops/qa/funded-lanes/fixture.py": "10cef8475332fd3aefb9e4ecd24dd3b3e473cc97980e5ad9ca56f718107f16fb",
+      "ops/qa/funded-lanes/gateway_crash_check.py": "eda59c73244e46335e4093e2136e6067cbe5e91faaf1ad0ecdceb7c8f605cb1f",
+      "ops/qa/funded-lanes/gateway_crash_runner.py": "df85f725cb61ac842d10fddb83d4bd78e935fd2edc2b193bdcd3bba5b51dc389",
+      "ops/qa/funded-lanes/limits.delayed-headers.json": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11",
+      "ops/qa/funded-lanes/limits.example.json": "eecad48e5e2aae2607e2e0a3b0033691427fd425fd5871811b601df1624a1cc0",
+      "ops/qa/funded-lanes/make_campaign.py": "0869900274613f6f14128f142bae09e427d6c12a2b1850294df20b20cdcb7d62",
+      "ops/qa/funded-lanes/performance.py": "fc202ce527a821f636d3ba1c2b822d087bd38db90fd5662e5a61deae9dfcdb8f",
+      "ops/qa/funded-lanes/pipeline_observation.py": "1c6d2da580c2203ae1929e6ffd62db14f664f349cec551949b96fed129f579a1",
+      "ops/qa/funded-lanes/provenance.py": "1bcfce762501bddc481f02afa35e52fa70ce94fac656325877fecaf9bde785ce",
+      "ops/qa/funded-lanes/reconcile.py": "0ff6b426b7458f1071af355acae11b171f3a8c829cb84f8ae7798c8560fd1c00",
+      "ops/qa/funded-lanes/results/campaign-plan-c3a45d1e-20261207.json": "a5613b1a1ddbb6db095a578b952b136d1be2457421c0ea224d8c896335127747",
+      "ops/qa/funded-lanes/results/combined-fault-02fc8cb6-20261207.json": "97dd1bb9049a3609e75df283aea5f7c55e2cc9a7c1612e43dcf8414f1c0eff67",
+      "ops/qa/funded-lanes/results/graceful-pg-ch-02fc8cb6-20261207.json": "26521bdeabbca0c8d1271c9086a759184a719a7c06a5e2cd207708a240a13e0f",
+      "ops/qa/funded-lanes/results/graceful-pg-ch-20261207.json": "9799c902b4324068ba2de7997a3a04d6b5fdb74d2a18196f43f8052dddc40a38",
+      "ops/qa/funded-lanes/results/graceful-pg-ch-8e85a460-20261207.json": "14ab30abeee7f93f79a2dfac0645222d4657e9ac1cb3d8de04dc0fbc19ac4060",
+      "ops/qa/funded-lanes/results/graceful-pg-ch-c3a45d1e-20261207.json": "90185cd7d62f842b822cf4960ff0f452c40175e4b0bb53d7a55b3c612c20b9c2",
+      "ops/qa/funded-lanes/results/headers-after-20261207.json": "a68ca9b918493bad910c139a91873c5829aa442ebb5c47ea166e52567cda95cd",
+      "ops/qa/funded-lanes/results/headers-before-20261207.json": "8fd024c29227e7fb106f08d0367e6d384356c946047b022469a5cea4853a55aa",
+      "ops/qa/funded-lanes/results/headers-comparison-20261207.md": "5b8f852860f4cee1b246bb9598167ae19605fdfb3105dec1a28be3f498c5bb24",
+      "ops/qa/funded-lanes/results/interrupted-steady-20261207.json": "a05f0c211071415b062a573ca57bafbce83a49795f773cb1d95667d6090d8a74",
+      "ops/qa/funded-lanes/results/profile-10000-c3a45d1e-20261207.json": "d926010cb8edba3af4b6daf4cc4edaaed7bd8040312ef8cdffd38ddd7ed41dba",
+      "ops/qa/funded-lanes/results/profile-cpu-cumulative-c3a45d1e-20261207.txt": "ba1a5764262ecd22c5986e4625f4ebddfba8a0b97f50d48bcd6425886dd82875",
+      "ops/qa/funded-lanes/results/profile-pool-waiters-c3a45d1e-20261207.json": "786e0cde07954893a6b22bb89617d45451e94d38963ac0ff7a57b3bb9e7293f1",
+      "ops/qa/funded-lanes/results/projector-cli-c3a45d1e-20261207.json": "6569e6f9c9278ca74caa3e43e1e4fd13247a9576d83eb46f87512b17aa5a83af",
+      "ops/qa/funded-lanes/results/release-02fc8cb6.json": "086cadab62f2b98dcd32bb28f492d5a8a2f64ba8afab266064d3b5ee32a5959e",
+      "ops/qa/funded-lanes/results/release-4ebe2430.json": "3cab65fc5ac0e677b56bf9b210ddd1355fa5b596f0a42b609fdb86ea7c84ddb1",
+      "ops/qa/funded-lanes/results/release-8e85a460.json": "29061a54cc3d95020f5e1da5acb2d35f9a7bfaa49d41ec27659db108662b2e12",
+      "ops/qa/funded-lanes/results/release-c3a45d1e-20261207.json": "89c3358aa52ae4e3204220d8f7de49ca44568710d0cf4864b1b3a36e8d5d95b9",
+      "ops/qa/funded-lanes/results/request-path-regressions-20261207.json": "f072d295073e19851c762b074f7127c080e257de6800f3af2012c0a7ea5c3660",
+      "ops/qa/funded-lanes/results/steady-8e85a460-20261207.json": "0cfacc640901f914e054a8004ff84ee064ebdac548440d01cd0c17a83a6e2843",
+      "ops/qa/funded-lanes/results/steady-diagnosis-8e85a460-20261207.md": "b72442eef827dcae7fb124414d82c5eda6f1c9f8ba41280ebb9bec837526a469",
+      "ops/qa/funded-lanes/results/steady-performance-diagnosis-8e85a460-20261207.json": "e22ea39d3c0205ccf7b639e16db2fc33d323f094d7f090b9b6301cc78a27df49",
+      "ops/qa/funded-lanes/results/steady-postgres-correlation-8e85a460-20261207.json": "7d06153b88f4294499e15f6507efad84503a93a2c1ef1026acc715b391c98e46",
+      "ops/qa/funded-lanes/results/step10000-c3a45d1e-20261207.json": "8ea980b0ff98afe82bae1c3323d331f2be0e64b3432b4f69b5db47391995499c",
+      "ops/qa/funded-lanes/results/step10000-held-conservation-c3a45d1e-20261207.json": "86222ee6651e9e3d93a15dd191f9408f337840f420dafda0804bafa15243f1f1",
+      "ops/qa/funded-lanes/results/step10000-prefault-log-volume-c3a45d1e-20261207.json": "67139d2644e7c781e0971bbea966c75e04d8c93ad9a825741f86e19752ceacf6",
+      "ops/qa/funded-lanes/results/step10000-prefault-resource-c3a45d1e-20261207.json": "587672aef75b57acf753582ee12a59871daa9bc661c7652a2f20e848e33cd1db",
+      "ops/qa/funded-lanes/results/step10000-read-only-reopen-c3a45d1e-20261207.json": "e536d7d4261a58dd5de6d48efe8b8731f42a6b47c8cb5cf5dbcc3ca8e199ffc4",
+      "ops/qa/funded-lanes/results/step5000-02fc8cb6-20261207.json": "1df7b547f6985d5404af67f3e8a8c1071ae49a009c8fb0f15971287427dbc85b",
+      "ops/qa/funded-lanes/results/step5000-c3a45d1e-20261207.json": "4f5a7ebc92b451b54589d3194fabf4ddd6353d8be882ef32c8027272d3d3299e",
+      "ops/qa/funded-lanes/results/step5000-diagnosis-02fc8cb6-20261207.json": "5ac81e9b2066aaaa58a78a2dba4bdfd9a9a75d4f456f33d54de7738537aaf403",
+      "ops/qa/funded-lanes/results/step5000-diagnosis-02fc8cb6-20261207.md": "2f8a707a244dfd252c8c64068737ab44b1e602b962307c3935b0e94131f31ce8",
+      "ops/qa/funded-lanes/seed.go": "a56cf3b9864fdeb76b9f8c6f22875e91685cbd59a56887ba9f82288470bd6fe4",
+      "ops/qa/funded-lanes/smoke.py": "3a8a1922e6d965465ee13e7f6f7187246a14b8be621e990e2b4452400d914006",
+      "ops/qa/funded-lanes/test_faults.py": "84ca1eceb95d567d4e32c94e4fbe152e0fa301107c5bf687c72a6df62cba4e65",
+      "ops/qa/funded-lanes/test_harness.py": "efccffcf04b8b67fb073346aacea2d58227e7999fc087678ecd94cf8bba6dfcc",
+      "ops/qa/funded-lanes/test_pipeline_observation.py": "6c0c973761ca0ebb02d312e316e230fe39d87e579a29e7a851a6629556170e4b",
+      "ops/qa/funded-lanes/test_reconcile.py": "f3f5b84726d568feda2a8fca1ba53fc4f8c477e0417d6a72bc0682057f5563af",
+      "ops/qa/funded-lanes/workload.py": "94b94c432ad2e52dbede1a7248f0cb8913f96f52934e6cdb6bef06c8d458929b"
+    },
+    "qualification_candidate": true,
+    "schema": "funded-lanes-provenance-v1",
+    "source_clean": true,
+    "source_revision": "bf5437fb1f228c76bbf012b234ce6fd202dc23df",
+    "source_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source_tree": "2d0cba020f4307adeb3cecafbc894d8fc4ad09f3"
+  },
+  "load": {
+    "active_after_drain": 0,
+    "active_at_plateau_end": 2144,
+    "arrival_seconds": 28.000273985002423,
+    "control_rpm": 60,
+    "counter": "perf_counter",
+    "drain_seconds": 133.01995324200107,
+    "first_ms": {
+      "max": 22735.201148003398,
+      "p50": 9961.460766004166,
+      "p95": 17146.81683100207,
+      "p99": 20028.041009994922,
+      "samples": 4520
+    },
+    "fixture_id": "9cd3c8551ab8",
+    "headers_delay_seconds": 2.0,
+    "interrupted": true,
+    "long_every": 10,
+    "max_inflight": 4096,
+    "max_schedule_lag_ms": 500,
+    "mock_after_drain": {
+      "active": 0,
+      "content_streams": 0,
+      "delay_ms": 20,
+      "fixture_id": "9cd3c8551ab8",
+      "headers_delay_seconds": 2.0,
+      "model": "gpt-4o-mini",
+      "peak": 904,
+      "pid": 83,
+      "received": 4520,
+      "schema": "funded-lanes-mock-v1",
+      "stream_seconds": 120
+    },
+    "mock_at_start": {
+      "active": 0,
+      "content_streams": 0,
+      "delay_ms": 20,
+      "fixture_id": "9cd3c8551ab8",
+      "headers_delay_seconds": 2.0,
+      "model": "gpt-4o-mini",
+      "peak": 0,
+      "pid": 83,
+      "process": {
+        "cmdline_bytes": 394,
+        "cmdline_sha256": "c71232d5d8f5e2d888f41d6a26ad10914b03e24f35319bb6761736036dca7efe",
+        "exe": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+        "pid": 83,
+        "start_ticks": 3607643
+      },
+      "received": 0,
+      "schema": "funded-lanes-mock-v1",
+      "stream_seconds": 120
+    },
+    "outcomes": {
+      "gateway_reject": 148,
+      "success": 4520
+    },
+    "peak_client_active": 2173,
+    "pid": 2,
+    "planned": {
+      "control": 30,
+      "hot": 5000
+    },
+    "plateau_seconds": 30,
+    "retry_count": 0,
+    "rpm": 10000,
+    "run": "d911368a8bd3",
+    "schema": "funded-lanes-load-summary-v1",
+    "started_counter": 36150.749840685,
+    "started_wall": 1796636022.7477124,
+    "stream_seconds": 120,
+    "unissued_after_stop": 362
+  },
+  "cleanup": {
+    "all_owned_processes_stopped": true,
+    "failures": []
+  },
+  "lane_distribution": {
+    "funded_grants": 64,
+    "used_lanes": 64,
+    "max_owner_history": 94,
+    "max_single_lane_committed_pending": 41,
+    "per_lane": [
+      {
+        "lane_id": "qa_9cd3c8551ab8_0",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 24
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_1",
+        "epoch": 1,
+        "owners": 79,
+        "peak_committed_pending": 26
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_10",
+        "epoch": 1,
+        "owners": 70,
+        "peak_committed_pending": 28
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_11",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 24
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_12",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_13",
+        "epoch": 1,
+        "owners": 62,
+        "peak_committed_pending": 23
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_14",
+        "epoch": 1,
+        "owners": 62,
+        "peak_committed_pending": 28
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_15",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 16
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_16",
+        "epoch": 1,
+        "owners": 70,
+        "peak_committed_pending": 32
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_17",
+        "epoch": 1,
+        "owners": 91,
+        "peak_committed_pending": 36
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_18",
+        "epoch": 1,
+        "owners": 75,
+        "peak_committed_pending": 23
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_19",
+        "epoch": 1,
+        "owners": 71,
+        "peak_committed_pending": 28
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_2",
+        "epoch": 1,
+        "owners": 78,
+        "peak_committed_pending": 27
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_20",
+        "epoch": 1,
+        "owners": 80,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_21",
+        "epoch": 1,
+        "owners": 56,
+        "peak_committed_pending": 23
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_22",
+        "epoch": 1,
+        "owners": 62,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_23",
+        "epoch": 1,
+        "owners": 79,
+        "peak_committed_pending": 25
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_24",
+        "epoch": 1,
+        "owners": 68,
+        "peak_committed_pending": 27
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_25",
+        "epoch": 1,
+        "owners": 69,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_26",
+        "epoch": 1,
+        "owners": 64,
+        "peak_committed_pending": 26
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_27",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 30
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_28",
+        "epoch": 1,
+        "owners": 77,
+        "peak_committed_pending": 29
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_29",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 25
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_3",
+        "epoch": 1,
+        "owners": 61,
+        "peak_committed_pending": 29
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_30",
+        "epoch": 1,
+        "owners": 53,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_31",
+        "epoch": 1,
+        "owners": 64,
+        "peak_committed_pending": 29
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_32",
+        "epoch": 1,
+        "owners": 73,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_33",
+        "epoch": 1,
+        "owners": 63,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_34",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 29
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_35",
+        "epoch": 1,
+        "owners": 66,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_36",
+        "epoch": 1,
+        "owners": 66,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_37",
+        "epoch": 1,
+        "owners": 68,
+        "peak_committed_pending": 26
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_38",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 24
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_39",
+        "epoch": 1,
+        "owners": 59,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_4",
+        "epoch": 1,
+        "owners": 72,
+        "peak_committed_pending": 26
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_40",
+        "epoch": 1,
+        "owners": 72,
+        "peak_committed_pending": 37
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_41",
+        "epoch": 1,
+        "owners": 82,
+        "peak_committed_pending": 41
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_42",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_43",
+        "epoch": 1,
+        "owners": 62,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_44",
+        "epoch": 1,
+        "owners": 76,
+        "peak_committed_pending": 29
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_45",
+        "epoch": 1,
+        "owners": 71,
+        "peak_committed_pending": 33
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_46",
+        "epoch": 1,
+        "owners": 68,
+        "peak_committed_pending": 23
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_47",
+        "epoch": 1,
+        "owners": 65,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_48",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_49",
+        "epoch": 1,
+        "owners": 56,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_5",
+        "epoch": 1,
+        "owners": 69,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_50",
+        "epoch": 1,
+        "owners": 65,
+        "peak_committed_pending": 25
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_51",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 28
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_52",
+        "epoch": 1,
+        "owners": 75,
+        "peak_committed_pending": 30
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_53",
+        "epoch": 1,
+        "owners": 82,
+        "peak_committed_pending": 28
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_54",
+        "epoch": 1,
+        "owners": 66,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_55",
+        "epoch": 1,
+        "owners": 75,
+        "peak_committed_pending": 27
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_56",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 28
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_57",
+        "epoch": 1,
+        "owners": 94,
+        "peak_committed_pending": 33
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_58",
+        "epoch": 1,
+        "owners": 81,
+        "peak_committed_pending": 35
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_59",
+        "epoch": 1,
+        "owners": 60,
+        "peak_committed_pending": 27
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_6",
+        "epoch": 1,
+        "owners": 62,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_60",
+        "epoch": 1,
+        "owners": 68,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_61",
+        "epoch": 1,
+        "owners": 91,
+        "peak_committed_pending": 34
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_62",
+        "epoch": 1,
+        "owners": 63,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_63",
+        "epoch": 1,
+        "owners": 62,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_7",
+        "epoch": 1,
+        "owners": 84,
+        "peak_committed_pending": 33
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_8",
+        "epoch": 1,
+        "owners": 72,
+        "peak_committed_pending": 23
+      },
+      {
+        "lane_id": "qa_9cd3c8551ab8_9",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 23
+      }
+    ],
+    "pending_semantics": "Per-lane committed peaks from complete terminal event open_before; different lane peaks are not simultaneous and are not summed"
+  },
+  "fixture_resources": {
+    "postgres_settings": {
+      "TimeZone": "UTC",
+      "checkpoint_completion_target": "0.9",
+      "checkpoint_timeout": "300",
+      "fsync": "on",
+      "full_page_writes": "on",
+      "log_checkpoints": "on",
+      "max_connections": "192",
+      "max_wal_size": "1024",
+      "min_wal_size": "32",
+      "server_version": "18.6 (Debian 18.6-1.pgdg13+2)",
+      "shared_buffers": "16384",
+      "synchronous_commit": "on",
+      "track_io_timing": "on",
+      "track_wal_io_timing": "on",
+      "wal_buffers": "512",
+      "wal_compression": "off"
+    },
+    "postgres_setting_units": {
+      "checkpoint_timeout": "s",
+      "max_wal_size": "MB",
+      "min_wal_size": "MB",
+      "shared_buffers": "8kB",
+      "wal_buffers": "8kB"
+    },
+    "disk_budget": {
+      "minimum_start_free_mib": 3072,
+      "observed_start_free_bytes": 10881486848,
+      "postgres_max_wal_mib": 1024
+    }
+  },
+  "resource_observation": {
+    "semantics": "Raw counter differences between the first and last samples inside arrivals; excludes counter resets. These are database/cgroup observations, not attribution of all host work to the candidate.",
+    "arrival_samples": 5,
+    "first_seconds": 5.012671228003455,
+    "last_seconds": 25.38735625600384,
+    "wal": {
+      "stats_reset_equal": true,
+      "first_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+      "last_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+      "delta": {
+        "wal_records": 320248,
+        "wal_fpi": 17,
+        "wal_bytes": 42562982,
+        "wal_buffers_full": 0
+      }
+    },
+    "checkpointer": {
+      "stats_reset_equal": true,
+      "first_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+      "last_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+      "delta": {
+        "num_timed": 0,
+        "num_requested": 0,
+        "num_done": 0,
+        "write_time": 0,
+        "sync_time": 0,
+        "buffers_written": 0
+      }
+    },
+    "database": {
+      "stats_reset_equal": true,
+      "first_stats_reset": null,
+      "last_stats_reset": null,
+      "delta": {
+        "xact_commit": 65517,
+        "xact_rollback": 30,
+        "blks_read": 38,
+        "blks_hit": 4324039,
+        "temp_files": 0,
+        "temp_bytes": 0,
+        "blk_read_time": 0.570999999999998,
+        "blk_write_time": 127.37200000000001,
+        "active_time": 173786.134
+      }
+    },
+    "io_delta": [
+      {
+        "backend_type": "autovacuum worker",
+        "object": "relation",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "last_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "delta": {
+          "reads": 0,
+          "read_bytes": 0,
+          "read_time": 0.0,
+          "writes": 0,
+          "write_bytes": 0,
+          "write_time": 0,
+          "extends": 37,
+          "extend_bytes": 303104,
+          "extend_time": 1.443,
+          "fsyncs": 0,
+          "fsync_time": 0
+        }
+      },
+      {
+        "backend_type": "autovacuum worker",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "last_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 20,
+          "write_bytes": 385024,
+          "write_time": 0.699,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 20,
+          "fsync_time": 21.360000000000003
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "relation",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "last_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "delta": {
+          "reads": 38,
+          "read_bytes": 311296,
+          "read_time": 0.5899999999999963,
+          "writes": 0,
+          "write_bytes": 0,
+          "write_time": 0,
+          "extends": 2591,
+          "extend_bytes": 21348352,
+          "extend_time": 125.84700000000001,
+          "fsyncs": 0,
+          "fsync_time": 0
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "wal",
+        "context": "init",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "last_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 3,
+          "write_bytes": 50331648,
+          "write_time": 123.54499999999999,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 3,
+          "fsync_time": 16.909
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "last_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "delta": {
+          "reads": 0,
+          "read_bytes": 0,
+          "read_time": 0,
+          "writes": 13211,
+          "write_bytes": 150790144,
+          "write_time": 322.747,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 13204,
+          "fsync_time": 10401.397
+        }
+      },
+      {
+        "backend_type": "walwriter",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "last_stats_reset": "2026-12-07T09:32:27.50663+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 18,
+          "write_bytes": 163840,
+          "write_time": 0.32600000000000007,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 18,
+          "fsync_time": 18.79
+        }
+      }
+    ],
+    "host_sampler": {
+      "samples": 92,
+      "sample_p95_ms": 2.9951800024718978,
+      "sample_max_ms": 10.204981997958384,
+      "unavailable_field_samples": {
+        "cpu_pressure": 92,
+        "io_pressure": 92,
+        "memory_pressure": 92,
+        "cpu.max": 92,
+        "cpu.stat": 92,
+        "io.stat": 92,
+        "memory.current": 92,
+        "memory.max": 92,
+        "memory.events": 92,
+        "cpu.pressure": 92,
+        "io.pressure": 92,
+        "memory.pressure": 92
+      },
+      "scope": "host counters plus observer cgroup and individually fenced owned PIDs; unavailable fields remain explicit in raw samples"
+    }
+  }
+}

@@ -47,18 +47,40 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   and all 64 grants remain open with zero returns. Root and per-grant paid/
   finite-Key conservation passed. Original business and reopened read-only
   services all stopped; no unresolved owner was closed or refunded.
-- A separate, explicitly declared capacity diagnosis uses the same four
-  binaries with request/control/ordinary pools 32/4/16 and GOMAXPROCS=2.
-  Its 30-second arrivals, 64 grants, two-second headers, full 120-second SSE
-  and original limits are unchanged; it does not send early SIGTERM or inject
-  a fault. The pre-t31 business phases are comparable; whole-run terminal
-  differences have two changed conditions. The frozen configuration, exact
-  helper and plan are saved in `../qa/funded-lanes/results/*capacity32*bf5437fb*`.
-  Results and the subsequent formal configuration remain pending.
-- A further runtime-only reduction of four redundant SAVEPOINT/RELEASE pairs
-  is under isolated implementation and real-PG review. The five outer financial
-  transactions, complete authority, error rollback and unknown-COMMIT rules
-  remain required. No performance result is claimed for this unbuilt change.
+- The independent 32/4/16 capacity diagnosis also **failed** on the same
+  binaries, with no early SIGTERM. STOP at t27.8387 ended arrivals at t28.0003:
+  4,668 sent (4,520 successes, 148 admission 503s), 362 unissued of the original
+  5,030 planned, and zero retries. Successful-request first-content P95 was
+  17.1468 seconds. All original 120-second streams drained naturally.
+- Forty-eight dispatched owners retain 720 quota; 4,444 lane and 28 ordinary
+  owners settled, lane spent is 62,216, and all 64 grants remain open with no
+  returns. All 4,472 settled original IDs match PG/CH tuples and hashes.
+  Original-ID/body checks, per-grant and root paid/Key conservation, read-only
+  before/after identity and state, and every process cleanup passed. Financial
+  completion and performance remain failed, including all unissued requests.
+- A fixed pre-SIGTERM t5..25 comparison explains why more connections were
+  insufficient: gateway CPU was approximately 1.371 versus 1.382 cores.
+  Request-pool wait increments fell from 9,741.27 to 6,694.05 seconds, while
+  ordinary-pool waits rose from 68.42 to 10,450.98 seconds. Group-version slow
+  SELECT records rose from zero to 15,775 (their P95 was 1,005.393 ms).
+  These are logged slow statements, not all SQL calls. PG commit increments
+  were 75,183 versus 65,517, with no checkpoint; PG backend-child CPU remains
+  unobserved. Original complete runs have different shutdown conditions and
+  must not be used to claim a pure pool-size latency effect.
+- The next isolated implementation removes four runtime-only SAVEPOINT/
+  RELEASE pairs and combines each of three live User/Token/clock snapshots.
+  Real PostgreSQL now observes 49 client SQL statements (10/9/10/7/13) plus
+  five separate BEGIN/COMMIT pairs on a normal funded request. All fourteen
+  new outer-transaction cases, the original authority/wire/runtime cases and
+  26 usage-log cases pass; two new fixture-preparation failures are being
+  corrected without changing production guards.
+- Read-only rate-limit and two price calculations retain the original final
+  primary version fence while omitting redundant opening reads. The current
+  fixture's ordinary group-version reads fall from 15 to 12. Initial
+  authentication, pre-consume, routing-affinity and sensitive-check opening
+  semantics remain unchanged. Cross-process and actual consumer verification
+  are pending. No throughput improvement is claimed before the new clean
+  candidate repeats the unchanged 16/4/16 formal sequence.
 
 ## c3a45d1e checkpoint
 

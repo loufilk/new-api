@@ -1,0 +1,134 @@
+{
+  "after": {
+    "database_oid": "16384",
+    "grants": 64,
+    "owner_states": {
+      "lane_dispatched_v1": 48,
+      "lane_settled_v1": 4444,
+      "settled": 28
+    },
+    "returns": 0,
+    "system_identifier": "7716492637082914869",
+    "transaction_read_only": "on",
+    "used_returns": 0
+  },
+  "all_reopened_processes_stopped": true,
+  "before": {
+    "database_oid": "16384",
+    "grants": 64,
+    "owner_states": {
+      "lane_dispatched_v1": 48,
+      "lane_settled_v1": 4444,
+      "settled": 28
+    },
+    "returns": 0,
+    "system_identifier": "7716492637082914869",
+    "transaction_read_only": "on",
+    "used_returns": 0
+  },
+  "cleanup_failures": [],
+  "clickhouse_configuration": {
+    "changes": {
+      "logger/errorlog": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/capacity32-10000/read-only-reopen/clickhouse-error.log",
+      "logger/log": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/capacity32-10000/read-only-reopen/clickhouse-server.log"
+    },
+    "original_sha256": "d974c403bea1013fd145a362efd35796fc39181654afb29680747388fa10b415",
+    "reopen_sha256": "40b5a10e9f4644cfa3b240a4827dd45f5ba1da42e86ade7d32b4a343f3f41092",
+    "same_data_directory": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/capacity32-10000/analytics/data"
+  },
+  "ended_wall": 1796636517.401082,
+  "export_completed": true,
+  "helpers": {
+    "analytics.py": "34c2fde17fb9d87344f537edf3076d38a182a6c0c0dbfd14268d4067db51b218",
+    "common.py": "e1d7e149ebcfadcff20bbd0349a1b96c3a3355bacc799d0c0ec898cb709b7d22",
+    "export.py": "940778e2d7abe3b0ea117ab9298a37ae2161282622544ad8866a06386d3bb4f1",
+    "extract_traces.py": "f02684d6af80ad9282d823d140bc7e73a40983d19e5ee0ba5fe407cfaaa1e52b"
+  },
+  "original_acceptance": false,
+  "original_candidate": "bf5437fb1f228c76bbf012b234ce6fd202dc23df",
+  "original_fixture_id": "9cd3c8551ab8",
+  "original_pg_identity": {
+    "database_oid": "16384",
+    "system_identifier": "7716492637082914869"
+  },
+  "purpose": "Export the original stopped PG/CH state after unresolved financial drain; no gateway, worker, projector, exporter, fund, stop-grant, close, or retry mutation is run.",
+  "schema": "funded-lanes-read-only-reopen-v1",
+  "started_services": {
+    "clickhouse": {
+      "binary_sha256": "99bd0351ac2e752b54c79252fe124531675f75630c6553c72a54a14d970e8258",
+      "cmdline_bytes": 262,
+      "cmdline_sha256": "21a2d4d453584e23523f1852a6038bafd9b7a4f8c09b1396438478da069b9a30",
+      "exe": "/workspace/scratch/ed8fe8f9193a/runtime/clickhouse-common-static-26.11.12.3/usr/bin/clickhouse",
+      "exit_code": 0,
+      "pid": 24,
+      "pre_signal_identity": {
+        "cmdline_bytes": 262,
+        "cmdline_sha256": "21a2d4d453584e23523f1852a6038bafd9b7a4f8c09b1396438478da069b9a30",
+        "exe": "/workspace/scratch/ed8fe8f9193a/runtime/clickhouse-common-static-26.11.12.3/usr/bin/clickhouse",
+        "pid": 24,
+        "start_ticks": 3664261
+      },
+      "ready_identity": {
+        "cmdline_bytes": 262,
+        "cmdline_sha256": "21a2d4d453584e23523f1852a6038bafd9b7a4f8c09b1396438478da069b9a30",
+        "exe": "/workspace/scratch/ed8fe8f9193a/runtime/clickhouse-common-static-26.11.12.3/usr/bin/clickhouse",
+        "pid": 24,
+        "start_ticks": 3664261
+      },
+      "ready_wall": 1796636515.6298337,
+      "spawn_argv_sha256": "21a2d4d453584e23523f1852a6038bafd9b7a4f8c09b1396438478da069b9a30",
+      "start_ticks": 3664261,
+      "stopped_wall": 1796636517.2857013
+    },
+    "postgres": {
+      "binary_sha256": "4944085dba4adcf0f65b8fb4e698c5ac353ecff890fdc89afe8007c2547b1469",
+      "cmdline_bytes": 221,
+      "cmdline_sha256": "4b52745540488c9445028af0b49ff02c85818b3805ceaf98c96ae7b2f7c8dde3",
+      "exe": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/lib/postgresql/18/bin/postgres",
+      "observed_wall": 1796636513.1354203,
+      "pid": 12,
+      "pre_signal_identity": {
+        "cmdline_bytes": 221,
+        "cmdline_sha256": "4b52745540488c9445028af0b49ff02c85818b3805ceaf98c96ae7b2f7c8dde3",
+        "exe": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/lib/postgresql/18/bin/postgres",
+        "pid": 12,
+        "start_ticks": 3664097
+      },
+      "start_ticks": 3664097,
+      "stopped_wall": 1796636517.4010813
+    }
+  },
+  "started_wall": 1796636512.935603,
+  "steps": [
+    {
+      "ended_wall": 1796636513.118996,
+      "exit_code": 0,
+      "name": "postgres-start",
+      "started_wall": 1796636512.9542928
+    },
+    {
+      "ended_wall": 1796636516.547779,
+      "exit_code": 0,
+      "name": "pg-export",
+      "started_wall": 1796636515.630241
+    },
+    {
+      "ended_wall": 1796636516.863339,
+      "exit_code": 0,
+      "name": "ch-export",
+      "started_wall": 1796636516.5484219
+    },
+    {
+      "ended_wall": 1796636517.1288967,
+      "exit_code": 0,
+      "name": "trace-export",
+      "started_wall": 1796636516.8638475
+    },
+    {
+      "ended_wall": 1796636517.4005957,
+      "exit_code": 0,
+      "name": "postgres-stop",
+      "started_wall": 1796636517.2860637
+    }
+  ]
+}

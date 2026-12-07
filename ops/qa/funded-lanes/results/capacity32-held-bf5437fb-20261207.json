@@ -1,0 +1,648 @@
+{
+  "actual_upstream_attempts": 4520,
+  "financial_completion": false,
+  "grants_open": 64,
+  "held_quota": 720,
+  "http_outcomes": {
+    "gateway_reject": 148,
+    "success": 4520
+  },
+  "key_returned": 0,
+  "original_acceptance": false,
+  "original_cleanup": {
+    "all_owned_processes_stopped": true,
+    "failures": []
+  },
+  "original_client_rows": 4668,
+  "original_ids_body_hashes_and_hold_equations_verified": true,
+  "original_owner_ids": 4520,
+  "owner_error_codes": [
+    {
+      "count": 28,
+      "last_error_code": "",
+      "state": "settled"
+    },
+    {
+      "count": 4444,
+      "last_error_code": "",
+      "state": "lane_settled_v1"
+    },
+    {
+      "count": 48,
+      "last_error_code": "",
+      "state": "lane_dispatched_v1"
+    }
+  ],
+  "owner_states": {
+    "lane_dispatched_v1": 48,
+    "lane_settled_v1": 4444,
+    "settled": 28
+  },
+  "paid_available": 63937064,
+  "paid_budget": 64000000,
+  "paid_returned": 0,
+  "per_grant": [
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_9cd3c8551ab8_0",
+      "owners": 74,
+      "settled": 72,
+      "spent_quota": 1008
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_9cd3c8551ab8_1",
+      "owners": 79,
+      "settled": 77,
+      "spent_quota": 1078
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_10",
+      "owners": 70,
+      "settled": 69,
+      "spent_quota": 966
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_11",
+      "owners": 67,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_12",
+      "owners": 67,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_9cd3c8551ab8_13",
+      "owners": 62,
+      "settled": 59,
+      "spent_quota": 826
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_14",
+      "owners": 62,
+      "settled": 61,
+      "spent_quota": 854
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_15",
+      "owners": 67,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_16",
+      "owners": 70,
+      "settled": 70,
+      "spent_quota": 980
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_17",
+      "owners": 91,
+      "settled": 91,
+      "spent_quota": 1274
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_18",
+      "owners": 75,
+      "settled": 75,
+      "spent_quota": 1050
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_9cd3c8551ab8_19",
+      "owners": 71,
+      "settled": 69,
+      "spent_quota": 966
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_2",
+      "owners": 78,
+      "settled": 78,
+      "spent_quota": 1092
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_20",
+      "owners": 80,
+      "settled": 79,
+      "spent_quota": 1106
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_21",
+      "owners": 56,
+      "settled": 56,
+      "spent_quota": 784
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_22",
+      "owners": 62,
+      "settled": 61,
+      "spent_quota": 854
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_23",
+      "owners": 79,
+      "settled": 78,
+      "spent_quota": 1092
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_24",
+      "owners": 68,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_9cd3c8551ab8_25",
+      "owners": 69,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_26",
+      "owners": 64,
+      "settled": 64,
+      "spent_quota": 896
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_27",
+      "owners": 67,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_9cd3c8551ab8_28",
+      "owners": 77,
+      "settled": 75,
+      "spent_quota": 1050
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_29",
+      "owners": 67,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_3",
+      "owners": 61,
+      "settled": 61,
+      "spent_quota": 854
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_30",
+      "owners": 53,
+      "settled": 52,
+      "spent_quota": 728
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_31",
+      "owners": 64,
+      "settled": 63,
+      "spent_quota": 882
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_32",
+      "owners": 73,
+      "settled": 73,
+      "spent_quota": 1022
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_33",
+      "owners": 63,
+      "settled": 62,
+      "spent_quota": 868
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_34",
+      "owners": 74,
+      "settled": 74,
+      "spent_quota": 1036
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_35",
+      "owners": 66,
+      "settled": 65,
+      "spent_quota": 910
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_36",
+      "owners": 66,
+      "settled": 66,
+      "spent_quota": 924
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_37",
+      "owners": 68,
+      "settled": 68,
+      "spent_quota": 952
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_38",
+      "owners": 74,
+      "settled": 73,
+      "spent_quota": 1022
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_39",
+      "owners": 59,
+      "settled": 59,
+      "spent_quota": 826
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_4",
+      "owners": 72,
+      "settled": 72,
+      "spent_quota": 1008
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_40",
+      "owners": 72,
+      "settled": 71,
+      "spent_quota": 994
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 3,
+      "held_quota": 45,
+      "lane_id": "qa_9cd3c8551ab8_41",
+      "owners": 82,
+      "settled": 79,
+      "spent_quota": 1106
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_42",
+      "owners": 67,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_43",
+      "owners": 62,
+      "settled": 61,
+      "spent_quota": 854
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_44",
+      "owners": 76,
+      "settled": 76,
+      "spent_quota": 1064
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_45",
+      "owners": 71,
+      "settled": 70,
+      "spent_quota": 980
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_46",
+      "owners": 68,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_47",
+      "owners": 65,
+      "settled": 65,
+      "spent_quota": 910
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_48",
+      "owners": 74,
+      "settled": 74,
+      "spent_quota": 1036
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_9cd3c8551ab8_49",
+      "owners": 56,
+      "settled": 54,
+      "spent_quota": 756
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_5",
+      "owners": 69,
+      "settled": 68,
+      "spent_quota": 952
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_50",
+      "owners": 65,
+      "settled": 65,
+      "spent_quota": 910
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_51",
+      "owners": 74,
+      "settled": 73,
+      "spent_quota": 1022
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_52",
+      "owners": 75,
+      "settled": 75,
+      "spent_quota": 1050
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_53",
+      "owners": 82,
+      "settled": 82,
+      "spent_quota": 1148
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_54",
+      "owners": 66,
+      "settled": 66,
+      "spent_quota": 924
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_55",
+      "owners": 75,
+      "settled": 74,
+      "spent_quota": 1036
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_56",
+      "owners": 74,
+      "settled": 73,
+      "spent_quota": 1022
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_57",
+      "owners": 94,
+      "settled": 93,
+      "spent_quota": 1302
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_58",
+      "owners": 81,
+      "settled": 81,
+      "spent_quota": 1134
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_59",
+      "owners": 60,
+      "settled": 59,
+      "spent_quota": 826
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_9cd3c8551ab8_6",
+      "owners": 62,
+      "settled": 60,
+      "spent_quota": 840
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_60",
+      "owners": 68,
+      "settled": 67,
+      "spent_quota": 938
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 0,
+      "held_quota": 0,
+      "lane_id": "qa_9cd3c8551ab8_61",
+      "owners": 91,
+      "settled": 91,
+      "spent_quota": 1274
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_62",
+      "owners": 63,
+      "settled": 62,
+      "spent_quota": 868
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_63",
+      "owners": 62,
+      "settled": 61,
+      "spent_quota": 854
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_7",
+      "owners": 84,
+      "settled": 83,
+      "spent_quota": 1162
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 2,
+      "held_quota": 30,
+      "lane_id": "qa_9cd3c8551ab8_8",
+      "owners": 72,
+      "settled": 70,
+      "spent_quota": 980
+    },
+    {
+      "both_budget_equations": true,
+      "dispatched": 1,
+      "held_quota": 15,
+      "lane_id": "qa_9cd3c8551ab8_9",
+      "owners": 67,
+      "settled": 66,
+      "spent_quota": 924
+    }
+  ],
+  "planned_requests": 5030,
+  "reopen_cleanup": true,
+  "root_balances": {
+    "control": {
+      "debited": 392,
+      "key_remaining": 999999608,
+      "root_paid_remaining": 999999608,
+      "spent": 392
+    },
+    "hot": {
+      "debited": 64000000,
+      "key_remaining": 936000000,
+      "root_paid_remaining": 936000000,
+      "spent": 62216
+    }
+  },
+  "schema": "funded-lanes-held-inventory-v1",
+  "settled_projection": {
+    "clickhouse_raw_rows": 4472,
+    "identical_replays": 0,
+    "pg_buckets": 2,
+    "settled_original_ids": 4472
+  },
+  "source_revision": "bf5437fb1f228c76bbf012b234ce6fd202dc23df",
+  "spent_quota": 62216,
+  "unissued_after_stop": 362
+}
