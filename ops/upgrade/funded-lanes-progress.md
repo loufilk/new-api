@@ -48,6 +48,48 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   original 90-second-lease gateway crash remain unstarted. Both bf capacity
   failures also remain failed. Performance qualification is pending.
 
+## 1ee3ace0 original 10k diagnosis and next write candidate
+
+- The original 30-second 10k plus 60-control plan issued all 5,030 requests:
+  4,845 succeeded and 185 ended with ClientOSError; zero unissued and zero
+  retries. Complete 120-second SSE count was 483/500. First-response P95 was
+  11,105.866 ms, P99 13,681.366 ms; short/SSE/control P95 was
+  11.134/11.100/3.618 seconds. The fixed performance limits did not pass.
+- The scheduled SIGTERM observed 378 content-producing streams; the gateway
+  exited successfully 126.216 seconds later within its original 180-second
+  budget. All HTTP and owned fixture processes were drained and stopped.
+- The full original 300-second financial observation failed. Exact original
+  reconciliation found 4,785 settled lane owners and 28 settled ordinary
+  owners: all 4,813 original event tuples, payload hashes and PG/CH ACKs agree,
+  with no identical replays. Thirty-two original owners remain dispatched,
+  holding 480 quota. All 64 grants remain open, with no return:
+  64,000,000 = 63,932,530 available + 480 held + 66,990 spent.
+  Root wallet and finite Key each retain 936,000,000; ordinary spent is 392.
+- Each unresolved owner has one complete non-stream Chat HTTP 200, one
+  original upstream attempt and matching frozen quote/wire body SHA.
+  Observe lasted 5,000.011–5,003.734 ms, Settle was not called, and no durable
+  usage evidence or settlement event exists. The recorded uniform unavailable
+  error does not distinguish pool wait, an inner SQL step or a missing ACK.
+  The complete 32-owner index retains source hashes and exact row locations.
+- Same-identity read-only PG/CH export left before/after inventories identical
+  and stopped all reopened processes. Original financial/performance failures
+  remain false. This 30-second diagnostic also lacks formal steady windows;
+  the failed drain prevented the original campaign completion receipt, so the
+  original provenance/profile gate remains false rather than being repaired
+  into a pass. Independent source/binary/config bindings remain unchanged.
+- A separate worktree based on 1ee is implementing dependent writes for one
+  original owner. The proposed live path retains event INSERT and grant CAS
+  as separate settlement statements, then combines owner/outbox/stats/log
+  writes with actual RETURNING dependencies and four independent row counts.
+  Observe similarly combines evidence INSERT and owner CAS. The expected
+  normal path is 45 SQL statements plus the same five BEGIN/COMMIT pairs.
+  Real PostgreSQL failure/rollback/replay tests are in progress; this candidate
+  has not yet been published or measured for capacity.
+- The next five-stage template keeps the original 16/4/16 pools, GOMAXPROCS=2,
+  two-second headers, 120-second SSE, shutdown/financial deadlines and limits.
+  No successor is started before a clean source and all four binary manifests
+  are bound and the preceding required gates pass.
+
 ## Complete-scope CASE guard checkpoint
 
 - The writer guard now keeps the complete namespace equality, public namespace
@@ -86,10 +128,10 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   persistent file identity. CDF's Go comparison also shows DB.conn waiters at
   t20 falling from 920 to 485, with no mutex/semacquire waits in the four sampled
   stacks; this does not establish the absence of short lock contention elsewhere.
-- The next four components will be built from one clean published revision and
-  run under the unchanged five-stage plan. CASE has not yet passed a capacity
-  campaign. A new owned output directory stores the binaries while preserving
-  the original compiler, build flags, GOCACHE and runtime resource settings.
+- All four components were built from clean published revision `1ee3ace0`
+  with unchanged compiler, flags, GOCACHE and runtime resources. Its first
+  original 10k diagnostic completed with the failure recorded below; the
+  four successor stages remain unstarted.
 
 ## cdf8128e instrumented cost checkpoint
 

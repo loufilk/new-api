@@ -1,0 +1,1082 @@
+{
+  "schema": "funded-lanes-unresolved-original-owner-summary-v1",
+  "source_revision": "1ee3ace0ba7a725c62d11d02bd543b4a15f40a17",
+  "run_root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000",
+  "source_immutability": "Clean exact candidate and every indexed original input hash rechecked after read-only extraction.",
+  "cohort_selection": "All lane_paid_v1 owners not lane_settled_v1 in the fixed original final export; exactly 32 lane_dispatched_v1.",
+  "clock": {
+    "fixture_id": "074cb1ea4f07",
+    "run": "caabb8795c03",
+    "counter": "perf_counter",
+    "started_counter": 44230.976981249,
+    "started_wall": 1796644102.9748538
+  },
+  "summary": {
+    "owners": 32,
+    "http_200_terminal_success": 32,
+    "nonstream_chat": 32,
+    "mock_terminal": 32,
+    "matched_client_rows": 32,
+    "matched_terminal_traces": 32,
+    "matched_mock_rows": 32,
+    "final_usage_evidence_rows": 0,
+    "final_settlement_event_rows": 0,
+    "held_quota": 480,
+    "recorded_error_categories": {
+      "funded lane runtime authorization unavailable": 32
+    },
+    "trace_state_counts": {
+      "review": 32
+    },
+    "final_database_state_counts": {
+      "lane_dispatched_v1": 32
+    },
+    "owner_last_error_code_counts": {
+      "": 32
+    },
+    "observe_ms": {
+      "samples": 32,
+      "min": 5000.011,
+      "p50": 5000.101,
+      "p95": 5001.432,
+      "max": 5003.734
+    },
+    "settle_ms": {
+      "samples": 32,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "client_start_seconds_since_arrivals": {
+      "samples": 32,
+      "min": 10.014761800004635,
+      "p50": 14.226608157005103,
+      "p95": 21.294473026006017,
+      "max": 22.542719277000288
+    },
+    "client_terminal_seconds_since_arrivals": {
+      "samples": 32,
+      "min": 13.384525392000796,
+      "p50": 20.853471252004965,
+      "p95": 28.425327222001215,
+      "max": 28.59570481999981
+    },
+    "gateway_error_timestamp_as_recorded": {
+      "min": "2026/12/07 - 20:48:41",
+      "max": "2026/12/07 - 20:48:56"
+    },
+    "decompressed_gateway_bytes_scanned": 9622614
+  },
+  "interpretation": {
+    "first_ms": "For buffered Chat, measured after complete body read and content parsing; for SSE, first nonempty content frame. Neither is raw network TTFB.",
+    "observe_time": "Whole runtime.Observe wall time, including any database pool wait, local/authority work, financial SQL and COMMIT. It is not server execution time or database CPU.",
+    "proven_boundary": "Each complete HTTP response was followed by the Observe failure/unconfirmed branch. No corresponding durable usage evidence or settlement event exists in the final read-only snapshot, and runtime.Settle was not called in the recorded attempt.",
+    "error_cause_limit": "The service converts Observe error, unacknowledged receipt, unequal proof echo or lane_review receipt to one unavailable error. Original logs do not retain the underlying error or stage; the near-five-second duration cannot alone assign it to connection acquisition, authority query, owner query or COMMIT.",
+    "recovery": "The automatic funded recovery loop settles only lane_observed_v1 owners with durable native evidence. A dispatched hold cannot be converted to a charge from the consume log or HTTP outcome.",
+    "gateway_log_time": "Preserved exactly as recorded; relative timings use the original load perf_counter clock. No timezone is inferred for the gateway's local log formatter."
+  },
+  "code_references": [
+    {
+      "path": "service/billing_funded_lane_session.go",
+      "function": "(*BillingSession).settleFundedLaneLocked",
+      "line_start": 310,
+      "line_end": 345,
+      "proof": "Five-second WithoutCancel context covers Observe then Settle; review/unavailable branch returns before Settle.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/billing_funded_lane_session.go",
+      "bytes": 18145,
+      "sha256": "8938e86f6659d71cf584cd2089e1c2f34b6bf9e7844542562b4ce1e61236be9b",
+      "matches_source_revision": true
+    },
+    {
+      "path": "model/billing_lane_runtime_v1.go",
+      "function": "(*FundedLaneRuntimeV1).transaction / Observe",
+      "line_start": 134,
+      "line_end": 181,
+      "proof": "Observe includes runtime validation, pool-backed transaction, authority and underlying primitive; errors may originate at multiple stages.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/model/billing_lane_runtime_v1.go",
+      "bytes": 17698,
+      "sha256": "e40ac1b7a5f21404ff25ba6a788a2f983382339283878f503e1e3b2c79797c1b",
+      "matches_source_revision": true
+    },
+    {
+      "path": "relay/compatible_handler.go",
+      "function": "TextHelper",
+      "line_start": 217,
+      "line_end": 234,
+      "proof": "DoResponse precedes PostTextConsumeQuota; billing outcome does not replace already delivered response.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/relay/compatible_handler.go",
+      "bytes": 8526,
+      "sha256": "0c31d21249b0df6ef1a01da99c7002039f238f26c41b0015fabc780e23ac1704",
+      "matches_source_revision": true
+    },
+    {
+      "path": "service/text_quota.go",
+      "function": "PostTextConsumeQuota",
+      "line_start": 400,
+      "line_end": 468,
+      "proof": "Settlement error is logged through the unified unavailable message after response handling.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/text_quota.go",
+      "bytes": 24754,
+      "sha256": "b6a0dc8e3b95853d45f189869846a16e4d516edb98379ce19d196711a5227ce8",
+      "matches_source_revision": true
+    },
+    {
+      "path": "service/billing_settlement_recovery.go",
+      "function": "settleObservedTextBilling",
+      "line_start": 29,
+      "line_end": 35,
+      "proof": "Funded session uses SettleBilling directly and does not enqueue ordinary wallet recovery.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/billing_settlement_recovery.go",
+      "bytes": 8964,
+      "sha256": "9f05fc85dc89370c1115a7d36140c004929ddb8b0a4c5334d364795c700be2b1",
+      "matches_source_revision": true
+    },
+    {
+      "path": "service/billing_funded_lane_runtime.go",
+      "function": "StartFundedLaneRuntimeWorkers",
+      "line_start": 332,
+      "line_end": 355,
+      "proof": "Recovery only calls RecoverSettlement for lane_observed_v1.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/billing_funded_lane_runtime.go",
+      "bytes": 14447,
+      "sha256": "b42563aa430e8381fcb3242b0cc230f7599ac38ab5dcd0d0aab0d54548d35d30",
+      "matches_source_revision": true
+    },
+    {
+      "path": "model/log.go",
+      "function": "RecordUnsettledUsageLog",
+      "line_start": 377,
+      "line_end": 388,
+      "proof": "Unconfirmed display has quota zero and retains calculated charge separately.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/model/log.go",
+      "bytes": 32573,
+      "sha256": "e10f7734c80d065fb5bed275cff341a171e9ee3f6fbb25b870b6367118f04bd4",
+      "matches_source_revision": true
+    },
+    {
+      "path": "ops/qa/funded-lanes/workload.py",
+      "function": "observe_frame / read_body / read_stream / load.request",
+      "line_start": 23,
+      "line_end": 274,
+      "proof": "Buffered Chat first_ms follows complete body; SSE first_ms follows first nonempty content.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/workload.py",
+      "bytes": 18812,
+      "sha256": "94b94c432ad2e52dbede1a7248f0cb8913f96f52934e6cdb6bef06c8d458929b",
+      "matches_source_revision": true
+    },
+    {
+      "path": "service/billing_funded_lane_capture.go",
+      "function": "(*fundedLaneCapture).proof",
+      "line_start": 260,
+      "line_end": 271,
+      "proof": "Requires terminal usage and complete EOF for buffered Chat before Observe is called.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/billing_funded_lane_capture.go",
+      "bytes": 7510,
+      "sha256": "9fedda5e6fc124097f7bcca7d041a50fb45e702f857272862e21718b2e1c3833",
+      "matches_source_revision": true
+    },
+    {
+      "path": "model/billing_lane_owner_flow_store_v1.go",
+      "function": "(*PaidLaneV1Store).Observe",
+      "line_start": 38,
+      "line_end": 61,
+      "proof": "Whole Observe includes validation, authority, transaction/SQL and outer COMMIT; only acknowledged commit echoes proof.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/model/billing_lane_owner_flow_store_v1.go",
+      "bytes": 2738,
+      "sha256": "a9ecd598260a3ac817ca513d2a43dfd8debe4f9ea88e9f0fb7504f3656c7e7b3",
+      "matches_source_revision": true
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/financial/owners.jsonl.gz",
+      "bytes": 447522,
+      "sha256": "1fdd18e591d3f7020b580e2000acba8b9065c2abd99251cdf5d3141130dac17c"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/load/clients.jsonl.gz",
+      "bytes": 705740,
+      "sha256": "b9c8daeec38a7a48083cdd837c58070f13f51d00a771e71d199ce752b3c4455a"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/mock.jsonl.gz",
+      "bytes": 625824,
+      "sha256": "bc557f61841f71d31344ae319e3d6062f1f87f5391180695c1aa67546eac0409"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/trace.jsonl.gz",
+      "bytes": 336499,
+      "sha256": "56c9371f61041efe67d8e650f686dfb1cf770bc0c325fd2f5463e37daac0c79f"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/financial/usage-evidence.jsonl.gz",
+      "bytes": 726346,
+      "sha256": "eacd8b3d0bcbb1bc038c869f9fbaf66e5f68f48b28e22b13098f4edac72ccc62"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/financial/settlements.jsonl.gz",
+      "bytes": 515880,
+      "sha256": "956ffbabdaa1448fa80d8ff156d90772a1c7295777704ec6bbe8fa5489ca9cd6"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/financial/usage.jsonl.gz",
+      "bytes": 373788,
+      "sha256": "36ae10e45226126d0e59aabf79fef87be84a3752914551165e7eee6b6985a7a8"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/gateway.log.gz",
+      "bytes": 722450,
+      "sha256": "033453640aa211a5eb7c5449d0ef9c99894e6b23d8224d79d54bbdd624d49591"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/load/load-clock.json",
+      "bytes": 1048,
+      "sha256": "8d2df1882fe26235794d07c02ec2322b406fa1ca39454aa82173236a7f57cba6"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/load/load-summary.json",
+      "bytes": 1829,
+      "sha256": "25de8e24e907053d03544609be9dc4d1b983e59cb0d96d6e36679499e314910b"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/stage-summary.json",
+      "bytes": 72178,
+      "sha256": "fd2dc4cac67a315b4054873713f24955fd9d20e2eeae270652375153dcfdcb76"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/held-conservation.json",
+      "bytes": 14554,
+      "sha256": "ee94fd5e285c52ad0a7a857b4183e6ba764c10fd5ad12b2bf69a6fa568a3f66f"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/financial/after-snapshot.json",
+      "bytes": 688,
+      "sha256": "86a77b88bee349c11afbe13256df313d14d7c9878cf2ac3a2ac8592e28e7ccec"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/trace-extraction.json",
+      "bytes": 253,
+      "sha256": "f861c2015460decb04a2bd8b508e0a1e17f2740398511c65fc4e6fed0c5727fe"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/cleanup.json",
+      "bytes": 60,
+      "sha256": "49ef2a7c673bb8c76c754fb5a361eba03d7d76bebad88621e32c18d5fbabb1a3"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/provenance.json",
+      "bytes": 17295,
+      "sha256": "ae7ab2ce3ec5f3e14fa9ca7df599541c103569d1a3aa63411e9d4c40143a793a"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000.config.json",
+      "bytes": 8089,
+      "sha256": "baae59a40c91f6c4a6a2fa1b87d67960f2222a5428b9092abcdf6188a0fa5e6b"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/plan.json",
+      "bytes": 11354,
+      "sha256": "e352a5c82fed26fa7ceaa6374c5241647ea3f4b2b08cfe113e64b8bb818c2937"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/read-only-reopen/receipt.json",
+      "bytes": 5109,
+      "sha256": "797ca51a213226fff01589fa2ab465d1526e32a19494e543f9880b21ba75d81a"
+    },
+    {
+      "path": "/workspace/scratch/8e02e9fbbd4c/validation/release-1ee3ace0-manifest.json",
+      "bytes": 51505,
+      "sha256": "bdaa9c6590cb6a28892ef168b4f94060328b54dd69976079df4eed387e61c802"
+    }
+  ],
+  "generator": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/index_unresolved_graceful.py",
+    "bytes": 18418,
+    "sha256": "20370d42bf5cfc9a02e1fff7817bffe69479ea9758c1f84d34e00c9892feecc8"
+  },
+  "comparison_schema_reference": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/880e8263-unresolved20-index.json",
+    "bytes": 81810,
+    "sha256": "13b029b5647dacf8a4bbc0cf3f580fa3f343faa33454d2930d31f328590c6b93"
+  },
+  "created_wall": 1796644721.396872,
+  "extraction_seconds": 1.3202102184295654,
+  "financial_mutations": 0,
+  "database_connections_opened": 0,
+  "full_index": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-1ee3ace0/graceful-10000/unresolved32-index.json",
+    "bytes": 592452,
+    "sha256": "406cc67b966fe81dc56ad47444c705771997c873214bbd6ebb3ceeb137ab92ce"
+  },
+  "entries": [
+    {
+      "ordinal": 1,
+      "request_id": "202612071148334045485608268d9d658Nkq1BQ",
+      "upstream_attempt_id": "chatcmpl-fundedlane-190483f70a054f60b56decd50018c36f",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.36,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 2,
+      "request_id": "202612071148344062733618268d9d6Q2QcCce1",
+      "upstream_attempt_id": "chatcmpl-fundedlane-e9f38c88128e430e9c4418cdfd07f07f",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.147,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 3,
+      "request_id": "202612071148344507873588268d9d6ZnYwsUQs",
+      "upstream_attempt_id": "chatcmpl-fundedlane-47e10ff8e02b462798556fae25420308",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.063,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 4,
+      "request_id": "202612071148353843620938268d9d6G3Y95jg7",
+      "upstream_attempt_id": "chatcmpl-fundedlane-5cc814d3b84c46ac8da389252ea9e0a6",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.405,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 5,
+      "request_id": "202612071148355803500748268d9d6u2oJFTqb",
+      "upstream_attempt_id": "chatcmpl-fundedlane-dd5904e1c74040e39657f52d3e7d913a",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5001.432,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 6,
+      "request_id": "202612071148360041678188268d9d6gIENNBax",
+      "upstream_attempt_id": "chatcmpl-fundedlane-3a39e69f3aff40298514d6e31d20c25b",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.047,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 7,
+      "request_id": "202612071148360272148728268d9d60G2T8HVt",
+      "upstream_attempt_id": "chatcmpl-fundedlane-295ab03f5d5947c1a066ce926fba5fa4",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.034,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 8,
+      "request_id": "202612071148360446229778268d9d6xn5bVGp7",
+      "upstream_attempt_id": "chatcmpl-fundedlane-1208a8b0ada241f5950f2f38ad2130a6",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.023,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 9,
+      "request_id": "202612071148363912130288268d9d66iN5tKjq",
+      "upstream_attempt_id": "chatcmpl-fundedlane-0726538101254b41b228827784627e1b",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.038,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 10,
+      "request_id": "202612071148368216546788268d9d6RWXjrQeC",
+      "upstream_attempt_id": "chatcmpl-fundedlane-184dd0a8e7ea4236810160d4e2124a17",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5001.003,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 11,
+      "request_id": "202612071148369037637548268d9d6SNJRWSL8",
+      "upstream_attempt_id": "chatcmpl-fundedlane-e8ad20d13b7442539bd208fb7001525b",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.315,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 12,
+      "request_id": "202612071148372045689848268d9d6pi1IgdrG",
+      "upstream_attempt_id": "chatcmpl-fundedlane-b8d75c2374b243b09732beb205b7efee",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.019,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 13,
+      "request_id": "202612071148374916073558268d9d6it6T0O3i",
+      "upstream_attempt_id": "chatcmpl-fundedlane-8c88506d346040e9a93dd499cda352f7",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.025,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 14,
+      "request_id": "202612071148375534713868268d9d6dY5a7bS2",
+      "upstream_attempt_id": "chatcmpl-fundedlane-713984f9b8c648e4abfb0ce39e7fcff5",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.101,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 15,
+      "request_id": "202612071148378100034008268d9d6bPCS5wru",
+      "upstream_attempt_id": "chatcmpl-fundedlane-63c3345017794e84986a2b6036173b6f",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.35,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 16,
+      "request_id": "202612071148384090217038268d9d6ER1ujJ0O",
+      "upstream_attempt_id": "chatcmpl-fundedlane-db3f9d2f9f6849b4844bde12f30d2e9d",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.807,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 17,
+      "request_id": "202612071148385125102288268d9d6OhXcAxKN",
+      "upstream_attempt_id": "chatcmpl-fundedlane-d694364c2ea3441abd74606f3f8d24ad",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5001.361,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 18,
+      "request_id": "202612071148390816880818268d9d6BDiyplmR",
+      "upstream_attempt_id": "chatcmpl-fundedlane-ba1b2f80fdac46ffbb81076b62b09399",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5001.266,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 19,
+      "request_id": "202612071148394217348688268d9d6c6zPC6aJ",
+      "upstream_attempt_id": "chatcmpl-fundedlane-df23570086254e598d5394816b6c858c",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.017,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 20,
+      "request_id": "202612071148396251805308268d9d6d2dD1uBe",
+      "upstream_attempt_id": "chatcmpl-fundedlane-c27ec05076904b1986161ddaa8c600b3",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.065,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 21,
+      "request_id": "202612071148396324552008268d9d6fHtNVxdH",
+      "upstream_attempt_id": "chatcmpl-fundedlane-5a21193dcc894f168d37491ca3ac4f41",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.011,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 22,
+      "request_id": "202612071148397188159268268d9d6Ko5i7G1B",
+      "upstream_attempt_id": "chatcmpl-fundedlane-33fd98e48bf849cebad4fcfd9c785de7",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.013,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 23,
+      "request_id": "202612071148403716086638268d9d6nOOghGqh",
+      "upstream_attempt_id": "chatcmpl-fundedlane-5b1048a3730f43dea5d25635c6c28622",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5003.734,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 24,
+      "request_id": "202612071148421854766288268d9d611Nsb7FN",
+      "upstream_attempt_id": "chatcmpl-fundedlane-74b7697f479042d39d1f7b780a0cd11e",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.166,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 25,
+      "request_id": "202612071148426296150508268d9d6mc4rQhcy",
+      "upstream_attempt_id": "chatcmpl-fundedlane-eea69d853d7d4e7799205afbba2605ee",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.18,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 26,
+      "request_id": "202612071148427535868428268d9d6WC0Tl0kH",
+      "upstream_attempt_id": "chatcmpl-fundedlane-36a08859e1e147f7909d1293c2be1e79",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5001.366,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 27,
+      "request_id": "202612071148428055221188268d9d6GpEXaBTT",
+      "upstream_attempt_id": "chatcmpl-fundedlane-a2924d9d84784c2b8d641bd061ed2cc3",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.031,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 28,
+      "request_id": "202612071148430815856268268d9d6AQAMmWKf",
+      "upstream_attempt_id": "chatcmpl-fundedlane-6672450c59fb4b6c9799850808175bde",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.024,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 29,
+      "request_id": "202612071148431356365298268d9d6A1Y8nydB",
+      "upstream_attempt_id": "chatcmpl-fundedlane-2c91e708263f4dd5864c689b3098c178",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.04,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 30,
+      "request_id": "202612071148433848876568268d9d6SbbTde9O",
+      "upstream_attempt_id": "chatcmpl-fundedlane-a095a5935ae64348b4aceb99e856ec6c",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.289,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 31,
+      "request_id": "202612071148454974909678268d9d6t8lWfB0d",
+      "upstream_attempt_id": "chatcmpl-fundedlane-da4d80e2ea964becafc96cc6161b0a61",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.338,
+      "settle_ms": 0
+    },
+    {
+      "ordinal": 32,
+      "request_id": "202612071148464565732728268d9d6ekro19M3",
+      "upstream_attempt_id": "chatcmpl-fundedlane-0d6113b2d9d443b985e768db013d6da8",
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "settle_called": false,
+      "owner_state": "lane_dispatched_v1",
+      "held_quota": 15,
+      "observe_ms": 5000.042,
+      "settle_ms": 0
+    }
+  ]
+}
