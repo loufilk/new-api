@@ -1,0 +1,2196 @@
+{
+  "all_gate_failures": [
+    "owned_fault_recovery",
+    "performance",
+    "pipeline_stability"
+  ],
+  "candidate_revision": "8e85a4603945a744d65e5b25a693224cabf39bd2",
+  "failed_windows": [
+    {
+      "actual": {
+        "cohort": "control",
+        "completed": 20,
+        "completion_rpm": 60.0,
+        "end_seconds": 760,
+        "first_ms": {
+          "max": 2665.61087700029,
+          "p50": 2122.7145760021813,
+          "p95": 2557.852575999277,
+          "p99": 2665.61087700029,
+          "samples": 20
+        },
+        "first_overhead_ms": {
+          "max": 644.615191999037,
+          "p50": 102.01898400191567,
+          "p95": 536.5124519994424,
+          "p99": 644.615191999037,
+          "samples": 20
+        },
+        "outstanding_at_end": 2,
+        "scheduled": 20,
+        "start_seconds": 740,
+        "terminal_overhead_ms": {
+          "max": 644.6294430024864,
+          "p50": 102.03863300193916,
+          "p95": 536.5268440000364,
+          "p99": 644.6294430024864,
+          "samples": 20
+        }
+      },
+      "adjacent_windows": [
+        {
+          "cohort": "control",
+          "completed": 20,
+          "completion_rpm": 60.0,
+          "end_seconds": 740,
+          "first_ms": {
+            "max": 2475.737657998252,
+            "p50": 2128.8855230013723,
+            "p95": 2311.9696010035113,
+            "p99": 2475.737657998252,
+            "samples": 20
+          },
+          "first_overhead_ms": {
+            "max": 454.60465499854763,
+            "p50": 107.5697289998061,
+            "p95": 290.18504100167775,
+            "p99": 454.60465499854763,
+            "samples": 20
+          },
+          "outstanding_at_end": 2,
+          "scheduled": 20,
+          "start_seconds": 720,
+          "terminal_overhead_ms": {
+            "max": 454.61085500210174,
+            "p50": 107.5611870001012,
+            "p95": 290.2002039991203,
+            "p99": 454.61085500210174,
+            "samples": 20
+          }
+        },
+        {
+          "cohort": "control",
+          "completed": 20,
+          "completion_rpm": 60.0,
+          "end_seconds": 780,
+          "first_ms": {
+            "max": 2317.833528999472,
+            "p50": 2121.5716480000992,
+            "p95": 2256.1859899979027,
+            "p99": 2317.833528999472,
+            "samples": 20
+          },
+          "first_overhead_ms": {
+            "max": 297.40616400158615,
+            "p50": 100.07612799745402,
+            "p95": 235.21129899745574,
+            "p99": 297.40616400158615,
+            "samples": 20
+          },
+          "outstanding_at_end": 2,
+          "scheduled": 20,
+          "start_seconds": 760,
+          "terminal_overhead_ms": {
+            "max": 297.41929300143966,
+            "p50": 100.09076999995159,
+            "p95": 235.2224659989588,
+            "p99": 297.41929300143966,
+            "samples": 20
+          }
+        }
+      ],
+      "cohort": "control",
+      "end_seconds": 760,
+      "ordinary_batch_ms": {
+        "oldest_queue_wait_ms": {
+          "max": 20.399847,
+          "p50": 10.13605,
+          "p95": 11.509348,
+          "p99": 20.399847,
+          "samples": 20
+        },
+        "settle_ms": {
+          "max": 116.819677,
+          "p50": 12.862301,
+          "p95": 100.148314,
+          "p99": 116.819677,
+          "samples": 20
+        }
+      },
+      "per_original_combined_phase_ms": {
+        "max": null,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "samples": 0
+      },
+      "phase_ms": {},
+      "pool_waits": {
+        "funded_control": {
+          "from_seconds": 739.2642304897308,
+          "peak_in_use": 2,
+          "sample_count": 20,
+          "to_seconds": 759.2734687328339,
+          "wait_count_delta": 0,
+          "wait_duration_ms_delta": 0.0
+        },
+        "funded_requests": {
+          "from_seconds": 739.2642047405243,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 759.2734317779541,
+          "wait_count_delta": 1251,
+          "wait_duration_ms_delta": 143835.583227
+        },
+        "ordinary": {
+          "from_seconds": 739.2642359733582,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 759.2734744548798,
+          "wait_count_delta": 1189,
+          "wait_duration_ms_delta": 4754.630907
+        }
+      },
+      "postgres_samples": [
+        {
+          "backends": 48,
+          "database_bytes": 266589887,
+          "deadlocks": 0,
+          "disk_free_bytes": 18193199104,
+          "elapsed_seconds": 741.3802764970023,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 63,
+              "oldest_age_seconds": 1.383179
+            },
+            "lane_logs": {
+              "count": 117,
+              "oldest_age_seconds": 2.383179,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 6,
+              "oldest_age_seconds": 0.068588
+            },
+            "pg_projection": {
+              "count": 42,
+              "oldest_age_seconds": 1.383179
+            }
+          },
+          "sample_counter": 27422.435619364,
+          "sample_query_ms": 111.0206509983982,
+          "sample_wall_ns": 1796627294371553000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 699,
+            "lane_held_v1": 2,
+            "lane_observed_v1": 1,
+            "lane_settled_v1": 36361,
+            "settled": 740
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 47,
+          "database_bytes": 267728575,
+          "deadlocks": 0,
+          "disk_free_bytes": 18187055104,
+          "elapsed_seconds": 746.4800731450014,
+          "io_waiters": 1,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 22,
+              "oldest_age_seconds": 0.506056
+            },
+            "lane_logs": {
+              "count": 99,
+              "oldest_age_seconds": 2.506056,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 39,
+              "oldest_age_seconds": 0.767217
+            },
+            "pg_projection": {
+              "count": 47,
+              "oldest_age_seconds": 1.506056
+            }
+          },
+          "sample_counter": 27427.535416012,
+          "sample_query_ms": 99.08651299701887,
+          "sample_wall_ns": 1796627299480098000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 702,
+            "lane_held_v1": 1,
+            "lane_settled_v1": 36618,
+            "settled": 745
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 47,
+          "database_bytes": 268670655,
+          "deadlocks": 0,
+          "disk_free_bytes": 18180866048,
+          "elapsed_seconds": 751.739942952001,
+          "io_waiters": 1,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 30,
+              "oldest_age_seconds": 1.684693
+            },
+            "lane_logs": {
+              "count": 142,
+              "oldest_age_seconds": 3.684693,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 5,
+              "oldest_age_seconds": 0.161997
+            },
+            "pg_projection": {
+              "count": 31,
+              "oldest_age_seconds": 1.684693
+            }
+          },
+          "sample_counter": 27432.795285819,
+          "sample_query_ms": 258.3384429999569,
+          "sample_wall_ns": 1796627304622131000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 668,
+            "lane_held_v1": 22,
+            "lane_observed_v1": 18,
+            "lane_settled_v1": 36847,
+            "settled": 750
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 46,
+          "database_bytes": 269915839,
+          "deadlocks": 0,
+          "disk_free_bytes": 18174222336,
+          "elapsed_seconds": 756.8273026130009,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 80,
+              "oldest_age_seconds": 1.846008
+            },
+            "lane_logs": {
+              "count": 210,
+              "oldest_age_seconds": 4.846008,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 4,
+              "oldest_age_seconds": 0.147705
+            },
+            "pg_projection": {
+              "count": 75,
+              "oldest_age_seconds": 1.846008
+            }
+          },
+          "sample_counter": 27437.88264548,
+          "sample_query_ms": 86.33614199789008,
+          "sample_wall_ns": 1796627309815385000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 709,
+            "lane_observed_v1": 1,
+            "lane_settled_v1": 37127,
+            "settled": 755
+          },
+          "wal_bytes": 134217728
+        }
+      ],
+      "schedule_lag_ms": {
+        "max": 33.17955999955302,
+        "p50": 1.5153259992075618,
+        "p95": 18.59297400005744,
+        "p99": 33.17955999955302,
+        "samples": 20
+      },
+      "start_seconds": 740,
+      "thresholds": {
+        "max_first_overhead_p95_ms": 500,
+        "max_first_p95_ms": 2500,
+        "max_terminal_overhead_p95_ms": 500,
+        "min_completion_ratio": 0.98,
+        "minimum_completions": 20
+      }
+    },
+    {
+      "actual": {
+        "cohort": "control",
+        "completed": 20,
+        "completion_rpm": 60.0,
+        "end_seconds": 800,
+        "first_ms": {
+          "max": 2621.4217609995103,
+          "p50": 2131.914849000168,
+          "p95": 2562.7639099984663,
+          "p99": 2621.4217609995103,
+          "samples": 20
+        },
+        "first_overhead_ms": {
+          "max": 600.7301210011065,
+          "p50": 111.100729998725,
+          "p95": 541.8264110012387,
+          "p99": 600.7301210011065,
+          "samples": 20
+        },
+        "outstanding_at_end": 2,
+        "scheduled": 20,
+        "start_seconds": 780,
+        "terminal_overhead_ms": {
+          "max": 600.7450440010871,
+          "p50": 111.10572700272314,
+          "p95": 541.8402219984273,
+          "p99": 600.7450440010871,
+          "samples": 20
+        }
+      },
+      "adjacent_windows": [
+        {
+          "cohort": "control",
+          "completed": 20,
+          "completion_rpm": 60.0,
+          "end_seconds": 780,
+          "first_ms": {
+            "max": 2317.833528999472,
+            "p50": 2121.5716480000992,
+            "p95": 2256.1859899979027,
+            "p99": 2317.833528999472,
+            "samples": 20
+          },
+          "first_overhead_ms": {
+            "max": 297.40616400158615,
+            "p50": 100.07612799745402,
+            "p95": 235.21129899745574,
+            "p99": 297.40616400158615,
+            "samples": 20
+          },
+          "outstanding_at_end": 2,
+          "scheduled": 20,
+          "start_seconds": 760,
+          "terminal_overhead_ms": {
+            "max": 297.41929300143966,
+            "p50": 100.09076999995159,
+            "p95": 235.2224659989588,
+            "p99": 297.41929300143966,
+            "samples": 20
+          }
+        },
+        {
+          "cohort": "control",
+          "completed": 20,
+          "completion_rpm": 60.0,
+          "end_seconds": 820,
+          "first_ms": {
+            "max": 2238.432747999468,
+            "p50": 2087.902251001651,
+            "p95": 2155.4415120008343,
+            "p99": 2238.432747999468,
+            "samples": 20
+          },
+          "first_overhead_ms": {
+            "max": 217.32161799809546,
+            "p50": 67.1890630001144,
+            "p95": 134.8230549992877,
+            "p99": 217.32161799809546,
+            "samples": 20
+          },
+          "outstanding_at_end": 2,
+          "scheduled": 20,
+          "start_seconds": 800,
+          "terminal_overhead_ms": {
+            "max": 217.3411270014185,
+            "p50": 67.19596400216687,
+            "p95": 134.86982500035083,
+            "p99": 217.3411270014185,
+            "samples": 20
+          }
+        }
+      ],
+      "cohort": "control",
+      "end_seconds": 800,
+      "ordinary_batch_ms": {
+        "oldest_queue_wait_ms": {
+          "max": 19.785236,
+          "p50": 10.154919,
+          "p95": 13.994355,
+          "p99": 19.785236,
+          "samples": 20
+        },
+        "settle_ms": {
+          "max": 129.007381,
+          "p50": 13.174245,
+          "p95": 126.530531,
+          "p99": 129.007381,
+          "samples": 20
+        }
+      },
+      "per_original_combined_phase_ms": {
+        "max": null,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "samples": 0
+      },
+      "phase_ms": {},
+      "pool_waits": {
+        "funded_control": {
+          "from_seconds": 779.2840139865875,
+          "peak_in_use": 1,
+          "sample_count": 20,
+          "to_seconds": 799.3697807788849,
+          "wait_count_delta": 0,
+          "wait_duration_ms_delta": 0.0
+        },
+        "funded_requests": {
+          "from_seconds": 779.2839851379395,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 799.3697412014008,
+          "wait_count_delta": 677,
+          "wait_duration_ms_delta": 14169.0947
+        },
+        "ordinary": {
+          "from_seconds": 779.284018278122,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 799.3697860240936,
+          "wait_count_delta": 164,
+          "wait_duration_ms_delta": 431.866657
+        }
+      },
+      "postgres_samples": [
+        {
+          "backends": 47,
+          "database_bytes": 276125375,
+          "deadlocks": 0,
+          "disk_free_bytes": 18207809536,
+          "elapsed_seconds": 782.9968987329994,
+          "io_waiters": 1,
+          "lock_waiters": 1,
+          "queues": {
+            "ch_delivery": {
+              "count": 73,
+              "oldest_age_seconds": 1.97897
+            },
+            "lane_logs": {
+              "count": 166,
+              "oldest_age_seconds": 30.97897,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 25,
+              "oldest_age_seconds": 0.693819
+            },
+            "pg_projection": {
+              "count": 19,
+              "oldest_age_seconds": 0.97897
+            }
+          },
+          "sample_counter": 27464.0522416,
+          "sample_query_ms": 229.4074109995563,
+          "sample_wall_ns": 1796627335905760000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 688,
+            "lane_held_v1": 3,
+            "lane_observed_v1": 9,
+            "lane_settled_v1": 38424,
+            "settled": 781
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 47,
+          "database_bytes": 278705855,
+          "deadlocks": 0,
+          "disk_free_bytes": 18199425024,
+          "elapsed_seconds": 788.1149626940023,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 27,
+              "oldest_age_seconds": 1.12878
+            },
+            "lane_logs": {
+              "count": 148,
+              "oldest_age_seconds": 25.12878,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 21,
+              "oldest_age_seconds": 0.429259
+            },
+            "pg_projection": {
+              "count": 45,
+              "oldest_age_seconds": 1.12878
+            }
+          },
+          "sample_counter": 27469.170305561,
+          "sample_query_ms": 117.69322299733176,
+          "sample_wall_ns": 1796627341090459000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 702,
+            "lane_settled_v1": 38698,
+            "settled": 786
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 47,
+          "database_bytes": 281089727,
+          "deadlocks": 0,
+          "disk_free_bytes": 18191085568,
+          "elapsed_seconds": 793.207678617,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 38,
+              "oldest_age_seconds": 1.223561
+            },
+            "lane_logs": {
+              "count": 120,
+              "oldest_age_seconds": 30.223561,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 35,
+              "oldest_age_seconds": 0.736975
+            },
+            "pg_projection": {
+              "count": 35,
+              "oldest_age_seconds": 1.223561
+            }
+          },
+          "sample_counter": 27474.263021484,
+          "sample_query_ms": 91.3838280030177,
+          "sample_wall_ns": 1796627346195201000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 3,
+            "lane_dispatched_v1": 705,
+            "lane_held_v1": 1,
+            "lane_observed_v1": 1,
+            "lane_settled_v1": 38949,
+            "settled": 791
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 47,
+          "database_bytes": 283653823,
+          "deadlocks": 0,
+          "disk_free_bytes": 18181107712,
+          "elapsed_seconds": 798.2806051280022,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 10,
+              "oldest_age_seconds": 0.309675
+            },
+            "lane_logs": {
+              "count": 114,
+              "oldest_age_seconds": 2.309675,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 14,
+              "oldest_age_seconds": 0.300735
+            },
+            "pg_projection": {
+              "count": 40,
+              "oldest_age_seconds": 1.309675
+            }
+          },
+          "sample_counter": 27479.335947995,
+          "sample_query_ms": 71.83880699813017,
+          "sample_wall_ns": 1796627351287238000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 702,
+            "lane_settled_v1": 39209,
+            "settled": 797
+          },
+          "wal_bytes": 134217728
+        }
+      ],
+      "schedule_lag_ms": {
+        "max": 30.399396000575507,
+        "p50": 1.2203670012240764,
+        "p95": 27.59701000104542,
+        "p99": 30.399396000575507,
+        "samples": 20
+      },
+      "start_seconds": 780,
+      "thresholds": {
+        "max_first_overhead_p95_ms": 500,
+        "max_first_p95_ms": 2500,
+        "max_terminal_overhead_p95_ms": 500,
+        "min_completion_ratio": 0.98,
+        "minimum_completions": 20
+      }
+    },
+    {
+      "actual": {
+        "cohort": "hot_short",
+        "completed": 872,
+        "completion_rpm": 2616.0,
+        "end_seconds": 440,
+        "first_ms": {
+          "max": 2874.9076890017022,
+          "p50": 2066.1952500013285,
+          "p95": 2512.405690999003,
+          "p99": 2647.48074399904,
+          "samples": 900
+        },
+        "first_overhead_ms": {
+          "max": 813.190842003678,
+          "p50": 44.17315799946664,
+          "p95": 428.814766000869,
+          "p99": 587.9873569974734,
+          "samples": 900
+        },
+        "outstanding_at_end": 120,
+        "scheduled": 900,
+        "start_seconds": 420,
+        "terminal_overhead_ms": {
+          "max": 813.2001970043348,
+          "p50": 44.18074899876956,
+          "p95": 428.82128600103897,
+          "p99": 588.0032609966293,
+          "samples": 900
+        }
+      },
+      "adjacent_windows": [
+        {
+          "cohort": "hot_short",
+          "completed": 912,
+          "completion_rpm": 2736.0,
+          "end_seconds": 420,
+          "first_ms": {
+            "max": 2337.0267130012508,
+            "p50": 2050.160598999355,
+            "p95": 2153.955630001292,
+            "p99": 2249.178275000304,
+            "samples": 900
+          },
+          "first_overhead_ms": {
+            "max": 310.34245200135047,
+            "p50": 29.20790000280249,
+            "p95": 130.74866800525342,
+            "p99": 227.9152190021705,
+            "samples": 900
+          },
+          "outstanding_at_end": 92,
+          "scheduled": 900,
+          "start_seconds": 400,
+          "terminal_overhead_ms": {
+            "max": 310.3502040030435,
+            "p50": 29.219558000477264,
+            "p95": 130.76238900248427,
+            "p99": 227.93396700217272,
+            "samples": 900
+          }
+        },
+        {
+          "cohort": "hot_short",
+          "completed": 928,
+          "completion_rpm": 2784.0,
+          "end_seconds": 460,
+          "first_ms": {
+            "max": 2204.2000299989013,
+            "p50": 2050.8390159993724,
+            "p95": 2103.1226119994244,
+            "p99": 2169.044694997865,
+            "samples": 900
+          },
+          "first_overhead_ms": {
+            "max": 182.831249996525,
+            "p50": 29.713893000007374,
+            "p95": 78.69159300025785,
+            "p99": 148.25141499750316,
+            "samples": 900
+          },
+          "outstanding_at_end": 92,
+          "scheduled": 900,
+          "start_seconds": 440,
+          "terminal_overhead_ms": {
+            "max": 182.84499199944548,
+            "p50": 29.727424003795022,
+            "p95": 78.70401199761545,
+            "p99": 148.2639139976527,
+            "samples": 900
+          }
+        }
+      ],
+      "cohort": "hot_short",
+      "end_seconds": 440,
+      "per_original_combined_phase_ms": {
+        "max": 836.912,
+        "p50": 55.278,
+        "p95": 395.00600000000003,
+        "p99": 626.21,
+        "samples": 900
+      },
+      "phase_ms": {
+        "headers_wait_ms": {
+          "max": 2264.792,
+          "p50": 2020.862,
+          "p95": 2056.517,
+          "p99": 2230.715,
+          "samples": 900
+        },
+        "observe_ms": {
+          "max": 371.771,
+          "p50": 9.386,
+          "p95": 124.375,
+          "p99": 189.597,
+          "samples": 900
+        },
+        "reserve_ms": {
+          "max": 326.351,
+          "p50": 9.815,
+          "p95": 96.634,
+          "p99": 181.052,
+          "samples": 900
+        },
+        "settle_ms": {
+          "max": 446.579,
+          "p50": 11.155,
+          "p95": 124.868,
+          "p99": 213.844,
+          "samples": 900
+        },
+        "write_fence_ms": {
+          "max": 518.241,
+          "p50": 14.51,
+          "p95": 129.861,
+          "p99": 233.454,
+          "samples": 900
+        }
+      },
+      "pool_waits": {
+        "funded_control": {
+          "from_seconds": 419.9617209434509,
+          "peak_in_use": 3,
+          "sample_count": 20,
+          "to_seconds": 439.96908831596375,
+          "wait_count_delta": 0,
+          "wait_duration_ms_delta": 0.0
+        },
+        "funded_requests": {
+          "from_seconds": 419.961674451828,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 439.96906065940857,
+          "wait_count_delta": 675,
+          "wait_duration_ms_delta": 28771.541391
+        },
+        "ordinary": {
+          "from_seconds": 419.9617247581482,
+          "peak_in_use": 9,
+          "sample_count": 20,
+          "to_seconds": 439.96909379959106,
+          "wait_count_delta": 101,
+          "wait_duration_ms_delta": 89.607567
+        }
+      },
+      "postgres_samples": [
+        {
+          "backends": 48,
+          "database_bytes": 168818367,
+          "deadlocks": 0,
+          "disk_free_bytes": 18341277696,
+          "elapsed_seconds": 424.74798502200065,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 20,
+              "oldest_age_seconds": 0.782875
+            },
+            "lane_logs": {
+              "count": 97,
+              "oldest_age_seconds": 1.782875,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 2,
+              "oldest_age_seconds": 0.046889
+            },
+            "pg_projection": {
+              "count": 40,
+              "oldest_age_seconds": 0.782875
+            }
+          },
+          "sample_counter": 27105.803327889,
+          "sample_query_ms": 73.29938800103264,
+          "sample_wall_ns": 1796626977756771000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 701,
+            "lane_settled_v1": 20533,
+            "settled": 423
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 48,
+          "database_bytes": 171251391,
+          "deadlocks": 0,
+          "disk_free_bytes": 18338291712,
+          "elapsed_seconds": 429.82566247499926,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 48,
+              "oldest_age_seconds": 1.855207
+            },
+            "lane_logs": {
+              "count": 140,
+              "oldest_age_seconds": 2.855207,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 48,
+              "oldest_age_seconds": 1.000721
+            },
+            "pg_projection": {
+              "count": 39,
+              "oldest_age_seconds": 0.855207
+            }
+          },
+          "sample_counter": 27110.881005342,
+          "sample_query_ms": 76.4820359981968,
+          "sample_wall_ns": 1796626982824065000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 703,
+            "lane_settled_v1": 20785,
+            "settled": 428
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 48,
+          "database_bytes": 173700799,
+          "deadlocks": 0,
+          "disk_free_bytes": 18334797824,
+          "elapsed_seconds": 435.0715372750019,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 32,
+              "oldest_age_seconds": 2.098263
+            },
+            "lane_logs": {
+              "count": 119,
+              "oldest_age_seconds": 3.098263,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 11,
+              "oldest_age_seconds": 0.828821
+            },
+            "pg_projection": {
+              "count": 13,
+              "oldest_age_seconds": 1.098263
+            }
+          },
+          "sample_counter": 27116.126880142,
+          "sample_query_ms": 102.77236700130743,
+          "sample_wall_ns": 1796626988060312000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 711,
+            "lane_held_v1": 2,
+            "lane_observed_v1": 6,
+            "lane_settled_v1": 21013,
+            "settled": 433
+          },
+          "wal_bytes": 134217728
+        }
+      ],
+      "schedule_lag_ms": {
+        "max": 235.95315500278957,
+        "p50": 0.8809840001049452,
+        "p95": 17.58160300232703,
+        "p99": 148.15775900206063,
+        "samples": 900
+      },
+      "start_seconds": 420,
+      "thresholds": {
+        "max_first_overhead_p95_ms": 1000,
+        "max_first_p95_ms": 3000,
+        "max_terminal_overhead_p95_ms": 1000,
+        "min_completion_ratio": 0.98,
+        "minimum_completions": 882
+      }
+    },
+    {
+      "actual": {
+        "cohort": "hot_short",
+        "completed": 906,
+        "completion_rpm": 2718.0,
+        "end_seconds": 760,
+        "first_ms": {
+          "max": 3727.1071640025184,
+          "p50": 2092.87158799998,
+          "p95": 3064.3857840004785,
+          "p99": 3437.154332998034,
+          "samples": 900
+        },
+        "first_overhead_ms": {
+          "max": 1705.573565002851,
+          "p50": 70.1870949997101,
+          "p95": 1042.914423000184,
+          "p99": 1415.099834997818,
+          "samples": 900
+        },
+        "outstanding_at_end": 94,
+        "scheduled": 900,
+        "start_seconds": 740,
+        "terminal_overhead_ms": {
+          "max": 1705.5897589998494,
+          "p50": 70.20431000273675,
+          "p95": 1042.918468996504,
+          "p99": 1415.1405960001284,
+          "samples": 900
+        }
+      },
+      "adjacent_windows": [
+        {
+          "cohort": "hot_short",
+          "completed": 893,
+          "completion_rpm": 2679.0,
+          "end_seconds": 740,
+          "first_ms": {
+            "max": 2549.980511998001,
+            "p50": 2104.3555960022786,
+            "p95": 2325.859122000111,
+            "p99": 2436.878198001068,
+            "samples": 900
+          },
+          "first_overhead_ms": {
+            "max": 528.2039899975643,
+            "p50": 82.8703930019401,
+            "p95": 304.7713450032461,
+            "p99": 416.1147009981505,
+            "samples": 900
+          },
+          "outstanding_at_end": 97,
+          "scheduled": 900,
+          "start_seconds": 720,
+          "terminal_overhead_ms": {
+            "max": 528.2270839998091,
+            "p50": 82.89048300139257,
+            "p95": 304.78659700020216,
+            "p99": 416.11378000015975,
+            "samples": 900
+          }
+        },
+        {
+          "cohort": "hot_short",
+          "completed": 892,
+          "completion_rpm": 2676.0,
+          "end_seconds": 780,
+          "first_ms": {
+            "max": 2499.322691997804,
+            "p50": 2085.9417699975893,
+            "p95": 2287.9391009992105,
+            "p99": 2436.2731610017363,
+            "samples": 900
+          },
+          "first_overhead_ms": {
+            "max": 478.37973599598627,
+            "p50": 63.61940200076788,
+            "p95": 267.06148000084795,
+            "p99": 414.5717970022815,
+            "samples": 900
+          },
+          "outstanding_at_end": 101,
+          "scheduled": 900,
+          "start_seconds": 760,
+          "terminal_overhead_ms": {
+            "max": 478.3904119976796,
+            "p50": 63.63290100125596,
+            "p95": 267.0687409990933,
+            "p99": 414.5859579984972,
+            "samples": 900
+          }
+        }
+      ],
+      "cohort": "hot_short",
+      "end_seconds": 760,
+      "per_original_combined_phase_ms": {
+        "max": 1898.054,
+        "p50": 111.39599999999999,
+        "p95": 909.865,
+        "p99": 1256.043,
+        "samples": 900
+      },
+      "phase_ms": {
+        "headers_wait_ms": {
+          "max": 2165.92,
+          "p50": 2021.085,
+          "p95": 2037.54,
+          "p99": 2096.912,
+          "samples": 900
+        },
+        "observe_ms": {
+          "max": 926.977,
+          "p50": 14.824,
+          "p95": 250.226,
+          "p99": 553.798,
+          "samples": 900
+        },
+        "reserve_ms": {
+          "max": 839.115,
+          "p50": 15.217,
+          "p95": 297.43,
+          "p99": 527.792,
+          "samples": 900
+        },
+        "settle_ms": {
+          "max": 1227.152,
+          "p50": 17.505,
+          "p95": 317.807,
+          "p99": 596.246,
+          "samples": 900
+        },
+        "write_fence_ms": {
+          "max": 1049.516,
+          "p50": 24.165,
+          "p95": 505.289,
+          "p99": 735.94,
+          "samples": 900
+        }
+      },
+      "pool_waits": {
+        "funded_control": {
+          "from_seconds": 739.2642304897308,
+          "peak_in_use": 2,
+          "sample_count": 20,
+          "to_seconds": 759.2734687328339,
+          "wait_count_delta": 0,
+          "wait_duration_ms_delta": 0.0
+        },
+        "funded_requests": {
+          "from_seconds": 739.2642047405243,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 759.2734317779541,
+          "wait_count_delta": 1251,
+          "wait_duration_ms_delta": 143835.583227
+        },
+        "ordinary": {
+          "from_seconds": 739.2642359733582,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 759.2734744548798,
+          "wait_count_delta": 1189,
+          "wait_duration_ms_delta": 4754.630907
+        }
+      },
+      "postgres_samples": [
+        {
+          "backends": 48,
+          "database_bytes": 266589887,
+          "deadlocks": 0,
+          "disk_free_bytes": 18193199104,
+          "elapsed_seconds": 741.3802764970023,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 63,
+              "oldest_age_seconds": 1.383179
+            },
+            "lane_logs": {
+              "count": 117,
+              "oldest_age_seconds": 2.383179,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 6,
+              "oldest_age_seconds": 0.068588
+            },
+            "pg_projection": {
+              "count": 42,
+              "oldest_age_seconds": 1.383179
+            }
+          },
+          "sample_counter": 27422.435619364,
+          "sample_query_ms": 111.0206509983982,
+          "sample_wall_ns": 1796627294371553000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 699,
+            "lane_held_v1": 2,
+            "lane_observed_v1": 1,
+            "lane_settled_v1": 36361,
+            "settled": 740
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 47,
+          "database_bytes": 267728575,
+          "deadlocks": 0,
+          "disk_free_bytes": 18187055104,
+          "elapsed_seconds": 746.4800731450014,
+          "io_waiters": 1,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 22,
+              "oldest_age_seconds": 0.506056
+            },
+            "lane_logs": {
+              "count": 99,
+              "oldest_age_seconds": 2.506056,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 39,
+              "oldest_age_seconds": 0.767217
+            },
+            "pg_projection": {
+              "count": 47,
+              "oldest_age_seconds": 1.506056
+            }
+          },
+          "sample_counter": 27427.535416012,
+          "sample_query_ms": 99.08651299701887,
+          "sample_wall_ns": 1796627299480098000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 702,
+            "lane_held_v1": 1,
+            "lane_settled_v1": 36618,
+            "settled": 745
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 47,
+          "database_bytes": 268670655,
+          "deadlocks": 0,
+          "disk_free_bytes": 18180866048,
+          "elapsed_seconds": 751.739942952001,
+          "io_waiters": 1,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 30,
+              "oldest_age_seconds": 1.684693
+            },
+            "lane_logs": {
+              "count": 142,
+              "oldest_age_seconds": 3.684693,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 5,
+              "oldest_age_seconds": 0.161997
+            },
+            "pg_projection": {
+              "count": 31,
+              "oldest_age_seconds": 1.684693
+            }
+          },
+          "sample_counter": 27432.795285819,
+          "sample_query_ms": 258.3384429999569,
+          "sample_wall_ns": 1796627304622131000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 668,
+            "lane_held_v1": 22,
+            "lane_observed_v1": 18,
+            "lane_settled_v1": 36847,
+            "settled": 750
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 46,
+          "database_bytes": 269915839,
+          "deadlocks": 0,
+          "disk_free_bytes": 18174222336,
+          "elapsed_seconds": 756.8273026130009,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 80,
+              "oldest_age_seconds": 1.846008
+            },
+            "lane_logs": {
+              "count": 210,
+              "oldest_age_seconds": 4.846008,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 4,
+              "oldest_age_seconds": 0.147705
+            },
+            "pg_projection": {
+              "count": 75,
+              "oldest_age_seconds": 1.846008
+            }
+          },
+          "sample_counter": 27437.88264548,
+          "sample_query_ms": 86.33614199789008,
+          "sample_wall_ns": 1796627309815385000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 709,
+            "lane_observed_v1": 1,
+            "lane_settled_v1": 37127,
+            "settled": 755
+          },
+          "wal_bytes": 134217728
+        }
+      ],
+      "schedule_lag_ms": {
+        "max": 219.34144999977434,
+        "p50": 0.9733879996929318,
+        "p95": 6.818043999373913,
+        "p99": 93.51426000284846,
+        "samples": 900
+      },
+      "start_seconds": 740,
+      "thresholds": {
+        "max_first_overhead_p95_ms": 1000,
+        "max_first_p95_ms": 3000,
+        "max_terminal_overhead_p95_ms": 1000,
+        "min_completion_ratio": 0.98,
+        "minimum_completions": 882
+      }
+    },
+    {
+      "actual": {
+        "cohort": "hot_short",
+        "completed": 877,
+        "completion_rpm": 2631.0,
+        "end_seconds": 1440,
+        "first_ms": {
+          "max": 2515.4671929994947,
+          "p50": 2049.88807799964,
+          "p95": 2212.124681002024,
+          "p99": 2430.0221129997226,
+          "samples": 900
+        },
+        "first_overhead_ms": {
+          "max": 480.19168699829606,
+          "p50": 28.732097998727113,
+          "p95": 179.99405499722343,
+          "p99": 388.5828050006239,
+          "samples": 900
+        },
+        "outstanding_at_end": 114,
+        "scheduled": 900,
+        "start_seconds": 1420,
+        "terminal_overhead_ms": {
+          "max": 480.1978659997985,
+          "p50": 28.74598999551381,
+          "p95": 180.00329999995301,
+          "p99": 388.5865209995245,
+          "samples": 900
+        }
+      },
+      "adjacent_windows": [
+        {
+          "cohort": "hot_short",
+          "completed": 900,
+          "completion_rpm": 2700.0,
+          "end_seconds": 1420,
+          "first_ms": {
+            "max": 2319.709152001451,
+            "p50": 2056.744893998257,
+            "p95": 2111.3272980001057,
+            "p99": 2172.659604999353,
+            "samples": 900
+          },
+          "first_overhead_ms": {
+            "max": 299.0158180000435,
+            "p50": 35.55956699710805,
+            "p95": 83.4544969984563,
+            "p99": 149.03534399491036,
+            "samples": 900
+          },
+          "outstanding_at_end": 92,
+          "scheduled": 900,
+          "start_seconds": 1400,
+          "terminal_overhead_ms": {
+            "max": 299.0270949994738,
+            "p50": 35.5728270005784,
+            "p95": 83.49546799945529,
+            "p99": 149.0488949966675,
+            "samples": 900
+          }
+        },
+        {
+          "cohort": "hot_short",
+          "completed": 923,
+          "completion_rpm": 2769.0,
+          "end_seconds": 1460,
+          "first_ms": {
+            "max": 2305.6413929989503,
+            "p50": 2048.867086003156,
+            "p95": 2089.2306919995463,
+            "p99": 2165.8794800023315,
+            "samples": 900
+          },
+          "first_overhead_ms": {
+            "max": 256.6967780003324,
+            "p50": 28.021534999425057,
+            "p95": 67.52597200102173,
+            "p99": 142.99645299979602,
+            "samples": 900
+          },
+          "outstanding_at_end": 92,
+          "scheduled": 900,
+          "start_seconds": 1440,
+          "terminal_overhead_ms": {
+            "max": 256.7036590044154,
+            "p50": 28.030251000018325,
+            "p95": 67.53908199971193,
+            "p99": 143.01562200125773,
+            "samples": 900
+          }
+        }
+      ],
+      "cohort": "hot_short",
+      "end_seconds": 1440,
+      "per_original_combined_phase_ms": {
+        "max": 533.835,
+        "p50": 30.146,
+        "p95": 223.092,
+        "p99": 323.567,
+        "samples": 900
+      },
+      "phase_ms": {
+        "headers_wait_ms": {
+          "max": 2137.549,
+          "p50": 2020.794,
+          "p95": 2038.072,
+          "p99": 2100.399,
+          "samples": 900
+        },
+        "observe_ms": {
+          "max": 224.99,
+          "p50": 5.965,
+          "p95": 58.802,
+          "p99": 112.605,
+          "samples": 900
+        },
+        "reserve_ms": {
+          "max": 352.584,
+          "p50": 6.602,
+          "p95": 34.348,
+          "p99": 105.086,
+          "samples": 900
+        },
+        "settle_ms": {
+          "max": 197.786,
+          "p50": 6.533,
+          "p95": 67.331,
+          "p99": 152.085,
+          "samples": 900
+        },
+        "write_fence_ms": {
+          "max": 249.339,
+          "p50": 9.572,
+          "p95": 53.778,
+          "p99": 128.569,
+          "samples": 900
+        }
+      },
+      "pool_waits": {
+        "funded_control": {
+          "from_seconds": 1419.6593327522278,
+          "peak_in_use": 1,
+          "sample_count": 20,
+          "to_seconds": 1439.6937770843506,
+          "wait_count_delta": 0,
+          "wait_duration_ms_delta": 0.0
+        },
+        "funded_requests": {
+          "from_seconds": 1419.6593098640442,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 1439.6937489509583,
+          "wait_count_delta": 130,
+          "wait_duration_ms_delta": 2827.689478
+        },
+        "ordinary": {
+          "from_seconds": 1419.6593363285065,
+          "peak_in_use": 9,
+          "sample_count": 20,
+          "to_seconds": 1439.6937806606293,
+          "wait_count_delta": 188,
+          "wait_duration_ms_delta": 198.348026
+        }
+      },
+      "postgres_samples": [
+        {
+          "backends": 46,
+          "database_bytes": 487380671,
+          "deadlocks": 0,
+          "disk_free_bytes": 17936433152,
+          "elapsed_seconds": 1422.2060560440004,
+          "io_waiters": 1,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 29,
+              "oldest_age_seconds": 1.216047
+            },
+            "lane_logs": {
+              "count": 110,
+              "oldest_age_seconds": 3.216047,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 40,
+              "oldest_age_seconds": 0.83385
+            },
+            "pg_projection": {
+              "count": 45,
+              "oldest_age_seconds": 1.216047
+            }
+          },
+          "sample_counter": 28103.261398911,
+          "sample_query_ms": 126.07428000046639,
+          "sample_wall_ns": 1796627975181973000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 700,
+            "lane_observed_v1": 1,
+            "lane_settled_v1": 70403,
+            "settled": 1421
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 46,
+          "database_bytes": 488568511,
+          "deadlocks": 0,
+          "disk_free_bytes": 17933946880,
+          "elapsed_seconds": 1427.3063425140026,
+          "io_waiters": 1,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 45,
+              "oldest_age_seconds": 1.314613
+            },
+            "lane_logs": {
+              "count": 113,
+              "oldest_age_seconds": 2.314613,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 34,
+              "oldest_age_seconds": 0.703198
+            },
+            "pg_projection": {
+              "count": 55,
+              "oldest_age_seconds": 1.314613
+            }
+          },
+          "sample_counter": 28108.361685381,
+          "sample_query_ms": 99.17157000018051,
+          "sample_wall_ns": 1796627980284998000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 702,
+            "lane_observed_v1": 1,
+            "lane_settled_v1": 70658,
+            "settled": 1426
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 46,
+          "database_bytes": 489674431,
+          "deadlocks": 0,
+          "disk_free_bytes": 17931538432,
+          "elapsed_seconds": 1432.394859076001,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 22,
+              "oldest_age_seconds": 1.411162
+            },
+            "lane_logs": {
+              "count": 119,
+              "oldest_age_seconds": 2.411162,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 19,
+              "oldest_age_seconds": 0.397158
+            },
+            "pg_projection": {
+              "count": 1,
+              "oldest_age_seconds": 0.411162
+            }
+          },
+          "sample_counter": 28113.450201943,
+          "sample_query_ms": 87.85585400255513,
+          "sample_wall_ns": 1796627985380656000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 702,
+            "lane_settled_v1": 70914,
+            "settled": 1431
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 46,
+          "database_bytes": 490714815,
+          "deadlocks": 0,
+          "disk_free_bytes": 17928835072,
+          "elapsed_seconds": 1437.8162661310016,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 35,
+              "oldest_age_seconds": 1.66362
+            },
+            "lane_logs": {
+              "count": 64,
+              "oldest_age_seconds": 1.66362,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 3,
+              "oldest_age_seconds": 0.281932
+            },
+            "pg_projection": {
+              "count": 0,
+              "oldest_age_seconds": 0
+            }
+          },
+          "sample_counter": 28118.871608998,
+          "sample_query_ms": 419.85099100202206,
+          "sample_wall_ns": 1796627990478835000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 710,
+            "lane_observed_v1": 2,
+            "lane_settled_v1": 71158,
+            "settled": 1436
+          },
+          "wal_bytes": 134217728
+        }
+      ],
+      "schedule_lag_ms": {
+        "max": 67.5568699989526,
+        "p50": 0.7666550009162165,
+        "p95": 3.5534080016077496,
+        "p99": 36.221969003236154,
+        "samples": 900
+      },
+      "start_seconds": 1420,
+      "thresholds": {
+        "max_first_overhead_p95_ms": 1000,
+        "max_first_p95_ms": 3000,
+        "max_terminal_overhead_p95_ms": 1000,
+        "min_completion_ratio": 0.98,
+        "minimum_completions": 882
+      }
+    },
+    {
+      "actual": {
+        "cohort": "hot_sse",
+        "completed": 97,
+        "completion_rpm": 291.0,
+        "end_seconds": 560,
+        "first_ms": {
+          "max": 2635.884993000218,
+          "p50": 2055.744699002389,
+          "p95": 2390.421134998178,
+          "p99": 2619.5342389983125,
+          "samples": 100
+        },
+        "first_overhead_ms": {
+          "max": 615.0546759999997,
+          "p50": 34.37385599681875,
+          "p95": 277.8448820026824,
+          "p99": 499.9368420030805,
+          "samples": 100
+        },
+        "outstanding_at_end": 613,
+        "scheduled": 100,
+        "start_seconds": 540,
+        "terminal_overhead_ms": {
+          "max": 651.5980719996151,
+          "p50": 64.11971099805669,
+          "p95": 296.09372899722075,
+          "p99": 562.0281140036241,
+          "samples": 100
+        }
+      },
+      "adjacent_windows": [
+        {
+          "cohort": "hot_sse",
+          "completed": 101,
+          "completion_rpm": 303.0,
+          "end_seconds": 540,
+          "first_ms": {
+            "max": 2494.3731160019524,
+            "p50": 2053.329570000642,
+            "p95": 2219.548089997261,
+            "p99": 2370.1086490000307,
+            "samples": 100
+          },
+          "first_overhead_ms": {
+            "max": 472.3565290005354,
+            "p50": 32.43711100003566,
+            "p95": 198.60262099973625,
+            "p99": 349.1065599991998,
+            "samples": 100
+          },
+          "outstanding_at_end": 610,
+          "scheduled": 100,
+          "start_seconds": 520,
+          "terminal_overhead_ms": {
+            "max": 501.21571799900266,
+            "p50": 62.02380700051435,
+            "p95": 223.02924699761206,
+            "p99": 370.99059500178555,
+            "samples": 100
+          }
+        },
+        {
+          "cohort": "hot_sse",
+          "completed": 103,
+          "completion_rpm": 309.0,
+          "end_seconds": 580,
+          "first_ms": {
+            "max": 2401.660751998861,
+            "p50": 2063.573471001291,
+            "p95": 2171.044438997342,
+            "p99": 2387.306050997722,
+            "samples": 100
+          },
+          "first_overhead_ms": {
+            "max": 379.8238029994536,
+            "p50": 43.104447999212425,
+            "p95": 148.4070789992984,
+            "p99": 301.8802249971486,
+            "samples": 100
+          },
+          "outstanding_at_end": 610,
+          "scheduled": 100,
+          "start_seconds": 560,
+          "terminal_overhead_ms": {
+            "max": 610.9638909983914,
+            "p50": 77.65099499738426,
+            "p95": 246.92749400128378,
+            "p99": 439.4928789988626,
+            "samples": 100
+          }
+        }
+      ],
+      "cohort": "hot_sse",
+      "end_seconds": 560,
+      "per_original_combined_phase_ms": {
+        "max": 470.637,
+        "p50": 44.117000000000004,
+        "p95": 192.226,
+        "p99": 349.933,
+        "samples": 100
+      },
+      "phase_ms": {
+        "headers_wait_ms": {
+          "max": 2242.56,
+          "p50": 2020.792,
+          "p95": 2056.131,
+          "p99": 2166.976,
+          "samples": 100
+        },
+        "observe_ms": {
+          "max": 93.907,
+          "p50": 10.453,
+          "p95": 29.647,
+          "p99": 59.741,
+          "samples": 100
+        },
+        "reserve_ms": {
+          "max": 197.85,
+          "p50": 7.677,
+          "p95": 61.679,
+          "p99": 178.1,
+          "samples": 100
+        },
+        "settle_ms": {
+          "max": 94.124,
+          "p50": 11.983,
+          "p95": 32.183,
+          "p99": 77.36,
+          "samples": 100
+        },
+        "write_fence_ms": {
+          "max": 245.53,
+          "p50": 11.57,
+          "p95": 75.208,
+          "p99": 173.774,
+          "samples": 100
+        }
+      },
+      "pool_waits": {
+        "funded_control": {
+          "from_seconds": 539.094265460968,
+          "peak_in_use": 1,
+          "sample_count": 20,
+          "to_seconds": 559.1354565620422,
+          "wait_count_delta": 0,
+          "wait_duration_ms_delta": 0.0
+        },
+        "funded_requests": {
+          "from_seconds": 539.0942432880402,
+          "peak_in_use": 16,
+          "sample_count": 20,
+          "to_seconds": 559.1354529857635,
+          "wait_count_delta": 484,
+          "wait_duration_ms_delta": 17003.855115
+        },
+        "ordinary": {
+          "from_seconds": 539.0942709445953,
+          "peak_in_use": 12,
+          "sample_count": 20,
+          "to_seconds": 559.1354234218597,
+          "wait_count_delta": 515,
+          "wait_duration_ms_delta": 728.927314
+        }
+      },
+      "postgres_samples": [
+        {
+          "backends": 48,
+          "database_bytes": 202938047,
+          "deadlocks": 0,
+          "disk_free_bytes": 18282725376,
+          "elapsed_seconds": 541.7184119910016,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 57,
+              "oldest_age_seconds": 1.723185
+            },
+            "lane_logs": {
+              "count": 102,
+              "oldest_age_seconds": 2.723185,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 49,
+              "oldest_age_seconds": 0.966197
+            },
+            "pg_projection": {
+              "count": 47,
+              "oldest_age_seconds": 0.723185
+            }
+          },
+          "sample_counter": 27222.773754858,
+          "sample_query_ms": 129.41864599997643,
+          "sample_wall_ns": 1796627094691972000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 701,
+            "lane_settled_v1": 26379,
+            "settled": 540
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 48,
+          "database_bytes": 205313727,
+          "deadlocks": 0,
+          "disk_free_bytes": 18279608320,
+          "elapsed_seconds": 546.7776096570014,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 35,
+              "oldest_age_seconds": 0.81528
+            },
+            "lane_logs": {
+              "count": 148,
+              "oldest_age_seconds": 2.81528,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 38,
+              "oldest_age_seconds": 0.608571
+            },
+            "pg_projection": {
+              "count": 15,
+              "oldest_age_seconds": 0.81528
+            }
+          },
+          "sample_counter": 27227.832952524,
+          "sample_query_ms": 57.84819999826141,
+          "sample_wall_ns": 1796627099796931000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 701,
+            "lane_held_v1": 1,
+            "lane_settled_v1": 26635,
+            "settled": 545
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 48,
+          "database_bytes": 208041663,
+          "deadlocks": 0,
+          "disk_free_bytes": 18275885056,
+          "elapsed_seconds": 552.0148490169995,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 64,
+              "oldest_age_seconds": 2.028414
+            },
+            "lane_logs": {
+              "count": 141,
+              "oldest_age_seconds": 3.028414,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 24,
+              "oldest_age_seconds": 0.581477
+            },
+            "pg_projection": {
+              "count": 19,
+              "oldest_age_seconds": 1.028414
+            }
+          },
+          "sample_counter": 27233.070191884,
+          "sample_query_ms": 200.75167700269958,
+          "sample_wall_ns": 1796627104970163000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 2,
+            "lane_dispatched_v1": 697,
+            "lane_held_v1": 3,
+            "lane_observed_v1": 2,
+            "lane_settled_v1": 26890,
+            "settled": 550
+          },
+          "wal_bytes": 134217728
+        },
+        {
+          "backends": 48,
+          "database_bytes": 210695871,
+          "deadlocks": 0,
+          "disk_free_bytes": 18272395264,
+          "elapsed_seconds": 557.1251542169994,
+          "io_waiters": 0,
+          "lock_waiters": 0,
+          "queues": {
+            "ch_delivery": {
+              "count": 31,
+              "oldest_age_seconds": 1.158389
+            },
+            "lane_logs": {
+              "count": 119,
+              "oldest_age_seconds": 3.158389,
+              "parked_count": 0
+            },
+            "lane_statistics": {
+              "count": 21,
+              "oldest_age_seconds": 0.42476
+            },
+            "pg_projection": {
+              "count": 24,
+              "oldest_age_seconds": 1.158389
+            }
+          },
+          "sample_counter": 27238.180497084,
+          "sample_query_ms": 109.77859600097872,
+          "sample_wall_ns": 1796627110117555000,
+          "schema": "funded-lanes-pg-sample-v1",
+          "states": {
+            "held_v2": 3,
+            "lane_dispatched_v1": 704,
+            "lane_observed_v1": 1,
+            "lane_settled_v1": 27147,
+            "settled": 555
+          },
+          "wal_bytes": 134217728
+        }
+      ],
+      "schedule_lag_ms": {
+        "max": 213.92780500173103,
+        "p50": 0.8045950016821735,
+        "p95": 35.56270099943504,
+        "p99": 125.18378300228505,
+        "samples": 100
+      },
+      "start_seconds": 540,
+      "thresholds": {
+        "max_first_overhead_p95_ms": 1000,
+        "max_first_p95_ms": 3000,
+        "max_terminal_overhead_p95_ms": 1000,
+        "min_completion_ratio": 0.98,
+        "minimum_completions": 98
+      }
+    }
+  ],
+  "formal_accepted": false,
+  "host_cpu_io_samples_available": false,
+  "limits_sha256": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11",
+  "observer_correlation": {
+    "full_reader_direct_overlap_failed_windows": [
+      {
+        "cohort": "control",
+        "overlapping_recorded_reads": [],
+        "start_seconds": 740
+      },
+      {
+        "cohort": "control",
+        "overlapping_recorded_reads": [
+          774.8146471550026
+        ],
+        "start_seconds": 780
+      },
+      {
+        "cohort": "hot_short",
+        "overlapping_recorded_reads": [],
+        "start_seconds": 420
+      },
+      {
+        "cohort": "hot_short",
+        "overlapping_recorded_reads": [],
+        "start_seconds": 740
+      },
+      {
+        "cohort": "hot_short",
+        "overlapping_recorded_reads": [],
+        "start_seconds": 1420
+      },
+      {
+        "cohort": "hot_sse",
+        "overlapping_recorded_reads": [
+          550.1916893380003
+        ],
+        "start_seconds": 540
+      }
+    ],
+    "incremental_reader_first_report_seconds": 841.9979159319992,
+    "incremental_reader_initial_cycle_ms": 1474.7684140020283,
+    "incremental_reader_initial_cycle_start_seconds": 840.5231475179971,
+    "interpretation": "Recorded old reader overlaps SSE 540 and control 780 windows; hot short 1420 deficit occurred after incremental replacement. No causal explanation or failed-window exemption is inferred. Root-thread archive/other-task resource intervals require their original logs; host CPU/IO telemetry was not recorded.",
+    "old_full_reader_calls": [
+      {
+        "approximate_end_upper_bound_seconds": 351.32003186399936,
+        "exec_wall_seconds": 1.538652415,
+        "reported_begin_seconds": 349.78137944899936
+      },
+      {
+        "approximate_end_upper_bound_seconds": 412.44848602300186,
+        "exec_wall_seconds": 2.053083155,
+        "reported_begin_seconds": 410.39540286800184
+      },
+      {
+        "approximate_end_upper_bound_seconds": 458.545900241002,
+        "exec_wall_seconds": 2.732835364,
+        "reported_begin_seconds": 455.81306487700203
+      },
+      {
+        "approximate_end_upper_bound_seconds": 502.5968136690015,
+        "exec_wall_seconds": 2.375093382,
+        "reported_begin_seconds": 500.2217202870015
+      },
+      {
+        "approximate_end_upper_bound_seconds": 553.5709792930003,
+        "exec_wall_seconds": 3.379289955,
+        "reported_begin_seconds": 550.1916893380003
+      },
+      {
+        "approximate_end_upper_bound_seconds": 603.7259236730021,
+        "exec_wall_seconds": 3.936649887,
+        "reported_begin_seconds": 599.789273786002
+      },
+      {
+        "approximate_end_upper_bound_seconds": 635.457402465002,
+        "exec_wall_seconds": 5.030660771,
+        "reported_begin_seconds": 630.426741694002
+      },
+      {
+        "approximate_end_upper_bound_seconds": 683.2643240240025,
+        "exec_wall_seconds": 6.415913262,
+        "reported_begin_seconds": 676.8484107620025
+      },
+      {
+        "approximate_end_upper_bound_seconds": 734.5666658840016,
+        "exec_wall_seconds": 5.648590646,
+        "reported_begin_seconds": 728.9180752380016
+      },
+      {
+        "approximate_end_upper_bound_seconds": 781.8869001720026,
+        "exec_wall_seconds": 7.072253017,
+        "reported_begin_seconds": 774.8146471550026
+      }
+    ],
+    "root_reported_archive_intervals": {
+      "library_saved_relative_seconds": -37.36321496963501,
+      "library_saved_xattr_wall": 1796626515.69,
+      "overlaps_any_arrival_window": false,
+      "pre_final_tar_mtime_wall": 1796626413.576,
+      "pre_final_tar_relative_seconds": -139.477215051651,
+      "source": "Parent root original filesystem mtime/xattr observations reported in this task thread"
+    },
+    "source": "Recorded functions.exec result wall duration and progress.py observed arrival elapsed in this task transcript; process wall duration is an upper bound from reported read start, not measured CPU time."
+  },
+  "performance_failures": [
+    "hot_short:steady_completion_deficit:420",
+    "hot_short:steady_first_ms_p95:740",
+    "hot_short:steady_first_overhead_ms_p95:740",
+    "hot_short:steady_terminal_overhead_ms_p95:740",
+    "hot_short:steady_completion_deficit:1420",
+    "hot_sse:steady_completion_deficit:540",
+    "control:steady_first_ms_p95:740",
+    "control:steady_first_overhead_ms_p95:740",
+    "control:steady_terminal_overhead_ms_p95:740",
+    "control:steady_first_ms_p95:780",
+    "control:steady_first_overhead_ms_p95:780",
+    "control:steady_terminal_overhead_ms_p95:780"
+  ],
+  "pipeline_age_failures": [
+    {
+      "backends": 47,
+      "database_bytes": 276125375,
+      "deadlocks": 0,
+      "disk_free_bytes": 18207809536,
+      "elapsed_seconds": 782.9968987329994,
+      "io_waiters": 1,
+      "lock_waiters": 1,
+      "queues": {
+        "ch_delivery": {
+          "count": 73,
+          "oldest_age_seconds": 1.97897
+        },
+        "lane_logs": {
+          "count": 166,
+          "oldest_age_seconds": 30.97897,
+          "parked_count": 0
+        },
+        "lane_statistics": {
+          "count": 25,
+          "oldest_age_seconds": 0.693819
+        },
+        "pg_projection": {
+          "count": 19,
+          "oldest_age_seconds": 0.97897
+        }
+      },
+      "sample_counter": 27464.0522416,
+      "sample_query_ms": 229.4074109995563,
+      "sample_wall_ns": 1796627335905760000,
+      "schema": "funded-lanes-pg-sample-v1",
+      "states": {
+        "held_v2": 2,
+        "lane_dispatched_v1": 688,
+        "lane_held_v1": 3,
+        "lane_observed_v1": 9,
+        "lane_settled_v1": 38424,
+        "settled": 781
+      },
+      "wal_bytes": 134217728
+    },
+    {
+      "backends": 47,
+      "database_bytes": 281089727,
+      "deadlocks": 0,
+      "disk_free_bytes": 18191085568,
+      "elapsed_seconds": 793.207678617,
+      "io_waiters": 0,
+      "lock_waiters": 0,
+      "queues": {
+        "ch_delivery": {
+          "count": 38,
+          "oldest_age_seconds": 1.223561
+        },
+        "lane_logs": {
+          "count": 120,
+          "oldest_age_seconds": 30.223561,
+          "parked_count": 0
+        },
+        "lane_statistics": {
+          "count": 35,
+          "oldest_age_seconds": 0.736975
+        },
+        "pg_projection": {
+          "count": 35,
+          "oldest_age_seconds": 1.223561
+        }
+      },
+      "sample_counter": 27474.263021484,
+      "sample_query_ms": 91.3838280030177,
+      "sample_wall_ns": 1796627346195201000,
+      "schema": "funded-lanes-pg-sample-v1",
+      "states": {
+        "held_v2": 3,
+        "lane_dispatched_v1": 705,
+        "lane_held_v1": 1,
+        "lane_observed_v1": 1,
+        "lane_settled_v1": 38949,
+        "settled": 791
+      },
+      "wal_bytes": 134217728
+    }
+  ],
+  "schema": "funded-lanes-failed-window-correlation-v1",
+  "window_observation_semantics": "Client windows use original scheduled arrival times; throughput counts actual completions in that wall window. Phase distributions pair original request IDs. PG/pool samples are simultaneous observations, not per-request attribution."
+}

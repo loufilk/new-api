@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from urllib.parse import urlsplit
 
-from common import read_json
-from pipeline_observation import QUEUES, queue_sql, verify_pipeline
+from common import process_identity, read_json
+from pipeline_observation import QUEUES, host_observation, queue_sql, resource_sql, verify_pipeline
 
 
 def pipeline_fixture():
@@ -207,6 +207,75 @@ class PipelineObservationTests(unittest.TestCase):
             self.assertLess(observed[name]["oldest_age_seconds"], minimum + 3)
         self.assertTrue(all(row["count"] == 0 and row["oldest_age_seconds"] == 0 for row in empty.values()))
         self.assertEqual(empty["lane_logs"]["parked_count"], 0)
+
+    @unittest.skipUnless(os.environ.get("TEST_PIPELINE_POSTGRES_DSN") and os.environ.get("TEST_PIPELINE_PSQL"),
+                         "isolated PostgreSQL sampling fixture is not configured")
+    def test_postgres_resource_counters_use_actual_server_views(self):
+        dsn = os.environ["TEST_PIPELINE_POSTGRES_DSN"]
+        self.assertEqual(urlsplit(dsn).hostname, "127.0.0.1")
+        self.assertTrue(os.environ.get("REVIEW_PG_RUN"))
+        result = subprocess.run([os.environ["TEST_PIPELINE_PSQL"], dsn, "-XqAt", "-v", "ON_ERROR_STOP=1",
+            "-c", "BEGIN READ ONLY; SELECT " + resource_sql() + "; ROLLBACK;"],
+            check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        observed = json.loads(result.stdout)
+        self.assertEqual(observed["schema"], "funded-lanes-pg-resources-v1")
+        for key in ("wal_records", "wal_fpi", "wal_bytes", "wal_buffers_full"):
+            self.assertGreaterEqual(observed["wal"][key], 0)
+        for key in ("num_requested", "num_timed", "num_done", "write_time", "sync_time", "buffers_written"):
+            self.assertGreaterEqual(observed["checkpointer"][key], 0)
+        self.assertGreater(len(observed["io"]), 0)
+        self.assertTrue(any(row["backend_type"] == "checkpointer" for row in observed["io"]))
+        self.assertGreaterEqual(observed["database"]["xact_commit"], 0)
+        self.assertIsInstance(observed["wait_groups"], list)
+
+
+class HostResourceObservationTests(unittest.TestCase):
+    def test_owned_process_counters_require_the_original_start_ticks(self):
+        original = process_identity(os.getpid())
+        result = host_observation({"observer": original})
+        process = result["processes"]["observer"]
+        self.assertEqual(process["start_ticks"], original["start_ticks"])
+        self.assertGreaterEqual(process["user_ticks"], 0)
+        self.assertGreater(process["virtual_bytes"], 0)
+        reused = host_observation({"observer": {**original, "start_ticks": original["start_ticks"] + 1}})
+        process = reused["processes"]["observer"]
+        self.assertEqual(process["missing_reason"], "owned PID identity changed")
+        self.assertNotIn("user_ticks", process)
+        self.assertNotIn("io", process)
+
+    def test_exited_and_starting_pids_are_not_reported_as_zero_resource_use(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = host_observation({"exited": {"pid": 99, "start_ticks": 100},
+                                       "starting": {"pid": 100}}, Path(directory), Path(directory))
+        self.assertEqual(result["processes"]["exited"]["missing_reason"], "FileNotFoundError")
+        self.assertEqual(result["processes"]["starting"]["missing_reason"], "original_identity_not_yet_recorded")
+        self.assertIsNone(result["host"]["cpu_ticks"])
+        self.assertTrue(result["errors"])
+        self.assertNotIn("user_ticks", result["processes"]["exited"])
+
+    def test_cgroup_quota_throttling_io_and_unavailable_fields_remain_explicit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            proc, cgroup = root / "proc", root / "cgroup"
+            (proc / "self").mkdir(parents=True)
+            (cgroup / "owned").mkdir(parents=True)
+            (proc / "self" / "cgroup").write_text("0::/owned\n")
+            files = {"cpu.max": "40000 100000\n", "cpu.stat": "usage_usec 8100\nnr_throttled 2\nthrottled_usec 700\n",
+                     "io.stat": "253:1 rbytes=4096 wbytes=8192 rios=1 wios=2\n",
+                     "memory.current": "12345\n", "memory.max": "max\n", "memory.events": "oom 0\noom_kill 0\n"}
+            for name, value in files.items():
+                (cgroup / "owned" / name).write_text(value)
+            result = host_observation({}, proc, cgroup)
+        observed = result["cgroup"]
+        self.assertEqual(observed["scope"], "observer_cgroup")
+        self.assertEqual(observed["cpu.max"], {"quota_usec": 40000, "period_usec": 100000})
+        self.assertEqual(observed["cpu.stat"]["throttled_usec"], 700)
+        self.assertEqual(observed["io.stat"]["253:1"]["wbytes"], 8192)
+        self.assertEqual(observed["memory.current"], 12345)
+        self.assertIsNone(observed["memory.max"])
+        self.assertIsNone(observed["io.pressure"])
+        self.assertTrue(any(row["field"] == "io.pressure" for row in result["errors"]))
 
 
 if __name__ == "__main__":

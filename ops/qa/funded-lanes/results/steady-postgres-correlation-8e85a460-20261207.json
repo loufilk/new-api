@@ -1,0 +1,1012 @@
+{
+  "actual_sql_errors": [
+    {
+      "line": 69,
+      "log": "2026-12-07 07:08:35.657 UTC [870] ERROR:  canceling statement due to lock timeout\n2026-12-07 07:08:35.657 UTC [870] CONTEXT:  while inserting index tuple (2,32) in relation \"billing_lane_projection_totals_v1\"\n2026-12-07 07:08:35.657 UTC [870] STATEMENT:  INSERT INTO public.billing_lane_projection_totals_v1\n\t\t\t\t (lane_id,funding_epoch,holder_generation,user_id,token_id,channel_id,request_count,total_quota,prompt_tokens,completion_tokens,total_tokens)\n\t\t\t\t VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)\n\t\t\t\t ON CONFLICT (lane_id,funding_epoch,holder_generation,user_id,token_id,channel_id) DO UPDATE SET\n\t\t\t\t request_count=billing_lane_projection_totals_v1.request_count+EXCLUDED.request_count,\n\t\t\t\t total_quota=billing_lane_projection_totals_v1.total_quota+EXCLUDED.total_quota,\n\t\t\t\t prompt_tokens=billing_lane_projection_totals_v1.prompt_tokens+EXCLUDED.prompt_tokens,\n\t\t\t\t completion_tokens=billing_lane_projection_totals_v1.completion_tokens+EXCLUDED.completion_tokens,\n\t\t\t\t total_tokens=billing_lane_projection_totals_v1.total_tokens+EXCLUDED.total_tokens",
+      "pid": 870,
+      "seconds": 762.6037850379944
+    },
+    {
+      "line": 83,
+      "log": "2026-12-07 07:09:34.061 UTC [997] ERROR:  canceling statement due to user request\n2026-12-07 07:09:34.061 UTC [997] CONTEXT:  while inserting index tuple (7,58) in relation \"token_routing_metrics\"\n2026-12-07 07:09:34.061 UTC [997] STATEMENT:  INSERT INTO \"token_routing_metrics\" (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\",\"request_count\",\"success_count\",\"total_latency_ms\") VALUES ( '5501' , 'gpt-4o-mini' , 'default' , '1796626800' , '1' , '1' , '122089' ) ON CONFLICT (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\") DO UPDATE SET \"request_count\"=token_routing_metrics.request_count + 1,\"success_count\"=token_routing_metrics.success_count +  '1' ,\"total_latency_ms\"=token_routing_metrics.total_latency_ms +  '122089'  RETURNING \"id\"",
+      "pid": 997,
+      "seconds": 821.0077850818634
+    },
+    {
+      "line": 86,
+      "log": "2026-12-07 07:09:34.062 UTC [897] ERROR:  canceling statement due to user request\n2026-12-07 07:09:34.062 UTC [897] CONTEXT:  while inserting index tuple (7,58) in relation \"token_routing_metrics\"\n2026-12-07 07:09:34.062 UTC [897] STATEMENT:  INSERT INTO \"token_routing_metrics\" (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\",\"request_count\",\"success_count\",\"total_latency_ms\") VALUES ( '5501' , 'gpt-4o-mini' , 'default' , '1796626800' , '1' , '1' , '2188' ) ON CONFLICT (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\") DO UPDATE SET \"request_count\"=token_routing_metrics.request_count + 1,\"success_count\"=token_routing_metrics.success_count +  '1' ,\"total_latency_ms\"=token_routing_metrics.total_latency_ms +  '2188'  RETURNING \"id\"",
+      "pid": 897,
+      "seconds": 821.0087850093842
+    },
+    {
+      "line": 89,
+      "log": "2026-12-07 07:09:34.067 UTC [889] ERROR:  canceling statement due to user request\n2026-12-07 07:09:34.067 UTC [889] CONTEXT:  while inserting index tuple (7,59) in relation \"token_routing_metrics\"\n2026-12-07 07:09:34.067 UTC [889] STATEMENT:  INSERT INTO \"token_routing_metrics\" (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\",\"request_count\",\"success_count\",\"total_latency_ms\") VALUES ( '5501' , 'gpt-4o-mini' , 'default' , '1796626800' , '1' , '1' , '2109' ) ON CONFLICT (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\") DO UPDATE SET \"request_count\"=token_routing_metrics.request_count + 1,\"success_count\"=token_routing_metrics.success_count +  '1' ,\"total_latency_ms\"=token_routing_metrics.total_latency_ms +  '2109'  RETURNING \"id\"",
+      "pid": 889,
+      "seconds": 821.0137848854065
+    },
+    {
+      "line": 92,
+      "log": "2026-12-07 07:09:34.078 UTC [1090] ERROR:  canceling statement due to user request\n2026-12-07 07:09:34.078 UTC [1090] CONTEXT:  while inserting index tuple (7,60) in relation \"token_routing_metrics\"\n2026-12-07 07:09:34.078 UTC [1090] STATEMENT:  INSERT INTO \"token_routing_metrics\" (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\",\"request_count\",\"success_count\",\"total_latency_ms\") VALUES ( '5501' , 'gpt-4o-mini' , 'default' , '1796626800' , '1' , '1' , '2224' ) ON CONFLICT (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\") DO UPDATE SET \"request_count\"=token_routing_metrics.request_count + 1,\"success_count\"=token_routing_metrics.success_count +  '1' ,\"total_latency_ms\"=token_routing_metrics.total_latency_ms +  '2224'  RETURNING \"id\"",
+      "pid": 1090,
+      "seconds": 821.0247850418091
+    }
+  ],
+  "candidate_revision": "8e85a4603945a744d65e5b25a693224cabf39bd2",
+  "checkpoint_count": 55,
+  "checkpoint_intervals": [
+    {
+      "distance_kib": 57869,
+      "end_line": 6,
+      "end_log": "2026-12-07 06:57:36.305 UTC [67] LOG:  checkpoint complete: wrote 4922 buffers (30.0%), wrote 70 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=52.163 s, sync=0.312 s, total=52.525 s; sync files=1695, longest=0.005 s, average=0.001 s; distance=57869 kB, estimate=57869 kB; lsn=0/89FDA78, redo lsn=0/5000B50",
+      "end_seconds": 103.25178503990173,
+      "end_wall": 1796626656.305,
+      "start_line": 5,
+      "start_log": "2026-12-07 06:56:43.780 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 50.7267849445343,
+      "start_wall": 1796626603.78,
+      "sync_seconds": 0.312,
+      "total_seconds": 52.525,
+      "write_seconds": 52.163
+    },
+    {
+      "distance_kib": 65533,
+      "end_line": 8,
+      "end_log": "2026-12-07 06:58:26.953 UTC [67] LOG:  checkpoint complete: wrote 4403 buffers (26.9%), wrote 54 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=43.546 s, sync=0.084 s, total=43.643 s; sync files=138, longest=0.005 s, average=0.001 s; distance=65533 kB, estimate=65533 kB; lsn=0/C9BC528, redo lsn=0/90002D8",
+      "end_seconds": 153.89978504180908,
+      "end_wall": 1796626706.953,
+      "start_line": 7,
+      "start_log": "2026-12-07 06:57:43.310 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 110.25678491592407,
+      "start_wall": 1796626663.31,
+      "sync_seconds": 0.084,
+      "total_seconds": 43.643,
+      "write_seconds": 43.546
+    },
+    {
+      "distance_kib": 65543,
+      "end_line": 10,
+      "end_log": "2026-12-07 06:59:12.899 UTC [67] LOG:  checkpoint complete: wrote 5367 buffers (32.8%), wrote 54 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=39.422 s, sync=0.071 s, total=39.514 s; sync files=135, longest=0.005 s, average=0.001 s; distance=65543 kB, estimate=65543 kB; lsn=0/10A58140, redo lsn=0/D002158",
+      "end_seconds": 199.84578490257263,
+      "end_wall": 1796626752.899,
+      "start_line": 9,
+      "start_log": "2026-12-07 06:58:33.385 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 160.3317849636078,
+      "start_wall": 1796626713.385,
+      "sync_seconds": 0.071,
+      "total_seconds": 39.514,
+      "write_seconds": 39.422
+    },
+    {
+      "distance_kib": 65530,
+      "end_line": 12,
+      "end_log": "2026-12-07 07:00:03.480 UTC [67] LOG:  checkpoint complete: wrote 6562 buffers (40.1%), wrote 54 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=44.732 s, sync=0.070 s, total=44.824 s; sync files=138, longest=0.006 s, average=0.001 s; distance=65530 kB, estimate=65542 kB; lsn=0/149A6140, redo lsn=0/11000BD8",
+      "end_seconds": 250.42678499221802,
+      "end_wall": 1796626803.48,
+      "start_line": 11,
+      "start_log": "2026-12-07 06:59:18.657 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 205.60378503799438,
+      "start_wall": 1796626758.657,
+      "sync_seconds": 0.07,
+      "total_seconds": 44.824,
+      "write_seconds": 44.732
+    },
+    {
+      "distance_kib": 65537,
+      "end_line": 14,
+      "end_log": "2026-12-07 07:00:34.833 UTC [67] LOG:  checkpoint complete: wrote 4721 buffers (28.8%), wrote 55 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=24.611 s, sync=0.072 s, total=24.699 s; sync files=114, longest=0.005 s, average=0.001 s; distance=65537 kB, estimate=65541 kB; lsn=0/189A5B60, redo lsn=0/150011A8",
+      "end_seconds": 281.7797849178314,
+      "end_wall": 1796626834.833,
+      "start_line": 13,
+      "start_log": "2026-12-07 07:00:10.135 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 257.0817849636078,
+      "start_wall": 1796626810.135,
+      "sync_seconds": 0.072,
+      "total_seconds": 24.699,
+      "write_seconds": 24.611
+    },
+    {
+      "distance_kib": 65534,
+      "end_line": 16,
+      "end_log": "2026-12-07 07:01:13.324 UTC [67] LOG:  checkpoint complete: wrote 6256 buffers (38.2%), wrote 49 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=32.033 s, sync=0.074 s, total=32.124 s; sync files=155, longest=0.005 s, average=0.001 s; distance=65534 kB, estimate=65541 kB; lsn=0/1C9BF398, redo lsn=0/19000B08",
+      "end_seconds": 320.2707848548889,
+      "end_wall": 1796626873.324,
+      "start_line": 15,
+      "start_log": "2026-12-07 07:00:41.201 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 288.147784948349,
+      "start_wall": 1796626841.201,
+      "sync_seconds": 0.074,
+      "total_seconds": 32.124,
+      "write_seconds": 32.033
+    },
+    {
+      "distance_kib": 65537,
+      "end_line": 18,
+      "end_log": "2026-12-07 07:02:00.867 UTC [67] LOG:  checkpoint complete: wrote 7211 buffers (44.0%), wrote 53 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=41.395 s, sync=0.068 s, total=41.479 s; sync files=184, longest=0.005 s, average=0.001 s; distance=65537 kB, estimate=65540 kB; lsn=0/209B9828, redo lsn=0/1D001248",
+      "end_seconds": 367.81378507614136,
+      "end_wall": 1796626920.867,
+      "start_line": 17,
+      "start_log": "2026-12-07 07:01:19.389 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 326.3357849121094,
+      "start_wall": 1796626879.389,
+      "sync_seconds": 0.068,
+      "total_seconds": 41.479,
+      "write_seconds": 41.395
+    },
+    {
+      "distance_kib": 65534,
+      "end_line": 20,
+      "end_log": "2026-12-07 07:02:22.662 UTC [67] LOG:  checkpoint complete: wrote 4688 buffers (28.6%), wrote 55 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=15.219 s, sync=0.063 s, total=15.299 s; sync files=127, longest=0.007 s, average=0.001 s; distance=65534 kB, estimate=65540 kB; lsn=0/249CACE0, redo lsn=0/21000B78",
+      "end_seconds": 389.6087849140167,
+      "end_wall": 1796626942.662,
+      "start_line": 19,
+      "start_log": "2026-12-07 07:02:07.364 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 374.3107850551605,
+      "start_wall": 1796626927.364,
+      "sync_seconds": 0.063,
+      "total_seconds": 15.299,
+      "write_seconds": 15.219
+    },
+    {
+      "distance_kib": 65536,
+      "end_line": 24,
+      "end_log": "2026-12-07 07:03:12.142 UTC [67] LOG:  checkpoint complete: wrote 7375 buffers (45.0%), wrote 47 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=43.248 s, sync=0.166 s, total=43.433 s; sync files=138, longest=0.010 s, average=0.002 s; distance=65536 kB, estimate=65539 kB; lsn=0/28ABBBE0, redo lsn=0/25000E90",
+      "end_seconds": 439.0887849330902,
+      "end_wall": 1796626992.142,
+      "start_line": 23,
+      "start_log": "2026-12-07 07:02:28.710 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 395.6567850112915,
+      "start_wall": 1796626948.71,
+      "sync_seconds": 0.166,
+      "total_seconds": 43.433,
+      "write_seconds": 43.248
+    },
+    {
+      "distance_kib": 65601,
+      "end_line": 26,
+      "end_log": "2026-12-07 07:03:39.109 UTC [67] LOG:  checkpoint complete: wrote 5988 buffers (36.5%), wrote 51 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=26.437 s, sync=0.071 s, total=26.530 s; sync files=118, longest=0.006 s, average=0.001 s; distance=65601 kB, estimate=65601 kB; lsn=0/2C9C1180, redo lsn=0/290112B0",
+      "end_seconds": 466.0557849407196,
+      "end_wall": 1796627019.109,
+      "start_line": 25,
+      "start_log": "2026-12-07 07:03:12.580 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 439.5267848968506,
+      "start_wall": 1796626992.58,
+      "sync_seconds": 0.071,
+      "total_seconds": 26.53,
+      "write_seconds": 26.437
+    },
+    {
+      "distance_kib": 65473,
+      "end_line": 28,
+      "end_log": "2026-12-07 07:04:12.914 UTC [67] LOG:  checkpoint complete: wrote 6557 buffers (40.0%), wrote 51 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=27.498 s, sync=0.059 s, total=27.578 s; sync files=136, longest=0.004 s, average=0.001 s; distance=65473 kB, estimate=65588 kB; lsn=0/30B0C3B8, redo lsn=0/2D0017A8",
+      "end_seconds": 499.8607850074768,
+      "end_wall": 1796627052.914,
+      "start_line": 27,
+      "start_log": "2026-12-07 07:03:45.336 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 472.28278493881226,
+      "start_wall": 1796627025.336,
+      "sync_seconds": 0.059,
+      "total_seconds": 27.578,
+      "write_seconds": 27.498
+    },
+    {
+      "distance_kib": 65670,
+      "end_line": 32,
+      "end_log": "2026-12-07 07:04:42.580 UTC [67] LOG:  checkpoint complete: wrote 8056 buffers (49.2%), wrote 48 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=28.300 s, sync=0.060 s, total=28.380 s; sync files=131, longest=0.005 s, average=0.001 s; distance=65670 kB, estimate=65670 kB; lsn=0/349E23F0, redo lsn=0/310232B0",
+      "end_seconds": 529.5267848968506,
+      "end_wall": 1796627082.58,
+      "start_line": 31,
+      "start_log": "2026-12-07 07:04:14.200 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 501.14678502082825,
+      "start_wall": 1796627054.2,
+      "sync_seconds": 0.06,
+      "total_seconds": 28.38,
+      "write_seconds": 28.3
+    },
+    {
+      "distance_kib": 65400,
+      "end_line": 34,
+      "end_log": "2026-12-07 07:05:14.832 UTC [67] LOG:  checkpoint complete: wrote 6330 buffers (38.6%), wrote 52 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=26.317 s, sync=0.182 s, total=26.506 s; sync files=132, longest=0.016 s, average=0.002 s; distance=65400 kB, estimate=65643 kB; lsn=0/38D8E9D0, redo lsn=0/35001318",
+      "end_seconds": 561.7787849903107,
+      "end_wall": 1796627114.832,
+      "start_line": 33,
+      "start_log": "2026-12-07 07:04:48.326 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 535.272784948349,
+      "start_wall": 1796627088.326,
+      "sync_seconds": 0.182,
+      "total_seconds": 26.506,
+      "write_seconds": 26.317
+    },
+    {
+      "distance_kib": 65537,
+      "end_line": 38,
+      "end_log": "2026-12-07 07:05:50.909 UTC [67] LOG:  checkpoint complete: wrote 7853 buffers (47.9%), wrote 47 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=33.990 s, sync=0.085 s, total=34.095 s; sync files=134, longest=0.007 s, average=0.001 s; distance=65537 kB, estimate=65633 kB; lsn=0/3C9BB9F0, redo lsn=0/39001A00",
+      "end_seconds": 597.8557848930359,
+      "end_wall": 1796627150.909,
+      "start_line": 37,
+      "start_log": "2026-12-07 07:05:16.815 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 563.761785030365,
+      "start_wall": 1796627116.815,
+      "sync_seconds": 0.085,
+      "total_seconds": 34.095,
+      "write_seconds": 33.99
+    },
+    {
+      "distance_kib": 65531,
+      "end_line": 41,
+      "end_log": "2026-12-07 07:06:17.112 UTC [67] LOG:  checkpoint complete: wrote 5387 buffers (32.9%), wrote 53 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=20.054 s, sync=0.088 s, total=20.151 s; sync files=120, longest=0.005 s, average=0.001 s; distance=65531 kB, estimate=65622 kB; lsn=0/409B54A0, redo lsn=0/3D0007B8",
+      "end_seconds": 624.0587849617004,
+      "end_wall": 1796627177.112,
+      "start_line": 40,
+      "start_log": "2026-12-07 07:05:56.961 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 603.9077849388123,
+      "start_wall": 1796627156.961,
+      "sync_seconds": 0.088,
+      "total_seconds": 20.151,
+      "write_seconds": 20.054
+    },
+    {
+      "distance_kib": 65536,
+      "end_line": 45,
+      "end_log": "2026-12-07 07:07:03.847 UTC [67] LOG:  checkpoint complete: wrote 7347 buffers (44.8%), wrote 49 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=41.054 s, sync=0.086 s, total=41.161 s; sync files=158, longest=0.005 s, average=0.001 s; distance=65536 kB, estimate=65614 kB; lsn=0/449BB520, redo lsn=0/41000870",
+      "end_seconds": 670.7937848567963,
+      "end_wall": 1796627223.847,
+      "start_line": 44,
+      "start_log": "2026-12-07 07:06:22.687 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 629.6337850093842,
+      "start_wall": 1796627182.687,
+      "sync_seconds": 0.086,
+      "total_seconds": 41.161,
+      "write_seconds": 41.054
+    },
+    {
+      "distance_kib": 65534,
+      "end_line": 47,
+      "end_log": "2026-12-07 07:07:21.009 UTC [67] LOG:  checkpoint complete: wrote 4497 buffers (27.4%), wrote 55 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=10.698 s, sync=0.053 s, total=10.772 s; sync files=121, longest=0.005 s, average=0.001 s; distance=65534 kB, estimate=65606 kB; lsn=0/489C3600, redo lsn=0/45000300",
+      "end_seconds": 687.955785036087,
+      "end_wall": 1796627241.009,
+      "start_line": 46,
+      "start_log": "2026-12-07 07:07:10.237 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 677.1837849617004,
+      "start_wall": 1796627230.237,
+      "sync_seconds": 0.053,
+      "total_seconds": 10.772,
+      "write_seconds": 10.698
+    },
+    {
+      "distance_kib": 65540,
+      "end_line": 51,
+      "end_log": "2026-12-07 07:08:08.463 UTC [67] LOG:  checkpoint complete: wrote 8206 buffers (50.1%), wrote 45 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=42.030 s, sync=0.075 s, total=42.126 s; sync files=133, longest=0.005 s, average=0.001 s; distance=65540 kB, estimate=65599 kB; lsn=0/4C9B8210, redo lsn=0/490013E8",
+      "end_seconds": 735.4097850322723,
+      "end_wall": 1796627288.463,
+      "start_line": 50,
+      "start_log": "2026-12-07 07:07:26.337 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 693.283784866333,
+      "start_wall": 1796627246.337,
+      "sync_seconds": 0.075,
+      "total_seconds": 42.126,
+      "write_seconds": 42.03
+    },
+    {
+      "distance_kib": 65610,
+      "end_line": 53,
+      "end_log": "2026-12-07 07:08:27.864 UTC [67] LOG:  checkpoint complete: wrote 4217 buffers (25.7%), wrote 54 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=15.685 s, sync=0.103 s, total=15.814 s; sync files=130, longest=0.010 s, average=0.001 s; distance=65610 kB, estimate=65610 kB; lsn=0/509D56E0, redo lsn=0/4D013CE8",
+      "end_seconds": 754.8107850551605,
+      "end_wall": 1796627307.864,
+      "start_line": 52,
+      "start_log": "2026-12-07 07:08:12.051 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 738.9977850914001,
+      "start_wall": 1796627292.051,
+      "sync_seconds": 0.103,
+      "total_seconds": 15.814,
+      "write_seconds": 15.685
+    },
+    {
+      "distance_kib": 65458,
+      "end_line": 80,
+      "end_log": "2026-12-07 07:09:12.397 UTC [67] LOG:  checkpoint complete: wrote 7195 buffers (43.9%), wrote 46 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=39.130 s, sync=0.295 s, total=39.485 s; sync files=136, longest=0.025 s, average=0.003 s; distance=65458 kB, estimate=65595 kB; lsn=0/54A99A58, redo lsn=0/51000750",
+      "end_seconds": 799.3437850475311,
+      "end_wall": 1796627352.397,
+      "start_line": 56,
+      "start_log": "2026-12-07 07:08:32.911 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 759.857784986496,
+      "start_wall": 1796627312.911,
+      "sync_seconds": 0.295,
+      "total_seconds": 39.485,
+      "write_seconds": 39.13
+    },
+    {
+      "distance_kib": 65594,
+      "end_line": 82,
+      "end_log": "2026-12-07 07:09:32.757 UTC [67] LOG:  checkpoint complete: wrote 6339 buffers (38.7%), wrote 52 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=19.918 s, sync=0.115 s, total=20.063 s; sync files=139, longest=0.009 s, average=0.001 s; distance=65594 kB, estimate=65594 kB; lsn=0/589FB050, redo lsn=0/5500F020",
+      "end_seconds": 819.703784942627,
+      "end_wall": 1796627372.757,
+      "start_line": 81,
+      "start_log": "2026-12-07 07:09:12.694 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 799.6407849788666,
+      "start_wall": 1796627352.694,
+      "sync_seconds": 0.115,
+      "total_seconds": 20.063,
+      "write_seconds": 19.918
+    },
+    {
+      "distance_kib": 65476,
+      "end_line": 98,
+      "end_log": "2026-12-07 07:10:12.721 UTC [67] LOG:  checkpoint complete: wrote 6267 buffers (38.3%), wrote 49 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=34.197 s, sync=0.105 s, total=34.320 s; sync files=131, longest=0.009 s, average=0.001 s; distance=65476 kB, estimate=65583 kB; lsn=0/5CBF7708, redo lsn=0/59000198",
+      "end_seconds": 859.6677849292755,
+      "end_wall": 1796627412.721,
+      "start_line": 97,
+      "start_log": "2026-12-07 07:09:38.402 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 825.3487849235535,
+      "start_wall": 1796627378.402,
+      "sync_seconds": 0.105,
+      "total_seconds": 34.32,
+      "write_seconds": 34.197
+    },
+    {
+      "distance_kib": 65597,
+      "end_line": 100,
+      "end_log": "2026-12-07 07:10:38.339 UTC [67] LOG:  checkpoint complete: wrote 6888 buffers (42.0%), wrote 49 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=25.164 s, sync=0.076 s, total=25.264 s; sync files=150, longest=0.006 s, average=0.001 s; distance=65597 kB, estimate=65597 kB; lsn=0/609B9D18, redo lsn=0/5D00F868",
+      "end_seconds": 885.2857849597931,
+      "end_wall": 1796627438.339,
+      "start_line": 99,
+      "start_log": "2026-12-07 07:10:13.075 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 860.0217850208282,
+      "start_wall": 1796627413.075,
+      "sync_seconds": 0.076,
+      "total_seconds": 25.264,
+      "write_seconds": 25.164
+    },
+    {
+      "distance_kib": 65488,
+      "end_line": 102,
+      "end_log": "2026-12-07 07:11:12.868 UTC [67] LOG:  checkpoint complete: wrote 6366 buffers (38.9%), wrote 50 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=28.364 s, sync=0.098 s, total=28.475 s; sync files=135, longest=0.005 s, average=0.001 s; distance=65488 kB, estimate=65586 kB; lsn=0/649C6888, redo lsn=0/61003A38",
+      "end_seconds": 919.8147850036621,
+      "end_wall": 1796627472.868,
+      "start_line": 101,
+      "start_log": "2026-12-07 07:10:44.393 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 891.339784860611,
+      "start_wall": 1796627444.393,
+      "sync_seconds": 0.098,
+      "total_seconds": 28.475,
+      "write_seconds": 28.364
+    },
+    {
+      "distance_kib": 65562,
+      "end_line": 104,
+      "end_log": "2026-12-07 07:11:43.437 UTC [67] LOG:  checkpoint complete: wrote 7746 buffers (47.3%), wrote 47 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=29.157 s, sync=0.080 s, total=29.259 s; sync files=150, longest=0.006 s, average=0.001 s; distance=65562 kB, estimate=65584 kB; lsn=0/689C7A38, redo lsn=0/6500A548",
+      "end_seconds": 950.3837850093842,
+      "end_wall": 1796627503.437,
+      "start_line": 103,
+      "start_log": "2026-12-07 07:11:14.179 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 921.1257848739624,
+      "start_wall": 1796627474.179,
+      "sync_seconds": 0.08,
+      "total_seconds": 29.259,
+      "write_seconds": 29.157
+    },
+    {
+      "distance_kib": 65495,
+      "end_line": 106,
+      "end_log": "2026-12-07 07:12:22.127 UTC [67] LOG:  checkpoint complete: wrote 6695 buffers (40.9%), wrote 51 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=32.871 s, sync=0.069 s, total=32.959 s; sync files=132, longest=0.004 s, average=0.001 s; distance=65495 kB, estimate=65575 kB; lsn=0/6C9AB698, redo lsn=0/69000378",
+      "end_seconds": 989.0737850666046,
+      "end_wall": 1796627542.127,
+      "start_line": 105,
+      "start_log": "2026-12-07 07:11:49.168 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 956.1147849559784,
+      "start_wall": 1796627509.168,
+      "sync_seconds": 0.069,
+      "total_seconds": 32.959,
+      "write_seconds": 32.871
+    },
+    {
+      "distance_kib": 65538,
+      "end_line": 108,
+      "end_log": "2026-12-07 07:13:12.000 UTC [67] LOG:  checkpoint complete: wrote 5256 buffers (32.1%), wrote 52 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=43.690 s, sync=0.099 s, total=43.815 s; sync files=138, longest=0.008 s, average=0.001 s; distance=65538 kB, estimate=65571 kB; lsn=0/70CEE828, redo lsn=0/6D000F50",
+      "end_seconds": 1038.9467849731445,
+      "end_wall": 1796627592.0,
+      "start_line": 107,
+      "start_log": "2026-12-07 07:12:28.186 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 995.1327850818634,
+      "start_wall": 1796627548.186,
+      "sync_seconds": 0.099,
+      "total_seconds": 43.815,
+      "write_seconds": 43.69
+    },
+    {
+      "distance_kib": 65546,
+      "end_line": 110,
+      "end_log": "2026-12-07 07:13:31.229 UTC [67] LOG:  checkpoint complete: wrote 6653 buffers (40.6%), wrote 52 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=18.746 s, sync=0.052 s, total=18.817 s; sync files=112, longest=0.005 s, average=0.001 s; distance=65546 kB, estimate=65569 kB; lsn=0/749AE8A8, redo lsn=0/71003758",
+      "end_seconds": 1058.1757850646973,
+      "end_wall": 1796627611.229,
+      "start_line": 109,
+      "start_log": "2026-12-07 07:13:12.413 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1039.359785079956,
+      "start_wall": 1796627592.413,
+      "sync_seconds": 0.052,
+      "total_seconds": 18.817,
+      "write_seconds": 18.746
+    },
+    {
+      "distance_kib": 65527,
+      "end_line": 114,
+      "end_log": "2026-12-07 07:14:11.929 UTC [67] LOG:  checkpoint complete: wrote 6386 buffers (39.0%), wrote 48 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=34.870 s, sync=0.068 s, total=34.955 s; sync files=132, longest=0.006 s, average=0.001 s; distance=65527 kB, estimate=65565 kB; lsn=0/78A386B8, redo lsn=0/750015D0",
+      "end_seconds": 1098.8757848739624,
+      "end_wall": 1796627651.929,
+      "start_line": 113,
+      "start_log": "2026-12-07 07:13:36.975 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1063.921784877777,
+      "start_wall": 1796627616.975,
+      "sync_seconds": 0.068,
+      "total_seconds": 34.955,
+      "write_seconds": 34.87
+    },
+    {
+      "distance_kib": 65531,
+      "end_line": 116,
+      "end_log": "2026-12-07 07:14:55.267 UTC [67] LOG:  checkpoint complete: wrote 4977 buffers (30.4%), wrote 50 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=41.969 s, sync=0.087 s, total=42.078 s; sync files=120, longest=0.004 s, average=0.001 s; distance=65531 kB, estimate=65561 kB; lsn=0/7C9DCC58, redo lsn=0/79000420",
+      "end_seconds": 1142.2137849330902,
+      "end_wall": 1796627695.267,
+      "start_line": 115,
+      "start_log": "2026-12-07 07:14:13.190 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1100.136785030365,
+      "start_wall": 1796627653.19,
+      "sync_seconds": 0.087,
+      "total_seconds": 42.078,
+      "write_seconds": 41.969
+    },
+    {
+      "distance_kib": 65536,
+      "end_line": 118,
+      "end_log": "2026-12-07 07:15:15.304 UTC [67] LOG:  checkpoint complete: wrote 4879 buffers (29.8%), wrote 54 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=13.493 s, sync=0.062 s, total=13.570 s; sync files=128, longest=0.004 s, average=0.001 s; distance=65536 kB, estimate=65559 kB; lsn=0/80BD86A8, redo lsn=0/7D000508",
+      "end_seconds": 1162.2507848739624,
+      "end_wall": 1796627715.304,
+      "start_line": 117,
+      "start_log": "2026-12-07 07:15:01.734 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1148.6807849407196,
+      "start_wall": 1796627701.734,
+      "sync_seconds": 0.062,
+      "total_seconds": 13.57,
+      "write_seconds": 13.493
+    },
+    {
+      "distance_kib": 65604,
+      "end_line": 122,
+      "end_log": "2026-12-07 07:15:41.513 UTC [67] LOG:  checkpoint complete: wrote 9493 buffers (57.9%), wrote 35 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=25.873 s, sync=0.052 s, total=25.943 s; sync files=121, longest=0.004 s, average=0.001 s; distance=65604 kB, estimate=65604 kB; lsn=0/849E3960, redo lsn=0/81011548",
+      "end_seconds": 1188.4597849845886,
+      "end_wall": 1796627741.513,
+      "start_line": 121,
+      "start_log": "2026-12-07 07:15:15.570 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1162.5167849063873,
+      "start_wall": 1796627715.57,
+      "sync_seconds": 0.052,
+      "total_seconds": 25.943,
+      "write_seconds": 25.873
+    },
+    {
+      "distance_kib": 65472,
+      "end_line": 124,
+      "end_log": "2026-12-07 07:16:14.557 UTC [67] LOG:  checkpoint complete: wrote 6848 buffers (41.8%), wrote 49 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=28.279 s, sync=0.082 s, total=28.382 s; sync files=133, longest=0.005 s, average=0.001 s; distance=65472 kB, estimate=65590 kB; lsn=0/88A4A5E8, redo lsn=0/85001778",
+      "end_seconds": 1221.5037848949432,
+      "end_wall": 1796627774.557,
+      "start_line": 123,
+      "start_log": "2026-12-07 07:15:46.175 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1193.1217849254608,
+      "start_wall": 1796627746.175,
+      "sync_seconds": 0.082,
+      "total_seconds": 28.382,
+      "write_seconds": 28.279
+    },
+    {
+      "distance_kib": 65530,
+      "end_line": 126,
+      "end_log": "2026-12-07 07:17:08.328 UTC [67] LOG:  checkpoint complete: wrote 4750 buffers (29.0%), wrote 49 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=48.702 s, sync=0.128 s, total=48.850 s; sync files=153, longest=0.006 s, average=0.001 s; distance=65530 kB, estimate=65584 kB; lsn=0/8C9C7A78, redo lsn=0/890002F8",
+      "end_seconds": 1275.274785041809,
+      "end_wall": 1796627828.328,
+      "start_line": 125,
+      "start_log": "2026-12-07 07:16:19.478 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1226.424784898758,
+      "start_wall": 1796627779.478,
+      "sync_seconds": 0.128,
+      "total_seconds": 48.85,
+      "write_seconds": 48.702
+    },
+    {
+      "distance_kib": 65590,
+      "end_line": 128,
+      "end_log": "2026-12-07 07:17:22.571 UTC [67] LOG:  checkpoint complete: wrote 5036 buffers (30.7%), wrote 53 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=10.705 s, sync=0.049 s, total=10.775 s; sync files=120, longest=0.005 s, average=0.001 s; distance=65590 kB, estimate=65590 kB; lsn=0/909CCFF8, redo lsn=0/8D00DB10",
+      "end_seconds": 1289.5177850723267,
+      "end_wall": 1796627842.571,
+      "start_line": 127,
+      "start_log": "2026-12-07 07:17:11.797 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1278.74378490448,
+      "start_wall": 1796627831.797,
+      "sync_seconds": 0.049,
+      "total_seconds": 10.775,
+      "write_seconds": 10.705
+    },
+    {
+      "distance_kib": 65485,
+      "end_line": 132,
+      "end_log": "2026-12-07 07:18:02.705 UTC [67] LOG:  checkpoint complete: wrote 9134 buffers (55.7%), wrote 44 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=34.583 s, sync=0.094 s, total=34.695 s; sync files=135, longest=0.007 s, average=0.001 s; distance=65485 kB, estimate=65579 kB; lsn=0/949BBC70, redo lsn=0/91001108",
+      "end_seconds": 1329.6517848968506,
+      "end_wall": 1796627882.705,
+      "start_line": 131,
+      "start_log": "2026-12-07 07:17:28.011 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1294.9577848911285,
+      "start_wall": 1796627848.011,
+      "sync_seconds": 0.094,
+      "total_seconds": 34.695,
+      "write_seconds": 34.583
+    },
+    {
+      "distance_kib": 65537,
+      "end_line": 134,
+      "end_log": "2026-12-07 07:18:44.468 UTC [67] LOG:  checkpoint complete: wrote 4840 buffers (29.5%), wrote 53 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=36.699 s, sync=0.072 s, total=36.798 s; sync files=123, longest=0.005 s, average=0.001 s; distance=65537 kB, estimate=65575 kB; lsn=0/989C0200, redo lsn=0/950016D8",
+      "end_seconds": 1371.4147849082947,
+      "end_wall": 1796627924.468,
+      "start_line": 133,
+      "start_log": "2026-12-07 07:18:07.670 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1334.6167850494385,
+      "start_wall": 1796627887.67,
+      "sync_seconds": 0.072,
+      "total_seconds": 36.798,
+      "write_seconds": 36.699
+    },
+    {
+      "distance_kib": 65533,
+      "end_line": 136,
+      "end_log": "2026-12-07 07:19:13.647 UTC [67] LOG:  checkpoint complete: wrote 4165 buffers (25.4%), wrote 54 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=22.729 s, sync=0.096 s, total=22.841 s; sync files=125, longest=0.010 s, average=0.001 s; distance=65533 kB, estimate=65571 kB; lsn=0/9CD44558, redo lsn=0/99000AD8",
+      "end_seconds": 1400.5937850475311,
+      "end_wall": 1796627953.647,
+      "start_line": 135,
+      "start_log": "2026-12-07 07:18:50.806 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1377.7527849674225,
+      "start_wall": 1796627930.806,
+      "sync_seconds": 0.096,
+      "total_seconds": 22.841,
+      "write_seconds": 22.729
+    },
+    {
+      "distance_kib": 65549,
+      "end_line": 140,
+      "end_log": "2026-12-07 07:19:18.956 UTC [67] LOG:  checkpoint complete: wrote 5471 buffers (33.4%), wrote 43 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=5.093 s, sync=0.053 s, total=5.161 s; sync files=110, longest=0.005 s, average=0.001 s; distance=65549 kB, estimate=65569 kB; lsn=0/A0BD23C0, redo lsn=0/9D0042A8",
+      "end_seconds": 1405.90278506279,
+      "end_wall": 1796627958.956,
+      "start_line": 139,
+      "start_log": "2026-12-07 07:19:13.796 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1400.7427849769592,
+      "start_wall": 1796627953.796,
+      "sync_seconds": 0.053,
+      "total_seconds": 5.161,
+      "write_seconds": 5.093
+    },
+    {
+      "distance_kib": 65523,
+      "end_line": 144,
+      "end_log": "2026-12-07 07:19:44.956 UTC [67] LOG:  checkpoint complete: wrote 9166 buffers (55.9%), wrote 23 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=25.706 s, sync=0.055 s, total=25.780 s; sync files=125, longest=0.005 s, average=0.001 s; distance=65523 kB, estimate=65564 kB; lsn=0/A49C0628, redo lsn=0/A1000F38",
+      "end_seconds": 1431.90278506279,
+      "end_wall": 1796627984.956,
+      "start_line": 143,
+      "start_log": "2026-12-07 07:19:19.177 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1406.123785018921,
+      "start_wall": 1796627959.177,
+      "sync_seconds": 0.055,
+      "total_seconds": 25.78,
+      "write_seconds": 25.706
+    },
+    {
+      "distance_kib": 65533,
+      "end_line": 148,
+      "end_log": "2026-12-07 07:20:16.187 UTC [67] LOG:  checkpoint complete: wrote 6484 buffers (39.6%), wrote 47 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=27.312 s, sync=0.054 s, total=27.381 s; sync files=124, longest=0.003 s, average=0.001 s; distance=65533 kB, estimate=65561 kB; lsn=0/A89CE620, redo lsn=0/A5000608",
+      "end_seconds": 1463.1337850093842,
+      "end_wall": 1796628016.187,
+      "start_line": 147,
+      "start_log": "2026-12-07 07:19:48.806 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1435.7527849674225,
+      "start_wall": 1796627988.806,
+      "sync_seconds": 0.054,
+      "total_seconds": 27.381,
+      "write_seconds": 27.312
+    },
+    {
+      "distance_kib": 65536,
+      "end_line": 150,
+      "end_log": "2026-12-07 07:21:07.534 UTC [67] LOG:  checkpoint complete: wrote 5888 buffers (35.9%), wrote 51 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=45.826 s, sync=0.072 s, total=45.917 s; sync files=135, longest=0.005 s, average=0.001 s; distance=65536 kB, estimate=65558 kB; lsn=0/AC9A8090, redo lsn=0/A9000710",
+      "end_seconds": 1514.480784893036,
+      "end_wall": 1796628067.534,
+      "start_line": 149,
+      "start_log": "2026-12-07 07:20:21.617 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1468.5637850761414,
+      "start_wall": 1796628021.617,
+      "sync_seconds": 0.072,
+      "total_seconds": 45.917,
+      "write_seconds": 45.826
+    },
+    {
+      "distance_kib": 65551,
+      "end_line": 152,
+      "end_log": "2026-12-07 07:21:15.893 UTC [67] LOG:  checkpoint complete: wrote 4241 buffers (25.9%), wrote 54 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=3.971 s, sync=0.101 s, total=4.089 s; sync files=130, longest=0.009 s, average=0.001 s; distance=65551 kB, estimate=65558 kB; lsn=0/B0CF61F8, redo lsn=0/AD004320",
+      "end_seconds": 1522.839784860611,
+      "end_wall": 1796628075.893,
+      "start_line": 151,
+      "start_log": "2026-12-07 07:21:11.804 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1518.7507848739624,
+      "start_wall": 1796628071.804,
+      "sync_seconds": 0.101,
+      "total_seconds": 4.089,
+      "write_seconds": 3.971
+    },
+    {
+      "distance_kib": 65783,
+      "end_line": 156,
+      "end_log": "2026-12-07 07:21:41.780 UTC [67] LOG:  checkpoint complete: wrote 9109 buffers (55.6%), wrote 14 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=25.639 s, sync=0.054 s, total=25.710 s; sync files=131, longest=0.007 s, average=0.001 s; distance=65783 kB, estimate=65783 kB; lsn=0/B4A077F0, redo lsn=0/B1041F58",
+      "end_seconds": 1548.7267849445343,
+      "end_wall": 1796628101.78,
+      "start_line": 155,
+      "start_log": "2026-12-07 07:21:16.070 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1523.0167849063873,
+      "start_wall": 1796628076.07,
+      "sync_seconds": 0.054,
+      "total_seconds": 25.71,
+      "write_seconds": 25.639
+    },
+    {
+      "distance_kib": 65282,
+      "end_line": 160,
+      "end_log": "2026-12-07 07:22:14.282 UTC [67] LOG:  checkpoint complete: wrote 6714 buffers (41.0%), wrote 47 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=28.575 s, sync=0.055 s, total=28.647 s; sync files=140, longest=0.006 s, average=0.001 s; distance=65282 kB, estimate=65733 kB; lsn=0/B8A3ACC8, redo lsn=0/B5002B00",
+      "end_seconds": 1581.2287850379944,
+      "end_wall": 1796628134.282,
+      "start_line": 159,
+      "start_log": "2026-12-07 07:21:45.636 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1552.5827848911285,
+      "start_wall": 1796628105.636,
+      "sync_seconds": 0.055,
+      "total_seconds": 28.647,
+      "write_seconds": 28.575
+    },
+    {
+      "distance_kib": 65525,
+      "end_line": 162,
+      "end_log": "2026-12-07 07:23:06.166 UTC [67] LOG:  checkpoint complete: wrote 4706 buffers (28.7%), wrote 49 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=48.088 s, sync=0.089 s, total=48.184 s; sync files=135, longest=0.005 s, average=0.001 s; distance=65525 kB, estimate=65712 kB; lsn=0/BC9C7868, redo lsn=0/B9000038",
+      "end_seconds": 1633.1127848625183,
+      "end_wall": 1796628186.166,
+      "start_line": 161,
+      "start_log": "2026-12-07 07:22:17.983 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1584.9297850131989,
+      "start_wall": 1796628137.983,
+      "sync_seconds": 0.089,
+      "total_seconds": 48.184,
+      "write_seconds": 48.088
+    },
+    {
+      "distance_kib": 65566,
+      "end_line": 164,
+      "end_log": "2026-12-07 07:23:16.085 UTC [67] LOG:  checkpoint complete: wrote 3610 buffers (22.0%), wrote 54 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=4.252 s, sync=0.078 s, total=4.353 s; sync files=114, longest=0.006 s, average=0.001 s; distance=65566 kB, estimate=65697 kB; lsn=0/C0AF85A0, redo lsn=0/BD0079B0",
+      "end_seconds": 1643.0317850112915,
+      "end_wall": 1796628196.085,
+      "start_line": 163,
+      "start_log": "2026-12-07 07:23:11.732 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1638.678785085678,
+      "start_wall": 1796628191.732,
+      "sync_seconds": 0.078,
+      "total_seconds": 4.353,
+      "write_seconds": 4.252
+    },
+    {
+      "distance_kib": 65506,
+      "end_line": 168,
+      "end_log": "2026-12-07 07:23:46.397 UTC [67] LOG:  checkpoint complete: wrote 9244 buffers (56.4%), wrote 24 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=26.670 s, sync=0.071 s, total=26.749 s; sync files=125, longest=0.005 s, average=0.001 s; distance=65506 kB, estimate=65678 kB; lsn=0/C49E5EE8, redo lsn=0/C1000308",
+      "end_seconds": 1673.3437850475311,
+      "end_wall": 1796628226.397,
+      "start_line": 167,
+      "start_log": "2026-12-07 07:23:19.649 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1646.5957849025726,
+      "start_wall": 1796628199.649,
+      "sync_seconds": 0.071,
+      "total_seconds": 26.749,
+      "write_seconds": 26.67
+    },
+    {
+      "distance_kib": 65540,
+      "end_line": 170,
+      "end_log": "2026-12-07 07:24:16.272 UTC [67] LOG:  checkpoint complete: wrote 6295 buffers (38.4%), wrote 47 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=25.707 s, sync=0.120 s, total=25.845 s; sync files=118, longest=0.014 s, average=0.002 s; distance=65540 kB, estimate=65664 kB; lsn=0/C89DC1B8, redo lsn=0/C5001598",
+      "end_seconds": 1703.2187850475311,
+      "end_wall": 1796628256.272,
+      "start_line": 169,
+      "start_log": "2026-12-07 07:23:50.428 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1677.3747849464417,
+      "start_wall": 1796628230.428,
+      "sync_seconds": 0.12,
+      "total_seconds": 25.845,
+      "write_seconds": 25.707
+    },
+    {
+      "distance_kib": 65532,
+      "end_line": 172,
+      "end_log": "2026-12-07 07:25:07.670 UTC [67] LOG:  checkpoint complete: wrote 5405 buffers (33.0%), wrote 50 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=46.008 s, sync=0.054 s, total=46.082 s; sync files=138, longest=0.006 s, average=0.001 s; distance=65532 kB, estimate=65651 kB; lsn=0/CC9C4390, redo lsn=0/C9000610",
+      "end_seconds": 1754.6167850494385,
+      "end_wall": 1796628307.67,
+      "start_line": 171,
+      "start_log": "2026-12-07 07:24:21.589 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1708.535784959793,
+      "start_wall": 1796628261.589,
+      "sync_seconds": 0.054,
+      "total_seconds": 46.082,
+      "write_seconds": 46.008
+    },
+    {
+      "distance_kib": 65575,
+      "end_line": 174,
+      "end_log": "2026-12-07 07:25:15.412 UTC [67] LOG:  checkpoint complete: wrote 3127 buffers (19.1%), wrote 53 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=3.639 s, sync=0.066 s, total=3.721 s; sync files=114, longest=0.008 s, average=0.001 s; distance=65575 kB, estimate=65643 kB; lsn=0/D0C04DD8, redo lsn=0/CD00A250",
+      "end_seconds": 1762.3587849140167,
+      "end_wall": 1796628315.412,
+      "start_line": 173,
+      "start_log": "2026-12-07 07:25:11.692 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1758.6387848854065,
+      "start_wall": 1796628311.692,
+      "sync_seconds": 0.066,
+      "total_seconds": 3.721,
+      "write_seconds": 3.639
+    },
+    {
+      "distance_kib": 65542,
+      "end_line": 178,
+      "end_log": "2026-12-07 07:25:23.261 UTC [67] LOG:  checkpoint complete: wrote 6933 buffers (42.3%), wrote 15 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=7.610 s, sync=0.062 s, total=7.694 s; sync files=109, longest=0.005 s, average=0.001 s; distance=65542 kB, estimate=65633 kB; lsn=0/D49E6118, redo lsn=0/D100BDF0",
+      "end_seconds": 1770.2077848911285,
+      "end_wall": 1796628323.261,
+      "start_line": 177,
+      "start_log": "2026-12-07 07:25:15.567 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1762.5137848854065,
+      "start_wall": 1796628315.567,
+      "sync_seconds": 0.062,
+      "total_seconds": 7.694,
+      "write_seconds": 7.61
+    },
+    {
+      "distance_kib": 65502,
+      "end_line": 182,
+      "end_log": "2026-12-07 07:25:53.841 UTC [67] LOG:  checkpoint complete: wrote 5341 buffers (32.6%), wrote 28 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=27.860 s, sync=0.042 s, total=27.919 s; sync files=129, longest=0.003 s, average=0.001 s; distance=65502 kB, estimate=65620 kB; lsn=0/D89B8CD0, redo lsn=0/D5003670",
+      "end_seconds": 1800.7877850532532,
+      "end_wall": 1796628353.841,
+      "start_line": 181,
+      "start_log": "2026-12-07 07:25:25.922 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1772.86878490448,
+      "start_wall": 1796628325.922,
+      "sync_seconds": 0.042,
+      "total_seconds": 27.919,
+      "write_seconds": 27.86
+    },
+    {
+      "distance_kib": 65526,
+      "end_line": 187,
+      "end_log": "2026-12-07 07:29:38.441 UTC [67] LOG:  checkpoint complete: wrote 2393 buffers (14.6%), wrote 48 SLRU buffers; 0 WAL file(s) added, 0 removed, 4 recycled; write=189.895 s, sync=0.012 s, total=189.925 s; sync files=176, longest=0.001 s, average=0.001 s; distance=65526 kB, estimate=65611 kB; lsn=0/DABCA3C0, redo lsn=0/D9001000",
+      "end_seconds": 2025.3877849578857,
+      "end_wall": 1796628578.441,
+      "start_line": 183,
+      "start_log": "2026-12-07 07:26:28.516 UTC [67] LOG:  checkpoint starting: wal",
+      "start_seconds": 1835.4627850055695,
+      "start_wall": 1796628388.516,
+      "sync_seconds": 0.012,
+      "total_seconds": 189.925,
+      "write_seconds": 189.895
+    },
+    {
+      "distance_kib": 28453,
+      "end_line": 190,
+      "end_log": "2026-12-07 07:29:38.450 UTC [67] LOG:  checkpoint complete: wrote 78 buffers (0.5%), wrote 8 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.003 s, sync=0.003 s, total=0.010 s; sync files=6, longest=0.001 s, average=0.001 s; distance=28453 kB, estimate=61895 kB; lsn=0/DABCA438, redo lsn=0/DABCA438",
+      "end_seconds": 2025.3967850208282,
+      "end_wall": 1796628578.45,
+      "start_line": 189,
+      "start_log": "2026-12-07 07:29:38.441 UTC [67] LOG:  checkpoint starting: shutdown immediate",
+      "start_seconds": 2025.3877849578857,
+      "start_wall": 1796628578.441,
+      "sync_seconds": 0.003,
+      "total_seconds": 0.01,
+      "write_seconds": 0.003
+    }
+  ],
+  "failed_window_overlap": [
+    {
+      "checkpoints": [
+        {
+          "end_seconds": 439.0887849330902,
+          "start_line": 23,
+          "start_seconds": 395.6567850112915,
+          "sync_seconds": 0.166,
+          "write_seconds": 43.248
+        },
+        {
+          "end_seconds": 466.0557849407196,
+          "start_line": 25,
+          "start_seconds": 439.5267848968506,
+          "sync_seconds": 0.071,
+          "write_seconds": 26.437
+        }
+      ],
+      "end_seconds": 440,
+      "start_seconds": 420
+    },
+    {
+      "checkpoints": [
+        {
+          "end_seconds": 561.7787849903107,
+          "start_line": 33,
+          "start_seconds": 535.272784948349,
+          "sync_seconds": 0.182,
+          "write_seconds": 26.317
+        }
+      ],
+      "end_seconds": 560,
+      "start_seconds": 540
+    },
+    {
+      "checkpoints": [
+        {
+          "end_seconds": 754.8107850551605,
+          "start_line": 52,
+          "start_seconds": 738.9977850914001,
+          "sync_seconds": 0.103,
+          "write_seconds": 15.685
+        },
+        {
+          "end_seconds": 799.3437850475311,
+          "start_line": 56,
+          "start_seconds": 759.857784986496,
+          "sync_seconds": 0.295,
+          "write_seconds": 39.13
+        }
+      ],
+      "end_seconds": 760,
+      "start_seconds": 740
+    },
+    {
+      "checkpoints": [
+        {
+          "end_seconds": 799.3437850475311,
+          "start_line": 56,
+          "start_seconds": 759.857784986496,
+          "sync_seconds": 0.295,
+          "write_seconds": 39.13
+        },
+        {
+          "end_seconds": 819.703784942627,
+          "start_line": 81,
+          "start_seconds": 799.6407849788666,
+          "sync_seconds": 0.115,
+          "write_seconds": 19.918
+        }
+      ],
+      "end_seconds": 800,
+      "start_seconds": 780
+    },
+    {
+      "checkpoints": [
+        {
+          "end_seconds": 1431.90278506279,
+          "start_line": 143,
+          "start_seconds": 1406.123785018921,
+          "sync_seconds": 0.055,
+          "write_seconds": 25.706
+        },
+        {
+          "end_seconds": 1463.1337850093842,
+          "start_line": 147,
+          "start_seconds": 1435.7527849674225,
+          "sync_seconds": 0.054,
+          "write_seconds": 27.312
+        }
+      ],
+      "end_seconds": 1440,
+      "start_seconds": 1420
+    }
+  ],
+  "frequent_checkpoint_warning_count": 18,
+  "frequent_checkpoint_warnings": [
+    {
+      "line": 21,
+      "log": "2026-12-07 07:02:28.709 UTC [67] LOG:  checkpoints are occurring too frequently (21 seconds apart)",
+      "seconds": 395.65578508377075
+    },
+    {
+      "line": 29,
+      "log": "2026-12-07 07:04:14.200 UTC [67] LOG:  checkpoints are occurring too frequently (29 seconds apart)",
+      "seconds": 501.14678502082825
+    },
+    {
+      "line": 35,
+      "log": "2026-12-07 07:05:16.815 UTC [67] LOG:  checkpoints are occurring too frequently (28 seconds apart)",
+      "seconds": 563.761785030365
+    },
+    {
+      "line": 42,
+      "log": "2026-12-07 07:06:22.687 UTC [67] LOG:  checkpoints are occurring too frequently (26 seconds apart)",
+      "seconds": 629.6337850093842
+    },
+    {
+      "line": 48,
+      "log": "2026-12-07 07:07:26.337 UTC [67] LOG:  checkpoints are occurring too frequently (16 seconds apart)",
+      "seconds": 693.283784866333
+    },
+    {
+      "line": 54,
+      "log": "2026-12-07 07:08:32.911 UTC [67] LOG:  checkpoints are occurring too frequently (20 seconds apart)",
+      "seconds": 759.857784986496
+    },
+    {
+      "line": 95,
+      "log": "2026-12-07 07:09:38.402 UTC [67] LOG:  checkpoints are occurring too frequently (26 seconds apart)",
+      "seconds": 825.3487849235535
+    },
+    {
+      "line": 111,
+      "log": "2026-12-07 07:13:36.974 UTC [67] LOG:  checkpoints are occurring too frequently (24 seconds apart)",
+      "seconds": 1063.9207849502563
+    },
+    {
+      "line": 119,
+      "log": "2026-12-07 07:15:15.570 UTC [67] LOG:  checkpoints are occurring too frequently (14 seconds apart)",
+      "seconds": 1162.5167849063873
+    },
+    {
+      "line": 129,
+      "log": "2026-12-07 07:17:28.011 UTC [67] LOG:  checkpoints are occurring too frequently (17 seconds apart)",
+      "seconds": 1294.9577848911285
+    },
+    {
+      "line": 137,
+      "log": "2026-12-07 07:19:13.796 UTC [67] LOG:  checkpoints are occurring too frequently (23 seconds apart)",
+      "seconds": 1400.7427849769592
+    },
+    {
+      "line": 141,
+      "log": "2026-12-07 07:19:19.177 UTC [67] LOG:  checkpoints are occurring too frequently (6 seconds apart)",
+      "seconds": 1406.123785018921
+    },
+    {
+      "line": 145,
+      "log": "2026-12-07 07:19:48.806 UTC [67] LOG:  checkpoints are occurring too frequently (29 seconds apart)",
+      "seconds": 1435.7527849674225
+    },
+    {
+      "line": 153,
+      "log": "2026-12-07 07:21:16.070 UTC [67] LOG:  checkpoints are occurring too frequently (5 seconds apart)",
+      "seconds": 1523.0167849063873
+    },
+    {
+      "line": 157,
+      "log": "2026-12-07 07:21:45.636 UTC [67] LOG:  checkpoints are occurring too frequently (29 seconds apart)",
+      "seconds": 1552.5827848911285
+    },
+    {
+      "line": 165,
+      "log": "2026-12-07 07:23:19.649 UTC [67] LOG:  checkpoints are occurring too frequently (8 seconds apart)",
+      "seconds": 1646.5957849025726
+    },
+    {
+      "line": 175,
+      "log": "2026-12-07 07:25:15.567 UTC [67] LOG:  checkpoints are occurring too frequently (4 seconds apart)",
+      "seconds": 1762.5137848854065
+    },
+    {
+      "line": 179,
+      "log": "2026-12-07 07:25:25.922 UTC [67] LOG:  checkpoints are occurring too frequently (10 seconds apart)",
+      "seconds": 1772.86878490448
+    }
+  ],
+  "interpretation": "Existing logs establish frequent WAL-requested checkpoints and exact projection/routing SQL waits. Temporal overlap is correlation; WAL is not established as the only cause. Original 128MiB WAL configuration and all failed acceptance results remain unchanged.",
+  "original_postgres_settings": {
+    "TimeZone": "UTC",
+    "fsync": "on",
+    "full_page_writes": "on",
+    "max_connections": "192",
+    "max_wal_size": "128",
+    "min_wal_size": "32",
+    "server_version": "18.6 (Debian 18.6-1.pgdg13+2)",
+    "shared_buffers": "16384",
+    "synchronous_commit": "on",
+    "track_io_timing": "on"
+  },
+  "schema": "funded-lanes-postgres-log-correlation-v1",
+  "source_log": "postgres.log",
+  "source_log_sha256": "33ac3fe89ad3c5fe58259f819309bb1e8dab87053e67151026eb757f7b8a15c7"
+}

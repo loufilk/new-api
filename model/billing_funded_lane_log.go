@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 
 const fundedLaneLogTable = "public.billing_lane_log_pending_v1"
 const fundedLaneLogMaxAttempts = 32
+const fundedLaneLogClaimBudget = time.Second
+const fundedLaneLogFinishBudget = time.Second
 
 type fundedLaneLogPending struct {
 	RequestID     string `gorm:"primaryKey"`
@@ -58,6 +61,44 @@ func fundedLaneLogError(code string, permanent bool, cause error) error {
 	return &fundedLaneLogFailure{code: code, permanent: permanent, cause: cause}
 }
 
+// This summary is safe for operational logs. The underlying database error is
+// available through Unwrap, but its SQL/connection text is never formatted.
+type fundedLaneLogRunFailure struct {
+	stage     string
+	code      string
+	requestID string
+	attempt   int
+	cause     error
+}
+
+func (e *fundedLaneLogRunFailure) Error() string {
+	return fmt.Sprintf("stage=%s code=%s request_id=%q attempt=%d", e.stage, e.code, e.requestID, e.attempt)
+}
+func (e *fundedLaneLogRunFailure) Unwrap() error { return e.cause }
+
+func fundedLaneLogFailureCode(err error) (string, bool) {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "context_deadline", false
+	}
+	if errors.Is(err, context.Canceled) {
+		return "context_cancelled", false
+	}
+	var classified *fundedLaneLogFailure
+	if errors.As(err, &classified) {
+		return classified.code, classified.permanent
+	}
+	return "storage_unavailable", false
+}
+
+func fundedLaneLogRunError(stage string, job *fundedLaneLogPending, err error) error {
+	code, _ := fundedLaneLogFailureCode(err)
+	failure := &fundedLaneLogRunFailure{stage: stage, code: code, cause: err}
+	if job != nil {
+		failure.requestID, failure.attempt = job.RequestID, job.Attempts
+	}
+	return failure
+}
+
 // ReconcileUsageLogs processes at most limit due display jobs on the separate
 // maintenance pool. One SKIP LOCKED claim at a time avoids leasing a long tail
 // that cannot start within the caller's budget. Only the small due queue is
@@ -69,36 +110,68 @@ func fundedLaneLogError(code string, permanent bool, cause error) error {
 // This method never dispatches, settles money, changes counters or exports
 // quota aggregates. Missing logs retry with backoff; conflicts/exhausted jobs
 // remain in the queue at next_retry_at=0 for explicit reconciliation.
+// The scan deadline stops new claims. An acknowledged claim owns a separate
+// bounded finish budget so its display ACK/retry does not inherit an exhausted
+// scan context. True process loss or an unknown claim/finish COMMIT still leaves
+// the original lease for another worker; no deadline is shortened as a shortcut.
 func (r *FundedLaneRuntimeV1) ReconcileUsageLogs(ctx context.Context, limit int) (int, error) {
 	r = r.maintenanceRuntime()
 	if ctx == nil || limit < 1 || limit > 64 || !r.valid() {
 		return 0, ErrFundedLaneV1Unavailable
 	}
-	processed, incomplete := 0, false
+	processed := 0
+	var firstFailure error
 	for processed < limit {
 		if err := ctx.Err(); err != nil {
-			return processed, err
+			if processed > 0 && errors.Is(err, context.DeadlineExceeded) {
+				break
+			}
+			return processed, errors.Join(firstFailure, fundedLaneLogRunError("scan", nil, err))
 		}
-		job, err := r.claimFundedLaneLog(ctx)
+		if deadline, bounded := ctx.Deadline(); bounded && time.Until(deadline) < fundedLaneLogClaimBudget {
+			break // A normal bounded round ending; no new claim has been made.
+		}
+		claimCtx, cancelClaim := context.WithTimeout(ctx, fundedLaneLogClaimBudget)
+		job, err := r.claimFundedLaneLog(claimCtx)
+		if err != nil && claimCtx.Err() != nil {
+			err = errors.Join(err, claimCtx.Err())
+		}
+		cancelClaim()
 		if err != nil || job == nil {
 			if err != nil {
-				return processed, err
+				// A lost claim COMMIT acknowledgement cannot prove that no row
+				// was claimed. Preserve its possible original 30-second lease.
+				return processed, errors.Join(firstFailure, fundedLaneLogRunError("claim", nil, err))
 			}
 			break
 		}
 		processed++
 		err = r.reconcileFundedLaneLog(ctx, job.RequestID)
-		if err != nil {
-			incomplete = true
+		if err != nil && ctx.Err() != nil {
+			err = errors.Join(err, ctx.Err())
 		}
-		if finishErr := r.finishFundedLaneLog(ctx, *job, err); finishErr != nil {
-			return processed, finishErr
+		// Synchronous, bounded cleanup is still joined by the worker lifecycle.
+		// It can only ACK or record retry for this exact claim CAS. In particular,
+		// a log UPDATE with unknown acknowledgement remains a retry: the next
+		// pass rereads that same log before deciding whether an ACK is safe.
+		finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(ctx), fundedLaneLogFinishBudget)
+		finishErr := r.finishFundedLaneLog(finishCtx, *job, err)
+		if finishErr != nil && finishCtx.Err() != nil {
+			finishErr = errors.Join(finishErr, finishCtx.Err())
+		}
+		cancelFinish()
+		if finishErr != nil {
+			stage := "ack"
+			if err != nil {
+				stage = "retry"
+			}
+			return processed, errors.Join(firstFailure, fundedLaneLogRunError(stage, job, finishErr))
+		}
+		if err != nil && firstFailure == nil {
+			firstFailure = fundedLaneLogRunError("reconcile", job, err)
 		}
 	}
-	if incomplete {
-		return processed, errors.New("funded lane usage log reconciliation remains pending")
-	}
-	return processed, nil
+	return processed, firstFailure
 }
 
 func (r *FundedLaneRuntimeV1) claimFundedLaneLog(ctx context.Context) (*fundedLaneLogPending, error) {
@@ -142,11 +215,7 @@ func (r *FundedLaneRuntimeV1) finishFundedLaneLog(ctx context.Context, job funde
 			// DELETE is the display ACK, after the separately committed log write.
 			return query.Delete(&fundedLaneLogPending{}).Error
 		}
-		code, permanent := "storage_unavailable", false
-		var classified *fundedLaneLogFailure
-		if errors.As(failure, &classified) {
-			code, permanent = classified.code, classified.permanent
-		}
+		code, permanent := fundedLaneLogFailureCode(failure)
 		now := time.Now().Unix()
 		next := int64(0)
 		if !permanent && job.Attempts < fundedLaneLogMaxAttempts {

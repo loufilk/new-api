@@ -37,7 +37,9 @@ def redis_ping(port, password):
 def start(args):
     root = args.root.resolve()
     require(not root.exists(), "fixture root must be new; choose a fresh run directory")
-    require(shutil.disk_usage(root.parent).free >= args.min_free_mib * 1024 ** 2,
+    require(args.min_free_mib >= 3072, "1 GiB WAL fixtures require at least 3 GiB free before startup")
+    start_free_bytes = shutil.disk_usage(root.parent).free
+    require(start_free_bytes >= args.min_free_mib * 1024 ** 2,
             "insufficient free disk for an isolated fixture")
     for path in (args.pg_bin_dir / "initdb", args.pg_bin_dir / "postgres", args.redis_bin):
         require(path.is_absolute() and path.is_file(), "absolute executable path required")
@@ -57,6 +59,8 @@ def start(args):
     services = {}
     manifest = {"schema": SCHEMA, "fixture_id": secrets.token_hex(6), "synthetic_only": True,
                 "root": str(root), "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "disk_budget": {"minimum_start_free_mib": args.min_free_mib,
+                                "observed_start_free_bytes": start_free_bytes, "postgres_max_wal_mib": 1024},
                 "services": services, "versions": {"postgres": pg_version, "redis": redis_version},
                 "pg_bin_dir": str(args.pg_bin_dir), "pg_lib_dir": str(args.pg_lib_dir),
                 "pg_dsn": f"postgres://qa:{pg_password}@127.0.0.1:{ports['pg'][1]}/funded_lanes?sslmode=disable",
@@ -69,9 +73,10 @@ def start(args):
         pg_config = "\n".join(("listen_addresses = '127.0.0.1'", f"port = {ports['pg'][1]}",
             "unix_socket_directories = ''", "timezone = 'UTC'", "log_timezone = 'UTC'",
             "shared_buffers = '128MB'", "max_connections = 192", "fsync = on", "full_page_writes = on",
-            "synchronous_commit = on", "max_wal_size = '128MB'", "min_wal_size = '32MB'",
+            "synchronous_commit = on", "max_wal_size = '1GB'", "min_wal_size = '32MB'",
             "log_min_messages = warning", "log_min_error_statement = error", "log_statement = 'none'",
-            "track_io_timing = on", "log_lock_waits = on", "deadlock_timeout = '200ms'", ""))
+            "track_io_timing = on", "track_wal_io_timing = on", "log_checkpoints = on",
+            "log_lock_waits = on", "deadlock_timeout = '200ms'", ""))
         with (root / "pg" / "postgresql.conf").open("a") as output:
             output.write(pg_config)
         ports["pg"][0].close()
@@ -88,10 +93,20 @@ def start(args):
         manifest["pg_identity"] = dict(zip(("system_identifier", "database_oid"), identity.split(":")))
         settings = command([args.pg_bin_dir / "psql", *connect, "-d", "funded_lanes", "-XqAt", "-v", "ON_ERROR_STOP=1", "-c",
             "SELECT json_object_agg(name,setting) FROM pg_settings WHERE name IN "
-            "('server_version','fsync','full_page_writes','synchronous_commit','max_wal_size','min_wal_size','shared_buffers','max_connections','track_io_timing','TimeZone')"], sql_env)
+            "('server_version','fsync','full_page_writes','synchronous_commit','max_wal_size','min_wal_size',"
+            "'shared_buffers','max_connections','track_io_timing','track_wal_io_timing','checkpoint_timeout',"
+            "'checkpoint_completion_target','wal_compression','wal_buffers','log_checkpoints','TimeZone')"], sql_env)
         manifest["postgres_settings"] = strict_json(settings)
         require(all(manifest["postgres_settings"][name] == "on" for name in ("fsync", "full_page_writes", "synchronous_commit")),
                 "actual PostgreSQL durability settings differ from the declared fixture")
+        require(manifest["postgres_settings"]["max_wal_size"] == "1024"
+                and manifest["postgres_settings"]["shared_buffers"] == "16384"
+                and manifest["postgres_settings"]["max_connections"] == "192",
+                "actual PostgreSQL WAL/buffer/connection budgets differ from the declared fixture")
+        setting_units = command([args.pg_bin_dir / "psql", *connect, "-d", "funded_lanes", "-XqAt", "-v", "ON_ERROR_STOP=1", "-c",
+            "SELECT json_object_agg(name,unit) FROM pg_settings WHERE name IN "
+            "('max_wal_size','min_wal_size','shared_buffers','checkpoint_timeout','wal_buffers')"], sql_env)
+        manifest["postgres_setting_units"] = strict_json(setting_units)
         redis_config = root / "redis.conf"
         redis_config.write_text("\n".join(("bind 127.0.0.1", "protected-mode yes", f"port {ports['redis'][1]}",
             "daemonize no", "save \"\"", "appendonly yes", "appendfsync everysec", "maxmemory 128mb",
@@ -156,7 +171,7 @@ def main():
         create.add_argument("--" + name, type=Path, required=True)
     for name in ("pg", "redis"):
         create.add_argument("--" + name + "-port", type=int, default=0)
-    create.add_argument("--min-free-mib", type=int, default=1536)
+    create.add_argument("--min-free-mib", type=int, default=3072)
     end = sub.add_parser("stop")
     end.add_argument("--manifest", type=Path, required=True)
     args = parser.parse_args()

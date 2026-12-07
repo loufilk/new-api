@@ -22,7 +22,45 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
    binary and fixed-arrival-rate real HTTP/SSE harness, including long streams,
    a 30-minute hot-user/ordinary-user run and higher-rate stair steps.
 
-## Progress
+## Current checkpoint
+
+- Core funded serving, strict ordinary refund microbatching, socket-write fence
+  release, recovery, independent pools and real PostgreSQL history-upgrade
+  regression are implemented. Production activation remains explicit.
+- Clean candidate `8e85a460` passed the 306-request financial/PG/ClickHouse and
+  in-flight 120-second SSE graceful-shutdown integration.
+- Its full 1,800-second run sent all 91,800 planned requests exactly once; all
+  succeeded. All 64 grants closed and all original financial/PG/ClickHouse IDs
+  reconciled. Formal acceptance is **failed**, retained unchanged in
+  `../qa/funded-lanes/results/steady-8e85a460-20261207.json`.
+- Open failures: several 20-second throughput/latency windows, two lane-log
+  samples older than the 30-second limit, and incomplete initial ClickHouse
+  command-line identity sampling. The last issue is an evidence-collection
+  defect; it does not excuse the independent performance/queue failures.
+- Repairs now preserve an independent one-second finish budget for an already
+  acknowledged log claim, retain the original 30-second lease on unknown claim
+  COMMIT, and record safe per-stage errors. All 20 real-PG log scenarios passed,
+  including five new deadline/cancellation/unknown-ACK cases (4.60 seconds;
+  package 5.194 seconds). The affected service compiles successfully.
+- Process evidence now preserves initial, actual spawn, ready and pre-signal
+  identities. Its 36 focused tests passed. The unified Python harness ran 76
+  checks: 74 passed; both environment-dependent checks passed separately in the
+  16-test PostgreSQL 18.6 resource/pipeline run. Gateway-crash scripts now live
+  in the repository and bind the configured exact candidate to actual Git,
+  Go build, component binary and harness fingerprints.
+- The next clean candidate uses a declared 1 GiB WAL budget, unchanged 128 MiB
+  shared buffers, 192 database connection limit, three durability settings on,
+  and additional PG/owned-process resource observations. Startup disk budget is
+  at least 3 GiB. All acceptance limits, 64 grants, two-second headers and full
+  120-second streams remain unchanged. The planned order is a short combined
+  CH/exporter diagnostic, graceful SSE diagnostic, 5,000 and 10,000 RPM steps,
+  the complete 1,800-second sustained run, then the 90-second-lease gateway
+  crash. These stages remain open until actually executed and reconciled.
+
+## Historical checkpoints
+
+The entries below retain the state when each checkpoint was recorded. The
+current status above takes precedence over earlier descriptions of pending work.
 
 - Independent checkout and remote branch created from the reviewed base.
 - Development PostgreSQL fixtures use new data directories and dynamic ports.

@@ -14,8 +14,8 @@ from types import SimpleNamespace
 
 from aiohttp import ClientSession, ClientTimeout
 
-from common import (EvidenceWriter, process_identity, read_json, require, reserve_port,
-                    sha256, strict_json, verify_process, write_json)
+from common import (EvidenceWriter, argv_fingerprint, process_identity, read_json, require, reserve_port,
+                    sha256, strict_json, validate_service_identity, verify_process, write_json)
 import fixture
 import provenance
 import workload
@@ -84,6 +84,7 @@ class Campaign:
         require(name.isidentifier() and name not in self.processes, "duplicate or invalid service name")
         argv = [self.expand(value) for value in spec["argv"]]
         require(argv and Path(argv[0]).is_absolute(), "service executable must be absolute")
+        spawn_argv_sha256 = argv_fingerprint(argv)
         compressed = spec.get("compress_log") is True
         log_path = self.root / (name + (".log.gz" if compressed else ".log"))
         log = asyncio.subprocess.PIPE if compressed else log_path.open("ab")
@@ -94,7 +95,7 @@ class Campaign:
         if compressed:
             self.log_tasks[child.pid] = asyncio.create_task(capture_stdout(child.stdout, log_path))
         record = {"pid": child.pid, "name": name, "started_counter": time.perf_counter(),
-                  "started_wall": time.time(),
+                  "started_wall": time.time(), "spawn_argv_sha256": spawn_argv_sha256,
                   "stdout_path": str(log_path), "stdout_encoding": "gzip" if compressed else "plain"}
         self.processes[name] = (child, record, spec)
         self.history.append(record)
@@ -117,9 +118,7 @@ class Campaign:
         if spec.get("ready_command"):
             await self.step(spec["ready_command"], name + "-readiness")
             require(child.returncode is None, name + " exited before readiness")
-            record["ready_counter"] = time.perf_counter()
-            return record
-        if "ready_url" in spec:
+        elif "ready_url" in spec:
             url = self.expand(spec["ready_url"])
             require(url.startswith("http://127.0.0.1:"), "readiness probe must target owned loopback")
             deadline = time.monotonic() + spec.get("ready_timeout_seconds", 30)
@@ -129,18 +128,34 @@ class Campaign:
                     try:
                         async with client.get(url, allow_redirects=False) as response:
                             if response.status == 200:
-                                record["ready_counter"] = time.perf_counter()
-                                return record
+                                break
                     except (OSError, asyncio.TimeoutError):
                         pass
                     await asyncio.sleep(.1)
-            raise TimeoutError(name + " readiness deadline exceeded")
+                else:
+                    raise TimeoutError(name + " readiness deadline exceeded")
+        # /proc may expose an empty command during startup. Retain that first
+        # sample, then qualify a fresh nonempty observation after readiness.
+        command_deadline = time.monotonic() + 1
+        while True:
+            require(child.returncode is None, name + " exited before command qualification")
+            actual = await asyncio.to_thread(verify_process, record)
+            if actual["cmdline_bytes"] > 0:
+                validate_service_identity(record, actual)
+                break
+            require(time.monotonic() < command_deadline, name + " command line remained empty after readiness")
+            await asyncio.sleep(.01)
+        record["ready_counter"] = time.perf_counter()
+        record["ready_identity"] = {**actual, "observed_counter": record["ready_counter"], "observed_wall": time.time()}
+        write_json(self.root / "processes.json", self.history)
         return record
 
     async def stop_service(self, name, kill=False):
         child, record, spec = self.processes[name]
         if child.returncode is None:
-            await asyncio.to_thread(verify_process, record)
+            actual = await asyncio.to_thread(verify_process, record)
+            record.setdefault("pre_signal_identity", {**actual, "observed_counter": time.perf_counter(),
+                                                       "observed_wall": time.time()})
             record.setdefault("stop_requested_counter", time.perf_counter())
             record.setdefault("stop_requested_wall", time.time())
             record.setdefault("stop_signal", "SIGKILL" if kill else "SIGTERM")
@@ -149,7 +164,9 @@ class Campaign:
             try:
                 await asyncio.wait_for(child.wait(), timeout=spec.get("stop_timeout_seconds", 155))
             except asyncio.TimeoutError:
-                await asyncio.to_thread(verify_process, record)
+                actual = await asyncio.to_thread(verify_process, record)
+                record["pre_force_kill_identity"] = {**actual, "observed_counter": time.perf_counter(),
+                                                      "observed_wall": time.time()}
                 child.kill()
                 await child.wait()
                 record["forced_after_drain_deadline"] = True
@@ -162,7 +179,7 @@ class Campaign:
         return record, spec
 
     async def monitor(self):
-        from pipeline_observation import queue_sql
+        from pipeline_observation import host_observation, queue_sql, resource_sql
         writer = EvidenceWriter(self.root / "pg-samples.jsonl.gz", self.config.get("min_free_mib", 1024) * 1024 ** 2)
         try:
             while True:
@@ -181,17 +198,21 @@ class Campaign:
                 'wal_bytes',(SELECT coalesce(sum(size),0) FROM pg_ls_waldir()),
                 'states',(SELECT coalesce(json_object_agg(state,n),'{}') FROM
                     (SELECT state,count(*) n FROM billing_finalizations GROUP BY state)s),
-                'queues',""" + queue_sql() + ")"
+                'queues',""" + queue_sql() + ",'resources'," + resource_sql() + ")"
                 env = {**self.environment({}), "PGOPTIONS": "-c statement_timeout=2000 -c lock_timeout=500"}
                 query_started = time.perf_counter()
                 child = await asyncio.create_subprocess_exec(str(Path(self.infra["pg_bin_dir"]) / "psql"),
                     self.infra["pg_dsn"], "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", sql,
                     env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
                 stdout, stderr = await child.communicate()
+                query_finished = time.perf_counter()
                 row = strict_json(stdout) if child.returncode == 0 else {"sample_error": stderr.decode()[-200:]}
-                row.update(schema="funded-lanes-pg-sample-v1", sample_counter=time.perf_counter(),
-                           sample_query_ms=(time.perf_counter() - query_started) * 1000,
+                row.update(schema="funded-lanes-pg-sample-v1", sample_counter=query_finished,
+                           sample_query_ms=(query_finished - query_started) * 1000,
                            disk_free_bytes=shutil.disk_usage(self.root).free)
+                owned = {name: dict(record) for name, record in self.infra.get("services", {}).items()}
+                owned.update({name: dict(record) for name, (_, record, _) in self.processes.items()})
+                row["host_resources"] = await asyncio.to_thread(host_observation, owned)
                 writer.emit(row)
                 await asyncio.sleep(self.config.get("sample_seconds", 5))
         finally:
@@ -291,7 +312,7 @@ class Campaign:
         for name in ("pg_bin_dir", "pg_lib_dir", "pg_share_dir", "redis_bin"):
             infra_args[name] = Path(infra_args[name]).resolve()
         self.infra = fixture.start(SimpleNamespace(root=self.root, pg_port=0, redis_port=0,
-                min_free_mib=self.config.get("min_start_free_mib", 1536), **infra_args))
+                min_free_mib=self.config.get("min_start_free_mib", 3072), **infra_args))
         try:
             write_json(self.root / "provenance.json", self.source)
             (self.root / "acceptance-limits.json").write_bytes(Path(limits["path"]).read_bytes())

@@ -12,7 +12,8 @@ import unittest
 from unittest import mock
 
 from analytics import fixture_namespace
-from common import EvidenceWriter, loopback_url, process_identity, read_rows, sha256, strict_json, write_json
+from common import (EvidenceWriter, argv_fingerprint, loopback_url, process_identity, read_json,
+                    read_rows, sha256, strict_json, verify_process, write_json)
 from check import formal_profile_evidence, graceful_evidence, pool_evidence, postgres_evidence
 from campaign import Campaign, capture_stdout
 from performance import evaluate, verify_transport
@@ -97,6 +98,59 @@ class EvidenceTests(unittest.TestCase):
 
 
 class CompressedProcessEvidence(unittest.IsolatedAsyncioTestCase):
+    async def test_empty_startup_sample_keeps_original_and_qualifies_ready_and_presignal_command(self):
+        def initial_empty(pid):
+            return {**process_identity(pid), "cmdline_sha256": hashlib.sha256(b"").hexdigest(), "cmdline_bytes": 0}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            campaign = Campaign({"schema": "funded-lanes-campaign-v1", "root": str(root)}, root / "unused.json")
+            campaign.infra = {"pg_lib_dir": ""}
+            spec = {"argv": [sys.executable, "-c", "import signal; signal.pause()"],
+                    "compress_log": True, "stop_timeout_seconds": 2}
+            try:
+                with mock.patch("campaign.process_identity", side_effect=initial_empty):
+                    record = await campaign.start_service("gateway", spec)
+                self.assertEqual(record["cmdline_sha256"], hashlib.sha256(b"").hexdigest())
+                self.assertEqual(record["cmdline_bytes"], 0)
+                self.assertEqual(record["spawn_argv_sha256"], argv_fingerprint(spec["argv"]))
+                self.assertEqual(record["ready_identity"]["cmdline_sha256"], record["spawn_argv_sha256"])
+                self.assertGreater(record["ready_identity"]["cmdline_bytes"], 0)
+                stopped, _ = await campaign.stop_service("gateway", kill=True)
+                self.assertEqual(stopped["exit_code"], -9)
+                self.assertEqual(stopped["pre_signal_identity"]["cmdline_sha256"], record["spawn_argv_sha256"])
+                self.assertLessEqual(stopped["pre_signal_identity"]["observed_counter"], stopped["stop_requested_counter"])
+                saved = read_json(root / "processes.json")[0]
+                self.assertEqual(saved["cmdline_bytes"], 0)
+                self.assertEqual(saved["ready_identity"], record["ready_identity"])
+                self.assertEqual(saved["pre_signal_identity"], stopped["pre_signal_identity"])
+            finally:
+                if "gateway" in campaign.processes:
+                    await campaign.stop_service("gateway")
+            self.assertFalse(campaign.log_tasks)
+
+    async def test_ready_command_mismatch_refuses_qualification_and_preserves_child_cleanup(self):
+        def wrong_command(record):
+            return {**verify_process(record), "cmdline_sha256": argv_fingerprint(["/different/command"])}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            campaign = Campaign({"schema": "funded-lanes-campaign-v1", "root": str(root)}, root / "unused.json")
+            campaign.infra = {"pg_lib_dir": ""}
+            spec = {"argv": [sys.executable, "-c", "import signal; signal.pause()"],
+                    "compress_log": True, "stop_timeout_seconds": 2}
+            try:
+                with mock.patch("campaign.verify_process", side_effect=wrong_command):
+                    with self.assertRaisesRegex(ValueError, "original spawn arguments"):
+                        await campaign.start_service("gateway", spec)
+                self.assertIn("gateway", campaign.processes)
+                self.assertNotIn("ready_identity", campaign.processes["gateway"][1])
+            finally:
+                if "gateway" in campaign.processes:
+                    stopped, _ = await campaign.stop_service("gateway")
+                    self.assertEqual(stopped["exit_code"], -15)
+            self.assertFalse(campaign.log_tasks)
+
     async def test_slow_owned_executable_hash_does_not_pause_arrival_scheduler(self):
         entered, finished = threading.Event(), threading.Event()
         ticks = 0

@@ -32,7 +32,9 @@ python3 ops/qa/funded-lanes/check.py \
   --profile steady --limits ops/qa/funded-lanes/limits.delayed-headers.json
 ```
 
-`runtime-root` 提供只读 PostgreSQL 18.6、Redis 8.8.0 和 ClickHouse 26.11.12.3 可执行文件；运行数据全部位于新 evidence 目录。端口动态分配，拒绝旧工作区的 `55470` 与 `56561–56570`。首次创建默认要求至少 1.5 GiB 空闲盘，运行期间保留至少 512 MiB；这两个预算可通过 `--min-start-free-mib` 与 `--min-free-mib` 提高，并写入本次配置。PG 保留 fsync、full-page writes 和同步提交，WAL 上限设为 128 MiB。
+`runtime-root` 提供只读 PostgreSQL 18.6、Redis 8.8.0 和 ClickHouse 26.11.12.3 可执行文件；运行数据全部位于新 evidence 目录。端口动态分配，拒绝旧工作区的 `55470` 与 `56561–56570`。首次创建默认且至少要求 3 GiB 空闲盘，运行期间保留至少 512 MiB；这两个预算可通过 `--min-start-free-mib` 与 `--min-free-mib` 提高，并写入本次配置及 fixture 的 `disk_budget`。PG 保留 fsync、full-page writes 和同步提交，`shared_buffers=128MB`、`max_connections=192`，WAL 上限为 1 GiB、下限 32 MiB。有效 PG 配置和资源观察随证据保存。
+
+旧 `8e85a460` 持续负载使用 128 MiB WAL 上限，原日志出现 55 次 checkpoint 和 18 条过频警告，其失败结果保留在 `results/steady-8e85a460-20261207.json`。新默认显式增加 WAL 预算，三项持久性设置、共享缓冲、连接上限和性能验收门槛保持原值；不同配置的结果分别记录。
 
 | Profile | 热账号 | 普通账号 | 到达窗口 | 长流 |
 |---|---:|---:|---:|---:|
@@ -60,6 +62,8 @@ mock 对实际收到的完整 request body 原始字节计算 SHA-256。资金�
 `bootstrap.py setup` 使用候选本身的 IM21 migrator，先以真实 `funded_bootstrap` login 建立应用 schema，再运行 `seed.go` 创建两个原始钱包/有限 Key、固定价格与自有 mock channel。随后导出充值前快照，转移对象所有权、退役该真实 migrator login，并执行新的 `lane-runtime-v1/00-install-writer-epoch.sql` 和 `01-install.sql`。
 
 runtime 身份绑定实际 PG system ID、database OID、login/owner OID、generation、退役 login 和候选二进制 SHA-256。热账号显式 enroll；普通账号保持 ordinary admission policy。mock provider qualification 绑定本目录 `workload.py` 的 SHA-256、实际 origin、synthetic credential 摘要及固定输入/输出上界。
+
+provider 的 `evidence_sha256`／`evidence_reference` 是运维提供的资格元数据。runtime 校验字段并将完整 profile 绑定进报价摘要，不会读取引用文档或自行证明真实供应商的计费上界。这里的固定 mock 上界由本目录代码和实际接收记录验证；真实供应商需要另外完成输入 framing、全部计费输出及附加费用规则的资格核验。
 
 独立 seed 不执行资金 lane API。`bootstrap.py fund` 调用同一个候选的 `gateway funded-lane` operator CLI，并核验唯一的 `funded-lane-maintenance-v1`、`Committed: true` receipt。默认 64 个 grant、每个 1,000,000 quota、每个 pending 上限 64，账号 pending 配额之和为 4,096；所有 allocation 都有真实钱包/Key escrow 和 ledger receipt。每个 grant 的 owner 历史最多保留 4,096 条，64 个 grant 提供 262,144 条总容量，覆盖单次 90,000 个热请求的持续负载；已结算 owner 持续保留，验收不删除历史来腾出容量。负载停止且原始 owner/usage/统计队列排空后，同一候选的 `close` CLI 逐 grant 关闭和归还。
 
@@ -95,7 +99,11 @@ fault controller 核验旧 PID/start ticks/executable，记录实际 SIGKILL 退
 
 worker 在阶梯中的 SIGKILL/rejoin 单独记录实际进程重启与最终全量结果守恒；gateway 自身的维护线程也可合法消费待办任务，验收不把这部分归为重启 worker 的独占恢复。
 
-也可指定 `gateway`、`worker`、`exporter`。gateway 中断后，没有终态使用证据的 `dispatched/unknown` owner 会保留 escrow；`drain.py` 保存未决 owner 和队列的实际计数，完整原 ID 在财务快照中核对。
+也可指定 `gateway`、`worker`、`exporter`。gateway 中断后，没有终态使用证据的 `dispatched/unknown` owner 会保留 escrow。常规 `drain.py` 会因这些未决 owner 达到期限，不能把它当作“全部结清并关闭 grant”的成功路径。
+
+网关强杀另用 `gateway_crash_runner.py`／`gateway_crash_check.py`：正常首次 `fund` 就提交 90 秒原始 lease，保存原命令和 `Committed` 回执；SIGKILL 后、重启前获取只读一致快照。后续按原 ID、完整 quote、实际 outbound body 摘要和客户端已收 upstream attempt 核对，等待真实 PG 时钟越过原 lease，要求原模糊请求继续保留 hold，重启后的完整 120 秒流仍能根据原证据结算。含未决 hold 的 grant 保留原状态，不进入常规 close；已结算请求仍须完成金额、统计和 PG/CH 对账。脚本、配置和候选 SHA 在运行前固定，结果作为独立故障诊断保存。
+
+该诊断固定为 60 RPM、12 秒到达、零普通账号请求、两个 grant、两秒 headers；第 3 秒强杀 gateway，至少两秒后重启。配置放在运行目录同级，唯一 drain 指向本目录 checker 的 `drain --infra {ROOT}/fixture-infra.private.json --timeout-seconds 180`。runner 在运行前和清场后、checker 在离线核验时，都重新读取实际 Git、Go build、二进制和脚本指纹；因此全部验收期间保持本地候选源码不动，阶段报告可先单独保存到远端分支。
 
 ## 在途长流的实际优雅停机
 
@@ -115,7 +123,7 @@ worker 在阶梯中的 SIGKILL/rejoin 单独记录实际进程重启与最终全
 - **真实调用观察：** funded 请求逐 ID 的 reserve/dispatch/observe/settle、实际完整写出围栏 `write_fence_ms`、上游 headers 等待 `headers_wait_ms`、根钱包/Key 写锁次数、结算队列等待；ordinary batch 的原 ID、实际 batch size、SQL/钱包/Key 锁计数和分摊；实际 SQL pool identity、连接等待和 in-use 峰值。
 - **来源：** clean source SHA、Go build settings、实际运行二进制 hash、配置 hash、原生进程身份和故障时钟。短诊断、dirty tree 或缺一项证据均不能变成最终正式通过。
 
-`export.py` 从实际拥有的 PG identity 中，以单个 repeatable-read/read-only snapshot 导出 raw rows。逐 ID JSONL 默认使用 gzip level 1；正式 profile 的 gateway/worker stdout 同样流式压缩，保存全部实际字节及每个进程的字节数、SHA-256；诊断可显式加 `--compress-logs`。排空并关闭 grant 后，先停止应用/消费者、完成日志压缩，再导出一致快照。PG 采样记录库大小、WAL 大小和磁盘余量，失败采样及 deadlock 会阻止通过。所有 private config、凭据和 raw evidence 限定为当前 fixture 使用。
+`export.py` 从实际拥有的 PG identity 中，以单个 repeatable-read/read-only snapshot 导出 raw rows。逐 ID JSONL 默认使用 gzip level 1；正式 profile 的 gateway/worker stdout 同样流式压缩，保存全部实际字节及每个进程的字节数、SHA-256；诊断可显式加 `--compress-logs`。常规 profile 在排空并关闭 grant 后，先停止应用/消费者、完成日志压缩，再导出一致快照；预期保留 unknown hold 的网关故障使用前述独立核验路径。PG 采样记录库大小、WAL 大小、磁盘余量、检查点与 IO；另记录自有进程及主机资源，无法读取的字段显式保存错误。失败 PG 采样及 deadlock 会阻止通过。所有 private config、凭据和 raw evidence 限定为当前 fixture 使用。
 
 `pipeline-observation.json` 保留全部原始采样的汇总。仅受故障影响的后台队列排除事前固定区间 `[at, at + outage + 120 秒 lease + 60 秒 catchup]`：CH/exporter 组合影响 CH delivery，worker 影响 lane statistics/logs，其余队列继续完整核对。HTTP 到达、首次成功率和 p95 始终计算完整样本。持续负载在第 600 秒做 CH/exporter 故障，5,000 RPM 阶梯不注入故障，10,000 RPM 阶梯在第 30 秒停止 worker 10 秒，其受影响队列的稳定性区间从第 220 秒继续到第 300 秒。
 

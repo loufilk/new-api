@@ -1,12 +1,13 @@
 """Reject false combined-recovery evidence; no gateway capacity is measured here."""
 import asyncio
 from copy import deepcopy
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from common import read_json, sha256, write_json
+from common import argv_fingerprint, read_json, sha256, write_json
 from faults import run_clickhouse_exporter_fault, validate_clickhouse_exporter_plan, verify_clickhouse_exporter_fault
 from reconcile import digest
 
@@ -35,17 +36,27 @@ def combined_fixture(root):
     before = {"observed_at": 10001, "pg_identity": identity, "rows": rows}
     after = {**deepcopy(before), "observed_at": 10002}
 
-    def process(name, pid, start, ticks):
-        return {"name": name, "pid": pid, "started_counter": start, "start_ticks": ticks,
-                "exe": "/owned/" + name, "binary_sha256": ("a" if name == "clickhouse" else "b") * 64,
-                "cmdline_sha256": ("c" if name == "clickhouse" else "d") * 64}
+    commands = {"clickhouse": ["/owned/clickhouse", "server", "--config-file", "{ROOT}/analytics/config.xml"],
+                "exporter": ["/owned/exporter", "-mode", "worker", "-sink", "fundedqa"]}
+
+    def process(name, pid, start, ticks, ready=None):
+        argv = [value.replace("{ROOT}", str(root)) for value in commands[name]]
+        command_hash = argv_fingerprint(argv)
+        identity = {"pid": pid, "start_ticks": ticks, "exe": "/owned/" + name,
+                    "cmdline_sha256": command_hash, "cmdline_bytes": sum(len(value.encode()) + 1 for value in argv)}
+        ready = start + .001 if ready is None else ready
+        return {**identity, "name": name, "started_counter": start, "ready_counter": ready,
+                "spawn_argv_sha256": command_hash, "binary_sha256": ("a" if name == "clickhouse" else "b") * 64,
+                "ready_identity": {**identity, "observed_counter": ready, "observed_wall": 10000 + ready}}
 
     ch_old = {**process("clickhouse", 201, 20, 2000), "stop_requested_counter": 700.01,
               "stopped_counter": 700.02, "stop_signal": "SIGKILL", "exit_code": -9}
     exporter_old = {**process("exporter", 202, 21, 2100), "stop_requested_counter": 700.5,
                     "stopped_counter": 700.51, "stop_signal": "SIGKILL", "exit_code": -9}
-    ch_new = {**process("clickhouse", 301, 710.02, 71000), "ready_counter": 710.7}
+    ch_new = process("clickhouse", 301, 710.02, 71000, ready=710.7)
     exporter_new = process("exporter", 302, 710.8, 71080)
+    for old in (ch_old, exporter_old):
+        old["pre_signal_identity"] = {**old["ready_identity"], "observed_counter": old["stop_requested_counter"]}
     receipt = {"schema": "funded-lanes-ch-exporter-fault-v1", "service": plan["service"], "plan": plan,
         "load_clock": clock, "pg_identity": identity, "before_rows": 4, "after_restart_rows": 4,
         "clickhouse_config_sha256": sha256(root / "analytics" / "config.xml"), "connection_refused": True,
@@ -54,7 +65,8 @@ def combined_fixture(root):
         "clickhouse": {"killed": ch_old, "restarted": ch_new},
         "exporter": {"killed": exporter_old, "restarted": exporter_new}}
     history = [ch_old, exporter_old, ch_new, exporter_new]
-    for path, value in (("load/load-clock.json", clock), ("campaign.private.json", {"fault": plan}),
+    for path, value in (("load/load-clock.json", clock),
+        ("campaign.private.json", {"fault": plan, "services": [{"name": name, "argv": argv} for name, argv in commands.items()]}),
         ("analytics-context.json", context), ("fixture-infra.private.json", {"pg_identity": identity}),
         ("provenance.json", {"component_binaries": {"exporter": {"sha256": "b" * 64}}}),
         ("processes.json", history), ("fault-deliveries-before-exporter.json", before),
@@ -64,6 +76,48 @@ def combined_fixture(root):
 
 
 class CombinedFaultEvidenceTests(unittest.TestCase):
+    def test_empty_initial_observation_needs_exact_ready_and_presignal_commands(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            clock, _, data, receipt, _, _ = combined_fixture(root)
+            old = receipt["clickhouse"]["killed"]
+            old.update(cmdline_sha256=hashlib.sha256(b"").hexdigest(), cmdline_bytes=0)
+            history = read_json(root / "processes.json")
+            history[0] = deepcopy(old)
+            write_json(root / "processes.json", history)
+            write_json(root / "fault.json", receipt)
+            self.assertEqual(verify_clickhouse_exporter_fault(root, clock, data)["original_ids_recovered"], 2)
+            self.assertEqual(read_json(root / "fault.json")["clickhouse"]["killed"]["cmdline_bytes"], 0)
+
+    def test_changed_declared_ready_or_presignal_command_cannot_qualify_same_binary(self):
+        for mutation in ("declaration", "spawn", "ready_empty", "ready_changed", "ready_owner", "presignal_changed", "presignal_missing"):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                clock, _, data, receipt, _, _ = combined_fixture(root)
+                old = receipt["clickhouse"]["killed"]
+                if mutation == "declaration":
+                    config = read_json(root / "campaign.private.json")
+                    config["services"][0]["argv"].append("--different-mode")
+                    write_json(root / "campaign.private.json", config)
+                elif mutation == "spawn":
+                    old["spawn_argv_sha256"] = "f" * 64
+                elif mutation == "ready_empty":
+                    old["ready_identity"].update(cmdline_bytes=0, cmdline_sha256=hashlib.sha256(b"").hexdigest())
+                elif mutation == "ready_changed":
+                    old["ready_identity"]["cmdline_sha256"] = "f" * 64
+                elif mutation == "ready_owner":
+                    old["ready_identity"]["start_ticks"] += 1
+                elif mutation == "presignal_changed":
+                    old["pre_signal_identity"]["cmdline_sha256"] = "f" * 64
+                else:
+                    old.pop("pre_signal_identity")
+                history = read_json(root / "processes.json")
+                history[0] = deepcopy(old)
+                write_json(root / "processes.json", history)
+                write_json(root / "fault.json", receipt)
+                with self.assertRaises(ValueError):
+                    verify_clickhouse_exporter_fault(root, clock, data)
+
     def test_original_lane_and_wallet_claims_survive_death_and_ack_after_natural_lease(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -183,6 +237,7 @@ class CombinedFaultControllerTests(unittest.IsolatedAsyncioTestCase):
                     actions.append("kill_" + name)
                     record = deepcopy(fixture_receipt[name]["killed"])
                     record["stop_requested_counter"] = now[0]
+                    record["pre_signal_identity"]["observed_counter"] = now[0]
                     now[0] += .01
                     record["stopped_counter"] = now[0]
                     history.append(record)
@@ -195,7 +250,8 @@ class CombinedFaultControllerTests(unittest.IsolatedAsyncioTestCase):
                     record["started_counter"] = now[0]
                     if name == "clickhouse":
                         now[0] += .2
-                        record["ready_counter"] = now[0]
+                    record["ready_counter"] = now[0]
+                    record["ready_identity"]["observed_counter"] = now[0]
                     history.append(record)
                     self.processes[name] = object()
                     return record

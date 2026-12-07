@@ -152,13 +152,21 @@ def reserve_port(port=0):
     return listener, actual
 
 
+def argv_fingerprint(argv):
+    require(isinstance(argv, (list, tuple)) and argv and isinstance(argv[0], str) and argv[0]
+            and all(isinstance(value, str) and "\0" not in value for value in argv),
+            "invalid original process arguments")
+    return hashlib.sha256(b"\0".join(os.fsencode(value) for value in argv) + b"\0").hexdigest()
+
+
 def process_identity(pid):
     require(type(pid) is int and pid > 1, "invalid owned process PID")
     proc = Path("/proc") / str(pid)
     stat = (proc / "stat").read_text().rsplit(")", 1)[1].split()
+    command = (proc / "cmdline").read_bytes()
     return {"pid": pid, "start_ticks": int(stat[19]),
             "exe": os.path.realpath(proc / "exe"),
-            "cmdline_sha256": hashlib.sha256((proc / "cmdline").read_bytes()).hexdigest()}
+            "cmdline_sha256": hashlib.sha256(command).hexdigest(), "cmdline_bytes": len(command)}
 
 
 def verify_process(record):
@@ -168,6 +176,19 @@ def verify_process(record):
     require(all(actual[key] == record[key] for key in ("pid", "start_ticks", "exe")),
             "owned process identity changed; refusing signal")
     return actual
+
+
+def validate_service_identity(record, actual):
+    """Qualify a campaign service's command without changing generic child ownership."""
+    require(isinstance(actual, dict), "owned service command observation is missing")
+    require(all(actual.get(key) == record.get(key) for key in ("pid", "start_ticks", "exe")),
+            "owned service identity changed")
+    require(type(actual.get("cmdline_bytes")) is int and actual["cmdline_bytes"] > 0,
+            "owned service command line is empty")
+    expected = record.get("spawn_argv_sha256")
+    require(isinstance(expected, str) and re.fullmatch("[0-9a-f]{64}", expected)
+            and actual.get("cmdline_sha256") == expected,
+            "owned service command differs from its original spawn arguments")
 
 
 def wait_until(predicate, seconds=15):

@@ -5,7 +5,8 @@ import re
 import time
 from urllib.parse import urlsplit
 
-from common import read_json, require, sha256, strict_json, valid_number, write_json
+from common import (argv_fingerprint, read_json, require, sha256, strict_json,
+                    valid_number, validate_service_identity, write_json)
 from reconcile import digest, indexed, integer
 
 EXPORTER_OUTAGE_SECONDS = 3
@@ -156,7 +157,8 @@ async def run_clickhouse_exporter_fault(campaign, plan):
 
 def verify_clickhouse_exporter_fault(root, clock, data):
     receipt = read_json(root / "fault.json")
-    plan = read_json(root / "campaign.private.json")["fault"]
+    configuration = read_json(root / "campaign.private.json")
+    plan = configuration["fault"]
     validate_clickhouse_exporter_plan(plan, clock)
     context = read_json(root / "analytics-context.json")
     pg_identity = read_json(root / "fixture-infra.private.json")["pg_identity"]
@@ -173,17 +175,33 @@ def verify_clickhouse_exporter_fault(root, clock, data):
     elapsed = {}
     for name, minimum in (("clickhouse", plan["duration_seconds"]), ("exporter", EXPORTER_OUTAGE_SECONDS)):
         old, new = receipt[name]["killed"], receipt[name]["restarted"]
+        declared = [service for service in configuration.get("services", []) if service["name"] == name]
+        require(len(declared) == 1, "combined fault has no unique declared service command")
+        command_hash = argv_fingerprint([value.replace("{ROOT}", str(root)) for value in declared[0]["argv"]])
         require(old["name"] == new["name"] == name and old["stop_signal"] == "SIGKILL" and old["exit_code"] == -9
                 and not old.get("forced_after_drain_deadline") and old["pid"] != new["pid"]
                 and old["start_ticks"] < new["start_ticks"] and old["exe"] == new["exe"]
-                and old["binary_sha256"] == new["binary_sha256"] and old["cmdline_sha256"] == new["cmdline_sha256"],
+                and old["binary_sha256"] == new["binary_sha256"]
+                and old.get("spawn_argv_sha256") == new.get("spawn_argv_sha256") == command_hash,
                 "combined fault did not kill and restart the same actual owned " + name)
         observed = [row for row in histories if row["name"] == name]
         require(len(observed) == 2, "combined fault observed an unexpected additional consumer generation")
         for process in (old, new):
+            ready = process.get("ready_identity")
+            validate_service_identity(process, ready)
+            require(valid_number(ready.get("observed_counter"))
+                    and process["started_counter"] <= ready["observed_counter"] == process.get("ready_counter"),
+                    "combined fault lacks its post-readiness command observation")
             require(any(all(row.get(field) == process.get(field) for field in (
-                "name", "pid", "start_ticks", "exe", "binary_sha256", "cmdline_sha256", "started_counter")) for row in observed),
+                "name", "pid", "start_ticks", "exe", "binary_sha256", "cmdline_sha256", "cmdline_bytes",
+                "spawn_argv_sha256", "ready_identity", "ready_counter", "started_counter")) for row in observed),
                 "combined fault process is absent from original process observations")
+        presignal = old.get("pre_signal_identity")
+        validate_service_identity(old, presignal)
+        require(valid_number(presignal.get("observed_counter"))
+                and old["ready_counter"] <= presignal["observed_counter"] <= old["stop_requested_counter"]
+                and any(row.get("pre_signal_identity") == presignal for row in observed if row["pid"] == old["pid"]),
+                "combined fault lacks its original identity observation before SIGKILL")
         for field in ("stop_requested_counter", "stopped_counter"):
             require(valid_number(old[field]), "combined fault has an invalid process stop time")
         require(valid_number(new["started_counter"]) and old["stop_requested_counter"] <= old["stopped_counter"]

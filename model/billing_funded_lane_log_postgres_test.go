@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -12,9 +13,13 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 func fundedLaneLogFixture(t *testing.T, f *fundedLaneRuntimePGFixture, grant PaidLaneV1GrantRef, id string) (PaidLaneV1OwnerRef, Log) {
@@ -253,6 +258,166 @@ func TestFundedLaneUsageLogPostgres(t *testing.T) {
 			total += result.count
 		}
 		assert.Equal(t, 2, total)
+		assert.Equal(t, before, money(t))
+	})
+	t.Run("round_with_insufficient_budget_does_not_claim", func(t *testing.T) {
+		ref, log := fundedLaneLogFixture(t, f, grant, "funded-log-short-round")
+		require.NoError(t, LOG_DB.Create(&log).Error)
+		dueFundedLaneLog(t, f, ref.RequestID)
+		before, original := money(t), storedFundedLaneLogJob(t, f, ref.RequestID)
+		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+		defer cancel()
+		count, err := f.r.ReconcileUsageLogs(ctx, 1)
+		require.NoError(t, err, "ending a round before its budget expires is not a display failure")
+		assert.Zero(t, count)
+		assert.Equal(t, original, storedFundedLaneLogJob(t, f, ref.RequestID))
+		assert.Equal(t, before, money(t))
+		count, err = f.r.ReconcileUsageLogs(t.Context(), 1)
+		require.NoError(t, err)
+		assert.Equal(t, 1, count, "the unchanged original due job remains claimable")
+	})
+	t.Run("expired_round_records_retry_for_its_acknowledged_claim", func(t *testing.T) {
+		ref, log := fundedLaneLogFixture(t, f, grant, "funded-log-round-deadline")
+		require.NoError(t, LOG_DB.Create(&log).Error)
+		dueFundedLaneLog(t, f, ref.RequestID)
+		before := money(t)
+		ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
+		defer cancel()
+		var held atomic.Bool
+		const hook = "funded-log-expire-after-claim"
+		callbacks := f.r.maintenance.main.Callback().Query()
+		require.NoError(t, callbacks.Before("gorm:query").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "billing_finalizations" && held.CompareAndSwap(false, true) {
+				// The separate claim transaction has already committed. Expire
+				// the real caller deadline before this original-evidence query.
+				<-ctx.Done()
+			}
+		}))
+		t.Cleanup(func() { require.NoError(t, callbacks.Remove(hook)) })
+		count, err := f.r.ReconcileUsageLogs(ctx, 1)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		require.True(t, held.Load())
+		assert.Equal(t, 1, count)
+		assert.Contains(t, err.Error(), "stage=reconcile code=context_deadline")
+		job := storedFundedLaneLogJob(t, f, ref.RequestID)
+		assert.Equal(t, 1, job.Attempts)
+		assert.Equal(t, "context_deadline", job.LastErrorCode)
+		assert.Equal(t, int64(2), job.NextRetryAt-job.UpdatedAt,
+			"the independent finish commits the normal first retry, not a stranded 30-second claim lease")
+		var unchanged Log
+		require.NoError(t, LOG_DB.First(&unchanged, log.Id).Error)
+		assert.Equal(t, log, unchanged)
+		assert.Equal(t, before, money(t))
+		dueFundedLaneLog(t, f, ref.RequestID)
+		count, err = f.r.ReconcileUsageLogs(t.Context(), 1)
+		require.NoError(t, err)
+		assert.Equal(t, 1, count)
+		assert.Equal(t, before, money(t))
+	})
+	t.Run("display_commit_can_ack_after_the_round_is_cancelled", func(t *testing.T) {
+		ref, log := fundedLaneLogFixture(t, f, grant, "funded-log-committed-cancel")
+		require.NoError(t, LOG_DB.Create(&log).Error)
+		dueFundedLaneLog(t, f, ref.RequestID)
+		before := money(t)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var committed atomic.Bool
+		const hook = "funded-log-cancel-after-display-commit"
+		callbacks := LOG_DB.Callback().Update()
+		require.NoError(t, callbacks.After("gorm:commit_or_rollback_transaction").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "logs" && tx.Error == nil && tx.RowsAffected == 1 && committed.CompareAndSwap(false, true) {
+				cancel() // The actual PostgreSQL display COMMIT has returned.
+			}
+		}))
+		t.Cleanup(func() { require.NoError(t, callbacks.Remove(hook)) })
+		count, err := f.r.ReconcileUsageLogs(ctx, 1)
+		require.NoError(t, err)
+		require.ErrorIs(t, ctx.Err(), context.Canceled)
+		require.True(t, committed.Load())
+		assert.Equal(t, 1, count)
+		var written Log
+		require.NoError(t, LOG_DB.First(&written, log.Id).Error)
+		assert.Equal(t, LogTypeConsume, written.Type)
+		assert.Equal(t, 15, written.Quota)
+		var pending int64
+		require.NoError(t, f.admin.Table(fundedLaneLogTable).Where("request_id=?", ref.RequestID).Count(&pending).Error)
+		assert.Zero(t, pending, "known committed display is acknowledged with the exact original claim")
+		assert.Equal(t, before, money(t))
+	})
+	t.Run("unknown_display_commit_rereads_original_log_before_ack", func(t *testing.T) {
+		ref, log := fundedLaneLogFixture(t, f, grant, "funded-log-display-unknown")
+		require.NoError(t, LOG_DB.Create(&log).Error)
+		dueFundedLaneLog(t, f, ref.RequestID)
+		before := money(t)
+		var updates atomic.Int32
+		const hook = "funded-log-lose-display-commit-ack"
+		callbacks := LOG_DB.Callback().Update()
+		require.NoError(t, callbacks.After("gorm:commit_or_rollback_transaction").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "logs" && tx.Error == nil && tx.RowsAffected == 1 && updates.Add(1) == 1 {
+				// SQL and COMMIT remain real; only their acknowledgement is lost.
+				tx.AddError(errLaneFixtureCommitACK)
+			}
+		}))
+		t.Cleanup(func() { require.NoError(t, callbacks.Remove(hook)) })
+		count, err := f.r.ReconcileUsageLogs(t.Context(), 1)
+		require.ErrorIs(t, err, errLaneFixtureCommitACK)
+		assert.Equal(t, 1, count)
+		assert.Contains(t, err.Error(), "stage=reconcile code=storage_unavailable")
+		assert.NotContains(t, err.Error(), errLaneFixtureCommitACK.Error(), "operational summary must not expose underlying database text")
+		job := storedFundedLaneLogJob(t, f, ref.RequestID)
+		assert.Equal(t, 1, job.Attempts)
+		assert.Equal(t, "storage_unavailable", job.LastErrorCode)
+		var committed Log
+		require.NoError(t, LOG_DB.First(&committed, log.Id).Error)
+		require.Equal(t, LogTypeConsume, committed.Type)
+		require.Equal(t, 15, committed.Quota)
+		dueFundedLaneLog(t, f, ref.RequestID)
+		count, err = f.r.ReconcileUsageLogs(t.Context(), 1)
+		require.NoError(t, err)
+		assert.Equal(t, 1, count)
+		assert.EqualValues(t, 1, updates.Load(), "original-ID readback acknowledges an already committed display without a second UPDATE")
+		var replayed Log
+		require.NoError(t, LOG_DB.First(&replayed, log.Id).Error)
+		assert.Equal(t, committed, replayed)
+		assert.Equal(t, before, money(t))
+	})
+	t.Run("unknown_claim_commit_preserves_original_natural_lease", func(t *testing.T) {
+		ref, log := fundedLaneLogFixture(t, f, grant, "funded-log-claim-unknown")
+		require.NoError(t, LOG_DB.Create(&log).Error)
+		dueFundedLaneLog(t, f, ref.RequestID)
+		before := money(t)
+		dialect, ok := f.r.main.Dialector.(*postgres.Dialector)
+		require.True(t, ok)
+		cfg, err := pgx.ParseConfig(dialect.Config.DSN)
+		require.NoError(t, err)
+		cfg.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+		fault := &fundedWireCommitFaultConnector{Connector: stdlib.GetConnector(*cfg)}
+		pool := sql.OpenDB(fault)
+		t.Cleanup(func() { require.NoError(t, pool.Close()) })
+		pool.SetMaxOpenConns(2)
+		pool.SetMaxIdleConns(2)
+		db, err := gorm.Open(postgres.New(postgres.Config{Conn: pool}), &gorm.Config{SkipDefaultTransaction: true, Logger: logger.Discard})
+		require.NoError(t, err)
+		r, err := NewFundedLaneRuntimeV1(t.Context(), f.r.main, f.cfg)
+		require.NoError(t, err)
+		require.NoError(t, r.ConfigureMaintenancePool(t.Context(), db))
+		fault.mode.Store(2)
+		count, err := r.ReconcileUsageLogs(t.Context(), 1)
+		require.ErrorIs(t, err, errLaneFixtureCommitACK)
+		require.True(t, fault.applied.Load(), "the original claim transaction actually committed")
+		assert.Zero(t, count, "an unacknowledged claim never authorizes a log correction")
+		assert.Contains(t, err.Error(), "stage=claim code=storage_unavailable")
+		job := storedFundedLaneLogJob(t, f, ref.RequestID)
+		assert.Equal(t, 1, job.Attempts)
+		assert.Equal(t, int64(30), job.NextRetryAt-job.UpdatedAt)
+		assert.Empty(t, job.LastErrorCode)
+		count, err = r.ReconcileUsageLogs(t.Context(), 1)
+		require.NoError(t, err)
+		assert.Zero(t, count, "the second worker cannot claim the original lease early")
+		assert.Equal(t, job, storedFundedLaneLogJob(t, f, ref.RequestID))
+		var unchanged Log
+		require.NoError(t, LOG_DB.First(&unchanged, log.Id).Error)
+		assert.Equal(t, log, unchanged)
 		assert.Equal(t, before, money(t))
 	})
 }

@@ -1,9 +1,139 @@
 """Observe committed pending work and reject arrival-time pipeline accumulation."""
 import math
+import os
+from pathlib import Path
+import time
 
 from common import distribution, require, valid_number, write_json
 
 QUEUES = ("lane_statistics", "lane_logs", "pg_projection", "ch_delivery")
+
+
+def resource_sql():
+    """Small PostgreSQL 18 counters; never read or change financial rows."""
+    return """json_build_object(
+      'schema','funded-lanes-pg-resources-v1',
+      'wal',(SELECT to_jsonb(s) FROM pg_stat_wal s),
+      'checkpointer',(SELECT to_jsonb(s) FROM pg_stat_checkpointer s),
+      'io',(SELECT coalesce(json_agg(s),'[]') FROM (
+        SELECT backend_type,object,context,reads,read_bytes,read_time,writes,
+          write_bytes,write_time,writebacks,writeback_time,extends,extend_bytes,
+          extend_time,hits,evictions,reuses,fsyncs,fsync_time,stats_reset
+        FROM pg_stat_io ORDER BY backend_type,object,context
+      )s),
+      'database',(SELECT to_jsonb(s) FROM (
+        SELECT xact_commit,xact_rollback,blks_read,blks_hit,temp_files,temp_bytes,
+          blk_read_time,blk_write_time,active_time,idle_in_transaction_time,stats_reset
+        FROM pg_stat_database WHERE datname=current_database()
+      )s),
+      'wait_groups',(SELECT coalesce(json_agg(s),'[]') FROM (
+        SELECT application_name,backend_type,state,wait_event_type,wait_event,count(*) AS count
+        FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()
+        GROUP BY application_name,backend_type,state,wait_event_type,wait_event
+        ORDER BY application_name,backend_type,state,wait_event_type,wait_event
+      )s)
+    )"""
+
+
+def _counters(text):
+    return {parts[0].rstrip(":"): int(parts[1]) for line in text.splitlines()
+            if len(parts := line.split()) == 2}
+
+
+def _pressure(text):
+    result = {}
+    for line in text.splitlines():
+        kind, *values = line.split()
+        fields = {}
+        for value in values:
+            key, number = value.split("=", 1)
+            fields[key] = int(number) if key == "total" else float(number)
+        result[kind] = fields
+    return result
+
+
+def host_observation(owned_processes, proc_root=Path("/proc"), cgroup_root=Path("/sys/fs/cgroup")):
+    """Read bounded kernel counters from the campaign's own namespace.
+
+    These counters describe host/observer-cgroup pressure and individual owned
+    PIDs. They do not attribute all host activity to the candidate. A process
+    disappearing during an intentional fault is recorded as missing, never as
+    zero CPU or zero IO. PID reuse is rejected using the original start ticks.
+    """
+    began = time.perf_counter()
+    proc_root, cgroup_root = Path(proc_root), Path(cgroup_root)
+    result = {"schema": "funded-lanes-host-resources-v1", "observed_counter": began,
+              "observed_wall": time.time(), "clock_ticks_per_second": os.sysconf("SC_CLK_TCK"),
+              "page_bytes": os.sysconf("SC_PAGE_SIZE"), "host": {}, "cgroup": {},
+              "processes": {}, "errors": []}
+
+    def metric(path, parse, target, key):
+        try:
+            target[key] = parse(path.read_text())
+        except (OSError, ValueError, IndexError, StopIteration) as error:
+            target[key] = None
+            result["errors"].append({"field": key, "path": str(path), "error": type(error).__name__})
+
+    def cpu(text):
+        values = next(line.split()[1:] for line in text.splitlines() if line.startswith("cpu "))
+        names = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal", "guest", "guest_nice")
+        return dict(zip(names, map(int, values)))
+
+    def memory(text):
+        wanted = {"MemTotal", "MemAvailable", "Buffers", "Cached", "Dirty", "Writeback", "SwapTotal", "SwapFree"}
+        return {parts[0].rstrip(":"): int(parts[1]) * 1024 for line in text.splitlines()
+                if len(parts := line.split()) == 3 and parts[0].rstrip(":") in wanted and parts[2] == "kB"}
+
+    metric(proc_root / "stat", cpu, result["host"], "cpu_ticks")
+    metric(proc_root / "meminfo", memory, result["host"], "memory_bytes")
+    for resource in ("cpu", "io", "memory"):
+        metric(proc_root / "pressure" / resource, _pressure, result["host"], resource + "_pressure")
+    try:
+        unified = next(line.split(":", 2)[2] for line in (proc_root / "self" / "cgroup").read_text().splitlines()
+                       if line.startswith("0::"))
+        require(".." not in Path(unified).parts, "invalid observer cgroup path")
+        candidate = cgroup_root / unified.lstrip("/")
+        selected = candidate if candidate.is_dir() else cgroup_root
+        result["cgroup"].update(scope="observer_cgroup", proc_path=unified, filesystem_path=str(selected))
+
+        def cpu_limit(text):
+            quota, period = text.split()
+            return {"quota_usec": None if quota == "max" else int(quota), "period_usec": int(period)}
+
+        def io(text):
+            return {parts[0]: {key: int(value) for key, value in (item.split("=", 1) for item in parts[1:])}
+                    for line in text.splitlines() if (parts := line.split())}
+
+        for name, parse in (("cpu.max", cpu_limit), ("cpu.stat", _counters), ("io.stat", io),
+                            ("memory.current", lambda value: int(value)),
+                            ("memory.max", lambda value: None if value.strip() == "max" else int(value)),
+                            ("memory.events", _counters)):
+            metric(selected / name, parse, result["cgroup"], name)
+        for resource in ("cpu", "io", "memory"):
+            metric(selected / (resource + ".pressure"), _pressure, result["cgroup"], resource + ".pressure")
+    except (OSError, ValueError, StopIteration) as error:
+        result["cgroup"]["missing_reason"] = type(error).__name__
+
+    for name, original in sorted(owned_processes.items()):
+        process = {"pid": original.get("pid"), "expected_start_ticks": original.get("start_ticks")}
+        result["processes"][name] = process
+        if not all(type(process[key]) is int and process[key] > 0 for key in ("pid", "expected_start_ticks")):
+            process["missing_reason"] = "original_identity_not_yet_recorded"
+            continue
+        try:
+            base = proc_root / str(original["pid"])
+            raw = (base / "stat").read_text()
+            fields = raw[raw.rindex(")") + 2:].split()
+            require(int(raw.split("(", 1)[0]) == original["pid"]
+                    and int(fields[19]) == original["start_ticks"], "owned PID identity changed")
+            process.update(state=fields[0], start_ticks=int(fields[19]),
+                           user_ticks=int(fields[11]), system_ticks=int(fields[12]),
+                           virtual_bytes=int(fields[20]), rss_pages=int(fields[21]))
+            metric(base / "io", _counters, process, "io")
+        except (OSError, ValueError, IndexError) as error:
+            process["missing_reason"] = str(error) if isinstance(error, ValueError) else type(error).__name__
+    result["sample_ms"] = (time.perf_counter() - began) * 1000
+    return result
 
 
 def queue_sql():

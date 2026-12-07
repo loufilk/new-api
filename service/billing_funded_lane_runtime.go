@@ -326,7 +326,7 @@ func StartFundedLaneRuntimeWorkers(group *lifecycle.Group) {
 			for range 8 {
 				count, err := s.runtime.ReconcileUsageLogs(bounded, 64)
 				if err != nil {
-					common.SysError("funded lane usage log reconciliation remains pending")
+					common.SysError(common.LogText("funded lane usage log reconciliation remains pending: processed=%d %s", count, err.Error()))
 					return
 				}
 				if count == 0 {

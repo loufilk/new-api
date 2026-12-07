@@ -59,8 +59,14 @@ Create the ordinary enabled account-admission policy under its separate policy
 owner, then run `05-enroll-account.sql` with exact `lane_user_id`,
 `lane_policy_revision`, `lane_max_pending`, and `lane_max_reserved_quota` values.
 Enrollment requires a pure paid wallet and no outstanding ordinary owner. While
-enrolled, an ordinary owner INSERT is denied; an empty lane set remains a funded
-capacity failure instead of selecting another billing path.
+enrolled, creating a new ordinary owner is denied. An existing original terminal
+owner can still be replayed or probed with its exact identity. An empty lane set
+remains a funded capacity failure instead of selecting another billing path.
+
+`TestFundedLaneUpgradePreservesOrdinaryHistoryPostgres` verifies installation
+over populated ordinary history, rejected reinstallation, enrollment guards,
+unchanged original epoch/policy/ledger/outbox, original terminal replay and
+unfinished-owner recovery alongside a new funded settlement and return.
 
 The JSON `FundedLaneRuntimeConfig` has these exact fields:
 
@@ -76,6 +82,25 @@ The JSON `FundedLaneRuntimeConfig` has these exact fields:
   "retired_login_oids": [16401, 16402]
 }
 ```
+
+This is the inner `runtime` object. The actual
+`BILLING_FUNDED_LANE_CONFIG_JSON` setting requires exactly six top-level fields:
+
+| Field | Meaning |
+| --- | --- |
+| `runtime` | The complete identity object above |
+| `user_ids` | Explicitly enrolled user IDs |
+| `providers` | Explicit provider qualification objects described below |
+| `request_connections` | Per-process funded request pool limit |
+| `control_connections` | Per-process funded maintenance pool limit |
+| `trace` | Whether to emit actual request/pool observations |
+
+Funded serving is disabled by default on an installation without the funded
+schema. Once that schema exists, startup requires its valid serving manifest;
+clearing the environment setting does not restore ordinary admission. Ordinary
+refund microbatching is separately opt-in through
+`BILLING_SETTLEMENT_BATCH_CONFIG_JSON`. Each process owns its own pools, so the
+database connection budget must include every gateway and worker process.
 
 The model constructor verifies the running executable, native PostgreSQL pool,
 main database identity, exact writer guard and independently owned lane guard.
@@ -99,7 +124,8 @@ against the independently enrolled account policy. Fresh request transactions
 check only their grant's `open_requests`, `held`, available budget and limits;
 they do not aggregate all account owners. Up to 64 undrained grants are allowed
 per account. Each grant retains at most 4,096 original request owners, including
-terminal ones, so exhausted history is closed and rotated to the next epoch.
+terminal ones. Operators must stop and close a resolved grant and fund the next
+epoch before its retained history or available funding is exhausted.
 
 Used-grant closure reads the original terminal records by lane and funding epoch.
 The cancellation-event index covers those two columns. Settlement events use the
@@ -124,6 +150,18 @@ contract digest. The quote binds the exact final outbound-body digest. Native
 terminal buffered/SSE usage is priced from that frozen quote. A provider input
 or output bound violation, reserve overrun or quota-domain overflow persists
 `lane_review_v1` and retains the original hold.
+
+Each provider object has exactly `id`, `evidence_sha256`, `evidence_reference`,
+`protocol`, `channel_id`, `origin`, `model`, `credential_sha256`, `organization`,
+`billing_policy_version`, `max_billed_input_tokens` and
+`max_billed_output_tokens`. The protocol is
+`native-openai-text-bounded-v1`. There is no default provider qualification.
+The operator supplies the evidence metadata; runtime validates its shape and
+binds the whole profile into the quote digest. It does not fetch the referenced
+document or independently establish the provider's billing limits. A real
+provider's qualification must cover implicit input framing/context, all billed
+output under the requested cap and the absence of additional fee classes.
+The isolated acceptance fixture qualifies its own fixed synthetic mock.
 
 Version 2 requires an explicit nonnegative `group_config_version`. A fresh
 installation without a `GroupConfigVersion` option has baseline version zero,
@@ -186,6 +224,15 @@ grant. All owners must have matching immutable cancellation/settlement evidence.
 A fully spent grant still writes a zero-return closure receipt. Return credits
 only the original wallet and finite Key, without re-enabling its status. Exact
 return replay is independent of a later generation; no request/event is deleted.
+
+The CLI exposes `snapshot`, `fund`, `renew`, `stop` and `close`. There is no
+automatic renewal, refill or rotation worker. `renew` uses an exact
+`previous_lease` compare-and-swap and only extends an open, still-valid grant;
+it does not increase funding or clear retained owner history. Replaying a fund
+transfer ID repeats its original operation and cannot add funds. For a new
+funding cycle, resolve the original owners, stop/close the grant and use a new
+transfer ID with the next funding epoch and holder generation. Dispatched,
+unknown or review holds prevent closure until original evidence resolves them.
 
 ## Statistics and operational verification
 

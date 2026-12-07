@@ -19,7 +19,7 @@ def main():
     parser.add_argument("--rpm", type=int)
     parser.add_argument("--lanes", type=int, default=64)
     parser.add_argument("--min-free-mib", type=int, default=512)
-    parser.add_argument("--min-start-free-mib", type=int, default=1536)
+    parser.add_argument("--min-start-free-mib", type=int, default=3072)
     parser.add_argument("--compress-logs", action="store_true")
     parser.add_argument("--limits", type=Path)
     parser.add_argument("--drain-timeout-seconds", type=int, default=300)
@@ -33,8 +33,8 @@ def main():
     parser.add_argument("--acceptance", action="store_true")
     args = parser.parse_args()
     require(not args.output.exists() and not args.root.exists(), "new config and run directory required")
-    require(args.min_free_mib >= 512 and args.min_start_free_mib >= args.min_free_mib + 256,
-            "reserve at least 512 MiB while running and another 256 MiB before fixture startup")
+    require(args.min_free_mib >= 512 and args.min_start_free_mib >= max(3072, args.min_free_mib + 256),
+            "reserve at least 512 MiB while running and 3 GiB before the 1 GiB WAL fixture starts")
     require(0 <= args.headers_delay_seconds <= 30, "upstream headers delay must be bounded at 0..30 seconds")
     require(180 <= args.drain_timeout_seconds <= 1800, "financial drain budget must be 180..1800 seconds")
     source, runtime = args.source_root.resolve(), args.runtime_root.resolve()
