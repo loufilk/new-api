@@ -1,0 +1,16 @@
+{
+  "schema": "funded-write-cte-source-v1",
+  "recorded_at": "2026-12-07T12:02:16.795500+00:00",
+  "workdir": "/workspace/scratch/8e02e9fbbd4c/new-api-write-cte",
+  "head": "1ee3ace0ba7a725c62d11d02bd543b4a15f40a17",
+  "files": {
+    "model/billing_lane_owner_observe_v1.go": "07ce518ae299b1e59455be271ceebb80553f646b89caeaec0de6b33e64262020",
+    "model/billing_lane_owner_settle_v1.go": "e9f5f70e9902c33d07d764ada71833c44929661d428c81a8d0dcf7a1eb67469c",
+    "model/billing_lane_runtime_write_v1.go": "75cd05b55cd0745b582723b3ac3a57eb9956488a5031a80e3eb258da7b1989ad",
+    "model/billing_lane_owner_transaction_postgres_test.go": "1396d99c018a8fa66bd16a26d60259f7a11066cc05a43de81cac1d15d03951b8",
+    "model/billing_lane_runtime_write_cte_postgres_test.go": "5dfc7e3093b70af63526da04879dff7be8cf8a7167604a60989f6b00dbc0a230",
+    "ops/upgrade/lane-runtime-v1/README.md": "daaa63646f5d126741d4392cf8146164b37e27d2d7047c85af9c158db2f5f7ed"
+  },
+  "test_driver_sha256": "4fe97e3f00859f430c43f00645ace8ded3a7024ab1c746e8a56d2bacdde30e61",
+  "state": "static reviewed; tests not yet run"
+}

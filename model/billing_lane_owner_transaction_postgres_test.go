@@ -184,8 +184,14 @@ func fundedOwnerFinancialSnapshot(t *testing.T, f *fundedLaneRuntimePGFixture, p
  'event',(SELECT to_jsonb(e) FROM public.billing_lane_settlement_events_v1 e WHERE request_id=?),
  'outbox',(SELECT to_jsonb(e) FROM public.billing_projection_events e WHERE request_id=?),
  'statistics',(SELECT to_jsonb(p) FROM public.billing_lane_projection_pending_v1 p WHERE request_id=?),
- 'log',(SELECT to_jsonb(p) FROM public.billing_lane_log_pending_v1 p WHERE request_id=?))::text`,
-		p.ref.LaneID, p.ref.Epoch, p.ref.RequestID, p.ref.RequestID, p.ref.RequestID, p.ref.RequestID, p.ref.RequestID, p.ref.RequestID).Scan(&snapshot).Error)
+ 'log',(SELECT to_jsonb(p) FROM public.billing_lane_log_pending_v1 p WHERE request_id=?),
+ 'statistics_applied',(SELECT to_jsonb(a) FROM public.billing_lane_projection_applied_v1 a WHERE request_id=?),
+ 'wallet',(SELECT jsonb_build_array(quota,quota_paid,quota_bonus,quota_reward,used_quota,request_count,cache_revision,auth_version) FROM public.users WHERE id=?),
+ 'token',(SELECT jsonb_build_array(remain_quota,used_quota,status,cache_revision) FROM public.tokens WHERE id=?),
+ 'root_ledger',(SELECT jsonb_agg(jsonb_build_array(id,operation_id,account,delta,balance_before,balance_after,total_before,total_after,request_id,idempotency_key) ORDER BY id)
+  FROM public.balance_ledger WHERE user_id=?))::text`,
+		p.ref.LaneID, p.ref.Epoch, p.ref.RequestID, p.ref.RequestID, p.ref.RequestID, p.ref.RequestID, p.ref.RequestID, p.ref.RequestID,
+		p.ref.RequestID, p.ref.UserID, p.ref.TokenID, p.ref.UserID).Scan(&snapshot).Error)
 	require.NotEmpty(t, snapshot)
 	return snapshot
 }
@@ -197,14 +203,15 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 	_, err := f.r.FundGrant(t.Context(), grant, "owner-outer-fund", 200, time.Now().Unix()+600, FundedLaneV1GrantLimits{MaxPending: 4, MaxReservedQuota: 200})
 	require.NoError(t, err)
 
-	t.Run("normal_owner_uses_49_sql_and_five_acknowledged_commits", func(t *testing.T) {
+	t.Run("normal_owner_uses_45_sql_and_five_acknowledged_commits", func(t *testing.T) {
 		p := prepareFundedOwnerStage(t, f, r, grant, "owner-outer-normal", "reserve")
+		startedAt := time.Now().Unix()
 		firstSQL, firstBegin, firstCommit := observer.snapshot()
 		var attempt *FundedLaneV1DispatchAttempt
 		for _, stage := range []struct {
 			name string
 			sql  int
-		}{{"reserve", 10}, {"prepare", 9}, {"send", 10}, {"observe", 7}, {"settle", 13}} {
+		}{{"reserve", 10}, {"prepare", 9}, {"send", 10}, {"observe", 6}, {"settle", 10}} {
 			beforeSQL, beforeBegin, beforeCommit := observer.snapshot()
 			switch stage.name {
 			case "prepare":
@@ -222,7 +229,7 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 			t.Logf("%s: %d client SQL, %d BEGIN, %d COMMIT", stage.name, afterSQL-beforeSQL, afterBegin-beforeBegin, afterCommit-beforeCommit)
 		}
 		lastSQL, lastBegin, lastCommit := observer.snapshot()
-		assert.Equal(t, 49, lastSQL-firstSQL)
+		assert.Equal(t, 45, lastSQL-firstSQL)
 		assert.Equal(t, 5, lastBegin-firstBegin)
 		assert.Equal(t, 5, lastCommit-firstCommit)
 		observer.mu.Lock()
@@ -235,6 +242,32 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "lane_settled_v1", settled.State)
 		assert.Equal(t, 15, settled.Actual)
+		var owner BillingFinalization
+		require.NoError(t, f.admin.Where("request_id=?", p.ref.RequestID).Take(&owner).Error)
+		assert.GreaterOrEqual(t, owner.UpdatedAt, startedAt)
+		assert.LessOrEqual(t, owner.UpdatedAt, time.Now().Unix())
+		var event BillingProjectionEvent
+		require.NoError(t, f.admin.Where("request_id=?", p.ref.RequestID).Take(&event).Error)
+		assert.Equal(t, owner.RequestID, event.RequestID)
+		assert.Equal(t, owner.UserID, event.UserID)
+		assert.Equal(t, owner.TokenID, event.TokenID)
+		assert.Equal(t, owner.Source, event.Source)
+		assert.EqualValues(t, owner.ActualQuota, event.ActualQuota)
+		assert.Equal(t, 1, event.Version)
+		assert.Zero(t, event.DeliveredAt)
+		assert.Equal(t, event.SettledAt, event.CreatedAt)
+		assert.GreaterOrEqual(t, event.CreatedAt, startedAt)
+		assert.LessOrEqual(t, event.CreatedAt, time.Now().Unix())
+		assert.True(t, event.valid(), "the committed outbox hash must bind its actual RETURNING owner identity and amount")
+		var job fundedLaneLogPending
+		require.NoError(t, f.admin.Table(fundedLaneLogTable).Where("request_id=?", p.ref.RequestID).Take(&job).Error)
+		assert.Equal(t, p.ref.RequestID, job.RequestID)
+		assert.Zero(t, job.Attempts)
+		assert.Empty(t, job.LastErrorCode)
+		assert.Equal(t, job.CreatedAt, job.UpdatedAt)
+		assert.Equal(t, job.CreatedAt+2, job.NextRetryAt)
+		assert.GreaterOrEqual(t, job.CreatedAt, startedAt)
+		assert.LessOrEqual(t, job.CreatedAt, time.Now().Unix())
 	})
 
 	for _, stage := range []string{"reserve", "prepare", "observe", "settle"} {
@@ -242,32 +275,41 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 			p := prepareFundedOwnerStage(t, f, r, grant, "owner-outer-fail-"+stage, stage)
 			before := fundedOwnerFinancialSnapshot(t, f, p)
 			injected := errors.New("original owner partial-write failure")
-			var fired atomic.Bool
-			table := "billing_finalizations"
-			if stage == "observe" {
-				table = "billing_lane_usage_evidence_v1"
-			} else if stage == "settle" {
-				table = "billing_projection_events"
-			}
-			hook := func(tx *gorm.DB) {
-				if tx.Error == nil && strings.TrimPrefix(tx.Statement.Table, "public.") == table && fired.CompareAndSwap(false, true) {
-					tx.AddError(injected) // The matching INSERT/UPDATE has already executed.
+			var receipt PaidLaneV1Receipt
+			var callErr error
+			if stage == "observe" || stage == "settle" {
+				table := "billing_lane_usage_evidence_v1"
+				if stage == "settle" {
+					table = "billing_projection_events"
 				}
-			}
-			const name = "funded-owner-outer:partial-write"
-			if stage == "prepare" {
-				require.NoError(t, r.main.Callback().Update().After("gorm:update").Register(name, hook))
+				remove := installFundedOwnerSQLFault(t, f, p.ref.RequestID, fundedOwnerSQLFault{
+					table: table, timing: "AFTER", event: "INSERT", match: "NEW.request_id=TG_ARGV[0]",
+					action: "RAISE EXCEPTION 'original owner partial-write failure' USING ERRCODE='P0001';"})
+				receipt, callErr = runFundedOwnerStage(t.Context(), r, stage, p)
+				remove()
+				require.ErrorContains(t, callErr, injected.Error())
 			} else {
-				require.NoError(t, r.main.Callback().Create().After("gorm:create").Register(name, hook))
+				var fired atomic.Bool
+				hook := func(tx *gorm.DB) {
+					if tx.Error == nil && strings.TrimPrefix(tx.Statement.Table, "public.") == "billing_finalizations" && fired.CompareAndSwap(false, true) {
+						tx.AddError(injected) // The matching INSERT/UPDATE has already executed.
+					}
+				}
+				const name = "funded-owner-outer:partial-write"
+				if stage == "prepare" {
+					require.NoError(t, r.main.Callback().Update().After("gorm:update").Register(name, hook))
+				} else {
+					require.NoError(t, r.main.Callback().Create().After("gorm:create").Register(name, hook))
+				}
+				receipt, callErr = runFundedOwnerStage(t.Context(), r, stage, p)
+				if stage == "prepare" {
+					require.NoError(t, r.main.Callback().Update().Remove(name))
+				} else {
+					require.NoError(t, r.main.Callback().Create().Remove(name))
+				}
+				require.True(t, fired.Load())
+				require.ErrorIs(t, callErr, injected)
 			}
-			receipt, callErr := runFundedOwnerStage(t.Context(), r, stage, p)
-			if stage == "prepare" {
-				require.NoError(t, r.main.Callback().Update().Remove(name))
-			} else {
-				require.NoError(t, r.main.Callback().Create().Remove(name))
-			}
-			require.True(t, fired.Load())
-			require.ErrorIs(t, callErr, injected)
 			assert.Equal(t, PaidLaneV1Receipt{}, receipt)
 			assert.Equal(t, before, fundedOwnerFinancialSnapshot(t, f, p))
 			if stage == "prepare" {
@@ -296,8 +338,11 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 		t.Cleanup(func() {
 			require.NoError(t, f.admin.Exec("DROP TRIGGER owner_outer_commit_reject ON public.billing_projection_events; DROP FUNCTION public.owner_outer_commit_reject()").Error)
 		})
+		_, _, commits := observer.snapshot()
 		receipt, callErr := r.Settle(t.Context(), p.ref)
 		require.ErrorContains(t, callErr, "original owner deferred commit rejection")
+		_, _, afterCommits := observer.snapshot()
+		assert.Equal(t, 1, afterCommits-commits, "the failure occurs at the actual PostgreSQL COMMIT")
 		assert.Equal(t, PaidLaneV1Receipt{}, receipt)
 		assert.Equal(t, before, fundedOwnerFinancialSnapshot(t, f, p))
 	})
@@ -307,20 +352,41 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 		before := fundedOwnerFinancialSnapshot(t, f, p)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		var fired atomic.Bool
-		const name = "funded-owner-outer:cancel"
-		require.NoError(t, r.main.Callback().Create().After("gorm:create").Register(name, func(tx *gorm.DB) {
-			if tx.Error == nil && tx.Statement.Table == "billing_lane_usage_evidence_v1" && fired.CompareAndSwap(false, true) {
-				cancel()
-				tx.AddError(context.Canceled)
-			}
-		}))
-		receipt, echo, callErr := r.Observe(ctx, p.ref, p.proof)
-		require.NoError(t, r.main.Callback().Create().Remove(name))
-		require.True(t, fired.Load())
-		require.ErrorIs(t, callErr, context.Canceled)
-		assert.Equal(t, PaidLaneV1Receipt{}, receipt)
-		assert.Equal(t, PaidLaneV1TerminalUsageProof{}, echo)
+		blocker := f.admin.Begin()
+		require.NoError(t, blocker.Error)
+		defer blocker.Rollback()
+		require.NoError(t, blocker.Exec("SELECT pg_advisory_xact_lock(730003,19)").Error)
+		remove := installFundedOwnerSQLFault(t, f, p.ref.RequestID, fundedOwnerSQLFault{
+			table: "billing_finalizations", timing: "BEFORE", event: "UPDATE", match: "NEW.request_id=TG_ARGV[0] AND NEW.state='lane_observed_v1'",
+			action: "PERFORM pg_advisory_xact_lock(730003,19);"})
+		type outcome struct {
+			receipt PaidLaneV1Receipt
+			echo    PaidLaneV1TerminalUsageProof
+			err     error
+		}
+		done := make(chan outcome, 1)
+		go func() {
+			receipt, echo, err := r.Observe(ctx, p.ref, p.proof)
+			done <- outcome{receipt: receipt, echo: echo, err: err}
+		}()
+		require.Eventually(t, func() bool {
+			var waiting bool
+			query := f.admin.Raw(`SELECT EXISTS(SELECT 1 FROM pg_locks
+ WHERE locktype='advisory' AND classid=730003 AND objid=19 AND objsubid=2 AND NOT granted
+ AND database=(SELECT oid FROM pg_database WHERE datname=current_database()))`).Scan(&waiting)
+			return query.Error == nil && waiting
+		}, 2*time.Second, 5*time.Millisecond, "wait for the owner UPDATE after the real evidence INSERT")
+		cancel()
+		select {
+		case result := <-done:
+			require.ErrorIs(t, result.err, context.Canceled)
+			assert.Equal(t, PaidLaneV1Receipt{}, result.receipt)
+			assert.Equal(t, PaidLaneV1TerminalUsageProof{}, result.echo)
+		case <-time.After(3 * time.Second):
+			require.FailNow(t, "cancelled PostgreSQL statement did not finish")
+		}
+		require.NoError(t, blocker.Rollback().Error)
+		remove()
 		assert.Equal(t, before, fundedOwnerFinancialSnapshot(t, f, p))
 		_, err := r.CancelBeforeDispatch(t.Context(), p.ref)
 		require.Error(t, err)

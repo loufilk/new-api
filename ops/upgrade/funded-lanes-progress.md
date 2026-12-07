@@ -24,10 +24,12 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
 
 ## Current code checkpoint
 
-- The runtime request path is now measured at 49 client SQL statements plus
+- The runtime request path is now measured at 45 client SQL statements plus
   five separate BEGIN/COMMIT pairs. Four one-owner Store operations retain
   complete authority and use their own outer transaction without redundant
   savepoints; three live User/Token/clock reads use one narrow query each.
+  Dependent same-owner writes reduce Observe from seven to six statements and
+  Settle from thirteen to ten, with all original transaction boundaries intact.
 - All fourteen new transaction/rollback/real lost-COMMIT-ACK cases passed,
   together with the original authority, runtime/wire, 26 usage-log and sealed
   savepoint regressions. Narrow snapshots passed real nullable/soft-delete,
@@ -47,6 +49,41 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   Its successor 300-second 5k and 10k steps, 1,800-second sustained run and
   original 90-second-lease gateway crash remain unstarted. Both bf capacity
   failures also remain failed. Performance qualification is pending.
+
+## Dependent same-owner writes checkpoint
+
+- Live Observe now inserts immutable evidence and updates its original owner
+  in one dependent SQL statement. Fresh Settle keeps its event INSERT and
+  grant CAS as the original two separate statements, then executes owner CAS,
+  generic outbox, statistics queue and display queue through a RETURNING chain.
+  Every write has an independent count that must equal one. No CTE rereads a
+  sibling write's base table, and no failed or unknown response falls back to
+  the old write chain.
+- Original hashes, identities, row predicates, event fields, two-second log
+  retry delay and financial triggers remain. A failure aborts the original
+  outer transaction. Settled replay only verifies its stored outbox and never
+  recreates already-consumed statistics/display jobs. The sealed fixture keeps
+  its prior SQL and savepoint behavior; no schema or runtime permission changes
+  are needed.
+- All 76 focused cases passed on the first run: 73 real PostgreSQL leaf cases
+  and three Store boundary unit cases, including 21 new CTE cases. The main
+  model group completed in 18.577 seconds; sealed settlement/Store cases in
+  1.266 seconds. Real driver observation measured Reserve/Prepare/Send/Observe/
+  Settle at 10/9/10/6/10 SQL and exactly five BEGIN plus five COMMIT calls.
+- Coverage includes grant/owner/evidence/outbox/statistics/log zero-row writes,
+  original outbox/log conflicts, statistics uniqueness failure, a failure
+  after the final row write, cancellation blocked after evidence insertion,
+  later callback rollback, actual deferred-COMMIT rejection, successful COMMIT
+  followed by a lost application acknowledgement, original proof replay and
+  conflicting proof, review outcomes, and replay after queue consumption.
+  Snapshots also verify root wallet, finite Key and root ledger consistency.
+- All six source/test/doc files stayed byte-identical during validation. The
+  owned PostgreSQL fixture shut down normally and its disposable data directory
+  was removed after stop evidence was saved. Production/base schema, pools,
+  five authority stages, timeouts and all capacity limits remain unchanged.
+  The exact evidence is in `../qa/funded-lanes/results/write-cte-regressions-20261207.json`.
+  This verifies the changed accounting contract; the original capacity plan
+  must still be run against all four clean candidate binaries.
 
 ## 1ee3ace0 original 10k diagnosis and next write candidate
 
@@ -77,14 +114,9 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   the failed drain prevented the original campaign completion receipt, so the
   original provenance/profile gate remains false rather than being repaired
   into a pass. Independent source/binary/config bindings remain unchanged.
-- A separate worktree based on 1ee is implementing dependent writes for one
-  original owner. The proposed live path retains event INSERT and grant CAS
-  as separate settlement statements, then combines owner/outbox/stats/log
-  writes with actual RETURNING dependencies and four independent row counts.
-  Observe similarly combines evidence INSERT and owner CAS. The expected
-  normal path is 45 SQL statements plus the same five BEGIN/COMMIT pairs.
-  Real PostgreSQL failure/rollback/replay tests are in progress; this candidate
-  has not yet been published or measured for capacity.
+- The dependent-write successor was developed in a separate 1ee-based
+  worktree and passed the regression checkpoint above. It has not yet run a
+  capacity campaign; 1ee's original failure remains unchanged.
 - The next five-stage template keeps the original 16/4/16 pools, GOMAXPROCS=2,
   two-second headers, 120-second SSE, shutdown/financial deadlines and limits.
   No successor is started before a clean source and all four binary manifests

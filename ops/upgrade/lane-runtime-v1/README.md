@@ -141,8 +141,22 @@ semantics, and retains Send's explicit finite-Key predicate. It adds no root
 row lock and never reuses a snapshot across transactions. Expiry predicates in
 the actual financial writes remain in place.
 
-A normal fresh runtime request is measured at 49 client SQL statements:
-Reserve 10, Prepare 9, SendUntilWritten 10, Observe 7 and Settle 13. Five BEGIN
+Live Observe writes immutable evidence and its original owner transition in one
+dependent data-modifying CTE. Fresh Settle keeps the event INSERT and grant CAS
+as separate statements, preserving their trigger-visible pre-state and applied
+grant snapshot. Its terminal owner update, generic outbox, statistics queue and
+log queue form a second dependent chain. Each write consumes the preceding
+write's `RETURNING` row; independent counts must all equal one. The query never
+relies on reading a sibling CTE's modified base table, following PostgreSQL's
+[data-modifying WITH visibility rules](https://www.postgresql.org/docs/18/queries-with.html).
+Any failed count, conflict or query error aborts the original outer transaction.
+An unknown acknowledgement keeps the original request identity for readback;
+there is no fallback write chain. Exact replay retains the existing evidence
+checks and never recreates consumed statistics or log jobs. Sealed fixtures
+retain their original statements and savepoints.
+
+A normal fresh runtime request issues 45 client SQL statements:
+Reserve 10, Prepare 9, SendUntilWritten 10, Observe 6 and Settle 10. Five BEGIN
 and five COMMIT calls are additional. Authentication, routing/group-version
 reads, ordinary logs and background projections are outside that count.
 
@@ -152,7 +166,7 @@ Callers discard the calculated result on failure before consuming a rate-limit
 slot, billing or sending. Initial authentication, the pre-consume point check,
 channel affinity and sensitive-check opening fences retain their contracts.
 By static call-path count, the fixed fixture makes 12 ordinary group-version
-reads per fresh hot request; this is separate from the 49 funded SQL statements above.
+reads per fresh hot request; this is separate from the 45 funded SQL statements above.
 
 ## Funding, request lifecycle and account caps
 

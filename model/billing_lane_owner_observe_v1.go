@@ -164,18 +164,24 @@ func observeBillingLaneV1TerminalUsageTx(tx *gorm.DB, cap billingLaneV1LabCapabi
 		if plan.Owner.State != nextState {
 			return errBillingLaneV1Plan
 		}
-		if err = fresh().Table("public.billing_lane_usage_evidence_v1").Create(&evidence).Error; err != nil {
-			return err
-		}
-		changed := fresh().Table("public.billing_finalizations").
-			Where("request_id=? AND source=? AND state=? AND actual_quota=0", ref.RequestID, billingLaneV1Source, owner.State).
-			Where("lane_id_v1=? AND lane_epoch_v1=? AND lane_generation_v1=?", binding.LaneID, binding.Epoch, binding.Generation).
-			Updates(map[string]any{"state": nextState, "actual_quota": actual, "updated_at": gorm.Expr("floor(extract(epoch FROM clock_timestamp()))::bigint")})
-		if changed.Error != nil {
-			return changed.Error
-		}
-		if changed.RowsAffected != 1 {
-			return errBillingLaneV1Plan
+		if cap.runtime != nil {
+			if err = observeFundedLaneV1OwnerTx(inner, ref, owner.State, nextState, evidence, actual); err != nil {
+				return err
+			}
+		} else {
+			if err = fresh().Table("public.billing_lane_usage_evidence_v1").Create(&evidence).Error; err != nil {
+				return err
+			}
+			changed := fresh().Table("public.billing_finalizations").
+				Where("request_id=? AND source=? AND state=? AND actual_quota=0", ref.RequestID, billingLaneV1Source, owner.State).
+				Where("lane_id_v1=? AND lane_epoch_v1=? AND lane_generation_v1=?", binding.LaneID, binding.Epoch, binding.Generation).
+				Updates(map[string]any{"state": nextState, "actual_quota": actual, "updated_at": gorm.Expr("floor(extract(epoch FROM clock_timestamp()))::bigint")})
+			if changed.Error != nil {
+				return changed.Error
+			}
+			if changed.RowsAffected != 1 {
+				return errBillingLaneV1Plan
+			}
 		}
 		receipt, err = paidLaneV1ReceiptFromOwner(ref, plan.Owner, false)
 		return err

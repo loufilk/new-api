@@ -1,0 +1,186 @@
+{
+  "schema": "funded-write-cte-validation-v1",
+  "completed_at": "2026-12-07T12:04:34.812526+00:00",
+  "result": "PASS",
+  "first_run_pass": true,
+  "source_head": "1ee3ace0ba7a725c62d11d02bd543b4a15f40a17",
+  "source_manifest": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/funded-write-cte-20261207/first-source-frozen.json",
+  "source_manifest_sha256": "3687236420808c99ce489f88d8a4fa1b0c07cd7e11e2d91f0b97485ea9031ec4",
+  "source_sha256": {
+    "model/billing_lane_owner_observe_v1.go": "07ce518ae299b1e59455be271ceebb80553f646b89caeaec0de6b33e64262020",
+    "model/billing_lane_owner_settle_v1.go": "e9f5f70e9902c33d07d764ada71833c44929661d428c81a8d0dcf7a1eb67469c",
+    "model/billing_lane_runtime_write_v1.go": "75cd05b55cd0745b582723b3ac3a57eb9956488a5031a80e3eb258da7b1989ad",
+    "model/billing_lane_owner_transaction_postgres_test.go": "1396d99c018a8fa66bd16a26d60259f7a11066cc05a43de81cac1d15d03951b8",
+    "model/billing_lane_runtime_write_cte_postgres_test.go": "5dfc7e3093b70af63526da04879dff7be8cf8a7167604a60989f6b00dbc0a230",
+    "ops/upgrade/lane-runtime-v1/README.md": "daaa63646f5d126741d4392cf8146164b37e27d2d7047c85af9c158db2f5f7ed"
+  },
+  "source_unchanged_during_validation": true,
+  "command_script": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/funded-write-cte-20261207/run-targeted-regressions.sh",
+  "command_script_sha256": "4fe97e3f00859f430c43f00645ace8ded3a7024ab1c746e8a56d2bacdde30e61",
+  "go_version": "go version go1.27.4 linux/amd64",
+  "postgres": {
+    "fsync": "on",
+    "server_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "full_page_writes": "on",
+    "system_identifier": "7716531283789594641",
+    "synchronous_commit": "on"
+  },
+  "run_directory": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/write-cte-first-pg.CkFOQe",
+  "suites": [
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/write-cte-first-pg.CkFOQe/go-test-model.log",
+      "sha256": "bd5c23b78938abd1a73ce06f25cd0d67a6cc2f983eeed4d64fa866d4ca289ffc",
+      "bytes": 15108,
+      "package_elapsed": "18.577s",
+      "leaf_pass": 69,
+      "failed": 0,
+      "skipped": 0,
+      "leaf_tests": [
+        "TestFundedLaneUsageLogPostgres/original_quote_corrects_display_and_ack_replay_does_not_requeue",
+        "TestFundedLaneUsageLogPostgres/missing_log_retries_until_original_arrives",
+        "TestFundedLaneUsageLogPostgres/display_commit_before_queue_ack_is_idempotent",
+        "TestFundedLaneUsageLogPostgres/reject_log_user",
+        "TestFundedLaneUsageLogPostgres/reject_log_token",
+        "TestFundedLaneUsageLogPostgres/reject_log_channel",
+        "TestFundedLaneUsageLogPostgres/reject_log_model",
+        "TestFundedLaneUsageLogPostgres/reject_log_group",
+        "TestFundedLaneUsageLogPostgres/reject_log_prompt",
+        "TestFundedLaneUsageLogPostgres/reject_log_completion",
+        "TestFundedLaneUsageLogPostgres/reject_log_stream",
+        "TestFundedLaneUsageLogPostgres/reject_log_source",
+        "TestFundedLaneUsageLogPostgres/reject_log_duplicate",
+        "TestFundedLaneUsageLogPostgres/queue_is_not_financial_authority",
+        "TestFundedLaneUsageLogPostgres/bounded_claims_can_run_concurrently",
+        "TestFundedLaneUsageLogPostgres/round_with_insufficient_budget_does_not_claim",
+        "TestFundedLaneUsageLogPostgres/expired_round_records_retry_for_its_acknowledged_claim",
+        "TestFundedLaneUsageLogPostgres/display_commit_can_ack_after_the_round_is_cancelled",
+        "TestFundedLaneUsageLogPostgres/unknown_display_commit_rereads_original_log_before_ack",
+        "TestFundedLaneUsageLogPostgres/unknown_claim_commit_preserves_original_natural_lease",
+        "TestFundedLaneUsageLogBatchPostgres/eight_job_bound_shares_two_transactions_and_keeps_each_original_log",
+        "TestFundedLaneUsageLogBatchPostgres/bad_financial_or_display_evidence_does_not_poison_neighbours",
+        "TestFundedLaneUsageLogBatchPostgres/cancellation_acks_committed_item_and_retries_every_unstarted_tail",
+        "TestFundedLaneUsageLogBatchPostgres/one_unknown_display_commit_replays_only_that_original_id",
+        "TestFundedLaneUsageLogBatchPostgres/competing_batches_and_stale_tuple_cannot_ack_a_new_claim",
+        "TestFundedLaneUsageLogBatchPostgres/unknown_batch_claim_commit_preserves_all_original_leases",
+        "TestFundedLaneOwnerOuterTransactionPostgres/normal_owner_uses_45_sql_and_five_acknowledged_commits",
+        "TestFundedLaneOwnerOuterTransactionPostgres/reserve_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/prepare_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/observe_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/settle_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/deferred_commit_rejection_rolls_back_all_settlement_records",
+        "TestFundedLaneOwnerOuterTransactionPostgres/cancellation_after_usage_insert_preserves_original_dispatched_hold",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/reserve_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/prepare_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/observe_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/settle_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerMutationScopePostgres/scope_is_exact_transaction_runtime_and_single_use",
+        "TestFundedLaneOwnerMutationScopePostgres/caught_error_cannot_commit",
+        "TestFundedLaneOwnerMutationScopePostgres/panic_propagates_after_outer_rollback",
+        "TestFundedLaneRuntimePostgresBaselineGroupVersion",
+        "TestFundedLaneRuntimePostgres",
+        "TestFundedLaneWireDispatchPostgresReleaseAtWrite",
+        "TestFundedLaneWireDispatchPostgresFailures/write-error",
+        "TestFundedLaneWireDispatchPostgresFailures/missing-confirmation",
+        "TestFundedLaneWireDispatchPostgresFailures/duplicate-confirmation",
+        "TestFundedLaneWireDispatchPostgresCommitAmbiguity/rejected",
+        "TestFundedLaneWireDispatchPostgresCommitAmbiguity/lost-ack",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/grant_cas_zero_rolls_back_every_write",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/owner_cas_zero_rolls_back_every_write",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/outbox_zero_rolls_back_every_write",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/stats_zero_rolls_back_every_write",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/log_zero_rolls_back_every_write",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/billing_projection_events_conflict_preserves_original_row_and_rolls_back",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/billing_lane_log_pending_v1_conflict_preserves_original_row_and_rolls_back",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/stats_unique_conflict_after_real_event_insert_rolls_back",
+        "TestFundedLaneRuntimeSettleWriteCTEPostgres/error_after_last_log_insert_rolls_back_original_event_and_grant",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/evidence_zero_retains_original_dispatched_hold",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/owner_cas_zero_retains_original_dispatched_hold",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/evidence_check_rejects_retains_original_dispatched_hold",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/owner_after_write_rejects_retains_original_dispatched_hold",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/evidence_deferred_commit_rejects_retains_original_dispatched_hold",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/observed_original_proof_replay_and_conflicting_proof",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/settled_original_proof_replay_and_conflicting_proof",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/unknown_original_proof_replay_and_conflicting_proof",
+        "TestFundedLaneRuntimeObserveWriteCTEPostgres/review_original_proof_replay_and_conflicting_proof",
+        "TestFundedLaneRuntimeWriteCTEPreparedRollbackPostgres/observe_later_callback_error_rolls_back_successful_statement",
+        "TestFundedLaneRuntimeWriteCTEPreparedRollbackPostgres/settle_later_callback_error_rolls_back_successful_statement",
+        "TestFundedLaneRuntimeWriteCTEConsumedQueueReplayPostgres"
+      ]
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/write-cte-first-pg.CkFOQe/go-test-sealed.log",
+      "sha256": "a9dd835395767cef7f9a3eff233502692689776cf4e5d38a291ea1a56b9168cb",
+      "bytes": 5302,
+      "package_elapsed": "1.266s",
+      "leaf_pass": 7,
+      "failed": 0,
+      "skipped": 0,
+      "leaf_tests": [
+        "TestPaidLaneV1FlowStoreHasNoDefaultCapability",
+        "TestPaidLaneV1FlowProofPreservesFieldsWithoutPublicJSON",
+        "TestPaidLaneV1FlowStoreRejectsCallerTransactionWithoutIO",
+        "TestBillingLaneV1SettlementPostgresSingleRequestAndExactReplay",
+        "TestBillingLaneV1SettlementPostgresUnknownReviewAndCancellationKeepHolds",
+        "TestBillingLaneV1SettlementPostgresMonotoneOffsetConstraint",
+        "TestBillingLaneV1SettlementPostgresFailedFirstAllowsSecond"
+      ]
+    }
+  ],
+  "new_cte_leaf_pass": 21,
+  "total_leaf_pass": 76,
+  "client_sql_by_stage": {
+    "reserve": 10,
+    "prepare": 9,
+    "send": 10,
+    "observe": 6,
+    "settle": 10
+  },
+  "client_sql_total": 45,
+  "native_begins": 5,
+  "native_commits": 5,
+  "evidence_files": {
+    "go-test-model.log": {
+      "sha256": "bd5c23b78938abd1a73ce06f25cd0d67a6cc2f983eeed4d64fa866d4ca289ffc",
+      "bytes": 15108
+    },
+    "go-test-sealed.log": {
+      "sha256": "a9dd835395767cef7f9a3eff233502692689776cf4e5d38a291ea1a56b9168cb",
+      "bytes": 5302
+    },
+    "go-version.txt": {
+      "sha256": "a29205bd83967c2f70e6768fae009600038d6056499fa289de9d5f9b79beaef4",
+      "bytes": 32
+    },
+    "pg-identity.json": {
+      "sha256": "f71e6166d721ba105a1315d61d9fcfd0123b20d6e1670a4a906f797202012ffe",
+      "bytes": 250
+    },
+    "postgres-stop.log": {
+      "sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "bytes": 56
+    },
+    "postgres.log": {
+      "sha256": "77fbde6b1de6c5841eacb897e05caec11ebbd04b4f7bc000aa1497dac1efe6b0",
+      "bytes": 25142
+    },
+    "initdb.log": {
+      "sha256": "27f40c71d5cca2957165af0315b2ea7d5f717d8e795b5e39037e35e114164155",
+      "bytes": 1010
+    },
+    "provision.log": {
+      "sha256": "5f6fad033b52d20427c3bb578010f4d248ea70732093e96c6411e094781aceb9",
+      "bytes": 120
+    }
+  },
+  "owned_go_exit_code": 0,
+  "owned_postgres_stopped": true,
+  "source_modified_after_start": false,
+  "commit_ack_fault_scope": "Real PostgreSQL COMMIT followed by application-visible driver error; no physical crash claimed.",
+  "notes": [
+    "All PostgreSQL fault triggers leave original financial triggers and foreign keys enabled.",
+    "Observe/Settle failures and cancellation use real database effects rather than GORM Create/Update callbacks.",
+    "Outbox RETURNING identity, payload hash, owner updated_at and log retry/default fields are asserted.",
+    "Runtime-only CTE keeps sealed fixture writes, five authority/transaction stages and COMMIT boundaries."
+  ],
+  "owned_postgres_data_removed": true
+}
