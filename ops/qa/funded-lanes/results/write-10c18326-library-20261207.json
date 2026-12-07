@@ -1,0 +1,33 @@
+{
+  "schema": "funded-write-10c18326-library-receipt-v1",
+  "archive": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/newapi-concurrency-evidence-10c18326-write-cte-20261207.tar.gz",
+  "bytes": 6439060,
+  "sha256": "e025c9dc3cc3be6bc6614431ab3d708ad08de9e39a12b4a0cd1c5edaeefbef9f",
+  "archive_receipt": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/write-10c18326-archive-receipt.json",
+  "archive_receipt_sha256": "ec910fd0319a934716f94f6d2f4b7342cf2970d86fd7c9f8dab1ea9f2849526c",
+  "library_result": {
+    "operation": "create_library_file",
+    "status": "succeeded",
+    "path": "/newapi-concurrency-evidence-10c18326-write-cte-20261207.tar.gz",
+    "file_id": "file_00000000275882069efd470094a12b31",
+    "library_file_id": "libfile_fde3_f-d2dbf2da0f5c81918565911e57f45f07_9fc0f4ab199081918c2386e1658955a9",
+    "file_name": "newapi-concurrency-evidence-10c18326-write-cte-20261207.tar.gz",
+    "current_version_number": 0,
+    "restored_from_version_number": null,
+    "xattrs": [
+      {
+        "name": "user.library-file-version",
+        "value": "0"
+      }
+    ],
+    "directory_id": "personal-root:v1",
+    "mime_type": "application/x-tar",
+    "library_artifact_type": "other",
+    "file_size_bytes": 6439060,
+    "external_connectors_accessed": false
+  },
+  "post_upload_verification": {
+    "bytes_and_sha256_equal": true,
+    "xattrs_verified": true
+  }
+}
