@@ -161,7 +161,7 @@ func settleMeasuredWalletRefundTx(tx *gorm.DB, owner *BillingFinalization, actua
 	if err := ApplyBillingTokenDeltaTx(tx, owner, amount); err != nil {
 		return result, err
 	}
-	if err := ApplyTaskUsageDeltaTx(tx, owner.UserID, recovery.ChannelID, actual, 1); err != nil {
+	if err := applyMeasuredWalletRefundUsageTx(tx, owner.UserID, recovery.ChannelID, actual); err != nil {
 		return result, err
 	}
 	result.Ledger, result.Outstanding = ledger, remaining
