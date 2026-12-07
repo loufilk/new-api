@@ -301,10 +301,17 @@ func TestMeasuredWalletRefundSingleUserReadPostgres(t *testing.T) {
 	t.Run("generic_ledger_keeps_full_maintenance", func(t *testing.T) {
 		f := measuredRefundPostgresFixture(t, false)
 		const hook = "measured-refund-generic-bonus-read"
-		reads := 0
+		var readTables, dryRunTables []string
 		require.NoError(t, DB.Callback().Query().After("gorm:query").Register(hook, func(tx *gorm.DB) {
 			if strings.HasPrefix(tx.Statement.Table, "bonus_source_") {
-				reads++
+				// GORM invokes Query callbacks while building the expiry
+				// states subquery. That DryRun is part of the lots statement,
+				// rather than a fifth database round trip.
+				if tx.DryRun {
+					dryRunTables = append(dryRunTables, tx.Statement.Table)
+					return
+				}
+				readTables = append(readTables, tx.Statement.Table)
 			}
 		}))
 		t.Cleanup(func() { _ = DB.Callback().Query().Remove(hook) })
@@ -312,7 +319,8 @@ func TestMeasuredWalletRefundSingleUserReadPostgres(t *testing.T) {
 			Reason: LedgerReasonAdminAdd, IdempotencyKey: fmt.Sprintf("generic-refund-scope:%d", f.owner.UserID)})
 		require.NoError(t, DB.Callback().Query().Remove(hook))
 		require.NoError(t, err)
-		assert.Equal(t, 4, reads)
+		assert.Equal(t, []string{"bonus_source_accounts", "bonus_source_states", "bonus_source_lots", "bonus_source_lots"}, readTables)
+		assert.Equal(t, []string{"bonus_source_states"}, dryRunTables)
 		assert.Equal(t, 901, f.money(t).User.Quota)
 	})
 }
