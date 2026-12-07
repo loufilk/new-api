@@ -1,0 +1,14 @@
+{
+  "window_seconds": 20,
+  "warmup_seconds": 120,
+  "min_steady_windows": 3,
+  "min_first_success_ratio": 0.99,
+  "min_steady_completion_ratio": 0.98,
+  "max_first_p95_ms": {"hot_short": 1000, "hot_sse": 1000, "control": 500},
+  "max_terminal_overhead_p95_ms": {"hot_short": 1000, "hot_sse": 1000, "control": 500},
+  "max_backlog_growth_per_minute": {"hot_short": 1, "hot_sse": 5, "control": 0.2},
+  "max_settlement_queue_p95_ms": 50,
+  "max_lane_root_wallet_locks": 0,
+  "max_lane_root_token_locks": 0,
+  "required_pools": ["ordinary", "funded_requests", "funded_control"]
+}

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Write a concrete owned campaign configuration for an already built candidate."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+
+from common import require, write_json
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("source-root", "candidate", "seed", "go", "runtime-root", "root", "output"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--profile", choices=("diagnostic", "steady", "step5000", "step10000"), default="diagnostic")
+    parser.add_argument("--seconds", type=int)
+    parser.add_argument("--stream-seconds", type=int, default=120)
+    parser.add_argument("--rpm", type=int)
+    parser.add_argument("--lanes", type=int, default=16)
+    parser.add_argument("--projector", type=Path)
+    parser.add_argument("--exporter", type=Path)
+    parser.add_argument("--clickhouse", type=Path)
+    parser.add_argument("--fault-service", choices=("gateway", "worker", "exporter", "clickhouse"))
+    parser.add_argument("--fault-at-seconds", type=int, default=120)
+    parser.add_argument("--fault-duration-seconds", type=int, default=10)
+    parser.add_argument("--acceptance", action="store_true")
+    args = parser.parse_args()
+    require(not args.output.exists() and not args.root.exists(), "new config and run directory required")
+    source, runtime = args.source_root.resolve(), args.runtime_root.resolve()
+    defaults = {"diagnostic": (3000, 30), "steady": (3000, 1800), "step5000": (5000, 300), "step10000": (10000, 300)}
+    rpm, seconds = defaults[args.profile]
+    base = "{SOURCE_ROOT}/ops/qa/funded-lanes/"
+    common = ["--infra", "{ROOT}/fixture-infra.private.json", "--candidate", "{CANDIDATE}"]
+    config = {"schema": "funded-lanes-campaign-v1", "root": str(args.root.resolve()), "source_root": str(source),
+        "candidate_binary": str(args.candidate.resolve()), "go_binary": str(args.go.resolve()),
+        "component_binaries": {"seed": str(args.seed.resolve())},
+        "exact_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip(),
+        "acceptance": args.acceptance, "min_free_mib": 1536,
+        "infra": {"pg_bin_dir": str(runtime / "pg18/usr/lib/postgresql/18/bin"),
+                  "pg_lib_dir": str(runtime / "pg18/usr/lib/x86_64-linux-gnu"),
+                  "pg_share_dir": str(runtime / "pg18/usr/share/postgresql/18"),
+                  "redis_bin": str(runtime / "redis-8.8.0/src/redis-server")},
+        "profile": {"rpm": args.rpm if args.rpm is not None else rpm, "control_rpm": 60,
+            "seconds": args.seconds if args.seconds is not None else seconds, "stream_seconds": args.stream_seconds,
+            "long_every": 10, "max_inflight": 4096, "max_schedule_lag_ms": 500},
+        "setup": [{"argv": [sys.executable, base + "bootstrap.py", "setup", *common, "--seed", str(args.seed.resolve()),
+            "--source-root", "{SOURCE_ROOT}", "--mock-origin", "http://127.0.0.1:{MOCK_PORT}",
+            "--gateway-origin", "http://127.0.0.1:{GATEWAY_PORT}", "--lanes", str(args.lanes)], "timeout_seconds": 240},
+            {"argv": [sys.executable, base + "bootstrap.py", "fund", *common], "timeout_seconds": 180}],
+        "services": [
+            {"name": "gateway", "argv": ["{CANDIDATE}", "--port", "{GATEWAY_PORT}", "--log-dir", "{ROOT}/gateway-logs"],
+             "env_file": "{ROOT}/runtime-env.private.json", "env": {"PORT": "{GATEWAY_PORT}"}, "candidate": True,
+             "ready_url": "http://127.0.0.1:{GATEWAY_PORT}/api/readyz", "stop_timeout_seconds": 185},
+            {"name": "worker", "argv": ["{CANDIDATE}", "--port", "{WORKER_PORT}", "--log-dir", "{ROOT}/worker-logs"],
+             "env_file": "{ROOT}/runtime-env.private.json", "env": {"PORT": "{WORKER_PORT}", "NEWAPI_PROCESS_ROLE": "worker", "NODE_NAME": "fundedqa-worker"},
+             "candidate": True, "ready_url": "http://127.0.0.1:{WORKER_PORT}/api/readyz", "stop_timeout_seconds": 185}],
+        "drain": [{"argv": [sys.executable, base + "drain.py", "--infra", "{ROOT}/fixture-infra.private.json"], "timeout_seconds": 190},
+            {"argv": [sys.executable, base + "bootstrap.py", "close", *common], "timeout_seconds": 180}],
+        "export": [{"argv": [sys.executable, base + "export.py", "--infra", "{ROOT}/fixture-infra.private.json", "--output", "{ROOT}/financial", "--phase", "after"], "timeout_seconds": 100},
+            {"argv": [sys.executable, base + "extract_traces.py", "--root", "{ROOT}", "--log", "{ROOT}/gateway.log"], "timeout_seconds": 60}]}
+    analytics = (args.projector, args.exporter, args.clickhouse)
+    require(not any(analytics) or all(analytics), "analytical profile needs all three actual binaries")
+    if all(analytics):
+        config["component_binaries"].update(projector=str(args.projector.resolve()), exporter=str(args.exporter.resolve()))
+        config["setup"].append({"argv": [sys.executable, base + "analytics.py", "prepare", "--infra", "{ROOT}/fixture-infra.private.json",
+            "--source-root", "{SOURCE_ROOT}", "--port", "{CLICKHOUSE_PORT}"], "timeout_seconds": 90})
+        config["services"] = [
+            {"name": "clickhouse", "argv": [str(args.clickhouse.resolve()), "server", "--config-file", "{ROOT}/analytics/config.xml"],
+             "env": {"CLICKHOUSE_WATCHDOG_ENABLE": "0"},
+             "ready_command": {"argv": [sys.executable, base + "analytics.py", "ready", "--root", "{ROOT}"], "timeout_seconds": 55},
+             "after_start": [{"argv": [sys.executable, base + "analytics.py", "initialize", "--root", "{ROOT}", "--source-root", "{SOURCE_ROOT}"], "timeout_seconds": 60}]},
+            {"name": "projector", "component": "projector", "argv": [str(args.projector.resolve()), "-mode", "worker", "-batch", "128"],
+             "env_file": "{ROOT}/analytics/projector-env.private.json"},
+            {"name": "exporter", "component": "exporter", "argv": [str(args.exporter.resolve()), "-mode", "worker", "-batch", "128", "-sink", "fundedqa", "-ch-transport", "pinned-qualification"],
+             "env_file": "{ROOT}/analytics/exporter-env.private.json"}, *config["services"]]
+        config["drain"][0]["argv"].append("--analytics")
+        config["export"].append({"argv": [sys.executable, base + "analytics.py", "export", "--root", "{ROOT}"], "timeout_seconds": 120})
+    if args.fault_service:
+        require(args.fault_service in {service["name"] for service in config["services"]}, "fault target is not an owned campaign service")
+        config["fault"] = {"service": args.fault_service, "at_seconds": args.fault_at_seconds, "duration_seconds": args.fault_duration_seconds}
+    write_json(args.output, config)
+    print(str(args.output))
+
+
+if __name__ == "__main__":
+    main()

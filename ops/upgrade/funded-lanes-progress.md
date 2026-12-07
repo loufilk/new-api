@@ -36,6 +36,11 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
 - Opt-in batch observation reports actual job queue/settlement time, unique
   request count, SQL statement and root lock counts, including poisoned-item
   retries. The first focused runs completed in 6.118s (model) and 2.586s (service).
+- The independent acceptance harness has 29 passing validation tests and real
+  PostgreSQL 18.6 / Redis 8.8 / native HTTP+SSE infrastructure smoke results.
+  An owned ClickHouse 26.11.12.3 instance also passed pinned TLS and separate
+  reader/writer privilege checks. These infrastructure results do not qualify
+  gateway performance or accounting; the pinned end-to-end campaigns follow.
 
 Acceptance results belong to the exact tested commit and binary. A successful
 ordinary-wallet run does not qualify the funded-lane path. Incomplete evidence
