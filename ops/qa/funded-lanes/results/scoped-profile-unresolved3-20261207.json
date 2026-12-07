@@ -1,0 +1,1597 @@
+{
+  "schema": "funded-lanes-unresolved-original-id-index-v1",
+  "source_revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+  "run_root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000",
+  "source_immutability": "Clean exact candidate and every indexed original input hash rechecked after read-only extraction.",
+  "cohort_selection": "All lane_paid_v1 owners not lane_settled_v1 in the fixed original final export; exactly three lane_dispatched_v1.",
+  "clock": {
+    "fixture_id": "37a50ae688b9",
+    "run": "3c5a653181fa",
+    "counter": "perf_counter",
+    "started_counter": 41278.174904825,
+    "started_wall": 1796641150.172777
+  },
+  "summary": {
+    "owners": 3,
+    "http_200_terminal_success": 3,
+    "nonstream_chat": 3,
+    "mock_terminal": 3,
+    "matched_client_rows": 3,
+    "matched_terminal_traces": 3,
+    "matched_mock_rows": 3,
+    "final_usage_evidence_rows": 0,
+    "final_settlement_event_rows": 0,
+    "held_quota": 45,
+    "recorded_error_categories": {
+      "funded lane runtime authorization unavailable": 3
+    },
+    "trace_state_counts": {
+      "review": 3
+    },
+    "final_database_state_counts": {
+      "lane_dispatched_v1": 3
+    },
+    "owner_last_error_code_counts": {
+      "": 3
+    },
+    "observe_ms": {
+      "samples": 3,
+      "min": 5000.029,
+      "p50": 5000.523,
+      "p95": 5033.725,
+      "max": 5033.725
+    },
+    "settle_ms": {
+      "samples": 3,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "client_start_seconds_since_arrivals": {
+      "samples": 3,
+      "min": 17.178280583000742,
+      "p50": 20.654207462997874,
+      "p95": 22.36873731000378,
+      "max": 22.36873731000378
+    },
+    "client_terminal_seconds_since_arrivals": {
+      "samples": 3,
+      "min": 20.982911634004267,
+      "p50": 25.87490021299891,
+      "p95": 28.199415246999706,
+      "max": 28.199415246999706
+    },
+    "gateway_error_timestamp_as_recorded": {
+      "min": "2026/12/07 - 19:59:36",
+      "max": "2026/12/07 - 19:59:43"
+    },
+    "decompressed_gateway_bytes_scanned": 10074496
+  },
+  "interpretation": {
+    "first_ms": "For buffered Chat, measured after complete body read and content parsing; for SSE, first nonempty content frame. Neither is raw network TTFB.",
+    "observe_time": "Whole runtime.Observe wall time, including any database pool wait, local/authority work, financial SQL and COMMIT. It is not server execution time or database CPU.",
+    "proven_boundary": "Each complete HTTP response was followed by the Observe failure/unconfirmed branch. No corresponding durable usage evidence or settlement event exists in the final read-only snapshot, and runtime.Settle was not called in the recorded attempt.",
+    "error_cause_limit": "The service converts Observe error, unacknowledged receipt, unequal proof echo or lane_review receipt to one unavailable error. Original logs do not retain the underlying error or stage; the near-five-second duration cannot alone assign it to connection acquisition, authority query, owner query or COMMIT.",
+    "recovery": "The automatic funded recovery loop settles only lane_observed_v1 owners with durable native evidence. A dispatched hold cannot be converted to a charge from the consume log or HTTP outcome.",
+    "gateway_log_time": "Preserved exactly as recorded; relative timings use the original load perf_counter clock. No timezone is inferred for the gateway's local log formatter."
+  },
+  "code_references": [
+    {
+      "path": "service/billing_funded_lane_session.go",
+      "function": "(*BillingSession).settleFundedLaneLocked",
+      "line_start": 310,
+      "line_end": 345,
+      "proof": "Five-second WithoutCancel context covers Observe then Settle; review/unavailable branch returns before Settle.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/billing_funded_lane_session.go",
+      "bytes": 18145,
+      "sha256": "8938e86f6659d71cf584cd2089e1c2f34b6bf9e7844542562b4ce1e61236be9b",
+      "matches_source_revision": true
+    },
+    {
+      "path": "model/billing_lane_runtime_v1.go",
+      "function": "(*FundedLaneRuntimeV1).transaction / Observe",
+      "line_start": 134,
+      "line_end": 181,
+      "proof": "Observe includes runtime validation, pool-backed transaction, authority and underlying primitive; errors may originate at multiple stages.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/model/billing_lane_runtime_v1.go",
+      "bytes": 17698,
+      "sha256": "e40ac1b7a5f21404ff25ba6a788a2f983382339283878f503e1e3b2c79797c1b",
+      "matches_source_revision": true
+    },
+    {
+      "path": "relay/compatible_handler.go",
+      "function": "TextHelper",
+      "line_start": 217,
+      "line_end": 234,
+      "proof": "DoResponse precedes PostTextConsumeQuota; billing outcome does not replace already delivered response.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/relay/compatible_handler.go",
+      "bytes": 8526,
+      "sha256": "0c31d21249b0df6ef1a01da99c7002039f238f26c41b0015fabc780e23ac1704",
+      "matches_source_revision": true
+    },
+    {
+      "path": "service/text_quota.go",
+      "function": "PostTextConsumeQuota",
+      "line_start": 400,
+      "line_end": 468,
+      "proof": "Settlement error is logged through the unified unavailable message after response handling.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/text_quota.go",
+      "bytes": 24754,
+      "sha256": "b6a0dc8e3b95853d45f189869846a16e4d516edb98379ce19d196711a5227ce8",
+      "matches_source_revision": true
+    },
+    {
+      "path": "service/billing_settlement_recovery.go",
+      "function": "settleObservedTextBilling",
+      "line_start": 29,
+      "line_end": 35,
+      "proof": "Funded session uses SettleBilling directly and does not enqueue ordinary wallet recovery.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/billing_settlement_recovery.go",
+      "bytes": 8964,
+      "sha256": "9f05fc85dc89370c1115a7d36140c004929ddb8b0a4c5334d364795c700be2b1",
+      "matches_source_revision": true
+    },
+    {
+      "path": "service/billing_funded_lane_runtime.go",
+      "function": "StartFundedLaneRuntimeWorkers",
+      "line_start": 332,
+      "line_end": 355,
+      "proof": "Recovery only calls RecoverSettlement for lane_observed_v1.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/billing_funded_lane_runtime.go",
+      "bytes": 14447,
+      "sha256": "b42563aa430e8381fcb3242b0cc230f7599ac38ab5dcd0d0aab0d54548d35d30",
+      "matches_source_revision": true
+    },
+    {
+      "path": "model/log.go",
+      "function": "RecordUnsettledUsageLog",
+      "line_start": 377,
+      "line_end": 388,
+      "proof": "Unconfirmed display has quota zero and retains calculated charge separately.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/model/log.go",
+      "bytes": 32573,
+      "sha256": "e10f7734c80d065fb5bed275cff341a171e9ee3f6fbb25b870b6367118f04bd4",
+      "matches_source_revision": true
+    },
+    {
+      "path": "ops/qa/funded-lanes/workload.py",
+      "function": "observe_frame / read_body / read_stream / load.request",
+      "line_start": 23,
+      "line_end": 274,
+      "proof": "Buffered Chat first_ms follows complete body; SSE first_ms follows first nonempty content.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/workload.py",
+      "bytes": 18812,
+      "sha256": "94b94c432ad2e52dbede1a7248f0cb8913f96f52934e6cdb6bef06c8d458929b",
+      "matches_source_revision": true
+    },
+    {
+      "path": "service/billing_funded_lane_capture.go",
+      "function": "(*fundedLaneCapture).proof",
+      "line_start": 260,
+      "line_end": 271,
+      "proof": "Requires terminal usage and complete EOF for buffered Chat before Observe is called.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/service/billing_funded_lane_capture.go",
+      "bytes": 7510,
+      "sha256": "9fedda5e6fc124097f7bcca7d041a50fb45e702f857272862e21718b2e1c3833",
+      "matches_source_revision": true
+    },
+    {
+      "path": "model/billing_lane_owner_flow_store_v1.go",
+      "function": "(*PaidLaneV1Store).Observe",
+      "line_start": 38,
+      "line_end": 61,
+      "proof": "Whole Observe includes validation, authority, transaction/SQL and outer COMMIT; only acknowledged commit echoes proof.",
+      "absolute_path": "/workspace/scratch/8e02e9fbbd4c/new-api/model/billing_lane_owner_flow_store_v1.go",
+      "bytes": 2738,
+      "sha256": "a9ecd598260a3ac817ca513d2a43dfd8debe4f9ea88e9f0fb7504f3656c7e7b3",
+      "matches_source_revision": true
+    }
+  ],
+  "entries": [
+    {
+      "ordinal": 1,
+      "request_id": "202612071059281808467088268d9d60L1HxlGj",
+      "fixture_marker": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:2863",
+      "upstream_attempt_id": "chatcmpl-fundedlane-22ef0db30f334e89bfbcd87d7ca50047",
+      "original_row_references": {
+        "owners": {
+          "file": "financial/owners.jsonl.gz",
+          "file_sha256": "8b5908075f612aa9a01ffc2b8c0604deb5571053be9ae9962de0b6660fd87176",
+          "line": 2878,
+          "raw_line_sha256": "d78296a41d005d57f5393002c7259233512238524ed7dece3a4e7fa6b729421c"
+        },
+        "clients": {
+          "file": "load/clients.jsonl.gz",
+          "file_sha256": "ef182f852ea4dc04f80912eb71fa8ee1c31686dac6e8e4980cc71fd49f48aeb9",
+          "line": 2439,
+          "raw_line_sha256": "ab8ec09166359002c949a1523fe2c9fc97e7a134fbdc9e7e542962912a052372"
+        },
+        "mocks": {
+          "file": "mock.jsonl.gz",
+          "file_sha256": "8c6b8ebe229d0524188f1d9a247b91dd746046f5cb62e0866e5fe7a1a0641fe8",
+          "line": 2439,
+          "raw_line_sha256": "e1604737495816878094e37c7f2ed0fdcb0c90127863e198d690483e1d6d7bb1"
+        },
+        "traces": {
+          "file": "trace.jsonl.gz",
+          "file_sha256": "14073ced21ba12e67ea967d654819444d4d80cdb783c486c9028737798cc1e61",
+          "line": 2757,
+          "raw_line_sha256": "27707ecb01c85af6bf6744bd8c8e543c4a6b3cc968a1a6361c36e119999d69b1"
+        },
+        "usage_display": {
+          "file": "financial/usage.jsonl.gz",
+          "file_sha256": "c3e29f9b10024c44e855c0510371d4a5b0d18dedb1af93d8afac4e861754eb2f",
+          "line": 2782,
+          "raw_line_sha256": "e0b49f76a54a554f2a1fd7a306d1eb85962836dafaf1acf02fa68bc730af435b"
+        }
+      },
+      "final_owner": {
+        "request_id": "202612071059281808467088268d9d60L1HxlGj",
+        "user_id": 5301,
+        "token_id": 5401,
+        "token_fingerprint": "a452e40f7e786efec892ccd38ba7de93174f41a0b8f06fe941e23383ed29a36b",
+        "source": "lane_paid_v1",
+        "state": "lane_dispatched_v1",
+        "actual_quota": 0,
+        "pre_consumed": 15,
+        "source_held": 15,
+        "token_held": 15,
+        "paid": 15,
+        "bonus": 0,
+        "reward": 0,
+        "lane_id_v1": "qa_37a50ae688b9_61",
+        "lane_epoch_v1": 1,
+        "lane_generation_v1": 1,
+        "lane_quote_v1": {
+          "group": "default",
+          "model": "gpt-4o-mini",
+          "version": 2,
+          "channel_id": 5501,
+          "group_ratio": 1,
+          "input_limit": 128,
+          "model_ratio": 0.075,
+          "output_limit": 16,
+          "outbound_digest": [
+            9,
+            168,
+            102,
+            219,
+            103,
+            209,
+            121,
+            248,
+            196,
+            40,
+            138,
+            151,
+            84,
+            31,
+            127,
+            222,
+            47,
+            154,
+            99,
+            119,
+            67,
+            2,
+            60,
+            14,
+            217,
+            118,
+            160,
+            105,
+            93,
+            123,
+            130,
+            100
+          ],
+          "completion_ratio": 4,
+          "group_config_version": 0,
+          "provider_contract_digest": "3e8e2a6bb7462ff2c1dc88dd122b962d4bc1f15271afed6541f5df6787eebec3"
+        },
+        "lane_token_revision_v1": 1,
+        "lane_user_auth_version_v1": 1,
+        "lane_user_revision_v1": 1,
+        "last_error_code": "",
+        "next_retry_at": 0,
+        "settlement_log_retry_at": 0,
+        "attempts": 0
+      },
+      "client": {
+        "fixture_id": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:2863",
+        "account": "hot",
+        "attempt": 1,
+        "stream": false,
+        "scheduled_ms": 17177.999999999884,
+        "schedule_lag_ms": 0.28058300085831434,
+        "started_ms": 17178.280583000742,
+        "started_counter": 41295.353185408,
+        "started_wall": 1796641167.3510654,
+        "requested_max_tokens": 16,
+        "status": 200,
+        "request_id": "202612071059281808467088268d9d60L1HxlGj",
+        "headers_ms": 3804.538511998544,
+        "upstream_attempt_id": "chatcmpl-fundedlane-22ef0db30f334e89bfbcd87d7ca50047",
+        "first_ms": 3804.612954001641,
+        "usage": {
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "total_tokens": 144
+        },
+        "terminal": true,
+        "outcome": "success",
+        "duration_ms": 3804.6310510035255
+      },
+      "mock": {
+        "fixture_id": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:2863",
+        "upstream_attempt_id": "chatcmpl-fundedlane-22ef0db30f334e89bfbcd87d7ca50047",
+        "start_counter": 41297.133836291,
+        "start_wall": 1796641169.1317186,
+        "active": 517,
+        "peak": 517,
+        "usage": {
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "total_tokens": 144
+        },
+        "model": "gpt-4o-mini",
+        "stream": false,
+        "requested_max_tokens": 16,
+        "request_body_sha256": "09a866db67d179f8c4288a97541f7fde2f9a637743023c0ed976a0695d7b8264",
+        "request_body_bytes": 145,
+        "headers_delay_seconds": 2.0,
+        "headers_ms": 2020.395475999976,
+        "first_ms": 2020.4281650003395,
+        "terminal": true,
+        "duration_ms": 2020.4313799986267
+      },
+      "trace": {
+        "batch_id": "202612071059281808467088268d9d60L1HxlGj",
+        "batch_size": 1,
+        "dispatch_ms": 2574.381,
+        "funding_epoch": 1,
+        "headers_wait_ms": 2019.277,
+        "holder_generation": 1,
+        "lane_id": "qa_37a50ae688b9_61",
+        "observe_ms": 5000.523,
+        "phase": "terminal",
+        "request_id": "202612071059281808467088268d9d60L1HxlGj",
+        "reserve_ms": 353.715,
+        "root_token_lock_count": 0,
+        "root_wallet_lock_count": 0,
+        "schema": "funded-lanes-trace-v1",
+        "settle_ms": 0,
+        "settlement_queue_ms": 0,
+        "source": "lane_paid_v1",
+        "state": "review",
+        "token_id": 5401,
+        "user_id": 5301,
+        "write_fence_ms": 555.1
+      },
+      "display": {
+        "log_id": 2782,
+        "request_id": "202612071059281808467088268d9d60L1HxlGj",
+        "upstream_request_id": "chatcmpl-fundedlane-22ef0db30f334e89bfbcd87d7ca50047",
+        "user_id": 5301,
+        "token_id": 5401,
+        "channel_id": 5501,
+        "quota": 0,
+        "prompt_tokens": 128,
+        "completion_tokens": 16,
+        "type": 5,
+        "model_name": "gpt-4o-mini",
+        "group": "default",
+        "other": {
+          "admin_info": {
+            "billing_calculated_quota": 14,
+            "output_reservation": {
+              "mode": "enforce",
+              "input_multiplier": 1,
+              "status": "reserved",
+              "input_estimate": 145,
+              "output_limit": 16,
+              "estimated_quota": 40
+            },
+            "request_conversion": [
+              "OpenAI Compatible"
+            ],
+            "request_policy": [
+              {
+                "attempt": 1,
+                "channel_id": 5501,
+                "group": "default",
+                "elapsed_ms": 6,
+                "decision": {
+                  "action": "attempt",
+                  "reason": "channel_selected",
+                  "source": "routing"
+                }
+              },
+              {
+                "attempt": 1,
+                "channel_id": 5501,
+                "group": "default",
+                "elapsed_ms": 7943,
+                "decision": {
+                  "action": "success",
+                  "reason": "request_completed",
+                  "source": "upstream"
+                }
+              }
+            ],
+            "usage_billing_path": "upstream",
+            "use_channel": [
+              "5501"
+            ]
+          },
+          "billing_preference": "wallet_only",
+          "billing_source": "lane_paid_v1",
+          "billing_status": "settlement_unconfirmed",
+          "cache_ratio": 0.5,
+          "cache_tokens": 0,
+          "completion_ratio": 4,
+          "content_parts": [
+            {
+              "key": "Usage recorded; billing settlement is unconfirmed"
+            }
+          ],
+          "frt": -1000,
+          "group_ratio": 1,
+          "group_ratio_source": "group",
+          "model_price": -1,
+          "model_ratio": 0.075,
+          "request_path": "/v1/chat/completions",
+          "user_group_ratio": -1
+        }
+      },
+      "original_gateway_lines": [
+        {
+          "line": 8562,
+          "raw_line_sha256": "0ba080f1303c127568c42ec6cc8d45a319b834ad3a8c9dd0d9db845b23f56d24",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:36",
+          "text": "[SYS] 2026/12/07 - 19:59:36 | funded_lane_trace {\"batch_id\":\"202612071059281808467088268d9d60L1HxlGj\",\"batch_size\":1,\"dispatch_ms\":2574.381,\"funding_epoch\":1,\"headers_wait_ms\":2019.277,\"holder_generation\":1,\"lane_id\":\"qa_37a50ae688b9_61\",\"observe_ms\":5000.523,\"phase\":\"terminal\",\"request_id\":\"202612071059281808467088268d9d60L1HxlGj\",\"reserve_ms\":353.715,\"root_token_lock_count\":0,\"root_wallet_lock_count\":0,\"schema\":\"funded-lanes-trace-v1\",\"settle_ms\":0,\"settlement_queue_ms\":0,\"source\":\"lane_paid_v1\",\"state\":\"review\",\"token_id\":5401,\"user_id\":5301,\"write_fence_ms\":555.1} ",
+          "json": {
+            "batch_id": "202612071059281808467088268d9d60L1HxlGj",
+            "batch_size": 1,
+            "dispatch_ms": 2574.381,
+            "funding_epoch": 1,
+            "headers_wait_ms": 2019.277,
+            "holder_generation": 1,
+            "lane_id": "qa_37a50ae688b9_61",
+            "observe_ms": 5000.523,
+            "phase": "terminal",
+            "request_id": "202612071059281808467088268d9d60L1HxlGj",
+            "reserve_ms": 353.715,
+            "root_token_lock_count": 0,
+            "root_wallet_lock_count": 0,
+            "schema": "funded-lanes-trace-v1",
+            "settle_ms": 0,
+            "settlement_queue_ms": 0,
+            "source": "lane_paid_v1",
+            "state": "review",
+            "token_id": 5401,
+            "user_id": 5301,
+            "write_fence_ms": 555.1
+          }
+        },
+        {
+          "line": 8563,
+          "raw_line_sha256": "94edd03870b90a1662b8bb2e7f8c37fd6b807697e9f12f616b452227d9f4081d",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:36",
+          "text": "[ERR] 2026/12/07 - 19:59:36 | 202612071059281808467088268d9d60L1HxlGj | error settling billing: funded lane runtime authorization unavailable ",
+          "json": null
+        },
+        {
+          "line": 8569,
+          "raw_line_sha256": "f44ffbf26a45b10ee78f4cb773a7935ff06c9658fdbbfd3928e45c3c1ddbd129",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:36",
+          "text": "[INFO] 2026/12/07 - 19:59:36 | 202612071059281808467088268d9d60L1HxlGj | record consume log: userId=5301, params={\"channel_id\":5501,\"prompt_tokens\":128,\"completion_tokens\":16,\"model_name\":\"gpt-4o-mini\",\"token_name\":\"fundedqa_hot\",\"quota\":0,\"content\":[{\"key\":\"Usage recorded; billing settlement is unconfirmed\"}],\"token_id\":5401,\"use_time_seconds\":3,\"is_stream\":false,\"group\":\"default\",\"other\":{\"admin_info\":{\"billing_calculated_quota\":14,\"output_reservation\":{\"mode\":\"enforce\",\"input_multiplier\":1,\"status\":\"reserved\",\"input_estimate\":145,\"output_limit\":16,\"estimated_quota\":40},\"request_conversion\":[\"OpenAI Compatible\"],\"request_policy\":[{\"attempt\":1,\"channel_id\":5501,\"group\":\"default\",\"elapsed_ms\":6,\"decision\":{\"action\":\"attempt\",\"reason\":\"channel_selected\",\"source\":\"routing\"}},{\"attempt\":1,\"channel_id\":5501,\"group\":\"default\",\"elapsed_ms\":7943,\"decision\":{\"action\":\"success\",\"reason\":\"request_completed\",\"source\":\"upstream\"}}],\"usage_billing_path\":\"upstream\",\"use_channel\":[\"5501\"]},\"billing_preference\":\"wallet_only\",\"billing_source\":\"lane_paid_v1\",\"billing_status\":\"settlement_unconfirmed\",\"cache_ratio\":0.5,\"cache_tokens\":0,\"completion_ratio\":4,\"frt\":-1000,\"group_ratio\":1,\"group_ratio_source\":\"group\",\"model_price\":-1,\"model_ratio\":0.075,\"request_path\":\"/v1/chat/completions\",\"user_group_ratio\":-1}} ",
+          "json": {
+            "channel_id": 5501,
+            "prompt_tokens": 128,
+            "completion_tokens": 16,
+            "model_name": "gpt-4o-mini",
+            "token_name": "fundedqa_hot",
+            "quota": 0,
+            "content": [
+              {
+                "key": "Usage recorded; billing settlement is unconfirmed"
+              }
+            ],
+            "token_id": 5401,
+            "use_time_seconds": 3,
+            "is_stream": false,
+            "group": "default",
+            "other": {
+              "admin_info": {
+                "billing_calculated_quota": 14,
+                "output_reservation": {
+                  "mode": "enforce",
+                  "input_multiplier": 1,
+                  "status": "reserved",
+                  "input_estimate": 145,
+                  "output_limit": 16,
+                  "estimated_quota": 40
+                },
+                "request_conversion": [
+                  "OpenAI Compatible"
+                ],
+                "request_policy": [
+                  {
+                    "attempt": 1,
+                    "channel_id": 5501,
+                    "group": "default",
+                    "elapsed_ms": 6,
+                    "decision": {
+                      "action": "attempt",
+                      "reason": "channel_selected",
+                      "source": "routing"
+                    }
+                  },
+                  {
+                    "attempt": 1,
+                    "channel_id": 5501,
+                    "group": "default",
+                    "elapsed_ms": 7943,
+                    "decision": {
+                      "action": "success",
+                      "reason": "request_completed",
+                      "source": "upstream"
+                    }
+                  }
+                ],
+                "usage_billing_path": "upstream",
+                "use_channel": [
+                  "5501"
+                ]
+              },
+              "billing_preference": "wallet_only",
+              "billing_source": "lane_paid_v1",
+              "billing_status": "settlement_unconfirmed",
+              "cache_ratio": 0.5,
+              "cache_tokens": 0,
+              "completion_ratio": 4,
+              "frt": -1000,
+              "group_ratio": 1,
+              "group_ratio_source": "group",
+              "model_price": -1,
+              "model_ratio": 0.075,
+              "request_path": "/v1/chat/completions",
+              "user_group_ratio": -1
+            }
+          }
+        },
+        {
+          "line": 8570,
+          "raw_line_sha256": "34c46ed3fa66b72374101463c55140caaade58cb9b86cf2690ade92b50b90f0b",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:36",
+          "text": "[GIN] 2026/12/07 - 19:59:36 | relay | 202612071059281808467088268d9d60L1HxlGj | 200 |  7.984438499s |       127.0.0.1 |    POST /v1/chat/completions",
+          "json": null
+        }
+      ],
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "time": {
+        "client_started_beijing": "2026-12-07T18:59:27.351+08:00",
+        "client_complete_body_wall_derived": 1796641171.1556964,
+        "client_completed_beijing": "2026-12-07T18:59:31.155+08:00",
+        "client_start_seconds_since_arrivals": 17.178280583000742,
+        "client_complete_body_seconds_since_arrivals": 20.982911634004267,
+        "mock_terminal_wall_derived": 1796641171.15215,
+        "observe_call_wall_duration_ms": 5000.523,
+        "settle_call_wall_duration_ms": 0,
+        "observe_started_wall_exact": null,
+        "observe_returned_wall_exact": null,
+        "observe_exact_wall_stamps_missing_reason": "Original trace retains whole-call duration only; it has no exact phase start/return wall timestamps.",
+        "trace_timestamp_as_recorded": "2026/12/07 - 19:59:36",
+        "gateway_error_timestamp_as_recorded": "2026/12/07 - 19:59:36"
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "negative_row_evidence": {
+        "evidence": {
+          "file": "financial/usage-evidence.jsonl.gz",
+          "file_sha256": "7a754e3803b2d24a5c067f366228e413c8f072927c918731c9706895f3804191",
+          "all_rows_scanned": 4997,
+          "matches": 0
+        },
+        "settlements": {
+          "file": "financial/settlements.jsonl.gz",
+          "file_sha256": "8e0c3e4d48856d124fc99d5cf29037183faaf6bc6cf17c0287a45ed83719b276",
+          "all_rows_scanned": 4997,
+          "matches": 0
+        }
+      },
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "narrowest_proven_stage": "Native response proof succeeded; Observe returned through its unavailable/unconfirmed branch before runtime.Settle; no durable usage evidence exists in the final original snapshot.",
+      "recorded_error": "funded lane runtime authorization unavailable",
+      "settle_called": false,
+      "settle_not_called_evidence": "The only review-trace branch in settleFundedLaneLocked returns before runtime.Settle; settle_ms is zero.",
+      "underlying_observe_error": null,
+      "underlying_error_missing_reason": "The unified service branch does not retain error, receipt or proof-echo mismatch details."
+    },
+    {
+      "ordinal": 2,
+      "request_id": "202612071059325475785518268d9d6uF9hC3kt",
+      "fixture_marker": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:3728",
+      "upstream_attempt_id": "chatcmpl-fundedlane-d7d980ba50df4e2c93a5f4d0bfcdbc41",
+      "original_row_references": {
+        "owners": {
+          "file": "financial/owners.jsonl.gz",
+          "file_sha256": "8b5908075f612aa9a01ffc2b8c0604deb5571053be9ae9962de0b6660fd87176",
+          "line": 3613,
+          "raw_line_sha256": "5ec022568965d02cdc0663c2e812ef37541a50e3f2bf4865c5d620dabc254e0e"
+        },
+        "clients": {
+          "file": "load/clients.jsonl.gz",
+          "file_sha256": "ef182f852ea4dc04f80912eb71fa8ee1c31686dac6e8e4980cc71fd49f48aeb9",
+          "line": 2981,
+          "raw_line_sha256": "44d64997d8d0d9118bea06a27b5b80514c61ef6df178fe8b57acc8982df3c837"
+        },
+        "mocks": {
+          "file": "mock.jsonl.gz",
+          "file_sha256": "8c6b8ebe229d0524188f1d9a247b91dd746046f5cb62e0866e5fe7a1a0641fe8",
+          "line": 2981,
+          "raw_line_sha256": "038197cc3c43178f95270dc9504b69f75476f315fa8a04763349f17f6bdfa2e9"
+        },
+        "traces": {
+          "file": "trace.jsonl.gz",
+          "file_sha256": "14073ced21ba12e67ea967d654819444d4d80cdb783c486c9028737798cc1e61",
+          "line": 3471,
+          "raw_line_sha256": "a36eca126392e2abb294ac20f7ce06357daf25a0b6c5f450a5773261fd0f31fe"
+        },
+        "usage_display": {
+          "file": "financial/usage.jsonl.gz",
+          "file_sha256": "c3e29f9b10024c44e855c0510371d4a5b0d18dedb1af93d8afac4e861754eb2f",
+          "line": 3496,
+          "raw_line_sha256": "478eb6203b0f593009b83d971a22b75774f3ed226d50a18e14ac8448f93dab12"
+        }
+      },
+      "final_owner": {
+        "request_id": "202612071059325475785518268d9d6uF9hC3kt",
+        "user_id": 5301,
+        "token_id": 5401,
+        "token_fingerprint": "a452e40f7e786efec892ccd38ba7de93174f41a0b8f06fe941e23383ed29a36b",
+        "source": "lane_paid_v1",
+        "state": "lane_dispatched_v1",
+        "actual_quota": 0,
+        "pre_consumed": 15,
+        "source_held": 15,
+        "token_held": 15,
+        "paid": 15,
+        "bonus": 0,
+        "reward": 0,
+        "lane_id_v1": "qa_37a50ae688b9_58",
+        "lane_epoch_v1": 1,
+        "lane_generation_v1": 1,
+        "lane_quote_v1": {
+          "group": "default",
+          "model": "gpt-4o-mini",
+          "version": 2,
+          "channel_id": 5501,
+          "group_ratio": 1,
+          "input_limit": 128,
+          "model_ratio": 0.075,
+          "output_limit": 16,
+          "outbound_digest": [
+            254,
+            199,
+            48,
+            10,
+            237,
+            118,
+            29,
+            229,
+            65,
+            213,
+            173,
+            131,
+            10,
+            87,
+            47,
+            109,
+            84,
+            133,
+            197,
+            33,
+            250,
+            184,
+            195,
+            198,
+            27,
+            234,
+            13,
+            58,
+            100,
+            52,
+            147,
+            170
+          ],
+          "completion_ratio": 4,
+          "group_config_version": 0,
+          "provider_contract_digest": "3e8e2a6bb7462ff2c1dc88dd122b962d4bc1f15271afed6541f5df6787eebec3"
+        },
+        "lane_token_revision_v1": 1,
+        "lane_user_auth_version_v1": 1,
+        "lane_user_revision_v1": 1,
+        "last_error_code": "",
+        "next_retry_at": 0,
+        "settlement_log_retry_at": 0,
+        "attempts": 0
+      },
+      "client": {
+        "fixture_id": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:3728",
+        "account": "hot",
+        "attempt": 1,
+        "stream": false,
+        "scheduled_ms": 22368.000000002212,
+        "schedule_lag_ms": 0.7373100015684031,
+        "started_ms": 22368.73731000378,
+        "started_counter": 41300.543642135,
+        "started_wall": 1796641172.5415235,
+        "requested_max_tokens": 16,
+        "status": 200,
+        "request_id": "202612071059325475785518268d9d6uF9hC3kt",
+        "headers_ms": 3506.0396779954317,
+        "upstream_attempt_id": "chatcmpl-fundedlane-d7d980ba50df4e2c93a5f4d0bfcdbc41",
+        "first_ms": 3506.1383259962895,
+        "usage": {
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "total_tokens": 144
+        },
+        "terminal": true,
+        "outcome": "success",
+        "duration_ms": 3506.162902995129
+      },
+      "mock": {
+        "fixture_id": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:3728",
+        "upstream_attempt_id": "chatcmpl-fundedlane-d7d980ba50df4e2c93a5f4d0bfcdbc41",
+        "start_counter": 41302.023320477,
+        "start_wall": 1796641174.0212126,
+        "active": 606,
+        "peak": 619,
+        "usage": {
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "total_tokens": 144
+        },
+        "model": "gpt-4o-mini",
+        "stream": false,
+        "requested_max_tokens": 16,
+        "request_body_sha256": "fec7300aed761de541d5ad830a572f6d5485c521fab8c3c61bea0d3a643493aa",
+        "request_body_bytes": 145,
+        "headers_delay_seconds": 2.0,
+        "headers_ms": 2025.4094080009963,
+        "first_ms": 2025.449518005189,
+        "terminal": true,
+        "duration_ms": 2025.4524320043856
+      },
+      "trace": {
+        "batch_id": "202612071059325475785518268d9d6uF9hC3kt",
+        "batch_size": 1,
+        "dispatch_ms": 2243.587,
+        "funding_epoch": 1,
+        "headers_wait_ms": 2022.762,
+        "holder_generation": 1,
+        "lane_id": "qa_37a50ae688b9_58",
+        "observe_ms": 5033.725,
+        "phase": "terminal",
+        "request_id": "202612071059325475785518268d9d6uF9hC3kt",
+        "reserve_ms": 878.629,
+        "root_token_lock_count": 0,
+        "root_wallet_lock_count": 0,
+        "schema": "funded-lanes-trace-v1",
+        "settle_ms": 0,
+        "settlement_queue_ms": 0,
+        "source": "lane_paid_v1",
+        "state": "review",
+        "token_id": 5401,
+        "user_id": 5301,
+        "write_fence_ms": 220.823
+      },
+      "display": {
+        "log_id": 3496,
+        "request_id": "202612071059325475785518268d9d6uF9hC3kt",
+        "upstream_request_id": "chatcmpl-fundedlane-d7d980ba50df4e2c93a5f4d0bfcdbc41",
+        "user_id": 5301,
+        "token_id": 5401,
+        "channel_id": 5501,
+        "quota": 0,
+        "prompt_tokens": 128,
+        "completion_tokens": 16,
+        "type": 5,
+        "model_name": "gpt-4o-mini",
+        "group": "default",
+        "other": {
+          "admin_info": {
+            "billing_calculated_quota": 14,
+            "output_reservation": {
+              "mode": "enforce",
+              "input_multiplier": 1,
+              "status": "reserved",
+              "input_estimate": 145,
+              "output_limit": 16,
+              "estimated_quota": 40
+            },
+            "request_conversion": [
+              "OpenAI Compatible"
+            ],
+            "request_policy": [
+              {
+                "attempt": 1,
+                "channel_id": 5501,
+                "group": "default",
+                "elapsed_ms": 112,
+                "decision": {
+                  "action": "attempt",
+                  "reason": "channel_selected",
+                  "source": "routing"
+                }
+              },
+              {
+                "attempt": 1,
+                "channel_id": 5501,
+                "group": "default",
+                "elapsed_ms": 8350,
+                "decision": {
+                  "action": "success",
+                  "reason": "request_completed",
+                  "source": "upstream"
+                }
+              }
+            ],
+            "usage_billing_path": "upstream",
+            "use_channel": [
+              "5501"
+            ]
+          },
+          "billing_preference": "wallet_only",
+          "billing_source": "lane_paid_v1",
+          "billing_status": "settlement_unconfirmed",
+          "cache_ratio": 0.5,
+          "cache_tokens": 0,
+          "completion_ratio": 4,
+          "content_parts": [
+            {
+              "key": "Usage recorded; billing settlement is unconfirmed"
+            }
+          ],
+          "frt": -1000,
+          "group_ratio": 1,
+          "group_ratio_source": "group",
+          "model_price": -1,
+          "model_ratio": 0.075,
+          "request_path": "/v1/chat/completions",
+          "user_group_ratio": -1
+        }
+      },
+      "original_gateway_lines": [
+        {
+          "line": 10744,
+          "raw_line_sha256": "4c7723f862d8216f18c45d35e865f0e7224759573aa92639dd0e9fe193cba899",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:41",
+          "text": "[SYS] 2026/12/07 - 19:59:41 | funded_lane_trace {\"batch_id\":\"202612071059325475785518268d9d6uF9hC3kt\",\"batch_size\":1,\"dispatch_ms\":2243.587,\"funding_epoch\":1,\"headers_wait_ms\":2022.762,\"holder_generation\":1,\"lane_id\":\"qa_37a50ae688b9_58\",\"observe_ms\":5033.725,\"phase\":\"terminal\",\"request_id\":\"202612071059325475785518268d9d6uF9hC3kt\",\"reserve_ms\":878.629,\"root_token_lock_count\":0,\"root_wallet_lock_count\":0,\"schema\":\"funded-lanes-trace-v1\",\"settle_ms\":0,\"settlement_queue_ms\":0,\"source\":\"lane_paid_v1\",\"state\":\"review\",\"token_id\":5401,\"user_id\":5301,\"write_fence_ms\":220.823} ",
+          "json": {
+            "batch_id": "202612071059325475785518268d9d6uF9hC3kt",
+            "batch_size": 1,
+            "dispatch_ms": 2243.587,
+            "funding_epoch": 1,
+            "headers_wait_ms": 2022.762,
+            "holder_generation": 1,
+            "lane_id": "qa_37a50ae688b9_58",
+            "observe_ms": 5033.725,
+            "phase": "terminal",
+            "request_id": "202612071059325475785518268d9d6uF9hC3kt",
+            "reserve_ms": 878.629,
+            "root_token_lock_count": 0,
+            "root_wallet_lock_count": 0,
+            "schema": "funded-lanes-trace-v1",
+            "settle_ms": 0,
+            "settlement_queue_ms": 0,
+            "source": "lane_paid_v1",
+            "state": "review",
+            "token_id": 5401,
+            "user_id": 5301,
+            "write_fence_ms": 220.823
+          }
+        },
+        {
+          "line": 10745,
+          "raw_line_sha256": "ea1dcdb2b881de94a2580c2152d77e4c54ab522dea703ab1b7caaec72f388d5e",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:41",
+          "text": "[ERR] 2026/12/07 - 19:59:41 | 202612071059325475785518268d9d6uF9hC3kt | error settling billing: funded lane runtime authorization unavailable ",
+          "json": null
+        },
+        {
+          "line": 10747,
+          "raw_line_sha256": "90b8722aa7a26c47849784dd5000a02f42ce5a95a0a148f2dbf62743c732a201",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:41",
+          "text": "[INFO] 2026/12/07 - 19:59:41 | 202612071059325475785518268d9d6uF9hC3kt | record consume log: userId=5301, params={\"channel_id\":5501,\"prompt_tokens\":128,\"completion_tokens\":16,\"model_name\":\"gpt-4o-mini\",\"token_name\":\"fundedqa_hot\",\"quota\":0,\"content\":[{\"key\":\"Usage recorded; billing settlement is unconfirmed\"}],\"token_id\":5401,\"use_time_seconds\":4,\"is_stream\":false,\"group\":\"default\",\"other\":{\"admin_info\":{\"billing_calculated_quota\":14,\"output_reservation\":{\"mode\":\"enforce\",\"input_multiplier\":1,\"status\":\"reserved\",\"input_estimate\":145,\"output_limit\":16,\"estimated_quota\":40},\"request_conversion\":[\"OpenAI Compatible\"],\"request_policy\":[{\"attempt\":1,\"channel_id\":5501,\"group\":\"default\",\"elapsed_ms\":112,\"decision\":{\"action\":\"attempt\",\"reason\":\"channel_selected\",\"source\":\"routing\"}},{\"attempt\":1,\"channel_id\":5501,\"group\":\"default\",\"elapsed_ms\":8350,\"decision\":{\"action\":\"success\",\"reason\":\"request_completed\",\"source\":\"upstream\"}}],\"usage_billing_path\":\"upstream\",\"use_channel\":[\"5501\"]},\"billing_preference\":\"wallet_only\",\"billing_source\":\"lane_paid_v1\",\"billing_status\":\"settlement_unconfirmed\",\"cache_ratio\":0.5,\"cache_tokens\":0,\"completion_ratio\":4,\"frt\":-1000,\"group_ratio\":1,\"group_ratio_source\":\"group\",\"model_price\":-1,\"model_ratio\":0.075,\"request_path\":\"/v1/chat/completions\",\"user_group_ratio\":-1}} ",
+          "json": {
+            "channel_id": 5501,
+            "prompt_tokens": 128,
+            "completion_tokens": 16,
+            "model_name": "gpt-4o-mini",
+            "token_name": "fundedqa_hot",
+            "quota": 0,
+            "content": [
+              {
+                "key": "Usage recorded; billing settlement is unconfirmed"
+              }
+            ],
+            "token_id": 5401,
+            "use_time_seconds": 4,
+            "is_stream": false,
+            "group": "default",
+            "other": {
+              "admin_info": {
+                "billing_calculated_quota": 14,
+                "output_reservation": {
+                  "mode": "enforce",
+                  "input_multiplier": 1,
+                  "status": "reserved",
+                  "input_estimate": 145,
+                  "output_limit": 16,
+                  "estimated_quota": 40
+                },
+                "request_conversion": [
+                  "OpenAI Compatible"
+                ],
+                "request_policy": [
+                  {
+                    "attempt": 1,
+                    "channel_id": 5501,
+                    "group": "default",
+                    "elapsed_ms": 112,
+                    "decision": {
+                      "action": "attempt",
+                      "reason": "channel_selected",
+                      "source": "routing"
+                    }
+                  },
+                  {
+                    "attempt": 1,
+                    "channel_id": 5501,
+                    "group": "default",
+                    "elapsed_ms": 8350,
+                    "decision": {
+                      "action": "success",
+                      "reason": "request_completed",
+                      "source": "upstream"
+                    }
+                  }
+                ],
+                "usage_billing_path": "upstream",
+                "use_channel": [
+                  "5501"
+                ]
+              },
+              "billing_preference": "wallet_only",
+              "billing_source": "lane_paid_v1",
+              "billing_status": "settlement_unconfirmed",
+              "cache_ratio": 0.5,
+              "cache_tokens": 0,
+              "completion_ratio": 4,
+              "frt": -1000,
+              "group_ratio": 1,
+              "group_ratio_source": "group",
+              "model_price": -1,
+              "model_ratio": 0.075,
+              "request_path": "/v1/chat/completions",
+              "user_group_ratio": -1
+            }
+          }
+        },
+        {
+          "line": 10749,
+          "raw_line_sha256": "46288f3a24311de17db0757ada9e8110a17625b7f516c1d71ff636cb57071c0a",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:41",
+          "text": "[GIN] 2026/12/07 - 19:59:41 | relay | 202612071059325475785518268d9d6uF9hC3kt | 200 |  8.561636768s |       127.0.0.1 |    POST /v1/chat/completions",
+          "json": null
+        }
+      ],
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "time": {
+        "client_started_beijing": "2026-12-07T18:59:32.541+08:00",
+        "client_complete_body_wall_derived": 1796641176.0476863,
+        "client_completed_beijing": "2026-12-07T18:59:36.047+08:00",
+        "client_start_seconds_since_arrivals": 22.36873731000378,
+        "client_complete_body_seconds_since_arrivals": 25.87490021299891,
+        "mock_terminal_wall_derived": 1796641176.046665,
+        "observe_call_wall_duration_ms": 5033.725,
+        "settle_call_wall_duration_ms": 0,
+        "observe_started_wall_exact": null,
+        "observe_returned_wall_exact": null,
+        "observe_exact_wall_stamps_missing_reason": "Original trace retains whole-call duration only; it has no exact phase start/return wall timestamps.",
+        "trace_timestamp_as_recorded": "2026/12/07 - 19:59:41",
+        "gateway_error_timestamp_as_recorded": "2026/12/07 - 19:59:41"
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "negative_row_evidence": {
+        "evidence": {
+          "file": "financial/usage-evidence.jsonl.gz",
+          "file_sha256": "7a754e3803b2d24a5c067f366228e413c8f072927c918731c9706895f3804191",
+          "all_rows_scanned": 4997,
+          "matches": 0
+        },
+        "settlements": {
+          "file": "financial/settlements.jsonl.gz",
+          "file_sha256": "8e0c3e4d48856d124fc99d5cf29037183faaf6bc6cf17c0287a45ed83719b276",
+          "all_rows_scanned": 4997,
+          "matches": 0
+        }
+      },
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "narrowest_proven_stage": "Native response proof succeeded; Observe returned through its unavailable/unconfirmed branch before runtime.Settle; no durable usage evidence exists in the final original snapshot.",
+      "recorded_error": "funded lane runtime authorization unavailable",
+      "settle_called": false,
+      "settle_not_called_evidence": "The only review-trace branch in settleFundedLaneLocked returns before runtime.Settle; settle_ms is zero.",
+      "underlying_observe_error": null,
+      "underlying_error_missing_reason": "The unified service branch does not retain error, receipt or proof-echo mismatch details."
+    },
+    {
+      "ordinal": 3,
+      "request_id": "202612071059336051605058268d9d6F1U5PQ3H",
+      "fixture_marker": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:3442",
+      "upstream_attempt_id": "chatcmpl-fundedlane-af7bba033c114ded9b81e04134599bce",
+      "original_row_references": {
+        "owners": {
+          "file": "financial/owners.jsonl.gz",
+          "file_sha256": "8b5908075f612aa9a01ffc2b8c0604deb5571053be9ae9962de0b6660fd87176",
+          "line": 3799,
+          "raw_line_sha256": "57ca26b0e31f7353b01c1da453530def846e26221f4d690a602f062447a60116"
+        },
+        "clients": {
+          "file": "load/clients.jsonl.gz",
+          "file_sha256": "ef182f852ea4dc04f80912eb71fa8ee1c31686dac6e8e4980cc71fd49f48aeb9",
+          "line": 3387,
+          "raw_line_sha256": "bc6fdfc9089426129fdfe8165ec600affb9dfd5cfd48f36453702d2f68639bd2"
+        },
+        "mocks": {
+          "file": "mock.jsonl.gz",
+          "file_sha256": "8c6b8ebe229d0524188f1d9a247b91dd746046f5cb62e0866e5fe7a1a0641fe8",
+          "line": 3385,
+          "raw_line_sha256": "a6693197a746e4b3c6ccab33976c067b51c9aba3e41d136d863d4224cbc5b064"
+        },
+        "traces": {
+          "file": "trace.jsonl.gz",
+          "file_sha256": "14073ced21ba12e67ea967d654819444d4d80cdb783c486c9028737798cc1e61",
+          "line": 3752,
+          "raw_line_sha256": "bc8038dbea0950d15430b897f9c53c5bbfbb2f10d159e4f07fad0ee938e7bdb9"
+        },
+        "usage_display": {
+          "file": "financial/usage.jsonl.gz",
+          "file_sha256": "c3e29f9b10024c44e855c0510371d4a5b0d18dedb1af93d8afac4e861754eb2f",
+          "line": 3781,
+          "raw_line_sha256": "7c142f70e9aa29469db42f8440d36fbfa5cc5a21da22dedce9b6c5685bec76f0"
+        }
+      },
+      "final_owner": {
+        "request_id": "202612071059336051605058268d9d6F1U5PQ3H",
+        "user_id": 5301,
+        "token_id": 5401,
+        "token_fingerprint": "a452e40f7e786efec892ccd38ba7de93174f41a0b8f06fe941e23383ed29a36b",
+        "source": "lane_paid_v1",
+        "state": "lane_dispatched_v1",
+        "actual_quota": 0,
+        "pre_consumed": 15,
+        "source_held": 15,
+        "token_held": 15,
+        "paid": 15,
+        "bonus": 0,
+        "reward": 0,
+        "lane_id_v1": "qa_37a50ae688b9_40",
+        "lane_epoch_v1": 1,
+        "lane_generation_v1": 1,
+        "lane_quote_v1": {
+          "group": "default",
+          "model": "gpt-4o-mini",
+          "version": 2,
+          "channel_id": 5501,
+          "group_ratio": 1,
+          "input_limit": 128,
+          "model_ratio": 0.075,
+          "output_limit": 16,
+          "outbound_digest": [
+            248,
+            52,
+            86,
+            135,
+            21,
+            48,
+            178,
+            45,
+            207,
+            134,
+            9,
+            194,
+            20,
+            206,
+            223,
+            19,
+            152,
+            108,
+            205,
+            81,
+            96,
+            163,
+            243,
+            191,
+            233,
+            208,
+            194,
+            161,
+            225,
+            64,
+            23,
+            93
+          ],
+          "completion_ratio": 4,
+          "group_config_version": 0,
+          "provider_contract_digest": "3e8e2a6bb7462ff2c1dc88dd122b962d4bc1f15271afed6541f5df6787eebec3"
+        },
+        "lane_token_revision_v1": 1,
+        "lane_user_auth_version_v1": 1,
+        "lane_user_revision_v1": 1,
+        "last_error_code": "",
+        "next_retry_at": 0,
+        "settlement_log_retry_at": 0,
+        "attempts": 0
+      },
+      "client": {
+        "fixture_id": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:3442",
+        "account": "hot",
+        "attempt": 1,
+        "stream": false,
+        "scheduled_ms": 20652.000000001863,
+        "schedule_lag_ms": 2.2074629960116,
+        "started_ms": 20654.207462997874,
+        "started_counter": 41298.829112288,
+        "started_wall": 1796641170.826993,
+        "requested_max_tokens": 16,
+        "status": 200,
+        "request_id": "202612071059336051605058268d9d6F1U5PQ3H",
+        "headers_ms": 7545.158360000642,
+        "upstream_attempt_id": "chatcmpl-fundedlane-af7bba033c114ded9b81e04134599bce",
+        "first_ms": 7545.198771003925,
+        "usage": {
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "total_tokens": 144
+        },
+        "terminal": true,
+        "outcome": "success",
+        "duration_ms": 7545.207784001832
+      },
+      "mock": {
+        "fixture_id": "fundedqa:37a50ae688b9:3c5a653181fa:hot:short:3442",
+        "upstream_attempt_id": "chatcmpl-fundedlane-af7bba033c114ded9b81e04134599bce",
+        "start_counter": 41304.347775315,
+        "start_wall": 1796641176.3456638,
+        "active": 730,
+        "peak": 730,
+        "usage": {
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "total_tokens": 144
+        },
+        "model": "gpt-4o-mini",
+        "stream": false,
+        "requested_max_tokens": 16,
+        "request_body_sha256": "f83456871530b22dcf8609c214cedf13986ccd5160a3f3bfe9d0c2a1e140175d",
+        "request_body_bytes": 145,
+        "headers_delay_seconds": 2.0,
+        "headers_ms": 2021.5505930027575,
+        "first_ms": 2021.5856959985103,
+        "terminal": true,
+        "duration_ms": 2021.5888599996106
+      },
+      "trace": {
+        "batch_id": "202612071059336051605058268d9d6F1U5PQ3H",
+        "batch_size": 1,
+        "dispatch_ms": 3299.35,
+        "funding_epoch": 1,
+        "headers_wait_ms": 2023.879,
+        "holder_generation": 1,
+        "lane_id": "qa_37a50ae688b9_40",
+        "observe_ms": 5000.029,
+        "phase": "terminal",
+        "request_id": "202612071059336051605058268d9d6F1U5PQ3H",
+        "reserve_ms": 1435.884,
+        "root_token_lock_count": 0,
+        "root_wallet_lock_count": 0,
+        "schema": "funded-lanes-trace-v1",
+        "settle_ms": 0,
+        "settlement_queue_ms": 0,
+        "source": "lane_paid_v1",
+        "state": "review",
+        "token_id": 5401,
+        "user_id": 5301,
+        "write_fence_ms": 1275.468
+      },
+      "display": {
+        "log_id": 3781,
+        "request_id": "202612071059336051605058268d9d6F1U5PQ3H",
+        "upstream_request_id": "chatcmpl-fundedlane-af7bba033c114ded9b81e04134599bce",
+        "user_id": 5301,
+        "token_id": 5401,
+        "channel_id": 5501,
+        "quota": 0,
+        "prompt_tokens": 128,
+        "completion_tokens": 16,
+        "type": 5,
+        "model_name": "gpt-4o-mini",
+        "group": "default",
+        "other": {
+          "admin_info": {
+            "billing_calculated_quota": 14,
+            "output_reservation": {
+              "mode": "enforce",
+              "input_multiplier": 1,
+              "status": "reserved",
+              "input_estimate": 145,
+              "output_limit": 16,
+              "estimated_quota": 40
+            },
+            "request_conversion": [
+              "OpenAI Compatible"
+            ],
+            "request_policy": [
+              {
+                "attempt": 1,
+                "channel_id": 5501,
+                "group": "default",
+                "elapsed_ms": 3,
+                "decision": {
+                  "action": "attempt",
+                  "reason": "channel_selected",
+                  "source": "routing"
+                }
+              },
+              {
+                "attempt": 1,
+                "channel_id": 5501,
+                "group": "default",
+                "elapsed_ms": 9741,
+                "decision": {
+                  "action": "success",
+                  "reason": "request_completed",
+                  "source": "upstream"
+                }
+              }
+            ],
+            "usage_billing_path": "upstream",
+            "use_channel": [
+              "5501"
+            ]
+          },
+          "billing_preference": "wallet_only",
+          "billing_source": "lane_paid_v1",
+          "billing_status": "settlement_unconfirmed",
+          "cache_ratio": 0.5,
+          "cache_tokens": 0,
+          "completion_ratio": 4,
+          "content_parts": [
+            {
+              "key": "Usage recorded; billing settlement is unconfirmed"
+            }
+          ],
+          "frt": -1000,
+          "group_ratio": 1,
+          "group_ratio_source": "group",
+          "model_price": -1,
+          "model_ratio": 0.075,
+          "request_path": "/v1/chat/completions",
+          "user_group_ratio": -1
+        }
+      },
+      "original_gateway_lines": [
+        {
+          "line": 11620,
+          "raw_line_sha256": "6fa4683b6fe71f2484da3d17de49eee8ece61fe6e0f2d421cb196fe09f089959",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:43",
+          "text": "[SYS] 2026/12/07 - 19:59:43 | funded_lane_trace {\"batch_id\":\"202612071059336051605058268d9d6F1U5PQ3H\",\"batch_size\":1,\"dispatch_ms\":3299.35,\"funding_epoch\":1,\"headers_wait_ms\":2023.879,\"holder_generation\":1,\"lane_id\":\"qa_37a50ae688b9_40\",\"observe_ms\":5000.029,\"phase\":\"terminal\",\"request_id\":\"202612071059336051605058268d9d6F1U5PQ3H\",\"reserve_ms\":1435.884,\"root_token_lock_count\":0,\"root_wallet_lock_count\":0,\"schema\":\"funded-lanes-trace-v1\",\"settle_ms\":0,\"settlement_queue_ms\":0,\"source\":\"lane_paid_v1\",\"state\":\"review\",\"token_id\":5401,\"user_id\":5301,\"write_fence_ms\":1275.468} ",
+          "json": {
+            "batch_id": "202612071059336051605058268d9d6F1U5PQ3H",
+            "batch_size": 1,
+            "dispatch_ms": 3299.35,
+            "funding_epoch": 1,
+            "headers_wait_ms": 2023.879,
+            "holder_generation": 1,
+            "lane_id": "qa_37a50ae688b9_40",
+            "observe_ms": 5000.029,
+            "phase": "terminal",
+            "request_id": "202612071059336051605058268d9d6F1U5PQ3H",
+            "reserve_ms": 1435.884,
+            "root_token_lock_count": 0,
+            "root_wallet_lock_count": 0,
+            "schema": "funded-lanes-trace-v1",
+            "settle_ms": 0,
+            "settlement_queue_ms": 0,
+            "source": "lane_paid_v1",
+            "state": "review",
+            "token_id": 5401,
+            "user_id": 5301,
+            "write_fence_ms": 1275.468
+          }
+        },
+        {
+          "line": 11621,
+          "raw_line_sha256": "b74d10d87a2191bedb2aaca3865994c30e6e74d9cb0fef4c5ffba9df57837882",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:43",
+          "text": "[ERR] 2026/12/07 - 19:59:43 | 202612071059336051605058268d9d6F1U5PQ3H | error settling billing: funded lane runtime authorization unavailable ",
+          "json": null
+        },
+        {
+          "line": 11622,
+          "raw_line_sha256": "6597519973d3525c2ad7758452bafea10c60b4869485c64eb51c380e9a259f35",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:43",
+          "text": "[INFO] 2026/12/07 - 19:59:43 | 202612071059336051605058268d9d6F1U5PQ3H | record consume log: userId=5301, params={\"channel_id\":5501,\"prompt_tokens\":128,\"completion_tokens\":16,\"model_name\":\"gpt-4o-mini\",\"token_name\":\"fundedqa_hot\",\"quota\":0,\"content\":[{\"key\":\"Usage recorded; billing settlement is unconfirmed\"}],\"token_id\":5401,\"use_time_seconds\":5,\"is_stream\":false,\"group\":\"default\",\"other\":{\"admin_info\":{\"billing_calculated_quota\":14,\"output_reservation\":{\"mode\":\"enforce\",\"input_multiplier\":1,\"status\":\"reserved\",\"input_estimate\":145,\"output_limit\":16,\"estimated_quota\":40},\"request_conversion\":[\"OpenAI Compatible\"],\"request_policy\":[{\"attempt\":1,\"channel_id\":5501,\"group\":\"default\",\"elapsed_ms\":3,\"decision\":{\"action\":\"attempt\",\"reason\":\"channel_selected\",\"source\":\"routing\"}},{\"attempt\":1,\"channel_id\":5501,\"group\":\"default\",\"elapsed_ms\":9741,\"decision\":{\"action\":\"success\",\"reason\":\"request_completed\",\"source\":\"upstream\"}}],\"usage_billing_path\":\"upstream\",\"use_channel\":[\"5501\"]},\"billing_preference\":\"wallet_only\",\"billing_source\":\"lane_paid_v1\",\"billing_status\":\"settlement_unconfirmed\",\"cache_ratio\":0.5,\"cache_tokens\":0,\"completion_ratio\":4,\"frt\":-1000,\"group_ratio\":1,\"group_ratio_source\":\"group\",\"model_price\":-1,\"model_ratio\":0.075,\"request_path\":\"/v1/chat/completions\",\"user_group_ratio\":-1}} ",
+          "json": {
+            "channel_id": 5501,
+            "prompt_tokens": 128,
+            "completion_tokens": 16,
+            "model_name": "gpt-4o-mini",
+            "token_name": "fundedqa_hot",
+            "quota": 0,
+            "content": [
+              {
+                "key": "Usage recorded; billing settlement is unconfirmed"
+              }
+            ],
+            "token_id": 5401,
+            "use_time_seconds": 5,
+            "is_stream": false,
+            "group": "default",
+            "other": {
+              "admin_info": {
+                "billing_calculated_quota": 14,
+                "output_reservation": {
+                  "mode": "enforce",
+                  "input_multiplier": 1,
+                  "status": "reserved",
+                  "input_estimate": 145,
+                  "output_limit": 16,
+                  "estimated_quota": 40
+                },
+                "request_conversion": [
+                  "OpenAI Compatible"
+                ],
+                "request_policy": [
+                  {
+                    "attempt": 1,
+                    "channel_id": 5501,
+                    "group": "default",
+                    "elapsed_ms": 3,
+                    "decision": {
+                      "action": "attempt",
+                      "reason": "channel_selected",
+                      "source": "routing"
+                    }
+                  },
+                  {
+                    "attempt": 1,
+                    "channel_id": 5501,
+                    "group": "default",
+                    "elapsed_ms": 9741,
+                    "decision": {
+                      "action": "success",
+                      "reason": "request_completed",
+                      "source": "upstream"
+                    }
+                  }
+                ],
+                "usage_billing_path": "upstream",
+                "use_channel": [
+                  "5501"
+                ]
+              },
+              "billing_preference": "wallet_only",
+              "billing_source": "lane_paid_v1",
+              "billing_status": "settlement_unconfirmed",
+              "cache_ratio": 0.5,
+              "cache_tokens": 0,
+              "completion_ratio": 4,
+              "frt": -1000,
+              "group_ratio": 1,
+              "group_ratio_source": "group",
+              "model_price": -1,
+              "model_ratio": 0.075,
+              "request_path": "/v1/chat/completions",
+              "user_group_ratio": -1
+            }
+          }
+        },
+        {
+          "line": 11628,
+          "raw_line_sha256": "bba36d3b7e08201d5b207c58e7780127de90c6c62bd2a44ba0566a58824730ee",
+          "timestamp_as_recorded": "2026/12/07 - 19:59:43",
+          "text": "[GIN] 2026/12/07 - 19:59:43 | relay | 202612071059336051605058268d9d6F1U5PQ3H | 200 |  9.772869837s |       127.0.0.1 |    POST /v1/chat/completions",
+          "json": null
+        }
+      ],
+      "original_attempt_checks": {
+        "client_rows": 1,
+        "client_arrivals_for_marker": 1,
+        "mock_rows_for_marker": 1,
+        "mock_rows_for_attempt": 1,
+        "client_attempt": 1,
+        "quote_outbound_digest_equals_mock_request_body_sha256": true,
+        "native_response_proof_passed_before_observe": true,
+        "client_complete_json_body_with_content_stop_and_usage": true,
+        "proof_source": "Frozen read_body consumes to EOF; observe_frame requires nonempty content, stop finish and exact usage. A review trace occurs only after native response.proof() succeeds."
+      },
+      "time": {
+        "client_started_beijing": "2026-12-07T18:59:30.826+08:00",
+        "client_complete_body_wall_derived": 1796641178.3722007,
+        "client_completed_beijing": "2026-12-07T18:59:38.372+08:00",
+        "client_start_seconds_since_arrivals": 20.654207462997874,
+        "client_complete_body_seconds_since_arrivals": 28.199415246999706,
+        "mock_terminal_wall_derived": 1796641178.3672526,
+        "observe_call_wall_duration_ms": 5000.029,
+        "settle_call_wall_duration_ms": 0,
+        "observe_started_wall_exact": null,
+        "observe_returned_wall_exact": null,
+        "observe_exact_wall_stamps_missing_reason": "Original trace retains whole-call duration only; it has no exact phase start/return wall timestamps.",
+        "trace_timestamp_as_recorded": "2026/12/07 - 19:59:43",
+        "gateway_error_timestamp_as_recorded": "2026/12/07 - 19:59:43"
+      },
+      "final_usage_evidence_rows": 0,
+      "final_settlement_event_rows": 0,
+      "negative_row_evidence": {
+        "evidence": {
+          "file": "financial/usage-evidence.jsonl.gz",
+          "file_sha256": "7a754e3803b2d24a5c067f366228e413c8f072927c918731c9706895f3804191",
+          "all_rows_scanned": 4997,
+          "matches": 0
+        },
+        "settlements": {
+          "file": "financial/settlements.jsonl.gz",
+          "file_sha256": "8e0c3e4d48856d124fc99d5cf29037183faaf6bc6cf17c0287a45ed83719b276",
+          "all_rows_scanned": 4997,
+          "matches": 0
+        }
+      },
+      "classification": "observe_not_acknowledged_at_five_second_budget_boundary",
+      "narrowest_proven_stage": "Native response proof succeeded; Observe returned through its unavailable/unconfirmed branch before runtime.Settle; no durable usage evidence exists in the final original snapshot.",
+      "recorded_error": "funded lane runtime authorization unavailable",
+      "settle_called": false,
+      "settle_not_called_evidence": "The only review-trace branch in settleFundedLaneLocked returns before runtime.Settle; settle_ms is zero.",
+      "underlying_observe_error": null,
+      "underlying_error_missing_reason": "The unified service branch does not retain error, receipt or proof-echo mismatch details."
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/financial/owners.jsonl.gz",
+      "bytes": 465061,
+      "sha256": "8b5908075f612aa9a01ffc2b8c0604deb5571053be9ae9962de0b6660fd87176"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/load/clients.jsonl.gz",
+      "bytes": 716160,
+      "sha256": "ef182f852ea4dc04f80912eb71fa8ee1c31686dac6e8e4980cc71fd49f48aeb9"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/mock.jsonl.gz",
+      "bytes": 648587,
+      "sha256": "8c6b8ebe229d0524188f1d9a247b91dd746046f5cb62e0866e5fe7a1a0641fe8"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/trace.jsonl.gz",
+      "bytes": 346543,
+      "sha256": "14073ced21ba12e67ea967d654819444d4d80cdb783c486c9028737798cc1e61"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/financial/usage-evidence.jsonl.gz",
+      "bytes": 758751,
+      "sha256": "7a754e3803b2d24a5c067f366228e413c8f072927c918731c9706895f3804191"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/financial/settlements.jsonl.gz",
+      "bytes": 537598,
+      "sha256": "8e0c3e4d48856d124fc99d5cf29037183faaf6bc6cf17c0287a45ed83719b276"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/financial/usage.jsonl.gz",
+      "bytes": 377218,
+      "sha256": "c3e29f9b10024c44e855c0510371d4a5b0d18dedb1af93d8afac4e861754eb2f"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/gateway.log.gz",
+      "bytes": 739691,
+      "sha256": "a79a31a15fc3b0beb0cc53f38fd33f29e9c1484f0fa7afa4bb8ccbd4fa900be9"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/load/load-clock.json",
+      "bytes": 1047,
+      "sha256": "c43c665f6155b0bf5730fec10542b4f3dd7b34a36452840e8d6fe0edbcc55bff"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/load/load-summary.json",
+      "bytes": 1802,
+      "sha256": "ecbac25c16b7c5b5115e7873cc4dc28627d218282466f21aab6226bfa62bed3d"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/profile-summary.json",
+      "bytes": 282991,
+      "sha256": "a75e651d83fe7163e4d4e862162ed7e2aabfa40a693fb3bcc4e7f0231dcafc97"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/financial/after-snapshot.json",
+      "bytes": 688,
+      "sha256": "6e71dd0e205bcfcb2fe33a1db52ba969356fb44faa3980df6cbbe01612e3dd73"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/trace-extraction.json",
+      "bytes": 256,
+      "sha256": "8591a69deceb4a2d7104b883ffba8f0b6053a29ed59aa847c799dc911ae36f22"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/cleanup.json",
+      "bytes": 60,
+      "sha256": "49ef2a7c673bb8c76c754fb5a361eba03d7d76bebad88621e32c18d5fbabb1a3"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000/provenance.json",
+      "bytes": 14502,
+      "sha256": "ee759cf1f37c9660bd15f211310f614efea75532545d6866ec295dc5f454cc65"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000.config.json",
+      "bytes": 9690,
+      "sha256": "74d2d1f91db0dd9cbf6157e1ab2dc4fee2454b4e47d6400fd4168187cb777101"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-10000.plan.json",
+      "bytes": 9075,
+      "sha256": "e873e59d9cdd12b036f6a96d455ba3850d91f40f8dfca9fe90c064361ff10eda"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/profile-pg-driver-preflight.json",
+      "bytes": 32035,
+      "sha256": "5492878f86abb487ac7130573e62c90aeda8a0dee7c1cc6265a978e0e6bc0d31"
+    },
+    {
+      "path": "/workspace/scratch/8e02e9fbbd4c/validation/release-cdf8128e-manifest.json",
+      "bytes": 51305,
+      "sha256": "43a7b9ef6859a484f4fd6f74e3f15a5448b328cd97254a6d7e3262623cd6221f"
+    }
+  ],
+  "generator": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/index_unresolved_profile.py",
+    "bytes": 18336,
+    "sha256": "803d203d51f4b6dab74aff7c5b348e7b8c0db741b73f75e018d258061324738f"
+  },
+  "comparison_schema_reference": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/880e8263-unresolved20-index.json",
+    "bytes": 81810,
+    "sha256": "13b029b5647dacf8a4bbc0cf3f580fa3f343faa33454d2930d31f328590c6b93"
+  },
+  "created_wall": 1796641686.2329314,
+  "extraction_seconds": 1.4348821640014648,
+  "financial_mutations": 0,
+  "database_connections_opened": 0
+}

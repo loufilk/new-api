@@ -48,6 +48,59 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   original 90-second-lease gateway crash remain unstarted. Both bf capacity
   failures also remain failed. Performance qualification is pending.
 
+## cdf8128e instrumented cost checkpoint
+
+- A separate, frozen no-fault profile reused all four clean CDF binaries and
+  the original 30-second 10k/60-control arrival plan, 64 grants, 16/4/16 pools,
+  GOMAXPROCS=2, two-second headers and complete 120-second streams. It has no
+  SIGTERM and retains its declared 30-second financial observation and false
+  formal acceptance.
+- All 5,030 planned requests succeeded, including all 500 long streams, with
+  zero retries, unissued requests or active work after natural HTTP drain.
+  Successful-response first_ms P95 is 8,631.95 ms; short/SSE/control cohorts
+  are 8,698 / 8,338 / 5,172 ms and still exceed the fixed latency limits.
+  Buffered Chat first_ms measures complete-body receipt; SSE measures first
+  content. It is not raw transport TTFB.
+- Final original finance is 4,997 lane settled, three lane dispatched and 30
+  ordinary settled. The three dispatched owners retain 45 quota; lane spent
+  is 69,958, all 64 grants remain open and returns/replays are zero. All 5,027
+  settled original IDs match complete PG/ClickHouse tuples, hashes and ACKs.
+  Original attempts, body digests, root and per-grant paid/finite-Key budgets,
+  and used statistics reconcile. The original financial observation failed.
+- The three unresolved original IDs each have one complete buffered HTTP 200
+  attempt and matching body digest. Observe consumed 5,000.029 to 5,033.725 ms,
+  Settle was never called, and neither durable usage nor a settlement exists.
+  The existing unified unavailable error cannot distinguish pool acquisition,
+  a specific authority SQL, or a missing acknowledgement; the full input-hash
+  and original-line evidence index preserves that diagnostic boundary.
+- The matched before-http through second-35 PGSS window confirms the scoped
+  permission repair reduces the nested retired predicate mean from 2.380 to
+  1.496 ms while its calls rise from 27,011 to 30,689. Completed owner INSERT
+  calls rise from 4,844 to 5,000 and settlement INSERT calls from 3,020 to 4,161;
+  these statement counts do not replace final transaction reconciliation.
+- During matched seconds 5 through 30, request-pool cumulative wait falls
+  from 14,925.7 to 8,722.1 seconds; both runs still show all 26 sampled request
+  pool observations at 16/16. PG commits rise from 82,210 to 89,842. Top-level
+  SQL execution is 99.453 versus 95.393 seconds, with the two top-level guards
+  comprising 64.94% versus 57.36%. Nested execution is recorded separately and
+  never added. Stable-PID backend CPU is at least 102.32 versus 107.45 CPU
+  seconds; new/disappeared PID coverage is retained, and SQL elapsed is not CPU.
+- Idle-in-transaction cumulative time remains about 396.05 versus 387.40
+  seconds. Writer/runtime shared-row-lock statements average about 0.041 /
+  0.036 ms in CDF; the sampled waits do not establish a MultiXact bottleneck.
+  This evidence supports reducing transaction service and client round-trip
+  costs, rather than attributing the complete tail to the permission query.
+- All 11 additional identity-fenced process observations recorded actual
+  GOMAXPROCS=2 with GOGC/GOMEMLIMIT/GODEBUG unset. The namespace exposes no
+  matching cgroup2 mount, so CPU-limit observations remain explicitly missing.
+  Added observation cost is retained: median 11.07 ms, maximum 93.05 ms.
+  This is an instrumentation difference from the 880 profile.
+- All services and readers stopped. Source, four binaries, configuration and
+  external diagnostic scripts match their original hashes after cleanup.
+  Successor formal stages remain unstarted. A separate read-only complete-schema
+  experiment is evaluating a CASE-gated query plan before any further source
+  change; every live authority predicate and all five financial stages remain.
+
 ## cdf8128e end-to-end diagnostic checkpoint
 
 - Clean candidate `cdf8128e4d4171d44545f9932d59455fcc7d176f` includes the
