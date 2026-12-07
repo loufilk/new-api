@@ -104,7 +104,7 @@ def setup(args):
         "protocol": "native-openai-text-bounded-v1", "channel_id": 5501, "origin": args.mock_origin, "model": "gpt-4o-mini",
         "credential_sha256": hashlib.sha256(b"synthetic-funded-lane-provider").hexdigest(), "organization": "",
         "billing_policy_version": "fundedqa-fixed-128-16-v1", "max_billed_input_tokens": 128, "max_billed_output_tokens": 16}],
-        "request_connections": 16, "control_connections": 4, "trace": True}
+        "request_connections": args.request_connections, "control_connections": 4, "trace": True}
     runtime_env = {"SQL_DSN": runtime_dsn, "LOG_SQL_DSN": "", "REDIS_CONN_STRING": infra["redis_url"],
         "SESSION_SECRET": migration_env["SESSION_SECRET"], "NODE_TYPE": "slave", "NODE_NAME": "fundedqa-gateway",
         "NEWAPI_PROCESS_PROFILE": "core-v1", "NEWAPI_PROCESS_ROLE": "gateway", "CORE_IM21_MIGRATION_MODE": "serve",
@@ -132,7 +132,8 @@ def setup(args):
     write_json(root / "bootstrap.json", {"schema": "funded-lanes-bootstrap-v1", "fixture_id": infra["fixture_id"],
         "pg_identity": identity, "candidate_sha256": candidate_hash, "seed_sha256": sha256(args.seed),
         "retired_real_bootstrap_oid": roles["funded_bootstrap"], "runtime_login_oid": roles["funded_runtime"],
-        "grant_count": args.lanes, "per_grant_quota": args.grant_quota, "grants_funded": False})
+        "grant_count": args.lanes, "per_grant_quota": args.grant_quota, "grants_funded": False,
+        "request_connections": args.request_connections})
     print(str(root / "runtime-env.private.json"))
 
 
@@ -179,10 +180,12 @@ def main():
     prepare.add_argument("--gateway-origin", required=True)
     prepare.add_argument("--lanes", type=int, default=64)
     prepare.add_argument("--grant-quota", type=int, default=1000000)
+    prepare.add_argument("--request-connections", type=int, default=16)
     args = parser.parse_args()
     if args.action == "setup":
         require(1 <= args.lanes <= 64 and 4096 % args.lanes == 0 and 1 <= args.grant_quota <= 100000000 // args.lanes,
                 "grant budgets must fit the separately enrolled account cap")
+        require(2 <= args.request_connections <= 64, "funded request connections must be 2..64")
         setup(args)
     else:
         operate(args)

@@ -112,7 +112,11 @@ func (s *PaidLaneV1Store) Reserve(ctx context.Context, ref PaidLaneV1OwnerRef, r
 	}
 	var receipt PaidLaneV1Receipt
 	err := s.db.Session(&gorm.Session{NewDB: true, Context: ctx}).Transaction(func(tx *gorm.DB) error {
-		owner, replayed, err := reserveBillingLaneV1OwnerTx(tx, s.cap, ref.binding(), ref.RequestID, ref.Reserved, raw, ref.QuoteDigest, clientIP)
+		cap, err := s.ownerMutationCapability(tx)
+		if err != nil {
+			return err
+		}
+		owner, replayed, err := reserveBillingLaneV1OwnerTx(tx, cap, ref.binding(), ref.RequestID, ref.Reserved, raw, ref.QuoteDigest, clientIP)
 		if err != nil {
 			return err
 		}

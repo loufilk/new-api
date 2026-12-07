@@ -41,8 +41,11 @@ func (s *PaidLaneV1Store) Observe(ctx context.Context, ref PaidLaneV1OwnerRef, p
 	}
 	var receipt PaidLaneV1Receipt
 	err := s.db.Session(&gorm.Session{NewDB: true, Context: ctx}).Transaction(func(tx *gorm.DB) error {
-		var err error
-		receipt, err = observeBillingLaneV1TerminalUsageTx(tx, s.cap, ref, billingLaneV1TerminalUsageProof(proof))
+		cap, err := s.ownerMutationCapability(tx)
+		if err != nil {
+			return err
+		}
+		receipt, err = observeBillingLaneV1TerminalUsageTx(tx, cap, ref, billingLaneV1TerminalUsageProof(proof))
 		return err
 	})
 	if err != nil {

@@ -22,6 +22,31 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
    binary and fixed-arrival-rate real HTTP/SSE harness, including long streams,
    a 30-minute hot-user/ordinary-user run and higher-rate stair steps.
 
+## Current code checkpoint
+
+- The runtime request path is now measured at 49 client SQL statements plus
+  five separate BEGIN/COMMIT pairs. Four one-owner Store operations retain
+  complete authority and use their own outer transaction without redundant
+  savepoints; three live User/Token/clock reads use one narrow query each.
+- All fourteen new transaction/rollback/real lost-COMMIT-ACK cases passed,
+  together with the original authority, runtime/wire, 26 usage-log and sealed
+  savepoint regressions. Narrow snapshots passed real nullable/soft-delete,
+  live-identity, wrong-pool, no-root-row-lock and revocation tests.
+- Read-only rate-limit and price consumers keep a final primary group-version
+  fence. Five new model cases, five original read-fence regressions, actual
+  cross-process commits and four middleware/price consumer cases passed.
+  The inspected fixed fixture path reduces group reads from 15 to 12; the
+  three actual consumers separately measured three primary reads instead of six.
+- The QA request-pool flag retains default 16 and validates 2..64 before setup.
+  Four parser/manifest/env/receipt tests passed. Original test-fixture failures
+  remain in their logs; only fixture setup was corrected, with no production
+  guard relaxation. Full source and evidence hashes are recorded in
+  `../qa/funded-lanes/results/sql-roundtrip-regressions-20261207.json`.
+- The next clean build must still pass the fixed 16/4/16, GOMAXPROCS=2 sequence:
+  30-second 10k graceful diagnosis, 300-second 5k and 10k steps, 1,800-second
+  sustained run and the original 90-second-lease gateway crash. Both bf
+  capacity failures below remain failed. Performance qualification is pending.
+
 ## bf5437fb diagnostic checkpoint
 
 - Clean candidate `bf5437fb1f228c76bbf012b234ce6fd202dc23df` binds all
@@ -72,14 +97,14 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   Real PostgreSQL now observes 49 client SQL statements (10/9/10/7/13) plus
   five separate BEGIN/COMMIT pairs on a normal funded request. All fourteen
   new outer-transaction cases, the original authority/wire/runtime cases and
-  26 usage-log cases pass; two new fixture-preparation failures are being
-  corrected without changing production guards.
+  26 usage-log cases pass; initial fixture-preparation failures were
+  corrected and their focused reruns passed without changing production guards.
 - Read-only rate-limit and two price calculations retain the original final
   primary version fence while omitting redundant opening reads. The current
   fixture's ordinary group-version reads fall from 15 to 12. Initial
   authentication, pre-consume, routing-affinity and sensitive-check opening
   semantics remain unchanged. Cross-process and actual consumer verification
-  are pending. No throughput improvement is claimed before the new clean
+  have passed. No throughput improvement is claimed before the new clean
   candidate repeats the unchanged 16/4/16 formal sequence.
 
 ## c3a45d1e checkpoint

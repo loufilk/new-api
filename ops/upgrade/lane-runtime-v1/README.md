@@ -119,6 +119,33 @@ transaction ends. Function signature, language, volatility and planner-support
 checks keep unqualified routines out of query planning. These reads are never
 replaced by cached authority, and the five request transaction boundaries remain.
 
+The live Store's Reserve, Prepare, Observe and Settle calls each own a native
+outer transaction. A private, single-use mutation scope binds that runtime and
+transaction, so these four operations omit their redundant inner savepoints.
+Any body error or panic aborts the outer transaction, including when a caller
+catches the error. Only the original outer COMMIT acknowledgement can produce
+a committed receipt. Other callers and sealed fixtures retain savepoints.
+
+Reserve, Prepare and Send each load a fresh, narrow User/Token/database-clock
+snapshot after their original locks. The query contains every field used by
+the unchanged key authorizer, preserves soft-deletion and nullable-field
+semantics, and retains Send's explicit finite-Key predicate. It adds no root
+row lock and never reuses a snapshot across transactions. Expiry predicates in
+the actual financial writes remain in place.
+
+A normal fresh runtime request is measured at 49 client SQL statements:
+Reserve 10, Prepare 9, SendUntilWritten 10, Observe 7 and Settle 13. Five BEGIN
+and five COMMIT calls are additional. Authentication, routing/group-version
+reads, ordinary logs and background projections are outside that count.
+
+Read-only rate-limit and group-price calculations keep the admitted version
+under the local runtime read lock and verify it against primary at Finish.
+Callers discard the calculated result on failure before consuming a rate-limit
+slot, billing or sending. Initial authentication, the pre-consume point check,
+channel affinity and sensitive-check opening fences retain their contracts.
+By static call-path count, the fixed fixture makes 12 ordinary group-version
+reads per fresh hot request; this is separate from the 49 funded SQL statements above.
+
 ## Funding, request lifecycle and account caps
 
 `FundGrant(ctx, originalGrant, transferID, quota, lease, limits)` transfers equal
@@ -299,3 +326,12 @@ allocations and per-request evidence without exporting usable credentials.
 records actual explicit root financial lock acquisitions. The focused real-PG
 regression is `TestFundedLaneRuntimePostgres`, using only an explicitly supplied
 owned loopback PostgreSQL 18.6 cluster and randomly named databases/roles.
+
+The QA generator accepts `--request-connections` from 2 through 64, defaulting
+to 16, and records the value in the bootstrap receipt and runtime manifest.
+The current validation sequence explicitly uses request/control/ordinary pools
+of 16/4/16 per process. In the saved `bf5437fb` diagnosis, increasing only the
+request limit to 32 moved substantial queueing into the ordinary pool and did
+not meet the original latency or financial-completion gates. Pool capacity is
+therefore an observed workload setting, not a substitute for reducing request
+work or completing the fixed-rate acceptance sequence.

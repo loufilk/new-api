@@ -18,6 +18,7 @@ def main():
     parser.add_argument("--headers-delay-seconds", type=float, default=0)
     parser.add_argument("--rpm", type=int)
     parser.add_argument("--lanes", type=int, default=64)
+    parser.add_argument("--request-connections", type=int, default=16)
     parser.add_argument("--min-free-mib", type=int, default=512)
     parser.add_argument("--min-start-free-mib", type=int, default=3072)
     parser.add_argument("--compress-logs", action="store_true")
@@ -37,6 +38,7 @@ def main():
             "reserve at least 512 MiB while running and 3 GiB before the 1 GiB WAL fixture starts")
     require(0 <= args.headers_delay_seconds <= 30, "upstream headers delay must be bounded at 0..30 seconds")
     require(180 <= args.drain_timeout_seconds <= 1800, "financial drain budget must be 180..1800 seconds")
+    require(2 <= args.request_connections <= 64, "funded request connections must be 2..64")
     source, runtime = args.source_root.resolve(), args.runtime_root.resolve()
     limits = (args.limits or source / "ops/qa/funded-lanes/limits.example.json").resolve()
     defaults = {"diagnostic": (3000, 30), "steady": (3000, 1800), "step5000": (5000, 300), "step10000": (10000, 300)}
@@ -62,7 +64,8 @@ def main():
             "long_every": 10, "max_inflight": 4096, "max_schedule_lag_ms": 500},
         "setup": [{"argv": [sys.executable, base + "bootstrap.py", "setup", *common, "--seed", str(args.seed.resolve()),
             "--source-root", "{SOURCE_ROOT}", "--mock-origin", "http://127.0.0.1:{MOCK_PORT}",
-            "--gateway-origin", "http://127.0.0.1:{GATEWAY_PORT}", "--lanes", str(args.lanes)], "timeout_seconds": 240},
+            "--gateway-origin", "http://127.0.0.1:{GATEWAY_PORT}", "--lanes", str(args.lanes),
+            "--request-connections", str(args.request_connections)], "timeout_seconds": 240},
             {"argv": [sys.executable, base + "bootstrap.py", "fund", *common], "timeout_seconds": args.lanes * 60 + 60}],
         "services": [
             {"name": "gateway", "argv": ["{CANDIDATE}", "--port", "{GATEWAY_PORT}", "--log-dir", ""],

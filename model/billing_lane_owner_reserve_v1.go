@@ -48,7 +48,7 @@ func reserveBillingLaneV1OwnerTx(tx *gorm.DB, cap billingLaneV1LabCapability, b 
 		return stored, false, errBillingLaneV1Owner
 	}
 	replayed := false
-	err = withBillingLaneV1Savepoint(tx, func(inner *gorm.DB) error {
+	err = withBillingLaneV1OwnerMutation(tx, cap, func(inner *gorm.DB) error {
 		fresh := func() *gorm.DB { return inner.Session(&gorm.Session{NewDB: true}) }
 		// Shared namespace fence before any request owner or grant row lock.
 		// Fresh admission checks the original quote against it; an exact replay
@@ -108,19 +108,11 @@ func reserveBillingLaneV1OwnerTx(tx *gorm.DB, cap billingLaneV1LabCapability, b 
 		if !g.valid() || !g.Binding.same(b) {
 			return errBillingLaneV1Owner
 		}
-		var user User
-		var token Token
-		// Do not lock any root row after the grant. In a future runtime, correct
-		// snapshots additionally require EVERY scope writer to take the grant
-		// fence in its own transaction; the isolated fixture cannot prove that.
-		if err = fresh().First(&user, b.UserID).Error; err != nil {
-			return err
-		}
-		if err = fresh().First(&token, b.TokenID).Error; err != nil {
-			return err
-		}
-		var now int64
-		if err = fresh().Raw("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint").Scan(&now).Error; err != nil {
+		// Installed runtime mutation fences permit live identity reads without
+		// taking a root row lock after the grant. The sealed fixture retains
+		// its original reads and cannot qualify a production scope writer.
+		user, token, now, err := readBillingLaneV1KeySnapshotTx(inner, cap, b, false)
+		if err != nil {
 			return err
 		}
 		budget, err := billingLaneV1CurrentKeyBudget(user, token, g, stored, authority, billingLaneV1KeyRequest{

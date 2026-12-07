@@ -102,7 +102,7 @@ func observeBillingLaneV1TerminalUsageTx(tx *gorm.DB, cap billingLaneV1LabCapabi
 	}
 	binding := ref.binding()
 	var receipt PaidLaneV1Receipt
-	err := withBillingLaneV1Savepoint(tx, func(inner *gorm.DB) error {
+	err := withBillingLaneV1OwnerMutation(tx, cap, func(inner *gorm.DB) error {
 		fresh := func() *gorm.DB { return inner.Session(&gorm.Session{NewDB: true}) }
 		owner, err := lockBillingLaneV1OwnerTx(inner, ref.RequestID, binding)
 		if err != nil {

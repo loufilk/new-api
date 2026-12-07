@@ -1,0 +1,242 @@
+{
+  "schema": "funded-lanes-sql-roundtrip-regressions-v1",
+  "status": "all-required-focused-regressions-passed",
+  "performance_acceptance": "pending next clean candidate campaign; previous bf 16/32 diagnoses remain failed",
+  "base_commit": "38bdce09ae6503c3dba8eeae33adb682c1088542",
+  "source_files": [
+    {
+      "path": "middleware/group_config_snapshot_postgres_test.go",
+      "bytes": 7798,
+      "sha256": "c816cf0af9381fb64cd560dbed4b34a980c1622e80d111d2f7a38eec495cc09e",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "middleware/model-rate-limit.go",
+      "bytes": 6557,
+      "sha256": "fc98a97d42279e58114552f7be12612caed52151c9e69a0ffb084ffe51fa8558",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_funding_v1.go",
+      "bytes": 12439,
+      "sha256": "a72d6e5969851e0c2fbde66db33b60c2463411e72a07fd6bf5f7a0a5c2f6f81c",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_dispatch_v1.go",
+      "bytes": 5249,
+      "sha256": "e2148be842384748aa87b38384404578f51454e2eacecf1faf523766c1756ebd",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_flow_store_v1.go",
+      "bytes": 2738,
+      "sha256": "a9ecd598260a3ac817ca513d2a43dfd8debe4f9ea88e9f0fb7504f3656c7e7b3",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_observe_v1.go",
+      "bytes": 8330,
+      "sha256": "c5d297a4c12f0be5f4caa61a832b7bc83de04e51bcc8b9d9551ea84ee80f9752",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_reserve_v1.go",
+      "bytes": 7181,
+      "sha256": "00249af19b7f19cd70a3794b2c6394382bce9bd4b0d1e2a434472e1768419d24",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_settle_store_v1.go",
+      "bytes": 1712,
+      "sha256": "19d55362437b1f68ad99ee59229923f1ee58f611bface608ed1d2fc2d2623cb5",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_settle_v1.go",
+      "bytes": 9477,
+      "sha256": "7e96942af630bd41cc3629a1974e48f7a0625f83168557fdfb23120f342ff5fe",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_store_v1.go",
+      "bytes": 6480,
+      "sha256": "61d97a8a6777fabe801368c922058d517c5fe56690bb5dda80ff164983815ebd",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_transaction_postgres_test.go",
+      "bytes": 17374,
+      "sha256": "99de96de51cb0c956b1a493e8e64f670f9ff2b7e12063e81b1c2c704ef2d79fd",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_owner_transaction_v1.go",
+      "bytes": 2565,
+      "sha256": "2d39a221708c5971578ec8cd703fbce58dc93e1fa36efbe06a996f774bfa706e",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_runtime_dispatch_v1.go",
+      "bytes": 5815,
+      "sha256": "2a9bd1304c7357f35d7182b1cb7567a708f86fcfab6f67ba3c089dea55d1ad51",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_runtime_key_snapshot_postgres_test.go",
+      "bytes": 7713,
+      "sha256": "d488e6db135763458fc787eb374b0e8f5c46041f42b19624f7bf5772267f12be",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/billing_lane_runtime_key_snapshot_v1.go",
+      "bytes": 4178,
+      "sha256": "53c3902646d430ae1a7bf69687891b074755ea8caa75399bc98e0156528b9e8a",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/group_config_snapshot.go",
+      "bytes": 1040,
+      "sha256": "a4f55f7e314d418a9de3068a44cbe02c8028436436e44795a3d82a2bcadad1c4",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "model/group_config_snapshot_postgres_test.go",
+      "bytes": 9892,
+      "sha256": "dca89206aa1b83894e6f906b2e4251772174e9d66bddba51d2574d2bcc51fc7d",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "ops/qa/funded-lanes/bootstrap.py",
+      "bytes": 14168,
+      "sha256": "c594ebac48d4f8437d73384bcf8c11540a49389df22a4845277fccbb68c7cd85",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "ops/qa/funded-lanes/make_campaign.py",
+      "bytes": 9211,
+      "sha256": "508084e0af374ad2ba34a96b560023804f3c974bedcf1f5d4ac4a35cf4a847ad",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "ops/qa/funded-lanes/test_request_connections.py",
+      "bytes": 6665,
+      "sha256": "37c31f83ba27f8c9957e614fd32b736f4ec8919b4ffb87722cac3aa4e3e75160",
+      "different_from_saved_bf": true
+    },
+    {
+      "path": "relay/helper/price.go",
+      "bytes": 15954,
+      "sha256": "b1dce6a66a1509c899fab8972ae5dbfd5b601cd913ee327389222912d3a028ac",
+      "different_from_saved_bf": true
+    }
+  ],
+  "measured_funded_client_sql": {
+    "reserve": 10,
+    "prepare": 9,
+    "send_until_written": 10,
+    "observe": 7,
+    "settle": 13,
+    "total": 49,
+    "outer_begin": 5,
+    "outer_commit": 5,
+    "begin_commit_in_query_count": false,
+    "ordinary_auth_routing_and_background_sql_in_count": false
+  },
+  "group_primary_reads": {
+    "fixed_fixture_static_call_path_before": 15,
+    "fixed_fixture_static_call_path_after": 12,
+    "actual_three_consumers_before": 6,
+    "actual_three_consumers_after": 3,
+    "initial_authentication_and_preconsume_fences_retained": true,
+    "routing_affinity_and_sensitive_openings_retained": true
+  },
+  "passing": {
+    "new_outer_transaction_subcases": 14,
+    "real_authority_subcases": 10,
+    "real_usage_log_subcases": 26,
+    "new_key_snapshot_groups": 6,
+    "key_snapshot_missing_deleted_nested": 4,
+    "runtime_key_revocation": true,
+    "runtime_and_wire_release_failure_unknown_commit": true,
+    "legacy_savepoint_and_five_group_read_regressions": true,
+    "snapshot_core_subcases": 5,
+    "snapshot_cross_process_test_seconds": 6.38,
+    "middleware_consumer_subcases": 4,
+    "middleware_consumer_package_seconds": 0.218,
+    "qa_cli_parameter_tests": 4
+  },
+  "retained_initial_fixture_failures": [
+    {
+      "log": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/owner-outer-pg.Htuuco/go-test.log",
+      "reason": "Observer test called funding through request-only runtime; fixed test to use the already-qualified fixture maintenance runtime."
+    },
+    {
+      "log": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/owner-joined-pg.0gLYrU/go-test.log",
+      "reason": "Field-mapping test attempted unrelated root quota update, correctly denied by the allocation/return trigger; removed that test mutation."
+    },
+    {
+      "logs": [
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/owner-joined-pg.0gLYrU/go-test.log",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/owner-fixture-final.FpTlWP/go-test.log"
+      ],
+      "reason": "Cross-process setup omitted existing group names and was correctly rejected; test now copies the complete group map and changes only its target ratio."
+    }
+  ],
+  "production_guards_weakened_for_test_fixtures": false,
+  "test_processes_stopped": true,
+  "evidence": [
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/owner-outer-pg.Htuuco/go-test.log",
+      "bytes": 10680,
+      "sha256": "ded4646ee6c9dea5956c1b38674b014b400650c828eefb546a1d949dfa0ee5cc"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/owner-joined-pg.0gLYrU/go-test.log",
+      "bytes": 21671,
+      "sha256": "d46b99ff653619a81df00d1184d793d4ecd384e9655360d39ada54c80a1dc28f"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/owner-joined-pg.0gLYrU/validation-summary.json",
+      "bytes": 2760,
+      "sha256": "72915f094205ffe0a5bb24c03765784b0df4d3160927efe0956714d8f53239d2"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/owner-fixture-final.FpTlWP/go-test.log",
+      "bytes": 2873,
+      "sha256": "dc823eba9888527a8e06185daac23b6bd76ff9a476a8b2c5bc78a3a94e3dfe6b"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/group-snapshot-final.EbbuZl/model-cross-process.log",
+      "bytes": 170,
+      "sha256": "368e7cb134c23eef345641bd92f22bcfc385c6e636cc3e99031407d97d98d178"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/group-snapshot-final.EbbuZl/middleware-consumers.log",
+      "bytes": 1818,
+      "sha256": "4c6ae41289189653519d191aa25aab307b4f8b8984bb8aa8954c30c1c4e444b9"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/group-snapshot-final.EbbuZl/validation-summary.json",
+      "bytes": 3976,
+      "sha256": "87bba617e643a08f8dd9627ca0dcf665678359440280691f486594d08cbfbb1d"
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/request-connections.eKC2IY/python-tests.log",
+      "bytes": 900,
+      "sha256": "d126ecfbe703c1073337e83c07ff72d3a35c21475ddf07e1b1e042d67d43e1bf"
+    }
+  ],
+  "authorization_review": {
+    "references": [
+      "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html",
+      "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html"
+    ],
+    "preserved_controls": [
+      "Live server-side identity, status, revisions and credential fingerprint at each financial authorization stage",
+      "Database-clock expiry, soft-delete, model/IP/scope and finite-Key checks",
+      "No credential values added to receipts or diagnostic logs",
+      "No cached authorization across transactions or skipped final primary version checks"
+    ]
+  }
+}

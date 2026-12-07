@@ -130,16 +130,8 @@ func (s *fundedLaneV1DispatchState) lockAuthorizationTx(tx *gorm.DB) error {
 	}
 	// Installed security mutation triggers first lock every affected lane's
 	// control, then stop grants. MVCC reads here therefore need no root lock.
-	var user User
-	var token Token
-	if err := fresh().First(&user, b.UserID).Error; err != nil {
-		return err
-	}
-	if err := fresh().Where("unlimited_quota IS FALSE").First(&token, b.TokenID).Error; err != nil {
-		return err
-	}
-	var now int64
-	if err := fresh().Raw("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint").Scan(&now).Error; err != nil {
+	user, token, now, err := readBillingLaneV1KeySnapshotTx(tx, s.runtime.store.cap, b, true)
+	if err != nil {
 		return err
 	}
 	if err := billingLaneV1CheckKeyAuthority(user, token, grant, owner, authority, billingLaneV1KeyRequest{Source: billingLaneV1Source, ClientIP: s.clientIP, KeyFingerprint: b.TokenFingerprint, Model: quote.Model, Group: quote.Group}, now); err != nil {

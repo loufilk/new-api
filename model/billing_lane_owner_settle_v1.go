@@ -97,7 +97,7 @@ func settleBillingLaneV1ObservedTx(tx *gorm.DB, cap billingLaneV1LabCapability, 
 	}
 	b := ref.binding()
 	var receipt PaidLaneV1Receipt
-	err := withBillingLaneV1Savepoint(tx, func(inner *gorm.DB) error {
+	err := withBillingLaneV1OwnerMutation(tx, cap, func(inner *gorm.DB) error {
 		fresh := func() *gorm.DB { return inner.Session(&gorm.Session{NewDB: true}) }
 		if err := fresh().Exec("SELECT public.bind_lane_settlement_request_v1(?)", ref.RequestID).Error; err != nil {
 			return err

@@ -24,8 +24,11 @@ func (s *PaidLaneV1Store) Settle(ctx context.Context, ref PaidLaneV1OwnerRef) (P
 	}
 	var receipt PaidLaneV1Receipt
 	err := s.db.Session(&gorm.Session{NewDB: true, Context: ctx}).Transaction(func(tx *gorm.DB) error {
-		var err error
-		receipt, err = settleBillingLaneV1ObservedTx(tx, s.cap, ref)
+		cap, err := s.ownerMutationCapability(tx)
+		if err != nil {
+			return err
+		}
+		receipt, err = settleBillingLaneV1ObservedTx(tx, cap, ref)
 		if err != nil {
 			return err
 		}

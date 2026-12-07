@@ -22,7 +22,7 @@ func markBillingLaneV1DispatchTx(tx *gorm.DB, cap billingLaneV1LabCapability, re
 	binding := ref.binding()
 	var receipt PaidLaneV1Receipt
 	prepared := false
-	err := withBillingLaneV1Savepoint(tx, func(inner *gorm.DB) error {
+	err := withBillingLaneV1OwnerMutation(tx, cap, func(inner *gorm.DB) error {
 		fresh := func() *gorm.DB { return inner.Session(&gorm.Session{NewDB: true}) }
 		// Any permission/config fence precedes the common owner and grant.
 		authority, err := lockBillingLaneV1GroupAuthorityForCapabilityTx(inner, cap)
@@ -52,19 +52,10 @@ func markBillingLaneV1DispatchTx(tx *gorm.DB, cap billingLaneV1LabCapability, re
 		if err != nil {
 			return err
 		}
-		var user User
-		var token Token
-		// No root row lock after grant. A future active implementation depends
-		// on every revocation writer stopping this grant while holding its own
-		// original User/Key lock, before committing authorization changes.
-		if err = fresh().First(&user, binding.UserID).Error; err != nil {
-			return err
-		}
-		if err = fresh().First(&token, binding.TokenID).Error; err != nil {
-			return err
-		}
-		var now int64
-		if err = fresh().Raw("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint").Scan(&now).Error; err != nil {
+		// Read this stage's live identity under the original grant fence;
+		// never reuse Reserve's snapshot or acquire a root lock here.
+		user, token, now, err := readBillingLaneV1KeySnapshotTx(inner, cap, binding, false)
+		if err != nil {
 			return err
 		}
 		if err = billingLaneV1AuthorizeDispatch(user, token, grant, owner, authority, billingLaneV1KeyRequest{
@@ -116,8 +107,11 @@ func (s *PaidLaneV1Store) markDispatch(ctx context.Context, ref PaidLaneV1OwnerR
 	var receipt PaidLaneV1Receipt
 	var prepared bool
 	err := s.db.Session(&gorm.Session{NewDB: true, Context: ctx}).Transaction(func(tx *gorm.DB) error {
-		var err error
-		receipt, prepared, err = markBillingLaneV1DispatchTx(tx, s.cap, ref, outboundDigest, clientIP)
+		cap, err := s.ownerMutationCapability(tx)
+		if err != nil {
+			return err
+		}
+		receipt, prepared, err = markBillingLaneV1DispatchTx(tx, cap, ref, outboundDigest, clientIP)
 		return err
 	})
 	if err != nil {

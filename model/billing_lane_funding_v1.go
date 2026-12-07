@@ -22,6 +22,7 @@ import (
 type billingLaneV1LabCapability struct {
 	isolatedFixture bool
 	runtime         *FundedLaneRuntimeV1
+	ownerMutation   *billingLaneV1OwnerMutation
 }
 
 var errBillingLaneV1Sealed = errors.New("paid lane funding is sealed")
