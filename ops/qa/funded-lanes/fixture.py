@@ -12,7 +12,7 @@ import subprocess
 import time
 
 from common import (SCHEMA, process_identity, read_json, require, reserve_port,
-                    verify_process, wait_until, write_json)
+                    strict_json, verify_process, wait_until, write_json)
 
 
 def command(argv, env, timeout=30):
@@ -69,7 +69,7 @@ def start(args):
         pg_config = "\n".join(("listen_addresses = '127.0.0.1'", f"port = {ports['pg'][1]}",
             "unix_socket_directories = ''", "timezone = 'UTC'", "log_timezone = 'UTC'",
             "shared_buffers = '128MB'", "max_connections = 192", "fsync = on", "full_page_writes = on",
-            "synchronous_commit = on", "max_wal_size = '256MB'", "min_wal_size = '32MB'",
+            "synchronous_commit = on", "max_wal_size = '128MB'", "min_wal_size = '32MB'",
             "log_min_messages = warning", "log_min_error_statement = error", "log_statement = 'none'",
             "track_io_timing = on", "log_lock_waits = on", "deadlock_timeout = '200ms'", ""))
         with (root / "pg" / "postgresql.conf").open("a") as output:
@@ -86,6 +86,12 @@ def start(args):
                             "-v", "ON_ERROR_STOP=1", "-c",
                             "SELECT system_identifier||':'||(SELECT oid FROM pg_database WHERE datname=current_database()) FROM pg_control_system()"], sql_env)
         manifest["pg_identity"] = dict(zip(("system_identifier", "database_oid"), identity.split(":")))
+        settings = command([args.pg_bin_dir / "psql", *connect, "-d", "funded_lanes", "-XqAt", "-v", "ON_ERROR_STOP=1", "-c",
+            "SELECT json_object_agg(name,setting) FROM pg_settings WHERE name IN "
+            "('server_version','fsync','full_page_writes','synchronous_commit','max_wal_size','min_wal_size','shared_buffers','max_connections','track_io_timing','timezone')"], sql_env)
+        manifest["postgres_settings"] = strict_json(settings)
+        require(all(manifest["postgres_settings"][name] == "on" for name in ("fsync", "full_page_writes", "synchronous_commit")),
+                "actual PostgreSQL durability settings differ from the declared fixture")
         redis_config = root / "redis.conf"
         redis_config.write_text("\n".join(("bind 127.0.0.1", "protected-mode yes", f"port {ports['redis'][1]}",
             "daemonize no", "save \"\"", "appendonly yes", "appendfsync everysec", "maxmemory 128mb",

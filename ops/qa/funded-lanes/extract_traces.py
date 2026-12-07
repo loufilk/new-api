@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from common import EvidenceWriter, strict_json, write_json
+from common import EvidenceWriter, open_rows, strict_json, write_json
 
 
 def main():
@@ -15,7 +15,7 @@ def main():
     writers = {schema: EvidenceWriter(args.root / (name + ".jsonl.gz")) for schema, name in schemas.items()}
     writers["ordinary-batch"] = EvidenceWriter(args.root / "batch-traces.jsonl.gz")
     try:
-        with args.log.open() as source:
+        with open_rows(args.log) as source:
             for line in source:
                 for label in ("funded_lane_trace ", "funded_lane_pool ", "billing_settlement_batch_trace "):
                     if label in line:

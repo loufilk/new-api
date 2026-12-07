@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from common import EvidenceWriter, read_json, require, strict_json, write_json
+from common import EvidenceWriter, evidence_minimum_mib, read_json, require, strict_json, write_json
 
 AFTER = {
     "owners": "SELECT request_id,user_id,token_id,token_fingerprint,source,state,actual_quota,pre_consumed,source_held,token_held,paid,bonus,reward,lane_id_v1,lane_epoch_v1,lane_generation_v1,lane_quote_v1,lane_token_revision_v1,lane_user_auth_version_v1,lane_user_revision_v1,last_error_code,next_retry_at,settlement_log_retry_at,attempts FROM billing_finalizations ORDER BY request_id",
@@ -19,6 +19,7 @@ AFTER = {
     "lane-applied": "SELECT * FROM billing_lane_projection_applied_v1 ORDER BY request_id",
     "lane-pending": "SELECT * FROM billing_lane_projection_pending_v1 ORDER BY request_id",
     "lane-totals": "SELECT * FROM billing_lane_projection_totals_v1 ORDER BY lane_id,funding_epoch",
+    "lane-log-pending": "SELECT * FROM billing_lane_log_pending_v1 ORDER BY request_id",
     "ledger": "SELECT l.id AS ledger_id,l.operation_id,o.idempotency_key,l.request_id,l.user_id,l.account,l.delta,l.balance_before,l.balance_after,o.operation,l.reference_type,l.reference_id,l.reason FROM balance_ledger l JOIN balance_ledger_operations o ON o.id=l.operation_id ORDER BY l.id",
     "usage": 'SELECT id AS log_id,request_id,upstream_request_id,user_id,token_id,channel_id,quota,prompt_tokens,completion_tokens,type,model_name,"group",other FROM logs ORDER BY id',
     "outbox": "SELECT * FROM billing_projection_events ORDER BY request_id",
@@ -81,7 +82,7 @@ def main():
     parser.add_argument("--phase", choices=("before", "after"), required=True)
     parser.add_argument("--users", type=lambda text: [int(x) for x in text.split(",")], default=[5301, 5302])
     parser.add_argument("--tokens", type=lambda text: [int(x) for x in text.split(",")], default=[5401, 5402])
-    parser.add_argument("--min-free-mib", type=int, default=1024)
+    parser.add_argument("--min-free-mib", type=int, default=evidence_minimum_mib())
     export(parser.parse_args())
 
 

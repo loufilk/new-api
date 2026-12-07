@@ -41,6 +41,7 @@ type BillingSession struct {
 	actualSettled           int
 	billingIdentity         *model.BillingFinalization
 	accountAdmission        *billingAccountAdmissionSelection // Optional immutable request selection; nil preserves legacy behavior.
+	fundedLane              *fundedLaneSession
 	terminalReceipt         *model.BillingFinalization
 	scopedChatInitialHold   scopedChatInitialHoldObservation
 	settlementUncertain     bool
@@ -75,6 +76,15 @@ type transactionalSettlementFunding interface {
 func (s *BillingSession) Settle(actualQuota int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.fundedLane != nil {
+		if s.settled {
+			if s.actualSettled != actualQuota {
+				return errors.New("funded lane settlement replay amount mismatch")
+			}
+			return nil
+		}
+		return s.settleFundedLaneLocked(actualQuota)
+	}
 	if s.reservationUncertain {
 		if err := s.resolveReservationLocked(); err != nil {
 			return err
@@ -176,6 +186,11 @@ func (s *BillingSession) settleWalletAndToken(funding transactionalSettlementFun
 // Refund 退还所有预扣费，幂等安全，异步执行。
 func (s *BillingSession) Refund(c *gin.Context) {
 	s.mu.Lock()
+	if s.fundedLane != nil {
+		s.refundFundedLaneLocked()
+		s.mu.Unlock()
+		return
+	}
 	if s.reservationUncertain {
 		if err := s.resolveReservationLocked(); err != nil {
 			common.SysError("billing refund held evidence is unresolved")
@@ -266,6 +281,9 @@ func (s *BillingSession) needsRefundLocked() bool {
 		// fundingSettled 时资金来源已提交结算，不能再退预扣费
 		return false
 	}
+	if s.fundedLane != nil {
+		return s.fundedLane.reserveTried
+	}
 	if s.durableTerminalSource() && s.terminalReceipt != nil && s.terminalReceipt.State == model.BillingHeld {
 		return true // Includes zero-held requests whose terminal owner is unclosed.
 	}
@@ -342,6 +360,9 @@ func (s *BillingSession) ReserveBeforeSubmit(targetQuota int) error {
 func (s *BillingSession) reserve(targetQuota int, requireAvailableQuota bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.fundedLane != nil {
+		return s.reserveFundedLanePreparedLocked(targetQuota)
+	}
 	if s.settlementIntent != nil {
 		return model.ErrBillingFinalized
 	}
@@ -641,6 +662,9 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		if !validBillingAdmissionChannel(c, relayInfo, pin) || relayInfo.OutputReservation == nil ||
 			relayInfo.OutputReservation.Mode != "enforce" || !relayInfo.ForcePreConsume || relayInfo.PriceData.FreeModel {
 			return nil, billingAdmissionUnavailable(c)
+		}
+		if runtime := fundedLaneServing.Load(); runtime != nil && runtime.users[relayInfo.UserId] {
+			return newFundedLaneBillingSession(c, relayInfo, pin)
 		}
 		session, apiErr := newBillingSessionWithAccountAdmission(c, relayInfo, preConsumedQuota, pin.policy)
 		if apiErr == nil {

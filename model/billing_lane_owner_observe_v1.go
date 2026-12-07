@@ -11,6 +11,7 @@ import (
 )
 
 const billingLaneV1NativeUsageEvidence = "native_openai_chat_buffered_v1"
+const billingLaneV1NativeStreamUsageEvidence = "native_openai_chat_sse_v1"
 
 // Closed lab proof only. A future service must construct this only from its
 // own one-shot transport's complete native buffered response (not a client,
@@ -22,6 +23,7 @@ type billingLaneV1TerminalUsageProof struct {
 	TerminalResponseDigest [sha256.Size]byte
 	PromptTokens           int
 	CompletionTokens       int
+	NativeStream           bool
 	TotalTokens            int
 }
 
@@ -65,6 +67,9 @@ func planBillingLaneV1UsageEvidence(ref PaidLaneV1OwnerRef, quote paidlanequote.
 		QuoteDigest: hex.EncodeToString(ref.QuoteDigest[:]), OutboundDigest: hex.EncodeToString(proof.OutboundDigest[:]),
 		TerminalResponseDigest: hex.EncodeToString(proof.TerminalResponseDigest[:]), PromptTokens: proof.PromptTokens,
 		CompletionTokens: proof.CompletionTokens, TotalTokens: proof.TotalTokens, ReservedQuota: ref.Reserved, RoundedQuotaDecimal: rounded.StringFixed(0)}
+	if proof.NativeStream {
+		e.ProofKind = billingLaneV1NativeStreamUsageEvidence
+	}
 	if rounded.GreaterThan(decimal.NewFromInt(common.MaxQuota)) {
 		e.ReviewReason = "quota_domain_overflow"
 		return e, 0, nil
@@ -74,6 +79,8 @@ func planBillingLaneV1UsageEvidence(ref PaidLaneV1OwnerRef, quote paidlanequote.
 		return billingLaneV1UsageEvidence{}, 0, errBillingLaneV1Plan
 	}
 	switch {
+	case quote.Version == 2 && proof.PromptTokens > quote.InputLimit:
+		e.ReviewReason = "input_limit_exceeded"
 	case actual > ref.Reserved:
 		e.ReviewReason = "reserved_quota_exceeded"
 	case proof.CompletionTokens > quote.OutputLimit:
@@ -87,7 +94,7 @@ func planBillingLaneV1UsageEvidence(ref PaidLaneV1OwnerRef, quote paidlanequote.
 // projection, settlement, refresh or dispatch is performed here. Stored
 // historical outcomes can be read back without consulting current authority.
 func observeBillingLaneV1TerminalUsageTx(tx *gorm.DB, cap billingLaneV1LabCapability, ref PaidLaneV1OwnerRef, proof billingLaneV1TerminalUsageProof) (PaidLaneV1Receipt, error) {
-	if err := requireBillingLaneV1OwnerFixtureTx(tx, cap); err != nil {
+	if err := requireBillingLaneV1AuthorityTx(tx, cap); err != nil {
 		return PaidLaneV1Receipt{}, err
 	}
 	if !ref.valid() {

@@ -114,6 +114,27 @@ func TestBillingLaneV1KeyBudgetRejectsUnprovenFrozenGroup(t *testing.T) {
 	require.Zero(t, budget)
 }
 
+func TestBillingLaneRuntimeBaselineRequiresQualifiedVersionTwoProof(t *testing.T) {
+	user, token, grant, owner, request := laneV1KeyFixture()
+	owner.Quote = []byte(`{"version":2,"group":"paid-test","model":"synthetic-model","group_config_version":0}`)
+	authority := billingLaneV1GroupAuthority{runtimeBaseline: true}
+	budget, err := billingLaneV1CurrentKeyBudget(user, token, grant, owner, authority, request, 100)
+	require.NoError(t, err)
+	require.Equal(t, 100, budget)
+	_, err = billingLaneV1CurrentKeyBudget(user, token, grant, owner, billingLaneV1GroupAuthority{}, request, 100)
+	require.ErrorIs(t, err, ErrGroupConfigChanged)
+	for _, raw := range []string{
+		`{"version":1,"group":"paid-test","model":"synthetic-model","group_config_version":0}`,
+		`{"version":2,"group":"paid-test","model":"synthetic-model"}`,
+		`{"version":2,"group":"paid-test","model":"synthetic-model","group_config_version":null}`,
+		`{"version":2,"group":"paid-test","model":"synthetic-model","group_config_version":1}`,
+	} {
+		owner.Quote = []byte(raw)
+		_, err = billingLaneV1CurrentKeyBudget(user, token, grant, owner, authority, request, 100)
+		require.ErrorIs(t, err, ErrGroupConfigChanged)
+	}
+}
+
 func TestBillingLaneV1DispatchRequiresOriginalHoldNotNewBudget(t *testing.T) {
 	user, token, grant, owner, request := laneV1KeyFixture()
 	grant.PaidBudget, grant.KeyBudget = owner.SourceHeld, owner.SourceHeld

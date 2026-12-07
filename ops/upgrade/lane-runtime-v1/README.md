@@ -1,0 +1,197 @@
+# Funded lane runtime v1
+
+This installation gives an explicitly enrolled paid-wallet account independent
+funded lanes. One finite Key can fund several lane IDs. Allocation removes paid
+wallet funds and Key remaining quota once; each request reserves and settles on
+its original lane. User and Key root rows are written by allocation, return and
+the separate bounded statistics worker.
+
+The original `ops/upgrade/lane-v1` sealed experiments remain independent. These
+scripts create a fresh authorized runtime schema and refuse any existing lane
+table, owner column or control namespace. They never remove a seal from an
+experiment or impersonate its database/GUC authorization.
+
+## Installation and runtime authority
+
+Use PostgreSQL 18.6 with `fsync`, `full_page_writes` and `synchronous_commit` on,
+and `max_prepared_transactions=0`. Stop ingress and old workers, finish or retain
+their original outstanding owners, revoke the retired logins and terminate their
+sessions. The retired-login roster is explicit and canonical; runtime checks
+their lack of login, membership, connection, table and column write authority.
+
+Provision a restricted LOGIN runtime role, separate NOLOGIN lane/epoch owner and
+NOLOGIN account-policy owner. Runtime must not own the database, base financial
+tables or controls and must not have DDL, TEMP, role membership, superuser,
+replication or RLS bypass authority. The control owner needs `EXECUTE` on
+`pg_catalog.pg_control_system()`. Runtime and PUBLIC must not have that EXECUTE
+privilege. The installer checks this precondition and does not change a shared
+cluster's function privileges itself.
+
+Base application tables, bonus provenance tables and the existing generic
+analytical projection schema must already be installed by the ordinary offline
+migration. Give runtime the base application's necessary SELECT/INSERT/UPDATE
+permissions and sequence access. Give it USAGE on `public`; base roots remain
+owned by the maintenance owner. The lane installer grants its own table/function
+permissions and gives runtime SELECT-only account enrollment access.
+
+Supply these psql variables to the maintenance-owner connection:
+
+| Variable | Value |
+| --- | --- |
+| `lane_runtime` | Restricted runtime role name |
+| `lane_owner` | NOLOGIN lane and writer-epoch owner |
+| `lane_policy_owner` | NOLOGIN ordinary account-policy owner, for script 00 |
+| `lane_system_identifier` | Exact observed PostgreSQL system identifier |
+| `lane_database_oid` | Exact target database OID |
+| `lane_generation` | Positive writer handoff generation |
+| `lane_candidate_sha256` | SHA-256 of the exact gateway/worker executable |
+| `lane_retired_login_ids` | Sorted unique JSON OID roster, for example `[16401,16402]` |
+
+Run `00-install-writer-epoch.sql` only when the ordinary policy/epoch controls do
+not exist. It creates a qualified production writer epoch with no fixture-name
+assumption. An already independently qualified ordinary epoch can be reused.
+Then run `01-install.sql`; it includes financial constraints and runtime fences
+inside one transaction. Both installers reject pre-existing target schemas.
+Installation requires no other connection to the target database. There is no
+startup auto-migration or partial activation.
+
+Create the ordinary enabled account-admission policy under its separate policy
+owner, then run `05-enroll-account.sql` with exact `lane_user_id`,
+`lane_policy_revision`, `lane_max_pending`, and `lane_max_reserved_quota` values.
+Enrollment requires a pure paid wallet and no outstanding ordinary owner. While
+enrolled, an ordinary owner INSERT is denied; an empty lane set remains a funded
+capacity failure instead of selecting another billing path.
+
+The JSON `FundedLaneRuntimeConfig` has these exact fields:
+
+```json
+{
+  "version": "funded-lane-v1",
+  "system_identifier": "<observed decimal identifier>",
+  "database_oid": 16400,
+  "login_oid": 16403,
+  "owner_oid": 16404,
+  "generation": 1,
+  "candidate_sha256": "<64 lowercase hex characters>",
+  "retired_login_oids": [16401, 16402]
+}
+```
+
+The model constructor verifies the running executable, native PostgreSQL pool,
+main database identity, exact writer guard and independently owned lane guard.
+The request pool must be separate from the main authentication/ordinary pool.
+`ConfigureMaintenancePool` independently qualifies a third pool before ingress
+and workers start. The immutable capability binds each transaction to its exact
+native pool, observed database/role, epoch, binary and original retired roster.
+
+## Funding, request lifecycle and account caps
+
+`FundGrant(ctx, originalGrant, transferID, quota, lease, limits)` transfers equal
+paid and finite-Key budgets. The original User/Key IDs, Key fingerprint, auth
+and cache revisions, LaneID, funding epoch and holder generation are immutable.
+Allocation does not change authorization revisions. Success means the outer
+transaction acknowledged COMMIT. Any error retains the same original ID and
+parameters for replay; it never authorizes a replacement allocation or request.
+
+Each grant allocates a positive `max_pending` and `max_reserved_quota`. Funding
+holds the financial user row while checking the sum across all undrained grants
+against the independently enrolled account policy. Fresh request transactions
+check only their grant's `open_requests`, `held`, available budget and limits;
+they do not aggregate all account owners. Up to 64 undrained grants are allowed
+per account. Each grant retains at most 4,096 original request owners, including
+terminal ones, so exhausted history is closed and rotated to the next epoch.
+
+For every grant:
+
+```
+paid_available + held + spent + paid_returned = paid_budget
+key_available  + held + spent + key_returned  = key_budget
+held <= max_reserved_quota
+open_requests <= max_pending
+```
+
+The actual entrance is a server-qualified native OpenAI Chat route under
+`wallet_only`, with one fixed channel/origin/model/credential contract and no
+automatic channel fallback. Runtime accepts only canonical quote version 2:
+it preserves version-1 pricing and adds the server's input bound and provider
+contract digest. The quote binds the exact final outbound-body digest. Native
+terminal buffered/SSE usage is priced from that frozen quote. A provider input
+or output bound violation, reserve overrun or quota-domain overflow persists
+`lane_review_v1` and retains the original hold.
+
+Version 2 requires an explicit nonnegative `group_config_version`. A fresh
+installation without a `GroupConfigVersion` option has baseline version zero,
+matching ordinary admission. The runtime holds the shared group namespace
+fence when reading that baseline and checking the frozen quote. The installed
+trigger fences the first version insertion, later updates/deletion and key
+renames against funding and active grants. Group version changes require all
+grants drained; historical observation and settlement keep the original quote.
+The sealed version-1 codec and fixture continue to require a positive version.
+
+`Reserve` claims the common request ID and updates the original lane atomically.
+`PrepareFencedDispatch` returns a one-use attempt only after a fresh outer
+dispatch COMMIT ACK. `Send` holds the lane control fence until response headers;
+its callback must forbid redirects/retries and return at headers. It does not
+hold a root User/Key lock. The original request context remains alive for the
+120-second SSE body after the short header transaction ends. No recovery lookup
+or copied receipt can create another attempt.
+
+`Observe` durably records trusted terminal evidence. `Settle` atomically changes
+held/spent amounts, the terminal owner, immutable settlement event, generic
+analytical outbox and lane statistics queue. Old policy, expired lease or revoked
+credential cannot redirect that existing owner's settlement. Duplicate work
+must match the complete original evidence. `CancelBeforeDispatch` is restricted
+to a definitively held, never-dispatched owner and writes its own receipt.
+
+## Revocation, recovery and closure
+
+Database triggers fence User/Key security mutations through each affected lane
+control and stop grants. Dispatch reads current roots without locking them only
+after taking that control fence. Financial root changes require a restricted
+transfer intent and deferred verification against the exact original allocation
+or return receipt. Group authority changes require drained grants. Key identity
+replacement/deletion and account-policy changes also wait for pending original
+statistics, preserving the historical identity of counters.
+
+`RecoveryOwners` returns bounded pages of original owners and frozen quotes.
+`RecoverSettlement` runs on the maintenance pool and settles only persisted
+observed evidence. Dispatched, unknown or review owners keep their holds.
+Neither wall-clock expiry nor a missing worker proves that a request was never
+sent, so neither releases money.
+
+Stop the original grant before closing. `CloseGrant` returns unused funding when
+there are no owners and performs full retained-inventory verification for a used
+grant. All owners must have matching immutable cancellation/settlement evidence.
+A fully spent grant still writes a zero-return closure receipt. Return credits
+only the original wallet and finite Key, without re-enabling its status. Exact
+return replay is independent of a later generation; no request/event is deleted.
+
+## Statistics and operational verification
+
+Run `ProjectStatistics(ctx, limit)` from the recovery/maintenance worker with a
+limit of 1–32. It claims the durable queue with SKIP LOCKED, writes one immutable
+applied guard per original event, updates lane totals and aggregates legacy
+User `used_quota`/`request_count`, Token `used_quota`, and Channel `used_quota` in
+the same transaction. It writes each affected root once per batch. Allocation
+and return never add consumption to these counters. Redis invalidation follows
+the outer COMMIT acknowledgement, once per affected identity; PostgreSQL remains
+financial authority. The normal queue is transactional, so no historical scan
+is needed. `RepairStatisticsQueue` provides a bounded explicit recovery sweep.
+
+The separate `billing_lane_log_pending_v1` queue reconciles an original pending
+usage log after recovery settlement. It uses a bounded due index, preserved
+attempt identity and retries; it cannot settle money or create a new owner.
+A completed display job is acknowledged after the log commit, and conflicting
+records remain parked for explicit reconciliation. Runtime startup checks the
+queue shape, primary key, owner foreign key and due index.
+
+The generic `billing_projection_events` outbox uses `source=lane_paid_v1`; both
+the PostgreSQL reporting worker and ClickHouse event validation accept that
+source. Their independent delivery guards preserve original request identity.
+
+`04-verify.sql` reports role/epoch authorization, grant conservation, account cap
+allocations and per-request evidence without exporting usable credentials.
+`PoolStats` exposes request/maintenance `sql.DBStats`; the request lock observer
+records actual explicit root financial lock acquisitions. The focused real-PG
+regression is `TestFundedLaneRuntimePostgres`, using only an explicitly supplied
+owned loopback PostgreSQL 18.6 cluster and randomly named databases/roles.

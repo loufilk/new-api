@@ -42,6 +42,41 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   reader/writer privilege checks. These infrastructure results do not qualify
   gateway performance or accounting; the pinned end-to-end campaigns follow.
 
+
+- The qualified funded runtime now has a real installer, restricted roles and
+  executable/database/generation binding, independently owned request/control
+  pools, explicit provider billing bounds and a version-2 immutable quote.
+- The native HTTP path reserves before its single fenced dispatch, captures
+  complete buffered or SSE usage, commits per-ID settlement/event/outbox, and
+  supervises original-evidence recovery, batched usage counters and durable
+  usage-log correction. Partial or ambiguous delivery retains the original hold.
+- Repeated operator funding and gateway restart passed the real CLI diagnostic
+  after the retained-state startup guard was qualified. A second real-ingress
+  diagnostic exposed the valid initial group configuration version 0; runtime
+  authorization and quote v2 now support that baseline while preserving the v1
+  fixture contract and fencing first INSERT/rename of the group version.
+- PostgreSQL 18.6 model tests passed both baseline-0 and positive-version
+  installations, exact replay/return, same-Key grants, immediate revocation and
+  original sealed regressions. Root wallet and Key rows held FOR UPDATE by a
+  separate transaction did not block the funded request path; observed root
+  financial lock counts were 0/0.
+- The upgraded service fixture passed 15 scenarios through real GenRelayInfo,
+  token estimation, output reservation, native body preparation, final validation
+  and HTTP/SSE. Provider-qualified holds remain independent of local input-byte
+  estimates. Native usage collection does not depend on ForceStreamOption or
+  generic body conversion settings. The package completed in 7.925 seconds.
+- Usage-log reconciliation passed 15 PostgreSQL scenarios in 3.296 seconds,
+  including original-quote correction, delayed log arrival, lost display ACK,
+  identity conflicts and bounded concurrent claiming. Runtime drain tests passed
+  in 0.076 seconds, including joining settlement workers before final flush.
+- The harness now defaults to 64 grants, preserves complete compressed process
+  logs, verifies the terminal usage frame separately from the finish frame,
+  records database/WAL/free-space observations, and drains the independent usage
+  log queue before financial reconciliation. Its 33 directed checks pass.
+- Core implementation is checkpointed; full gateway throughput, 120-second SSE,
+  30-minute stability, rate stairs and analytics/fault recovery remain acceptance
+  work. Existing short fixture success does not substitute for those campaigns.
+
 Acceptance results belong to the exact tested commit and binary. A successful
 ordinary-wallet run does not qualify the funded-lane path. Incomplete evidence
 keeps a stage open.

@@ -1,5 +1,5 @@
 """Recompute arrival, transport and steady-state gates from the raw first attempts."""
-from collections import Counter, defaultdict
+from collections import Counter
 import math
 
 from common import ATTEMPT, MARKER, REQUEST, distribution, require, valid_number

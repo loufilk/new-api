@@ -2,9 +2,7 @@
 """Exercise only disposable PG/Redis and real mock HTTP/SSE, not gateway acceptance."""
 import argparse
 import asyncio
-import os
 from pathlib import Path
-import subprocess
 import sys
 import time
 from types import SimpleNamespace

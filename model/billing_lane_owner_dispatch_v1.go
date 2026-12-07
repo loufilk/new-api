@@ -13,7 +13,7 @@ import (
 // Prepared=true says only that this caller's transaction changed held→sent;
 // it never authorizes sending and is not evidence of COMMIT or delivery.
 func markBillingLaneV1DispatchTx(tx *gorm.DB, cap billingLaneV1LabCapability, ref PaidLaneV1OwnerRef, outboundDigest [sha256.Size]byte, clientIP string) (PaidLaneV1Receipt, bool, error) {
-	if err := requireBillingLaneV1OwnerFixtureTx(tx, cap); err != nil {
+	if err := requireBillingLaneV1AuthorityTx(tx, cap); err != nil {
 		return PaidLaneV1Receipt{}, false, err
 	}
 	if !ref.valid() || outboundDigest == [sha256.Size]byte{} {
@@ -25,7 +25,7 @@ func markBillingLaneV1DispatchTx(tx *gorm.DB, cap billingLaneV1LabCapability, re
 	err := withBillingLaneV1Savepoint(tx, func(inner *gorm.DB) error {
 		fresh := func() *gorm.DB { return inner.Session(&gorm.Session{NewDB: true}) }
 		// Any permission/config fence precedes the common owner and grant.
-		authority, err := lockBillingLaneV1GroupAuthorityTx(inner)
+		authority, err := lockBillingLaneV1GroupAuthorityForCapabilityTx(inner, cap)
 		if err != nil {
 			return err
 		}

@@ -68,6 +68,10 @@ func settleBillingLaneV1Evidence(ref PaidLaneV1OwnerRef, q paidlanequote.Quote, 
 	if n, err := hex.Decode(p.TerminalResponseDigest[:], []byte(u.TerminalResponseDigest)); err != nil || n != sha256.Size {
 		return 0, errBillingLaneV1Owner
 	}
+	if u.ProofKind != billingLaneV1NativeUsageEvidence && u.ProofKind != billingLaneV1NativeStreamUsageEvidence {
+		return 0, errBillingLaneV1Owner
+	}
+	p.NativeStream = u.ProofKind == billingLaneV1NativeStreamUsageEvidence
 	p.PromptTokens, p.CompletionTokens, p.TotalTokens = u.PromptTokens, u.CompletionTokens, u.TotalTokens
 	measured, actual, err := planBillingLaneV1UsageEvidence(ref, q, p)
 	if err != nil || u != measured || u.ReviewReason != "" || actual < 1 || actual > ref.Reserved {
@@ -85,7 +89,7 @@ func settleBillingLaneV1Evidence(ref PaidLaneV1OwnerRef, q paidlanequote.Quote, 
 // A second different request must not retain the first grant lock and then
 // wait on another owner. Failed savepoints release both their latch and locks.
 func settleBillingLaneV1ObservedTx(tx *gorm.DB, cap billingLaneV1LabCapability, ref PaidLaneV1OwnerRef) (PaidLaneV1Receipt, error) {
-	if err := requireBillingLaneV1OwnerFixtureTx(tx, cap); err != nil {
+	if err := requireBillingLaneV1AuthorityTx(tx, cap); err != nil {
 		return PaidLaneV1Receipt{}, err
 	}
 	if !ref.valid() {
@@ -132,6 +136,11 @@ func settleBillingLaneV1ObservedTx(tx *gorm.DB, cap billingLaneV1LabCapability, 
 			}
 			if !event.matches(ref, quote, usage, actual) || event.SpentAfter > g.Spent {
 				return errBillingLaneV1Owner
+			}
+			if cap.runtime != nil {
+				if err := enqueueFundedLaneV1ProjectionTx(inner, owner, true); err != nil {
+					return err
+				}
 			}
 			receipt.AccountingEventID = event.RequestID // historical exact ACK only; Committed remains false
 			return nil
@@ -180,6 +189,11 @@ func settleBillingLaneV1ObservedTx(tx *gorm.DB, cap billingLaneV1LabCapability, 
 		receipt, err = paidLaneV1ReceiptFromOwner(ref, next.Owner, false)
 		if err != nil {
 			return err
+		}
+		if cap.runtime != nil {
+			if err := enqueueFundedLaneV1ProjectionTx(inner, next.Owner, false); err != nil {
+				return err
+			}
 		}
 		receipt.AccountingEventID = event.RequestID // prepared, not a committed external receipt
 		return nil

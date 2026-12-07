@@ -84,7 +84,14 @@ func (o *runtimeWriterObservation) beginShutdown() bool {
 // legacy/hydration work after that owner's Drain returns need not invalidate
 // this root observation. Immediate callbacks rejected after seal retain durable
 // recovery ownership. Actual closure of every producer is a caller precondition.
-func (o *runtimeWriterObservation) finish(ctx context.Context) (err error) {
+func (o *runtimeWriterObservation) finish(ctx context.Context) error {
+	return o.finishWithAdditionalBilling(ctx, nil)
+}
+
+// Additional billing owners drain after every producer/refund owner has
+// joined, before metrics and the final legacy batch flush. They share the
+// observation's cleanup budget and failure state.
+func (o *runtimeWriterObservation) finishWithAdditionalBilling(ctx context.Context, billing func(context.Context) error) (err error) {
 	if ctx == nil {
 		return errors.New("scoped writer observation requires a deadline")
 	}
@@ -105,7 +112,12 @@ func (o *runtimeWriterObservation) finish(ctx context.Context) (err error) {
 			o.invalidate()
 		}
 	}()
-	for _, stage := range []func(context.Context) error{o.joinAdditional, o.legacy, o.immediate, o.hydration, o.metrics, o.finalBatch, o.stopProfiler} {
+	stages := []func(context.Context) error{o.joinAdditional, o.legacy, o.immediate, o.hydration}
+	if billing != nil {
+		stages = append(stages, billing)
+	}
+	stages = append(stages, o.metrics, o.finalBatch, o.stopProfiler)
+	for _, stage := range stages {
 		if e := ctx.Err(); e != nil {
 			return e
 		}

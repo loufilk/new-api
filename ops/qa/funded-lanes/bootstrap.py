@@ -9,9 +9,9 @@ import secrets
 import subprocess
 import time
 from types import SimpleNamespace
-from urllib.parse import quote, urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit
 
-from common import fixture_contract, read_json, require, sha256, strict_json, write_json
+from common import evidence_minimum_mib, fixture_contract, read_json, require, sha256, strict_json, write_json
 from export import export
 
 
@@ -70,7 +70,7 @@ def setup(args):
         "QA_PG_SYSTEM_IDENTIFIER": identity["system_identifier"], "QA_PG_DATABASE_OID": identity["database_oid"],
         "QA_FIXTURE_ID": infra["fixture_id"], "QA_MOCK_ORIGIN": args.mock_origin, "QA_GATEWAY_ORIGIN": args.gateway_origin}
     run([args.seed, root / "fixture.private.json"], seed_env, root, "seed")
-    export(SimpleNamespace(infra=args.infra, output=root / "financial", phase="before", users=[5301, 5302], tokens=[5401, 5402], min_free_mib=1024))
+    export(SimpleNamespace(infra=args.infra, output=root / "financial", phase="before", users=[5301, 5302], tokens=[5401, 5402], min_free_mib=evidence_minimum_mib()))
     sql("REASSIGN OWNED BY funded_bootstrap TO funded_data_owner; "
         "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM funded_bootstrap; "
         "REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM funded_bootstrap; "
@@ -177,7 +177,7 @@ def main():
     prepare.add_argument("--source-root", type=Path, required=True)
     prepare.add_argument("--mock-origin", required=True)
     prepare.add_argument("--gateway-origin", required=True)
-    prepare.add_argument("--lanes", type=int, default=16)
+    prepare.add_argument("--lanes", type=int, default=64)
     prepare.add_argument("--grant-quota", type=int, default=1000000)
     args = parser.parse_args()
     if args.action == "setup":

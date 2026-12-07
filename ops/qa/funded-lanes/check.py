@@ -9,7 +9,7 @@ from reconcile import verify_batches, verify_finances, verify_projection, verify
 
 FINANCIAL = ("owners", "grants", "funding-transfers", "returns", "used-returns", "settlements", "cancellations",
     "usage-evidence", "ledger", "usage", "wallets-before", "wallets-after", "tokens-before", "tokens-after",
-    "outbox", "pg-applied", "pg-buckets", "deliveries", "sinks", "lane-applied", "lane-pending", "lane-totals")
+    "outbox", "pg-applied", "pg-buckets", "deliveries", "sinks", "lane-applied", "lane-pending", "lane-totals", "lane-log-pending")
 
 
 def row_file(root, name):
@@ -42,6 +42,24 @@ def pool_evidence(rows, expected):
             "wait_duration_ms": (samples[-1]["wait_duration_ns"] - samples[0]["wait_duration_ns"]) / 1e6,
             "peak_in_use": max(row["in_use"] for row in samples), "configured_max_open": sorted({row["max_open"] for row in samples})}
     return report
+
+
+def postgres_evidence(rows):
+    require(rows, "no actual PostgreSQL observations were captured")
+    for row in rows:
+        require(row.get("schema") == "funded-lanes-pg-sample-v1" and "sample_error" not in row,
+                "PostgreSQL observation failed during the arrival campaign")
+        require(all(type(row[name]) is int and row[name] >= 0 for name in
+                    ("backends", "lock_waiters", "io_waiters", "deadlocks", "database_bytes", "wal_bytes", "disk_free_bytes")),
+                "invalid PostgreSQL observation counters")
+        require(row["deadlocks"] == 0, "fresh fixture observed a PostgreSQL deadlock")
+    return {"samples": len(rows), "peak_backends": max(row["backends"] for row in rows),
+        "peak_lock_waiters": max(row["lock_waiters"] for row in rows),
+        "peak_io_waiters": max(row["io_waiters"] for row in rows),
+        "peak_database_bytes": max(row["database_bytes"] for row in rows),
+        "peak_wal_bytes": max(row["wal_bytes"] for row in rows),
+        "minimum_disk_free_bytes": min(row["disk_free_bytes"] for row in rows), "deadlocks": 0,
+        "wait_semantics": "sampled simultaneous PG waiters; per-ID phase durations and sql.DB waits are reported separately"}
 
 
 def fault_evidence(root, clock, data):
@@ -92,7 +110,7 @@ def check(args):
             return None
 
     fixture = fixture_contract(root / "fixture.private.json")
-    limits = read_json(args.limits)
+    limits = read_json(root / "acceptance-limits.json")
     clock = read_json(root / "load" / "load-clock.json")
     clients = list(read_rows(row_file(root / "load", "clients")))
     mocks = list(read_rows(row_file(root, "mock")))
@@ -115,12 +133,16 @@ def check(args):
             stage("ordinary_batches", lambda: verify_batches(fixture, clients, owners,
                 list(read_rows(row_file(root, "batch-traces")))))
     stage("pool_isolation", lambda: pool_evidence(list(read_rows(row_file(root, "pool-samples"))), limits["required_pools"]))
+    stage("postgres_observation", lambda: postgres_evidence(list(read_rows(row_file(root, "pg-samples")))))
     if read_json(root / "campaign.private.json").get("fault") and data is not None:
         stage("owned_fault_recovery", lambda: fault_evidence(root, clock, data))
 
     def provenance_check():
         provenance = read_json(root / "provenance.json")
         campaign = read_json(root / "campaign-result.json")
+        config = read_json(root / "campaign.private.json")
+        require(sha256(args.limits) == sha256(root / "acceptance-limits.json") == config["acceptance_limits"]["sha256"],
+                "acceptance limits differ from the declaration preserved before load")
         require(campaign["execution_completed"] is True, "campaign did not finish its declared export/drain")
         require(provenance["qualification_candidate"] is True and provenance["source_clean"] is True,
                 "development/dirty-source rehearsal cannot qualify a final candidate")
@@ -130,6 +152,9 @@ def check(args):
                 "source/build/observed candidate mismatch")
         require(sha256(root / "campaign.private.json") == provenance["configuration_sha256"],
                 "campaign configuration was changed after preflight")
+        require(all(sha256(Path(config["source_root"]) / name) == digest
+                    for name, digest in provenance["harness_sha256"].items()),
+                "harness source changed during or after the declared candidate campaign")
         require(read_json(root / "bootstrap.json")["seed_sha256"] == provenance["component_binaries"]["seed"]["sha256"],
                 "actual seed binary differs from the same-source pinned harness")
         processes = read_json(root / "processes.json")

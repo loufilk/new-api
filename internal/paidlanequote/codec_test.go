@@ -8,6 +8,8 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Codec fixtures are not PostgreSQL execution or quote-bound certification.
@@ -15,6 +17,70 @@ func fixture() Quote {
 	return Quote{Version: 1, Model: "model", Group: "group", GroupConfigVersion: 4,
 		ChannelID: 2, ModelRatio: 2, CompletionRatio: 3, GroupRatio: .5,
 		OutputLimit: 10, OutboundDigest: sha256.Sum256([]byte("synthetic-final-body"))}
+}
+
+func TestVersionTwoInputContractAndVersionOneStrictness(t *testing.T) {
+	legacy, oldDigest, err := Canonical(fixture())
+	require.NoError(t, err)
+	require.NotContains(t, string(legacy), "input_limit")
+	require.NotContains(t, string(legacy), "provider_contract_digest")
+	q := fixture()
+	q.Version = 2
+	q.InputLimit = 4096
+	q.ProviderContractDigest = strings.Repeat("a", 64)
+	wire, digest, err := Canonical(q)
+	require.NoError(t, err)
+	require.NotEqual(t, oldDigest, digest)
+	decoded, err := Decode(wire)
+	require.NoError(t, err)
+	require.Equal(t, q, decoded)
+	for _, mutate := range []func(*Quote){func(v *Quote) { v.InputLimit++ }, func(v *Quote) { v.ProviderContractDigest = strings.Repeat("b", 64) }} {
+		changed := q
+		mutate(&changed)
+		_, changedDigest, e := Canonical(changed)
+		require.NoError(t, e)
+		require.NotEqual(t, digest, changedDigest)
+	}
+	// A new optional zero field cannot replace a required v1 zero-valued ratio.
+	malformed := bytes.Replace(legacy, []byte(`"completion_ratio":3`), []byte(`"input_limit":0`), 1)
+	_, err = Decode(malformed)
+	require.ErrorIs(t, err, ErrInvalid)
+	malformed = bytes.Replace(legacy, []byte(`"completion_ratio":3`), []byte(`"provider_contract_digest":""`), 1)
+	_, err = Decode(malformed)
+	require.ErrorIs(t, err, ErrInvalid)
+	q.InputLimit = 0
+	_, _, err = Canonical(q)
+	require.ErrorIs(t, err, ErrInvalid)
+}
+
+func TestVersionTwoRequiresExplicitBaselineGroupAuthority(t *testing.T) {
+	q := fixture()
+	q.Version, q.GroupConfigVersion = 2, 0
+	q.InputLimit = 4096
+	q.ProviderContractDigest = strings.Repeat("a", 64)
+	wire, digest, err := Canonical(q)
+	require.NoError(t, err)
+	require.Contains(t, string(wire), `"group_config_version":0`)
+	decoded, err := Decode(wire)
+	require.NoError(t, err)
+	require.Equal(t, q, decoded)
+	for name, replacement := range map[string]string{
+		"missing": "", "null": `"group_config_version":null,`,
+		"negative": `"group_config_version":-1,`, "string": `"group_config_version":"0",`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Decode(bytes.Replace(wire, []byte(`"group_config_version":0,`), []byte(replacement), 1))
+			require.ErrorIs(t, err, ErrInvalid)
+		})
+	}
+	q.GroupConfigVersion = 1
+	_, changedDigest, err := Canonical(q)
+	require.NoError(t, err)
+	require.NotEqual(t, digest, changedDigest)
+	legacy := fixture()
+	legacy.GroupConfigVersion = 0
+	_, _, err = Canonical(legacy)
+	require.ErrorIs(t, err, ErrInvalid)
 }
 
 func TestCanonicalJSONBEquivalentRepresentations(t *testing.T) {

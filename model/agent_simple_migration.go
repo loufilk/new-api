@@ -21,10 +21,14 @@ type AgentSimpleMigration struct {
 // AgentSimpleCutoverPreflight preserves the retired-ledger gate on first startup.
 // Only a committed A07 migration receipt enables its live additive schema.
 func AgentSimpleCutoverPreflight(db *gorm.DB) ([]NonAgentCutoverBlock, error) {
+	return agentSimpleCutoverPreflight(db, nil)
+}
+
+func agentSimpleCutoverPreflight(db *gorm.DB, funded *FundedLaneRuntimeV1) ([]NonAgentCutoverBlock, error) {
 	if db == nil {
 		return nil, ErrAgentSimpleInvalid
 	}
-	if err := CheckUnsupportedBillingLaneState(db); err != nil {
+	if err := checkUnsupportedBillingLaneState(db, funded); err != nil {
 		return nil, err
 	}
 	completed := false

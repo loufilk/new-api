@@ -24,6 +24,8 @@ type applicationRuntime struct {
 	profileServer     *http.Server
 	refundDrain       interface{ Drain(context.Context) error }
 	writerObservation *runtimeWriterObservation
+	billingBatchStop  func(context.Context) error
+	fundedLaneStop    func(context.Context) error
 }
 
 func newApplicationRuntime() *applicationRuntime {
@@ -75,6 +77,12 @@ func (app *applicationRuntime) drainStartupWorkers() bool {
 		return false
 	}
 	owner := app.refundDrain
+	if err == nil {
+		if stopErr := app.drainAdditionalBilling(ctx); stopErr != nil {
+			common.SysError("startup billing drain incomplete; pools remain open")
+			return false
+		}
+	}
 	if owner == nil {
 		return !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled)
 	}
@@ -117,6 +125,7 @@ func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balance
 	}
 	controller.StartProcessRuntimeWorkers(app.workers, balanceInterval, !policy.standalone())
 	service.StartProcessRuntimeWorkers(app.workers, policy.sharedWorkers(), policy.masterWorkers())
+	service.StartFundedLaneRuntimeWorkers(app.workers)
 	app.workers.Go("websocket-invalidation", func(schedule, _ context.Context) { wsmanager.RunSubscriber(schedule) })
 	app.workers.Go("system-monitor", common.RunSystemMonitor)
 	app.workers.Go("performance-flush", perfmetrics.RunFlush)
@@ -231,7 +240,7 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 	done := make(chan error, 1)
 	go func() {
 		if app.writerObservation != nil {
-			done <- app.writerObservation.finish(cleanup)
+			done <- app.writerObservation.finishWithAdditionalBilling(cleanup, app.drainAdditionalBilling)
 			return
 		}
 		if app.refundDrain != nil {
@@ -239,6 +248,10 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 				done <- err
 				return
 			}
+		}
+		if err := app.drainAdditionalBilling(cleanup); err != nil {
+			done <- err
+			return
 		}
 		if err := perfmetrics.Drain(cleanup); err != nil {
 			done <- err
@@ -261,6 +274,21 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 	// Local completion never grants permission to close shared pools for an
 	// isolated writer observation. Ordinary success is not a writer fence.
 	return app.writerObservation == nil
+}
+
+// All HTTP and scheduled producers have joined before accepted batches drain
+// and the independently owned lane pools close. A timeout keeps shared pools
+// open; it does not pretend unfinished SQL or original owner intents vanished.
+func (app *applicationRuntime) drainAdditionalBilling(ctx context.Context) error {
+	if app.billingBatchStop != nil {
+		if err := app.billingBatchStop(ctx); err != nil {
+			return err
+		}
+	}
+	if app.fundedLaneStop != nil {
+		return app.fundedLaneStop(ctx)
+	}
+	return nil
 }
 
 // A completion that becomes observable after the finalization deadline must

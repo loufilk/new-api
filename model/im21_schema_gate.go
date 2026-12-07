@@ -165,6 +165,20 @@ func invalidateIM21Receipt(db *gorm.DB) error {
 // background jobs. The globals are bound to transactions only in this isolated,
 // single-threaded startup phase and restored to their pools before returning.
 func InitIM21Databases(mode string) error {
+	return initIM21Databases(mode, nil)
+}
+
+// The compatible runtime qualifies retained accounting before the managed
+// serving preflight. Migration and all unqualified callers keep the original
+// refusal; this method performs no DDL and does not register a serving runtime.
+func InitIM21DatabasesWithFundedLanes(mode string, config FundedLaneRuntimeConfig) error {
+	if mode != IM21Serve {
+		return ErrUnsupportedBillingLaneState
+	}
+	return initIM21Databases(mode, &config)
+}
+
+func initIM21Databases(mode string, fundedConfig *FundedLaneRuntimeConfig) error {
 	if mode != IM21Migrate && mode != IM21Serve {
 		return errors.New("invalid managed rollout database mode")
 	}
@@ -191,6 +205,25 @@ func InitIM21Databases(mode string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	var qualifiedFundedRuntime *FundedLaneRuntimeV1
+	if fundedConfig != nil {
+		// Use another actual pool for qualification, with the same independent
+		// identity checks as the subsequent serving constructor. In particular,
+		// the read-only schema transaction cannot impersonate runtime authority.
+		qualificationDB, err := openIM21Postgres("SQL_DSN", IM21Serve)
+		if err != nil {
+			return err
+		}
+		qualificationPool, err := qualificationDB.DB()
+		if err != nil {
+			return err
+		}
+		defer qualificationPool.Close()
+		qualifiedFundedRuntime, err = NewFundedLaneRuntimeV1(ctx, qualificationDB, *fundedConfig)
+		if err != nil {
+			return err
+		}
+	}
 	migrate := mode == IM21Migrate
 	runID := releaseID + ":" + rand.Text()
 	return im21SchemaTransaction(primary.WithContext(ctx), migrate, func(mainTx *gorm.DB) error {
@@ -221,7 +254,7 @@ func InitIM21Databases(mode string) error {
 					return errors.New("im21 primary and log migration receipts do not match")
 				}
 			}
-			if _, err := AgentSimpleCutoverPreflight(mainTx); err != nil {
+			if _, err := agentSimpleCutoverPreflight(mainTx, qualifiedFundedRuntime); err != nil {
 				return err
 			}
 			if err := ensureUserQuotaColumns(mainTx, common.DatabaseTypePostgreSQL); err != nil {

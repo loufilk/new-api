@@ -16,10 +16,13 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// There is NO runtime constructor. Only an explicit isolated fixture may create
-// this private capability after the test hold ends. The independent DB schema
-// also seals controls, grants and transfers. It is not a production feature flag.
-type billingLaneV1LabCapability struct{ isolatedFixture bool }
+// Independent capabilities enter the shared financial core. The fixture path
+// still requires its original isolated database/GUC and sealed schema contract.
+// Only the production constructor can bind runtime to observed roles and epoch.
+type billingLaneV1LabCapability struct {
+	isolatedFixture bool
+	runtime         *FundedLaneRuntimeV1
+}
 
 var errBillingLaneV1Sealed = errors.New("paid lane funding is sealed")
 
@@ -135,27 +138,12 @@ func billingLaneV1FundingReceiptMatches(g billingLaneV1Grant, linkedFunding stri
 // its error. The outer transaction still owns the final durability decision.
 func fundPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, b billingLaneV1Binding, transferID string, amount int, lease int64) (billingLaneV1Transfer, bool, error) {
 	var receipt billingLaneV1Transfer
-	if !cap.isolatedFixture {
-		return receipt, false, errBillingLaneV1Sealed
-	}
-	if tx == nil || tx.Config == nil || tx.Statement == nil || tx.Dialector == nil || tx.Dialector.Name() != "postgres" || tx.DryRun || tx.Error != nil || tx.DisableNestedTransaction || common.RedisEnabled {
-		return receipt, false, errBillingLaneV1Sealed
-	}
-	if _, ok := tx.Statement.ConnPool.(gorm.TxCommitter); !ok {
-		return receipt, false, errBillingLaneV1Sealed
+	if err := requireBillingLaneV1AuthorityTx(tx, cap); err != nil {
+		return receipt, false, err
 	}
 	signature, err := billingLaneV1FundingSignature(b, transferID, amount, lease)
 	if err != nil {
 		return receipt, false, err
-	}
-	var isolated bool
-	// Lab guard is supplemental, not a user authorization check. No production
-	// caller or grant migration exists. Fixtures must opt in on their own session.
-	if err = tx.Raw("SELECT left(current_database(),20) = 'newapi_lane_fixture_' AND coalesce(current_setting('lane_v1.fixture_mode',true),'')='isolated'").Scan(&isolated).Error; err != nil {
-		return receipt, false, err
-	}
-	if !isolated {
-		return receipt, false, errBillingLaneV1Sealed
 	}
 	replayed := false
 	err = withBillingLaneV1Savepoint(tx, func(inner *gorm.DB) error {
@@ -172,6 +160,7 @@ func fundPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, b billin
 		if err := locked().Unscoped().First(&user, b.UserID).Error; err != nil {
 			return err
 		}
+		RecordBillingRootLock(inner.Statement.Context, true)
 		result := locked().Table("public.billing_lane_transfers_v1").Where("transfer_id=?", transferID).Take(&receipt)
 		if result.Error == nil {
 			if !receipt.Binding.same(b) || receipt.Signature != signature || receipt.Amount != amount || receipt.InitialLeaseExpiresAt != lease {
@@ -207,6 +196,7 @@ func fundPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, b billin
 		if err := locked().First(&token, b.TokenID).Error; err != nil {
 			return err
 		}
+		RecordBillingRootLock(inner.Statement.Context, false)
 		if token.UserId != b.UserID || token.CacheRevision != b.TokenRevision || subtle.ConstantTimeCompare([]byte(BillingTokenFingerprint(token.Key)), []byte(b.TokenFingerprint)) != 1 {
 			return errBillingLaneV1Owner
 		}
@@ -240,9 +230,9 @@ func fundPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, b billin
 		if live != 0 {
 			return errBillingLaneV1Plan
 		} // expiry is never a transfer/reclaim proof
-		// SQL-only: never invalidate a global Redis or local cache before commit.
-		// This sealed lab primitive refuses Redis-enabled processes above. A
-		// future runtime adapter requires durable post-commit cache/version work.
+		// SQL-only: never publish cache state before the outer COMMIT. The live
+		// wrapper invalidates affected caches after ACK; the isolated fixture
+		// keeps its original Redis-disabled authorization.
 		ledger, err := DebitQuotaTx(inner, billingLaneV1FundingEntry(b, transferID, amount), AccountPaid)
 		if err != nil {
 			return err

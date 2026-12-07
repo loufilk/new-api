@@ -31,7 +31,7 @@ python3 ops/qa/funded-lanes/check.py \
   --profile steady --limits ops/qa/funded-lanes/limits.example.json
 ```
 
-`runtime-root` 提供只读 PostgreSQL 18.6、Redis 8.8.0 和 ClickHouse 26.11.12.3 可执行文件；运行数据全部位于新 evidence 目录。端口动态分配，拒绝旧工作区的 `55470` 与 `56561–56570`。首次创建要求至少 1.5 GiB 空闲盘，逐行证据写入保留至少 1 GiB 空闲盘。
+`runtime-root` 提供只读 PostgreSQL 18.6、Redis 8.8.0 和 ClickHouse 26.11.12.3 可执行文件；运行数据全部位于新 evidence 目录。端口动态分配，拒绝旧工作区的 `55470` 与 `56561–56570`。首次创建默认要求至少 1.5 GiB 空闲盘，运行期间保留至少 512 MiB；这两个预算可通过 `--min-start-free-mib` 与 `--min-free-mib` 提高，并写入本次配置。PG 保留 fsync、full-page writes 和同步提交，WAL 上限设为 128 MiB。
 
 | Profile | 热账号 | 普通账号 | 到达窗口 | 长流 |
 |---|---:|---:|---:|---:|
@@ -44,7 +44,7 @@ python3 ops/qa/funded-lanes/check.py \
 
 热账号请求 `max_tokens=16`，普通账号请求 `max_tokens=64`；mock 两者实际使用都固定为 128 输入、16 输出、14 quota。普通账号较大的显式输出上界使其预留覆盖实际使用，真实进入严格 paid-only 退款微批路径；每个请求保存原始输出上界。
 
-`limits.example.json` 是可修改的事前门限样例。实际验收应在启动前确定并保留门限文件，重点看三个独立 cohort 的 p95、普通账号、稳态完成率和积压斜率。所有请求最终成功，只能通过终态计数；它不能抵消到达窗口内的完成率不足、不断增长的排队或过大的 p95。
+`limits.example.json` 是可修改的事前门限样例。生成配置时用 `--limits` 指定门限文件，默认使用该样例；配置固定其 SHA-256，启动前保存原始字节，核对时拒绝事后换门限。重点看三个独立 cohort 的 p95、普通账号、稳态完成率和积压斜率。所有请求最终成功，只能通过终态计数；它不能抵消到达窗口内的完成率不足、不断增长的排队或过大的 p95。
 
 ## 真实 bootstrap 和资金入口
 
@@ -52,7 +52,7 @@ python3 ops/qa/funded-lanes/check.py \
 
 runtime 身份绑定实际 PG system ID、database OID、login/owner OID、generation、退役 login 和候选二进制 SHA-256。热账号显式 enroll；普通账号保持 ordinary admission policy。mock provider qualification 绑定本目录 `workload.py` 的 SHA-256、实际 origin、synthetic credential 摘要及固定输入/输出上界。
 
-独立 seed 不执行资金 lane API。`bootstrap.py fund` 调用同一个候选的 `gateway funded-lane` operator CLI，并核验唯一的 `funded-lane-maintenance-v1`、`Committed: true` receipt。默认 16 个 grant、每个 1,000,000 quota，pending 配额之和为 4,096；所有 allocation 都有真实钱包/Key escrow 和 ledger receipt。负载停止且原始 owner/usage/统计队列排空后，同一候选的 `close` CLI 逐 grant 关闭和归还。
+独立 seed 不执行资金 lane API。`bootstrap.py fund` 调用同一个候选的 `gateway funded-lane` operator CLI，并核验唯一的 `funded-lane-maintenance-v1`、`Committed: true` receipt。默认 64 个 grant、每个 1,000,000 quota、每个 pending 上限 64，账号 pending 配额之和为 4,096；所有 allocation 都有真实钱包/Key escrow 和 ledger receipt。每个 grant 的 owner 历史最多保留 4,096 条，64 个 grant 提供 262,144 条总容量，覆盖单次 90,000 个热请求的持续负载；已结算 owner 持续保留，验收不删除历史来腾出容量。负载停止且原始 owner/usage/统计队列排空后，同一候选的 `close` CLI 逐 grant 关闭和归还。
 
 ordinary 微批使用显式启动配置：最大 8 条、10 ms 收集窗口、2 个 worker、2,000 ms 事务期限。高频 lane 请求、lane 维护和 ordinary 请求使用可观察的独立 SQL pool。
 
@@ -90,7 +90,7 @@ fault controller 核验旧 PID/start ticks/executable，记录实际 SIGKILL 退
 - **真实调用观察：** funded 请求逐 ID 的 reserve/dispatch/observe/settle、根钱包/Key 写锁次数、结算队列等待；ordinary batch 的原 ID、实际 batch size、SQL/钱包/Key 锁计数和分摊；实际 SQL pool identity、连接等待和 in-use 峰值。
 - **来源：** clean source SHA、Go build settings、实际运行二进制 hash、配置 hash、原生进程身份和故障时钟。短诊断、dirty tree 或缺一项证据均不能变成最终正式通过。
 
-`export.py` 从实际拥有的 PG identity 中，以单个 repeatable-read/read-only snapshot 导出 raw rows。逐 ID JSONL 默认使用 gzip level 1；保留核查记录，不保存每个 SSE token 的独立文本副本。所有 private config、凭据和 raw evidence 限定为当前 fixture 使用。
+`export.py` 从实际拥有的 PG identity 中，以单个 repeatable-read/read-only snapshot 导出 raw rows。逐 ID JSONL 默认使用 gzip level 1；正式 profile 的 gateway/worker stdout 同样流式压缩，保存全部实际字节及每个进程的字节数、SHA-256；诊断可显式加 `--compress-logs`。排空并关闭 grant 后，先停止应用/消费者、完成日志压缩，再导出一致快照。PG 采样记录库大小、WAL 大小和磁盘余量，失败采样及 deadlock 会阻止通过。所有 private config、凭据和 raw evidence 限定为当前 fixture 使用。
 
 ## Harness 自测
 

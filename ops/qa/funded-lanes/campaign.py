@@ -2,12 +2,12 @@
 """Keep fixture, gateway, load, faults and exports in one owned process tree."""
 import argparse
 import asyncio
-from contextlib import suppress
-import copy
+import gzip
+import hashlib
 import os
 from pathlib import Path
 import signal
-import subprocess
+import shutil
 import sys
 import time
 from types import SimpleNamespace
@@ -23,12 +23,28 @@ import workload
 HERE = Path(__file__).resolve().parent
 
 
+async def capture_stdout(reader, path):
+    """Retain every received byte, including separate gzip members after restart."""
+    digest, count = hashlib.sha256(), 0
+    with gzip.open(path, "ab", compresslevel=1) as output:
+        os.chmod(path, 0o600)
+        while True:
+            block = await reader.read(65536)
+            if not block:
+                break
+            output.write(block)
+            digest.update(block)
+            count += len(block)
+    return {"stdout_bytes": count, "stdout_sha256": digest.hexdigest()}
+
+
 class Campaign:
     def __init__(self, config, config_path):
         require(config.get("schema") == "funded-lanes-campaign-v1", "unknown campaign contract")
         self.config, self.config_path = config, config_path
         self.root = Path(config["root"]).resolve()
         self.processes, self.logs, self.history, self.replacements = {}, [], [], {}
+        self.log_tasks = {}
         self.infra = None
         self.background = []
 
@@ -39,7 +55,8 @@ class Campaign:
         return text
 
     def environment(self, spec):
-        env = {**os.environ, "GOMAXPROCS": "2", "LD_LIBRARY_PATH": self.infra["pg_lib_dir"]}
+        env = {**os.environ, "GOMAXPROCS": "2", "LD_LIBRARY_PATH": self.infra["pg_lib_dir"],
+               "FUNDED_QA_MIN_FREE_MIB": str(self.config.get("min_free_mib", 1024))}
         if spec.get("env_file"):
             saved = read_json(self.expand(spec["env_file"]))
             require(isinstance(saved, dict) and all(isinstance(value, str) for value in saved.values()),
@@ -67,12 +84,18 @@ class Campaign:
         require(name.isidentifier() and name not in self.processes, "duplicate or invalid service name")
         argv = [self.expand(value) for value in spec["argv"]]
         require(argv and Path(argv[0]).is_absolute(), "service executable must be absolute")
-        log = (self.root / (name + ".log")).open("ab")
-        self.logs.append(log)
+        compressed = spec.get("compress_log") is True
+        log_path = self.root / (name + (".log.gz" if compressed else ".log"))
+        log = asyncio.subprocess.PIPE if compressed else log_path.open("ab")
+        if not compressed:
+            self.logs.append(log)
         child = await asyncio.create_subprocess_exec(*argv, cwd=self.root, env=self.environment(spec),
             stdin=asyncio.subprocess.DEVNULL, stdout=log, stderr=asyncio.subprocess.STDOUT)
+        if compressed:
+            self.log_tasks[child.pid] = asyncio.create_task(capture_stdout(child.stdout, log_path))
         record = {**process_identity(child.pid), "name": name, "started_counter": time.perf_counter(),
-                  "started_wall": time.time(), "binary_sha256": sha256(f"/proc/{child.pid}/exe")}
+                  "started_wall": time.time(), "binary_sha256": sha256(f"/proc/{child.pid}/exe"),
+                  "stdout_path": str(log_path), "stdout_encoding": "gzip" if compressed else "plain"}
         self.processes[name] = (child, record, spec)
         self.history.append(record)
         write_json(self.root / "processes.json", self.history)
@@ -117,6 +140,8 @@ class Campaign:
                 await child.wait()
                 record["forced_after_drain_deadline"] = True
         record.update(exit_code=child.returncode, stopped_counter=time.perf_counter(), stopped_wall=time.time())
+        if child.pid in self.log_tasks:
+            record.update(await asyncio.wait_for(self.log_tasks.pop(child.pid), timeout=15))
         write_json(self.root / "processes.json", self.history)
         return record, spec
 
@@ -124,11 +149,18 @@ class Campaign:
         writer = EvidenceWriter(self.root / "pg-samples.jsonl.gz", self.config.get("min_free_mib", 1024) * 1024 ** 2)
         try:
             while True:
+                for name, (process, _, _) in self.processes.items():
+                    require(process.returncode is None, name + " exited unexpectedly during the arrival campaign")
+                for task in self.log_tasks.values():
+                    if task.done():
+                        await task
                 sql = """SELECT json_build_object('sample_wall_ns',(extract(epoch from clock_timestamp())*1000000000)::bigint,
                 'backends',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()),
                 'lock_waiters',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'),
                 'io_waiters',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='IO'),
                 'deadlocks',(SELECT deadlocks FROM pg_stat_database WHERE datname=current_database()),
+                'database_bytes',pg_database_size(current_database()),
+                'wal_bytes',(SELECT coalesce(sum(size),0) FROM pg_ls_waldir()),
                 'states',(SELECT coalesce(json_object_agg(state,n),'{}') FROM
                     (SELECT state,count(*) n FROM billing_finalizations GROUP BY state)s))"""
                 env = {**self.environment({}), "PGOPTIONS": "-c statement_timeout=2000 -c lock_timeout=500"}
@@ -137,7 +169,8 @@ class Campaign:
                     env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
                 stdout, stderr = await child.communicate()
                 row = strict_json(stdout) if child.returncode == 0 else {"sample_error": stderr.decode()[-200:]}
-                row.update(schema="funded-lanes-pg-sample-v1", sample_counter=time.perf_counter())
+                row.update(schema="funded-lanes-pg-sample-v1", sample_counter=time.perf_counter(),
+                           disk_free_bytes=shutil.disk_usage(self.root).free)
                 writer.emit(row)
                 await asyncio.sleep(self.config.get("sample_seconds", 5))
         finally:
@@ -185,7 +218,7 @@ class Campaign:
             require(child.returncode == 0, "failed delivery cohort snapshot failed")
             rows = [strict_json(line) for line in stdout.splitlines() if line.strip()]
             require(rows, "actual ClickHouse outage did not leave an original unconfirmed delivery cohort")
-            output = EvidenceWriter(self.root / "fault-deliveries.jsonl.gz")
+            output = EvidenceWriter(self.root / "fault-deliveries.jsonl.gz", self.config.get("min_free_mib", 1024) * 1024 ** 2)
             try:
                 for row in rows:
                     output.emit(row)
@@ -201,13 +234,16 @@ class Campaign:
 
     async def run(self):
         self.source = provenance.capture(self.config, self.config_path)
+        limits = self.config["acceptance_limits"]
+        require(sha256(limits["path"]) == limits["sha256"], "acceptance limits changed after campaign configuration")
         infra_args = {key.replace("-", "_"): value for key, value in self.config["infra"].items()}
         for name in ("pg_bin_dir", "pg_lib_dir", "pg_share_dir", "redis_bin"):
             infra_args[name] = Path(infra_args[name]).resolve()
         self.infra = fixture.start(SimpleNamespace(root=self.root, pg_port=0, redis_port=0,
-                min_free_mib=self.config.get("min_free_mib", 1536), **infra_args))
+                min_free_mib=self.config.get("min_start_free_mib", 1536), **infra_args))
         try:
             write_json(self.root / "provenance.json", self.source)
+            (self.root / "acceptance-limits.json").write_bytes(Path(limits["path"]).read_bytes())
             (self.root / "campaign.private.json").write_bytes(self.config_path.read_bytes())
             (self.root / "campaign.private.json").chmod(0o600)
             (self.root / "load").mkdir(mode=0o700)
@@ -222,7 +258,8 @@ class Campaign:
             profile = self.config["profile"]
             mock_spec = {"argv": [sys.executable, str(HERE / "workload.py"), "mock", "--fixture-id", "{FIXTURE_ID}",
                 "--port", "{MOCK_PORT}", "--output", "{ROOT}/mock.jsonl.gz", "--stream-seconds",
-                str(profile.get("stream_seconds", 120)), "--delay-ms", str(profile.get("delay_ms", 20))],
+                str(profile.get("stream_seconds", 120)), "--delay-ms", str(profile.get("delay_ms", 20)),
+                "--min-free-mib", str(self.config.get("min_free_mib", 1024))],
                 "ready_url": "http://127.0.0.1:{MOCK_PORT}/state", "stop_timeout_seconds": profile.get("stream_seconds", 120) + 35}
             await self.start_service("mock", mock_spec)
             for index, spec in enumerate(self.config.get("setup", [])):
@@ -238,11 +275,25 @@ class Campaign:
                 self.background.append(asyncio.create_task(self.fault(self.config["fault"])))
             arguments = {"fixture": self.root / "fixture.private.json", "output": self.root / "load" / "clients.jsonl.gz",
                 "rpm": 3000, "control_rpm": 60, "seconds": 1800, "stream_seconds": 120, "long_every": 10,
-                "max_inflight": 4096, "max_schedule_lag_ms": 500, "min_free_mib": 1024,
+                "max_inflight": 4096, "max_schedule_lag_ms": 500, "min_free_mib": self.config.get("min_free_mib", 1024),
                 "drain_timeout_seconds": 60, "stop_file": str(self.root / "STOP"), **profile}
-            await workload.load(SimpleNamespace(**arguments))
+            load_task = asyncio.create_task(workload.load(SimpleNamespace(**arguments)))
+            watched = {load_task, *self.background}
+            try:
+                while load_task in watched:
+                    done, _ = await asyncio.wait(watched, return_when=asyncio.FIRST_COMPLETED)
+                    for completed in done:
+                        await completed
+                        watched.remove(completed)
+            finally:
+                if not load_task.done():
+                    load_task.cancel()
+                    await asyncio.gather(load_task, return_exceptions=True)
             for index, spec in enumerate(self.config.get("drain", [])):
                 await self.step(spec, "drain-" + str(index))
+            for name in self.config.get("quiesce_before_export", []):
+                if name in self.processes:
+                    await self.stop_service(name)
             for index, spec in enumerate(self.config.get("export", [])):
                 await self.step(spec, "export-" + str(index))
             failures = [task.exception() for task in self.background if task.done() and not task.cancelled() and task.exception()]
@@ -251,16 +302,27 @@ class Campaign:
                 "execution_completed": True, "acceptance_evaluated": False,
                 "source_revision": self.source["source_revision"], "binary_sha256": self.source["binary_sha256"]})
         finally:
+            original_failure = sys.exc_info()[0] is not None
+            cleanup_failures = []
             for task in self.background:
                 task.cancel()
             if self.background:
                 await asyncio.gather(*self.background, return_exceptions=True)
             for name in reversed(list(self.processes)):
-                await self.stop_service(name)
+                try:
+                    await self.stop_service(name)
+                except Exception as error:
+                    cleanup_failures.append({"service": name, "error": type(error).__name__, "detail": str(error)})
             for log in self.logs:
                 log.close()
             if self.infra:
-                fixture.stop_manifest(self.infra)
+                try:
+                    fixture.stop_manifest(self.infra)
+                except Exception as error:
+                    cleanup_failures.append({"service": "owned-infrastructure", "error": type(error).__name__, "detail": str(error)})
+            write_json(self.root / "cleanup.json", {"all_owned_processes_stopped": not cleanup_failures, "failures": cleanup_failures})
+            if cleanup_failures and not original_failure:
+                raise ValueError("owned process cleanup failed; inspect cleanup.json")
 
 
 def main():

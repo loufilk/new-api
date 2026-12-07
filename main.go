@@ -51,6 +51,9 @@ func main() {
 	if err != nil {
 		common.FatalLog(err)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "funded-lane" && (len(os.Args) != 2 || mode != model.IM21Serve) {
+		common.FatalLog(errors.New("funded-lane takes one stdin command and requires managed serve mode"))
+	}
 	if mode == model.IM21Migrate {
 		if err := validateIM21MigratorArgs(os.Args[1:]); err != nil {
 			common.FatalLog(err)
@@ -106,6 +109,9 @@ func validateIM21MigratorArgs(args []string) error {
 }
 
 func runApplication(mode string) error {
+	if os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON") != "" && mode != model.IM21Serve {
+		return errors.New("funded lane serving requires the managed serve schema gate")
+	}
 	startTime := time.Now()
 	kitutil.SetLogging(common.SysLog, func(message string) {
 		logger.LogError(nil, message)
@@ -194,8 +200,18 @@ func runApplication(mode string) error {
 	}
 	var workerOwnerFailures <-chan error
 	if mode != "" {
-		if err := model.InitIM21Databases(mode); err != nil {
-			return err
+		var databaseErr error
+		if raw := os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON"); raw != "" {
+			cfg, parseErr := service.ServiceFundedLaneRuntimeManifest(raw)
+			if parseErr != nil {
+				return parseErr
+			}
+			databaseErr = model.InitIM21DatabasesWithFundedLanes(mode, cfg)
+		} else {
+			databaseErr = model.InitIM21Databases(mode)
+		}
+		if databaseErr != nil {
+			return databaseErr
 		}
 		if mode == model.IM21Migrate {
 			common.SysLog("im21 main and log schema migration completed")
@@ -218,6 +234,19 @@ func runApplication(mode string) error {
 	}
 	if err := service.ConfigureBillingAccountAdmissionRuntime(os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
 		return fmt.Errorf("failed to configure account admission: %w", err)
+	}
+	configureCtx, configureDone := context.WithTimeout(context.Background(), 15*time.Second)
+	app.fundedLaneStop, err = service.ConfigureFundedLaneRuntime(configureCtx, os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON"))
+	configureDone()
+	if err != nil {
+		return fmt.Errorf("failed to configure funded lanes: %w", err)
+	}
+	if len(os.Args) > 1 && os.Args[1] == "funded-lane" {
+		return service.RunFundedLaneMaintenance(context.Background(), os.Stdin, os.Stdout)
+	}
+	app.billingBatchStop, err = service.ConfigureBillingSettlementBatcher(os.Getenv("BILLING_SETTLEMENT_BATCH_CONFIG_JSON"))
+	if err != nil {
+		return err
 	}
 	// Opt-in shadow writes must not first discover a missing/incompatible table
 	// inside a customer's financial settlement. Readiness never migrates.

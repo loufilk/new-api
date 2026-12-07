@@ -120,21 +120,11 @@ func billingLaneV1ReturnHasRetainedOwnerTx(tx *gorm.DB, b billingLaneV1Binding) 
 
 func returnUnusedPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, b billingLaneV1Binding, returnID, fundingID string) (billingLaneV1Return, bool, error) {
 	var receipt billingLaneV1Return
-	if !cap.isolatedFixture || tx == nil || tx.Config == nil || tx.Statement == nil || tx.Dialector == nil || tx.Dialector.Name() != "postgres" || tx.DryRun || tx.Error != nil || tx.DisableNestedTransaction || common.RedisEnabled {
-		return receipt, false, errBillingLaneV1Sealed
-	}
-	if _, ok := tx.Statement.ConnPool.(gorm.TxCommitter); !ok {
-		return receipt, false, errBillingLaneV1Sealed
+	if err := requireBillingLaneV1AuthorityTx(tx, cap); err != nil {
+		return receipt, false, err
 	}
 	if !b.valid() || !billingLaneV1ID.MatchString(returnID) || !billingLaneV1ID.MatchString(fundingID) {
 		return receipt, false, errBillingLaneV1Plan
-	}
-	var isolated bool
-	if err := tx.Raw("SELECT left(current_database(),20) = 'newapi_lane_fixture_' AND coalesce(current_setting('lane_v1.fixture_mode',true),'')='isolated'").Scan(&isolated).Error; err != nil {
-		return receipt, false, err
-	}
-	if !isolated {
-		return receipt, false, errBillingLaneV1Sealed
 	}
 	replayed := false
 	err := withBillingLaneV1Savepoint(tx, func(inner *gorm.DB) error {
@@ -160,6 +150,7 @@ func returnUnusedPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, 
 		if err := locked().Unscoped().First(&user, b.UserID).Error; err != nil {
 			return err
 		}
+		RecordBillingRootLock(inner.Statement.Context, true)
 		var token Token
 		// Restore only the original finite budget. The same stored fingerprint
 		// may survive a legacy edit to unlimited mode. Require explicit FALSE
@@ -167,6 +158,7 @@ func returnUnusedPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, 
 		if err := locked().Unscoped().Where("unlimited_quota IS FALSE").First(&token, b.TokenID).Error; err != nil {
 			return err
 		}
+		RecordBillingRootLock(inner.Statement.Context, false)
 		// Never redirect capacity to a replacement Key. Revoked/expired finite
 		// Keys can receive their own capacity without regaining usable status.
 		if token.UserId != b.UserID || subtle.ConstantTimeCompare([]byte(BillingTokenFingerprint(token.Key)), []byte(b.TokenFingerprint)) != 1 {

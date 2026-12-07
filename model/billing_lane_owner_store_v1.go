@@ -11,7 +11,7 @@ import (
 )
 
 // PaidLaneV1OwnerRef transports original identity, never a usable Key. This
-// DTO is internal to the review-only Go adapter; it is not a public payload.
+// DTO is used by the trusted billing adapters; it is not a request payload.
 type PaidLaneV1OwnerRef struct {
 	RequestID, LaneID              string
 	Epoch, Generation              int64
@@ -58,9 +58,9 @@ type PaidLaneV1OwnerStore interface {
 	Lookup(context.Context, PaidLaneV1OwnerRef) (PaidLaneV1Receipt, error)
 }
 
-// PaidLaneV1Store has no constructor, registration, or endpoint. Outside model
-// a zero value is unusable; the private cap and DB permit only an isolated
-// fixture. Neither an environment variable nor a raw caller DB can open it.
+// PaidLaneV1Store is the internal transaction facade shared by two separately
+// qualified capabilities. Its zero value is unusable. Live callers obtain the
+// FundedLaneRuntimeV1 wrapper only after independent database/role/epoch checks.
 type PaidLaneV1Store struct {
 	db  *gorm.DB
 	cap billingLaneV1LabCapability
@@ -79,9 +79,9 @@ func (s *PaidLaneV1Store) validate(ctx context.Context, ref PaidLaneV1OwnerRef) 
 }
 
 func (s *PaidLaneV1Store) validateDatabase(ctx context.Context) error {
-	if ctx == nil || s == nil || !s.cap.isolatedFixture || s.db == nil || s.db.Config == nil || s.db.Statement == nil ||
+	if ctx == nil || s == nil || (s.cap.runtime == nil && !s.cap.isolatedFixture) || s.db == nil || s.db.Config == nil || s.db.Statement == nil ||
 		s.db.Dialector == nil || s.db.Dialector.Name() != "postgres" || s.db.DryRun || s.db.Error != nil ||
-		s.db.DisableNestedTransaction || s.db.Statement.ConnPool == nil || common.RedisEnabled {
+		s.db.DisableNestedTransaction || s.db.Statement.ConnPool == nil || (s.cap.runtime == nil && common.RedisEnabled) {
 		return errBillingLaneV1Sealed
 	}
 	// Transaction on an existing GORM transaction can execute only a savepoint.
@@ -135,7 +135,7 @@ func (s *PaidLaneV1Store) Lookup(ctx context.Context, ref PaidLaneV1OwnerRef) (P
 	}
 	var receipt PaidLaneV1Receipt
 	err := s.db.Session(&gorm.Session{NewDB: true, Context: ctx}).Transaction(func(tx *gorm.DB) error {
-		if err := requireBillingLaneV1OwnerFixtureTx(tx, s.cap); err != nil {
+		if err := requireBillingLaneV1AuthorityTx(tx, s.cap); err != nil {
 			return err
 		}
 		// Do not check current policy, credential state or spendable budget.
@@ -148,7 +148,7 @@ func (s *PaidLaneV1Store) Lookup(ctx context.Context, ref PaidLaneV1OwnerRef) (P
 		var err error
 		receipt, err = paidLaneV1ReceiptFromOwner(ref, owner, true)
 		return err
-	}, &sql.TxOptions{ReadOnly: true})
+	}, paidLaneV1ReadOptions(s.cap))
 	if err != nil {
 		return PaidLaneV1Receipt{}, err
 	}
@@ -157,4 +157,11 @@ func (s *PaidLaneV1Store) Lookup(ctx context.Context, ref PaidLaneV1OwnerRef) (P
 	}
 	receipt.Committed = true
 	return receipt, nil
+}
+
+func paidLaneV1ReadOptions(cap billingLaneV1LabCapability) *sql.TxOptions {
+	if cap.runtime != nil {
+		return &sql.TxOptions{}
+	}
+	return &sql.TxOptions{ReadOnly: true}
 }

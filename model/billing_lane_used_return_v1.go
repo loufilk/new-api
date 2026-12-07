@@ -194,7 +194,7 @@ func verifyBillingLaneV1UsedReturnReplayTx(tx *gorm.DB, r billingLaneV1UsedRetur
 // No cached/readback assessment is accepted. Unknown or unaccounted owners
 // prevent closure even if aggregate counters have been corrupted to zero.
 func closeUsedPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, b billingLaneV1Binding, returnID, fundingID string) (billingLaneV1UsedReturn, bool, error) {
-	if err := requireBillingLaneV1OwnerFixtureTx(tx, cap); err != nil {
+	if err := requireBillingLaneV1AuthorityTx(tx, cap); err != nil {
 		return billingLaneV1UsedReturn{}, false, err
 	}
 	if !b.valid() || !billingLaneV1ID.MatchString(returnID) || !billingLaneV1ID.MatchString(fundingID) {
@@ -226,10 +226,12 @@ func closeUsedPaidLaneGrantV1Tx(tx *gorm.DB, cap billingLaneV1LabCapability, b b
 		if err := locked().Unscoped().First(&user, b.UserID).Error; err != nil {
 			return err
 		}
+		RecordBillingRootLock(inner.Statement.Context, true)
 		var token Token
 		if err := locked().Unscoped().Where("unlimited_quota IS FALSE").First(&token, b.TokenID).Error; err != nil {
 			return err
 		}
+		RecordBillingRootLock(inner.Statement.Context, false)
 		if user.DeletedAt.Valid || user.QuotaBonus != 0 || user.QuotaReward != 0 || user.QuotaPaid != user.Quota ||
 			token.UserId != b.UserID || subtle.ConstantTimeCompare([]byte(BillingTokenFingerprint(token.Key)), []byte(b.TokenFingerprint)) != 1 {
 			return errBillingLaneV1Owner

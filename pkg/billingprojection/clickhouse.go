@@ -41,7 +41,7 @@ type Event struct {
 // Seal hashes only exported fields. In particular it must not reuse the PG
 // source hash, which includes the original numeric Key ID that is NOT exported.
 func (e *Event) Seal() error {
-	if !identifier.MatchString(e.Namespace) || !requestID.MatchString(e.RequestID) || e.UserID <= 0 || e.ActualQuota < 0 || e.ActualQuota > int64(common.MaxQuota) || e.SettledAt <= 0 || e.Version != 1 || (e.Source != "wallet" && e.Source != "subscription") {
+	if !identifier.MatchString(e.Namespace) || !requestID.MatchString(e.RequestID) || e.UserID <= 0 || e.ActualQuota < 0 || e.ActualQuota > int64(common.MaxQuota) || e.SettledAt <= 0 || e.Version != 1 || (e.Source != "wallet" && e.Source != "subscription" && e.Source != "lane_paid_v1") {
 		return errors.New("invalid projection export event")
 	}
 	raw, err := common.Marshal([]any{e.Namespace, e.RequestID, e.UserID, e.Source, e.ActualQuota, e.SettledAt, e.Version})

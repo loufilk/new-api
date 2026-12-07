@@ -752,9 +752,11 @@ func relayTokenAuth(resolve func(*gin.Context) (*model.Token, error)) func(c *gi
 		if interceptAuthenticatedUserCall(c) {
 			return
 		}
-		if err := model.ValidateUserTokenQuota(token); err != nil {
-			abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
-			return
+		if !service.FundedLaneUsesEscrow(c) {
+			if err := model.ValidateUserTokenQuota(token); err != nil {
+				abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+				return
+			}
 		}
 		if resolve == nil {
 			recordAuthenticatedFiniteKeyRevision(c, token)

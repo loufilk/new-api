@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from common import require, write_json
+from common import require, sha256, write_json
 
 
 def main():
@@ -16,7 +16,11 @@ def main():
     parser.add_argument("--seconds", type=int)
     parser.add_argument("--stream-seconds", type=int, default=120)
     parser.add_argument("--rpm", type=int)
-    parser.add_argument("--lanes", type=int, default=16)
+    parser.add_argument("--lanes", type=int, default=64)
+    parser.add_argument("--min-free-mib", type=int, default=512)
+    parser.add_argument("--min-start-free-mib", type=int, default=1536)
+    parser.add_argument("--compress-logs", action="store_true")
+    parser.add_argument("--limits", type=Path)
     parser.add_argument("--projector", type=Path)
     parser.add_argument("--exporter", type=Path)
     parser.add_argument("--clickhouse", type=Path)
@@ -26,16 +30,23 @@ def main():
     parser.add_argument("--acceptance", action="store_true")
     args = parser.parse_args()
     require(not args.output.exists() and not args.root.exists(), "new config and run directory required")
+    require(args.min_free_mib >= 512 and args.min_start_free_mib >= args.min_free_mib + 256,
+            "reserve at least 512 MiB while running and another 256 MiB before fixture startup")
     source, runtime = args.source_root.resolve(), args.runtime_root.resolve()
+    limits = (args.limits or source / "ops/qa/funded-lanes/limits.example.json").resolve()
     defaults = {"diagnostic": (3000, 30), "steady": (3000, 1800), "step5000": (5000, 300), "step10000": (10000, 300)}
     rpm, seconds = defaults[args.profile]
+    compress_logs = args.compress_logs or args.profile != "diagnostic"
+    gateway_log = "{ROOT}/gateway.log.gz" if compress_logs else "{ROOT}/gateway.log"
     base = "{SOURCE_ROOT}/ops/qa/funded-lanes/"
     common = ["--infra", "{ROOT}/fixture-infra.private.json", "--candidate", "{CANDIDATE}"]
     config = {"schema": "funded-lanes-campaign-v1", "root": str(args.root.resolve()), "source_root": str(source),
         "candidate_binary": str(args.candidate.resolve()), "go_binary": str(args.go.resolve()),
         "component_binaries": {"seed": str(args.seed.resolve())},
         "exact_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip(),
-        "acceptance": args.acceptance, "min_free_mib": 1536,
+        "acceptance": args.acceptance, "min_free_mib": args.min_free_mib,
+        "min_start_free_mib": args.min_start_free_mib,
+        "acceptance_limits": {"path": str(limits), "sha256": sha256(limits)},
         "infra": {"pg_bin_dir": str(runtime / "pg18/usr/lib/postgresql/18/bin"),
                   "pg_lib_dir": str(runtime / "pg18/usr/lib/x86_64-linux-gnu"),
                   "pg_share_dir": str(runtime / "pg18/usr/share/postgresql/18"),
@@ -48,16 +59,17 @@ def main():
             "--gateway-origin", "http://127.0.0.1:{GATEWAY_PORT}", "--lanes", str(args.lanes)], "timeout_seconds": 240},
             {"argv": [sys.executable, base + "bootstrap.py", "fund", *common], "timeout_seconds": 180}],
         "services": [
-            {"name": "gateway", "argv": ["{CANDIDATE}", "--port", "{GATEWAY_PORT}", "--log-dir", "{ROOT}/gateway-logs"],
-             "env_file": "{ROOT}/runtime-env.private.json", "env": {"PORT": "{GATEWAY_PORT}"}, "candidate": True,
+            {"name": "gateway", "argv": ["{CANDIDATE}", "--port", "{GATEWAY_PORT}", "--log-dir", ""],
+             "env_file": "{ROOT}/runtime-env.private.json", "env": {"PORT": "{GATEWAY_PORT}"}, "candidate": True, "compress_log": compress_logs,
              "ready_url": "http://127.0.0.1:{GATEWAY_PORT}/api/readyz", "stop_timeout_seconds": 185},
-            {"name": "worker", "argv": ["{CANDIDATE}", "--port", "{WORKER_PORT}", "--log-dir", "{ROOT}/worker-logs"],
+            {"name": "worker", "argv": ["{CANDIDATE}", "--port", "{WORKER_PORT}", "--log-dir", ""],
              "env_file": "{ROOT}/runtime-env.private.json", "env": {"PORT": "{WORKER_PORT}", "NEWAPI_PROCESS_ROLE": "worker", "NODE_NAME": "fundedqa-worker"},
-             "candidate": True, "ready_url": "http://127.0.0.1:{WORKER_PORT}/api/readyz", "stop_timeout_seconds": 185}],
+             "candidate": True, "compress_log": compress_logs, "ready_url": "http://127.0.0.1:{WORKER_PORT}/api/readyz", "stop_timeout_seconds": 185}],
+        "quiesce_before_export": ["gateway", "worker", "projector", "exporter"],
         "drain": [{"argv": [sys.executable, base + "drain.py", "--infra", "{ROOT}/fixture-infra.private.json"], "timeout_seconds": 190},
             {"argv": [sys.executable, base + "bootstrap.py", "close", *common], "timeout_seconds": 180}],
         "export": [{"argv": [sys.executable, base + "export.py", "--infra", "{ROOT}/fixture-infra.private.json", "--output", "{ROOT}/financial", "--phase", "after"], "timeout_seconds": 100},
-            {"argv": [sys.executable, base + "extract_traces.py", "--root", "{ROOT}", "--log", "{ROOT}/gateway.log"], "timeout_seconds": 60}]}
+            {"argv": [sys.executable, base + "extract_traces.py", "--root", "{ROOT}", "--log", gateway_log], "timeout_seconds": 60}]}
     analytics = (args.projector, args.exporter, args.clickhouse)
     require(not any(analytics) or all(analytics), "analytical profile needs all three actual binaries")
     if all(analytics):

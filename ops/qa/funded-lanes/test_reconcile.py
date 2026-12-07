@@ -6,15 +6,18 @@ from reconcile import digest, verify_batches, verify_finances, verify_projection
 
 
 def financial_fixture():
-    fixture = {"keys": {"hot": {"user_id": 1, "token_id": 11, "billing_path": "funded_lane"},
+    fixture = {"keys": {"hot": {"user_id": 1, "token_id": 11, "billing_path": "funded_lane",
+                               "token_revision": 1, "user_auth_version": 1, "user_revision": 1},
                         "control": {"user_id": 2, "token_id": 22, "billing_path": "wallet"}},
                "pricing": {"prompt_tokens": 128, "completion_tokens": 16, "actual_quota": 14}, "channel_id": 3}
     binding = {"lane_id": "lane1", "funding_epoch": 1, "holder_generation": 1,
-               "user_id": 1, "token_id": 11, "token_fingerprint": "a" * 64}
+               "user_id": 1, "token_id": 11, "token_fingerprint": "a" * 64,
+               "token_revision": 1, "user_auth_version": 1, "user_revision": 1}
     owner = {"request_id": "hot1", "user_id": 1, "token_id": 11, "token_fingerprint": "a" * 64,
         "source": "lane_paid_v1", "state": "lane_settled_v1", "actual_quota": 14,
         "pre_consumed": 20, "source_held": 20, "token_held": 20, "paid": 20, "bonus": 0, "reward": 0,
         "lane_id_v1": "lane1", "lane_epoch_v1": 1, "lane_generation_v1": 1,
+        "lane_token_revision_v1": 1, "lane_user_auth_version_v1": 1, "lane_user_revision_v1": 1,
         "next_retry_at": 0, "settlement_log_retry_at": 0}
     control = {**owner, "request_id": "control1", "user_id": 2, "token_id": 22, "source": "wallet", "state": "settled"}
     grant = {**binding, "paid_budget": 100, "key_budget": 100, "paid_available": 0, "key_available": 0,
@@ -35,6 +38,7 @@ def financial_fixture():
         "outbox": [], "pg-applied": [], "pg-buckets": [], "deliveries": [], "sinks": [], "ch-current": [], "ch-raw": [], "ch-conflicts": []}
     data["lane-applied"] = [{field: event[field] for field in ("request_id", "lane_id", "funding_epoch", "holder_generation", "user_id", "token_id", "channel_id", "actual_quota", "prompt_tokens", "completion_tokens", "total_tokens")}]
     data["lane-pending"] = []
+    data["lane-log-pending"] = []
     data["lane-totals"] = [{**binding, "channel_id": 3, "request_count": 1, "total_quota": 14,
                            "prompt_tokens": 128, "completion_tokens": 16, "total_tokens": 144}]
     for op, uid, rid, delta, before, after in ((1, 1, "", -100, 1000, 900), (2, 1, "", 86, 900, 986),
@@ -116,6 +120,12 @@ class OriginalIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unresolved"):
             verify_finances(fixture, clients, mocks, data)
 
+    def test_pending_lane_display_job_prevents_final_snapshot_acceptance(self):
+        fixture, clients, mocks, data, *_ = financial_fixture()
+        data["lane-log-pending"].append({"request_id": "hot1", "next_retry_at": 0, "attempts": 32})
+        with self.assertRaisesRegex(ValueError, "usage log corrections remain pending"):
+            verify_finances(fixture, clients, mocks, data)
+
     def test_root_wallet_lock_must_be_measured_zero_for_lane(self):
         fixture, clients, mocks, data, _, traces, limits = financial_fixture()
         owners, _ = verify_finances(fixture, clients, mocks, data)
@@ -128,6 +138,13 @@ class OriginalIdentityTests(unittest.TestCase):
         owners, _ = verify_finances(fixture, clients, mocks, data)
         with self.assertRaisesRegex(ValueError, "actual per-ID"):
             verify_traces(fixture, clients, owners, traces[1:], limits)
+
+    def test_no_successful_lane_request_cannot_claim_zero_locks(self):
+        fixture, clients, mocks, data, _, traces, limits = financial_fixture()
+        owners, _ = verify_finances(fixture, clients, mocks, data)
+        ordinary = [row for row in clients if row["account"] == "control"]
+        with self.assertRaisesRegex(ValueError, "no successful funded lane request"):
+            verify_traces(fixture, ordinary, owners, traces[1:], limits)
 
 
 class ProjectionIntegrityTests(unittest.TestCase):

@@ -99,10 +99,7 @@ func PinBillingAccountAdmissionIngress(c *gin.Context) *types.NewAPIError {
 		return nil
 	}
 	// Keep ordinary non-billable discovery available, with no body/plugin work.
-	if c.Request.Method == http.MethodGet && (c.FullPath() == "/v1/models" || c.FullPath() == "/v1/models/:model" ||
-		c.FullPath() == "/v1beta/models" || c.FullPath() == "/v1beta/openai/models" ||
-		c.FullPath() == "/dashboard/billing/subscription" || c.FullPath() == "/v1/dashboard/billing/subscription" ||
-		c.FullPath() == "/dashboard/billing/usage" || c.FullPath() == "/v1/dashboard/billing/usage") {
+	if billingAdmissionReadOnlyRequest(c) {
 		return nil
 	}
 	settings, settingsKnown := common.GetContextKeyType[dto.UserSetting](c, constant.ContextKeyUserSetting)
@@ -170,6 +167,9 @@ func checkedBillingAdmissionIngress(c *gin.Context) (*billingAdmissionIngressPin
 		pin.unlimited != common.GetContextKeyBool(c, constant.ContextKeyTokenUnlimited) {
 		return nil, billingAdmissionUnavailable(c)
 	}
+	if pin.policy.Enabled && billingAdmissionReadOnlyRequest(c) {
+		return pin, nil
+	}
 	if pin.policy.Enabled && (pin.original == nil || !pin.pluginsAbsent ||
 		pin.requestID != c.GetString(common.RequestIdKey) || c.Request.Context().Value(common.RequestIdKey) != pin.requestID ||
 		common.GetContextKeyInt(c, constant.ContextKeyUserId) != pin.policy.UserID || c.Request.URL.Path != pin.path ||
@@ -177,6 +177,19 @@ func checkedBillingAdmissionIngress(c *gin.Context) (*billingAdmissionIngressPin
 		return nil, billingAdmissionUnavailable(c)
 	}
 	return pin, nil
+}
+
+func billingAdmissionReadOnlyRequest(c *gin.Context) bool {
+	if c == nil || c.Request == nil || c.Request.Method != http.MethodGet {
+		return false
+	}
+	switch c.FullPath() {
+	case "/v1/models", "/v1/models/:model", "/v1beta/models", "/v1beta/openai/models",
+		"/dashboard/billing/subscription", "/v1/dashboard/billing/subscription",
+		"/dashboard/billing/usage", "/v1/dashboard/billing/usage":
+		return true
+	}
+	return false
 }
 
 // BillingAccountAdmissionRequestPluginGate consumes the ingress snapshot; it

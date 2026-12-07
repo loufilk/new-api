@@ -13,10 +13,10 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Sealed statistics-only consumer. No constructor, scheduler, runtime flag,
-// ordinary billing hook, wallet/Key update or financial receipt is provided.
-// Discovery and application each own a DIFFERENT outer transaction after the
-// settlement event commits. No projection table is touched by settlement.
+// Shared post-commit statistics consumer. The isolated fixture updates only
+// lane totals. An independently qualified live capability also batches legacy
+// counters under the same applied receipt; it never changes financial balances.
+// Live settlement enqueues pending IDs atomically; discovery repairs the queue.
 type billingLaneV1ProjectionStore struct {
 	db  *gorm.DB
 	cap billingLaneV1LabCapability
@@ -94,9 +94,9 @@ func laneV1ProjectionFromEvent(e billingLaneV1SettlementEvent) (billingLaneV1Pro
 }
 
 func (s *billingLaneV1ProjectionStore) validate(ctx context.Context, limit int) error {
-	if ctx == nil || s == nil || !s.cap.isolatedFixture || s.db == nil || s.db.Config == nil || s.db.Statement == nil ||
+	if ctx == nil || s == nil || (s.cap.runtime == nil && !s.cap.isolatedFixture) || s.db == nil || s.db.Config == nil || s.db.Statement == nil ||
 		s.db.Dialector == nil || s.db.Dialector.Name() != "postgres" || s.db.DryRun || s.db.Error != nil ||
-		s.db.DisableNestedTransaction || s.db.Statement.ConnPool == nil || common.RedisEnabled {
+		s.db.DisableNestedTransaction || s.db.Statement.ConnPool == nil || (s.cap.runtime == nil && common.RedisEnabled) {
 		return errBillingLaneV1Sealed
 	}
 	if _, nested := s.db.Statement.ConnPool.(gorm.TxCommitter); nested {
@@ -130,7 +130,7 @@ func (s *billingLaneV1ProjectionStore) discover(ctx context.Context, limit int) 
 	defer cancel()
 	var page billingLaneV1DiscoveryPage
 	err := s.db.Session(&gorm.Session{NewDB: true, Context: bounded}).Transaction(func(tx *gorm.DB) error {
-		if err := requireBillingLaneV1OwnerFixtureTx(tx, s.cap); err != nil {
+		if err := requireBillingLaneV1AuthorityTx(tx, s.cap); err != nil {
 			return err
 		}
 		if err := tx.Exec("SET LOCAL lock_timeout='250ms'").Error; err != nil {
@@ -236,8 +236,9 @@ func (s *billingLaneV1ProjectionStore) project(ctx context.Context, limit int) (
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	processed := 0
+	var publication fundedLaneV1CounterPublication
 	err := s.db.Session(&gorm.Session{NewDB: true, Context: bounded}).Transaction(func(tx *gorm.DB) error {
-		if err := requireBillingLaneV1OwnerFixtureTx(tx, s.cap); err != nil {
+		if err := requireBillingLaneV1AuthorityTx(tx, s.cap); err != nil {
 			return err
 		}
 		if err := tx.Exec("SET LOCAL lock_timeout='250ms'").Error; err != nil {
@@ -343,6 +344,13 @@ func (s *billingLaneV1ProjectionStore) project(ctx context.Context, limit int) (
 				return errBillingLaneV1Projection
 			}
 		}
+		if s.cap.runtime != nil {
+			var err error
+			publication, err = applyFundedLaneV1CountersTx(tx, groups)
+			if err != nil {
+				return err
+			}
+		}
 		for _, p := range pending {
 			out := tx.Exec("DELETE FROM public.billing_lane_projection_pending_v1 WHERE request_id=?", p.RequestID)
 			if out.Error != nil {
@@ -361,5 +369,6 @@ func (s *billingLaneV1ProjectionStore) project(ctx context.Context, limit int) (
 	if err := bounded.Err(); err != nil {
 		return 0, err
 	}
+	publication.publish()
 	return processed, nil
 }

@@ -218,6 +218,9 @@ func CheckTextOutputReservationTransport(c *gin.Context, info *relaycommon.Relay
 		if session, ok := info.Billing.(*BillingSession); ok && session != nil {
 			session.mu.Lock()
 			consumed := session.accountAdmission == nil || session.accountAdmission.dispatchConsumed
+			if session.fundedLane != nil {
+				consumed = session.fundedLane.dispatched || session.fundedLane.reserveTried
+			}
 			session.mu.Unlock()
 			if consumed {
 				return billingAdmissionUnavailable(c)

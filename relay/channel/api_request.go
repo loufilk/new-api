@@ -1,6 +1,8 @@
 package channel
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -651,7 +653,11 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 		return nil, apiErr
 	}
 	var releaseAdmission func(bool)
-	if nativeClient != nil {
+	fundedAttempt := service.IsFundedLaneSession(info)
+	if fundedAttempt && nativeClient == nil {
+		return nil, errors.New("funded lane requires the owned native client")
+	}
+	if nativeClient != nil && !fundedAttempt {
 		var apiErr *types.NewAPIError
 		releaseAdmission, apiErr = service.BeginBillingAccountAdmissionHTTPAttempt(c, info, nativeBody, req.URL.String())
 		if apiErr != nil {
@@ -668,11 +674,25 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 		req.GetBody = nil
 	}
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestOrigin, req.URL.Scheme+"://"+req.URL.Host)
-	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestUnsent, false)
-	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestAttempted, true)
+	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestUnsent, fundedAttempt)
+	if !fundedAttempt {
+		common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestAttempted, true)
+	}
 	applySingleAttemptTransportPolicy(c, req)
 	tracedReq, finishTiming := relay_timing.TraceUpstream(c, req)
-	resp, err := relayClient.Do(tracedReq)
+	var resp *http.Response
+	var err error
+	if fundedAttempt {
+		resp, err = service.SendFundedLaneHTTPAttempt(c, info, nativeBody, req.URL.String(), func(ctx context.Context, frozen []byte) (*http.Response, error) {
+			outbound := tracedReq.Clone(ctx)
+			outbound.Body = io.NopCloser(bytes.NewReader(frozen))
+			outbound.ContentLength = int64(len(frozen))
+			outbound.GetBody = nil
+			return relayClient.Do(outbound)
+		})
+	} else {
+		resp, err = relayClient.Do(tracedReq)
+	}
 	if releaseAdmission != nil {
 		releaseAdmission(resp != nil)
 		releaseAdmission = nil

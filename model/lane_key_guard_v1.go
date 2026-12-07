@@ -35,7 +35,10 @@ type billingLaneV1KeyRequest struct {
 
 // This proof belongs to the transaction that loaded it, not to a request or
 // Redis cache. It is a group-policy fence, not price or routing authority.
-type billingLaneV1GroupAuthority struct{ version int64 }
+type billingLaneV1GroupAuthority struct {
+	version         int64
+	runtimeBaseline bool
+}
 
 // Acquire before any original owner/User/Key/grant row locks. Ordinary group
 // writers take the same namespace lock exclusively. The version row is also
@@ -43,6 +46,23 @@ type billingLaneV1GroupAuthority struct{ version int64 }
 // already-updated row. Admission releases it at COMMIT; the separately sealed
 // final-dispatch attempt retains it across its bounded transport callback.
 func lockBillingLaneV1GroupAuthorityTx(tx *gorm.DB) (billingLaneV1GroupAuthority, error) {
+	return lockBillingLaneV1GroupVersionTx(tx, false)
+}
+
+// A fresh installation has no GroupConfigVersion option and therefore uses
+// version zero. Only the independently qualified runtime can accept that
+// baseline. The original sealed fixture continues to require a positive row.
+func lockBillingLaneV1GroupAuthorityForCapabilityTx(tx *gorm.DB, cap billingLaneV1LabCapability) (billingLaneV1GroupAuthority, error) {
+	if cap.runtime == nil {
+		return lockBillingLaneV1GroupAuthorityTx(tx)
+	}
+	if !cap.runtime.valid() {
+		return billingLaneV1GroupAuthority{}, ErrGroupConfigChanged
+	}
+	return lockBillingLaneV1GroupVersionTx(tx, true)
+}
+
+func lockBillingLaneV1GroupVersionTx(tx *gorm.DB, runtimeBaseline bool) (billingLaneV1GroupAuthority, error) {
 	if _, err := billingLaneV1GuardDB(tx); err != nil {
 		return billingLaneV1GroupAuthority{}, err
 	}
@@ -54,16 +74,19 @@ func lockBillingLaneV1GroupAuthorityTx(tx *gorm.DB) (billingLaneV1GroupAuthority
 	err := clean.Table("public.options").Clauses(clause.Locking{Strength: "SHARE"}).
 		Select("value").Where(`"key" = ?`, groupConfigVersionOptionKey).Take(&option).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
+		if runtimeBaseline {
+			return billingLaneV1GroupAuthority{runtimeBaseline: true}, nil
+		}
 		return billingLaneV1GroupAuthority{}, ErrGroupConfigChanged
 	}
 	if err != nil {
 		return billingLaneV1GroupAuthority{}, err
 	}
 	version, err := strconv.ParseInt(option.Value, 10, 64)
-	if err != nil || version <= 0 || strconv.FormatInt(version, 10) != option.Value {
+	if err != nil || version < 0 || version == 0 && !runtimeBaseline || strconv.FormatInt(version, 10) != option.Value {
 		return billingLaneV1GroupAuthority{}, ErrGroupConfigChanged
 	}
-	return billingLaneV1GroupAuthority{version: version}, nil
+	return billingLaneV1GroupAuthority{version: version, runtimeBaseline: runtimeBaseline}, nil
 }
 
 // Before admission/first dispatch, check the frozen route in the original
@@ -72,16 +95,17 @@ func lockBillingLaneV1GroupAuthorityTx(tx *gorm.DB) (billingLaneV1GroupAuthority
 // Eligibility past this check still requires actual group entitlement and the
 // independently frozen price. Old/nonparticipating writers still need fencing.
 func (a billingLaneV1GroupAuthority) checkFrozenQuote(owner billingLaneV1Owner, binding billingLaneV1Binding, group, model string) error {
-	if a.version <= 0 || !owner.matches(binding) {
+	if a.version < 0 || a.version == 0 && !a.runtimeBaseline || !owner.matches(binding) {
 		return ErrGroupConfigChanged
 	}
 	var frozen struct {
+		Version            int    `json:"version"`
 		Group              string `json:"group"`
 		Model              string `json:"model"`
-		GroupConfigVersion int64  `json:"group_config_version"`
+		GroupConfigVersion *int64 `json:"group_config_version"`
 	}
 	if err := common.Unmarshal(owner.Quote, &frozen); err != nil ||
-		frozen.GroupConfigVersion != a.version || frozen.Group == "" || frozen.Model == "" ||
+		frozen.GroupConfigVersion == nil || *frozen.GroupConfigVersion != a.version || a.version == 0 && frozen.Version != 2 || frozen.Group == "" || frozen.Model == "" ||
 		frozen.Group != group || frozen.Model != model {
 		return ErrGroupConfigChanged
 	}

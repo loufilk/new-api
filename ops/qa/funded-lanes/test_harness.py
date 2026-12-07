@@ -1,14 +1,17 @@
 """Evidence-integrity cases; these are not measurements of gateway capacity."""
 import asyncio
-import copy
+import gzip
+import hashlib
 import json
 from pathlib import Path
 import tempfile
+import sys
 import time
 import unittest
 
 from common import EvidenceWriter, loopback_url, read_rows, strict_json
-from check import pool_evidence
+from check import pool_evidence, postgres_evidence
+from campaign import capture_stdout
 from performance import evaluate, verify_transport
 from workload import USAGE, read_stream, schedule_count
 
@@ -76,6 +79,30 @@ class EvidenceTests(unittest.TestCase):
         for row in rows:
             row["pool_identity"] = row["pool_name"]
         self.assertEqual(pool_evidence(rows, ["gateway", "background"])["gateway"]["wait_count"], 1)
+
+    def test_failed_pg_probe_cannot_claim_zero_waits(self):
+        with self.assertRaisesRegex(ValueError, "observation failed"):
+            postgres_evidence([{"schema": "funded-lanes-pg-sample-v1", "sample_error": "unavailable"}])
+
+
+class CompressedProcessEvidence(unittest.IsolatedAsyncioTestCase):
+    async def test_abrupt_exit_and_restart_retain_all_original_stdout_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "gateway.log.gz"
+            complete = b""
+            for index in range(2):
+                payload = bytes([index, 10, 255]) * 24000
+                code = "import os,signal,sys; data=bytes([%d,10,255])*24000; sys.stdout.buffer.write(data); sys.stdout.flush()" % index
+                if index:
+                    code += "; os.kill(os.getpid(),signal.SIGKILL)"
+                child = await asyncio.create_subprocess_exec(sys.executable, "-c", code, stdout=asyncio.subprocess.PIPE)
+                capture = asyncio.create_task(capture_stdout(child.stdout, path))
+                self.assertEqual(await child.wait(), -9 if index else 0)
+                observed = await capture
+                self.assertEqual(observed["stdout_bytes"], len(payload))
+                self.assertEqual(observed["stdout_sha256"], hashlib.sha256(payload).hexdigest())
+                complete += payload
+            self.assertEqual(gzip.open(path, "rb").read(), complete)
 
 
 class ArrivalGates(unittest.TestCase):

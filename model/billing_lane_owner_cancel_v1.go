@@ -44,7 +44,7 @@ func (e billingLaneV1CancellationEvent) matches(ref PaidLaneV1OwnerRef) bool {
 // exclusive trusted writers. Expiry, timeout and caller cancellation are not
 // proof of non-delivery. No dispatch/unknown/review owner is eligible.
 func cancelBillingLaneV1HeldTx(tx *gorm.DB, cap billingLaneV1LabCapability, ref PaidLaneV1OwnerRef) (PaidLaneV1CancellationReceipt, error) {
-	if err := requireBillingLaneV1OwnerFixtureTx(tx, cap); err != nil {
+	if err := requireBillingLaneV1AuthorityTx(tx, cap); err != nil {
 		return PaidLaneV1CancellationReceipt{}, err
 	}
 	if !ref.valid() {

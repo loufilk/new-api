@@ -73,13 +73,20 @@ def read_rows(path, maximum=600_000):
                 yield row
 
 
+def evidence_minimum_mib():
+    value = int(os.environ.get("FUNDED_QA_MIN_FREE_MIB", "1024"))
+    require(value >= 512, "evidence reserve must retain at least 512 MiB")
+    return value
+
+
 class EvidenceWriter:
-    def __init__(self, path, min_free_bytes=1024 ** 3, max_rows=600_000):
+    def __init__(self, path, min_free_bytes=None, max_rows=600_000):
         self.path = Path(path)
         require(not self.path.exists(), "refusing to overwrite evidence: " + str(path))
         self.file = open_rows(self.path, "wt")
         os.chmod(self.path, 0o600)
-        self.count, self.minimum, self.maximum = 0, min_free_bytes, max_rows
+        self.count, self.minimum, self.maximum = 0, (
+            evidence_minimum_mib() * 1024 ** 2 if min_free_bytes is None else min_free_bytes), max_rows
 
     def emit(self, row):
         require(self.count < self.maximum, "evidence row budget exhausted")

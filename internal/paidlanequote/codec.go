@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"regexp"
 )
 
 var ErrInvalid = errors.New("invalid sealed paid-lane v1 quote")
@@ -19,22 +20,29 @@ var ErrInvalid = errors.New("invalid sealed paid-lane v1 quote")
 // OutboundDigest is separately computed from the exact final outbound bytes.
 // GroupConfigVersion binds admission authority; a later authority version is
 // NOT grounds to reject settlement of an already-dispatched original owner.
+var providerContractDigest = regexp.MustCompile(`^[a-f0-9]{64}$`)
+
 type Quote struct {
-	Version            int               `json:"version"`
-	Model              string            `json:"model"`
-	Group              string            `json:"group"`
-	GroupConfigVersion int64             `json:"group_config_version"`
-	ChannelID          int               `json:"channel_id"`
-	ModelRatio         float64           `json:"model_ratio"`
-	CompletionRatio    float64           `json:"completion_ratio"`
-	GroupRatio         float64           `json:"group_ratio"`
-	OutputLimit        int               `json:"output_limit"`
-	OutboundDigest     [sha256.Size]byte `json:"outbound_digest"`
+	Version                int               `json:"version"`
+	Model                  string            `json:"model"`
+	Group                  string            `json:"group"`
+	GroupConfigVersion     int64             `json:"group_config_version"`
+	ChannelID              int               `json:"channel_id"`
+	ModelRatio             float64           `json:"model_ratio"`
+	CompletionRatio        float64           `json:"completion_ratio"`
+	GroupRatio             float64           `json:"group_ratio"`
+	OutputLimit            int               `json:"output_limit"`
+	InputLimit             int               `json:"input_limit,omitempty"`
+	ProviderContractDigest string            `json:"provider_contract_digest,omitempty"`
+	OutboundDigest         [sha256.Size]byte `json:"outbound_digest"`
 }
 
 func (q Quote) valid() bool {
-	if q.Version != 1 || q.Model == "" || q.Group == "" || q.GroupConfigVersion <= 0 || q.ChannelID <= 0 ||
+	if (q.Version != 1 && q.Version != 2) || q.Model == "" || q.Group == "" || q.GroupConfigVersion < 0 || q.Version == 1 && q.GroupConfigVersion == 0 || q.ChannelID <= 0 ||
 		q.OutputLimit <= 0 || q.OutputLimit > math.MaxInt32 || q.OutboundDigest == [sha256.Size]byte{} {
+		return false
+	}
+	if q.Version == 1 && (q.InputLimit != 0 || q.ProviderContractDigest != "") || q.Version == 2 && (q.InputLimit < 1 || q.InputLimit > math.MaxInt32 || !providerContractDigest.MatchString(q.ProviderContractDigest)) {
 		return false
 	}
 	for _, value := range []float64{q.ModelRatio, q.GroupRatio} {
@@ -81,7 +89,7 @@ func Decode(raw []byte) (Quote, error) {
 			return Quote{}, ErrInvalid
 		}
 		switch name {
-		case "version", "model", "group", "group_config_version", "channel_id", "model_ratio", "completion_ratio", "group_ratio", "output_limit", "outbound_digest":
+		case "version", "model", "group", "group_config_version", "channel_id", "model_ratio", "completion_ratio", "group_ratio", "output_limit", "outbound_digest", "input_limit", "provider_contract_digest":
 		default:
 			return Quote{}, ErrInvalid
 		}
@@ -95,7 +103,7 @@ func Decode(raw []byte) (Quote, error) {
 		fields[name] = value
 	}
 	end, err := decoder.Token()
-	if err != nil || end != json.Delim('}') || len(fields) != 10 {
+	if err != nil || end != json.Delim('}') || (len(fields) != 10 && len(fields) != 12) {
 		return Quote{}, ErrInvalid
 	}
 	if _, err := decoder.Token(); err != io.EOF {
@@ -117,8 +125,16 @@ func Decode(raw []byte) (Quote, error) {
 		}
 	}
 	var q Quote
-	if json.Unmarshal(raw, &q) != nil || !q.valid() {
+	if json.Unmarshal(raw, &q) != nil || !q.valid() || (q.Version == 1 && len(fields) != 10) || (q.Version == 2 && len(fields) != 12) {
 		return Quote{}, ErrInvalid
+	}
+	if q.Version == 1 {
+		if _, present := fields["input_limit"]; present {
+			return Quote{}, ErrInvalid
+		}
+		if _, present := fields["provider_contract_digest"]; present {
+			return Quote{}, ErrInvalid
+		}
 	}
 	if q.CompletionRatio == 0 {
 		q.CompletionRatio = 0

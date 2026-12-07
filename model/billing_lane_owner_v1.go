@@ -64,7 +64,7 @@ func (r billingLaneV1Owner) matches(b billingLaneV1Binding) bool {
 		return false
 	}
 	var quote struct{ Version int }
-	if err := common.Unmarshal(r.Quote, &quote); err != nil || quote.Version != 1 {
+	if err := common.Unmarshal(r.Quote, &quote); err != nil || (quote.Version != 1 && quote.Version != 2) {
 		return false
 	}
 	switch r.State {

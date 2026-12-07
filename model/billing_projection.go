@@ -131,7 +131,7 @@ func InspectBillingProjection(ctx context.Context, db *gorm.DB) (BillingProjecti
 func (e BillingProjectionEvent) valid() bool {
 	return e.RequestID != "" && e.Version == 1 && e.UserID > 0 && e.TokenID >= 0 && e.SettledAt > 0 &&
 		e.ActualQuota >= 0 && e.ActualQuota <= int64(common.MaxQuota) &&
-		(e.Source == "wallet" || e.Source == "subscription") && e.PayloadHash == billingProjectionHash(e)
+		(e.Source == "wallet" || e.Source == "subscription" || e.Source == billingLaneV1Source) && e.PayloadHash == billingProjectionHash(e)
 }
 
 // ProjectBillingBatch commits guard, statistics and ack together. It never

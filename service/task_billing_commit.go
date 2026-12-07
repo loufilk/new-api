@@ -236,6 +236,11 @@ func PreserveUnknownBillingDelivery(info *relaycommon.RelayInfo) {
 		return
 	}
 	s.mu.Lock()
+	if s.fundedLane != nil {
+		s.preserveFundedLaneLocked()
+		s.mu.Unlock()
+		return
+	}
 	s.taskOwned = true // prohibits an in-process fallback even when SQL is down
 	// Capture only an already frozen identity, never a later RelayInfo value.
 	requestID := ""

@@ -117,10 +117,8 @@ async def mock(args):
             await response.prepare(request)
             common = {"id": attempt, "object": "chat.completion.chunk", "created": 1, "model": args.model}
 
-            async def chunk(delta, finish=None, usage=False):
+            async def chunk(delta, finish=None):
                 frame = {**common, "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
-                if usage:
-                    frame["usage"] = USAGE
                 await response.write(("data: " + json.dumps(frame, separators=(",", ":")) + "\n\n").encode())
 
             await chunk({"content": "synthetic "})
@@ -129,7 +127,9 @@ async def mock(args):
             while time.perf_counter() < deadline:
                 await asyncio.sleep(min(1, max(0, deadline - time.perf_counter())))
                 await chunk({"content": "."})
-            await chunk({}, "stop", True)
+            await chunk({}, "stop")
+            usage_frame = {**common, "choices": [], "usage": USAGE}
+            await response.write(("data: " + json.dumps(usage_frame, separators=(",", ":")) + "\n\n").encode())
             await response.write(b"data: [DONE]\n\n")
             await response.write_eof()
             row["terminal"] = True

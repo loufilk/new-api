@@ -80,6 +80,7 @@ def verify_projection(owners, data, context):
 
 
 def verify_finances(fixture, clients, mocks, data):
+    require(not data["lane-log-pending"], "original lane usage log corrections remain pending after drain")
     owners = indexed(data["owners"])
     grants = indexed(data["grants"], ("lane_id", "funding_epoch"))
     transfers = indexed(data["funding-transfers"], ("lane_id", "funding_epoch"))
@@ -146,6 +147,10 @@ def verify_finances(fixture, clients, mocks, data):
             require(grant is not None and owner["lane_generation_v1"] == grant["holder_generation"]
                     and all(owner[field] == grant[field] for field in ("user_id", "token_id", "token_fingerprint")),
                     "lane owner does not belong to its immutable original grant")
+            require(all(owner[owner_field] == grant[grant_field] == identity[grant_field]
+                for owner_field, grant_field in (("lane_token_revision_v1", "token_revision"),
+                    ("lane_user_auth_version_v1", "user_auth_version"), ("lane_user_revision_v1", "user_revision"))),
+                "lane owner changed its original authorization revision")
             require(not ledger_by_request[rid], "lane request acquired a per-request root wallet ledger mutation")
             require(owner["bonus"] == 0 and owner["reward"] == 0 and owner["paid"] == owner["source_held"]
                     == owner["token_held"] == owner["pre_consumed"] and integer(owner["paid"], 1) >= actual,
@@ -253,8 +258,10 @@ def verify_traces(fixture, clients, owners, traces, limits):
     successful = {(row["request_id"],): row for row in clients if row["outcome"] == "success"}
     lane_successful = {key: row for key, row in successful.items()
                       if fixture["keys"][row["account"]]["billing_path"] == "funded_lane"}
+    require(lane_successful, "no successful funded lane request was observed for actual lock instrumentation")
     require(lane_successful.keys() <= terminal.keys(), "successful request lacks actual per-ID runtime instrumentation")
     lane_locks, ordinary_locks, queues, batches = [], [], [], Counter()
+    phases = {field: [] for field in ("reserve_ms", "dispatch_ms", "observe_ms", "settle_ms")}
     for key, client in successful.items():
         if key not in terminal:
             continue
@@ -274,6 +281,8 @@ def verify_traces(fixture, clients, owners, traces, limits):
             ordinary_locks.append(wallet_locks)
         for field in ("reserve_ms", "dispatch_ms", "observe_ms", "settle_ms", "settlement_queue_ms"):
             require(valid_number(row[field]), "missing actual phase/queue timing")
+            if field in phases:
+                phases[field].append(row[field])
         require(integer(row["batch_size"], 1, 32) > 0 and isinstance(row["batch_id"], str) and row["batch_id"],
                 "missing actual settlement transaction batch identity")
         queues.append(row["settlement_queue_ms"])
@@ -284,7 +293,7 @@ def verify_traces(fixture, clients, owners, traces, limits):
     return {"lane_requests": len(lane_locks), "lane_root_wallet_locks": sum(lane_locks),
         "ordinary_instrumented_requests": len(ordinary_locks), "ordinary_root_wallet_locks": sum(ordinary_locks),
         "settlement_queue_ms": queue, "batch_size": distribution([size for _, size in batches]),
-        "distinct_batches": len(batches)}
+        "distinct_batches": len(batches), "phase_ms": {name: distribution(values) for name, values in phases.items()}}
 
 
 def verify_batches(fixture, clients, owners, traces):

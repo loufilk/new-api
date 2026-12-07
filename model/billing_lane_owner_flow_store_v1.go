@@ -7,18 +7,16 @@ import (
 	"gorm.io/gorm"
 )
 
-// PaidLaneV1TerminalUsageProof is an internal, aggregate-only lab contract.
-// It is NOT authenticated by its type or its digests. A trusted native buffered
-// transport must derive it from the same one-shot attempt's complete original
-// response, before any conversion or token fallback. Client input, logs, a
-// response from another attempt and estimated usage are not acceptable sources.
-// No handler, runtime factory or ordinary billing path can construct a working
-// PaidLaneV1Store. These fields are deliberately excluded from JSON payloads.
+// PaidLaneV1TerminalUsageProof carries aggregate evidence from the same trusted
+// one-shot native buffered or terminal SSE response. Its type and digests alone
+// do not authenticate provenance. Client input, logs, a different attempt and
+// estimated usage cannot supply it. Fields are excluded from JSON payloads.
 type PaidLaneV1TerminalUsageProof struct {
 	OutboundDigest         [sha256.Size]byte `json:"-"`
 	TerminalResponseDigest [sha256.Size]byte `json:"-"`
 	PromptTokens           int               `json:"-"`
 	CompletionTokens       int               `json:"-"`
+	NativeStream           bool              `json:"-"`
 	TotalTokens            int               `json:"-"`
 }
 

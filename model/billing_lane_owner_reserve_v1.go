@@ -33,7 +33,7 @@ func requireBillingLaneV1OwnerFixtureTx(tx *gorm.DB, cap billingLaneV1LabCapabil
 // nor an exact replay is a send permit or evidence of the caller's COMMIT.
 func reserveBillingLaneV1OwnerTx(tx *gorm.DB, cap billingLaneV1LabCapability, b billingLaneV1Binding, requestID string, reserved int, quoteRaw []byte, quoteDigest [sha256.Size]byte, clientIP string) (billingLaneV1Owner, bool, error) {
 	var stored billingLaneV1Owner
-	if err := requireBillingLaneV1OwnerFixtureTx(tx, cap); err != nil {
+	if err := requireBillingLaneV1AuthorityTx(tx, cap); err != nil {
 		return stored, false, err
 	}
 	if !b.valid() || !billingLaneV1ID.MatchString(requestID) || reserved < 1 || reserved > common.MaxQuota {
@@ -53,7 +53,7 @@ func reserveBillingLaneV1OwnerTx(tx *gorm.DB, cap billingLaneV1LabCapability, b 
 		// Shared namespace fence before any request owner or grant row lock.
 		// Fresh admission checks the original quote against it; an exact replay
 		// below never re-prices, re-authorizes a send, or mutates the grant.
-		authority, err := lockBillingLaneV1GroupAuthorityTx(inner)
+		authority, err := lockBillingLaneV1GroupAuthorityForCapabilityTx(inner, cap)
 		if err != nil {
 			return err
 		}
