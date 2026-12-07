@@ -1,0 +1,91 @@
+{
+  "schema": "newapi-frozen-release-summary-v1",
+  "candidate_revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+  "source_tree": "6e55110d8c330386d56181f9aa29099d251f2482",
+  "clean": true,
+  "manifest_path": "/workspace/scratch/8e02e9fbbd4c/validation/release-cdf8128e-manifest.json",
+  "manifest_bytes": 51305,
+  "manifest_sha256": "43a7b9ef6859a484f4fd6f74e3f15a5448b328cd97254a6d7e3262623cd6221f",
+  "binaries": [
+    {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-cdf8128e/gateway",
+      "bytes": 162029728,
+      "sha256": "beb861f8dd5361e398c98ac3f0c72f9695767c0ec8d80aac1d817565c4757e1d",
+      "build_seconds": 44.812,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+        "vcs.time": "2026-12-07T10:36:11Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-cdf8128e/funded-seed",
+      "bytes": 52457632,
+      "sha256": "433743525cf9c1e36a6d582e846668efc45729e7943113a74b7197850db06c62",
+      "build_seconds": 2.999,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-tags": "funded_lane_qa",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+        "vcs.time": "2026-12-07T10:36:11Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-cdf8128e/projector",
+      "bytes": 47296672,
+      "sha256": "871ef34ea1e16567ca3b9693d8b00c9a79e205d7323bb588aab97f94140fa955",
+      "build_seconds": 2.461,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+        "vcs.time": "2026-12-07T10:36:11Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-cdf8128e/exporter",
+      "bytes": 47317152,
+      "sha256": "853d9d9b051f44f76faba10867d0ccc516894de2e909a05f5b5ec27369cd476f",
+      "build_seconds": 2.882,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+        "vcs.time": "2026-12-07T10:36:11Z",
+        "vcs.modified": "false"
+      }
+    }
+  ],
+  "regression_evidence": "ops/qa/funded-lanes/results/writer-epoch-scope-regressions-20261207.json",
+  "regression_evidence_sha256": "7b4819471086363b80463781289f8d2a8ce3ec971b925256efd09bdb7fb01c79",
+  "formal_acceptance": "pending unchanged five-stage plan"
+}
