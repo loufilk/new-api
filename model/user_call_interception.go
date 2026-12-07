@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"math"
 	"strings"
@@ -100,13 +101,16 @@ func ValidateUserCallInterceptionReply(enabled bool, reply string) error {
 	return nil
 }
 
-// This primary-DB lookup intentionally has no process/Redis cache. A request
-// whose lookup starts after a save commits observes that save on every node.
-// Requests already past their lookup keep their snapshot; no long-lived relay
-// is retroactively canceled by changing this policy.
+// Strict mode reads the primary database; speed mode uses the same one-second
+// policy cache as group permissions. Local saves invalidate immediately and a
+// failed expired lookup never reuses old permission. Requests already past this
+// lookup retain their original snapshot.
 func GetUserCallInterception(userID int) (*UserCallInterception, error) {
 	if userID <= 0 {
 		return nil, ErrCallInterceptionInvalid
+	}
+	if common.SpeedBillingEnabled() {
+		return getSpeedUserCallInterception(context.Background(), userID)
 	}
 	config := &UserCallInterception{UserID: userID}
 	err := DB.Session(&gorm.Session{Logger: DB.Logger.LogMode(gormlogger.Silent)}).Where("user_id = ?", userID).Take(config).Error
@@ -176,6 +180,7 @@ func SaveUserCallInterception(actorID, userID int, update UserCallInterceptionUp
 	if err != nil {
 		return nil, err
 	}
+	speedCallInterceptionCache.invalidate()
 	return &result, nil
 }
 

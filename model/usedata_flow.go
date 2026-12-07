@@ -52,7 +52,7 @@ func GetFlowQuotaDataWithContext(ctx context.Context, startTime int64, endTime i
 }
 
 func flowQuotaBaseQuery(ctx context.Context, startTime int64, endTime int64) *gorm.DB {
-	query := DB.WithContext(ctx).Table("quota_data").
+	query := quotaDataReadTable(ctx).
 		Where("use_group <> ''").
 		Where("created_at >= ? and created_at <= ?", startTime, endTime)
 	return query

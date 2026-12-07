@@ -96,9 +96,8 @@ func (policy *UserGroupPricing) decodeRatios() error {
 	return nil
 }
 
-// Read the primary DB once per request rather than caching financial policy in
-// Redis. A lookup starting after a save commits sees the new revision on every
-// node. An admitted request keeps its map through routing retries and settlement.
+// Administrative readers always read the primary database. Relay callers use
+// LoadEffectiveUserGroupPricing, which uses a short local cache in speed mode.
 func GetUserGroupPricing(ctx context.Context, userID int) (*UserGroupPricing, error) {
 	if userID <= 0 {
 		return nil, ErrUserGroupPricingInvalid
@@ -125,6 +124,9 @@ func GetUserGroupPricing(ctx context.Context, userID int) (*UserGroupPricing, er
 func LoadEffectiveUserGroupPricing(ctx context.Context, userID int) (*UserGroupPricing, error) {
 	if userID <= 0 || !UserGroupPricingEnabled() {
 		return &UserGroupPricing{UserID: userID}, nil
+	}
+	if common.SpeedBillingEnabled() {
+		return getSpeedUserGroupPricing(ctx, userID)
 	}
 	return GetUserGroupPricing(ctx, userID)
 }
@@ -297,6 +299,7 @@ func SaveUserGroupPricing(ctx context.Context, identity AuthSessionIdentity, use
 	if err != nil {
 		return nil, err
 	}
+	speedGroupPricingCache.invalidate()
 	return &result, nil
 }
 

@@ -269,6 +269,9 @@ func applyTaskQuota(ctx context.Context, task *model.Task, actualQuota int, refu
 	if task == nil || task.ID <= 0 || actualQuota < 0 || actualQuota > common.MaxQuota || refund && actualQuota != 0 {
 		return false, errors.New("invalid task financial adjustment")
 	}
+	if task.HasSpeedBilling() {
+		return applySpeedTaskQuota(ctx, task, actualQuota, refund, reason, clamps)
+	}
 	if task.HasLegacyBillingIntent() || task.PrivateData.FinancialReviewReason != "" {
 		return false, model.ErrTaskFinancialReview
 	}

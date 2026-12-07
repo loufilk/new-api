@@ -6,8 +6,8 @@ const IM21RolloutModeEnv = "CORE_IM21_ROLLOUT_MODE"
 
 var ErrIM21RolloutLocked = NewMessage("This change is locked until the im.21 rollout is complete.")
 
-// IM21RolloutActive is intentionally strict: a missing or misspelled value must
-// never enable writes that a previous gateway cannot enforce or understand.
+// The speed profile includes the current pricing and account configuration
+// schema. Strict deployments retain their explicit rollout activation.
 func IM21RolloutActive() bool {
-	return os.Getenv(IM21RolloutModeEnv) == "active"
+	return SpeedBillingEnabled() || os.Getenv(IM21RolloutModeEnv) == "active"
 }

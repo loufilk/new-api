@@ -69,6 +69,21 @@ func (s *BillingSession) realtimeStateLocked() *realtimeBillingState {
 func (s *BillingSession) reserveObservedRealtime(usage *dto.RealtimeUsage, segmentQuota int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.speed != nil {
+		if s.settled || s.refunded || s.taskOwned {
+			return model.ErrBillingFinalized
+		}
+		r := s.realtimeStateLocked()
+		next := r.usage.Clone()
+		if err := dto.AddRealtimeUsage(&next, usage); err != nil {
+			return err
+		}
+		r.usage, r.observed = next, true
+		r.actual, _ = realtimeActualQuota(s.relayInfo, &r.usage)
+		s.speed.event.PromptTokens, s.speed.event.CompletionTokens = r.usage.InputTokens, r.usage.OutputTokens
+		s.relayInfo.WssPostConsumeSequence++
+		return s.reserveSpeedBillingLocked(max(s.preConsumedQuota, r.actual))
+	}
 	if !s.durableTerminalSource() {
 		return errors.New("realtime requires atomic request billing")
 	}
@@ -138,6 +153,10 @@ func (s *BillingSession) freezeRealtimeUsage(usage *dto.RealtimeUsage, quota int
 	if err := dto.AddRealtimeUsage(&validated, usage); err != nil {
 		return err
 	}
+	if s.speed != nil {
+		r.usage, r.observed, r.actual, r.final = validated, true, quota, true
+		return nil
+	}
 	if r.observed && !reflect.DeepEqual(r.usage, validated) {
 		return errors.New("realtime final usage differs from observed aggregate")
 	}
@@ -167,6 +186,15 @@ func PreConsumeFreeRealtimeBilling(c *gin.Context, info *relaycommon.RelayInfo) 
 		return types.NewError(errors.New("invalid free realtime request"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 	}
 	if info.Billing != nil {
+		return nil
+	}
+	if common.SpeedBillingEnabled() {
+		s, apiErr := newSpeedBillingSession(c, info, 0, true)
+		if apiErr != nil {
+			return apiErr
+		}
+		s.realtime = &realtimeBillingState{free: true}
+		info.Billing = s
 		return nil
 	}
 	funding, err := createFundingSource(moneyport.SourceWallet, moneyport.FactoryRequest{UserID: info.UserId, RequestID: info.RequestId, BillingModel: info.GetBillingModelName(), Amount: 0, AccountOrder: []string{string(model.AccountPaid)}})

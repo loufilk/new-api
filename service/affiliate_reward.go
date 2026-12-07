@@ -64,6 +64,9 @@ func FillWalletCostLogInfo(other *model.LogOther, userId int, refs [][2]string) 
 
 // RelayWalletCostRefs 返回同步请求在账本中的引用（relay 引用）。
 func RelayWalletCostRefs(relayInfo *relaycommon.RelayInfo) [][2]string {
+	if IsSpeedBillingSession(relayInfo) {
+		return nil // Account splits are produced later by the settlement worker.
+	}
 	if relayInfo == nil || relayInfo.RequestId == "" {
 		return nil
 	}
@@ -74,7 +77,7 @@ func RelayWalletCostRefs(relayInfo *relaycommon.RelayInfo) [][2]string {
 // It remains available to cost-log and reconciliation callers even though new
 // referral rewards are no longer created from usage consumption.
 func TaskWalletCostRefs(task *model.Task) [][2]string {
-	if task == nil || task.TaskID == "" {
+	if task == nil || task.TaskID == "" || task.HasSpeedBilling() {
 		return nil
 	}
 	refs := make([][2]string, 0, 2)

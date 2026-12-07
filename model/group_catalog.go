@@ -402,6 +402,9 @@ func ListUserExclusiveGroups(ctx context.Context, userID int) ([]string, error) 
 	if userID <= 0 || !HasExclusiveGroups() {
 		return nil, nil
 	}
+	if common.SpeedBillingEnabled() {
+		return getSpeedUserGroupEntitlements(ctx, userID)
+	}
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return listUserExclusiveGroups(DB.WithContext(bounded), userID)
@@ -418,6 +421,10 @@ func deleteUserGroupEntitlementsTx(tx *gorm.DB, userID int) error {
 func HasUserExclusiveGroup(ctx context.Context, userID int, name string) (bool, error) {
 	if userID <= 0 {
 		return false, nil
+	}
+	if common.SpeedBillingEnabled() {
+		groups, err := getSpeedUserGroupEntitlements(ctx, userID)
+		return slices.Contains(groups, name), err
 	}
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -516,6 +523,7 @@ func UpdateUserGroupEntitlements(ctx context.Context, userID int, expected *int6
 		return nil, err
 	}
 	if version != *expected {
+		speedGroupEntitlementsCache.invalidate()
 		commitGroupCatalogVersion(version)
 	}
 	return &UserGroupEntitlementsSnapshot{Revision: version, Groups: groups}, nil

@@ -86,6 +86,9 @@ func PrepareTextOutputReservation(c *gin.Context, info *relaycommon.RelayInfo, m
 // PrepareTextOutputReservationWithQuotaSetting uses the quota policy captured
 // for the initial price. A previously prepared reservation keeps its own state.
 func PrepareTextOutputReservationWithQuotaSetting(c *gin.Context, info *relaycommon.RelayInfo, meta *types.TokenCountMeta, quotaSetting operation_setting.QuotaSetting) *types.NewAPIError {
+	if common.SpeedBillingEnabled() {
+		return nil // Bounded estimates reserve Redis capacity; actual usage settles later.
+	}
 	binding, apiErr := checkedScopedTextReservation(c, info, true)
 	if apiErr != nil {
 		return apiErr
@@ -207,6 +210,9 @@ func PrepareTextOutputReservationWithQuotaSetting(c *gin.Context, info *relaycom
 
 // CheckTextOutputReservationTransport also runs on each selected retry route.
 func CheckTextOutputReservationTransport(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	if common.SpeedBillingEnabled() {
+		return nil
+	}
 	admission, admissionErr := checkedBillingAdmissionIngress(c)
 	if admissionErr != nil {
 		return admissionErr
@@ -254,6 +260,9 @@ func CheckTextOutputReservationTransport(c *gin.Context, info *relaycommon.Relay
 // ValidateTextOutputReservationHTTP inspects a copy of the final wire body
 // after conversion and overrides, without modifying headers or payload.
 func ValidateTextOutputReservationHTTP(c *gin.Context, req *http.Request, info *relaycommon.RelayInfo) *types.NewAPIError {
+	if common.SpeedBillingEnabled() {
+		return nil
+	}
 	binding, apiErr := checkedScopedTextReservation(c, info, false)
 	if apiErr != nil {
 		return apiErr
@@ -704,6 +713,9 @@ func boundedTextReservationContent(content any) bool {
 	}
 }
 func guardTextReservationUsage(c *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) {
+	if common.SpeedBillingEnabled() {
+		return
+	}
 	if info == nil || info.OutputReservation == nil || info.OutputReservation.Mode != "enforce" {
 		return
 	}

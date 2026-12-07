@@ -264,6 +264,23 @@ func appendBillingInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) 
 	if relayInfo == nil || other == nil {
 		return
 	}
+	if IsSpeedBillingSession(relayInfo) {
+		session := relayInfo.Billing.(*BillingSession)
+		session.mu.Lock()
+		state := "pending"
+		switch {
+		case session.settled:
+			state = "accepted"
+		case session.speed.enqueueFailed:
+			state = "failed"
+		case session.refunded:
+			state = "released"
+		}
+		session.mu.Unlock()
+		other.SetAdmin("accounting_mode", "speed_first")
+		other.SetAdmin("accounting_event", "speed:settle:"+relayInfo.RequestId)
+		other.SetAdmin("accounting_state", state)
+	}
 	// billing_source: "wallet" or "subscription"
 	if relayInfo.BillingSource != "" {
 		other.SetPublic("billing_source", relayInfo.BillingSource)
@@ -399,6 +416,7 @@ func GenerateClaudeOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 
 func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo, priceData hosttypes.PriceData) *model.LogOther {
 	other := model.NewLogOther()
+	appendBillingInfo(relayInfo, other)
 	other.SetPublic("model_price", priceData.ModelPrice)
 	other.SetPublic("group_ratio", priceData.GroupRatioInfo.GroupRatio)
 	if priceData.GroupRatioInfo.HasSpecialRatio {

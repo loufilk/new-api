@@ -461,6 +461,8 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		logger.LogError(ctx, common.LogText("total tokens is 0, cannot consume quota, userId %d, channelId %d, tokenId %d, model %s， pre-consumed quota %d", relayInfo.UserId, relayInfo.ChannelId, relayInfo.TokenId, summary.ModelName, relayInfo.FinalPreConsumedQuota))
 	}
 
+	captureSpeedBillingUsage(relayInfo, &dto.Usage{PromptTokens: summary.PromptTokens, CompletionTokens: summary.CompletionTokens,
+		PromptTokensDetails: dto.InputTokenDetails{CachedTokens: summary.CacheTokens, CachedCreationTokens: summary.CacheCreationTokens}})
 	accountingOwned, settleErr := settleObservedTextBilling(ctx, relayInfo, summary.Quota, canRecoverObservedTextSettlement(ctx, relayInfo, originUsage) && summary.hasBillableUsage())
 	if settleErr != nil {
 		logger.LogError(ctx, "error settling billing: "+settleErr.Error())

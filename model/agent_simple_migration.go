@@ -28,8 +28,10 @@ func agentSimpleCutoverPreflight(db *gorm.DB, funded *FundedLaneRuntimeV1) ([]No
 	if db == nil {
 		return nil, ErrAgentSimpleInvalid
 	}
-	if err := checkUnsupportedBillingLaneState(db, funded); err != nil {
-		return nil, err
+	if !common.SpeedBillingEnabled() {
+		if err := checkUnsupportedBillingLaneState(db, funded); err != nil {
+			return nil, err
+		}
 	}
 	completed := false
 	if db.Migrator().HasTable(&AgentSimpleMigration{}) {

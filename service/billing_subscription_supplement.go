@@ -20,6 +20,9 @@ func applySubscriptionSupplement(info *relaycommon.RelayInfo, amount int, suffix
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.speed != nil {
+		return s.applySpeedSubscriptionSupplementLocked(amount, suffix, purpose)
+	}
 	if s.reservationUncertain {
 		if err := s.resolveReservationLocked(); err != nil {
 			return false, err

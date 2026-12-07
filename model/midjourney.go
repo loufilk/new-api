@@ -33,12 +33,13 @@ type Midjourney struct {
 	Buttons     string `json:"buttons"`
 	Properties  string `json:"properties"`
 
-	TokenId              int    `json:"-" gorm:"default:0"`
-	TokenFingerprint     string `json:"-" gorm:"type:varchar(64)"`
-	BillingAccounted     bool   `json:"-"`
-	BillingRequestID     string `json:"-" gorm:"type:varchar(64)"`
-	BillingOriginalQuota int    `json:"-" gorm:"type:bigint"`
-	BillingChannelId     int    `json:"-" gorm:"default:0"`
+	TokenId              int                       `json:"-" gorm:"default:0"`
+	TokenFingerprint     string                    `json:"-" gorm:"type:varchar(64)"`
+	BillingAccounted     bool                      `json:"-"`
+	BillingRequestID     string                    `json:"-" gorm:"type:varchar(64)"`
+	BillingOriginalQuota int                       `json:"-" gorm:"type:bigint"`
+	BillingChannelId     int                       `json:"-" gorm:"default:0"`
+	SpeedBilling         *SpeedTaskBillingSnapshot `json:"-" gorm:"serializer:json;type:text"`
 	// NULL is an unknown legacy charge, never proof of a paid-only debit. An empty array marks a new task that
 	// has not been charged; nonempty receipts commit atomically with its debit.
 	WalletDebit []LedgerShare `json:"-" gorm:"serializer:json;type:text"`
@@ -221,7 +222,7 @@ func (midjourney *Midjourney) UpdateBillingState() error {
 
 func (midjourney *Midjourney) UpdateBillingStateTx(tx *gorm.DB) error {
 	result := tx.Model(midjourney).
-		Select("quota", "token_id", "token_fingerprint", "billing_accounted", "billing_request_id", "billing_original_quota", "billing_channel_id", "wallet_debit").
+		Select("quota", "token_id", "token_fingerprint", "billing_accounted", "billing_request_id", "billing_original_quota", "billing_channel_id", "wallet_debit", "speed_billing").
 		Updates(midjourney)
 	if result.Error != nil {
 		return result.Error

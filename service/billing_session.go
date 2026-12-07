@@ -42,6 +42,7 @@ type BillingSession struct {
 	billingIdentity         *model.BillingFinalization
 	accountAdmission        *billingAccountAdmissionSelection // Optional immutable request selection; nil preserves legacy behavior.
 	fundedLane              *fundedLaneSession
+	speed                   *speedBillingSession
 	terminalReceipt         *model.BillingFinalization
 	scopedChatInitialHold   scopedChatInitialHoldObservation
 	settlementUncertain     bool
@@ -76,6 +77,9 @@ type transactionalSettlementFunding interface {
 func (s *BillingSession) Settle(actualQuota int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.speed != nil {
+		return s.settleSpeedBillingLocked(actualQuota)
+	}
 	if s.fundedLane != nil {
 		if s.settled {
 			if s.actualSettled != actualQuota {
@@ -186,6 +190,11 @@ func (s *BillingSession) settleWalletAndToken(funding transactionalSettlementFun
 // Refund 退还所有预扣费，幂等安全，异步执行。
 func (s *BillingSession) Refund(c *gin.Context) {
 	s.mu.Lock()
+	if s.speed != nil {
+		s.refundSpeedBillingLocked()
+		s.mu.Unlock()
+		return
+	}
 	if s.fundedLane != nil {
 		s.refundFundedLaneLocked()
 		s.mu.Unlock()
@@ -277,6 +286,9 @@ func (s *BillingSession) NeedsRefund() bool {
 }
 
 func (s *BillingSession) needsRefundLocked() bool {
+	if s.speed != nil {
+		return !s.settled && !s.refunded && !s.taskOwned
+	}
 	if s.settled || s.refunded || s.fundingSettled || s.taskOwned || s.settlementIntent != nil {
 		// fundingSettled 时资金来源已提交结算，不能再退预扣费
 		return false
@@ -360,6 +372,9 @@ func (s *BillingSession) ReserveBeforeSubmit(targetQuota int) error {
 func (s *BillingSession) reserve(targetQuota int, requireAvailableQuota bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.speed != nil {
+		return s.reserveSpeedBillingLocked(targetQuota)
+	}
 	if s.fundedLane != nil {
 		return s.reserveFundedLanePreparedLocked(targetQuota)
 	}
@@ -653,6 +668,9 @@ func (s *BillingSession) syncRelayInfo() {
 func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preConsumedQuota int) (*BillingSession, *types.NewAPIError) {
 	if relayInfo == nil {
 		return nil, types.NewError(fmt.Errorf("relayInfo is nil"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
+	}
+	if common.SpeedBillingEnabled() {
+		return newSpeedBillingSession(c, relayInfo, preConsumedQuota, false)
 	}
 	pin, admissionErr := checkedBillingAdmissionIngress(c)
 	if admissionErr != nil {

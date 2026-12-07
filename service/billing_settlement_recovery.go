@@ -27,6 +27,9 @@ import (
 // fail-closed/manual boundary. The returned flag suppresses legacy async usage
 // counters even when the owner has already committed through another worker.
 func settleObservedTextBilling(ctx *gin.Context, info *relaycommon.RelayInfo, actual int, observed bool) (bool, error) {
+	if IsSpeedBillingSession(info) {
+		return true, SettleBilling(ctx, info, actual)
+	}
 	if IsFundedLaneSession(info) {
 		// Funded settlement emits its own original per-ID statistics/outbox.
 		// Never enqueue the ordinary wallet/Key usage delta a second time.

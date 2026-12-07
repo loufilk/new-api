@@ -214,6 +214,9 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 		if info.RelayFormat == types.RelayFormatOpenAIRealtime {
 			return service.PreConsumeFreeRealtimeBilling(c, info)
 		}
+		if common.SpeedBillingEnabled() {
+			return service.PreConsumeBilling(c, 0, info)
+		}
 		logger.LogInfo(c, common.LogText("model %s is free, skipping pre-consume", info.OriginModelName))
 		return nil
 	}

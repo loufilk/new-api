@@ -55,6 +55,7 @@ type FinancialReviewItem struct {
 	UserID             int              `json:"user_id,omitempty"`
 	State              string           `json:"state"`
 	BillingSource      string           `json:"billing_source,omitempty"`
+	BillingMode        string           `json:"billing_mode,omitempty"`
 	SubscriptionID     int64            `json:"subscription_id,omitempty"`
 	SubscriptionPeriod *int64           `json:"subscription_period,omitempty"`
 	Amounts            map[string]int64 `json:"amounts,omitempty"`
@@ -127,6 +128,11 @@ func ReadFinancialReviewReport(ctx context.Context, db *gorm.DB, opts FinancialR
 		} else {
 			page.Schema.MissingColumns = append(page.Schema.MissingColumns, name)
 		}
+	}
+	// Speed billing was added after the strict task schema. Its absence on an
+	// older database does not make that database's strict evidence incomplete.
+	if opts.Entity == FinancialReviewMidjourney && columns["speed_billing"] {
+		selected = append(selected, "speed_billing")
 	}
 	if len(columns) == 0 {
 		page.Schema.Status = "missing_or_not_visible"
@@ -226,6 +232,7 @@ type financialReviewRow struct {
 	ReservedAmount, SettledAmount, Quota, BillingOriginalQuota              int64
 	SettlementPending, BillingAccounted                                     bool
 	TokenFingerprint, BillingRequestID, WalletDebit                         string
+	SpeedBilling                                                            string
 }
 
 func (row *financialReviewRow) review(entity FinancialReviewEntity, columns map[string]bool) FinancialReviewItem {
@@ -324,17 +331,18 @@ type financialReviewTaskIdentity struct {
 	Execution *struct {
 		RequestID string `json:"request_id"`
 	} `json:"execution"`
-	BillingSource              string        `json:"billing_source"`
-	SubscriptionID             int64         `json:"subscription_id"`
-	SubscriptionQuotaPeriod    int64         `json:"subscription_quota_period"`
-	SubscriptionReservedAmount int64         `json:"subscription_reserved_amount"`
-	TokenID                    int           `json:"token_id"`
-	TokenFingerprint           string        `json:"token_fingerprint"`
-	WalletDebit                []LedgerShare `json:"wallet_debit"`
-	PendingSettlement          *struct{}     `json:"pending_settlement"`
-	FinancialVersion           int           `json:"financial_version"`
-	FinancialIntent            *struct{}     `json:"financial_intent"`
-	FinancialReviewReason      string        `json:"financial_review_reason"`
+	BillingSource              string                    `json:"billing_source"`
+	SubscriptionID             int64                     `json:"subscription_id"`
+	SubscriptionQuotaPeriod    int64                     `json:"subscription_quota_period"`
+	SubscriptionReservedAmount int64                     `json:"subscription_reserved_amount"`
+	TokenID                    int                       `json:"token_id"`
+	TokenFingerprint           string                    `json:"token_fingerprint"`
+	WalletDebit                []LedgerShare             `json:"wallet_debit"`
+	PendingSettlement          *struct{}                 `json:"pending_settlement"`
+	FinancialVersion           int                       `json:"financial_version"`
+	FinancialIntent            *struct{}                 `json:"financial_intent"`
+	FinancialReviewReason      string                    `json:"financial_review_reason"`
+	SpeedBilling               *SpeedTaskBillingSnapshot `json:"speed_billing"`
 }
 
 func (row *financialReviewRow) reviewTask(columns map[string]bool, item FinancialReviewItem) FinancialReviewItem {
@@ -360,6 +368,19 @@ func (row *financialReviewRow) reviewTask(columns map[string]bool, item Financia
 	item.RequestID = financialReviewRequestID(requestID)
 	item.BillingSource = financialReviewSource(identity.BillingSource)
 	item.SubscriptionID = identity.SubscriptionID
+	if identity.FinancialVersion == 3 && identity.SpeedBilling != nil && identity.SpeedBilling.Mode == SpeedTaskBillingMode {
+		item = row.reviewSpeedTaskEvent(identity.SpeedBilling.Event, item)
+		if identity.PendingSettlement != nil {
+			item.Issues = append(item.Issues, "legacy_task_settlement_pending")
+		}
+		if row.SettlementPending || identity.FinancialIntent != nil {
+			item.Issues = append(item.Issues, "speed_task_event_pending")
+		}
+		if identity.FinancialReviewReason != "" {
+			item.Issues = append(item.Issues, "speed_task_delivery_unknown")
+		}
+		return item
+	}
 	if identity.BillingSource == "subscription" {
 		item.SubscriptionPeriod = &identity.SubscriptionQuotaPeriod
 		item.Amounts["original_reserved_amount"] = identity.SubscriptionReservedAmount
@@ -399,6 +420,12 @@ func (row *financialReviewRow) reviewMidjourney(columns map[string]bool, item Fi
 	if columns["billing_original_quota"] {
 		item.Amounts["original_quota"] = row.BillingOriginalQuota
 	}
+	if row.SpeedBilling != "" && row.SpeedBilling != "null" && len(row.SpeedBilling) <= 1<<20 {
+		var snapshot SpeedTaskBillingSnapshot
+		if common.UnmarshalJsonStr(row.SpeedBilling, &snapshot) == nil && snapshot.Mode == SpeedTaskBillingMode {
+			return row.reviewSpeedTaskEvent(snapshot.Event, item)
+		}
+	}
 	identity := Midjourney{UserId: row.UserID, BillingRequestID: row.BillingRequestID, TokenId: row.TokenID, TokenFingerprint: row.TokenFingerprint}
 	if row.BillingOriginalQuota >= 0 && row.BillingOriginalQuota <= common.MaxQuota {
 		identity.BillingOriginalQuota = int(row.BillingOriginalQuota)
@@ -415,6 +442,23 @@ func (row *financialReviewRow) reviewMidjourney(columns map[string]bool, item Fi
 	if row.WalletDebit == "" || row.WalletDebit == "null" || len(row.WalletDebit) > 1<<20 || common.UnmarshalJsonStr(row.WalletDebit, &shares) != nil || row.Quota < 0 || row.Quota > common.MaxQuota || ValidateTaskWalletReceipt(shares, int(row.Quota)) != nil {
 		item.Issues = append(item.Issues, "midjourney_wallet_evidence_incomplete")
 	}
+	return item
+}
+
+// A speed task carries an event identity, not a synchronous wallet receipt.
+// Account splits and queue replay outcomes are recorded by the speed worker.
+func (row *financialReviewRow) reviewSpeedTaskEvent(event SpeedBillingEvent, item FinancialReviewItem) FinancialReviewItem {
+	item.BillingMode = SpeedTaskBillingMode
+	if event.UserID != row.UserID || event.RequestID != item.RequestID || event.Quota < 0 || event.normalize() != nil || row.Quota < 0 || row.Quota > common.MaxQuota {
+		item.Issues = append(item.Issues, "speed_task_event_identity_incomplete")
+	}
+	item.BillingSource = financialReviewSource(event.FundingSource)
+	item.SubscriptionID = int64(event.SubscriptionID)
+	if event.FundingSource == "subscription" {
+		period := event.SubscriptionPeriod
+		item.SubscriptionPeriod = &period
+	}
+	item.Amounts["initial_async_quota"] = int64(event.Quota)
 	return item
 }
 

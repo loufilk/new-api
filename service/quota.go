@@ -202,7 +202,7 @@ func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, mod
 	}
 
 	session, atomicSession := relayInfo.Billing.(*BillingSession)
-	atomicSession = atomicSession && session.durableTerminalSource()
+	atomicSession = atomicSession && (session.durableTerminalSource() || session.speed != nil)
 	if atomicSession {
 		if err := session.freezeRealtimeUsage(usage, quota); err != nil {
 			logger.LogError(ctx, "realtime usage cannot be reconciled: "+err.Error())
@@ -210,6 +210,7 @@ func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, mod
 			return
 		}
 	}
+	captureSpeedBillingUsage(relayInfo, usage.AsUsage())
 	settleErr := SettleBilling(ctx, relayInfo, quota)
 	if settleErr != nil {
 		logger.LogError(ctx, "error settling billing: "+settleErr.Error())
@@ -282,6 +283,7 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	if usage == nil {
 		usage = &dto.Usage{PromptTokens: relayInfo.GetEstimatePromptTokens(), TotalTokens: relayInfo.GetEstimatePromptTokens()}
 	}
+	captureSpeedBillingUsage(relayInfo, usage)
 
 	var tieredUsedVars map[string]bool
 	if snap := relayInfo.TieredBillingSnapshot; snap != nil {
@@ -364,7 +366,7 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	settleErr := SettleBilling(ctx, relayInfo, quota)
 	if settleErr != nil {
 		logger.LogError(ctx, "error settling billing: "+settleErr.Error())
-	} else if totalTokens != 0 || fixedPriceBilling {
+	} else if (totalTokens != 0 || fixedPriceBilling) && !IsSpeedBillingSession(relayInfo) {
 		model.UpdateUserUsedQuotaAndRequestCount(relayInfo.UserId, quota)
 		model.UpdateChannelUsedQuota(relayInfo.ChannelId, quota)
 	}

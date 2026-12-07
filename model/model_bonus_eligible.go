@@ -1,11 +1,14 @@
 package model
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"golang.org/x/sync/singleflight"
 
 	"gorm.io/gorm"
 )
@@ -23,32 +26,42 @@ import (
 const modelBonusEligibleCacheTTL = 60 * time.Second
 
 var (
-	modelBonusEligibleMap        = make(map[string]bool) // 仅收录显式 true 的模型名
+	modelBonusEligibleMap        = make(map[string]bool)
 	modelBonusEligibleLock       sync.RWMutex
 	modelBonusEligibleTime       time.Time
 	modelBonusEligibleOnce       sync.Mutex
 	modelBonusEligibleGeneration uint64
+	modelBonusEligibleExactLoads singleflight.Group
 )
 
 // IsModelBonusEligible 返回模型是否允许使用赠金消费（fail-closed）。
-// 命中资格映射（仅收录显式 true）返回 true；其余情况回到数据库精确名查询，
-// 仍只有显式 true 才返回 true。
+// 显式 true 才允许赠金；速度模式同时缓存不允许赠金的结果，避免普通付费
+// 请求因 false/NULL/未配置模型而逐笔回到主库。
 func IsModelBonusEligible(modelName string) bool {
 	if modelName == "" {
 		return false
 	}
 	modelBonusEligibleLock.RLock()
 	fresh := modelBonusEligibleCacheFresh()
-	eligible := fresh && modelBonusEligibleMap[modelName]
+	eligible, known := modelBonusEligibleMap[modelName]
+	eligible = fresh && eligible
 	modelBonusEligibleLock.RUnlock()
 	if !fresh {
 		loadModelBonusEligible()
 		modelBonusEligibleLock.RLock()
-		eligible = modelBonusEligibleCacheFresh() && modelBonusEligibleMap[modelName]
+		fresh = modelBonusEligibleCacheFresh()
+		eligible, known = modelBonusEligibleMap[modelName]
+		eligible = fresh && eligible
 		modelBonusEligibleLock.RUnlock()
 	}
 	if eligible {
 		return true
+	}
+	if common.SpeedBillingEnabled() {
+		if fresh && known {
+			return false
+		}
+		return speedModelBonusEligibleExact(modelName)
 	}
 
 	// 定价缓存未覆盖的模型（如暂无可启用渠道）：回退精确名查询，
@@ -66,6 +79,44 @@ func IsModelBonusEligible(modelName string) bool {
 		return false
 	}
 	return row.BonusEligible != nil && *row.BonusEligible
+}
+
+// Missing and explicitly ineligible models are common paid-wallet requests.
+// Cache both answers in speed mode, with the same pricing TTL and invalidation
+// generation as positive eligibility. A database error remains ineligible.
+func speedModelBonusEligibleExact(modelName string) bool {
+	if DB == nil {
+		return false
+	}
+	database := DB
+	modelBonusEligibleLock.RLock()
+	generation := modelBonusEligibleGeneration
+	modelBonusEligibleLock.RUnlock()
+	key := fmt.Sprintf("%p/%d/%s", database, generation, modelName)
+	value, _, _ := modelBonusEligibleExactLoads.Do(key, func() (any, error) {
+		modelBonusEligibleLock.RLock()
+		eligible, known := modelBonusEligibleMap[modelName]
+		fresh := modelBonusEligibleCacheFresh() && generation == modelBonusEligibleGeneration
+		modelBonusEligibleLock.RUnlock()
+		if fresh && known {
+			return eligible, nil
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		var row struct{ BonusEligible *bool }
+		err := database.WithContext(ctx).Model(&Model{}).Where("model_name = ?", modelName).Select("bonus_eligible").First(&row).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		eligible = row.BonusEligible != nil && *row.BonusEligible
+		modelBonusEligibleLock.Lock()
+		if generation == modelBonusEligibleGeneration && modelBonusEligibleCacheFresh() && len(modelBonusEligibleMap) < 16384 {
+			modelBonusEligibleMap[modelName] = eligible
+		}
+		modelBonusEligibleLock.Unlock()
+		return eligible, nil
+	})
+	return value.(bool)
 }
 
 // Caller must hold modelBonusEligibleLock (read or write).
@@ -90,9 +141,7 @@ func loadModelBonusEligible() {
 	pricingSnapshot, snapshotTime := getPricingSnapshot()
 	loaded := make(map[string]bool)
 	for _, pricing := range pricingSnapshot {
-		if pricing.BonusEligible != nil && *pricing.BonusEligible {
-			loaded[pricing.ModelName] = true
-		}
+		loaded[pricing.ModelName] = pricing.BonusEligible != nil && *pricing.BonusEligible
 	}
 
 	modelBonusEligibleLock.Lock()

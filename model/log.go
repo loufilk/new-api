@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/pkg/privacy"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
@@ -100,6 +101,10 @@ func ensureLogRequestId(log *Log) {
 
 func createLog(log *Log) error {
 	ensureLogRequestId(log)
+	if common.SpeedBillingEnabled() {
+		enqueueSpeedLog(log)
+		return nil
+	}
 	err := LOG_DB.Create(log).Error
 	if err == nil {
 		InvalidateLogStatistics(log.UserId)
@@ -307,18 +312,15 @@ func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string,
 	if common.IsPrivateKeyDiagnosticLog(c) {
 		content = "Key diagnostic relay request failed"
 	}
-	logger.LogInfo(c, common.LogText("record error log: userId=%d, channelId=%d, modelName=%s, tokenName=%s, content=%s", userId, channelId, modelName, tokenName, common.LocalLogPreview(content)))
+	if !common.SpeedBillingEnabled() || common.DebugEnabled {
+		logger.LogInfo(c, common.LogText("record error log: userId=%d, channelId=%d, modelName=%s, tokenName=%s, content=%s", userId, channelId, modelName, tokenName, common.LocalLogPreview(content)))
+	}
 	username := c.GetString("username")
 	requestId := c.GetString(common.RequestIdKey)
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
 	otherStr := common.RedactPrivateKeyDiagnosticSecrets(c, other.JSONString())
 	// 判断是否需要记录 IP
-	needRecordIp := false
-	if settingMap, err := GetUserSetting(userId, false); err == nil {
-		if settingMap.RecordIpLog {
-			needRecordIp = true
-		}
-	}
+	needRecordIp := shouldRecordRequestLogIP(c, userId)
 	log := &Log{
 		UserId:           userId,
 		Username:         username,
@@ -390,7 +392,9 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 	if !common.LogConsumeEnabled {
 		return
 	}
-	logger.LogInfo(c, common.LogText("record consume log: userId=%d, params=%s", userId, common.GetJsonString(params)))
+	if !common.SpeedBillingEnabled() || common.DebugEnabled {
+		logger.LogInfo(c, common.LogText("record consume log: userId=%d, params=%s", userId, common.GetJsonString(params)))
+	}
 	username := c.GetString("username")
 	requestId := c.GetString(common.RequestIdKey)
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
@@ -399,12 +403,7 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 	content := common.RedactPrivateKeyDiagnosticSecrets(c, other.setContent(params.Content))
 	otherStr := common.RedactPrivateKeyDiagnosticSecrets(c, other.JSONString())
 	// 判断是否需要记录 IP
-	needRecordIp := false
-	if settingMap, err := GetUserSetting(userId, false); err == nil {
-		if settingMap.RecordIpLog {
-			needRecordIp = true
-		}
-	}
+	needRecordIp := shouldRecordRequestLogIP(c, userId)
 	log := &Log{
 		UserId:           userId,
 		Username:         username,
@@ -435,7 +434,7 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 	if err != nil {
 		logger.LogError(c, common.LogText("failed to record log: %s", err.Error()))
 	}
-	if logType == LogTypeConsume && common.DataExportEnabled {
+	if logType == LogTypeConsume && common.DataExportEnabled && !common.SpeedBillingEnabled() {
 		var cacheReadTokens, cacheCreationTokens int
 		if other != nil {
 			cacheReadTokens, _ = other.public["cache_tokens"].(int)
@@ -460,7 +459,23 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 	}
 }
 
+// Relay authentication already loaded the user's privacy preference. Reuse
+// that snapshot in speed mode, avoiding another Redis/PG read just for logging.
+// Missing or differently owned contexts default to not recording an IP.
+func shouldRecordRequestLogIP(c *gin.Context, userID int) bool {
+	if common.SpeedBillingEnabled() {
+		if c == nil || c.GetInt("id") != userID {
+			return false
+		}
+		setting, ok := common.GetContextKeyType[dto.UserSetting](c, constant.ContextKeyUserSetting)
+		return ok && setting.RecordIpLog
+	}
+	setting, err := GetUserSetting(userID, false)
+	return err == nil && setting.RecordIpLog
+}
+
 type RecordTaskBillingLogParams struct {
+	Username          string
 	TokenName         string
 	RequestID         string
 	UpstreamRequestID string
@@ -485,9 +500,12 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 	if params.LogType == LogTypeConsume && !common.LogConsumeEnabled {
 		return
 	}
-	username, _ := GetUsernameById(params.UserId, false)
+	username := params.Username
+	if username == "" && !common.SpeedBillingEnabled() {
+		username, _ = GetUsernameById(params.UserId, false)
+	}
 	tokenName := params.TokenName
-	if tokenName == "" && params.TokenId > 0 {
+	if tokenName == "" && params.TokenId > 0 && !common.SpeedBillingEnabled() {
 		if token, err := GetTokenById(params.TokenId); err == nil {
 			tokenName = token.Name
 		}
@@ -524,7 +542,7 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 	if err != nil {
 		common.SysLog(common.LogText("failed to record task billing log: %s", err.Error()))
 	}
-	if params.LogType == LogTypeConsume && common.DataExportEnabled {
+	if params.LogType == LogTypeConsume && common.DataExportEnabled && !common.SpeedBillingEnabled() && !strings.HasPrefix(params.OperationID, "speed:") {
 		nodeName := params.NodeName
 		if nodeName == "" {
 			nodeName = common.NodeName
@@ -808,6 +826,13 @@ func SumUsedQuotaWithContext(ctx context.Context, filter LogFilter) (Stat, error
 // SumUsedQuotaAt accepts the caller's context-bearing log DB and sampling time.
 // This remains a read-only aggregate, never a source for balance decisions.
 func SumUsedQuotaAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (stat Stat, err error) {
+	if current, handled, queryErr := sumSpeedBillingStatAt(db, filter, sampledAt, false); handled {
+		return current, queryErr
+	}
+	return sumDisplayLogQuotaAt(db, filter, sampledAt)
+}
+
+func sumDisplayLogQuotaAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (stat Stat, err error) {
 	// Preserve the existing usage-stat contract: consume rows only, irrespective
 	// of the displayed log type. All identity and request filters still apply.
 	filter.Type = LogTypeConsume
@@ -861,6 +886,13 @@ func SumUsedQuotaAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (stat St
 // SumRecentLogRateAt refreshes rolling rates without repeating a potentially
 // expensive historical scan. Historical start/end never constrain these rates.
 func SumRecentLogRateAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (stat Stat, err error) {
+	if current, handled, queryErr := sumSpeedBillingStatAt(db, filter, sampledAt, true); handled {
+		return current, queryErr
+	}
+	return sumRecentDisplayLogRateAt(db, filter, sampledAt)
+}
+
+func sumRecentDisplayLogRateAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (stat Stat, err error) {
 	filter.Type = LogTypeConsume
 	filter.StartTimestamp, filter.EndTimestamp = sampledAt.Add(-time.Minute).Unix(), 0
 	tx, err := filter.apply(db.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm"))

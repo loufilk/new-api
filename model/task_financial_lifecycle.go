@@ -54,7 +54,7 @@ func CommitTaskTerminalFinancial(ctx context.Context, task *Task, from TaskStatu
 			*task = *stored
 			return nil
 		}
-		legacy := stored.PrivateData.FinancialVersion != 2 || !stored.PrivateData.SubmissionAccounted
+		legacy := !stored.HasSpeedBilling() && (stored.PrivateData.FinancialVersion != 2 || !stored.PrivateData.SubmissionAccounted)
 		if !legacy && intent.PreviousQuota != stored.Quota {
 			return ErrTaskFinancialReview
 		}
@@ -106,7 +106,7 @@ func GetCurrentTaskFinancialIntentsAfter(ctx context.Context, limit int, after i
 	next := after
 	for _, task := range page {
 		next = task.ID
-		if task.PrivateData.FinancialVersion == 2 && task.PrivateData.FinancialIntent != nil && task.PrivateData.FinancialReviewReason == "" && !task.HasLegacyBillingIntent() {
+		if (task.PrivateData.FinancialVersion == 2 || task.HasSpeedBilling()) && task.PrivateData.FinancialIntent != nil && task.PrivateData.FinancialReviewReason == "" && !task.HasLegacyBillingIntent() {
 			out = append(out, task)
 			if len(out) == limit {
 				break

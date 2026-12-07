@@ -25,6 +25,14 @@ func ReserveMidjourneyBilling(c *gin.Context, info *relaycommon.RelayInfo, quota
 	if info == nil || info.Billing != nil || quota < 0 || quota > common.MaxQuota || !info.IsPlayground && (info.TokenId <= 0 || info.TokenKey == "") {
 		return errors.New("invalid Midjourney reservation identity")
 	}
+	if common.SpeedBillingEnabled() {
+		session, err := newSpeedBillingSession(c, info, quota, true)
+		if err != nil {
+			return err
+		}
+		info.Billing = session
+		return nil
+	}
 	order := WalletDebitOrder(info)
 	accounts := make([]string, 0, len(order))
 	for _, account := range order {
@@ -55,6 +63,9 @@ func PersistMidjourneyBilling(info *relaycommon.RelayInfo, task *model.Midjourne
 	}
 	session.mu.Lock()
 	defer session.mu.Unlock()
+	if session.speed != nil {
+		return session.persistSpeedMidjourneyBillingLocked(task)
+	}
 	receipt, err := session.terminalReceiptLocked()
 	if err != nil {
 		return false, err

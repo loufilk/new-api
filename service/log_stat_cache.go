@@ -23,6 +23,7 @@ const (
 type selfLogStatKey struct {
 	filter       [32]byte
 	logDB        *gorm.DB
+	mainDB       *gorm.DB
 	role         int
 	maxRange     int64
 	defaultStart bool
@@ -210,10 +211,10 @@ func GetSelfLogStat(ctx context.Context, filter model.LogFilter, role int, maxRa
 	if defaultStart {
 		keyFilter.StartTimestamp = 0 // semantic rolling range, not the raw URL
 	}
-	key := selfLogStatKey{filter: selfLogFilterHash(keyFilter), logDB: model.LOG_DB, role: role, maxRange: maxRange, defaultStart: defaultStart, epoch: model.LogStatisticsEpoch(filter.UserId)}
+	key := selfLogStatKey{filter: selfLogFilterHash(keyFilter), logDB: model.LOG_DB, mainDB: model.DB, role: role, maxRange: maxRange, defaultStart: defaultStart, epoch: model.LogStatisticsEpoch(filter.UserId)}
 	rateFilter := filter
 	rateFilter.StartTimestamp, rateFilter.EndTimestamp = 0, 0
-	rateKey := selfLogStatKey{filter: selfLogFilterHash(rateFilter), logDB: key.logDB, role: role, maxRange: maxRange, rates: true, epoch: key.epoch}
+	rateKey := selfLogStatKey{filter: selfLogFilterHash(rateFilter), logDB: key.logDB, mainDB: key.mainDB, role: role, maxRange: maxRange, rates: true, epoch: key.epoch}
 	historical, err := selfLogStats.get(ctx, key, selfLogHistoryTTL, &rateKey, func(buildCtx context.Context, sampledAt time.Time) (model.Stat, error) {
 		queryFilter := filter
 		if defaultStart {

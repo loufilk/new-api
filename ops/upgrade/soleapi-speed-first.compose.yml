@@ -1,0 +1,93 @@
+# Three application roles sharing an existing PG and Redis deployment.
+# Supply the branch's built image and explicit connection strings in .env.
+# docker compose --env-file .env -f ops/upgrade/soleapi-speed-first.compose.yml up -d
+x-speed-environment: &speed-environment
+  BILLING_MODE: speed_first
+  NEWAPI_PROCESS_PROFILE: speed-v1
+  SQL_DSN: ${SQL_DSN:?SQL_DSN is required}
+  LOG_SQL_DSN: ${LOG_SQL_DSN:-}
+  REDIS_CONN_STRING: ${REDIS_CONN_STRING:?REDIS_CONN_STRING is required}
+  SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required}
+  CRYPTO_SECRET: ${CRYPTO_SECRET:-}
+  SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+  SESSION_COOKIE_TRUSTED_URL: ${SESSION_COOKIE_TRUSTED_URL:?SESSION_COOKIE_TRUSTED_URL is required}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-none}
+  SQL_MAX_IDLE_CONNS: 8
+  SQL_MAX_LIFETIME: 1800
+  SQL_MAX_IDLE_TIME: 300
+  LOG_SQL_MAX_OPEN_CONNS: 8
+  LOG_SQL_MAX_IDLE_CONNS: 4
+  LOG_SQL_CLICKHOUSE_TTL_DAYS: ${LOG_SQL_CLICKHOUSE_TTL_DAYS:-180}
+  REDIS_POOL_SIZE: 128
+  MEMORY_CACHE_ENABLED: "true"
+  BATCH_UPDATE_ENABLED: "true"
+  SPEED_BILLING_BATCH_SIZE: ${SPEED_BILLING_BATCH_SIZE:-256}
+  SPEED_BILLING_WORKERS: ${SPEED_BILLING_WORKERS:-4}
+  SPEED_BILLING_FLUSH_INTERVAL: ${SPEED_BILLING_FLUSH_INTERVAL:-100ms}
+  SPEED_BILLING_STREAM_MAX_LEN: ${SPEED_BILLING_STREAM_MAX_LEN:-100000}
+  SPEED_BILLING_REDIS_TIMEOUT: 100ms
+  SPEED_BILLING_DB_TIMEOUT: 5s
+  SPEED_LOG_BATCH_SIZE: 512
+  SPEED_LOG_FLUSH_MS: 100
+  SHUTDOWN_TIMEOUT_SECONDS: 120
+  TZ: Asia/Shanghai
+
+x-speed-app: &speed-app
+  image: ${NEW_API_IMAGE:?NEW_API_IMAGE is required}
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 180s
+  logging:
+    driver: json-file
+    options:
+      max-size: "50m"
+      max-file: "5"
+
+services:
+  worker:
+    <<: *speed-app
+    hostname: speed-worker-1
+    environment:
+      <<: *speed-environment
+      NEWAPI_PROCESS_ROLE: worker
+      NODE_NAME: speed-worker-1
+      NODE_TYPE: master
+      SQL_MAX_OPEN_CONNS: 32
+      SPEED_BILLING_CONSUMER: settle-speed-worker-1
+    ports:
+      - "127.0.0.1:${SPEED_WORKER_PORT:-3002}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  gateway:
+    <<: *speed-app
+    hostname: speed-gateway-1
+    environment:
+      <<: *speed-environment
+      NEWAPI_PROCESS_ROLE: gateway
+      NODE_NAME: speed-gateway-1
+      NODE_TYPE: slave
+      SQL_MAX_OPEN_CONNS: 32
+    ports:
+      - "127.0.0.1:${SPEED_GATEWAY_PORT:-3000}:3000"
+    depends_on:
+      worker:
+        condition: service_healthy
+
+  admin:
+    <<: *speed-app
+    hostname: speed-admin-1
+    environment:
+      <<: *speed-environment
+      NEWAPI_PROCESS_ROLE: admin
+      NODE_NAME: speed-admin-1
+      NODE_TYPE: slave
+      SQL_MAX_OPEN_CONNS: 12
+    ports:
+      - "127.0.0.1:${SPEED_ADMIN_PORT:-3001}:3000"
+    depends_on:
+      worker:
+        condition: service_healthy

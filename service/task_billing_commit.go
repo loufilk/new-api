@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/moneyport"
@@ -44,6 +45,9 @@ func persistTaskBilling(info *relaycommon.RelayInfo, task *model.Task, log *task
 		if task.Quota != 0 {
 			return errors.New("charged task has no billing session")
 		}
+		if common.SpeedBillingEnabled() {
+			return persistFreeSpeedTaskBilling(info, task, log, omits...)
+		}
 		// Free submissions still use the unique request owner: an uncertain
 		// insertion cannot duplicate the task or its request-count statistic.
 		receipt := model.BillingFinalization{RequestID: info.RequestId, UserID: info.UserId, Source: BillingSourceWallet}
@@ -68,6 +72,9 @@ func persistTaskBilling(info *relaycommon.RelayInfo, task *model.Task, log *task
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.speed != nil {
+		return s.persistSpeedTaskBillingLocked(task, log, omits...)
+	}
 	if !s.durableTerminalSource() {
 		return errors.New("task funding does not support a durable terminal owner")
 	}
@@ -151,6 +158,18 @@ func SettleDeliveredTaskBilling(c *gin.Context, info *relaycommon.RelayInfo, tas
 	log := newTaskSubmissionLog(c, info, task)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.speed != nil {
+		// The client already received the result. A task-row failure must not
+		// send it through strict ownership recovery or re-dispatch upstream.
+		markSpeedTaskSubmissionLog(log, speedTaskEvent(s, task.Quota))
+		alreadyAccounted := s.settled || s.taskOwned
+		err := s.settleSpeedBillingLocked(task.Quota)
+		s.taskOwned = true
+		if err == nil && !alreadyAccounted {
+			log.afterCommit(context.Background(), true)
+		}
+		return err
+	}
 	if !s.durableTerminalSource() {
 		return errors.New("delivered task funding has no durable owner")
 	}
@@ -236,6 +255,27 @@ func PreserveUnknownBillingDelivery(info *relaycommon.RelayInfo) {
 		return
 	}
 	s.mu.Lock()
+	if s.speed != nil {
+		if s.settled || s.refunded || s.taskOwned {
+			s.mu.Unlock()
+			return
+		}
+		actual := s.preConsumedQuota
+		if s.realtime != nil && s.realtime.observed {
+			actual = s.realtime.actual
+		} else {
+			speedTaskUnknownDeliveries.Add(1)
+			logger.LogWarn(context.Background(), fmt.Sprintf("event=speed_billing_delivery_estimated request_id=%s quota=%d", s.speed.event.RequestID, actual))
+		}
+		// Unmeasured accepted delivery uses the bounded estimate. Measured
+		// realtime usage keeps its actual amount even after a disconnect.
+		if err := s.settleSpeedBillingLocked(actual); err != nil {
+			logger.LogError(context.Background(), "speed billing unknown delivery enqueue failed: "+err.Error())
+		}
+		s.taskOwned = true
+		s.mu.Unlock()
+		return
+	}
 	if s.fundedLane != nil {
 		s.preserveFundedLaneLocked()
 		s.mu.Unlock()

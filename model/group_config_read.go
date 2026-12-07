@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -25,6 +26,7 @@ type GroupConfigRead struct {
 	Version int64
 	ctx     context.Context
 	locked  bool
+	local   bool
 }
 
 func readGroupConfigVersion(ctx context.Context) (int64, error) {
@@ -54,6 +56,18 @@ func readGroupConfigVersion(ctx context.Context) (int64, error) {
 func BeginGroupConfigRead(ctx context.Context) (*GroupConfigRead, error) {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if common.SpeedBillingEnabled() {
+		// Speed mode admits against the already applied immutable snapshot.
+		// Pub/Sub and the existing three-second node revision poll refresh it;
+		// policy reads no longer perform a primary round trip per phase.
+		groupConfigRuntimeMutex.RLock()
+		guard := &GroupConfigRead{Version: groupConfigAppliedVersion.Load(), ctx: ctx, locked: true, local: true}
+		if err := guard.Check(); err != nil {
+			guard.Close()
+			return nil, err
+		}
+		return guard, nil
 	}
 	// The common path can establish its opening fence with one primary read
 	// under the local read lock. A stale or invalid runtime must release the
@@ -124,7 +138,7 @@ func lockRequestGroupConfigRead(c *gin.Context) (*GroupConfigRead, error) {
 		return nil, ErrGroupConfigChanged
 	}
 	groupConfigRuntimeMutex.RLock()
-	guard := &GroupConfigRead{Version: version, ctx: c.Request.Context(), locked: true}
+	guard := &GroupConfigRead{Version: version, ctx: c.Request.Context(), locked: true, local: common.SpeedBillingEnabled()}
 	if version != groupConfigAppliedVersion.Load() || groupConfigRuntimeInvalid.Load() || !groupConfigVersionInitialized.Load() {
 		guard.Close()
 		return nil, ErrGroupConfigChanged
@@ -134,6 +148,15 @@ func lockRequestGroupConfigRead(c *gin.Context) (*GroupConfigRead, error) {
 
 func (guard *GroupConfigRead) Check() error {
 	if guard == nil || !guard.locked {
+		return nil
+	}
+	if err := guard.ctx.Err(); err != nil {
+		return err
+	}
+	if guard.local {
+		if !groupConfigVersionInitialized.Load() || groupConfigRuntimeInvalid.Load() || guard.Version != groupConfigAppliedVersion.Load() {
+			return ErrGroupConfigChanged
+		}
 		return nil
 	}
 	version, err := readGroupConfigVersion(guard.ctx)

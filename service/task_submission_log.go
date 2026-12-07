@@ -23,6 +23,7 @@ func newTaskSubmissionLog(c *gin.Context, info *relaycommon.RelayInfo, task *mod
 	}
 	params := taskConsumptionLogParams(c, info, task)
 	log := &taskSubmissionLog{params: model.RecordTaskBillingLogParams{
+		Username:    c.GetString("username"),
 		OperationID: "task:submit:" + info.RequestId,
 		RequestID:   info.RequestId, UpstreamRequestID: c.GetString(common.UpstreamRequestIdKey),
 		UserId: info.UserId, LogType: model.LogTypeConsume, Content: params.Content,

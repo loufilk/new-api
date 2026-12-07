@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"net/http"
@@ -97,21 +98,33 @@ func ChargeViolationFeeIfNeeded(ctx *gin.Context, relayInfo *relaycommon.RelayIn
 		return false
 	}
 
-	result, err := postConsumeQuotaWithWalletCommitPurpose(relayInfo, feeQuota, 0, true, "", "violation_fee", nil)
-	if err != nil {
-		logger.LogError(ctx, common.LogText("failed to charge violation fee: %s", err.Error()))
-		return false
+	speed := common.SpeedBillingEnabled() || IsSpeedBillingSession(relayInfo)
+	if speed {
+		if err := enqueueSpeedViolationFee(relayInfo, feeQuota); err != nil {
+			logger.LogError(ctx, common.LogText("failed to charge violation fee: %s", err.Error()))
+			return false
+		}
+	} else {
+		result, err := postConsumeQuotaWithWalletCommitPurpose(relayInfo, feeQuota, 0, true, "", "violation_fee", nil)
+		if err != nil {
+			logger.LogError(ctx, common.LogText("failed to charge violation fee: %s", err.Error()))
+			return false
+		}
+		if result.Replayed {
+			return true
+		}
 	}
-
-	if result.Replayed {
-		return true
-	} // money and main-DB usage already committed
 
 	useTimeSeconds := time.Now().Unix() - relayInfo.StartTime.Unix()
 	tokenName := ctx.GetString("token_name")
 	oai := apiErr.ToOpenAIError(common.UpstreamAddresses(ctx)...)
 
 	other := model.NewLogOther()
+	if speed {
+		other.SetAdmin("accounting_mode", "speed_first")
+		other.SetAdmin("accounting_event", "speed:violation:"+relayInfo.RequestId)
+		other.SetAdmin("accounting_state", "accepted")
+	}
 	other.MergePublic(map[string]any{
 		"violation_fee":        true,
 		"violation_fee_code":   string(types.ErrorCodeViolationFeeGrokCSAM),
@@ -139,4 +152,26 @@ func ChargeViolationFeeIfNeeded(ctx *gin.Context, relayInfo *relaycommon.RelayIn
 	})
 
 	return true
+}
+
+func enqueueSpeedViolationFee(info *relaycommon.RelayInfo, quota int) error {
+	event := model.SpeedBillingEvent{RequestID: info.RequestId, UserID: info.UserId, TokenID: info.TokenId,
+		FundingSource: info.BillingSource, SubscriptionID: info.SubscriptionId, SubscriptionPeriod: info.SubscriptionQuotaPeriod,
+		BonusEligible: WalletBonusEligible(info), ModelName: info.GetBillingModelName(), Group: info.UsingGroup, NodeName: common.NodeName}
+	if IsSpeedBillingSession(info) {
+		s := info.Billing.(*BillingSession)
+		s.mu.Lock()
+		event = s.speed.event
+		s.mu.Unlock()
+	}
+	event.EventID, event.Quota, event.CreatedAt = "speed:violation:"+info.RequestId, quota, time.Now().Unix()
+	event.Hold = model.SpeedBillingHold{}
+	event.PromptTokens, event.CompletionTokens, event.CacheReadTokens, event.CacheCreationTokens = 0, 0, 0, 0
+	if info.IsPlayground {
+		event.TokenID = 0
+	}
+	if info.ChannelMeta != nil {
+		event.ChannelID = info.ChannelId
+	}
+	return model.EnqueueSpeedBilling(context.Background(), event)
 }

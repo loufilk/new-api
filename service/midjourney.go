@@ -45,6 +45,7 @@ func PrepareMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.
 	task.BillingRequestID = ""
 	task.BillingOriginalQuota = 0
 	task.BillingChannelId = 0
+	task.SpeedBilling = nil
 	task.WalletDebit = []model.LedgerShare{}
 	if !shouldBill {
 		return false, nil
@@ -174,6 +175,9 @@ func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.M
 func RefundMidjourneyQuota(ctx context.Context, task *model.Midjourney, reason string) bool {
 	if task == nil || task.Id <= 0 {
 		return false
+	}
+	if task.HasSpeedBilling() {
+		return refundSpeedMidjourneyQuota(ctx, task, reason)
 	}
 	var persisted *model.Midjourney
 	var receipt *model.LedgerResult

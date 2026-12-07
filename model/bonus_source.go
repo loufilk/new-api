@@ -122,6 +122,17 @@ type bonusSourceGrant struct {
 }
 
 func validateBonusWallet(user *User) error {
+	if common.SpeedBillingEnabled() || user.QuotaPaid < 0 {
+		if user.QuotaPaid < -common.MaxWalletQuota || user.QuotaPaid > common.MaxWalletQuota ||
+			user.QuotaBonus < 0 || user.QuotaBonus > common.MaxWalletQuota || user.QuotaReward < 0 || user.QuotaReward > common.MaxWalletQuota {
+			return ErrBonusSourceInvariant
+		}
+		total := int64(user.QuotaPaid) + int64(user.QuotaBonus) + int64(user.QuotaReward)
+		if total < -common.MaxWalletQuota || total > common.MaxWalletQuota || total != int64(user.Quota) {
+			return ErrBonusSourceInvariant
+		}
+		return nil
+	}
 	total := 0
 	for _, n := range []int{user.QuotaPaid, user.QuotaBonus, user.QuotaReward} {
 		if n < 0 || n > common.MaxWalletQuota-total {

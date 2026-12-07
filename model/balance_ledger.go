@@ -1098,11 +1098,12 @@ func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, k
 
 	totalBefore := user.QuotaPaid + user.QuotaBonus + user.QuotaReward
 	totalAfter := totalBefore
+	allowDebt := common.SpeedBillingEnabled() || user.QuotaPaid < 0
 	updates := map[string]interface{}{}
 	balanceBefore := map[LedgerAccount]int{}
 	for _, d := range deltas {
 		balanceBefore[d.account] = user.AccountBalance(d.account)
-		if d.delta < -balanceBefore[d.account] {
+		if d.delta < -balanceBefore[d.account] && !(allowDebt && d.account == AccountPaid && d.delta >= 0) {
 			return nil, ErrLedgerInsufficientBalance
 		}
 		if d.delta > common.MaxWalletQuota-balanceBefore[d.account] {
@@ -1113,7 +1114,7 @@ func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, k
 	}
 	// rc.26 对齐 wallet 上限：任何入账后用户三账户总额不得超过 JS 安全整数域。
 	// Every operation kind, including overrides and transfers, retains the same bound.
-	if totalAfter < 0 || totalAfter > common.MaxWalletQuota {
+	if (totalAfter < 0 && !allowDebt) || totalAfter < -common.MaxWalletQuota || totalAfter > common.MaxWalletQuota {
 		return nil, fmt.Errorf("%w: max %d", ErrWalletQuotaLimitExceeded, common.MaxWalletQuota)
 	}
 	createdAt := common.GetTimestamp()
@@ -1216,6 +1217,7 @@ func isDuplicateKeyError(err error) bool {
 // 不直接异步写 totalQuota：并发事务的回调执行顺序不等于提交顺序，旧值可能覆盖
 // 新值；删除缓存后由下一次读取从数据库回填，可避免余额缓存倒退。
 func RefreshUserQuotaCache(userId int, _ int) {
+	InvalidateSpeedBillingAccount(userId)
 	if !common.RedisEnabled {
 		return
 	}
@@ -1230,6 +1232,7 @@ func RefreshUserQuotaCache(userId int, _ int) {
 // RefreshUserQuotaCacheWithContext retains invalidation-only semantics while
 // letting bounded refund recovery include Redis in its operation deadline.
 func RefreshUserQuotaCacheWithContext(ctx context.Context, userId int) {
+	InvalidateSpeedBillingAccount(userId)
 	if !common.RedisEnabled || userId <= 0 {
 		return
 	}

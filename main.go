@@ -109,7 +109,10 @@ func validateIM21MigratorArgs(args []string) error {
 }
 
 func runApplication(mode string) error {
-	if os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON") != "" && mode != model.IM21Serve {
+	if err := common.ConfigureSpeedBillingFromEnv(); err != nil {
+		return err
+	}
+	if !common.SpeedBillingEnabled() && os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON") != "" && mode != model.IM21Serve {
 		return errors.New("funded lane serving requires the managed serve schema gate")
 	}
 	startTime := time.Now()
@@ -199,7 +202,7 @@ func runApplication(mode string) error {
 		}
 	}
 	var workerOwnerFailures <-chan error
-	if mode != "" {
+	if mode != "" && !common.SpeedBillingEnabled() {
 		var databaseErr error
 		if raw := os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON"); raw != "" {
 			cfg, parseErr := service.ServiceFundedLaneRuntimeManifest(raw)
@@ -218,7 +221,16 @@ func runApplication(mode string) error {
 			return nil
 		}
 	}
-	if processPolicy.standalone() && processPolicy.role == string(extension.ProcessWorker) {
+	if common.SpeedBillingEnabled() && mode == model.IM21Migrate {
+		if err := model.InitDB(); err != nil {
+			return err
+		}
+		if err := model.InitLogDB(); err != nil {
+			return err
+		}
+		return model.MigrateSpeedBilling(model.DB)
+	}
+	if processPolicy.standalone() && processPolicy.role == string(extension.ProcessWorker) && !common.SpeedBillingEnabled() {
 		ownerCtx, finish := context.WithTimeout(context.Background(), 5*time.Second)
 		workerOwner, err = acquireStandaloneWorkerOwner(ownerCtx, model.DB)
 		finish()
@@ -228,30 +240,50 @@ func runApplication(mode string) error {
 		workerOwnerFailures = workerOwner.failures
 		workerOwner.monitor(app)
 	}
-	err = initServingResourcesForProcess(mode == model.IM21Serve, processPolicy.standalone())
+	err = initServingResourcesForProcess(mode == model.IM21Serve && !common.SpeedBillingEnabled(), processPolicy.standalone())
 	if err != nil {
 		return fmt.Errorf("failed to initialize resources: %w", err)
 	}
-	if err := service.ConfigureBillingAccountAdmissionRuntime(os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
-		return fmt.Errorf("failed to configure account admission: %w", err)
-	}
-	configureCtx, configureDone := context.WithTimeout(context.Background(), 15*time.Second)
-	app.fundedLaneStop, err = service.ConfigureFundedLaneRuntime(configureCtx, os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON"))
-	configureDone()
-	if err != nil {
-		return fmt.Errorf("failed to configure funded lanes: %w", err)
-	}
-	if len(os.Args) > 1 && os.Args[1] == "funded-lane" {
-		return service.RunFundedLaneMaintenance(context.Background(), os.Stdin, os.Stdout)
-	}
-	app.billingBatchStop, err = service.ConfigureBillingSettlementBatcher(os.Getenv("BILLING_SETTLEMENT_BATCH_CONFIG_JSON"))
-	if err != nil {
-		return err
-	}
-	// Opt-in shadow writes must not first discover a missing/incompatible table
-	// inside a customer's financial settlement. Readiness never migrates.
-	if err := model.CheckBillingProjectionProducerReady(context.Background(), model.DB); err != nil {
-		return err
+	if common.SpeedBillingEnabled() {
+		if err := model.MigrateSpeedBilling(model.DB); err != nil {
+			return fmt.Errorf("initialize speed billing schema: %w", err)
+		}
+		app.speedBillingStop, err = model.StartSpeedBilling(context.Background(), processPolicy.sharedWorkers())
+		if err != nil {
+			return err
+		}
+		app.speedLogStop, err = model.StartSpeedLogWriter(context.Background())
+		if err != nil {
+			return err
+		}
+	} else {
+		// Persisted speed events keep their accounting owner after new requests
+		// return to strict mode. Start is a no-op when its schema never existed.
+		app.speedBillingStop, err = model.StartSpeedBilling(context.Background(), processPolicy.sharedWorkers())
+		if err != nil {
+			return err
+		}
+		if err := service.ConfigureBillingAccountAdmissionRuntime(os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
+			return fmt.Errorf("failed to configure account admission: %w", err)
+		}
+		configureCtx, configureDone := context.WithTimeout(context.Background(), 15*time.Second)
+		app.fundedLaneStop, err = service.ConfigureFundedLaneRuntime(configureCtx, os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON"))
+		configureDone()
+		if err != nil {
+			return fmt.Errorf("failed to configure funded lanes: %w", err)
+		}
+		if len(os.Args) > 1 && os.Args[1] == "funded-lane" {
+			return service.RunFundedLaneMaintenance(context.Background(), os.Stdin, os.Stdout)
+		}
+		app.billingBatchStop, err = service.ConfigureBillingSettlementBatcher(os.Getenv("BILLING_SETTLEMENT_BATCH_CONFIG_JSON"))
+		if err != nil {
+			return err
+		}
+		// Opt-in shadow writes must not first discover a missing/incompatible table
+		// inside a customer's financial settlement. Readiness never migrates.
+		if err := model.CheckBillingProjectionProducerReady(context.Background(), model.DB); err != nil {
+			return err
+		}
 	}
 
 	common.SysLog(common.LogText("New API %s started", common.Version))
@@ -582,8 +614,10 @@ func initServingResourcesForProcess(managed, standalone bool) error {
 			return err
 		}
 	}
-	if err := model.CheckBillingAccountAdmissionStartup(context.Background(), model.DB, os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
-		return err
+	if !common.SpeedBillingEnabled() {
+		if err := model.CheckBillingAccountAdmissionStartup(context.Background(), model.DB, os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
+			return err
+		}
 	}
 	// Before the loads below: a write made while they run is reloaded later.
 	service.ReadStartupSyncRevisions()

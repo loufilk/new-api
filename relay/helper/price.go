@@ -122,6 +122,9 @@ func ModelPriceHelperWithQuotaSetting(c *gin.Context, info *relaycommon.RelayInf
 		audioRatio = ratio_setting.GetAudioRatio(billingModelName)
 		audioCompletionRatio = ratio_setting.GetAudioCompletionRatio(billingModelName)
 		quotaBeforeGroup = preConsumedTokens * modelRatio
+		if common.SpeedBillingEnabled() {
+			quotaBeforeGroup += float64(speedBillingOutputEstimate(info)) * completionRatio * modelRatio
+		}
 		quota, err := common.QuotaFromFloatStrict(quotaBeforeGroup * groupRatioInfo.GroupRatio)
 		if err != nil {
 			return hosttypes.PriceData{}, err
@@ -371,9 +374,10 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		}
 	}
 
+	estimatedOutput := speedBillingOutputEstimate(info)
 	rawCost, trace, err := billingexpr.RunExprByHashWithRequest(exprStr, exprHash, billingexpr.TokenParams{
 		P:   float64(promptTokens),
-		C:   0,
+		C:   float64(estimatedOutput),
 		Len: float64(promptTokens),
 	}, requestInput)
 	if err != nil {
@@ -408,7 +412,7 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		ExprHash:                  exprHash,
 		GroupRatio:                groupRatioInfo.GroupRatio,
 		EstimatedPromptTokens:     promptTokens,
-		EstimatedCompletionTokens: 0,
+		EstimatedCompletionTokens: estimatedOutput,
 		PreConsumeMultiplier:      preConsumeMultiplier,
 		EstimatedQuotaBeforeGroup: quotaBeforeGroup,
 		EstimatedQuotaAfterGroup:  preConsumedQuota,

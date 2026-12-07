@@ -26,6 +26,8 @@ type applicationRuntime struct {
 	writerObservation *runtimeWriterObservation
 	billingBatchStop  func(context.Context) error
 	fundedLaneStop    func(context.Context) error
+	speedBillingStop  func(context.Context) error
+	speedLogStop      func(context.Context) error
 }
 
 func newApplicationRuntime() *applicationRuntime {
@@ -280,6 +282,16 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 // and the independently owned lane pools close. A timeout keeps shared pools
 // open; it does not pretend unfinished SQL or original owner intents vanished.
 func (app *applicationRuntime) drainAdditionalBilling(ctx context.Context) error {
+	if app.speedBillingStop != nil {
+		if err := app.speedBillingStop(ctx); err != nil {
+			return err
+		}
+	}
+	if app.speedLogStop != nil {
+		if err := app.speedLogStop(ctx); err != nil {
+			return err
+		}
+	}
 	if app.billingBatchStop != nil {
 		if err := app.billingBatchStop(ctx); err != nil {
 			return err

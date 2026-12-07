@@ -50,6 +50,22 @@ func EstimateRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *rela
 	if !constant.CountToken {
 		return 0, nil
 	}
+	if common.SpeedBillingEnabled() && !common.GetEnvOrDefaultBool("SPEED_BILLING_EXACT_TOKEN_ESTIMATE", false) && meta != nil {
+		// Count ASCII in groups of four and other Unicode code points once.
+		// Avoid loading remote media or invoking a model tokenizer before send.
+		ascii, other := 0, 0
+		for _, ch := range meta.CombineText {
+			if ch < utf8.RuneSelf {
+				ascii++
+			} else {
+				other++
+			}
+		}
+		estimate := (ascii+3)/4 + other + meta.MessagesCount*3 + meta.ToolsCount*8 + meta.NameCount*3 + len(meta.Files)*1024
+		estimate = min(max(estimate, 0), common.MaxRequestTokens)
+		common.SetContextKey(c, constant.ContextKeyPromptTokens, estimate)
+		return estimate, nil
+	}
 	return CountRequestToken(c, meta, info)
 }
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/extension"
 )
 
@@ -11,6 +12,7 @@ const (
 	processRoleEnv           = "NEWAPI_PROCESS_ROLE"
 	processProfileEnv        = "NEWAPI_PROCESS_PROFILE"
 	coreProcessProfile       = "core-v1"
+	speedProcessProfile      = "speed-v1"
 	adminReadIngressEnv      = "NEWAPI_ADMIN_READ_INGRESS"
 	adminReadIngressBindHost = "127.0.0.1"
 )
@@ -83,10 +85,13 @@ func parseServingProcessLaunch(role, profile string, legacyMaster, managedServe,
 	if profile == "" {
 		return parseServingProcessPolicy(role, legacyMaster)
 	}
-	if profile != coreProcessProfile {
+	if profile != coreProcessProfile && profile != speedProcessProfile {
 		return servingProcessPolicy{}, errors.New(processProfileEnv + ": invalid process profile")
 	}
-	if !managedServe || desktop {
+	if profile == speedProcessProfile && !common.SpeedBillingEnabled() {
+		return servingProcessPolicy{}, errors.New("speed-v1 requires BILLING_MODE=speed_first")
+	}
+	if desktop || profile == coreProcessProfile && !managedServe {
 		return servingProcessPolicy{}, errors.New(processProfileEnv + ": core-v1 requires managed serve and no desktop startup proof")
 	}
 	policy := servingProcessPolicy{role: role, profile: profile, capabilities: capabilityProcessLifecycle}
@@ -103,7 +108,9 @@ func parseServingProcessLaunch(role, profile string, legacyMaster, managedServe,
 	return policy, nil
 }
 
-func (p servingProcessPolicy) standalone() bool { return p.profile == coreProcessProfile }
+func (p servingProcessPolicy) standalone() bool {
+	return p.profile == coreProcessProfile || p.profile == speedProcessProfile
+}
 
 func (p servingProcessPolicy) sharedWorkers() bool {
 	return p.capabilities&capabilitySharedDurableWorkers != 0
