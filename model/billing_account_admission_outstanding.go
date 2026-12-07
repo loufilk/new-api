@@ -5,8 +5,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// The LIMIT applies before validation/aggregation, using the same ordering as
-// the operational covering index. Every returned row is checked, including the
+// The LIMIT applies after request-ID ordering and before validation/aggregation.
+// The operational user-only index narrows the account's open rows; the query
+// still supplies its own ordering. Every returned row is checked, including the
 // overflow row. Invalid data takes precedence over a policy refusal: an early
 // quota/count excess must not hide a later malformed owner in the bounded set.
 // Missing exact-current evidence (including truncation after the bounded set)
@@ -15,14 +16,16 @@ import (
 // The explicit trim set is Go unicode.White_Space, as used by strings.TrimSpace.
 // PostgreSQL's default btrim and locale-sensitive regular expressions differ.
 // All textual equality and distinctness use C, independent of column collation;
-// the outer index order need not change to obtain byte-exact owner identity.
+// request-ID ordering retains its existing collation and exact identity checks.
+// Materialize only the bounded checked rows so each validity expression is
+// evaluated once before the aggregate consumes it.
 const billingAccountAdmissionOutstandingAggregateSQL = `WITH bounded AS MATERIALIZED (
  SELECT request_id, user_id, source, state, pre_consumed, source_held
  FROM public.billing_finalizations
  WHERE user_id = $1 AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled'
   AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded'
  ORDER BY request_id LIMIT $2
-), checked AS (
+), checked AS MATERIALIZED (
  SELECT *, (
   request_id IS NOT NULL AND pg_catalog.octet_length(request_id) BETWEEN 1 AND 64
   AND request_id COLLATE pg_catalog."C" = pg_catalog.btrim(request_id,

@@ -54,7 +54,7 @@ const billingAccountAdmissionIsolationSQL = `SELECT pg_catalog.current_setting('
 
 // This predicate deliberately retains unfamiliar/nonterminal rows. They must
 // fail closed, not disappear from the measured account's outstanding balance.
-// Keep the operational partial covering index predicate identical.
+// Keep the operational partial user index predicate identical.
 const billingAccountAdmissionOutstandingSQL = `SELECT request_id, user_id, source, state, pre_consumed, source_held
 FROM public.billing_finalizations
 WHERE user_id = ? AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled'

@@ -70,7 +70,7 @@ The fresh offline PG instance and loopback boundary are the reason for
 `sslmode=disable` in this example. This is not a remote or production TLS
 recommendation. The installer checks identity, durable settings, ACL scope and
 emptiness before DDL. It creates one empty five-column table and one exact
-partial covering index on the original receipt table in a single bounded
+partial `user_id` index on the original receipt table in a single bounded
 transaction. It does not create or alter a role, delete or seed a row, change
 existing financial grants, alter the historical receipt table's columns, or
 install any database function or trigger. Its new table ends owned by the
@@ -107,6 +107,14 @@ a hold. Review the index's actual predicate against
 against the installer; do not accept a same-named or invalid index or a
 same-named malformed CHECK. Unexpected canonical predicate output is a hard
 refusal to investigate, not a reason to weaken qualification.
+
+The fixed historical index name now identifies exactly one `user_id` key and
+one total attribute, with no INCLUDE columns. The verifier rejects the older
+two-key covering shape. This permits B-tree deduplication for the account key;
+the application still reads each original owner and sorts by `request_id`
+before applying `max_pending + 1`. Keep this ordering, bound and the complete
+owner validation in the query. Installing the narrow index does not replace
+the sustained write-and-settlement acceptance run.
 
 The index build intentionally uses regular CREATE INDEX under bounded,
 short-lived locks on an empty fixture. Capture the actual indexed query plan,

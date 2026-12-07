@@ -121,15 +121,10 @@ SELECT (SELECT count(*) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace 
   WHERE i.indexrelid=pg_catalog.to_regclass('public.idx_billing_finalizations_admission_open_user_req')
   AND i.indrelid=pg_catalog.to_regclass('public.billing_finalizations') AND a.amname='btree'
   AND i.indisvalid AND i.indisready AND i.indislive AND NOT i.indisunique
-  AND i.indpred IS NOT NULL AND i.indexprs IS NULL AND i.indnkeyatts=2 AND i.indnatts=6
+  AND i.indpred IS NOT NULL AND i.indexprs IS NULL AND i.indnkeyatts=1 AND i.indnatts=1
   AND pg_catalog.regexp_replace(pg_catalog.pg_get_expr(i.indpred,i.indrelid),'[[:space:]()]','','g')
    = 'state::textCOLLATE"C"ISDISTINCTFROM''settled''::textANDstate::textCOLLATE"C"ISDISTINCTFROM''refunded''::text'
-  AND pg_catalog.pg_get_indexdef(i.indexrelid,1,true)='user_id'
-  AND pg_catalog.pg_get_indexdef(i.indexrelid,2,true)='request_id'
-  AND pg_catalog.pg_get_indexdef(i.indexrelid,3,true)='source'
-  AND pg_catalog.pg_get_indexdef(i.indexrelid,4,true)='state'
-  AND pg_catalog.pg_get_indexdef(i.indexrelid,5,true)='pre_consumed'
-  AND pg_catalog.pg_get_indexdef(i.indexrelid,6,true)='source_held')
+  AND pg_catalog.pg_get_indexdef(i.indexrelid,1,true)='user_id')
  AND NOT pg_catalog.row_security_active('public.billing_account_admission_policies'::pg_catalog.regclass)
  AND NOT EXISTS (SELECT 1 FROM public.billing_account_admission_policies)
  AS admission_empty_and_index_ok

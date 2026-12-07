@@ -133,8 +133,7 @@ REVOKE ALL ON TABLE public.billing_account_admission_policies FROM :"admission_r
 GRANT SELECT ON TABLE public.billing_account_admission_policies TO :"admission_runtime";
 
 CREATE INDEX idx_billing_finalizations_admission_open_user_req
- ON public.billing_finalizations USING btree (user_id, request_id)
- INCLUDE (source, state, pre_consumed, source_held)
+ ON public.billing_finalizations USING btree (user_id)
  WHERE state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled' AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded';
 
 -- The policy is never owned by a LOGIN, runtime or installer. The temporary

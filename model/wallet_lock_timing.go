@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"math/rand/v2"
 	"os"
 	"strconv"
@@ -83,6 +84,28 @@ func (s *walletLockTiming) lockFinancialUser(tx *gorm.DB, userID int) error {
 	s.lockReturned = time.Now()
 	s.lockAcquired = err == nil
 	return err
+}
+
+// The fixed measured-wallet body needs this same freshly locked row as its
+// ledger input. Loading it here replaces two adjacent SELECTs, preserving the
+// ordinary User soft-delete scope and the common user-before-source/Key order.
+func (s *walletLockTiming) lockFinancialUserRecord(tx *gorm.DB, userID int) (*User, error) {
+	if tx == nil || userID <= 0 {
+		return nil, errors.New("invalid financial user lock")
+	}
+	if s != nil {
+		s.lockQueryStarted = time.Now()
+	}
+	var user User
+	err := lockForUpdate(tx).First(&user, userID).Error
+	if s != nil {
+		s.lockReturned = time.Now()
+		s.lockAcquired = err == nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
 }
 
 func (s *walletLockTiming) finish(txErr error) {

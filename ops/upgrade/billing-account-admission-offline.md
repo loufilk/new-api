@@ -90,14 +90,20 @@ CREATE TABLE public.billing_account_admission_policies (
 -- Independent reviewed step, not inside a transaction block. Do not assume
 -- existence by name implies the same definition, completeness or validity.
 CREATE INDEX CONCURRENTLY idx_billing_finalizations_admission_open_user_req
-    ON public.billing_finalizations USING btree (user_id, request_id)
-    INCLUDE (source, state, pre_consumed, source_held)
+    ON public.billing_finalizations USING btree (user_id)
     WHERE state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled' AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded';
 ```
 
 Before activation, verify exact public relation, index columns/predicate in
 `pg_catalog.pg_get_indexdef`/`pg_get_expr`, and `indisvalid`, `indisready`,
-`indislive`. A failed concurrent index build may leave an unusable index; handle
+`indislive`. The expected shape has exactly one key and one total attribute:
+`user_id`, with no INCLUDE columns. The historical index name remains unchanged;
+an older covering definition must be replaced through the reviewed migration.
+The narrow key permits same-account B-tree deduplication. The query still reads
+the original owner rows and sorts by `request_id` before its bounded LIMIT; no
+ordering or owner validation is delegated to this index. State transitions still
+change indexed data, so this is not a promise of HOT updates or constant index
+size. A failed concurrent index build may leave an unusable index; handle
 it by a separate inspected migration, not an unconditional drop/retry. EXPLAIN
 and benchmark the actual limit+ordered query on an isolated full-size, churned PG
 copy, including cold reads and realistic visibility map/dead-row behavior. The
@@ -105,6 +111,9 @@ query bounds returned rows, not wall time, leaf pages, or heap fetches. Screen
 unsupported active states and manual backlog rather than silently filtering them.
 Measure p95/p99 in-lock time, SQL lock/pool wait, scan latency, recovery throughput,
 archive impact and index/write overhead against the same no-policy baseline.
+
+PostgreSQL 18 documents the [deduplication restrictions for INCLUDE indexes](https://www.postgresql.org/docs/18/btree.html#BTREE-DEDUPLICATION)
+and the [indexed-column requirements for HOT updates](https://www.postgresql.org/docs/18/storage-hot.html).
 
 The predicate includes NULL states and compares terminal names byte for byte.
 NULL, differently cased terminal names, and unfamiliar states must reach the
@@ -122,7 +131,10 @@ row anywhere in that set yields unavailable even if an earlier row already
 exceeds the cap. Missing exact current-owner evidence also yields unavailable,
 including when that owner lies beyond an already overflowing bounded set.
 Ordering and LIMIT still precede aggregation; settled history
-and query-plan cost remain part of performance qualification.
+and query-plan cost remain part of performance qualification. The checked rows
+are materialized after this bound so the shared validity expression is evaluated
+once per row before the aggregate consumes it. Qualification, exact-current
+matching and amount checks remain part of the same fresh statement.
 
 ## Authored acceptance cases and still-needed proof
 

@@ -104,11 +104,8 @@ func settleMeasuredWalletRefundTx(tx *gorm.DB, owner *BillingFinalization, actua
 	if err != nil || owner.SettlementRecovery != string(encoded) {
 		return result, billingRefundReviewError("recovery_mismatch", "billing recovery snapshot mismatch")
 	}
-	if err := timing.lockFinancialUser(tx, owner.UserID); err != nil {
-		return result, err
-	}
-	var user User
-	if err := lockForUpdate(tx).First(&user, owner.UserID).Error; err != nil {
+	user, err := timing.lockFinancialUserRecord(tx, owner.UserID)
+	if err != nil {
 		return result, err
 	}
 	var rows []BalanceLedger
@@ -145,9 +142,7 @@ func settleMeasuredWalletRefundTx(tx *gorm.DB, owner *BillingFinalization, actua
 	if err := validateCreditSharesEntry(entry, shares); err != nil {
 		return result, err
 	}
-	ledger, err := applyLedgerToLockedUserTx(tx, &user, entry, entry.IdempotencyKey, ledgerOpCredit, func(*gorm.DB, *User) ([]accountDelta, error) {
-		return sharesToDeltas(shares)
-	})
+	ledger, err := applyMeasuredWalletRefundLedgerTx(tx, user, entry)
 	if err != nil {
 		return result, err
 	}

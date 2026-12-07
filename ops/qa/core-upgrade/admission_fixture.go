@@ -162,8 +162,8 @@ WHERE d.datname=current_database()`).Row().Scan(&allowed); err != nil || !allowe
 			"ALTER TABLE public.billing_account_admission_policies OWNER TO newapi_core_policy_owner",
 			"REVOKE ALL ON public.billing_account_admission_policies FROM PUBLIC, newapi_core_runtime",
 			"GRANT SELECT ON public.billing_account_admission_policies TO newapi_core_runtime",
-			`CREATE INDEX idx_billing_finalizations_admission_open_user_req ON public.billing_finalizations(user_id,request_id)
- INCLUDE(source,state,pre_consumed,source_held) WHERE state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled' AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded'`,
+			`CREATE INDEX idx_billing_finalizations_admission_open_user_req ON public.billing_finalizations(user_id)
+ WHERE state COLLATE pg_catalog."C" IS DISTINCT FROM 'settled' AND state COLLATE pg_catalog."C" IS DISTINCT FROM 'refunded'`,
 			"CREATE SCHEMA newapi_account_admission_control_v1 AUTHORIZATION newapi_core_control_owner",
 			"REVOKE ALL ON SCHEMA newapi_account_admission_control_v1 FROM PUBLIC",
 			"GRANT USAGE ON SCHEMA newapi_account_admission_control_v1 TO newapi_core_runtime",

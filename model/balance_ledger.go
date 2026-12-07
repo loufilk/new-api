@@ -1044,7 +1044,16 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 // and has performed no writes since that snapshot. Keep this private: an
 // arbitrary caller-supplied balance is never authoritative for a ledger write.
 func applyLedgerToLockedUserTx(tx *gorm.DB, user *User, entry LedgerEntry, key string, op ledgerOpKind, plan ledgerPlanFunc) (*LedgerResult, error) {
+	return applyLedgerToLockedUserPlanTx(tx, user, entry, key, op, plan, nil)
+}
+
+// Only the fixed measured-refund caller supplies a closed plan. General ledger
+// operations retain the original callback and full bonus maintenance path.
+func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, key string, op ledgerOpKind, plan ledgerPlanFunc, refundPlan *billingWalletRefundLedgerPlan) (*LedgerResult, error) {
 	if user == nil || user.Id != entry.UserId {
+		return nil, ErrLedgerInvalidEntry
+	}
+	if refundPlan != nil && plan != nil {
 		return nil, ErrLedgerInvalidEntry
 	}
 
@@ -1067,18 +1076,24 @@ func applyLedgerToLockedUserTx(tx *gorm.DB, user *User, entry LedgerEntry, key s
 		return nil, err
 	}
 
-	if err := ensureBonusSourceAccountTx(tx, user); err != nil {
-		return nil, err
-	}
-	if entry.bonusExpireLot == 0 {
-		if err := expireBonusSourcesTx(tx, user, bonusSourceNow()); err != nil {
+	if refundPlan == nil {
+		if err := maintainLedgerBonusSourcesTx(tx, user, entry); err != nil {
+			return nil, err
+		}
+	} else {
+		if err := maintainMeasuredWalletRefundBonusTx(tx, user, entry); err != nil {
 			return nil, err
 		}
 	}
 
-	deltas, err := plan(tx, user)
-	if err != nil {
-		return nil, err
+	var deltas []accountDelta
+	if refundPlan != nil {
+		deltas = refundPlan.deltas
+	} else {
+		deltas, err = plan(tx, user)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	totalBefore := user.QuotaPaid + user.QuotaBonus + user.QuotaReward
@@ -1156,6 +1171,16 @@ func applyLedgerToLockedUserTx(tx *gorm.DB, user *User, entry LedgerEntry, key s
 		rows = append(rows, row)
 	}
 	return &LedgerResult{Rows: rows, TotalBefore: totalBefore, TotalAfter: totalAfter, OperationID: operation.Id}, nil
+}
+
+func maintainLedgerBonusSourcesTx(tx *gorm.DB, user *User, entry LedgerEntry) error {
+	if err := ensureBonusSourceAccountTx(tx, user); err != nil {
+		return err
+	}
+	if entry.bonusExpireLot == 0 {
+		return expireBonusSourcesTx(tx, user, bonusSourceNow())
+	}
+	return nil
 }
 
 // replayOrConflict 在事务回滚后（如 SQLite 并发撞唯一键）于事务外重读幂等键，
