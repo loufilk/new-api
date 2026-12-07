@@ -1,0 +1,236 @@
+{
+  "advance_policy": {
+    "formal": "Every original formal gate must pass before the next stage.",
+    "gateway-crash": "Require the original dedicated diagnostic checker after driver cleanup.",
+    "graceful-10000": "Require complete original financial/PG/CH/trace/pool/graceful gates and review early 10k latency before starting formal load; its diagnostic overall acceptance remains false by design."
+  },
+  "binaries": {
+    "exporter": {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/exporter",
+      "sha256": "737b69f815bd9443cbb5352da4ee826e127776dc4414a0d81e55b32be60009fb"
+    },
+    "funded-seed": {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/funded-seed",
+      "sha256": "0089c5614cc7b6a06cd81a6b5cf6d62bf2a70159bb59d137c96931c8ef3620b7"
+    },
+    "gateway": {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/gateway",
+      "sha256": "ebb8f125323a93168a6eb86f412809bba2f8d12830de2bbf592497e731bd6f36"
+    },
+    "projector": {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/projector",
+      "sha256": "8d18c368de5c69ddff6bbdfd5c6343931186d3a1425db3508bbabfeb5b9d030a"
+    }
+  },
+  "candidate_revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+  "candidate_status": "exact clean release bound; configuration only, no services started",
+  "failure_policy": "Stop successor stages. During arrivals, use the original STOP file on an observed failure; retain the complete planned denominator and unissued count, naturally finish original in-flight requests, preserve unresolved holds, and never force a close or refund.",
+  "invariants": {
+    "control_pool": 4,
+    "enable_pprof": false,
+    "external_request_pool_override": false,
+    "financial_drain_seconds": 300,
+    "formal_limits_changed": false,
+    "formal_warmup_seconds": 140,
+    "gomaxprocs": 2,
+    "graceful_deadline_seconds": 180,
+    "graceful_signal_after_arrivals_seconds": 1,
+    "headers_delay_seconds": 2,
+    "long_every": 10,
+    "ordinary_pool": 16,
+    "projector_batch": 128,
+    "projector_poll_interval": "100ms",
+    "request_pool": 16,
+    "request_pool_cli": "--request-connections 16",
+    "stream_seconds": 120
+  },
+  "limits_sha256": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11",
+  "mode": "configuration-generation-only",
+  "observation_policy": "One incremental reader of existing compressed files. The 30-second diagnosis reads every 5 seconds; formal arrivals use the unchanged 30-second reader. SQL sampling remains unchanged at 5 seconds. No profiler, build, archive or full raw rescan during arrivals.",
+  "observation_scripts": {
+    "live_progress_compact.py": "139a742a495122b67b3ddecdc3950ca1dcfec23f5521ee735c2378120de453d9",
+    "live_progress_diagnostic.py": "20bd2576573df7dd95ff14247db996d982bfb1b49a507adf5061744ed23ec71d",
+    "summarize.py": "d6e64163877815dc6db46bb6c2b727772629d1b4d19a72b536a572b26c5f52aa"
+  },
+  "preparation_script_sha256": "c0ad474ec559d5da5cd5789d8dc81b1bdc4f0c75fe488e0866c6ee8347280a85",
+  "release_manifest": "/workspace/scratch/8e02e9fbbd4c/validation/release-880e8263-manifest.json",
+  "release_manifest_sha256": "6aa35a9f7d6acbd3efad355bb261eff7240e187253f2565774eece8e0040ab2b",
+  "schema": "funded-lanes-after-sql-plan-v1",
+  "sequence": [
+    {
+      "check_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/check.py",
+        "--root",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000",
+        "--limits",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/acceptance-limits.json",
+        "--profile",
+        "diagnostic"
+      ],
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000.config.json",
+      "config_sha256": "0da9f62253eaf844763ad6f1103f15349d6f52d22982b799702819fa4263189f",
+      "control_connections": 4,
+      "control_rpm": 60,
+      "expected_long_streams": 500,
+      "graceful": true,
+      "lanes": 64,
+      "name": "graceful-10000",
+      "ordinary_connections": 16,
+      "planned_requests": 5030,
+      "profile": "diagnostic",
+      "progress_read_interval_seconds": 5,
+      "request_connections": 16,
+      "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000",
+      "rpm": 10000,
+      "run_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/campaign.py",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000.config.json"
+      ],
+      "seconds": 30
+    },
+    {
+      "check_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/check.py",
+        "--root",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step5000",
+        "--limits",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step5000/acceptance-limits.json",
+        "--profile",
+        "step5000"
+      ],
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step5000.config.json",
+      "config_sha256": "a0bd557f6f049b75de3926422de1b00e8d7ff380c9b77a1b46a54b0cb3122f51",
+      "control_connections": 4,
+      "control_rpm": 60,
+      "expected_long_streams": 2500,
+      "lanes": 64,
+      "name": "step5000",
+      "ordinary_connections": 16,
+      "planned_requests": 25300,
+      "profile": "step5000",
+      "progress_read_interval_seconds": 30,
+      "request_connections": 16,
+      "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step5000",
+      "rpm": 5000,
+      "run_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/campaign.py",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step5000.config.json"
+      ],
+      "seconds": 300
+    },
+    {
+      "check_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/check.py",
+        "--root",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step10000",
+        "--limits",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step10000/acceptance-limits.json",
+        "--profile",
+        "step10000"
+      ],
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step10000.config.json",
+      "config_sha256": "4c6bcf977a9b05b425f12bb01d69b40e082f346e645c853764bb21212bbacc18",
+      "control_connections": 4,
+      "control_rpm": 60,
+      "expected_long_streams": 5000,
+      "fault": {
+        "at_seconds": 30,
+        "duration_seconds": 10,
+        "service": "worker"
+      },
+      "lanes": 64,
+      "name": "step10000",
+      "ordinary_connections": 16,
+      "planned_requests": 50300,
+      "profile": "step10000",
+      "progress_read_interval_seconds": 30,
+      "request_connections": 16,
+      "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step10000",
+      "rpm": 10000,
+      "run_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/campaign.py",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/step10000.config.json"
+      ],
+      "seconds": 300
+    },
+    {
+      "check_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/check.py",
+        "--root",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/steady",
+        "--limits",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/steady/acceptance-limits.json",
+        "--profile",
+        "steady"
+      ],
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/steady.config.json",
+      "config_sha256": "509de00ff635aa06af842086d5c426ee584fa989827b247eacda3778b35cbaf9",
+      "control_connections": 4,
+      "control_rpm": 60,
+      "expected_long_streams": 9000,
+      "fault": {
+        "at_seconds": 600,
+        "duration_seconds": 10,
+        "service": "clickhouse_exporter"
+      },
+      "lanes": 64,
+      "name": "steady",
+      "ordinary_connections": 16,
+      "planned_requests": 91800,
+      "profile": "steady",
+      "progress_read_interval_seconds": 30,
+      "request_connections": 16,
+      "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/steady",
+      "rpm": 3000,
+      "run_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/campaign.py",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/steady.config.json"
+      ],
+      "seconds": 1800
+    },
+    {
+      "check_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/gateway_crash_check.py",
+        "verify",
+        "--root",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/gateway-crash"
+      ],
+      "config_path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/gateway-crash.config.json",
+      "config_sha256": "9d3259fe5f7469d0606e862ff5e916b8f946cd98cfc6dbcf96420509c46d4616",
+      "control_connections": 4,
+      "control_rpm": 0,
+      "expected_long_streams": 2,
+      "fault": {
+        "at_seconds": 3,
+        "duration_seconds": 2,
+        "service": "gateway"
+      },
+      "initial_grant_lease_seconds": 90,
+      "lanes": 2,
+      "name": "gateway-crash",
+      "ordinary_connections": 16,
+      "planned_requests": 12,
+      "profile": "diagnostic",
+      "progress_read_interval_seconds": 5,
+      "request_connections": 16,
+      "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/gateway-crash",
+      "rpm": 60,
+      "run_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/gateway_crash_runner.py",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/gateway-crash.config.json"
+      ],
+      "seconds": 12
+    }
+  ],
+  "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api"
+}

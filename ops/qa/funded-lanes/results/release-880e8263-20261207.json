@@ -1,0 +1,85 @@
+{
+  "commit": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+  "tree": "29762c59a614722275847364e6e2b74b178ec480",
+  "clean": true,
+  "raw_manifest_sha256": "6aa35a9f7d6acbd3efad355bb261eff7240e187253f2565774eece8e0040ab2b",
+  "binaries": [
+    {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/gateway",
+      "bytes": 162029728,
+      "sha256": "ebb8f125323a93168a6eb86f412809bba2f8d12830de2bbf592497e731bd6f36",
+      "build_seconds": 52.42,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+        "vcs.time": "2026-12-07T09:55:45Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/funded-seed",
+      "bytes": 52457632,
+      "sha256": "0089c5614cc7b6a06cd81a6b5cf6d62bf2a70159bb59d137c96931c8ef3620b7",
+      "build_seconds": 3.188,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-tags": "funded_lane_qa",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+        "vcs.time": "2026-12-07T09:55:45Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/projector",
+      "bytes": 47296672,
+      "sha256": "8d18c368de5c69ddff6bbdfd5c6343931186d3a1425db3508bbabfeb5b9d030a",
+      "build_seconds": 2.169,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+        "vcs.time": "2026-12-07T09:55:45Z",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-880e8263/exporter",
+      "bytes": 47317152,
+      "sha256": "737b69f815bd9443cbb5352da4ee826e127776dc4414a0d81e55b32be60009fb",
+      "build_seconds": 2.259,
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "-trimpath": "true",
+        "CGO_ENABLED": "0",
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "GOAMD64": "v1",
+        "vcs": "git",
+        "vcs.revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+        "vcs.time": "2026-12-07T09:55:45Z",
+        "vcs.modified": "false"
+      }
+    }
+  ]
+}
