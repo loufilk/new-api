@@ -1,0 +1,786 @@
+{
+  "candidate": "c3a45d1e506417fc0686fedc4edec68b91f21d27",
+  "full_report_sha256": "d4bcac7b4e75f7aefd74b2401d9edc8526e39f274544f7afc5bcf31b94efe778",
+  "pg_database_delta": {
+    "blk_read_time": 4.466000000000001,
+    "blk_write_time": 47.26599999999999,
+    "blks_hit": 2911271,
+    "blks_read": 55,
+    "xact_commit": 65967,
+    "xact_rollback": 25
+  },
+  "pg_io_delta": [
+    {
+      "backend_type": "autovacuum worker",
+      "context": "normal",
+      "delta": {
+        "fsync_time": 25.955000000000002,
+        "fsyncs": 27,
+        "write_bytes": 557056,
+        "write_time": 1.514,
+        "writes": 27
+      },
+      "object": "wal"
+    },
+    {
+      "backend_type": "client backend",
+      "context": "normal",
+      "delta": {
+        "fsync_time": 0,
+        "fsyncs": 0,
+        "read_bytes": 450560,
+        "read_time": 4.491,
+        "reads": 55,
+        "write_bytes": 0,
+        "write_time": 0,
+        "writes": 0
+      },
+      "object": "relation"
+    },
+    {
+      "backend_type": "client backend",
+      "context": "init",
+      "delta": {
+        "fsync_time": 13.687,
+        "fsyncs": 2,
+        "write_bytes": 33554432,
+        "write_time": 112.599,
+        "writes": 2
+      },
+      "object": "wal"
+    },
+    {
+      "backend_type": "client backend",
+      "context": "normal",
+      "delta": {
+        "fsync_time": 8429.934000000001,
+        "fsyncs": 10523,
+        "read_bytes": 0,
+        "read_time": 0,
+        "reads": 0,
+        "write_bytes": 110526464,
+        "write_time": 257.14500000000004,
+        "writes": 10527
+      },
+      "object": "wal"
+    },
+    {
+      "backend_type": "walwriter",
+      "context": "normal",
+      "delta": {
+        "fsync_time": 9.210999999999999,
+        "fsyncs": 17,
+        "write_bytes": 147456,
+        "write_time": 0.4139999999999997,
+        "writes": 17
+      },
+      "object": "wal"
+    }
+  ],
+  "pg_samples": [
+    {
+      "backends": 56,
+      "deadlocks": 0,
+      "elapsed_seconds": 4.881387702000211,
+      "io_waiters": 1,
+      "lock_waiters": 0,
+      "sample_query_ms": 64.993013998901,
+      "states": {
+        "held_v2": 2,
+        "lane_dispatched_v1": 415,
+        "lane_held_v1": 92,
+        "lane_observed_v1": 33,
+        "lane_settled_v1": 57,
+        "settled": 3
+      },
+      "wait_groups": [
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 4,
+          "state": "active",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 29,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 14,
+          "state": "idle in transaction",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 6,
+          "state": "idle in transaction",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "fundedqa-exporter",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "fundedqa-projector",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        }
+      ]
+    },
+    {
+      "backends": 57,
+      "deadlocks": 0,
+      "elapsed_seconds": 9.973364907003997,
+      "io_waiters": 0,
+      "lock_waiters": 0,
+      "sample_query_ms": 84.64855600323062,
+      "states": {
+        "held_v2": 1,
+        "lane_dispatched_v1": 426,
+        "lane_held_v1": 188,
+        "lane_observed_v1": 98,
+        "lane_settled_v1": 331,
+        "settled": 8
+      },
+      "wait_groups": [
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "active",
+          "wait_event": "WALWrite",
+          "wait_event_type": "LWLock"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 26,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 5,
+          "state": "idle",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 17,
+          "state": "idle in transaction",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle in transaction",
+          "wait_event": "WalSync",
+          "wait_event_type": "IO"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle in transaction",
+          "wait_event": "WALWrite",
+          "wait_event_type": "LWLock"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 3,
+          "state": "idle in transaction",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "fundedqa-exporter",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "fundedqa-projector",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        }
+      ]
+    },
+    {
+      "backends": 57,
+      "deadlocks": 0,
+      "elapsed_seconds": 15.137433408002835,
+      "io_waiters": 1,
+      "lock_waiters": 0,
+      "sample_query_ms": 142.4604689964326,
+      "states": {
+        "held_v2": 3,
+        "lane_dispatched_v1": 667,
+        "lane_held_v1": 434,
+        "lane_observed_v1": 131,
+        "lane_settled_v1": 488,
+        "settled": 11
+      },
+      "wait_groups": [
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "active",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "active",
+          "wait_event": "transactionid",
+          "wait_event_type": "Lock"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 29,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 2,
+          "state": "idle",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 19,
+          "state": "idle in transaction",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 2,
+          "state": "idle in transaction",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "fundedqa-exporter",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "fundedqa-projector",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        }
+      ]
+    },
+    {
+      "backends": 57,
+      "deadlocks": 0,
+      "elapsed_seconds": 20.238120457004698,
+      "io_waiters": 0,
+      "lock_waiters": 1,
+      "sample_query_ms": 95.34258200437762,
+      "states": {
+        "held_v2": 2,
+        "lane_dispatched_v1": 1024,
+        "lane_held_v1": 526,
+        "lane_observed_v1": 204,
+        "lane_settled_v1": 593,
+        "settled": 17
+      },
+      "wait_groups": [
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 4,
+          "state": "active",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "active",
+          "wait_event": "transactionid",
+          "wait_event_type": "Lock"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 31,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 15,
+          "state": "idle in transaction",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 2,
+          "state": "idle in transaction",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "fundedqa-exporter",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "fundedqa-projector",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        }
+      ]
+    },
+    {
+      "backends": 57,
+      "deadlocks": 0,
+      "elapsed_seconds": 25.373660427001596,
+      "io_waiters": 0,
+      "lock_waiters": 0,
+      "sample_query_ms": 117.33525399904465,
+      "states": {
+        "lane_dispatched_v1": 1204,
+        "lane_held_v1": 585,
+        "lane_observed_v1": 266,
+        "lane_settled_v1": 667,
+        "settled": 21
+      },
+      "wait_groups": [
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 3,
+          "state": "active",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 2,
+          "state": "active",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 29,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 4,
+          "state": "idle",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 12,
+          "state": "idle in transaction",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "",
+          "backend_type": "client backend",
+          "count": 4,
+          "state": "idle in transaction",
+          "wait_event": null,
+          "wait_event_type": null
+        },
+        {
+          "application_name": "fundedqa-exporter",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        },
+        {
+          "application_name": "fundedqa-projector",
+          "backend_type": "client backend",
+          "count": 1,
+          "state": "idle",
+          "wait_event": "ClientRead",
+          "wait_event_type": "Client"
+        }
+      ]
+    }
+  ],
+  "pool_before_fault": {
+    "funded_control": {
+      "configured_max_open": 4,
+      "first_seconds": 0.5044388771057129,
+      "first_wait_count": 0,
+      "last_seconds": 29.549833059310913,
+      "last_wait_count": 0,
+      "peak_in_use": 2,
+      "samples": 30,
+      "wait_duration_ms_delta": 0.0
+    },
+    "funded_requests": {
+      "configured_max_open": 16,
+      "first_seconds": 0.5041606426239014,
+      "first_wait_count": 27,
+      "last_seconds": 29.549803018569946,
+      "last_wait_count": 12919,
+      "peak_in_use": 16,
+      "samples": 30,
+      "wait_duration_ms_delta": 26198803.967743
+    },
+    "ordinary": {
+      "configured_max_open": 16,
+      "first_seconds": 0.5044496059417725,
+      "first_wait_count": 796,
+      "last_seconds": 29.54983878135681,
+      "last_wait_count": 61243,
+      "peak_in_use": 16,
+      "samples": 30,
+      "wait_duration_ms_delta": 2976431.952856
+    }
+  },
+  "process_cpu_io_delta": {
+    "clickhouse": {
+      "cpu_seconds": 1.1,
+      "io_delta": {
+        "cancelled_write_bytes": 0,
+        "rchar": 15179750,
+        "read_bytes": 0,
+        "syscr": 5097,
+        "syscw": 436,
+        "wchar": 349169,
+        "write_bytes": 1089536
+      },
+      "mean_cpu_cores": 0.05367877027412174,
+      "pid": 714,
+      "rss_after_bytes": 705552384,
+      "rss_before_bytes": 702869504
+    },
+    "exporter": {
+      "cpu_seconds": 0.36,
+      "io_delta": {
+        "cancelled_write_bytes": 0,
+        "rchar": 548362,
+        "read_bytes": 4096,
+        "syscr": 3665,
+        "syscw": 2167,
+        "wchar": 1067288,
+        "write_bytes": 4096
+      },
+      "mean_cpu_cores": 0.01756759754425802,
+      "pid": 845,
+      "rss_after_bytes": 36339712,
+      "rss_before_bytes": 33529856
+    },
+    "gateway": {
+      "cpu_seconds": 22.52,
+      "io_delta": {
+        "cancelled_write_bytes": 0,
+        "rchar": 35621500,
+        "read_bytes": 0,
+        "syscr": 433717,
+        "syscw": 230707,
+        "wchar": 104005290,
+        "write_bytes": 0
+      },
+      "mean_cpu_cores": 1.0989508241574741,
+      "pid": 854,
+      "rss_after_bytes": 530001920,
+      "rss_before_bytes": 228294656
+    },
+    "mock": {
+      "cpu_seconds": 1.26,
+      "io_delta": {
+        "cancelled_write_bytes": 0,
+        "rchar": 0,
+        "read_bytes": 0,
+        "syscr": 0,
+        "syscw": 10,
+        "wchar": 167184,
+        "write_bytes": 167936
+      },
+      "mean_cpu_cores": 0.06148659140490308,
+      "pid": 85,
+      "rss_after_bytes": 36438016,
+      "rss_before_bytes": 35782656
+    },
+    "postgres": {
+      "cpu_seconds": 0.03,
+      "io_delta": {
+        "cancelled_write_bytes": 0,
+        "rchar": 4914886,
+        "read_bytes": 0,
+        "syscr": 6232,
+        "syscw": 3447,
+        "wchar": 34792488,
+        "write_bytes": 3053522944
+      },
+      "mean_cpu_cores": 0.001463966462021502,
+      "pid": 63,
+      "rss_after_bytes": 29409280,
+      "rss_before_bytes": 29802496
+    },
+    "projector": {
+      "cpu_seconds": 0.33,
+      "io_delta": {
+        "cancelled_write_bytes": 0,
+        "rchar": 295645,
+        "read_bytes": 0,
+        "syscr": 3323,
+        "syscw": 2114,
+        "wchar": 267522,
+        "write_bytes": 4096
+      },
+      "mean_cpu_cores": 0.016103631082236523,
+      "pid": 837,
+      "rss_after_bytes": 33173504,
+      "rss_before_bytes": 32256000
+    },
+    "redis": {
+      "cpu_seconds": 1.18,
+      "io_delta": {
+        "cancelled_write_bytes": 0,
+        "rchar": 13693675,
+        "read_bytes": 86016,
+        "syscr": 33933,
+        "syscw": 35236,
+        "wchar": 2935642,
+        "write_bytes": 811008
+      },
+      "mean_cpu_cores": 0.05758268083951241,
+      "pid": 81,
+      "rss_after_bytes": 6135808,
+      "rss_before_bytes": 6135808
+    },
+    "worker": {
+      "cpu_seconds": 1.46,
+      "io_delta": {
+        "cancelled_write_bytes": 0,
+        "rchar": 3700661,
+        "read_bytes": 0,
+        "syscr": 18360,
+        "syscw": 9950,
+        "wchar": 3301736,
+        "write_bytes": 0
+      },
+      "mean_cpu_cores": 0.07124636781837976,
+      "pid": 867,
+      "rss_after_bytes": 94957568,
+      "rss_before_bytes": 85327872
+    }
+  },
+  "process_cpu_scope": "Original owned process PIDs only. PostgreSQL PID is postmaster; backend child CPU was not sampled.",
+  "sample_span_seconds": [
+    4.881387702000211,
+    25.373660427001596
+  ],
+  "schema": "funded-lanes-prefault-10k-observation-v1",
+  "scope": "Original samples and log emissions before the fixed t30 worker fault; read after HTTP active=0. Original verdict is unchanged.",
+  "slow_queries": {
+    "model/billing_funded_lane_log.go:397": {
+      "example": {
+        "elapsed_seconds": 23.057263374328613,
+        "line": 4420,
+        "location": "model/billing_funded_lane_log.go:397",
+        "ms": 309.957,
+        "query_shape": "[309.957ms] [rows:1] SELECT * FROM \"logs\" WHERE request_id=$1$ LIMIT $2$"
+      },
+      "first_seconds": 23.057263374328613,
+      "logged_count": 3,
+      "ms_max": 409.095,
+      "ms_p95": 409.095
+    },
+    "model/billing_funded_lane_log.go:442": {
+      "example": {
+        "elapsed_seconds": 24.057263374328613,
+        "line": 4935,
+        "location": "model/billing_funded_lane_log.go:442",
+        "ms": 317.566,
+        "query_shape": "[317.566ms] [rows:1] UPDATE \"logs\" SET \"content\"=$1$,\"other\"=$2$,\"quota\"=$3$,\"type\"=$4$ WHERE (id=$5$ AND request_id=$6$ AND user_id=$7$ AND token_id=$8$ AND channel_id=$9$ AND model_name=$10$) AND \"group\" = $11$ AND (type=$12$ AND quota=0 AND other=$13$ AND prompt_tokens=$14$ AND completion_tokens=$15$ AND is_stream=$16$)"
+      },
+      "first_seconds": 24.057263374328613,
+      "logged_count": 1,
+      "ms_max": 317.566,
+      "ms_p95": 317.566
+    },
+    "model/group_config_read.go:37": {
+      "example": {
+        "elapsed_seconds": 22.057263374328613,
+        "line": 3466,
+        "location": "model/group_config_read.go:37",
+        "ms": 244.481,
+        "query_shape": "[244.481ms] [rows:0] SELECT * FROM \"options\" WHERE \"options\".\"key\" = $1$ LIMIT $2$"
+      },
+      "first_seconds": 22.057263374328613,
+      "logged_count": 3514,
+      "ms_max": 1531.564,
+      "ms_p95": 614.72
+    },
+    "model/log.go:103": {
+      "example": {
+        "elapsed_seconds": 22.057263374328613,
+        "line": 3628,
+        "location": "model/log.go:103",
+        "ms": 230.565,
+        "query_shape": "[230.565ms] [rows:1] INSERT INTO \"logs\" (\"user_id\",\"created_at\",\"type\",\"content\",\"username\",\"token_name\",\"model_name\",\"quota\",\"prompt_tokens\",\"completion_tokens\",\"use_time\",\"is_stream\",\"channel_id\",\"token_id\",\"group\",\"ip\",\"request_id\",\"upstream_request_id\",\"other\") VALUES ($1$,$2$,$3$,$4$,$5$,$6$,$7$,$8$,$9$,$10$,$11$,$12$,$13$,$14$,$15$,$16$,$17$,$18$,$19$) RETURNING \"id\""
+      },
+      "first_seconds": 22.057263374328613,
+      "logged_count": 98,
+      "ms_max": 788.915,
+      "ms_p95": 662.256
+    },
+    "model/model_bonus_eligible.go:62": {
+      "example": {
+        "elapsed_seconds": 25.057263374328613,
+        "line": 8109,
+        "location": "model/model_bonus_eligible.go:62",
+        "ms": 326.983,
+        "query_shape": "[326.983ms] [rows:0] SELECT \"bonus_eligible\" FROM \"models\" WHERE model_name = $1$ AND \"models\".\"deleted_at\" IS NULL ORDER BY \"models\".\"id\" LIMIT $2$"
+      },
+      "first_seconds": 25.057263374328613,
+      "logged_count": 3,
+      "ms_max": 479.459,
+      "ms_p95": 479.459
+    },
+    "model/system_task.go:315": {
+      "example": {
+        "elapsed_seconds": 25.057263374328613,
+        "line": 9031,
+        "location": "model/system_task.go:315",
+        "ms": 270.398,
+        "query_shape": "[270.398ms] [rows:-] SELECT (SELECT MAX(id) FROM \"system_tasks\" WHERE type = $1$), (SELECT MAX(id) FROM \"system_tasks\" WHERE type = $2$), (SELECT MAX(id) FROM \"system_tasks\" WHERE type = $3$), (SELECT MAX(id) FROM \"system_tasks\" WHERE type = $4$), (SELECT MAX(id) FROM \"system_tasks\" WHERE type = $5$), (SELECT MAX(id) FROM \"system_tasks\" WHERE type = $6$)"
+      },
+      "first_seconds": 25.057263374328613,
+      "logged_count": 1,
+      "ms_max": 270.398,
+      "ms_p95": 270.398
+    },
+    "model/token.go:381": {
+      "example": {
+        "elapsed_seconds": 22.057263374328613,
+        "line": 3659,
+        "location": "model/token.go:381",
+        "ms": 226.756,
+        "query_shape": "[226.756ms] [rows:1] SELECT * FROM \"tokens\" WHERE \"key\" = $1$ AND \"tokens\".\"deleted_at\" IS NULL ORDER BY \"tokens\".\"id\" LIMIT $2$"
+      },
+      "first_seconds": 22.057263374328613,
+      "logged_count": 266,
+      "ms_max": 1179.372,
+      "ms_p95": 622.373
+    },
+    "model/token_routing_metric.go:47": {
+      "example": {
+        "elapsed_seconds": 20.057263374328613,
+        "line": 3052,
+        "location": "2026/12/07 17:46:12 github.com/QuantumNous/new-api/model/token_routing_metric.go:47 context deadline exceeded",
+        "ms": 100.016,
+        "query_shape": "[100.016ms] [rows:0] INSERT INTO \"token_routing_metrics\" (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\",\"request_count\",\"success_count\",\"total_latency_ms\") VALUES ($1$,$2$,$3$,$4$,$5$,$6$,$7$) ON CONFLICT (\"channel_id\",\"model_name\",\"group\",\"bucket_ts\") DO UPDATE SET \"request_count\"=token_routing_metrics.request_count + 1,\"success_count\"=token_routing_metrics.success_count + $8$,\"total_latency_ms\"=token_routing_metrics.total_latency_ms + $9$ RETURNING \"id\""
+      },
+      "first_seconds": 20.057263374328613,
+      "logged_count": 196,
+      "ms_max": 112.058,
+      "ms_p95": 108.523
+    },
+    "model/user.go:586": {
+      "example": {
+        "elapsed_seconds": 23.057263374328613,
+        "line": 4131,
+        "location": "model/user.go:586",
+        "ms": 221.838,
+        "query_shape": "[221.838ms] [rows:1] SELECT \"users\".\"id\",\"users\".\"username\",\"users\".\"access_token_created_at\",\"users\".\"display_name\",\"users\".\"role\",\"users\".\"status\",\"users\".\"email\",\"users\".\"email_verified_address\",\"users\".\"email_verification_version\",\"users\".\"email_verified_at\",\"users\".\"github_id\",\"users\".\"discord_id\",\"users\".\"oidc_id\",\"users\".\"google_id\",\"users\".\"wechat_id\",\"users\".\"telegram_id\",\"users\".\"quota\",\"users\".\"quota_paid\",\"users\".\"quota_bonus\",\"users\".\"quota_reward\",\"users\".\"used_quota\",\"users\".\"request_count\",\"users\".\"group\",\"users\".\"aff_code\",\"users\".\"aff_count\",\"users\".\"aff_quota\",\"users\".\"aff_history\",\"users\".\"inviter_id\",\"users\".\"deleted_at\",\"users\".\"linux_do_id\",\"users\".\"setting\",\"users\".\"remark\",\"users\".\"stripe_customer\",\"users\".\"created_at\",\"users\".\"last_login_at\",\"users\".\"cache_revision\",\"users\".\"auth_version\" FROM \"users\" WHERE id = $1$ AND \"users\".\"deleted_at\" IS NULL AND \"users\".\"id\" = $2$ ORDER BY \"users\".\"id\" LIMIT $3$"
+      },
+      "first_seconds": 23.057263374328613,
+      "logged_count": 10,
+      "ms_max": 833.425,
+      "ms_p95": 833.425
+    }
+  },
+  "terminal_trace_before_fault": {
+    "count": 1408,
+    "phase_p95_ms": {
+      "headers_wait_ms": 2030.16,
+      "observe_ms": 5001.967,
+      "reserve_ms": 4350.431,
+      "settle_ms": 4342.307,
+      "write_fence_ms": 9759.921
+    },
+    "states": {
+      "review": 403,
+      "settled": 562,
+      "settlement_pending": 443
+    }
+  }
+}

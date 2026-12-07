@@ -1,0 +1,41 @@
+{
+  "original_runs": {
+    "step10000": {
+      "counts": {
+        "SLOW SQL": 3896,
+        "context deadline exceeded": 196,
+        "funded_lane_pool ": 90,
+        "funded_lane_trace ": 1408,
+        "reconciliation remains pending": 7,
+        "record consume log:": 1428
+      },
+      "log_lines": 17598,
+      "original_rpm": 10000,
+      "source_log_sha256": "d8927fddaa61a815721f4a116ddeb8d47b3e573a34a84f0c8ad12f1d6001c298",
+      "uncompressed_bytes": 4042587,
+      "uncompressed_bytes_per_second": 134752.9
+    },
+    "step5000": {
+      "counts": {
+        "SLOW SQL": 0,
+        "context deadline exceeded": 0,
+        "funded_lane_pool ": 90,
+        "funded_lane_trace ": 2126,
+        "reconciliation remains pending": 0,
+        "record consume log:": 2155
+      },
+      "log_lines": 6672,
+      "original_rpm": 5000,
+      "source_log_sha256": "6a101164648f009d053cbb6da222cdfe137eb3023e25835f11f57c2913389102",
+      "uncompressed_bytes": 4173988,
+      "uncompressed_bytes_per_second": 139132.93333333332
+    }
+  },
+  "range_seconds": [
+    0,
+    30
+  ],
+  "schema": "funded-lanes-prefault-log-volume-comparison-v1",
+  "source_candidate": "c3a45d1e506417fc0686fedc4edec68b91f21d27",
+  "timestamp_semantics": "Log second timestamps mapped to original Unix wall clock using embedded pool sample_wall_ns. Undated following SQL lines use the preceding dated log timestamp. This is a bounded logging-volume observation, not a claim that logging caused the failure."
+}

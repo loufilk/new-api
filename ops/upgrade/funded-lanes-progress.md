@@ -24,6 +24,44 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
 
 ## Current checkpoint
 
+- Clean candidate `c3a45d1e506417fc0686fedc4edec68b91f21d27` is saved with
+  all four executable identities. Seven actual projector CLI checks passed.
+  Its 306-request graceful diagnostic passed every functional gate: 4,284
+  quota, eight closed grants, exact PG/ClickHouse IDs, and 25 already-producing
+  streams at SIGTERM. The gateway exited naturally after 121.274 seconds.
+- The complete 5,000 RPM, 300-second formal step **passed all ten gates**.
+  All 25,300 requests succeeded once; all 2,500 full 120-second streams ended,
+  354,200 quota reconciled, and all 64 grants closed. Hot short first-content
+  P95 was 2,105.229 ms, with exact per-ID gateway-overhead P95 82.793 ms.
+  Lane-log growth was -0.001541/second (peak 221), PG-projection growth
+  0.014332/second (peak 11), and request-pool cumulative wait 27.227 seconds.
+  The corresponding `02fc8cb6` failures remain unchanged below.
+- The 10,000 RPM step **failed before its scheduled worker fault**. Both
+  request and ordinary pools saturated. Safe STOP ended original arrivals at
+  91.001 seconds: 15,204 sent (7,329 successful, 7,874 rejected, one stream
+  timeout), 35,096 unissued of the original 50,300 planned, with no retries.
+  The original in-flight requests drained naturally before financial checks.
+- The original financial drain correctly rejected unresolved owners. Read-only
+  reopen/export preserved PostgreSQL identity and state: 5,054 lane owners and
+  91 ordinary owners settled; 2,230 original dispatched owners retain 33,450
+  quota; all 64 grants remain open with no returns. Per-grant and root-wallet/
+  Key escrow conservation passed, and all 5,145 settled IDs match PG/ClickHouse.
+  These invariants do not turn the incomplete load/settlement run into a pass.
+- Before the t30 worker SIGKILL, PG samples already showed 16-22 idle-in-
+  transaction/ClientRead connections, little lock wait, no deadlocks and no
+  checkpoint. Slow main-pool group-version reads were frequent. The existing
+  process sampler did not measure PostgreSQL backend child CPU; profiling is
+  being prepared on the same saved candidate to resolve application/PG costs.
+- Further work is isolated in a separate checkout while the original candidate
+  stays frozen. Same-identity grant-hint refresh coalescing passed six focused
+  concurrency tests and independent review. Fewer authority round trips and
+  statistics-only cache publication are under review; they are not yet a new
+  qualified runtime. No limits, pool sizes, financial acknowledgement boundaries
+  or original evidence have been relaxed. The full sustained and gateway-crash
+  campaigns remain pending for the next tested candidate.
+
+## 02fc8cb6 checkpoint
+
 - Core funded serving, strict ordinary refund microbatching, socket-write fence
   release, recovery, independent pools and real PostgreSQL history-upgrade
   regression are implemented. Production activation remains explicit.
