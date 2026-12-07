@@ -115,7 +115,8 @@ async def mock(args):
     runner=web.AppRunner(app);await runner.setup();await web.TCPSite(runner,'127.0.0.1',56564).start();await asyncio.Event().wait()
 
 async def load(args):
-    fixture=json.load(open(args.fixture))
+    with open(args.fixture) as fixture_file:
+        fixture=json.load(fixture_file)
     if fixture.get('synthetic_only') is not True or fixture.get('base_url')!='http://127.0.0.1:56563':
         raise ValueError('load requires the exact disposable loopback fixture')
     counts=schedule_counts({'rpm':args.rpm,'control_rpm':args.control_rpm,'plateau_seconds':args.seconds})
@@ -176,6 +177,10 @@ async def load(args):
     summary={'run':run,'rpm':args.rpm,'control_rpm':args.control_rpm,'plateau_seconds':args.seconds,'stream_seconds':args.stream_seconds,'long_every':args.long_every,'planned':sum(counts.values()),'outcomes':dict(collections.Counter(r['outcome'] for r in rows)),'retry_count':0,'peak_client_active':peak,'active_at_plateau_end':inflight,'drain_seconds':time.perf_counter()-arrival_end,'first_ms':{str(q):pct(first,q) for q in [.5,.95,.99]},'rejections':dict(collections.Counter(str(r.get('error_code')) for r in rows if r['outcome']=='gateway_reject'))}
     summary.update(interrupted=interrupted,arrival_seconds=arrival_end-started,unissued_after_stop=summary['planned']-len(rows),max_inflight=args.max_inflight,max_schedule_lag_ms=args.max_schedule_lag_ms,active_after_drain=active,load_clock=clock)
     output.with_suffix('.summary.json').write_text(json.dumps(summary,indent=2));print(json.dumps(summary))
+    out.close()
+    # The runner cancels its future fault controller on a nonzero load exit.
+    # Drain and preserve the original requests before reporting a budget stop.
+    return 3 if interrupted else 0
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('mode',choices=['mock','load']);p.add_argument('--output',required=True);p.add_argument('--fixture');p.add_argument('--stop-file');p.add_argument('--load-clock')
@@ -183,4 +188,4 @@ if __name__=='__main__':
     args=p.parse_args()
     if not 0<=args.stream_seconds<=3600 or args.long_every<1 or args.max_inflight<1 or args.max_schedule_lag_ms<1 or not 0<=args.delay_ms<=10000 or not 0<args.seconds<=14400:
         p.error('invalid timing or capacity for isolated driver')
-    asyncio.run(mock(args) if args.mode=='mock' else load(args))
+    raise SystemExit(asyncio.run(mock(args) if args.mode=='mock' else load(args)))

@@ -322,6 +322,9 @@ class Analytics:
         self.fault["restart_started_wall"] = time.time()
         self.fault["restarted"] = self.start_ch()
         self.fault["after_restart_rows"] = self.ch_rows("SELECT count() AS rows FROM newapi_analytics.billing_events")[0]["rows"]
+        # Keep the observed restart even when a failed load left no deliveries
+        # in flight, so its missing outage cohort cannot hide lifecycle proof.
+        write_json(self.root / "fault.json", self.fault)
         # Include failures while the restarted server was still becoming ready.
         # No 120-second claim can have expired in this bounded <=60s window.
         failed = self.rows("SELECT row_to_json(t) FROM (SELECT * FROM billing_projection_deliveries WHERE sink_id='coreupgrade' AND delivered_at=0 AND failure_code='insert_unconfirmed' AND failure_count>0 ORDER BY request_id)t")
