@@ -35,6 +35,7 @@ type LifecycleSet struct {
 	Extension string
 	Name      string
 	Phase     LifecyclePhase
+	Owner     ProcessRole
 	Run       func() error
 }
 

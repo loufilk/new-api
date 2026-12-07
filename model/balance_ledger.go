@@ -214,6 +214,16 @@ func walletRequestReceiptTx(tx *gorm.DB, userID int, requestID string) ([]Ledger
 	if err := lockForUpdate(tx).Where("user_id = ? AND reference_type = ? AND reference_id = ?", userID, "relay", requestID).Order("id").Find(&rows).Error; err != nil {
 		return nil, nil, err
 	}
+	out, err := walletRequestReceiptRowsTx(tx, userID, requestID, rows, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	return out, &user, nil
+}
+
+// A snapshot may only be shared by the fixed model-owned measured-refund body.
+// Public wallet callers always fetch current evidence and pass nil.
+func walletRequestReceiptRowsTx(tx *gorm.DB, userID int, requestID string, rows []BalanceLedger, snapshot *billingWalletLedgerSnapshot) ([]LedgerShare, error) {
 	checked := make(map[string]bool)
 	remaining := make(map[LedgerAccount]int)
 	var order []LedgerAccount
@@ -225,14 +235,14 @@ func walletRequestReceiptTx(tx *gorm.DB, userID int, requestID string) ([]Ledger
 			continue
 		}
 		checked[row.IdempotencyKey] = true
-		if independent, err := verifiedIndependentBillingDebitTx(tx, identity, row); err != nil {
-			return nil, nil, err
+		if independent, err := verifiedIndependentBillingDebitWithSnapshotTx(tx, identity, row, snapshot); err != nil {
+			return nil, err
 		} else if independent {
 			continue
 		}
-		op, details, err := loadLedgerOperation(lockForUpdate(tx), row.IdempotencyKey)
+		op, details, err := snapshot.operation(tx, row.IdempotencyKey)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		debit := row.Delta < 0
 		operation := string(ledgerOpCredit)
@@ -240,14 +250,14 @@ func walletRequestReceiptTx(tx *gorm.DB, userID int, requestID string) ([]Ledger
 			operation = string(ledgerOpDebit)
 		}
 		if op.UserId != userID || op.Id != row.OperationId || op.Operation != operation || len(details) == 0 {
-			return nil, nil, fmt.Errorf("%w: wallet operation identity mismatch", ErrMissingWalletDebitReceipt)
+			return nil, fmt.Errorf("%w: wallet operation identity mismatch", ErrMissingWalletDebitReceipt)
 		}
 		total := 0
 		seen := make(map[LedgerAccount]bool)
 		for _, detail := range details {
 			account := LedgerAccount(detail.Account)
 			if detail.UserId != userID || detail.RequestId != requestID || detail.ReferenceType != "relay" || detail.ReferenceId != requestID || detail.OperationId != op.Id || detail.IdempotencyKey != row.IdempotencyKey || detail.Reason != row.Reason || detail.Metadata != "" || !validAccount(account) || seen[account] || detail.Delta == 0 || (detail.Delta < 0) != debit || detail.Delta < -common.MaxWalletQuota || detail.Delta > common.MaxWalletQuota || detail.TotalBefore != op.TotalBefore || detail.TotalAfter != op.TotalAfter || detail.BalanceBefore < 0 || detail.BalanceBefore > common.MaxWalletQuota || detail.BalanceAfter < 0 || detail.BalanceAfter > common.MaxWalletQuota || detail.BalanceAfter-detail.BalanceBefore != detail.Delta {
-				return nil, nil, fmt.Errorf("%w: wallet operation rows mismatch", ErrMissingWalletDebitReceipt)
+				return nil, fmt.Errorf("%w: wallet operation rows mismatch", ErrMissingWalletDebitReceipt)
 			}
 			seen[account] = true
 			amount := detail.Delta
@@ -255,12 +265,12 @@ func walletRequestReceiptTx(tx *gorm.DB, userID int, requestID string) ([]Ledger
 				amount = -amount
 			}
 			if amount > common.MaxWalletQuota-total {
-				return nil, nil, fmt.Errorf("%w: wallet operation amount out of range", ErrMissingWalletDebitReceipt)
+				return nil, fmt.Errorf("%w: wallet operation amount out of range", ErrMissingWalletDebitReceipt)
 			}
 			total += amount
 		}
 		if op.TotalBefore < 0 || op.TotalBefore > common.MaxWalletQuota || op.TotalAfter < 0 || op.TotalAfter > common.MaxWalletQuota || debit && op.TotalBefore-op.TotalAfter != total || !debit && op.TotalAfter-op.TotalBefore != total {
-			return nil, nil, fmt.Errorf("%w: wallet operation totals mismatch", ErrMissingWalletDebitReceipt)
+			return nil, fmt.Errorf("%w: wallet operation totals mismatch", ErrMissingWalletDebitReceipt)
 		}
 		expectedKey := ""
 		switch row.Reason {
@@ -288,13 +298,13 @@ func walletRequestReceiptTx(tx *gorm.DB, userID int, requestID string) ([]Ledger
 			}
 		}
 		if expectedKey == "" || expectedKey != row.IdempotencyKey {
-			return nil, nil, fmt.Errorf("%w: noncanonical wallet operation", ErrMissingWalletDebitReceipt)
+			return nil, fmt.Errorf("%w: noncanonical wallet operation", ErrMissingWalletDebitReceipt)
 		}
 		for _, detail := range details {
 			account := LedgerAccount(detail.Account)
 			if debit {
 				if -detail.Delta > common.MaxWalletQuota-totalRemaining {
-					return nil, nil, fmt.Errorf("%w: wallet receipt amount out of range", ErrMissingWalletDebitReceipt)
+					return nil, fmt.Errorf("%w: wallet receipt amount out of range", ErrMissingWalletDebitReceipt)
 				}
 				if _, exists := remaining[account]; !exists {
 					order = append(order, account)
@@ -304,7 +314,7 @@ func walletRequestReceiptTx(tx *gorm.DB, userID int, requestID string) ([]Ledger
 				foundDebit = true
 			} else {
 				if detail.Delta > remaining[account] {
-					return nil, nil, fmt.Errorf("%w: historical wallet refund exceeds source", ErrMissingWalletDebitReceipt)
+					return nil, fmt.Errorf("%w: historical wallet refund exceeds source", ErrMissingWalletDebitReceipt)
 				}
 				remaining[account] -= detail.Delta
 				totalRemaining -= detail.Delta
@@ -312,7 +322,7 @@ func walletRequestReceiptTx(tx *gorm.DB, userID int, requestID string) ([]Ledger
 		}
 	}
 	if !foundDebit {
-		return nil, nil, ErrMissingWalletDebitReceipt
+		return nil, ErrMissingWalletDebitReceipt
 	}
 	out := make([]LedgerShare, 0, len(order))
 	for _, account := range order {
@@ -320,7 +330,7 @@ func walletRequestReceiptTx(tx *gorm.DB, userID int, requestID string) ([]Ledger
 			out = append(out, LedgerShare{Account: account, Amount: remaining[account]})
 		}
 	}
-	return out, &user, nil
+	return out, nil
 }
 
 // CreditWalletRefundTx atomically allocates a refund from authoritative request
@@ -424,6 +434,10 @@ type LedgerResult struct {
 	Rows        []BalanceLedger
 	TotalBefore int
 	TotalAfter  int
+	// OperationID is the numeric header ID for this operation, including a
+	// header with no details. Zero means no header was returned. A result
+	// inside a caller's transaction does not acknowledge its commit.
+	OperationID int `json:"-"`
 }
 
 // accountDelta 单个账户的单次变动。
@@ -683,6 +697,9 @@ func OverrideQuota(entry LedgerEntry) (*LedgerResult, error) {
 		return nil, err
 	}
 	result, err := runLedgerTx(entry, key, ledgerOpOverride, func(tx *gorm.DB, user *User) ([]accountDelta, error) {
+		if err := requireBillingLaneV1UserDrainedTx(tx, user.Id); err != nil {
+			return nil, err
+		}
 		delta := entry.Delta - user.AccountBalance(entry.Account)
 		if delta == 0 {
 			return nil, nil
@@ -706,6 +723,9 @@ func OverrideQuotaTx(tx *gorm.DB, entry LedgerEntry) (*LedgerResult, error) {
 		return nil, err
 	}
 	return applyLedgerTx(tx, entry, key, ledgerOpOverride, func(tx *gorm.DB, user *User) ([]accountDelta, error) {
+		if err := requireBillingLaneV1UserDrainedTx(tx, user.Id); err != nil {
+			return nil, err
+		}
 		delta := entry.Delta - user.AccountBalance(entry.Account)
 		if delta == 0 {
 			return nil, nil
@@ -932,6 +952,7 @@ func replayResult(operation *BalanceLedgerOperation, rows []BalanceLedger) *Ledg
 		Rows:        rows,
 		TotalBefore: operation.TotalBefore,
 		TotalAfter:  operation.TotalAfter,
+		OperationID: operation.Id,
 	}
 }
 
@@ -1016,6 +1037,27 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 		return nil, err
 	}
 
+	return applyLedgerToLockedUserTx(tx, &user, entry, key, op, plan)
+}
+
+// The caller has just loaded this exact user FOR UPDATE in the same transaction
+// and has performed no writes since that snapshot. Keep this private: an
+// arbitrary caller-supplied balance is never authoritative for a ledger write.
+func applyLedgerToLockedUserTx(tx *gorm.DB, user *User, entry LedgerEntry, key string, op ledgerOpKind, plan ledgerPlanFunc) (*LedgerResult, error) {
+	return applyLedgerToLockedUserPlanTx(tx, user, entry, key, op, plan, nil, nil)
+}
+
+// Only the fixed wallet bodies supply closed plans. General ledger
+// operations retain the original callback and full bonus maintenance path.
+func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, key string, op ledgerOpKind, plan ledgerPlanFunc, refundPlan *billingWalletRefundLedgerPlan, initialPlan *billingWalletInitialLedgerPlan) (*LedgerResult, error) {
+	if user == nil || user.Id != entry.UserId {
+		return nil, ErrLedgerInvalidEntry
+	}
+	if plan == nil && refundPlan == nil && initialPlan == nil ||
+		(refundPlan != nil || initialPlan != nil) && plan != nil || refundPlan != nil && initialPlan != nil {
+		return nil, ErrLedgerInvalidEntry
+	}
+
 	// 加锁后读取全局幂等头。已存在时只接受完全相同的操作签名。
 	existingOperation, existingRows, err := loadLedgerOperation(lockForUpdate(tx), key)
 	if err == nil {
@@ -1028,25 +1070,42 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 		return nil, err
 	}
 
-	if err := normalizeLegacyQuotaTx(tx, &user); err != nil {
+	if err := normalizeLegacyQuotaTx(tx, user); err != nil {
 		if errors.Is(err, ErrLedgerDuplicate) {
 			return nil, err
 		}
 		return nil, err
 	}
 
-	if err := ensureBonusSourceAccountTx(tx, &user); err != nil {
-		return nil, err
-	}
-	if entry.bonusExpireLot == 0 {
-		if err := expireBonusSourcesTx(tx, &user, bonusSourceNow()); err != nil {
+	if initialPlan != nil {
+		if err := maintainInitialWalletBonusTx(tx, user, entry); err != nil {
+			return nil, err
+		}
+	} else if refundPlan == nil {
+		if err := maintainLedgerBonusSourcesTx(tx, user, entry); err != nil {
+			return nil, err
+		}
+	} else {
+		if err := maintainMeasuredWalletRefundBonusTx(tx, user, entry); err != nil {
 			return nil, err
 		}
 	}
 
-	deltas, err := plan(tx, &user)
-	if err != nil {
-		return nil, err
+	var deltas []accountDelta
+	if initialPlan != nil {
+		// Compute the original frozen order only AFTER maintenance. A fallback
+		// may expire bonus principal and update this locked User snapshot.
+		deltas, err = planDebit(user, entry.Delta, initialPlan.order)
+		if err != nil {
+			return nil, err
+		}
+	} else if refundPlan != nil {
+		deltas = refundPlan.deltas
+	} else {
+		deltas, err = plan(tx, user)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	totalBefore := user.QuotaPaid + user.QuotaBonus + user.QuotaReward
@@ -1087,7 +1146,7 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 	}
 	if len(deltas) == 0 {
 		// 无实际变动也写入幂等头，确保相同键后续不能被不同参数复用。
-		return &LedgerResult{TotalBefore: totalBefore, TotalAfter: totalAfter}, nil
+		return &LedgerResult{TotalBefore: totalBefore, TotalAfter: totalAfter, OperationID: operation.Id}, nil
 	}
 
 	updates["quota"] = totalAfter
@@ -1118,12 +1177,22 @@ func applyLedgerTx(tx *gorm.DB, entry LedgerEntry, key string, op ledgerOpKind, 
 		if err := tx.Create(&row).Error; err != nil {
 			return nil, err
 		}
-		if err := applyBonusSourceLedgerTx(tx, &user, entry, op, row); err != nil {
+		if err := applyBonusSourceLedgerTx(tx, user, entry, op, row); err != nil {
 			return nil, err
 		}
 		rows = append(rows, row)
 	}
-	return &LedgerResult{Rows: rows, TotalBefore: totalBefore, TotalAfter: totalAfter}, nil
+	return &LedgerResult{Rows: rows, TotalBefore: totalBefore, TotalAfter: totalAfter, OperationID: operation.Id}, nil
+}
+
+func maintainLedgerBonusSourcesTx(tx *gorm.DB, user *User, entry LedgerEntry) error {
+	if err := ensureBonusSourceAccountTx(tx, user); err != nil {
+		return err
+	}
+	if entry.bonusExpireLot == 0 {
+		return expireBonusSourcesTx(tx, user, bonusSourceNow())
+	}
+	return nil
 }
 
 // replayOrConflict 在事务回滚后（如 SQLite 并发撞唯一键）于事务外重读幂等键，

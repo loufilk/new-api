@@ -56,17 +56,20 @@ func invalidateTokenCacheForMutation(key string) error {
 	return invalidateTokenCacheForMutationContext(context.Background(), key)
 }
 
-// Bounded transactional callers must propagate their deadline through both
-// parts of the pre-mutation fence. This never removes or shortens the fence.
+// Bounded transactional callers propagate their deadline through the atomic
+// pre-mutation fence. Its two keys already share a Redis hash slot. Keep SET
+// before DEL: even a server-side DEL error must leave the fence raised. A lost
+// reply may safely replay both operations, only refreshing the fence and
+// deleting a cache entry. Do not fall back to separate SET/DEL commands after
+// a script error.
 func invalidateTokenCacheForMutationContext(ctx context.Context, key string) error {
 	if !common.RedisEnabled || key == "" {
 		return nil
 	}
-	err := common.RDB.Set(ctx, getTokenCacheFenceKey(key), 1, time.Duration(tokenCacheFenceSeconds)*time.Second).Err()
-	if err != nil {
-		return err
-	}
-	return common.RDB.Del(ctx, getTokenCacheKey(key)).Err()
+	const script = `
+redis.call('SET', KEYS[1], 1, 'EX', ARGV[1])
+return redis.call('DEL', KEYS[2])`
+	return common.RDB.Eval(ctx, script, []string{getTokenCacheFenceKey(key), getTokenCacheKey(key)}, tokenCacheFenceSeconds).Err()
 }
 
 // cacheInitToken publishes or repairs database metadata behind the existing

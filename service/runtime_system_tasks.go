@@ -81,9 +81,11 @@ func runSystemTaskClaimPassContext(ctx context.Context, runnerID string, dispatc
 	for _, handler := range handlers {
 		taskTypes = append(taskTypes, handler.Type())
 	}
-	pendingTasks, err := model.FindEarliestPendingSystemTasks(taskTypes)
+	pendingTasks, err := model.FindEarliestPendingSystemTasksContext(ctx, taskTypes)
 	if err != nil {
-		logger.LogWarn(context.Background(), fmt.Sprintf("system task runner query failed: %v", err))
+		if ctx.Err() == nil {
+			logger.LogWarn(context.Background(), fmt.Sprintf("system task runner query failed: %v", err))
+		}
 		return
 	}
 	for _, handler := range handlers {
@@ -107,18 +109,27 @@ func runSystemTaskClaimPassContext(ctx context.Context, runnerID string, dispatc
 }
 
 func runWithLeaseHeartbeatContext(parent context.Context, task *model.SystemTask, runnerID string, fn func(ctx context.Context)) {
-	ctx, cancel := context.WithCancel(parent)
-	defer cancel()
-
 	interval := systemTaskLockTTL / 3
 	if interval <= 0 {
 		interval = systemTaskLockTTL
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-	done := make(chan struct{})
+	runManagedTaskLeaseHeartbeat(parent, ticker.C, func(ctx context.Context) error {
+		return model.RenewSystemTaskLockContext(ctx, task.TaskID, runnerID, systemTaskLockUntil())
+	}, fn)
+}
+
+// The handler owns its original work lifetime, including its terminal write.
+// Stop heartbeats only after that function returns or the work context is
+// cancelled. Cancellation is not a join or confirmed lease release.
+func runManagedTaskLeaseHeartbeat(parent context.Context, ticks <-chan time.Time, renew func(context.Context) error, run func(context.Context)) {
+	ctx, cancel := context.WithCancel(parent)
 	heartbeatDone := make(chan struct{})
-	defer func() { close(done); <-heartbeatDone }()
+	defer func() {
+		cancel() // Interrupt an in-flight renewal before joining it.
+		<-heartbeatDone
+	}()
 
 	go func() {
 		defer close(heartbeatDone)
@@ -126,10 +137,12 @@ func runWithLeaseHeartbeatContext(parent context.Context, task *model.SystemTask
 			select {
 			case <-ctx.Done():
 				return
-			case <-done:
-				return
-			case <-ticker.C:
-				if err := model.RenewSystemTaskLock(task.TaskID, runnerID, systemTaskLockUntil()); err != nil {
+			case _, ok := <-ticks:
+				if !ok || ctx.Err() != nil {
+					return
+				}
+				if err := renew(ctx); err != nil {
+					// No retry, release or readback based on an uncertain ACK.
 					cancel()
 					return
 				}
@@ -137,5 +150,5 @@ func runWithLeaseHeartbeatContext(parent context.Context, task *model.SystemTask
 		}
 	}()
 
-	fn(ctx)
+	run(ctx)
 }

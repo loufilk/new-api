@@ -88,7 +88,20 @@ type TokenCountMeta struct {
 	estimatePromptTokens int
 }
 
+// OutputReservationState is bounded admin-only prediction metadata, not usage.
+type OutputReservationState struct {
+	Mode              string  `json:"mode"`
+	InputMultiplier   float64 `json:"input_multiplier"`
+	SettlementBlocked bool    `json:"settlement_blocked,omitempty"`
+	Status            string  `json:"status"`
+	InputEstimate     int     `json:"input_estimate"`
+	OutputLimit       int     `json:"output_limit"`
+	EstimatedQuota    int     `json:"estimated_quota"`
+}
+
 type RelayInfo struct {
+	OutputReservation *OutputReservationState
+
 	TokenId                    int
 	TokenKey                   string
 	TokenGroup                 string
@@ -97,7 +110,8 @@ type RelayInfo struct {
 	UserGroup                  string // 用户所在分组
 	TokenUnlimited             bool
 	StartTime                  time.Time
-	FirstResponseTime          time.Time // legacy: first upstream event, not first downstream content
+	FirstResponseTime          time.Time // first qualifying upstream output (not a downstream delivery timestamp)
+	FirstUpstreamEventTime     time.Time // request-level first upstream data frame, including metadata, across attempts
 	FirstDownstreamContentTime time.Time // first successful native Chat output flush
 	isFirstResponse            bool
 	//SendLastReasoningResponse bool
@@ -108,6 +122,11 @@ type RelayInfo struct {
 	RelayMode              int
 	OriginModelName        string
 	ResponseModel          *ResponseModel
+
+	// NativeBufferedOpenAIChatUsage is transient positive evidence from the
+	// complete native JSON response, before local usage estimation. Never
+	// restore it from a log, client input, previous attempt or existing receipt.
+	NativeBufferedOpenAIChatUsage bool
 
 	// BillingModelName is the pricing identity for this request. It is kept
 	// separate from OriginModelName and UpstreamModelName so virtual pricing
@@ -326,6 +345,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	// Per-attempt only. Do not clear StreamStatus, conversion diagnostics,
 	// LastError, or billing accumulators — those are request-scoped.
 	info.SendResponseCount = 0
+	info.NativeBufferedOpenAIChatUsage = false
 	info.ClaudeToChatStreamState = nil
 	info.ChatToGeminiStreamState = nil
 	info.RequestPluginHeaders = nil
@@ -377,7 +397,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	if (channelType == constant.ChannelTypeAdvancedCustom || providerPlugin) &&
 		!channelMeta.ChannelSetting.PassThroughBodyEnabled &&
 		c.Request != nil && c.Request.URL != nil {
-		route, matched := channelMeta.ChannelOtherSettings.AdvancedCustom.MatchPathForModel(c.Request.URL.Path, info.OriginModelName)
+		route, matched := channelMeta.ChannelOtherSettings.AdvancedCustom.MatchPathForModel(common.NormalizeRelayPath(c.Request.URL.Path), info.OriginModelName)
 		if matched && route.PassThroughBodyEnabled {
 			channelMeta.ChannelSetting.PassThroughBodyEnabled = true
 		}
@@ -1062,6 +1082,16 @@ func (info *RelayInfo) ConvOptions() *convmeta.Options {
 		info.convOptions = options
 	}
 	return options
+}
+
+func (info *RelayInfo) IsFirstResponsePending() bool {
+	return info != nil && info.isFirstResponse
+}
+
+func (info *RelayInfo) ObserveFirstUpstreamEvent() {
+	if info.FirstUpstreamEventTime.IsZero() {
+		info.FirstUpstreamEventTime = time.Now()
+	}
 }
 
 func (info *RelayInfo) SetFirstResponseTime() {

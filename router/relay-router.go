@@ -108,7 +108,9 @@ func SetRelayRouter(router *gin.Engine) {
 		httpRouter.POST("/completions", func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatOpenAI)
 		})
-		httpRouter.POST("/chat/completions", func(c *gin.Context) {
+		// Register only native Chat on the authenticated/rate-limited parent:
+		// the dormant guard must precede Distribute and its first body decode.
+		relayV1Router.POST("/chat/completions", middleware.ScopedChatReservationIngress(), middleware.Distribute(), func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatOpenAI)
 		})
 

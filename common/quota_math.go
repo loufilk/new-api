@@ -11,9 +11,11 @@ import (
 // saturation + logging policy. Single-request charges stay bounded to int32;
 // top-ups and wallet-priced purchases use a JavaScript-safe 64-bit domain.
 const (
-	MaxQuota       = math.MaxInt32
-	MinQuota       = math.MinInt32
-	MaxWalletQuota = 1<<53 - 1
+	MaxQuota = math.MaxInt32
+	// MaxRequestTokens caps accepted positive request token limits.
+	MaxRequestTokens = math.MaxInt32 / 2
+	MinQuota         = math.MinInt32
+	MaxWalletQuota   = 1<<53 - 1
 )
 
 // ValidateWalletQuota enforces the upper bound shared by wallet mutations.

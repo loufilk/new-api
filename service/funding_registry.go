@@ -57,3 +57,18 @@ func createFundingSource(source string, request moneyport.FactoryRequest) (money
 	}
 	return reg.Create(source, request)
 }
+
+// Selected admission has no alternate registry or unqualified fallback.
+func createAccountAdmissionWallet(request moneyport.FactoryRequest) (FundingSource, *moneyport.WalletAdmissionProof, error) {
+	fundingRegistryMu.RLock()
+	reg := fundingRegistry
+	fundingRegistryMu.RUnlock()
+	return reg.CreateWalletForAccountAdmission(request)
+}
+
+func hasAccountAdmissionWalletProof(proof *moneyport.WalletAdmissionProof, current FundingSource) bool {
+	fundingRegistryMu.RLock()
+	reg := fundingRegistry
+	fundingRegistryMu.RUnlock()
+	return reg.CheckWalletAccountAdmission(proof, current) == nil
+}

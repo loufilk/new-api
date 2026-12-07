@@ -17,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
+	"github.com/QuantumNous/new-api/pkg/lifecycle"
 )
 
 const pluginScheduledFailureDelay = 15 * time.Minute
@@ -42,9 +43,47 @@ type pluginScheduler struct {
 	entries map[pluginScheduledKey]*pluginScheduledEntry
 	slots   chan struct{}
 	workers sync.WaitGroup
+	owner   *lifecycle.Group
+	started bool
 }
 
 var scheduledPlugins = &pluginScheduler{}
+
+// BindProviderPluginRuntime installs the one process-lifetime owner before any
+// plugin producer is registered. Existing standalone test schedulers/refresher
+// values retain their original local execution; the serving process binds both.
+// A late or replacement binding is refused rather than abandoning live work.
+func BindProviderPluginRuntime(scheduledOwner, refreshOwner *lifecycle.Group) error {
+	return bindProviderPluginRuntime(scheduledPlugins, pluginCredentialRefresher, scheduledOwner, refreshOwner)
+}
+
+func bindProviderPluginRuntime(s *pluginScheduler, r *PluginCredentialRefresher, scheduledOwner, refreshOwner *lifecycle.Group) error {
+	if scheduledOwner == nil || refreshOwner == nil || scheduledOwner == refreshOwner {
+		return errors.New("plugin runtime owner is required")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r.lifecycleMu.Lock()
+	defer r.lifecycleMu.Unlock()
+	if (s.owner != nil && s.owner != scheduledOwner) || (r.owner != nil && r.owner != refreshOwner) ||
+		(s.owner == nil && s.started) || (r.owner == nil && r.started) {
+		return errors.New("plugin runtime owner must be installed before producers")
+	}
+	s.owner, r.owner = scheduledOwner, refreshOwner
+	return nil
+}
+
+// Called with s.mu held. Group.Submit counts a queued disabled hook before it
+// waits for a slot; the private WaitGroup still joins standalone test workers.
+func (s *pluginScheduler) submit(fn func(context.Context)) bool {
+	s.started = true
+	if s.owner == nil {
+		s.workers.Go(func() { fn(context.Background()) })
+		return true
+	}
+	return s.owner.Submit("plugin-scheduled-hook", s.workers.Go,
+		func(_ context.Context, work context.Context) { fn(work) })
+}
 
 // ScanScheduledPlugins scans plugin channels after a channels topic change.
 func ScanScheduledPlugins(ctx context.Context) error {
@@ -120,13 +159,18 @@ func (s *pluginScheduler) scan(channels []*model.Channel, now time.Time) {
 			}
 			select {
 			case s.slots <- struct{}{}:
+				previousDisabled := entry.lastDisabled
+				previousPending := entry.disabledPending
 				entry.running = true
 				if reason == "disabled" {
 					entry.disabledPending, entry.lastDisabled = false, now
 				}
-				s.workers.Go(func() {
-					s.run(channel, plugin, key, entry, line, reason)
-				})
+				if !s.submit(func(work context.Context) {
+					s.run(work, channel, plugin, key, entry, line, reason, previousDisabled)
+				}) {
+					<-s.slots
+					entry.running, entry.lastDisabled, entry.disabledPending = false, previousDisabled, previousPending
+				}
 			default:
 			}
 		}
@@ -181,21 +225,40 @@ func (s *pluginScheduler) disabled(channel *model.Channel, usingKey string, now 
 	if entry.running || (!entry.lastDisabled.IsZero() && now.Sub(entry.lastDisabled) < time.Minute) {
 		return
 	}
+	previousDisabled := entry.lastDisabled
 	entry.running, entry.lastDisabled, entry.disabledPending = true, now, false
 	if s.slots == nil {
 		s.slots = make(chan struct{}, 4)
 	}
-	s.workers.Go(func() {
+	if !s.submit(func(work context.Context) {
 		// A disable returns immediately, including when all four slots are busy.
-		s.slots <- struct{}{}
-		s.run(channel, plugin, key, entry, line, "disabled")
-	})
+		// Graceful quiesce finishes accepted work; force cancellation can leave
+		// a queued hook without touching any provider or database.
+		select {
+		case s.slots <- struct{}{}:
+			if work.Err() == nil {
+				s.run(work, channel, plugin, key, entry, line, "disabled", previousDisabled)
+				return
+			}
+			<-s.slots
+		case <-work.Done():
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		entry.running = false
+		if s.entries[key] == entry {
+			entry.lastDisabled, entry.disabledPending = previousDisabled, true
+		}
+	}) {
+		entry.running, entry.lastDisabled, entry.disabledPending = false, previousDisabled, true
+	}
 }
 
-func (s *pluginScheduler) run(channel *model.Channel, plugin *jsplugin.LoadedPlugin, key pluginScheduledKey, entry *pluginScheduledEntry, line, reason string) {
+func (s *pluginScheduler) run(work context.Context, channel *model.Channel, plugin *jsplugin.LoadedPlugin, key pluginScheduledKey, entry *pluginScheduledEntry, line, reason string, previousDisabled time.Time) {
 	delay := pluginScheduledFailureDelay
 	status := 0
 	disabledByHook := false
+	unadmitted := false
 	defer func() {
 		if recover() != nil {
 			common.SysLog(common.LogText("plugin scheduled failed: plugin=%s channel_id=%d key_index=%d category=%s", plugin.Meta.Key, channel.Id, key.index, "panic"))
@@ -206,6 +269,12 @@ func (s *pluginScheduler) run(channel *model.Channel, plugin *jsplugin.LoadedPlu
 		defer s.mu.Unlock()
 		entry.running = false
 		if s.entries[key] != entry {
+			return
+		}
+		if unadmitted {
+			if reason == "disabled" {
+				entry.lastDisabled, entry.disabledPending = previousDisabled, true
+			}
 			return
 		}
 		if delay == 0 {
@@ -220,10 +289,20 @@ func (s *pluginScheduler) run(channel *model.Channel, plugin *jsplugin.LoadedPlu
 			}
 		}
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), pluginCredentialHookTimeout)
+	ctx, cancel := context.WithTimeout(work, pluginCredentialHookTimeout)
 	defer cancel()
+	if ctx.Err() != nil {
+		unadmitted = true
+		return
+	}
 	var err error
 	delay, status, disabledByHook, err = runScheduledPlugin(ctx, channel, plugin, key.index, line, reason)
+	if errors.Is(err, ErrPluginRuntimeDraining) {
+		// A nested singleflight leader lost admission to quiesce before any
+		// refresh/hook call. Keep the disable pending without a cooldown.
+		unadmitted = true
+		return
+	}
 	if err != nil {
 		delay = pluginScheduledFailureDelay
 		common.SysLog(common.LogText("plugin scheduled failed: plugin=%s channel_id=%d key_index=%d category=%s", plugin.Meta.Key, channel.Id, key.index, pluginErrorCategory(err)))
@@ -261,7 +340,7 @@ func runScheduledPlugin(ctx context.Context, channel *model.Channel, plugin *jsp
 	if !common.IsMasterNode {
 		return 0, 0, false, nil
 	}
-	prepared, err := FreshPluginCredentialLine(ctx, plugin, channel.Id, keyIndex, line)
+	prepared, err := freshPluginCredentialLine(ctx, plugin, channel.Id, keyIndex, line, true)
 	if errors.Is(err, ErrPluginCredentialNeedsLogin) || errors.Is(err, ErrPluginCredentialRemoved) {
 		return 0, 0, false, nil
 	}

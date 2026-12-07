@@ -508,6 +508,9 @@ func (token *Token) updateWithGroupConfig(groupVersion *int64, previous *Token, 
 		if err := lockForUpdate(tx).Where("id = ? AND user_id = ?", token.Id, token.UserId).First(&current).Error; err != nil {
 			return err
 		}
+		if err := requireBillingLaneV1TokenDrainedTx(tx, current.UserId, current.Id); err != nil {
+			return err
+		}
 		if previous != nil {
 			if current.Id != previous.Id || current.UserId != previous.UserId ||
 				current.CacheRevision != previous.CacheRevision {
@@ -573,41 +576,9 @@ func (token *Token) updateStatusForOwner(authVersion int64, groupVersion *int64,
 	var current Token
 	var previousStatus int
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		if groupVersion != nil {
-			if err := lockGroupNamespace(tx); err != nil {
-				return err
-			}
-			if err := validateGroupConfigVersionTx(tx, groupVersion); err != nil {
-				return err
-			}
-		}
-		if err := lockCredentialOwnerForWriteTx(tx, token.UserId, authVersion); err != nil {
-			return err
-		}
-		if err := lockForUpdate(tx).Where("id = ? AND user_id = ?", token.Id, token.UserId).First(&current).Error; err != nil {
-			return err
-		}
-		previousStatus = current.Status
-		if status == common.TokenStatusEnabled {
-			if current.ExpiredTime != -1 && current.ExpiredTime <= common.GetTimestamp() {
-				return common.NewMessage("Token has expired and cannot be enabled. Please modify the expiration time or set it to never expire")
-			}
-			if !current.UnlimitedQuota && current.RemainQuota <= 0 {
-				return common.NewMessage("Token quota is exhausted and cannot be enabled. Please modify the remaining quota or set it to unlimited")
-			}
-			if err := validateTokenGroupsForWriteTx(tx, &current); err != nil {
-				return err
-			}
-			if validateRouting != nil {
-				if err := validateRouting(&current); err != nil {
-					return err
-				}
-			}
-		}
-		if err := advanceTokenPermissionRevisionTx(tx, current.Id); err != nil {
-			return err
-		}
-		return tx.Model(&current).Update("status", status).Error
+		var err error
+		current, previousStatus, err = token.updateStatusForOwnerTx(tx, authVersion, groupVersion, validateRouting, status)
+		return err
 	})
 	if err == nil {
 		current.Status = status
@@ -617,11 +588,63 @@ func (token *Token) updateStatusForOwner(authVersion int64, groupVersion *int64,
 	return previousStatus, err
 }
 
+// updateStatusForOwnerTx retains the original status writer's checks, lock order,
+// revision mutation and errors in its caller's transaction. It does not COMMIT or
+// mutate the receiver. Ordinary callers still use the wrapper above; only the
+// dedicated, source-only lane fixture composes a same-transaction grant stop.
+// A caller must enter before acquiring grant/owner locks (namespace -> User ->
+// Key, or User -> Key for disable). No lane capability is exposed or enabled.
+func (token *Token) updateStatusForOwnerTx(tx *gorm.DB, authVersion int64, groupVersion *int64, validateRouting func(*Token) error, status int) (current Token, previousStatus int, err error) {
+	if groupVersion != nil {
+		if err := lockGroupNamespace(tx); err != nil {
+			return current, previousStatus, err
+		}
+		if err := validateGroupConfigVersionTx(tx, groupVersion); err != nil {
+			return current, previousStatus, err
+		}
+	}
+	if err := lockCredentialOwnerForWriteTx(tx, token.UserId, authVersion); err != nil {
+		return current, previousStatus, err
+	}
+	if err := lockForUpdate(tx).Where("id = ? AND user_id = ?", token.Id, token.UserId).First(&current).Error; err != nil {
+		return current, previousStatus, err
+	}
+	previousStatus = current.Status
+	if status == common.TokenStatusEnabled {
+		if err := requireBillingLaneV1TokenDrainedTx(tx, current.UserId, current.Id); err != nil {
+			return current, previousStatus, err
+		}
+		if current.ExpiredTime != -1 && current.ExpiredTime <= common.GetTimestamp() {
+			return current, previousStatus, common.NewMessage("Token has expired and cannot be enabled. Please modify the expiration time or set it to never expire")
+		}
+		if !current.UnlimitedQuota && current.RemainQuota <= 0 {
+			return current, previousStatus, common.NewMessage("Token quota is exhausted and cannot be enabled. Please modify the remaining quota or set it to unlimited")
+		}
+		if err := validateTokenGroupsForWriteTx(tx, &current); err != nil {
+			return current, previousStatus, err
+		}
+		if validateRouting != nil {
+			if err := validateRouting(&current); err != nil {
+				return current, previousStatus, err
+			}
+		}
+	}
+	if err := advanceTokenPermissionRevisionTx(tx, current.Id); err != nil {
+		return current, previousStatus, err
+	}
+	return current, previousStatus, tx.Model(&current).Update("status", status).Error
+}
+
 func (token *Token) SelectUpdate() error {
 	return DB.Transaction(func(tx *gorm.DB) error {
 		var current Token
 		if err := lockForUpdate(tx).Select("id", "user_id", "cache_revision").First(&current, token.Id).Error; err != nil {
 			return err
+		}
+		if token.Status == common.TokenStatusExhausted {
+			if err := requireBillingLaneV1TokenDrainedTx(tx, current.UserId, current.Id); err != nil {
+				return err
+			}
 		}
 		// A delayed expiry/exhaustion write must not overwrite a newer disabled
 		// state, which would make the old credential usable by read-only auth.
@@ -647,6 +670,9 @@ func (token *Token) deleteForOwner(authVersion ...int64) error {
 			if err := lockForUpdate(tx).Select("id").Where("user_id = ?", token.UserId).First(&Token{}, token.Id).Error; err != nil {
 				return err
 			}
+		}
+		if err := requireBillingLaneV1TokenDeletionDrainedTx(tx, token.UserId, token.Id); err != nil {
+			return err
 		}
 		if err := advanceTokenPermissionRevisionTx(tx, token.Id); err != nil {
 			return err
@@ -711,17 +737,33 @@ func IncreaseTokenQuota(tokenId int, key string, quota int) (err error) {
 // IncreaseTokenQuotaForRefund preserves the official rc.46 cache/batch/SQL
 // refund path. Non-refund settlement and compensation retain their existing API.
 func IncreaseTokenQuotaForRefund(tokenId int, key string, quota int) (err error) {
+	return IncreaseTokenQuotaForRefundWithCacheExecutor(tokenId, key, quota, nil)
+}
+
+// IncreaseTokenQuotaForRefundWithCacheExecutor lets the legacy refund observer
+// account for the existing Redis callback. A non-nil executor must schedule
+// it once, on the original pool, without waiting for its result or replaying
+// it. A nil executor preserves the ordinary scheduling path. The callback's
+// result is observation only and does not alter the batch or SQL result.
+func IncreaseTokenQuotaForRefundWithCacheExecutor(tokenId int, key string, quota int, enqueue func(func() error)) error {
 	if quota < 0 {
 		return errors.New("quota cannot be negative")
 	}
 	if common.RedisEnabled {
-		gopool.Go(func() {
+		updateCache := func() error {
 			// 守卫式增量：哈希不存在时跳过，由下次读取从数据库水合，
 			// 绝不创建只有配额字段的残缺哈希。
-			if _, err := cacheApplyTokenQuotaDelta(tokenId, key, int64(quota)); err != nil {
+			_, err := cacheApplyTokenQuotaDelta(tokenId, key, int64(quota))
+			if err != nil {
 				common.SysLog(common.LogText("failed to increase token quota: %s", err.Error()))
 			}
-		})
+			return err
+		}
+		if enqueue == nil {
+			gopool.Go(func() { _ = updateCache() })
+		} else {
+			enqueue(updateCache)
+		}
 	}
 	if common.BatchUpdateEnabled {
 		addNewRecord(BatchUpdateTypeTokenQuota, tokenId, quota)
@@ -730,15 +772,18 @@ func IncreaseTokenQuotaForRefund(tokenId int, key string, quota int) (err error)
 	return increaseTokenQuota(tokenId, quota)
 }
 
-func increaseTokenQuota(id int, quota int) (err error) {
-	err = DB.Model(&Token{}).Where("id = ?", id).Updates(
+func increaseTokenQuota(id int, quota int) error {
+	return increaseTokenQuotaResult(id, quota).Error
+}
+
+func increaseTokenQuotaResult(id int, quota int) *gorm.DB {
+	return DB.Model(&Token{}).Where("id = ?", id).Updates(
 		map[string]any{
 			"remain_quota":  gorm.Expr("remain_quota + ?", quota),
 			"used_quota":    gorm.Expr("used_quota - ?", quota),
 			"accessed_time": common.GetTimestamp(),
 		},
-	).Error
-	return err
+	)
 }
 
 func DecreaseTokenQuota(id int, key string, quota int) (err error) {
@@ -882,6 +927,10 @@ func BatchDeleteTokens(ids []int, userId int, authVersion ...int64) (int, error)
 		return 0, err
 	}
 	for _, token := range tokens {
+		if err := requireBillingLaneV1TokenDrainedTx(tx, token.UserId, token.Id); err != nil {
+			tx.Rollback()
+			return 0, err
+		}
 		if err := advanceTokenPermissionRevisionTx(tx, token.Id); err != nil {
 			tx.Rollback()
 			return 0, err

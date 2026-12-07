@@ -31,12 +31,22 @@ m = r.sub == p.sub && r.obj == p.obj && r.act == p.act && p.eft == "allow"
 `
 
 func Init(db *gorm.DB) error {
+	return initialize(db, common.IsMasterNode)
+}
+
+// InitFromDatabase loads the deployed policy without rewriting roles or rules.
+// Standalone runtime ownership must not grant schema/policy initialization.
+func InitFromDatabase(db *gorm.DB) error {
+	return initialize(db, false)
+}
+
+func initialize(db *gorm.DB, seedBuiltIns bool) error {
 	m, err := casbinmodel.NewModelFromString(modelText)
 	if err != nil {
 		return err
 	}
 	var e *casbin.SyncedEnforcer
-	if common.IsMasterNode {
+	if seedBuiltIns {
 		// Serving peers may reload at any time during startup.
 		err = db.Transaction(func(tx *gorm.DB) error {
 			if err := seedBuiltInRoles(tx); err != nil {

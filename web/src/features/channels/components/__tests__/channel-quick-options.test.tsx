@@ -350,3 +350,24 @@ describe('responses websocket quick option', () => {
     }
   )
 })
+
+test.each([
+  { base_url: 'https://ark.cn-beijing.volces.com', available: true },
+  { base_url: 'doubao-coding-plan', available: false },
+])(
+  'VolcEngine quick options honor the selected discovery endpoint $base_url',
+  ({ base_url, available }) => {
+    render(
+      <QuickOptionsHarness
+        channelType={45}
+        values={{ base_url }}
+        confirm={() => Promise.resolve(true)}
+      />
+    )
+    const toggle = screen.queryByRole('switch', {
+      name: 'Detect model updates',
+    })
+    if (available) expect(toggle).toBeVisible()
+    else expect(toggle).not.toBeInTheDocument()
+  }
+)

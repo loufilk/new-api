@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -49,20 +51,27 @@ func settleObservedTextBilling(ctx *gin.Context, info *relaycommon.RelayInfo, ac
 	return true, SettleBilling(ctx, info, actual)
 }
 
+var errBillingSettlementRecoveryIncomplete = errors.New("billing settlement recovery pass incomplete")
+
 // RecoverBillingSettlements bounds one pass and its concurrency. It performs
 // SQL-only settlement of explicit current snapshots, never provider replay or
 // a refund. The caller owns periodic scheduling and shutdown cancellation.
+// The count is selected work queued for a recovery attempt, not committed
+// settlements. Any failed attempt or log reconciliation makes the pass
+// incomplete; its original durable retry/terminal state remains authoritative.
 func RecoverBillingSettlements(ctx context.Context, limit int) (int, error) {
 	rows, err := model.GetReadyBillingSettlements(ctx, limit)
 	if err != nil {
 		return 0, err
 	}
 	var wg sync.WaitGroup
+	var incomplete atomic.Bool
 	jobs := make(chan model.BillingFinalization, len(rows))
 	for range min(4, len(rows)) {
 		wg.Go(func() {
 			defer func() {
 				if recover() != nil {
+					incomplete.Store(true)
 					common.SysError("billing settlement recovery worker panicked; durable lease retained")
 				}
 			}()
@@ -74,6 +83,7 @@ func RecoverBillingSettlements(ctx context.Context, limit int) (int, error) {
 				err := recoverBillingSettlement(operationCtx, receipt)
 				cancel()
 				if err != nil {
+					incomplete.Store(true)
 					code, class := model.BillingSettlementFailureCode(err)
 					common.SysError(fmt.Sprintf("billing settlement recovery incomplete: request_id=%q code=%s class=%s", receipt.RequestID, code, class))
 				}
@@ -108,11 +118,18 @@ send:
 			err := model.ReconcileBillingSettlementLog(logCtx, receipt)
 			cancel()
 			if err != nil {
+				incomplete.Store(true)
 				common.SysError("billing settled usage log projection remains pending")
 			}
 		}
 	}
-	return processed, ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return processed, err
+	}
+	if incomplete.Load() {
+		return processed, errBillingSettlementRecoveryIncomplete
+	}
+	return processed, nil
 }
 
 func recoverBillingSettlement(ctx context.Context, receipt model.BillingFinalization) error {
@@ -174,8 +191,23 @@ func recoverBillingSettlement(ctx context.Context, receipt model.BillingFinaliza
 // estimate. Empty, locally counted or explicitly estimated usage is not new
 // recovery authority, even if existing pricing bills a flat/tool fee.
 func canRecoverObservedTextSettlement(ctx *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) bool {
-	if info == nil || info.IsPlayground || !info.IsStream || info.RelayMode != relayconstant.RelayModeChatCompletions || info.RelayFormat != types.RelayFormatOpenAI || info.GetFinalRequestRelayFormat() != types.RelayFormatOpenAI {
+	if info == nil || info.IsPlayground || info.RelayMode != relayconstant.RelayModeChatCompletions || info.RelayFormat != types.RelayFormatOpenAI || info.GetFinalRequestRelayFormat() != types.RelayFormatOpenAI {
 		return false
+	}
+	if !info.IsStream {
+		// Non-stream recovery requires affirmative proof from the actual native
+		// decoder. Do not infer it from calculated amounts, fallback usage or an
+		// older attempt. The existing v1 owner snapshot and worker are unchanged.
+		if !info.NativeBufferedOpenAIChatUsage || info.ChannelMeta == nil || info.ChannelType != constant.ChannelTypeOpenAI ||
+			info.QuotaClamp != nil || !relaycommon.IsPlainNativeBufferedChatUsage(usage) ||
+			info.VendorToolUsage != nil || strings.HasSuffix(info.GetBillingModelName(), "search-preview") ||
+			info.ResponsesUsageInfo != nil && len(info.ResponsesUsageInfo.BuiltInTools) != 0 ||
+			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseUsageIncomplete) ||
+			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseUsageUnconfirmed) ||
+			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamResponseDecodeFailed) ||
+			common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamExplicitRejection) {
+			return false
+		}
 	}
 	if usage == nil || common.GetContextKeyBool(ctx, constant.ContextKeyLocalCountTokens) || usage.BillingUsage != nil && usage.BillingUsage.Estimated {
 		return false

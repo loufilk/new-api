@@ -11,7 +11,6 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 
-	"github.com/bytedance/gopkg/util/gopool"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	gormlogger "gorm.io/gorm/logger"
@@ -909,6 +908,11 @@ func (user *User) UpdateWithTx(tx *gorm.DB, updatePassword bool) error {
 	// whether this request actually changes authentication-sensitive state;
 	// partial self-profile updates intentionally leave role/status/group empty.
 	groupChanged := newUser.Group != "" && current.Group != newUser.Group
+	if groupChanged {
+		if err := requireBillingLaneV1UserDrainedTx(tx, user.Id); err != nil {
+			return err
+		}
+	}
 	authChanged := (updatePassword && current.Password != newUser.Password) ||
 		(newUser.Role != 0 && current.Role != newUser.Role) ||
 		(newUser.Status != 0 && current.Status != newUser.Status) ||
@@ -979,6 +983,11 @@ func (user *User) EditWithTx(tx *gorm.DB, updatePassword bool) error {
 		return err
 	}
 	groupChanged := current.Group != newUser.Group
+	if groupChanged {
+		if err := requireBillingLaneV1UserDeletionDrainedTx(tx, user.Id); err != nil {
+			return err
+		}
+	}
 	authChanged := (updatePassword && current.Password != newUser.Password) || groupChanged
 	if authChanged {
 		newUser.AuthVersion, err = IncrementUserAuthVersionWithTx(tx, user.Id)
@@ -1117,6 +1126,9 @@ func (user *User) delete(identity *AuthSessionIdentity, guards ...*AdminUserMuta
 			}
 		}
 		var err error
+		if err := requireBillingLaneV1UserDeletionDrainedTx(tx, user.Id); err != nil {
+			return err
+		}
 		nextAuthVersion, err = IncrementUserAuthVersionWithTx(tx, user.Id)
 		if err != nil {
 			return err
@@ -1157,6 +1169,9 @@ func (user *User) hardDelete(guard *AdminUserMutationGuard) (int64, error) {
 			}
 		}
 		var err error
+		if err := requireBillingLaneV1UserDeletionDrainedTx(tx, user.Id); err != nil {
+			return err
+		}
 		deletedAuthVersion, err = IncrementUserAuthVersionWithTx(tx, user.Id)
 		if err != nil {
 			return err
@@ -1462,7 +1477,7 @@ func GetUserGroup(id int, fromDB bool) (group string, err error) {
 	defer func() {
 		// Update Redis cache asynchronously on successful DB read
 		if shouldUpdateRedis(fromDB, err) {
-			gopool.Go(func() {
+			submitUserAuthCacheHydration(func() {
 				if err := RefreshUserGroupCache(id); err != nil {
 					common.SysLog(common.LogText("failed to update user group cache: %s", err.Error()))
 				}
@@ -1491,7 +1506,7 @@ func GetUserSetting(id int, fromDB bool) (settingMap dto.UserSetting, err error)
 	defer func() {
 		// Update Redis cache asynchronously on successful DB read
 		if shouldUpdateRedis(fromDB, err) {
-			gopool.Go(func() {
+			submitUserAuthCacheHydration(func() {
 				if err := PublishUserAuthCache(id); err != nil {
 					common.SysLog(common.LogText("failed to update user setting cache: %s", err.Error()))
 				}
@@ -1554,22 +1569,22 @@ func UpdateUserUsedQuota(id int, quota int) {
 	}
 }
 
-func updateUserUsedQuotaAndRequestCount(id int, quota int, count int) {
-	err := DB.Model(&User{}).Where("id = ?", id).Updates(
+func updateUserUsedQuotaAndRequestCount(id int, quota int, count int) *gorm.DB {
+	result := DB.Model(&User{}).Where("id = ?", id).Updates(
 		map[string]interface{}{
 			"used_quota":    gorm.Expr("used_quota + ?", quota),
 			"request_count": gorm.Expr("request_count + ?", count),
 		},
-	).Error
-	if err != nil {
-		common.SysLog(common.LogText("failed to update user used quota and request count: %s", err.Error()))
-		return
+	)
+	if result.Error != nil {
+		common.SysLog(common.LogText("failed to update user used quota and request count: %s", result.Error.Error()))
 	}
 
 	//// 更新缓存
 	//if err := invalidateUserCache(id); err != nil {
 	//	common.SysError("failed to invalidate user cache: " + err.Error())
 	//}
+	return result
 }
 
 // GetUsernameById gets username from Redis first, falls back to DB if needed
@@ -1577,7 +1592,7 @@ func GetUsernameById(id int, fromDB bool) (username string, err error) {
 	defer func() {
 		// Update Redis cache asynchronously on successful DB read
 		if shouldUpdateRedis(fromDB, err) {
-			gopool.Go(func() {
+			submitUserAuthCacheHydration(func() {
 				if err := PublishUserAuthCache(id); err != nil {
 					common.SysLog(common.LogText("failed to update user name cache: %s", err.Error()))
 				}

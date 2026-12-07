@@ -113,10 +113,12 @@ func runApplication(mode string) error {
 	kitutil.SetSystemErrorLogging(common.SysError)
 
 	safeToCloseResources := true
+	var workerOwner *standaloneWorkerOwner
 	defer func() {
 		if !safeToCloseResources {
 			return
 		}
+		workerOwner.close()
 		if common.RDB != nil {
 			if err := common.RDB.Close(); err != nil {
 				common.SysError("failed to close Redis: " + err.Error())
@@ -130,15 +132,67 @@ func runApplication(mode string) error {
 	// 加载环境变量
 	common.InitEnv()
 
+	// This policy describes a serving process, not a migration or CLI job.
+	// Reject unsupported profiles before extension registration, database/Redis
+	// initialization, or bind. Keep existing migration and NODE_TYPE semantics.
+	role := os.Getenv(processRoleEnv)
+	adminReadIngress, err := parseAdminReadIngress(os.Getenv(adminReadIngressEnv), adminReadIngressLaunch{
+		role: role, nodeType: os.Getenv("NODE_TYPE"), managedServe: mode == model.IM21Serve,
+		bindAddress: os.Getenv("HTTP_BIND_ADDRESS"), fallbackHost: os.Getenv("HOST"),
+		hasDesktopProof: os.Getenv("NEW_API_ELECTRON_STARTUP_PROOF") != "",
+	})
+	if err != nil {
+		return err
+	}
+	var processPolicy servingProcessPolicy
+	if mode != model.IM21Migrate {
+		processPolicy, err = parseServingProcessLaunch(role, os.Getenv(processProfileEnv), common.IsMasterNode, mode == model.IM21Serve, os.Getenv("NEW_API_ELECTRON_STARTUP_PROOF") != "")
+		if err != nil {
+			return err
+		}
+	} else if os.Getenv(processProfileEnv) != "" || role != "" && role != "combined" {
+		return errors.New("managed migrator requires the combined profile; standalone roles are serving processes")
+	}
+	if processPolicy.standalone() {
+		// This selects legacy scheduling branches only. It neither changes
+		// database authority nor proves that a previous writer stopped.
+		common.IsMasterNode = processPolicy.masterWorkers()
+		if err := jsplugin.DefaultRegistry.RejectUntrackedScheduledHooks(); err != nil {
+			return err
+		}
+	}
+
 	logger.SetupLogger()
 
 	if !common.IM21RolloutActive() && model.UserGroupPricingEnabled() {
 		return errors.New("USER_GROUP_PRICING_ENABLED must be disabled during locked rollout")
 	}
-	app := newApplicationRuntime()
+	app, err := newServingApplicationRuntime()
+	if err != nil {
+		return fmt.Errorf("failed to install process writer drains: %w", err)
+	}
+	started := false
+	// Startup plugin synchronization can admit asynchronous hook/refresh work
+	// before the HTTP listener exists. Join it on every startup error before
+	// the earlier shared-resource closer runs.
+	defer func() {
+		if !started && !app.drainStartupWorkers() {
+			safeToCloseResources = false
+		}
+	}()
+	app.pluginRefresh = lifecycle.NewGroup()
+	if err := service.BindProviderPluginRuntime(app.workers, app.pluginRefresh); err != nil {
+		return err
+	}
 	if err := registerStartupExtensions(app.workers); err != nil {
 		return err
 	}
+	if processPolicy.standalone() {
+		if err := extension.Default().ValidateStandaloneManifest([]string{imagegen.ExtensionName, chuanapi.ExtensionName}); err != nil {
+			return err
+		}
+	}
+	var workerOwnerFailures <-chan error
 	if mode != "" {
 		if err := model.InitIM21Databases(mode); err != nil {
 			return err
@@ -148,12 +202,31 @@ func runApplication(mode string) error {
 			return nil
 		}
 	}
-	err := initServingResources(mode == model.IM21Serve)
+	if processPolicy.standalone() && processPolicy.role == string(extension.ProcessWorker) {
+		ownerCtx, finish := context.WithTimeout(context.Background(), 5*time.Second)
+		workerOwner, err = acquireStandaloneWorkerOwner(ownerCtx, model.DB)
+		finish()
+		if err != nil {
+			return err
+		}
+		workerOwnerFailures = workerOwner.failures
+		workerOwner.monitor(app)
+	}
+	err = initServingResourcesForProcess(mode == model.IM21Serve, processPolicy.standalone())
 	if err != nil {
 		return fmt.Errorf("failed to initialize resources: %w", err)
 	}
+	if err := service.ConfigureBillingAccountAdmissionRuntime(os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
+		return fmt.Errorf("failed to configure account admission: %w", err)
+	}
+	// Opt-in shadow writes must not first discover a missing/incompatible table
+	// inside a customer's financial settlement. Readiness never migrates.
+	if err := model.CheckBillingProjectionProducerReady(context.Background(), model.DB); err != nil {
+		return err
+	}
 
 	common.SysLog(common.LogText("New API %s started", common.Version))
+	common.SysLog(processPolicy.description())
 	if os.Getenv("GIN_MODE") != "debug" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -192,13 +265,16 @@ func runApplication(mode string) error {
 	// The first plugin sync finishes before the server accepts requests, so no
 	// request runs without the uploaded plugins.
 	if err := controller.SyncTaskPluginsOnceContext(context.Background()); err != nil {
+		if processPolicy.standalone() {
+			return fmt.Errorf("standalone startup plugin synchronization failed: %w", err)
+		}
 		service.SyncTopicLoadFailed(model.SyncTopicPlugins, err)
 		common.SysError("startup plugin load failed: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
 
 	// Every node reloads a topic within seconds of a write to it on any node.
 	// The periodic reloads below stay for writes that do not bump a topic.
-	service.RegisterSyncTopic(model.SyncTopicOptions, func(context.Context) error { return model.LoadOptionsFromDatabase() })
+	service.RegisterSyncTopic(model.SyncTopicOptions, model.LoadOptionsFromDatabaseContext)
 	if common.MemoryCacheEnabled || common.IsMasterNode {
 		service.RegisterSyncTopic(model.SyncTopicChannels, func(ctx context.Context) error {
 			if common.MemoryCacheEnabled {
@@ -238,10 +314,17 @@ func runApplication(mode string) error {
 	// (DB-lease dedup across masters + run history), then start the runner that
 	// schedules and executes them. Master-only execution and the UpdateTask
 	// switch are enforced inside the runner and each handler's Enabled().
-	if err := extension.Default().ApplyLifecycle(extension.PhaseBeforeBackgroundWorkers); err != nil {
+	if processPolicy.standalone() {
+		err = extension.Default().ApplyLifecycleForProcess(extension.PhaseBeforeBackgroundWorkers, extension.ProcessRole(processPolicy.role))
+	} else {
+		err = extension.Default().ApplyLifecycle(extension.PhaseBeforeBackgroundWorkers)
+	}
+	if err != nil {
 		return fmt.Errorf("failed to apply extension startup lifecycle: %w", err)
 	}
-	controller.RegisterScheduledSystemTasks()
+	if !processPolicy.standalone() || processPolicy.masterWorkers() {
+		controller.RegisterScheduledSystemTasks()
+	}
 
 	if os.Getenv("BATCH_UPDATE_ENABLED") == "true" {
 		common.BatchUpdateEnabled = true
@@ -264,11 +347,17 @@ func runApplication(mode string) error {
 	InjectGoogleAnalytics()
 
 	// 设置路由
-	if err := router.SetRouter(server, router.WebAssets{
+	assets := router.WebAssets{
 		BuildFS:   buildFS,
 		IndexPage: indexPage,
 		Disabled:  frontendAssetsDisabled,
-	}); err != nil {
+	}
+	if processPolicy.standalone() {
+		err = router.SetProcessRouter(server, assets, extension.ProcessRole(processPolicy.role))
+	} else {
+		err = router.SetRouter(server, assets)
+	}
+	if err != nil {
 		return fmt.Errorf("failed to initialize routes: %w", err)
 	}
 	var port = os.Getenv("PORT")
@@ -276,12 +365,23 @@ func runApplication(mode string) error {
 		port = strconv.Itoa(*common.Port)
 	}
 
+	listenAddress := httpListenAddress(port)
+	httpIngress := desktopStartupHandler(server, httpBindHost(), os.Getenv("NEW_API_ELECTRON_STARTUP_PROOF"))
+	if adminReadIngress {
+		httpIngress, err = newAdminReadIngress(server)
+		if err != nil {
+			return err
+		}
+		listenAddress = net.JoinHostPort(adminReadIngressBindHost, port)
+		common.SysLog("isolated admin aggregate ingress enabled; combined worker ownership unchanged")
+	}
 	srv := &http.Server{
-		Addr:              httpListenAddress(port),
-		Handler:           app.gate.Wrap(desktopStartupHandler(server, httpBindHost(), os.Getenv("NEW_API_ELECTRON_STARTUP_PROOF"))),
-		ReadHeaderTimeout: 15 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		MaxHeaderBytes:    1 << 20,
+		Addr:                         listenAddress,
+		Handler:                      app.gate.Wrap(httpIngress),
+		DisableGeneralOptionsHandler: adminReadIngress,
+		ReadHeaderTimeout:            15 * time.Second,
+		IdleTimeout:                  120 * time.Second,
+		MaxHeaderBytes:               1 << 20,
 	}
 
 	listener, err := net.Listen("tcp", srv.Addr)
@@ -292,7 +392,8 @@ func runApplication(mode string) error {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(quit)
 	safeToCloseResources = false
-	app.Start(balanceInterval, os.Getenv("ENABLE_PPROF") == "true")
+	app.StartProcess(processPolicy, balanceInterval, os.Getenv("ENABLE_PPROF") == "true")
+	started = true
 	if err := common.StartPyroScope(); err != nil {
 		common.SysError("start pyroscope error: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
@@ -310,6 +411,12 @@ func runApplication(mode string) error {
 			common.SysError(runErr.Error())
 		}
 	case err := <-app.workers.Failures():
+		runErr = err
+		common.SysError(err.Error())
+	case err := <-app.pluginRefresh.Failures():
+		runErr = err
+		common.SysError(err.Error())
+	case err := <-workerOwnerFailures:
 		runErr = err
 		common.SysError(err.Error())
 	}
@@ -405,6 +512,10 @@ func registerStartupExtensions(workers *lifecycle.Group) error {
 }
 
 func initServingResources(managed bool) error {
+	return initServingResourcesForProcess(managed, false)
+}
+
+func initServingResourcesForProcess(managed, standalone bool) error {
 	var err error
 	// Initialize model settings
 	ratio_setting.InitRatioSettings()
@@ -442,13 +553,21 @@ func initServingResources(managed bool) error {
 			return err
 		}
 	}
+	if err := model.CheckBillingAccountAdmissionStartup(context.Background(), model.DB, os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
+		return err
+	}
 	// Before the loads below: a write made while they run is reloaded later.
 	service.ReadStartupSyncRevisions()
-	if err = authz.Init(model.DB); err != nil {
+	if standalone {
+		err = authz.InitFromDatabase(model.DB)
+	} else {
+		err = authz.Init(model.DB)
+	}
+	if err != nil {
 		common.FatalLog(common.LogText("failed to initialize authorization: %s", err.Error()))
 		return err
 	}
-	if common.IsMasterNode {
+	if common.IsMasterNode && !standalone {
 		// The master rewrote the built-in role policies.
 		model.BumpSyncTopic(model.SyncTopicAuthz)
 	}
@@ -459,7 +578,13 @@ func initServingResources(managed bool) error {
 		}
 	}
 
-	model.CheckSetup()
+	if standalone {
+		// Initial setup belongs to the explicit control API. Runtime startup
+		// only reads this state; it does not backfill setup rows on a worker.
+		constant.Setup = model.GetSetup() != nil
+	} else {
+		model.CheckSetup()
+	}
 
 	// The managed migrator already completed these option conversions.
 	if common.IsMasterNode && !managed {
@@ -469,7 +594,16 @@ func initServingResources(managed bool) error {
 		// ChuanAPI still uses legacy sensitive-word options and per-group
 		// exemptions. Do not convert them into the upstream global filter.
 	}
-	model.InitOptionMap()
+	if standalone || os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON") != "" {
+		// A selected runtime must not admit paid work from defaults or a partial
+		// option load. The strict loader returns fixed, non-sensitive errors;
+		// startup aborts before background producers and the HTTP listener.
+		if err := model.InitOptionMapStrict(); err != nil {
+			return err
+		}
+	} else {
+		model.InitOptionMap()
+	}
 
 	// 清理旧的磁盘缓存文件
 	common.CleanupOldCacheFiles()

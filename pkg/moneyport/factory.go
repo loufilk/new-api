@@ -65,9 +65,10 @@ var (
 // before request handling. It has no process-global singleton; the host owns the
 // active registry reference.
 type FactoryRegistry struct {
-	mu        sync.RWMutex
-	frozen    bool
-	factories map[string]FundingFactory
+	mu              sync.RWMutex
+	frozen          bool
+	factories       map[string]FundingFactory
+	walletAdmission *walletAdmissionBinding
 }
 
 func NewFactoryRegistry() *FactoryRegistry {
@@ -77,6 +78,10 @@ func NewFactoryRegistry() *FactoryRegistry {
 func normalizeSource(source string) string { return strings.ToLower(strings.TrimSpace(source)) }
 
 func (r *FactoryRegistry) Register(source string, factory FundingFactory) error {
+	return r.register(source, factory, nil)
+}
+
+func (r *FactoryRegistry) register(source string, factory FundingFactory, admission *walletAdmissionBinding) error {
 	if r == nil {
 		return errors.New("moneyport: nil funding factory registry")
 	}
@@ -97,6 +102,9 @@ func (r *FactoryRegistry) Register(source string, factory FundingFactory) error 
 		return fmt.Errorf("moneyport: duplicate funding factory %q", source)
 	}
 	r.factories[source] = factory
+	if admission != nil {
+		r.walletAdmission = admission
+	}
 	return nil
 }
 

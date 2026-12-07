@@ -1,6 +1,7 @@
 package authz
 
 import (
+	"database/sql"
 	"net/url"
 	"os"
 	"strings"
@@ -14,6 +15,32 @@ import (
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 )
+
+func TestStandaloneAuthorizationInitOnlyReadsDeployedPolicyPostgreSQL(t *testing.T) {
+	db := openAuthzPostgresSchema(t)
+	previousMaster := common.IsMasterNode
+	common.IsMasterNode = true
+	t.Cleanup(func() { common.IsMasterNode = previousMaster })
+	require.NoError(t, Init(db))
+	var before []model.CasbinRule
+	require.NoError(t, db.Order("id").Find(&before).Error)
+	require.NotEmpty(t, before)
+	for range 2 {
+		require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+			// A standalone worker can own scheduling while authorization stays
+			// a read-only initialization. PostgreSQL rejects any accidental seed.
+			require.NoError(t, InitFromDatabase(tx))
+			require.NoError(t, ReloadPolicy())
+			return nil
+		}, &sql.TxOptions{ReadOnly: true}))
+	}
+	require.NoError(t, InitFromDatabase(db))
+	var after []model.CasbinRule
+	require.NoError(t, db.Order("id").Find(&after).Error)
+	assert.Equal(t, before, after)
+	assert.True(t, Can(42, common.RoleAdminUser, ChannelRead))
+	assert.False(t, Can(42, common.RoleAdminUser, ChannelSensitiveWrite))
+}
 
 const legacyScopedPoliciesPostgresSchema = "authz_legacy_scoped_policies_pg"
 

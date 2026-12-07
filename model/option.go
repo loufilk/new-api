@@ -28,13 +28,89 @@ type Option struct {
 }
 
 func AllOption() ([]*Option, error) {
+	return AllOptionContext(context.Background())
+}
+
+// AllOptionContext propagates cancellation through the SQL pool wait, query and
+// row read. A canceled read is not an applicable option snapshot. The caller
+// must supply a non-nil context; the legacy wrapper remains unbounded.
+func AllOptionContext(ctx context.Context) ([]*Option, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	var options []*Option
-	var err error
-	err = DB.Find(&options).Error
+	err := DB.WithContext(ctx).Find(&options).Error
+	if err == nil {
+		err = ctx.Err()
+	}
 	return options, err
 }
 
 func InitOptionMap() {
+	seedOptionMapDefaults()
+	if err := LoadOptionsFromDatabase(); err != nil {
+		common.SysError(common.LogText("failed to load options from database: %s", err.Error()))
+	}
+}
+
+// InitOptionMapStrict is a startup-only alternative for a caller that must not
+// serve on defaults after a failed option load. Call it INSTEAD OF InitOptionMap,
+// after the DB is open and before any runtime producer or listener. The loader
+// may already have published partial state when this returns an error: abort
+// startup rather than retrying in-process or treating prior state as current.
+// This does not prove an atomic or still-fresh cross-instance snapshot.
+func InitOptionMapStrict() error {
+	if DB == nil {
+		return errStrictStartupOptionLoad
+	}
+	return initOptionMapStrictWith(seedOptionMapDefaults, LoadOptionsFromDatabase, func() startupOptionState {
+		return startupOptionState{
+			groupInitialized: groupConfigVersionInitialized.Load(),
+			groupInvalid:     groupConfigRuntimeInvalid.Load(),
+			quota:            *operation_setting.GetQuotaSetting(),
+		}
+	})
+}
+
+var (
+	errStrictStartupOptionLoad  = errors.New("startup options could not be loaded")
+	errStrictStartupGroupState  = errors.New("startup group options are not ready")
+	errStrictStartupQuotaOption = errors.New("startup quota reservation options are invalid")
+)
+
+type startupOptionState struct {
+	groupInitialized, groupInvalid bool
+	quota                          operation_setting.QuotaSetting
+}
+
+func initOptionMapStrictWith(seed func(), load func() error, state func() startupOptionState) error {
+	seed()
+	if err := load(); err != nil {
+		// Deliberately do not wrap the cause: database errors and option
+		// parsing errors can include customer or configuration data.
+		return errStrictStartupOptionLoad
+	}
+	current := state()
+	if !current.groupInitialized || current.groupInvalid {
+		// The normal loader's group reconciliation can invalidate runtime
+		// state without returning a load error.
+		return errStrictStartupGroupState
+	}
+	for _, option := range [...]struct{ key, value string }{
+		{"quota_setting.output_reserve_mode", current.quota.OutputReserveMode},
+		{"quota_setting.pre_consume_multiplier", strconv.FormatFloat(current.quota.PreConsumeMultiplier, 'g', -1, 64)},
+		{"quota_setting.trust_quota_usd", strconv.FormatFloat(current.quota.TrustQuotaUSD, 'g', -1, 64)},
+	} {
+		// Use the existing save-time validity rules. Unlike an admin write,
+		// the general stored-row loader can accept an invalid enum string.
+		if operation_setting.ValidateQuotaOption(option.key, option.value) != nil {
+			return errStrictStartupQuotaOption
+		}
+	}
+	return nil
+}
+
+func seedOptionMapDefaults() {
 	common.OptionMapRWMutex.Lock()
 	common.OptionMap = make(map[string]string)
 	common.OptionMap[AccountPoolEnabledKey] = "false"
@@ -209,14 +285,21 @@ func InitOptionMap() {
 	}
 
 	common.OptionMapRWMutex.Unlock()
-	if err := LoadOptionsFromDatabase(); err != nil {
-		common.SysError(common.LogText("failed to load options from database: %s", err.Error()))
-	}
 }
 
 // LoadOptionsFromDatabase applies every stored option. A failed read keeps
 // the options in memory as they are.
-func LoadOptionsFromDatabase() (loadErr error) {
+func LoadOptionsFromDatabase() error {
+	return LoadOptionsFromDatabaseContext(context.Background())
+}
+
+// LoadOptionsFromDatabaseContext makes only the option snapshot SELECT
+// cancellation-aware. Keep the read inside the existing lock order: option
+// writers are not all versioned, so reading before the locks can publish stale
+// state after an administrator's newer write. Mutex acquisition and subsequent
+// dependent-cache refreshes remain context-unaware. Once the read is accepted,
+// finish the existing application sequence without mid-apply cancellation checks.
+func LoadOptionsFromDatabaseContext(ctx context.Context) (loadErr error) {
 	requestPolicyOptionMutex.Lock()
 	defer requestPolicyOptionMutex.Unlock()
 	groupConfigRuntimeMutex.Lock()
@@ -232,7 +315,7 @@ func LoadOptionsFromDatabase() (loadErr error) {
 	defer passkeyOptionMutex.Unlock()
 	modelSquareOptionMu.Lock()
 	defer modelSquareOptionMu.Unlock()
-	options, err := AllOption()
+	options, err := AllOptionContext(ctx)
 	if err != nil {
 		groupConfigRuntimeInvalid.Store(true)
 		common.SysError("failed to reload options from database: " + common.MaskSensitiveLogInfo(err.Error()))
@@ -315,7 +398,11 @@ func LoadOptionsFromDatabase() (loadErr error) {
 
 // Compatibility wrapper for existing background workers and tests.
 func loadOptionsFromDatabase() {
-	if err := LoadOptionsFromDatabase(); err != nil {
+	loadOptionsFromDatabaseContext(context.Background())
+}
+
+func loadOptionsFromDatabaseContext(ctx context.Context) {
+	if err := LoadOptionsFromDatabaseContext(ctx); err != nil {
 		common.SysError("failed to reload options: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
 }

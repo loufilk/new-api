@@ -310,7 +310,7 @@ func groupRatioKeysTx(tx *gorm.DB) (map[string]float64, error) {
 }
 
 func commitGroupCatalogVersion(version int64) {
-	if err := applyGroupConfigInvalidation(version, nil, true); err != nil {
+	if err := applyCommittedGroupConfigInvalidation(version); err != nil {
 		common.SysError("group catalog runtime refresh failed: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
 	if err := PublishGroupConfigInvalidation(version, nil); err != nil {
@@ -329,6 +329,9 @@ func UpdateGroupCatalog(ctx context.Context, request GroupCatalogSnapshot, ident
 	var version int64
 	err = DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockGroupNamespace(tx); err != nil {
+			return err
+		}
+		if err := requireBillingLaneV1NamespaceDrainedTx(tx); err != nil {
 			return err
 		}
 		if err := authorizeGroupRenameTx(tx, &identity); err != nil {
@@ -458,6 +461,9 @@ func UpdateUserGroupEntitlements(ctx context.Context, userID int, expected *int6
 	var version int64
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockGroupNamespace(tx); err != nil {
+			return err
+		}
+		if err := requireBillingLaneV1NamespaceDrainedTx(tx); err != nil {
 			return err
 		}
 		if err := authorizeGroupRenameTx(tx, &identity); err != nil {

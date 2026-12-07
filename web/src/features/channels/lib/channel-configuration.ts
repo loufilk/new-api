@@ -23,11 +23,11 @@ import {
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_TASK_PLUGIN,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
-  MODEL_FETCHABLE_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../constants'
 import { CHANNEL_TYPE_ADVANCED_CUSTOM } from './advanced-custom'
 import { channelFormSchema, type ChannelFormValues } from './channel-form'
+import { isBuiltinChannelModelFetchable } from './model-discovery-capability'
 import { supportsResponsesWebSocket } from './responses-websocket'
 
 export type ChannelProviderTarget =
@@ -200,7 +200,7 @@ export function getChannelConfigurationState(
       values.disable_task_polling_sleep
     ),
     upstreamModelDetection:
-      (MODEL_FETCHABLE_TYPES.has(values.type) ||
+      (isBuiltinChannelModelFetchable(values) ||
         (pluginChannel && plugin?.provider === true)) &&
       Boolean(
         values.upstream_model_update_check_enabled ||

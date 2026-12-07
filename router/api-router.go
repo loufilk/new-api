@@ -21,10 +21,7 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 		Engine: router, UserUsableGroups: service.GetUserUsableGroups, UserGroupRatio: service.GetUserGroupRatio,
 	}
 	// Probes must stay independent of the Redis-backed API limiter and caches.
-	for _, method := range []string{"GET", "HEAD"} {
-		router.Handle(method, "/api/healthz", middleware.DisableCache(), controller.GetHealthz)
-		router.Handle(method, "/api/readyz", middleware.DisableCache(), controller.GetReadyz)
-	}
+	setProbeRoutes(router)
 	// Keep the read-only browser identity probe inside the refresh cookie path.
 	// Cache protection precedes every rejecting middleware, including the
 	// limiter. The console module attaches the handler to this scope.

@@ -21,6 +21,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
+	"github.com/QuantumNous/new-api/pkg/lifecycle"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 
@@ -148,10 +149,17 @@ func PluginCredentialHookContext(ctx context.Context, plugin *jsplugin.LoadedPlu
 // per credential at a time: single-flight on this node, and a refresh lock of
 // the channel for every node. The plugin call holds no channel lock.
 type PluginCredentialRefresher struct {
-	group singleflight.Group
+	group       singleflight.Group
+	lifecycleMu sync.Mutex
+	owner       *lifecycle.Group
+	started     bool
 }
 
 var pluginCredentialRefresher = &PluginCredentialRefresher{}
+
+// ErrPluginRuntimeDraining is local admission refusal, not a provider or
+// credential failure. No refresh leader has been dispatched for this result.
+var ErrPluginRuntimeDraining = errors.New("plugin runtime is draining")
 
 // RefreshPluginCredential refreshes the credential line a request or the
 // background scan used, at keyIndex of the channel's keys. It returns the line
@@ -166,7 +174,9 @@ func (r *PluginCredentialRefresher) Refresh(ctx context.Context, channelID, keyI
 	sum := sha256.Sum256([]byte(line))
 	flight := r.group.DoChan(strconv.Itoa(channelID)+":"+hex.EncodeToString(sum[:]), func() (any, error) {
 		// The call is shared, so no single caller's cancellation ends it.
-		return refreshPluginCredentialLine(channelID, keyIndex, line)
+		return r.runOwnedRefresh(func(work context.Context) (string, error) {
+			return refreshPluginCredentialLine(work, channelID, keyIndex, line)
+		})
 	})
 	select {
 	case result := <-flight:
@@ -179,7 +189,32 @@ func (r *PluginCredentialRefresher) Refresh(ctx context.Context, channelID, keyI
 	}
 }
 
-func refreshPluginCredentialLine(channelID, keyIndex int, used string) (string, error) {
+// The singleflight leader, not each waiting caller, owns the write lifetime.
+// A canceled waiter may return while the leader is still tracked. Admission
+// after drain performs no refresh. The synchronous executor keeps completion
+// tied to the actual refresh return even if a legacy SQL/notification ignores
+// context; a shutdown timeout must then leave shared pools open.
+func (r *PluginCredentialRefresher) runOwnedRefresh(fn func(context.Context) (string, error)) (string, error) {
+	r.lifecycleMu.Lock()
+	r.started = true
+	owner := r.owner
+	r.lifecycleMu.Unlock()
+	if owner == nil {
+		return fn(context.Background())
+	}
+	var value string
+	err := errors.New("plugin credential refresh did not complete")
+	if !owner.Submit("plugin-credential-refresh-leader", func(run func()) { run() },
+		func(_ context.Context, work context.Context) { value, err = fn(work) }) {
+		return "", ErrPluginRuntimeDraining
+	}
+	return value, err
+}
+
+func refreshPluginCredentialLine(work context.Context, channelID, keyIndex int, used string) (string, error) {
+	if err := work.Err(); err != nil {
+		return "", err
+	}
 	usedCredential, ok := jsplugin.ParseCredential(used)
 	if !ok {
 		return "", errors.New("channel key is not a plugin credential")
@@ -190,7 +225,7 @@ func refreshPluginCredentialLine(channelID, keyIndex int, used string) (string, 
 	storedElsewhere := false
 	// A refresh waits for another one of the channel at most as long as that
 	// one's plugin call may take.
-	lockCtx, cancelLock := context.WithTimeout(context.Background(), pluginCredentialHookTimeout)
+	lockCtx, cancelLock := context.WithTimeout(work, pluginCredentialHookTimeout)
 	defer cancelLock()
 	err := model.WithPluginCredentialRefreshLock(lockCtx, channelID, func() error {
 		channel, err := model.GetChannelById(channelID, true)
@@ -215,7 +250,7 @@ func refreshPluginCredentialLine(channelID, keyIndex int, used string) (string, 
 			current, storedElsewhere = lines[index], true
 			return nil
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), pluginCredentialHookTimeout)
+		ctx, cancel := context.WithTimeout(work, pluginCredentialHookTimeout)
 		defer cancel()
 		ctx = PluginCredentialHookContext(ctx, plugin, channel.GetBaseURL(), channel.GetSetting().Proxy)
 		result, err := plugin.CallRefresh(ctx, jsplugin.CredentialContext{BaseURL: channel.GetBaseURL(), Credential: usedCredential.Data, Config: plugin.ChannelConfigFor(channel.GetOtherSettings().PluginConfig)})
@@ -381,6 +416,12 @@ func InvalidatePluginKeyToken(plugin *jsplugin.LoadedPlugin, channelID int, line
 // ErrPluginCredentialNeedsLogin, an expired one whose refresh failed
 // ErrPluginCredentialRefreshFailed. A static key is returned as it is.
 func FreshPluginCredentialLine(ctx context.Context, plugin *jsplugin.LoadedPlugin, channelID, keyIndex int, line string) (string, error) {
+	return freshPluginCredentialLine(ctx, plugin, channelID, keyIndex, line, false)
+}
+
+// Only a scheduled producer suppresses fallback after local drain refusal.
+// Existing HTTP callers keep their established unexpired-credential fallback.
+func freshPluginCredentialLine(ctx context.Context, plugin *jsplugin.LoadedPlugin, channelID, keyIndex int, line string, scheduled bool) (string, error) {
 	credential, ok := jsplugin.ParseCredential(line)
 	if !ok {
 		return line, nil
@@ -393,6 +434,9 @@ func FreshPluginCredentialLine(ctx context.Context, plugin *jsplugin.LoadedPlugi
 		return line, nil
 	}
 	refreshed, err := RefreshPluginCredential(ctx, channelID, keyIndex, line)
+	if scheduled && (errors.Is(err, ErrPluginRuntimeDraining) || errors.Is(err, context.Canceled)) {
+		return "", err
+	}
 	if err == nil || errors.Is(err, ErrPluginCredentialNeedsLogin) {
 		return refreshed, err
 	}

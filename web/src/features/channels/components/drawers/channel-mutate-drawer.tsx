@@ -156,7 +156,6 @@ import {
   FIELD_PASSTHROUGH_TYPES,
   FIELD_DESCRIPTIONS,
   FIELD_PLACEHOLDERS,
-  MODEL_FETCHABLE_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../../constants'
 import { useChannelKeyDisclosure } from '../../hooks/use-channel-key-disclosure'
@@ -202,6 +201,7 @@ import {
   supportsNewAPIUpstream,
 } from '../../lib/channel-plugin-extensions'
 import { getChannelTypeConfig } from '../../lib/channel-type-config'
+import { isBuiltinChannelModelFetchable } from '../../lib/model-discovery-capability'
 import {
   collectInvalidStatusCodeEntries,
   collectNewDisallowedStatusCodeRedirects,
@@ -1205,15 +1205,6 @@ export function ChannelMutateDrawer({
   }, [currentType, isEditing, form])
 
   useEffect(() => {
-    if (currentType !== 45 || currentBaseUrl !== 'doubao-coding-plan') return
-
-    form.setValue('base_url', 'https://ark.cn-beijing.volces.com', {
-      shouldDirty: false,
-      shouldValidate: true,
-    })
-  }, [currentBaseUrl, currentType, form])
-
-  useEffect(() => {
     if (isEditing || supportsMultiKeyAddMode) return
     if (multiKeyMode && multiKeyMode !== 'single') {
       form.setValue('multi_key_mode', 'single', {
@@ -1309,8 +1300,18 @@ export function ChannelMutateDrawer({
   const canDiscoverModels = previewModels ? canEditSensitive : canOperateChannel
   // A plugin channel lists models when its plugin has relay routes. A plugin
   // that logs in has no credential before the channel is saved.
+  const builtinModelFetchable = isBuiltinChannelModelFetchable({
+    type: currentType,
+    base_url: currentBaseUrl,
+  })
+  // Ordinary edits fetch SAVED settings. An unsaved change from Coding Plan
+  // to ordinary VolcEngine must not trigger discovery on the old plan.
+  const savedVolcEngineFetchable =
+    previewModels ||
+    channelData?.data?.type !== 45 ||
+    isBuiltinChannelModelFetchable(channelData.data)
   const modelFetchable =
-    MODEL_FETCHABLE_TYPES.has(currentType) ||
+    (builtinModelFetchable && savedVolcEngineFetchable) ||
     (boundTaskPlugin?.provider === true && (isEditing || !pluginLogin))
   const previewKey = isEditing ? undefined : currentKey
   const previewRequest = useMemo<ChannelModelDiscoveryRequest>(
@@ -3674,6 +3675,11 @@ export function ChannelMutateDrawer({
                   <FileText className='mr-2 h-4 w-4' aria-hidden='true' />
                   {t('Fill Related Models')}
                 </Button>
+                {currentType === 45 && !modelFetchable && (
+                  <span className='text-muted-foreground basis-full text-xs'>
+                    {t('This channel type does not support fetching models')}
+                  </span>
+                )}
                 {modelFetchable && (
                   <>
                     <Button
@@ -4354,6 +4360,14 @@ export function ChannelMutateDrawer({
                     <Select
                       disabled={sensitiveLocked}
                       items={[
+                        ...(field.value === 'doubao-coding-plan'
+                          ? [
+                              {
+                                value: 'doubao-coding-plan',
+                                label: 'Doubao Coding Plan',
+                              },
+                            ]
+                          : []),
                         {
                           value: 'https://ark.cn-beijing.volces.com',
                           label: t('https://ark.cn-beijing.volces.com'),
@@ -4364,11 +4378,7 @@ export function ChannelMutateDrawer({
                         },
                       ]}
                       onValueChange={field.onChange}
-                      value={
-                        field.value === 'doubao-coding-plan'
-                          ? 'https://ark.cn-beijing.volces.com'
-                          : field.value || 'https://ark.cn-beijing.volces.com'
-                      }
+                      value={field.value || 'https://ark.cn-beijing.volces.com'}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -4377,6 +4387,11 @@ export function ChannelMutateDrawer({
                       </FormControl>
                       <SelectContent alignItemWithTrigger={false}>
                         <SelectGroup>
+                          {field.value === 'doubao-coding-plan' && (
+                            <SelectItem value='doubao-coding-plan'>
+                              Doubao Coding Plan
+                            </SelectItem>
+                          )}
                           <SelectItem value='https://ark.cn-beijing.volces.com'>
                             {t('https://ark.cn-beijing.volces.com')}
                           </SelectItem>

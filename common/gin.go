@@ -37,10 +37,37 @@ func IsRequestBodyTooLargeError(err error) bool {
 	return errors.As(err, &mbe)
 }
 
+// NormalizeRelayPath maps Playground relay paths (/pg/...) onto their canonical
+// API path (/v1/...) for route matching while leaving other paths unchanged.
+func NormalizeRelayPath(path string) string {
+	if rest, ok := strings.CutPrefix(path, "/pg/"); ok {
+		return "/v1/" + rest
+	}
+	return path
+}
+
 func GetRequestBody(c *gin.Context) (io.Seeker, error) {
+	return getRequestBody(c, 0)
+}
+
+// getRequestBody keeps the ordinary zero-limit path unchanged. A positive
+// limit is applied before creating or copying shared decoded-body storage.
+func getRequestBody(c *gin.Context, inspectionLimit int64) (io.Seeker, error) {
+	if inspectionLimit > 0 {
+		maxMB := constant.MaxRequestBodyMB
+		if maxMB <= 0 {
+			maxMB = 128
+		}
+		if configuredLimit := int64(maxMB) << 20; configuredLimit < inspectionLimit {
+			inspectionLimit = configuredLimit
+		}
+	}
 	// 首先检查是否有 BodyStorage 缓存
 	if storage, exists := c.Get(KeyBodyStorage); exists && storage != nil {
 		if bs, ok := storage.(BodyStorage); ok {
+			if inspectionLimit > 0 && bs.Size() > inspectionLimit {
+				return nil, ErrRequestBodyTooLarge
+			}
 			if _, err := bs.Seek(0, io.SeekStart); err != nil {
 				return nil, fmt.Errorf("failed to seek body storage: %w", err)
 			}
@@ -52,6 +79,9 @@ func GetRequestBody(c *gin.Context) (io.Seeker, error) {
 	cached, exists := c.Get(KeyRequestBody)
 	if exists && cached != nil {
 		if b, ok := cached.([]byte); ok {
+			if inspectionLimit > 0 && int64(len(b)) > inspectionLimit {
+				return nil, ErrRequestBodyTooLarge
+			}
 			bs, err := CreateBodyStorage(b)
 			if err != nil {
 				return nil, err
@@ -72,6 +102,9 @@ func GetRequestBody(c *gin.Context) (io.Seeker, error) {
 		maxMB = 128 // 默认 128MB
 	}
 	maxBytes := int64(maxMB) << 20
+	if inspectionLimit > 0 && inspectionLimit < maxBytes {
+		maxBytes = inspectionLimit
+	}
 
 	contentLength := c.Request.ContentLength
 
@@ -81,7 +114,11 @@ func GetRequestBody(c *gin.Context) (io.Seeker, error) {
 
 	if err != nil {
 		if IsRequestBodyTooLargeError(err) {
-			err = errors.Wrap(ErrRequestBodyTooLarge, fmt.Sprintf("request body exceeds %d MB", maxMB))
+			if inspectionLimit > 0 {
+				err = errors.Wrap(ErrRequestBodyTooLarge, "request body exceeds inspection limit")
+			} else {
+				err = errors.Wrap(ErrRequestBodyTooLarge, fmt.Sprintf("request body exceeds %d MB", maxMB))
+			}
 		}
 		c.Set(keyBodyReadError, err)
 		return nil, err
@@ -104,6 +141,53 @@ func GetBodyStorage(c *gin.Context) (BodyStorage, error) {
 		return nil, errors.New("unexpected body storage type")
 	}
 	return bs, nil
+}
+
+// GetBodyStorageLimit obtains the existing shared storage with a smaller
+// decoded-byte budget. It never bypasses the configured global limit and checks
+// cached storage/legacy bytes before copying them. ContentLength is only a
+// storage hint: the reader enforces the actual decoded byte count. A failed
+// fresh read retains the existing sticky error/close semantics. The ordinary
+// cleanup middleware, not the inspecting caller, still owns storage.Close.
+func GetBodyStorageLimit(c *gin.Context, maxBytes int64) (BodyStorage, error) {
+	if maxBytes <= 0 {
+		return nil, errors.New("body inspection limit must be positive")
+	}
+	seeker, err := getRequestBody(c, maxBytes)
+	if err != nil {
+		return nil, err
+	}
+	bs, ok := seeker.(BodyStorage)
+	if !ok {
+		return nil, errors.New("unexpected body storage type")
+	}
+	return bs, nil
+}
+
+// CachedNativeBodyStorage returns only the exact server-owned memory or disk
+// implementation already installed in the shared cache. In particular it does
+// not invoke methods on wrappers or typed nils, or create, seek, close, or
+// replace anything. This is a type/identity gate, not proof of which earlier
+// middleware populated the cache. Ordinary GetBodyStorage callers are unchanged.
+func CachedNativeBodyStorage(c *gin.Context) (BodyStorage, bool) {
+	if c == nil {
+		return nil, false
+	}
+	raw, ok := c.Get(KeyBodyStorage)
+	if !ok {
+		return nil, false
+	}
+	switch storage := raw.(type) {
+	case *memoryStorage:
+		if storage != nil {
+			return storage, true
+		}
+	case *diskStorage:
+		if storage != nil {
+			return storage, true
+		}
+	}
+	return nil, false
 }
 
 // CleanupBodyStorage 清理请求体存储（应在请求结束时调用）

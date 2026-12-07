@@ -297,6 +297,9 @@ func updateUserGroupTx(tx *gorm.DB, userID int, group string) error {
 	if err := validateGroupNamesForWriteTx(tx, group); err != nil {
 		return err
 	}
+	if err := requireBillingLaneV1UserDeletionDrainedTx(tx, userID); err != nil {
+		return err
+	}
 	if err := advanceUserPermissionRevisionTx(tx, userID); err != nil {
 		return err
 	}
@@ -353,11 +356,36 @@ func receiveGroupConfigEvents(ctx context.Context, ch <-chan *redis.Message) {
 				common.SysLog("failed to decode group config invalidation: " + err.Error())
 				continue
 			}
-			if err := applyGroupConfigInvalidation(event.Version, event.Mappings, true); err != nil {
-				common.SysLog("failed to apply group config invalidation: " + err.Error())
+			if err := reconcileGroupConfigNotification(ctx, event, readGroupConfigVersion, applyGroupConfigInvalidation); err != nil {
+				common.SysLog("failed to apply group config invalidation: " + common.MaskSensitiveLogInfo(err.Error()))
 			}
 		}
 	}
+}
+
+// Pub/Sub is only an invalidation hint, not a committed generation. If the
+// primary has moved on, the notification cannot describe what its snapshot
+// changed; let the existing cache rebuild path reconcile the full snapshot.
+func reconcileGroupConfigNotification(ctx context.Context, event groupConfigInvalidationEvent, readVersion func(context.Context) (int64, error), apply func(int64, []GroupRenameMapping, bool) error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if event.Version <= 0 {
+		return ErrGroupConfigChanged
+	}
+	version, err := readVersion(ctx)
+	if err != nil {
+		return err
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if version != event.Version {
+		event.Mappings = nil
+	}
+	// Mapping hints are sent by the existing internal publisher. Checking the
+	// primary confirms the generation, not authenticity of those map values.
+	return apply(version, event.Mappings, true)
 }
 
 func reloadGroupRuntimeOptions() error {
@@ -400,6 +428,16 @@ func reloadGroupRuntimeOptions() error {
 }
 
 func applyGroupConfigInvalidation(version int64, mappings []GroupRenameMapping, reloadOptions bool) error {
+	return applyGroupConfigInvalidationWithRefresh(version, mappings, reloadOptions, false, reloadGroupRuntimeOptions, refreshGroupRuntimeCaches)
+}
+
+// Only the node that just committed group settings may announce another sync
+// topic. Subscribers and admission/periodic retries use the cache-only path.
+func applyCommittedGroupConfigInvalidation(version int64) error {
+	return applyGroupConfigInvalidationWithRefresh(version, nil, true, true, reloadGroupRuntimeOptions, refreshGroupRuntimeCaches)
+}
+
+func applyGroupConfigInvalidationWithRefresh(version int64, mappings []GroupRenameMapping, reloadOptions, notifyPlanPeers bool, reload func() error, refresh func([]GroupRenameMapping, bool, bool) error) error {
 	if version < 0 {
 		return ErrGroupConfigChanged
 	}
@@ -418,22 +456,30 @@ func applyGroupConfigInvalidation(version int64, mappings []GroupRenameMapping, 
 	}
 	groupConfigApplyMutex.Lock()
 	defer groupConfigApplyMutex.Unlock()
-	if version < groupConfigAppliedVersion.Load() || (version == groupConfigAppliedVersion.Load() && groupConfigVersionInitialized.Load() && !groupConfigRuntimeInvalid.Load()) {
+	current, initialized, invalid := groupConfigAppliedVersion.Load(), groupConfigVersionInitialized.Load(), groupConfigRuntimeInvalid.Load()
+	if version < current || (version == current && initialized && !invalid) {
 		return nil
 	}
+	// Mappings cover one committed notification, not every missed event or
+	// a partial earlier refresh. Only use them from a known good predecessor.
+	fullRefresh := !canApplyTargetedGroupRefresh(version, current, initialized, invalid, len(mappings))
 	groupConfigRuntimeInvalid.Store(true)
 	if reloadOptions {
-		if err := reloadGroupRuntimeOptions(); err != nil {
+		if err := reload(); err != nil {
 			return err
 		}
 	}
-	if err := refreshGroupRuntimeCaches(mappings, len(mappings) == 0); err != nil {
+	if err := refresh(mappings, fullRefresh, notifyPlanPeers); err != nil {
 		return err
 	}
 	groupConfigAppliedVersion.Store(version)
 	groupConfigVersionInitialized.Store(true)
 	groupConfigRuntimeInvalid.Store(false)
 	return nil
+}
+
+func canApplyTargetedGroupRefresh(version, current int64, initialized, invalid bool, mappingCount int) bool {
+	return initialized && !invalid && mappingCount > 0 && version > 0 && current == version-1
 }
 
 func setGroupConfigAppliedVersion(version int64) {
@@ -486,7 +532,7 @@ func syncGroupConfigVersionAfterOptionLoad(options []*Option) {
 	}
 }
 
-func refreshGroupRuntimeCaches(mappings []GroupRenameMapping, full bool) error {
+func refreshGroupRuntimeCaches(mappings []GroupRenameMapping, full, notifyPlanPeers bool) error {
 	InvalidatePricingCache()
 	if err := RefreshChannelCache(context.Background()); err != nil {
 		return err // Do not acknowledge an invalidation whose snapshot was not applied.
@@ -550,8 +596,24 @@ func refreshGroupRuntimeCaches(mappings []GroupRenameMapping, full bool) error {
 		userIDs = append(userIDs, subscriptionUsers...)
 	}
 
-	for _, planID := range compactSortedInts(planIDs) {
-		InvalidateSubscriptionPlanCache(planID)
+	planIDs = compactSortedInts(planIDs)
+	if len(planIDs) != 0 {
+		// All paths that acknowledge a refreshed version must first prove cache
+		// invalidation succeeded. The ordinary plan writer helper cannot be
+		// used here: it ignores cache errors and announces a task per plan.
+		cache := getSubscriptionPlanCache()
+		for batch := range slices.Chunk(planIDs, 256) {
+			keys := make([]string, len(batch))
+			for i, planID := range batch {
+				keys[i] = subscriptionPlanCacheKey(planID)
+			}
+			if _, err := cache.DeleteMany(keys); err != nil {
+				return err
+			}
+		}
+		if err := getSubscriptionPlanInfoCache().Purge(); err != nil {
+			return err
+		}
 	}
 	for _, userID := range compactSortedInts(userIDs) {
 		if err := RefreshUserGroupCache(userID); err != nil && common.RedisEnabled {
@@ -562,6 +624,11 @@ func refreshGroupRuntimeCaches(mappings []GroupRenameMapping, full bool) error {
 		if err := invalidateTokenCacheForMutation(key); err != nil {
 			return err
 		}
+	}
+	if notifyPlanPeers && len(planIDs) != 0 {
+		// A single full plan-topic reload serves every affected plan. Only the
+		// originating mutation emits this notice; retries create no DB tasks.
+		BumpSyncTopic(SyncTopicSubscriptionPlans)
 	}
 	return nil
 }

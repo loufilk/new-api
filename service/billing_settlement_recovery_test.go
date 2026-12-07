@@ -445,3 +445,130 @@ func TestBillingSettlementRecoveryConnectionCapacityPostgres(t *testing.T) {
 		assertSettlementBalances(t, 900, 900)
 	})
 }
+
+// These use the original PG wallet/owner path. A successful selection count
+// must not conceal failures from the periodic recovery supervisor.
+func TestBillingSettlementRecoveryPassStatusPostgres(t *testing.T) {
+	openTaskPollingSQLFixture(t, "postgres")
+	require.NoError(t, model.DB.AutoMigrate(&model.BillingFinalization{}, &model.Ability{}, &model.Model{}, &model.Vendor{}, &model.ModelBonusEligibleAudit{}, &model.SubscriptionPlan{}))
+
+	t.Run("attempt_failure_is_reported_then_clears_after_real_recovery", func(t *testing.T) {
+		s, _ := settlementDeadlineSession(t, "recovery-pass-failure", true, BillingSourceWallet)
+		receipt := *s.terminalReceipt
+		recovery := model.BillingSettlementRecovery{Version: 1, AccountOrder: s.funding.(moneyport.SettlementPolicyReporter).SettlementAccountOrder()}
+		require.NoError(t, model.RequestRecoverableBillingSettlement(t.Context(), receipt, 180, recovery))
+		makeRecoveryDue(t, receipt.RequestID)
+		const hook = "recovery-pass-status-token"
+		capacity := &pgconn.PgError{Code: "53300", Message: "private simulated driver detail"}
+		require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "tokens" {
+				tx.AddError(capacity)
+			}
+		}))
+		t.Cleanup(func() { _ = model.DB.Callback().Update().Remove(hook) })
+		queued, err := RecoverBillingSettlements(t.Context(), 1)
+		require.Equal(t, 1, queued, "queued work is not a successful settlement count")
+		require.ErrorIs(t, err, errBillingSettlementRecoveryIncomplete)
+		require.EqualError(t, err, "billing settlement recovery pass incomplete")
+		require.NotErrorIs(t, err, capacity, "the aggregate must not retain raw per-request errors")
+		stored := lifecycleOwner(t, receipt.RequestID)
+		require.Equal(t, model.BillingSettlementReview, stored.State)
+		require.Equal(t, 1, stored.Attempts)
+		require.Positive(t, stored.NextRetryAt)
+		assertSettlementBalances(t, 900, 900)
+
+		require.NoError(t, model.DB.Callback().Update().Remove(hook))
+		makeRecoveryDue(t, receipt.RequestID)
+		queued, err = RecoverBillingSettlements(t.Context(), 1)
+		require.NoError(t, err)
+		require.Equal(t, 1, queued)
+		assertRecoveryAccounting(t, 180)
+		queued, err = RecoverBillingSettlements(t.Context(), 1)
+		require.NoError(t, err)
+		require.Zero(t, queued)
+		assertRecoveryAccounting(t, 180)
+	})
+
+	t.Run("worker_panic_keeps_original_lease_and_reports_incomplete", func(t *testing.T) {
+		s, _ := settlementDeadlineSession(t, "recovery-pass-panic", true, BillingSourceWallet)
+		receipt := *s.terminalReceipt
+		recovery := model.BillingSettlementRecovery{Version: 1, AccountOrder: s.funding.(moneyport.SettlementPolicyReporter).SettlementAccountOrder()}
+		require.NoError(t, model.RequestRecoverableBillingSettlement(t.Context(), receipt, 180, recovery))
+		makeRecoveryDue(t, receipt.RequestID)
+		const hook = "recovery-pass-panic-token"
+		require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "tokens" {
+				panic("private simulated panic detail")
+			}
+		}))
+		t.Cleanup(func() { _ = model.DB.Callback().Update().Remove(hook) })
+		queued, err := RecoverBillingSettlements(t.Context(), 1)
+		require.Equal(t, 1, queued)
+		require.EqualError(t, err, "billing settlement recovery pass incomplete")
+		stored := lifecycleOwner(t, receipt.RequestID)
+		require.Equal(t, model.BillingSettlementReview, stored.State)
+		require.Positive(t, stored.NextRetryAt, "the pre-existing recovery lease remains authoritative")
+		require.Zero(t, stored.Attempts, "a recovered panic must not synthesize new retry metadata")
+		assertSettlementBalances(t, 900, 900)
+	})
+
+	t.Run("missing_log_reports_incomplete_without_replaying_money", func(t *testing.T) {
+		s, _ := settlementDeadlineSession(t, "recovery-pass-log", true, BillingSourceWallet)
+		receipt := *s.terminalReceipt
+		recovery := model.BillingSettlementRecovery{Version: 1, AccountOrder: s.funding.(moneyport.SettlementPolicyReporter).SettlementAccountOrder(), LogExpected: true}
+		require.NoError(t, model.RequestRecoverableBillingSettlement(t.Context(), receipt, 180, recovery))
+		require.NoError(t, recoverBillingSettlement(t.Context(), makeRecoveryDue(t, receipt.RequestID)))
+		stored := lifecycleOwner(t, receipt.RequestID)
+		require.Equal(t, model.BillingSettled, stored.State)
+		require.Positive(t, stored.SettlementLogRetryAt)
+		assertRecoveryAccounting(t, 180)
+
+		// Log projection has its own delayed retry. Make it due explicitly
+		// before exercising the missing log, independently of settlement.
+		require.NoError(t, model.DB.Model(&stored).Update("settlement_log_retry_at", common.GetTimestamp()-1).Error)
+		queued, err := RecoverBillingSettlements(t.Context(), 1)
+		require.Zero(t, queued, "financial recovery already completed")
+		require.ErrorIs(t, err, errBillingSettlementRecoveryIncomplete)
+		require.Positive(t, lifecycleOwner(t, receipt.RequestID).SettlementLogRetryAt)
+		assertRecoveryAccounting(t, 180)
+
+		other := model.NewLogOther()
+		other.SetPublic("billing_status", "settlement_unconfirmed")
+		other.SetAdmin("billing_calculated_quota", 180)
+		log := model.Log{UserId: receipt.UserID, RequestId: receipt.RequestID, TokenId: receipt.TokenID, Type: model.LogTypeError, Other: other.JSONString()}
+		require.NoError(t, model.LOG_DB.Create(&log).Error)
+		t.Cleanup(func() { require.NoError(t, model.LOG_DB.Delete(&log).Error) })
+		require.NoError(t, model.DB.Model(&stored).Update("settlement_log_retry_at", common.GetTimestamp()-1).Error)
+		queued, err = RecoverBillingSettlements(t.Context(), 1)
+		require.NoError(t, err)
+		require.Zero(t, queued, "only the existing log needs reconciliation")
+		assertRecoveryAccounting(t, 180)
+		require.Zero(t, lifecycleOwner(t, receipt.RequestID).SettlementLogRetryAt)
+		require.NoError(t, model.LOG_DB.First(&log, log.Id).Error)
+		require.Equal(t, model.LogTypeConsume, log.Type)
+		require.Equal(t, 180, log.Quota)
+	})
+
+	t.Run("cancellation_takes_precedence_over_aggregate_failure", func(t *testing.T) {
+		s, _ := settlementDeadlineSession(t, "recovery-pass-cancel", true, BillingSourceWallet)
+		receipt := *s.terminalReceipt
+		recovery := model.BillingSettlementRecovery{Version: 1, AccountOrder: s.funding.(moneyport.SettlementPolicyReporter).SettlementAccountOrder()}
+		require.NoError(t, model.RequestRecoverableBillingSettlement(t.Context(), receipt, 180, recovery))
+		makeRecoveryDue(t, receipt.RequestID)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		const hook = "recovery-pass-cancel-token"
+		require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "tokens" {
+				cancel()
+				tx.AddError(context.Canceled)
+			}
+		}))
+		t.Cleanup(func() { _ = model.DB.Callback().Update().Remove(hook) })
+		queued, err := RecoverBillingSettlements(ctx, 1)
+		require.Equal(t, 1, queued)
+		require.ErrorIs(t, err, context.Canceled)
+		require.NotErrorIs(t, err, errBillingSettlementRecoveryIncomplete)
+		assertSettlementBalances(t, 900, 900)
+	})
+}

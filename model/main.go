@@ -16,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/dbpool"
 
 	"github.com/glebarez/sqlite"
+	"github.com/jackc/pgx/v5/stdlib"
 	"gorm.io/driver/clickhouse"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
@@ -123,6 +124,15 @@ func chooseDB(envName string, isLog bool) (*gorm.DB, common.DatabaseType, error)
 
 func chooseDBWithSQLiteDSN(envName string, isLog bool, sqliteDSN string) (*gorm.DB, common.DatabaseType, error) {
 	dsn := os.Getenv(envName)
+	queryMode := billingAdmissionSimpleQueries
+	if !isLog {
+		var err error
+		queryMode, err = parseBillingAdmissionQueryMode(os.Getenv(billingAdmissionQueryModeEnvironment))
+		if err != nil || (queryMode == billingAdmissionCachedQueries &&
+			!strings.HasPrefix(dsn, "postgres://") && !strings.HasPrefix(dsn, "postgresql://")) {
+			return nil, "", ErrBillingAccountAdmissionUnavailable
+		}
+	}
 	if dsn != "" {
 		if isClickHouseDSN(dsn) {
 			if !isLog {
@@ -135,11 +145,17 @@ func chooseDBWithSQLiteDSN(envName string, isLog bool, sqliteDSN string) (*gorm.
 		if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
 			// Use PostgreSQL
 			common.SysLog(common.LogText("using PostgreSQL as database"))
-			// 同时关闭 pgx 隐式与 GORM 显式预处理语句:命名 prepared statement 与
-			// 事务池代理(PgBouncer/Neon/Supabase)不兼容,会触发 FATAL 08P01/42P05。
+			// Default queries keep simple protocol for existing proxy deployments.
+			// The qualified admission opt-in selects only six native reads later;
+			// it never changes the pool default or enables GORM PrepareStmt.
+			var options []stdlib.OptionOpenDB
+			if queryMode == billingAdmissionCachedQueries {
+				options = []stdlib.OptionOpenDB{stdlib.OptionBeforeConnect(billingAdmissionPreparedBeforeConnect)}
+			}
 			db, err := gorm.Open(postgresMigrationDialector{postgres.Dialector{Config: &postgres.Config{
 				DSN:                  dsn,
 				PreferSimpleProtocol: true,
+				OptionOpenDB:         options,
 			}}}, newGormConfig(false))
 			return db, common.DatabaseTypePostgreSQL, err
 		}

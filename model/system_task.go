@@ -172,6 +172,15 @@ func FindPendingSystemTasks(taskType string, limit int) ([]*SystemTask, error) {
 }
 
 func FindEarliestPendingSystemTasks(taskTypes []string) (map[string]*SystemTask, error) {
+	return FindEarliestPendingSystemTasksContext(context.Background(), taskTypes)
+}
+
+// FindEarliestPendingSystemTasksContext makes the read-only discovery probes
+// cancelable without changing the claim and lease operations that follow.
+func FindEarliestPendingSystemTasksContext(ctx context.Context, taskTypes []string) (map[string]*SystemTask, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	tasksByType := map[string]*SystemTask{}
 	if len(taskTypes) == 0 {
 		return tasksByType, nil
@@ -179,18 +188,25 @@ func FindEarliestPendingSystemTasks(taskTypes []string) (map[string]*SystemTask,
 
 	// Read the ids first: MySQL 5.7 runs "id IN (grouped subquery)" as a scan
 	// of the whole table.
+	db := DB.WithContext(ctx)
 	var ids []int64
-	if err := DB.Model(&SystemTask{}).
+	if err := db.Model(&SystemTask{}).
 		Where("type IN ? AND status = ?", taskTypes, SystemTaskStatusPending).
 		Group("type").
 		Pluck("MIN(id)", &ids).Error; err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if len(ids) == 0 {
 		return tasksByType, nil
 	}
 	var tasks []*SystemTask
-	if err := DB.Where("id IN ?", ids).Find(&tasks).Error; err != nil {
+	if err := db.Where("id IN ?", ids).Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	for _, task := range tasks {
@@ -275,17 +291,28 @@ func GetLatestSystemTask(taskType string) (*SystemTask, error) {
 // has one. Every type is its own MAX(id) subquery, which each database answers
 // from the (type, id) index without reading older rows.
 func GetLatestSystemTaskIDs(taskTypes []string) (map[string]int64, error) {
+	return GetLatestSystemTaskIDsContext(context.Background(), taskTypes)
+}
+
+// GetLatestSystemTaskIDsContext lets lifecycle-owned callers cancel the pool
+// wait, query and row read. The legacy wrapper keeps its original unbounded
+// behavior. A canceled read never returns a partial revision snapshot.
+func GetLatestSystemTaskIDsContext(ctx context.Context, taskTypes []string) (map[string]int64, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	ids := make(map[string]int64, len(taskTypes))
 	if len(taskTypes) == 0 {
 		return ids, nil
 	}
+	database := DB.WithContext(ctx)
 	columns := make([]string, len(taskTypes))
 	subQueries := make([]any, len(taskTypes))
 	for i, taskType := range taskTypes {
 		columns[i] = "(?)"
-		subQueries[i] = DB.Model(&SystemTask{}).Select("MAX(id)").Where("type = ?", taskType)
+		subQueries[i] = database.Model(&SystemTask{}).Select("MAX(id)").Where("type = ?", taskType)
 	}
-	rows, err := DB.Raw("SELECT "+strings.Join(columns, ", "), subQueries...).Rows()
+	rows, err := database.Raw("SELECT "+strings.Join(columns, ", "), subQueries...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -301,6 +328,9 @@ func GetLatestSystemTaskIDs(taskTypes []string) (map[string]int64, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	for i, taskType := range taskTypes {
@@ -495,8 +525,18 @@ func UpdateSystemTaskStateWithContext(ctx context.Context, taskID string, locked
 }
 
 func RenewSystemTaskLock(taskID string, lockedBy string, lockUntil int64) error {
+	return RenewSystemTaskLockContext(context.Background(), taskID, lockedBy, lockUntil)
+}
+
+// RenewSystemTaskLockContext only renews the still-valid original owner's
+// lease. Cancellation can leave an in-flight renewal outcome unknown; it
+// never releases that lease or permits a caller to take over the task.
+func RenewSystemTaskLockContext(ctx context.Context, taskID string, lockedBy string, lockUntil int64) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	now := common.GetTimestamp()
-	result := DB.Model(&SystemTaskLock{}).
+	result := DB.WithContext(ctx).Model(&SystemTaskLock{}).
 		Where("task_id = ? AND locked_by = ? AND locked_until >= ?", taskID, lockedBy, now).
 		Updates(map[string]any{
 			"locked_until": lockUntil,

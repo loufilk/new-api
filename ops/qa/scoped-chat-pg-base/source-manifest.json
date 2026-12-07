@@ -1,0 +1,36 @@
+{
+  "format": "newapi-scoped-original-pg-base-source-v1",
+  "source_commit": "fdb47de0521eac651cad320541098889ce4b320f",
+  "postgres_version_num": "180006",
+  "go_version": "go1.27.4",
+  "dependencies": {
+    "gorm.io/gorm": "v1.31.2",
+    "gorm.io/driver/postgres": "v1.6.3"
+  },
+  "sha256": {
+    "go.mod": "4fc1ec2a13cf242c2d0ceee849624f1af7f18a098d4359cf494a0043ebfd2c20",
+    "go.sum": "abc577998b6dee458ad9c55ee4bb5ca2681bb1e79639572b26d9e23633c4caea",
+    "model/user.go": "190c31882975810d853abfc28738133553c0b494a4e382b2a4efe4bf81bf27a3",
+    "model/token.go": "859f424a5b05a81a6ff8aa83dd63d509bd19572c9fd8249f41078c48d198b2cc",
+    "model/channel.go": "d9598a4fcf8cc49d7bc9b411c49573d26558a55a9ab1421be8ac7ab8319e0cf2",
+    "model/option.go": "a6479d6bc923a6cb4aa0c25cf26993a4e6c2d5f993d871e4ca97ebd4754d70a3",
+    "model/billing_finalization.go": "e0d4318d29790d94df2aeae2b1bd4343d702ff3b7277dadaff400a2ed7dd2208",
+    "model/balance_ledger.go": "92a0d9b5d89bb043038dbd05637d663bf14e762acf10b90cb9dab12d99e06583",
+    "model/bonus_source.go": "533f9de975dae3c112c33e387e1ca5a55d524d2676ab675d61f452e4fdaf828d",
+    "model/user_call_interception.go": "b0f37adf13d2d7769cb9999b0097093e2a4c9ff199bcef66c128e3dda297ba67",
+    "model/migration_dialector.go": "3fc270b899c4ccfa71c9873217d8e758def3cbdbda1028fe34e459456eef2905",
+    "model/channel_group_migration.go": "1a6642d04ebcd625a9432704241523999a30a82ca3dd6cd5dfa6543d4e0863aa",
+    "model/token_migration.go": "3465e86974baf9e7f26f9c6c9a153207361c217721d374d6101ba966f781ef92",
+    "model/option_primary_key_migration.go": "353db5c8df37b894039fd379c38230673c603a822614290005ae1f3811691d38",
+    "model/main.go": "3580d61b83924254c3acbd75fa0fe09165e1b8632e5490d698a6fd13df80916f",
+    "model/scoped_chat_claim_isolation.go": "791973a0252f4d7df6fffae468dac7bd4eb4b1eac7873b22af259391a3638823",
+    "model/scoped_chat_dispatch_schema.sql": "879fc4dfd27a7e314dcf76f3920935aba94d99c1ba749989448d3d4764f6317b",
+    "model/billing_reservation.go": "128e61964b1e475aaa8123c12b1b536317793fd4a410d7466d1d957bb5f35109",
+    "model/lane_key_guard_v1.go": "b6bef3aaee142f44adaec15101479639104bd58fc8df10e52ab165cc6823a498",
+    "model/scoped_chat_dispatch.go": "608e14c04573629cb09b36a670026e6e3edd9e9036908c00deafbc8e80d2d94c",
+    "model/task_financial.go": "6489f15f646747f3ad6d87c5f1497cf237e3b5d3d692325d18549103ede464f3",
+    "model/billing_refund.go": "21703ff4a33514364ede7354155a89c7356aa205f5285267127ee12d8698c272",
+    "model/billing_settlement_recovery.go": "e7ce1e1ee62b00f370062a3f2957e798e36591f8eef42e5a2aaa9a1a4b99c286",
+    "model/gorm_logger.go": "83b924d0609f44ae76cee0a92aa2cba8c8447faabb5fd56be59a61e2493aa172"
+  }
+}

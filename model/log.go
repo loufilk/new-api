@@ -100,7 +100,11 @@ func ensureLogRequestId(log *Log) {
 
 func createLog(log *Log) error {
 	ensureLogRequestId(log)
-	return LOG_DB.Create(log).Error
+	err := LOG_DB.Create(log).Error
+	if err == nil {
+		InvalidateLogStatistics(log.UserId)
+	}
+	return err
 }
 
 func clickHouseLogOrder(prefix string) string {
@@ -606,7 +610,24 @@ func logPageTotal(tx *gorm.DB, skipTotal bool) (int64, error) {
 }
 
 func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
-	tx, err := filter.apply(LOG_DB)
+	return GetAllLogsWithContext(context.Background(), filter, startIdx, num)
+}
+
+// GetAllLogsWithContext ties the count, page and channel lookups to the caller.
+// An interrupted lookup cannot publish the page's partial data or total.
+func GetAllLogsWithContext(ctx context.Context, filter LogFilter, startIdx int, num int) ([]*Log, int64, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
+	logs, total, err := getAllLogs(ctx, filter, startIdx, num)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, 0, ctxErr
+	}
+	return logs, total, err
+}
+
+func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
+	tx, err := filter.apply(LOG_DB.WithContext(ctx))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -641,6 +662,9 @@ func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int
 		if common.MemoryCacheEnabled {
 			// Cache get channel
 			for _, channelId := range channelIds.Items() {
+				if err := ctx.Err(); err != nil {
+					return nil, 0, err
+				}
 				if cacheChannel, err := CacheGetChannel(channelId); err == nil {
 					channels = append(channels, struct {
 						Id   int    `gorm:"column:id"`
@@ -653,7 +677,7 @@ func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int
 			}
 		} else {
 			// Bulk query channels from DB
-			if err = DB.Table("channels").Select("id, name").Where("id IN ?", channelIds.Items()).Find(&channels).Error; err != nil {
+			if err = DB.WithContext(ctx).Table("channels").Select("id, name").Where("id IN ?", channelIds.Items()).Find(&channels).Error; err != nil {
 				return logs, total, err
 			}
 		}
@@ -764,11 +788,30 @@ type Stat struct {
 	Tpm   int `json:"tpm"`
 }
 
-func SumUsedQuota(filter LogFilter) (stat Stat, err error) {
+func SumUsedQuota(filter LogFilter) (Stat, error) {
+	return SumUsedQuotaAt(LOG_DB, filter, time.Now())
+}
+
+// SumUsedQuotaWithContext uses the same aggregate and sampling clock as the
+// non-HTTP entry, but discards any partially read statistics on cancellation.
+func SumUsedQuotaWithContext(ctx context.Context, filter LogFilter) (Stat, error) {
+	if err := ctx.Err(); err != nil {
+		return Stat{}, err
+	}
+	stat, err := SumUsedQuotaAt(LOG_DB.WithContext(ctx), filter, time.Now())
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return Stat{}, ctxErr
+	}
+	return stat, err
+}
+
+// SumUsedQuotaAt accepts the caller's context-bearing log DB and sampling time.
+// This remains a read-only aggregate, never a source for balance decisions.
+func SumUsedQuotaAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (stat Stat, err error) {
 	// Preserve the existing usage-stat contract: consume rows only, irrespective
 	// of the displayed log type. All identity and request filters still apply.
 	filter.Type = LogTypeConsume
-	tx, err := filter.apply(LOG_DB.Table("logs").Select("COALESCE(sum(quota), 0) quota"))
+	tx, err := filter.apply(db.Table("logs").Select("COALESCE(sum(quota), 0) quota"))
 	if err != nil {
 		return stat, err
 	}
@@ -776,11 +819,24 @@ func SumUsedQuota(filter LogFilter) (stat Stat, err error) {
 	// RPM/TPM describe the rolling last minute, not the selected historical
 	// time range. Reuse the same identity/request filters for both queries.
 	rateFilter := filter
-	rateFilter.StartTimestamp = time.Now().Add(-60 * time.Second).Unix()
+	rateFilter.StartTimestamp = sampledAt.Add(-60 * time.Second).Unix()
 	rateFilter.EndTimestamp = 0
-	rpmTpmQuery, err := rateFilter.apply(LOG_DB.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm"))
+	rpmTpmQuery, err := rateFilter.apply(db.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm"))
 	if err != nil {
 		return stat, err
+	}
+
+	// On PostgreSQL each aggregate produces exactly one row. Keep each
+	// filter and its independent time range intact while using one client
+	// round trip and one read snapshot; the planner can still choose an
+	// index strategy separately for the historical and recent parts.
+	if common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
+		if err := db.Raw(`SELECT historical.quota, recent.rpm, recent.tpm
+			FROM (?) AS historical CROSS JOIN (?) AS recent`, tx, rpmTpmQuery).Scan(&stat).Error; err != nil {
+			common.SysError(common.LogText("failed to query log stat: %s", err.Error()))
+			return stat, common.NewMessage("Failed to query statistics")
+		}
+		return stat, nil
 	}
 
 	// 执行查询
@@ -799,6 +855,22 @@ func SumUsedQuota(filter LogFilter) (stat Stat, err error) {
 	stat.Rpm = rateStat.Rpm
 	stat.Tpm = rateStat.Tpm
 
+	return stat, nil
+}
+
+// SumRecentLogRateAt refreshes rolling rates without repeating a potentially
+// expensive historical scan. Historical start/end never constrain these rates.
+func SumRecentLogRateAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (stat Stat, err error) {
+	filter.Type = LogTypeConsume
+	filter.StartTimestamp, filter.EndTimestamp = sampledAt.Add(-time.Minute).Unix(), 0
+	tx, err := filter.apply(db.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm"))
+	if err != nil {
+		return stat, err
+	}
+	if err := tx.Scan(&stat).Error; err != nil {
+		common.SysError(common.LogText("failed to query rpm/tpm stat: %s", err.Error()))
+		return stat, common.NewMessage("Failed to query statistics")
+	}
 	return stat, nil
 }
 
@@ -857,12 +929,29 @@ func DeleteOldLogBatch(ctx context.Context, targetTimestamp int64, limit int) (i
 		).Error; err != nil {
 			return 0, err
 		}
+		InvalidateLogStatistics(0)
 		return total, nil
 	}
 
-	result := LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).Limit(limit).Delete(&Log{})
+	var result *gorm.DB
+	if common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
+		// PostgreSQL has no DELETE LIMIT, and its GORM dialect omits the
+		// LIMIT clause from DELETE. Bound the ID selection inside the same
+		// statement instead. Recheck the cutoff on the outer DELETE in case
+		// a selected row was updated while this statement waited for its lock.
+		ids := LOG_DB.WithContext(ctx).Model(&Log{}).Select("id").
+			Where("created_at < ?", targetTimestamp).
+			Order("created_at ASC").Order("id ASC").Limit(limit)
+		result = LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).
+			Where("id IN (?)", ids).Delete(&Log{})
+	} else {
+		result = LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).Limit(limit).Delete(&Log{})
+	}
 	if nil != result.Error {
 		return 0, result.Error
+	}
+	if result.RowsAffected > 0 {
+		InvalidateLogStatistics(0)
 	}
 	return result.RowsAffected, nil
 }

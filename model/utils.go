@@ -29,6 +29,10 @@ const (
 var batchUpdateStores []map[int]int
 var batchUpdateLocks []sync.Mutex
 
+// Process-local write outcomes survive later empty flushes. This is not a
+// durable retry queue: an ambiguous arithmetic update must never be replayed.
+var runtimeBatchWrites = newBatchWriterDrainWitness(1)
+
 func init() {
 	for range BatchUpdateTypeCount {
 		batchUpdateStores = append(batchUpdateStores, make(map[int]int))
@@ -56,6 +60,9 @@ func addNewRecord(type_ int, id int, value int) {
 
 	sum := old + value
 	if (value > 0 && sum < old) || (value < 0 && sum > old) {
+		runtimeBatchWrites.mu.Lock()
+		runtimeBatchWrites.report.CounterOverflow = true
+		runtimeBatchWrites.mu.Unlock()
 		common.SysError(common.LogText("batch update overflow: type=%d id=%d old=%d value=%d", type_, id, old, value))
 		if value > 0 {
 			sum = math.MaxInt
@@ -67,6 +74,25 @@ func addNewRecord(type_ int, id int, value int) {
 }
 
 func batchUpdate() {
+	batchUpdateWithDrainWitness(nil)
+}
+
+// Every batch contributes to ordinary shutdown status. An optional scoped
+// witness observes the same attempts without applying or retrying them twice.
+func batchUpdateWithDrainWitness(witness *batchWriterDrainWitness) {
+	runtimeBatchWrites.observe(func(counts *batchWriteCounts) {
+		if witness == nil {
+			collectAndApplyBatch(counts)
+			return
+		}
+		witness.observe(func(scoped *batchWriteCounts) {
+			defer func() { *counts = *scoped }()
+			collectAndApplyBatch(scoped)
+		})
+	})
+}
+
+func collectAndApplyBatch(counts *batchWriteCounts) {
 	// check if there's any data to update
 	hasData := false
 	for i := range BatchUpdateTypeCount {
@@ -92,6 +118,23 @@ func batchUpdate() {
 		batchUpdateLocks[i].Unlock()
 	}
 
+	applyDetachedBatch(stores, batchWriteAttempts{
+		token:   increaseTokenQuotaResult,
+		channel: updateChannelUsedQuota,
+		user:    updateUserUsedQuotaAndRequestCount,
+	}, counts)
+}
+
+type batchWriteAttempts struct {
+	token   func(id, quota int) *gorm.DB
+	channel func(id, quota int) *gorm.DB
+	user    func(id, quota, count int) *gorm.DB
+}
+
+func applyDetachedBatch(stores []map[int]int, writes batchWriteAttempts, counts *batchWriteCounts) {
+	if counts != nil {
+		counts.countDetached(stores)
+	}
 	for i, store := range stores {
 		if i == BatchUpdateTypeUsedQuota || i == BatchUpdateTypeRequestCount {
 			continue
@@ -99,12 +142,13 @@ func batchUpdate() {
 		for key, value := range store {
 			switch i {
 			case BatchUpdateTypeTokenQuota:
-				err := increaseTokenQuota(key, value)
-				if err != nil {
-					common.SysLog(common.LogText("failed to batch update token quota: %s", err.Error()))
+				result := writes.token(key, value)
+				counts.record(result)
+				if result.Error != nil {
+					common.SysLog(common.LogText("failed to batch update token quota: %s", result.Error.Error()))
 				}
 			case BatchUpdateTypeChannelUsedQuota:
-				updateChannelUsedQuota(key, value)
+				counts.record(writes.channel(key, value))
 			}
 		}
 	}
@@ -120,7 +164,7 @@ func batchUpdate() {
 		userIDs[key] = struct{}{}
 	}
 	for key := range userIDs {
-		updateUserUsedQuotaAndRequestCount(key, usedQuotaStore[key], requestCountStore[key])
+		counts.record(writes.user(key, usedQuotaStore[key], requestCountStore[key]))
 	}
 	common.SysLog(common.LogText("batch update finished"))
 }

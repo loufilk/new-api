@@ -28,6 +28,7 @@ func Register(reg *extension.Registry, workers *lifecycle.Group) error {
 		Extension: ExtensionName,
 		Name:      RoutesName,
 		Priority:  extension.PriorityBeforePlugin,
+		Owner:     extension.ProcessGateway,
 		Register:  func(engine *gin.Engine) error { return registerRoutes(engine, workers) },
 	})
 }

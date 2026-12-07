@@ -33,7 +33,7 @@ func Register(reg *extension.Registry) error {
 	if err := reg.RegisterDataStep(extension.DataStep{Extension: ExtensionName, Name: MigrationName, Phase: extension.PhaseAfterCoreData, Run: migrateLegacy}); err != nil {
 		return err
 	}
-	return reg.RegisterRouteSet(extension.RouteSet{Extension: ExtensionName, Name: RoutesName, Priority: extension.PriorityBeforePlugin, RegisterScoped: registerRoutes})
+	return reg.RegisterRouteSet(extension.RouteSet{Extension: ExtensionName, Name: RoutesName, Priority: extension.PriorityBeforePlugin, Owner: extension.ProcessAdmin, RegisterScoped: registerRoutes})
 }
 
 // The current deployment already retired legacy agent workflows. Do not rebuild

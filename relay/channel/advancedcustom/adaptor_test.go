@@ -1148,3 +1148,30 @@ func mustAdvancedCustomRawMessage(t *testing.T, value any) []byte {
 	require.NoError(t, err)
 	return raw
 }
+
+func TestPlaygroundResolvesCanonicalAdvancedRouteWithoutRewritingRequest(t *testing.T) {
+	for _, contextPath := range []bool{false, true} {
+		t.Run(fmt.Sprintf("context=%t", contextPath), func(t *testing.T) {
+			info := advancedCustomRelayInfo(&dto.AdvancedCustomConfig{Routes: []dto.AdvancedCustomRoute{{
+				IncomingPath: "/v1/chat/completions", UpstreamPath: "/v1/messages",
+				Converter: relayconvert.ConverterOpenAIChatToClaudeMessages,
+			}}})
+			info.RequestURLPath = "/pg/chat/completions?trace=1"
+			info.IsPlayground = true
+			var c *gin.Context
+			if contextPath {
+				c, _ = gin.CreateTestContext(httptest.NewRecorder())
+				c.Request = httptest.NewRequest(http.MethodPost, info.RequestURLPath, nil)
+			}
+			a := &Adaptor{}
+			require.NoError(t, a.resolve(c, info))
+			assert.Equal(t, "/v1/messages", a.route.UpstreamPath)
+			assert.Equal(t, relayconvert.ConverterOpenAIChatToClaudeMessages, a.converter)
+			assert.Equal(t, "/pg/chat/completions?trace=1", info.RequestURLPath)
+			assert.True(t, info.IsPlayground)
+			if c != nil {
+				assert.Equal(t, "/pg/chat/completions", c.Request.URL.Path)
+			}
+		})
+	}
+}

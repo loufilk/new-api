@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -62,11 +64,25 @@ func initialReservationCommitLoss(t *testing.T, count int32) *initialReservation
 	return pool
 }
 
+func requireInitialReservationCommitClientError(t *testing.T, apiErr *types.NewAPIError) {
+	t.Helper()
+	require.NotNil(t, apiErr)
+	var clientErr *billingReservationClientError
+	require.ErrorAs(t, apiErr, &clientErr)
+	require.ErrorContains(t, clientErr.cause, "synthetic initial COMMIT", "recovery failure must not replace the original request cause")
+	require.ErrorIs(t, apiErr, clientErr.cause, "internal recovery still retains its original error identity")
+	require.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
+	require.Equal(t, types.ErrorCodeUpdateDataError, apiErr.GetErrorCode())
+	require.True(t, types.IsSkipRetryError(apiErr))
+	require.NotContains(t, apiErr.Error(), "synthetic initial COMMIT")
+	require.NotContains(t, apiErr.ToOpenAIError().Message, "synthetic initial COMMIT")
+}
+
 func TestInitialReservationRecoveryPostgres(t *testing.T) {
 	// A fresh schema on the explicitly supplied disposable PostgreSQL instance.
 	// Do not widen this regression into an unrelated compatibility matrix.
 	openTaskPollingSQLFixture(t, "postgres")
-	require.NoError(t, model.DB.AutoMigrate(&model.BillingFinalization{}, &model.Model{}, &model.Vendor{}, &model.ModelBonusEligibleAudit{}, &model.SubscriptionPlan{}, &model.SystemTask{}, &model.SystemTaskLock{}, &model.Midjourney{}))
+	require.NoError(t, model.DB.AutoMigrate(&model.BillingFinalization{}, &model.Ability{}, &model.Model{}, &model.Vendor{}, &model.ModelBonusEligibleAudit{}, &model.SubscriptionPlan{}, &model.SystemTask{}, &model.SystemTaskLock{}, &model.SystemSyncTopic{}, &model.Midjourney{}))
 	for _, source := range []string{BillingSourceWallet, BillingSourceSubscription} {
 		t.Run(source, func(t *testing.T) {
 			t.Run("existing_owner_replay_is_not_abort_authority", func(t *testing.T) {
@@ -76,8 +92,7 @@ func TestInitialReservationRecoveryPostgres(t *testing.T) {
 				initialReservationCommitLoss(t, 1)
 				failed, apiErr := NewBillingSession(c, info, 100)
 				require.Nil(t, failed)
-				require.NotNil(t, apiErr)
-				require.ErrorContains(t, apiErr.Err, "synthetic initial COMMIT")
+				requireInitialReservationCommitClientError(t, apiErr)
 				require.Equal(t, before, captureLifecycleAccounting(t), "a replay's lost read-only COMMIT cannot refund another live session")
 				ready, err := model.GetReadyBillingRefunds(t.Context(), 10)
 				require.NoError(t, err)
@@ -112,8 +127,7 @@ func TestInitialReservationRecoveryPostgres(t *testing.T) {
 					}
 					failed, apiErr := NewBillingSession(c, info, 100)
 					require.Nil(t, failed)
-					require.NotNil(t, apiErr)
-					require.ErrorContains(t, apiErr.Err, "synthetic initial COMMIT", "recovery failure must not replace the original request error")
+					requireInitialReservationCommitClientError(t, apiErr)
 					require.Positive(t, hits.Load())
 					if fault == "admission_write" {
 						require.NoError(t, model.DB.Callback().Update().Remove(hook))
@@ -166,8 +180,7 @@ func TestInitialReservationRecoveryPostgres(t *testing.T) {
 					pool := initialReservationCommitLoss(t, 2)
 					failed, apiErr := NewBillingSession(c, info, 100)
 					require.Nil(t, failed)
-					require.NotNil(t, apiErr)
-					require.ErrorContains(t, apiErr.Err, "synthetic initial COMMIT")
+					requireInitialReservationCommitClientError(t, apiErr)
 					require.GreaterOrEqual(t, pool.commits.Load(), int32(2))
 					owner := lifecycleOwner(t, info.RequestId)
 					require.Equal(t, model.BillingRefundReady, owner.State)

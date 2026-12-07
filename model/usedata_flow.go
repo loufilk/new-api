@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/QuantumNous/new-api/common"
@@ -23,26 +24,43 @@ type FlowQuotaData struct {
 }
 
 func GetFlowQuotaData(startTime int64, endTime int64, username string, userID int, role int) ([]*FlowQuotaData, error) {
-	switch {
-	case role >= common.RoleRootUser:
-		return getRootFlowQuotaData(startTime, endTime, username)
-	case role >= common.RoleAdminUser:
-		return getAdminFlowQuotaData(startTime, endTime, username)
-	default:
-		return getSelfFlowQuotaData(startTime, endTime, userID)
-	}
+	return GetFlowQuotaDataWithContext(context.Background(), startTime, endTime, username, userID, role)
 }
 
-func flowQuotaBaseQuery(startTime int64, endTime int64) *gorm.DB {
-	query := DB.Table("quota_data").
+// GetFlowQuotaDataWithContext uses the caller's context for the report query
+// and its name lookups. Canceled reports never return partially enriched rows.
+func GetFlowQuotaDataWithContext(ctx context.Context, startTime int64, endTime int64, username string, userID int, role int) ([]*FlowQuotaData, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	var rows []*FlowQuotaData
+	var err error
+	switch {
+	case role >= common.RoleRootUser:
+		rows, err = getRootFlowQuotaData(ctx, startTime, endTime, username)
+	case role >= common.RoleAdminUser:
+		rows, err = getAdminFlowQuotaData(ctx, startTime, endTime, username)
+	default:
+		rows, err = getSelfFlowQuotaData(ctx, startTime, endTime, userID)
+	}
+	// Even empty rows or cache-only enrichment can complete without a SQL
+	// cancellation error. Do not treat those paths as success after cancellation.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
+	return rows, err
+}
+
+func flowQuotaBaseQuery(ctx context.Context, startTime int64, endTime int64) *gorm.DB {
+	query := DB.WithContext(ctx).Table("quota_data").
 		Where("use_group <> ''").
 		Where("created_at >= ? and created_at <= ?", startTime, endTime)
 	return query
 }
 
-func getSelfFlowQuotaData(startTime int64, endTime int64, userID int) ([]*FlowQuotaData, error) {
+func getSelfFlowQuotaData(ctx context.Context, startTime int64, endTime int64, userID int) ([]*FlowQuotaData, error) {
 	rows := make([]*FlowQuotaData, 0)
-	err := flowQuotaBaseQuery(startTime, endTime).
+	err := flowQuotaBaseQuery(ctx, startTime, endTime).
 		Select("token_id, use_group, model_name, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used").
 		Where("user_id = ?", userID).
 		Group("token_id, use_group, model_name").
@@ -51,12 +69,12 @@ func getSelfFlowQuotaData(startTime int64, endTime int64, userID int) ([]*FlowQu
 	if err != nil {
 		return nil, err
 	}
-	return rows, fillFlowTokenNames(rows)
+	return rows, fillFlowTokenNames(ctx, rows)
 }
 
-func getAdminFlowQuotaData(startTime int64, endTime int64, username string) ([]*FlowQuotaData, error) {
+func getAdminFlowQuotaData(ctx context.Context, startTime int64, endTime int64, username string) ([]*FlowQuotaData, error) {
 	rows := make([]*FlowQuotaData, 0)
-	query := flowQuotaBaseQuery(startTime, endTime).
+	query := flowQuotaBaseQuery(ctx, startTime, endTime).
 		Select("user_id, username, use_group, model_name, channel_id, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used")
 	if username != "" {
 		query = query.Where("username = ?", username)
@@ -68,12 +86,12 @@ func getAdminFlowQuotaData(startTime int64, endTime int64, username string) ([]*
 	if err != nil {
 		return nil, err
 	}
-	return rows, fillFlowChannelNames(rows)
+	return rows, fillFlowChannelNames(ctx, rows)
 }
 
-func getRootFlowQuotaData(startTime int64, endTime int64, username string) ([]*FlowQuotaData, error) {
+func getRootFlowQuotaData(ctx context.Context, startTime int64, endTime int64, username string) ([]*FlowQuotaData, error) {
 	rows := make([]*FlowQuotaData, 0)
-	query := flowQuotaBaseQuery(startTime, endTime).
+	query := flowQuotaBaseQuery(ctx, startTime, endTime).
 		Select("user_id, username, node_name, token_id, use_group, model_name, channel_id, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used")
 	if username != "" {
 		query = query.Where("username = ?", username)
@@ -85,13 +103,16 @@ func getRootFlowQuotaData(startTime int64, endTime int64, username string) ([]*F
 	if err != nil {
 		return nil, err
 	}
-	if err := fillFlowTokenNames(rows); err != nil {
+	if err := fillFlowTokenNames(ctx, rows); err != nil {
 		return rows, err
 	}
-	return rows, fillFlowChannelNames(rows)
+	return rows, fillFlowChannelNames(ctx, rows)
 }
 
-func fillFlowTokenNames(rows []*FlowQuotaData) error {
+func fillFlowTokenNames(ctx context.Context, rows []*FlowQuotaData) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	tokenIDSet := make(map[int]struct{})
 	tokenIDs := make([]int, 0)
 	for _, row := range rows {
@@ -112,7 +133,7 @@ func fillFlowTokenNames(rows []*FlowQuotaData) error {
 		Id   int    `gorm:"column:id"`
 		Name string `gorm:"column:name"`
 	}
-	if err := DB.Model(&Token{}).Select("id, name").Where("id IN ?", tokenIDs).Find(&tokens).Error; err != nil {
+	if err := DB.WithContext(ctx).Model(&Token{}).Select("id, name").Where("id IN ?", tokenIDs).Find(&tokens).Error; err != nil {
 		return err
 	}
 	tokenNameByID := make(map[int]string, len(tokens))
@@ -129,7 +150,10 @@ func fillFlowTokenNames(rows []*FlowQuotaData) error {
 	return nil
 }
 
-func fillFlowChannelNames(rows []*FlowQuotaData) error {
+func fillFlowChannelNames(ctx context.Context, rows []*FlowQuotaData) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	channelIDSet := make(map[int]struct{})
 	channelIDs := make([]int, 0)
 	for _, row := range rows {
@@ -149,6 +173,9 @@ func fillFlowChannelNames(rows []*FlowQuotaData) error {
 	channelNameByID := make(map[int]string, len(channelIDs))
 	if common.MemoryCacheEnabled {
 		for _, channelID := range channelIDs {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			if channel, err := CacheGetChannel(channelID); err == nil {
 				channelNameByID[channelID] = channel.Name
 			}
@@ -158,7 +185,7 @@ func fillFlowChannelNames(rows []*FlowQuotaData) error {
 			Id   int    `gorm:"column:id"`
 			Name string `gorm:"column:name"`
 		}
-		if err := DB.Table("channels").Select("id, name").Where("id IN ?", channelIDs).Find(&channels).Error; err != nil {
+		if err := DB.WithContext(ctx).Table("channels").Select("id, name").Where("id IN ?", channelIDs).Find(&channels).Error; err != nil {
 			return err
 		}
 		for _, channel := range channels {

@@ -89,6 +89,7 @@ type RouteSet struct {
 	Extension      string
 	Name           string
 	Priority       RoutePriority
+	Owner          ProcessRole
 	Register       func(*gin.Engine) error
 	RegisterScoped func(RouteScopes) error
 }

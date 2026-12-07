@@ -22,6 +22,10 @@ var (
 	ErrTokenInvalid     = errors.New("token invalid")
 )
 
+// A locked subscription allowance cannot fund a new positive reservation.
+// Preserve the existing public error text while making classification explicit.
+var ErrSubscriptionQuotaExceeded = errors.New("subscription used exceeds total")
+
 // Redemption errors
 var ErrRedeemFailed = errors.New("redeem.failed")
 

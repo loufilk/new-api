@@ -164,6 +164,10 @@ func UploadTaskPlugin(c *gin.Context) {
 		enabled = *request.Enabled
 	}
 	if enabled {
+		if err = jsplugin.DefaultRegistry.ValidateRuntimePlugin(loaded); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 		if err = jsplugin.PreflightRoutingConflict(jsplugin.DefaultRegistry.Generation(), loaded); err != nil {
 			common.ApiErrorMsg(c, err.Error())
 			return
@@ -689,6 +693,10 @@ func ActivateTaskPlugin(c *gin.Context) {
 		return
 	}
 	// Activating a version also switches it on.
+	if err = jsplugin.DefaultRegistry.ValidateRuntimePlugin(loaded); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	if err = jsplugin.PreflightRoutingConflict(jsplugin.DefaultRegistry.Generation(), loaded); err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return
@@ -850,6 +858,10 @@ func rejectTaskPluginRoutingConflict(c *gin.Context, key string, row *model.Task
 	}
 	if candidate == nil {
 		return false
+	}
+	if err = jsplugin.DefaultRegistry.ValidateRuntimePlugin(candidate); err != nil {
+		common.ApiError(c, err)
+		return true
 	}
 	if err = jsplugin.PreflightRoutingConflict(jsplugin.DefaultRegistry.Generation(), candidate); err != nil {
 		common.ApiErrorMsg(c, err.Error())
