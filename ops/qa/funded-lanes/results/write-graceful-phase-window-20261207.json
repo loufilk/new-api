@@ -1,0 +1,406 @@
+{
+  "schema": "funded-lanes-terminal-emission-phase-windows-v1",
+  "acceptance": false,
+  "created_wall": 1796646241.3956368,
+  "generator": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/index_unresolved_graceful.py",
+    "bytes": 18418,
+    "sha256": "542696696312114c920df0d1a496322efcd2cad502508c02f3686ecec3205426"
+  },
+  "runs": {
+    "10c-graceful": {
+      "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/graceful-10000",
+      "inputs": [
+        {
+          "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/graceful-10000/gateway.log.gz",
+          "bytes": 684880,
+          "sha256": "807feaedfdad39cd497bc9fb1818e91c945793ff27aa16492a7bd260f74f49f7"
+        },
+        {
+          "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/graceful-10000/load/load-clock.json",
+          "bytes": 1048,
+          "sha256": "7c2dc853c6e364fae8086567cb18c296526904f84b6b60f933ef9bab9644a5b7"
+        }
+      ],
+      "windows": [
+        {
+          "seconds_since_arrivals": [
+            0,
+            35
+          ],
+          "interval": "left_closed_right_open",
+          "terminal_emissions": 3948,
+          "states": {
+            "settled": 3603,
+            "settlement_pending": 267,
+            "review": 78
+          },
+          "phases": {
+            "reserve_ms": {
+              "samples": 3948,
+              "min": 16.002,
+              "p50": 1111.098,
+              "p95": 4899.782,
+              "max": 10837.887
+            },
+            "write_fence_ms": {
+              "samples": 3948,
+              "min": 42.399,
+              "p50": 1796.548,
+              "p95": 6845.843,
+              "max": 14642.962
+            },
+            "headers_wait_ms": {
+              "samples": 3948,
+              "min": 1759.117,
+              "p50": 2019.914,
+              "p95": 2065.653,
+              "max": 2315.057
+            },
+            "observe_ms": {
+              "samples": 3948,
+              "min": 3.334,
+              "p50": 516.197,
+              "p95": 3614.915,
+              "max": 5044.82
+            },
+            "settle_ms": {
+              "samples": 3948,
+              "min": 0,
+              "p50": 486.077,
+              "p95": 3071.295,
+              "max": 4973.063
+            }
+          }
+        },
+        {
+          "seconds_since_arrivals": [
+            5,
+            30
+          ],
+          "interval": "left_closed_right_open",
+          "terminal_emissions": 2493,
+          "states": {
+            "settled": 2161,
+            "settlement_pending": 255,
+            "review": 77
+          },
+          "phases": {
+            "reserve_ms": {
+              "samples": 2493,
+              "min": 16.002,
+              "p50": 835.198,
+              "p95": 3600.851,
+              "max": 9342.147
+            },
+            "write_fence_ms": {
+              "samples": 2493,
+              "min": 42.399,
+              "p50": 1702.726,
+              "p95": 6188.063,
+              "max": 12816.699
+            },
+            "headers_wait_ms": {
+              "samples": 2493,
+              "min": 1759.117,
+              "p50": 2020.068,
+              "p95": 2093.578,
+              "max": 2315.057
+            },
+            "observe_ms": {
+              "samples": 2493,
+              "min": 10.03,
+              "p50": 737.418,
+              "p95": 4203.034,
+              "max": 5044.82
+            },
+            "settle_ms": {
+              "samples": 2493,
+              "min": 0,
+              "p50": 790.659,
+              "p95": 3567.738,
+              "max": 4973.063
+            }
+          }
+        },
+        {
+          "seconds_since_arrivals": [
+            5,
+            10
+          ],
+          "interval": "left_closed_right_open",
+          "terminal_emissions": 496,
+          "states": {
+            "settled": 495,
+            "settlement_pending": 1
+          },
+          "phases": {
+            "reserve_ms": {
+              "samples": 496,
+              "min": 16.002,
+              "p50": 370.518,
+              "p95": 1210.951,
+              "max": 2897.82
+            },
+            "write_fence_ms": {
+              "samples": 496,
+              "min": 76.221,
+              "p50": 722.353,
+              "p95": 2094.552,
+              "max": 3747.686
+            },
+            "headers_wait_ms": {
+              "samples": 496,
+              "min": 1830.512,
+              "p50": 2019.531,
+              "p95": 2042.678,
+              "max": 2221.672
+            },
+            "observe_ms": {
+              "samples": 496,
+              "min": 14.858,
+              "p50": 379.459,
+              "p95": 1627.699,
+              "max": 4490.404
+            },
+            "settle_ms": {
+              "samples": 496,
+              "min": 17.219,
+              "p50": 453.755,
+              "p95": 1890.112,
+              "max": 3054.23
+            }
+          }
+        },
+        {
+          "seconds_since_arrivals": [
+            10,
+            15
+          ],
+          "interval": "left_closed_right_open",
+          "terminal_emissions": 419,
+          "states": {
+            "settled": 399,
+            "settlement_pending": 20
+          },
+          "phases": {
+            "reserve_ms": {
+              "samples": 419,
+              "min": 29.883,
+              "p50": 659.723,
+              "p95": 2034.949,
+              "max": 3818.538
+            },
+            "write_fence_ms": {
+              "samples": 419,
+              "min": 62.242,
+              "p50": 1240.624,
+              "p95": 3082.831,
+              "max": 6378.711
+            },
+            "headers_wait_ms": {
+              "samples": 419,
+              "min": 1759.117,
+              "p50": 2020.528,
+              "p95": 2106.288,
+              "max": 2222.307
+            },
+            "observe_ms": {
+              "samples": 419,
+              "min": 10.03,
+              "p50": 619.325,
+              "p95": 2769.432,
+              "max": 4777.105
+            },
+            "settle_ms": {
+              "samples": 419,
+              "min": 21.083,
+              "p50": 641.173,
+              "p95": 3281.188,
+              "max": 4954.758
+            }
+          }
+        },
+        {
+          "seconds_since_arrivals": [
+            15,
+            20
+          ],
+          "interval": "left_closed_right_open",
+          "terminal_emissions": 440,
+          "states": {
+            "settled": 384,
+            "settlement_pending": 41,
+            "review": 15
+          },
+          "phases": {
+            "reserve_ms": {
+              "samples": 440,
+              "min": 20.951,
+              "p50": 882.698,
+              "p95": 2932.837,
+              "max": 5900.715
+            },
+            "write_fence_ms": {
+              "samples": 440,
+              "min": 77.027,
+              "p50": 1754.363,
+              "p95": 4522.766,
+              "max": 8146.25
+            },
+            "headers_wait_ms": {
+              "samples": 440,
+              "min": 1927.166,
+              "p50": 2020.197,
+              "p95": 2154.204,
+              "max": 2311.324
+            },
+            "observe_ms": {
+              "samples": 440,
+              "min": 21.191,
+              "p50": 770.927,
+              "p95": 4271.01,
+              "max": 5030.493
+            },
+            "settle_ms": {
+              "samples": 440,
+              "min": 0,
+              "p50": 1043.647,
+              "p95": 3461.242,
+              "max": 4889.832
+            }
+          }
+        },
+        {
+          "seconds_since_arrivals": [
+            20,
+            25
+          ],
+          "interval": "left_closed_right_open",
+          "terminal_emissions": 496,
+          "states": {
+            "settled": 353,
+            "review": 33,
+            "settlement_pending": 110
+          },
+          "phases": {
+            "reserve_ms": {
+              "samples": 496,
+              "min": 22.409,
+              "p50": 1197.554,
+              "p95": 3921.566,
+              "max": 8922.427
+            },
+            "write_fence_ms": {
+              "samples": 496,
+              "min": 117.687,
+              "p50": 2280.467,
+              "p95": 6027.829,
+              "max": 9145.202
+            },
+            "headers_wait_ms": {
+              "samples": 496,
+              "min": 1880.029,
+              "p50": 2020.459,
+              "p95": 2149.377,
+              "max": 2315.057
+            },
+            "observe_ms": {
+              "samples": 496,
+              "min": 24.195,
+              "p50": 1112.917,
+              "p95": 5000.052,
+              "max": 5006.448
+            },
+            "settle_ms": {
+              "samples": 496,
+              "min": 0,
+              "p50": 1328.407,
+              "p95": 4239.111,
+              "max": 4973.063
+            }
+          }
+        },
+        {
+          "seconds_since_arrivals": [
+            25,
+            30
+          ],
+          "interval": "left_closed_right_open",
+          "terminal_emissions": 642,
+          "states": {
+            "settlement_pending": 83,
+            "settled": 530,
+            "review": 29
+          },
+          "phases": {
+            "reserve_ms": {
+              "samples": 642,
+              "min": 18.37,
+              "p50": 1463.988,
+              "p95": 4600.498,
+              "max": 9342.147
+            },
+            "write_fence_ms": {
+              "samples": 642,
+              "min": 42.399,
+              "p50": 3100.873,
+              "p95": 8282.579,
+              "max": 12816.699
+            },
+            "headers_wait_ms": {
+              "samples": 642,
+              "min": 1823.337,
+              "p50": 2019.855,
+              "p95": 2051.331,
+              "max": 2195.975
+            },
+            "observe_ms": {
+              "samples": 642,
+              "min": 13.114,
+              "p50": 1084.224,
+              "p95": 4856.623,
+              "max": 5044.82
+            },
+            "settle_ms": {
+              "samples": 642,
+              "min": 0,
+              "p50": 833.924,
+              "p95": 3441.562,
+              "max": 4933.224
+            }
+          }
+        }
+      ],
+      "decompressed_bytes_scanned": 8863484,
+      "lines_scanned": 14555,
+      "clock_calibration": {
+        "pool_epoch_anchors": 96,
+        "observed_formatter_offset_seconds": 32400,
+        "first": {
+          "line": 19,
+          "timestamp_as_recorded": "2026/12/07 - 21:12:05",
+          "pool_wall": 1796645525.9867976,
+          "offset_seconds": 32400,
+          "raw_formatter_minus_epoch_seconds": 32399.013202428818
+        },
+        "last": {
+          "line": 8775,
+          "timestamp_as_recorded": "2026/12/07 - 21:12:37",
+          "pool_wall": 1796645557.1690452,
+          "offset_seconds": 32400,
+          "raw_formatter_minus_epoch_seconds": 32399.830954790115
+        },
+        "formatter_minus_epoch_seconds": {
+          "samples": 96,
+          "min": 32399.012073755264,
+          "p50": 32399.833966732025,
+          "p95": 32399.983536958694,
+          "max": 32399.999272584915
+        },
+        "method": "An observed formatter offset is calibrated from pool JSON wall_ns in the same log line. No timezone name is inferred. Trace emission timestamps have one-second resolution; these windows are emission cohorts, not request-arrival cohorts."
+      }
+    }
+  },
+  "interpretation": "Durations cover whole runtime calls and can include pool wait, local work, SQL and COMMIT. These are terminal-emission windows selected by coarse original log timestamps; they are not request-arrival cohorts and cannot partition backend SQL cost."
+}

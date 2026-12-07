@@ -50,6 +50,51 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   original 90-second-lease gateway crash remain unstarted. Both bf capacity
   failures also remain failed. Performance qualification is pending.
 
+## 10c18326 original 10k diagnosis and qualified-preflight candidate
+
+- All four clean 10c binaries were bound before the original five-stage plan.
+  The 30-second diagnosis retained all 5,030 planned requests. STOP was written
+  at t26.3505 after observed saturation; 4,419 requests were issued, with
+  4,415 successes, four ClientOSError outcomes and 611 unissued after STOP.
+  There were no HTTP retries. All 440 issued long SSE completed 120 seconds.
+- First-response P95 was 13,707.700 ms (13.708 seconds), P99 16.658 seconds;
+  short/SSE/control P95 was 13.735/13.432/7.248 seconds. The 45-SQL change
+  did not meet the fixed capacity limits. At scheduled SIGTERM 348 content
+  streams were in flight; exit completed in 125.041 seconds within 180 seconds.
+- The original full 300-second financial observation failed. Final original
+  inventory has 4,310 settled lane owners, 27 ordinary settled owners and
+  78 dispatched lane owners. All 4,337 settled original IDs match every PG/CH
+  event tuple, payload hash and ACK; CH raw rows are 4,337, identical replays 0.
+  All original attempts, body identities and both financial equations pass:
+  64,000,000 = 63,938,490 available + 1,170 held + 60,340 spent.
+  The hot root wallet and finite Key each retain 936,000,000; ordinary spent
+  is 378. All 64 grants remain open with no return or used-return.
+- Every unresolved owner has a single complete non-stream Chat HTTP 200,
+  original attempt and matching frozen quote/body hash. Native proof passed,
+  but Observe returned through the unavailable/unconfirmed branch after
+  5,000.011–5,044.820 ms; P95 was 5,005.130 ms. Settle was not called.
+  No usage-evidence or settlement event exists in the final original snapshot.
+  Trace review is not database review: all 78 remain lane_dispatched_v1, and
+  their last_error_code is empty. Inner SQL/pool/COMMIT cause was not recorded.
+- Original and same-identity read-only reopened processes all stopped normally,
+  and before/after inventories were identical. Original acceptance stays false
+  for financial/performance, short-run steady-window and missing original
+  completion-receipt gates. Source/config hashes stayed unchanged. Binary
+  startup hashes/build settings/service identities and final file lengths
+  matched; no final binary-payload rehash was run during the new PG regression.
+  The post-cleanup receipt records this method. Original failure gates remain.
+- A separate 10c-based worktree is preparing a 40-SQL candidate. Its first
+  authority query returns the unchanged session predicate and both complete
+  guard catalogs as three independent booleans. All catalog operators, casts,
+  parameter types and functions are explicitly pg_catalog-bound. Only a full
+  successful acknowledgement permits the original separate definer query.
+  Original guard bodies, two SHARE locks, live permission masks, five commits
+  and ordinary call ordering remain unchanged. This candidate is undergoing
+  targeted PostgreSQL validation; it has not run a capacity campaign.
+- All four successor stages of the 10c plan remain unstarted. The following
+  candidate retains the original rates, denominators, resource settings,
+  fault points, shutdown/financial budgets and acceptance limits.
+
 ## Dependent same-owner writes checkpoint
 
 - Live Observe now inserts immutable evidence and updates its original owner

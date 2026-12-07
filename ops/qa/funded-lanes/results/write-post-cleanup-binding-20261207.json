@@ -1,0 +1,115 @@
+{
+  "binary_binding_method": "Exact manifest and actual startup provenance hashes/build settings, original owned process ready/pre-signal identity receipts, and current byte lengths are cross-checked; no binary payload is rehashed during the independent PG regression window.",
+  "binary_bindings": [
+    {
+      "bytes": 162037920,
+      "component": "gateway",
+      "current_payload_rehashed": false,
+      "owned_service_records": [
+        "gateway",
+        "worker"
+      ],
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin/release-10c18326/gateway",
+      "sha256_from_release_and_startup_provenance": "51173403a673c91eaf69b951629d84b98bd00686bfc8bf49365125a0da2ad0c5",
+      "vcs_modified": false,
+      "vcs_revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144"
+    },
+    {
+      "bytes": 52457632,
+      "component": "seed",
+      "current_payload_rehashed": false,
+      "owned_service_records": [],
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin/release-10c18326/funded-seed",
+      "sha256_from_release_and_startup_provenance": "cd1a1cedd426fcee9b81e9a51f8f7b7a1080a34436c1426b0531c17d094cf5d9",
+      "vcs_modified": false,
+      "vcs_revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144"
+    },
+    {
+      "bytes": 47296672,
+      "component": "projector",
+      "current_payload_rehashed": false,
+      "owned_service_records": [
+        "projector"
+      ],
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin/release-10c18326/projector",
+      "sha256_from_release_and_startup_provenance": "6bf4ba7eb99ac16de201d2ce11bf425c2f79ef6c1ecd2c8e7257286a639eb70c",
+      "vcs_modified": false,
+      "vcs_revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144"
+    },
+    {
+      "bytes": 47317152,
+      "component": "exporter",
+      "current_payload_rehashed": false,
+      "owned_service_records": [
+        "exporter"
+      ],
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/release-bin/release-10c18326/exporter",
+      "sha256_from_release_and_startup_provenance": "d4dd6af72f2789ab6be02acea237254bd4d77cca2354268a588ffadbd1698b71",
+      "vcs_modified": false,
+      "vcs_revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144"
+    }
+  ],
+  "configuration_files": {
+    "gateway-crash": {
+      "bytes": 7799,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/gateway-crash.config.json",
+      "sha256": "5498ac7877f125ddd5a1249d99f7d094dbee4b3f7e5fc2767f11414fee4ca717"
+    },
+    "graceful-10000": {
+      "bytes": 8089,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/graceful-10000.config.json",
+      "sha256": "bceb8772029474396967511d63a484a7dc6c307aa71019ce87d7db91b75e7bd4"
+    },
+    "steady": {
+      "bytes": 8080,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/steady.config.json",
+      "sha256": "df192a63ae7da467163878be45edcebba933b3181cf2975b5bcf5fa3500fcce2"
+    },
+    "step10000": {
+      "bytes": 8069,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/step10000.config.json",
+      "sha256": "a87c808b42fa376cfac77ec5262a8de15672dbec1a88dac3ead0391b41392a3f"
+    },
+    "step5000": {
+      "bytes": 7975,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/step5000.config.json",
+      "sha256": "7757ae6f8e40573fe68e18cd62de0716dd4a106c9bcba18a604eb1914e57448a"
+    }
+  },
+  "observed_wall": 1796646312.2807543,
+  "original_cleanup": {
+    "all_owned_processes_stopped": true,
+    "failures": []
+  },
+  "original_processes": {
+    "bytes": 10934,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/graceful-10000/processes.json",
+    "sha256": "9be31d9d0e328dbee5d06d6e95e879040a3d048c11858e19d19eb5b7aecced4a"
+  },
+  "original_provenance": {
+    "bytes": 18555,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/graceful-10000/provenance.json",
+    "sha256": "e814ca36ec8d73453ee5a43f8d530c77c3fcde01c54ad523a90655a8bb7f35ac"
+  },
+  "plan": {
+    "bytes": 11354,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/plan.json",
+    "sha256": "5bd5f395dce699b681e49ad0419355830aa885e71d577707befcd411c8df5549"
+  },
+  "release_manifest": {
+    "bytes": 51505,
+    "path": "/workspace/scratch/8e02e9fbbd4c/validation/release-10c18326-manifest.json",
+    "sha256": "e8b4c4ef32a282cd0e8d701907be5c9362e36a26a737a25e67064cbe5163f96b"
+  },
+  "reopen_cleanup": {
+    "bytes": 5113,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-10c18326/graceful-10000/read-only-reopen/receipt.json",
+    "sha256": "786bdbec2f3af88a1ac4133a112ff024438fe4559c04c83643b09b6a30b8df32"
+  },
+  "schema": "funded-lanes-post-cleanup-binding-v1",
+  "services_started": false,
+  "source_and_original_configurations_unchanged": true,
+  "source_clean": true,
+  "source_revision": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+  "source_tree": "a00551ac139e4c8df85275fcb07221b44433e9f1"
+}
