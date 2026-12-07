@@ -63,6 +63,12 @@ type fundedLaneGrantHints struct {
 	grants []model.FundedLaneV1GrantSnapshot
 }
 
+type fundedLaneGrantLoad struct {
+	done   chan struct{}
+	grants []model.FundedLaneV1GrantSnapshot
+	err    error // Published together with grants by closing done.
+}
+
 type fundedLaneService struct {
 	runtime   *model.FundedLaneRuntimeV1
 	users     map[int]bool
@@ -71,6 +77,7 @@ type fundedLaneService struct {
 	trace     bool
 	hintsMu   sync.Mutex
 	hints     map[string]fundedLaneGrantHints
+	hintLoads map[string]*fundedLaneGrantLoad
 }
 
 var fundedLaneServing atomic.Pointer[fundedLaneService]
@@ -250,6 +257,20 @@ func FundedLaneUsesEscrow(c *gin.Context) bool {
 }
 
 func (s *fundedLaneService) grantHints(ctx context.Context, userID, tokenID int, fingerprint string) ([]model.FundedLaneV1GrantSnapshot, error) {
+	return s.loadGrantHints(ctx, userID, tokenID, fingerprint, s.runtime.ActiveGrants)
+}
+
+// loadGrantHints joins only an identical selection-hint refresh. The leader
+// performs its read inline with its own context; other callers may stop waiting
+// independently. No detached work or automatic retry survives that read.
+func (s *fundedLaneService) loadGrantHints(ctx context.Context, userID, tokenID int, fingerprint string,
+	load func(context.Context, int, int, string) ([]model.FundedLaneV1GrantSnapshot, error)) ([]model.FundedLaneV1GrantSnapshot, error) {
+	if ctx == nil || load == nil {
+		return nil, model.ErrFundedLaneV1Unavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	key := fmt.Sprintf("%d:%d:%s", userID, tokenID, fingerprint)
 	// A short, bounded identity cache contains only selection hints. Every
 	// mutation/dispatch independently verifies the current grant and authorization.
@@ -258,17 +279,50 @@ func (s *fundedLaneService) grantHints(ctx context.Context, userID, tokenID int,
 		s.hintsMu.Unlock()
 		return h.grants, nil
 	}
+	if pending, ok := s.hintLoads[key]; ok {
+		s.hintsMu.Unlock()
+		select {
+		case <-pending.done:
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return pending.grants, pending.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	if s.hintLoads == nil {
+		s.hintLoads = make(map[string]*fundedLaneGrantLoad)
+	}
+	pending := &fundedLaneGrantLoad{done: make(chan struct{}), err: model.ErrFundedLaneV1Unavailable}
+	s.hintLoads[key] = pending
 	s.hintsMu.Unlock()
-	grants, err := s.runtime.ActiveGrants(ctx, userID, tokenID, fingerprint)
+	defer func() {
+		s.hintsMu.Lock()
+		defer s.hintsMu.Unlock()
+		delete(s.hintLoads, key)
+		if pending.err == nil {
+			if s.hints == nil {
+				s.hints = make(map[string]fundedLaneGrantHints)
+			}
+			if len(s.hints) >= 4096 {
+				clear(s.hints)
+			}
+			s.hints[key] = fundedLaneGrantHints{loaded: time.Now(), grants: pending.grants}
+		}
+		// A panicking loader still releases this flight's waiters with the
+		// default failure; the panic itself remains on the leader's stack.
+		close(pending.done)
+	}()
+	grants, err := load(ctx, userID, tokenID, fingerprint)
+	if err == nil {
+		err = ctx.Err()
+	}
 	if err != nil {
+		pending.err = err
 		return nil, err
 	}
-	s.hintsMu.Lock()
-	if len(s.hints) >= 4096 {
-		clear(s.hints)
-	}
-	s.hints[key] = fundedLaneGrantHints{loaded: time.Now(), grants: grants}
-	s.hintsMu.Unlock()
+	pending.grants, pending.err = grants, nil
 	return grants, nil
 }
 

@@ -109,6 +109,16 @@ The request pool must be separate from the main authentication/ordinary pool.
 and workers start. The immutable capability binds each transaction to its exact
 native pool, observed database/role, epoch, binary and original retired roster.
 
+Each transaction performs three authority round trips. The original session
+predicate runs first, before either catalog statement is planned. A second
+query checks both complete guard catalogs; only two acknowledged true results
+allow the third query to call either definer routine. The writer guard executes
+once, its complete system/database/login/generation identity must match, then
+the runtime guard executes. Both original shared row locks last until the outer
+transaction ends. Function signature, language, volatility and planner-support
+checks keep unqualified routines out of query planning. These reads are never
+replaced by cached authority, and the five request transaction boundaries remain.
+
 ## Funding, request lifecycle and account caps
 
 `FundGrant(ctx, originalGrant, transferID, quota, lease, limits)` transfers equal
@@ -126,6 +136,12 @@ they do not aggregate all account owners. Up to 64 undrained grants are allowed
 per account. Each grant retains at most 4,096 original request owners, including
 terminal ones. Operators must stop and close a resolved grant and fund the next
 epoch before its retained history or available funding is exhausted.
+
+The one-second grant-selection hint cache joins concurrent refreshes only for
+the same User, Key and fingerprint. The first caller performs the live read in
+its own call; other callers can cancel their own wait independently. Errors are
+not cached or implicitly retried. This hint chooses a candidate lane; Reserve
+and dispatch still verify its current funding, limits and authorization in PG.
 
 Used-grant closure reads the original terminal records by lane and funding epoch.
 The cancellation-event index covers those two columns. Settlement events use the
@@ -241,10 +257,14 @@ limit of 1–32. It claims the durable queue with SKIP LOCKED, writes one immuta
 applied guard per original event, updates lane totals and aggregates legacy
 User `used_quota`/`request_count`, Token `used_quota`, and Channel `used_quota` in
 the same transaction. It writes each affected root once per batch. Allocation
-and return never add consumption to these counters. Redis invalidation follows
-the outer COMMIT acknowledgement, once per affected identity; PostgreSQL remains
-financial authority. The normal queue is transactional, so no historical scan
-is needed. `RepairStatisticsQueue` provides a bounded explicit recovery sweep.
+and return never add consumption to these counters. Statistics-only updates
+keep the authentication hashes intact: they change neither UserBase fields nor
+Token identity, permissions or remaining quota. The token usage endpoint reads
+current counters from PostgreSQL. Funding, return and actual balance/permission
+mutations retain their original cache eviction and quota fence after the outer
+COMMIT acknowledgement. PostgreSQL remains financial authority. The normal
+queue is transactional, so no historical scan is needed. `RepairStatisticsQueue`
+provides a bounded explicit recovery sweep.
 
 The separate `billing_lane_log_pending_v1` queue reconciles an original pending
 usage log after recovery settlement. It uses a bounded due index, preserved

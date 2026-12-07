@@ -93,6 +93,9 @@ func applyFundedLaneV1CountersTx(tx *gorm.DB, groups map[string]*billingLaneV1Pr
 		slices.Sort(ids)
 		return ids
 	}
+	// These display counters change neither a UserBase cache field nor a
+	// token's identity/permissions/remaining quota. Keep their auth hashes hot;
+	// the token usage endpoint reads current counters from PostgreSQL.
 	var publication fundedLaneV1CounterPublication
 	for _, id := range ordered(users) {
 		x := users[id]
@@ -108,7 +111,6 @@ func applyFundedLaneV1CountersTx(tx *gorm.DB, groups map[string]*billingLaneV1Pr
 			return publication, errBillingLaneV1Projection
 		}
 		RecordBillingRootLock(tx.Statement.Context, true)
-		publication.users = append(publication.users, id)
 	}
 	for _, id := range ordered(tokens) {
 		x := tokens[id]
@@ -127,7 +129,6 @@ func applyFundedLaneV1CountersTx(tx *gorm.DB, groups map[string]*billingLaneV1Pr
 		if changed.RowsAffected != 1 {
 			return publication, errBillingLaneV1Projection
 		}
-		publication.keys = append(publication.keys, token.Key)
 	}
 	for _, id := range ordered(channels) {
 		x := channels[id]
@@ -142,9 +143,9 @@ func applyFundedLaneV1CountersTx(tx *gorm.DB, groups map[string]*billingLaneV1Pr
 	return publication, nil
 }
 
-// Invalidation follows the acknowledged outer transaction exactly once per
-// affected identity. A cache failure cannot undo committed statistics or serve
-// as financial authority; all future lane reservations read PostgreSQL.
+// Funding/return invalidation follows the acknowledged outer transaction.
+// Actual balance changes retain the original quota fence and hash eviction;
+// statistics-only projection returns an empty publication.
 func (p fundedLaneV1CounterPublication) publish() {
 	if !common.RedisEnabled {
 		return

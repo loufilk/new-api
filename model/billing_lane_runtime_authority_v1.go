@@ -50,40 +50,69 @@ func (r *FundedLaneRuntimeV1) lockAuthority(tx *gorm.DB) error {
 		return ErrFundedLaneV1Unavailable
 	}
 	ctx := tx.Statement.Context
-	if !billingAdmissionObservedPredicate(native.QueryRowContext(ctx, ordinaryBillingAdmissionSessionSQL)) ||
-		!billingAdmissionObservedPredicate(native.QueryRowContext(ctx, billingAdmissionWriterEpochCatalogSQL,
-			r.epoch.loginOID, r.epoch.ownerOID, r.epoch.databaseOID, billingAdmissionWriterEpochGuardBody)) {
+	// Keep the session check separate: the catalog statements are only planned
+	// after the original search path, relation identities and isolation pass.
+	if !billingAdmissionObservedPredicate(native.QueryRowContext(ctx, ordinaryBillingAdmissionSessionSQL)) {
 		return ErrFundedLaneV1Unavailable
 	}
 	roster, ok := r.epoch.canonicalRoster()
 	if !ok {
 		return ErrFundedLaneV1Unavailable
 	}
-	var system string
-	var db, login, generation int64
-	if err := native.QueryRowContext(ctx, billingAdmissionWriterEpochCallSQL, r.epoch.generation, hex.EncodeToString(r.epoch.candidate[:]), roster).Scan(&system, &db, &login, &generation); err != nil ||
-		system != r.epoch.systemID || db != r.epoch.databaseOID || login != r.epoch.loginOID || generation != r.epoch.generation {
+	var epochCatalog, runtimeCatalog bool
+	if err := native.QueryRowContext(ctx, fundedLaneV1CombinedCatalogSQL,
+		r.epoch.loginOID, r.epoch.ownerOID, r.epoch.databaseOID,
+		billingAdmissionWriterEpochGuardBody, fundedLaneV1RuntimeGuardBody).Scan(&epochCatalog, &runtimeCatalog); err != nil ||
+		!epochCatalog || !runtimeCatalog {
 		return ErrFundedLaneV1Unavailable
 	}
-	if !billingAdmissionObservedPredicate(native.QueryRowContext(ctx, fundedLaneV1AuthorityCatalogSQL, r.epoch.ownerOID, r.epoch.loginOID, fundedLaneV1RuntimeGuardBody)) ||
-		!billingAdmissionObservedPredicate(native.QueryRowContext(ctx, "SELECT newapi_funded_lane_control_v1.require_runtime($1,$2)", r.epoch.generation, hex.EncodeToString(r.epoch.candidate[:]))) || !r.valid() {
+	// Neither definer call may even be planned until both complete catalogs are
+	// acknowledged. CASE alone cannot fence IMMUTABLE evaluation by the planner.
+	if !billingAdmissionObservedPredicate(native.QueryRowContext(ctx, fundedLaneV1AuthorityGuardSQL,
+		r.epoch.generation, hex.EncodeToString(r.epoch.candidate[:]), roster,
+		r.epoch.systemID, r.epoch.databaseOID, r.epoch.loginOID)) || !r.valid() {
 		return ErrFundedLaneV1Unavailable
 	}
 	return nil
 }
 
+// Both are pure catalog reads. The original epoch predicate remains shared with
+// ordinary admission; parameters 1..4 retain its original meaning.
+const fundedLaneV1CombinedCatalogSQL = `SELECT (` + billingAdmissionWriterEpochCatalogSQL + `) IS TRUE,
+ (` + fundedLaneV1AuthorityCatalogSQL + `) IS TRUE`
+
 const fundedLaneV1AuthorityCatalogSQL = `SELECT
- n.nspowner=$1 AND c.relowner=$1 AND p.proowner=$1 AND p.prosecdef AND p.provolatile='v'
- AND p.prosrc=$3 AND p.proconfig=ARRAY['search_path=pg_catalog','row_security=off']::text[]
+ n.nspowner=$2::pg_catalog.oid AND c.relowner=$2::pg_catalog.oid AND p.proowner=$2::pg_catalog.oid AND p.prosecdef AND p.provolatile='v'
+ AND p.prokind='f' AND NOT p.proretset AND p.prorettype='pg_catalog.bool'::pg_catalog.regtype
+ AND p.proparallel='u' AND p.prosupport::pg_catalog.oid=0::pg_catalog.oid AND lang.lanname='plpgsql'
+ AND p.prosrc=$5 AND p.proconfig=ARRAY['search_path=pg_catalog','row_security=off']::text[]
  AND c.relkind='r' AND c.relpersistence='p' AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity
- AND NOT pg_catalog.has_schema_privilege($2::oid,n.oid,'CREATE')
- AND NOT pg_catalog.has_table_privilege($2::oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
- AND NOT pg_catalog.has_any_column_privilege($2::oid,c.oid,'INSERT,UPDATE,REFERENCES')
- AND pg_catalog.has_function_privilege($2::oid,p.oid,'EXECUTE')
+ AND NOT pg_catalog.has_schema_privilege($1::oid,n.oid,'CREATE')
+ AND NOT pg_catalog.has_table_privilege($1::oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
+ AND NOT pg_catalog.has_any_column_privilege($1::oid,c.oid,'INSERT,UPDATE,REFERENCES')
+ AND pg_catalog.has_function_privilege($1::oid,p.oid,'EXECUTE')
  AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')
  FROM pg_catalog.pg_namespace n JOIN pg_catalog.pg_class c ON c.relnamespace=n.oid AND c.relname='installation'
- JOIN pg_catalog.pg_proc p ON p.pronamespace=n.oid AND p.proname='require_runtime' AND p.pronargs=2
+ JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure('newapi_funded_lane_control_v1.require_runtime(pg_catalog.int8,pg_catalog.text)')::pg_catalog.oid
+  AND p.pronamespace=n.oid AND p.proname='require_runtime' AND p.pronargs=2
+ JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang
  WHERE n.nspname='newapi_funded_lane_control_v1'`
+
+// MATERIALIZED evaluates the qualified writer guard once. The scalar subquery
+// requires exactly one matching identity before the runtime guard can execute;
+// false, null, missing or multiple identities cannot grant authority. Both
+// original FOR SHARE locks remain held by the surrounding native transaction.
+const fundedLaneV1AuthorityGuardSQL = `WITH writer_identity AS MATERIALIZED (
+ SELECT system_identifier,database_oid::pg_catalog.int8 AS database_oid,
+  login_oid::pg_catalog.int8 AS login_oid,generation
+ FROM newapi_account_admission_control_v1.require_writer_epoch($1::pg_catalog.int8,$2::pg_catalog.text,$3::pg_catalog.text)
+)
+SELECT CASE WHEN (SELECT system_identifier OPERATOR(pg_catalog.=) $4::pg_catalog.text
+ AND database_oid OPERATOR(pg_catalog.=) $5::pg_catalog.int8
+ AND login_oid OPERATOR(pg_catalog.=) $6::pg_catalog.int8
+ AND generation OPERATOR(pg_catalog.=) $1::pg_catalog.int8 FROM writer_identity) IS TRUE
+ THEN newapi_funded_lane_control_v1.require_runtime($1::pg_catalog.int8,$2::pg_catalog.text)
+ ELSE false END`
 
 func verifyFundedLaneV1InstallationTx(tx *gorm.DB, r *FundedLaneRuntimeV1) error {
 	var valid bool

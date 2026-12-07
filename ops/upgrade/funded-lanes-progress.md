@@ -50,15 +50,29 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
 - Before the t30 worker SIGKILL, PG samples already showed 16-22 idle-in-
   transaction/ClientRead connections, little lock wait, no deadlocks and no
   checkpoint. Slow main-pool group-version reads were frequent. The existing
-  process sampler did not measure PostgreSQL backend child CPU; profiling is
-  being prepared on the same saved candidate to resolve application/PG costs.
-- Further work is isolated in a separate checkout while the original candidate
-  stays frozen. Same-identity grant-hint refresh coalescing passed six focused
-  concurrency tests and independent review. Fewer authority round trips and
-  statistics-only cache publication are under review; they are not yet a new
-  qualified runtime. No limits, pool sizes, financial acknowledgement boundaries
-  or original evidence have been relaxed. The full sustained and gateway-crash
-  campaigns remain pending for the next tested candidate.
+  process sampler did not measure PostgreSQL backend child CPU. A separate
+  30-second diagnostic on the same clean candidate captured CPU and goroutines:
+  at t20, 855 goroutines waited for the funded request pool across Reserve,
+  dispatch, Observe and Settle. All 5,030 HTTP requests succeeded, but P95 was
+  14.093 seconds and 121 dispatched owners retained 1,815 quota. Its 30-second
+  financial drain failed. Full sampling overhead and unavailable PG child CPU
+  are retained in `profile-10000-c3a45d1e-20261207.json`.
+- Three repairs have now passed focused verification. Same-identity grant-hint
+  refresh coalescing passed six concurrency cases. Funded authority preserves
+  all original checks and five financial transactions while combining five
+  round trips into three; ten real PG cases and the original runtime, wire,
+  unknown-ACK and 26 usage-log cases passed. Normal request client SQL drops
+  from 73 to 63 by static count, not a measured throughput claim.
+- Statistics-only updates no longer keep resetting the unrelated ten-second
+  token quota fence. Real PG18.6/Redis8.8 tests prove unchanged auth hashes and
+  hot reads with zero PG queries, current usage from PG, and preserved Fund,
+  Close and permission-mutation fences. Independent reviews passed. These
+  changes do not change any original financial acknowledgement boundary.
+- The next saved build will first run a 30-second 10,000 RPM graceful diagnostic
+  with 64 grants and complete 120-second streams, then the original 5,000 and
+  10,000 RPM steps, 1,800-second sustained run and 90-second-lease gateway crash.
+  All original formal limits, 16/4/16 pools and full reconciliation stay fixed.
+  The new runtime remains unqualified until that sequence actually passes.
 
 ## 02fc8cb6 checkpoint
 

@@ -1,0 +1,178 @@
+{
+  "schema": "funded-request-path-regressions-v1",
+  "baseline_commit": "c3a45d1e506417fc0686fedc4edec68b91f21d27",
+  "source_context": "Changes tested in the isolated tuning worktree before commit; exact changed source files are bound below.",
+  "engines": {
+    "go": "1.27.4",
+    "postgresql": "18.6",
+    "redis": "8.8.0"
+  },
+  "tested_source_files": [
+    {
+      "path": "controller/token.go",
+      "sha256": "6a0acaca4dc02a51da4c0dd905b4cb32073c4fe203e9bbbf5ad4befda6dd6965"
+    },
+    {
+      "path": "controller/token_usage_cache_postgres_test.go",
+      "sha256": "97d84b14a2b1552285afea3a26cf7131e771d66bced50e183ac5a7057d139765"
+    },
+    {
+      "path": "model/billing_lane_runtime_authority_v1.go",
+      "sha256": "6b14df5b6832e656b13184598100f1ca383365656659bc2675f0147b8c74f411"
+    },
+    {
+      "path": "model/billing_lane_runtime_authority_postgres_test.go",
+      "sha256": "2828893d15a5e8a5918a8a2612ce452c5ddbb407c3c8e805090551917bfaaeb0"
+    },
+    {
+      "path": "model/billing_lane_runtime_counters_v1.go",
+      "sha256": "56c057d8854901007f378009e9b107adb145a80bcf544cf8322eabdea0bd7bda"
+    },
+    {
+      "path": "model/billing_lane_runtime_counter_cache_postgres_test.go",
+      "sha256": "a309b4281e9bfb4a1df86ca02ade77a1f9767dd37a53747ce0390ac0687d382c"
+    },
+    {
+      "path": "service/billing_funded_lane_runtime.go",
+      "sha256": "b42563aa430e8381fcb3242b0cc230f7599ac38ab5dcd0d0aab0d54548d35d30"
+    },
+    {
+      "path": "service/billing_funded_lane_hints_test.go",
+      "sha256": "9a039bd09c12bead582b3f0293a7db7cdb7584658a461c693e73c72f1176eb91"
+    }
+  ],
+  "completed_checks": {
+    "grant_hints_cases": 6,
+    "authority_cases": 10,
+    "original_log_cases": 26,
+    "original_runtime_lifecycle": true,
+    "original_wire_release_failures_unknown_commit": true,
+    "statistics_cache_real_pg_redis": true,
+    "usage_http_real_pg_redis_cases": 2,
+    "independent_review": true
+  },
+  "test_fixture_correction": "The first new authority function-count test assumed a zero starting count. It was corrected to compare the same transaction before and after. Production SQL was unchanged between runs; the first-run log is preserved.",
+  "logs": [
+    {
+      "name": "grant-hints",
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/grant-hints-synctest.XTKQqY/go-test.log",
+      "bytes": 1340,
+      "sha256": "b152dd6bf8bc1de9d60b5f26ae36d4dedfc89cdc76c6209c34ef9fd97f2b45f1",
+      "test_results": [
+        "--- PASS: TestFundedLaneGrantHints (0.00s)",
+        "    --- PASS: TestFundedLaneGrantHints/concurrent_refresh_is_shared_and_expired_hints_are_not_returned (0.00s)",
+        "    --- PASS: TestFundedLaneGrantHints/cancelled_waiter_does_not_cancel_the_loader_or_other_waiters (0.00s)",
+        "    --- PASS: TestFundedLaneGrantHints/failed_refresh_is_shared_without_retry_or_expired_fallback (0.00s)",
+        "    --- PASS: TestFundedLaneGrantHints/leader_cancellation_finishes_waiters_and_allows_a_later_fresh_read (0.00s)",
+        "    --- PASS: TestFundedLaneGrantHints/different_users_tokens_and_fingerprints_refresh_independently (0.00s)",
+        "    --- PASS: TestFundedLaneGrantHints/leader_panic_does_not_leave_a_stuck_refresh (0.00s)",
+        "PASS",
+        "ok  \tgithub.com/QuantumNous/new-api/service\t0.094s"
+      ]
+    },
+    {
+      "name": "authority-final",
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/authority-three-stage-final.P7T9GE/go-test.log",
+      "bytes": 2056,
+      "sha256": "89c7328b182ce83c4a31c62817c3390cb7f829797885f692f1ad5ced23599e57",
+      "test_results": [
+        "--- PASS: TestFundedLaneAuthorityPostgres (2.02s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/three_client_queries_and_both_original_locks_until_commit (0.01s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/wrong_session_stops_before_catalog_planning (0.00s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/writer_volatility_denies_before_either_guard (0.00s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/runtime_volatility_denies_before_either_guard (0.01s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/runtime_parallel_denies_before_either_guard (0.00s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/runtime_public_execute_denies_before_either_guard (0.00s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/unqualified_immutable_body_is_never_planned (0.01s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/mismatched_writer_identity_never_calls_runtime (0.01s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/writer_stop_is_observed_in_the_next_transaction (0.01s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/runtime_stop_is_observed_in_the_next_transaction (0.01s)",
+        "PASS",
+        "ok  \tgithub.com/QuantumNous/new-api/model\t2.675s"
+      ]
+    },
+    {
+      "name": "authority-original-regressions-and-first-counter-test",
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/authority-three-stage-pg.eYw00R/go-test.log",
+      "bytes": 15288,
+      "sha256": "7ce857f6a7de2f4ab9453d5abc5135dea612d1317744ce4acb2874338a80bd3c",
+      "test_results": [
+        "--- PASS: TestFundedLaneUsageLogPostgres (5.63s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/original_quote_corrects_display_and_ack_replay_does_not_requeue (0.28s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/missing_log_retries_until_original_arrives (0.19s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/display_commit_before_queue_ack_is_idempotent (0.08s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_user (0.09s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_token (0.07s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_channel (0.09s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_model (0.07s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_group (0.08s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_prompt (0.08s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_completion (0.08s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_stream (0.08s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_source (0.07s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/reject_log_duplicate (0.10s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/queue_is_not_financial_authority (0.04s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/bounded_claims_can_run_concurrently (0.13s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/round_with_insufficient_budget_does_not_claim (0.08s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/expired_round_records_retry_for_its_acknowledged_claim (1.59s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/display_commit_can_ack_after_the_round_is_cancelled (0.07s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/unknown_display_commit_rereads_original_log_before_ack (0.09s)",
+        "    --- PASS: TestFundedLaneUsageLogPostgres/unknown_claim_commit_preserves_original_natural_lease (0.19s)",
+        "--- PASS: TestFundedLaneUsageLogBatchPostgres (3.40s)",
+        "    --- PASS: TestFundedLaneUsageLogBatchPostgres/eight_job_bound_shares_two_transactions_and_keeps_each_original_log (0.43s)",
+        "    --- PASS: TestFundedLaneUsageLogBatchPostgres/bad_financial_or_display_evidence_does_not_poison_neighbours (0.17s)",
+        "    --- PASS: TestFundedLaneUsageLogBatchPostgres/cancellation_acks_committed_item_and_retries_every_unstarted_tail (0.37s)",
+        "    --- PASS: TestFundedLaneUsageLogBatchPostgres/one_unknown_display_commit_replays_only_that_original_id (0.29s)",
+        "    --- PASS: TestFundedLaneUsageLogBatchPostgres/competing_batches_and_stale_tuple_cannot_ack_a_new_claim (0.97s)",
+        "    --- PASS: TestFundedLaneUsageLogBatchPostgres/unknown_batch_claim_commit_preserves_all_original_leases (0.52s)",
+        "--- FAIL: TestFundedLaneAuthorityPostgres (0.92s)",
+        "    --- FAIL: TestFundedLaneAuthorityPostgres/three_client_queries_and_both_original_locks_until_commit (0.01s)",
+        "    --- FAIL: TestFundedLaneAuthorityPostgres/wrong_session_stops_before_catalog_planning (0.00s)",
+        "    --- FAIL: TestFundedLaneAuthorityPostgres/writer_volatility_denies_before_either_guard (0.01s)",
+        "    --- FAIL: TestFundedLaneAuthorityPostgres/runtime_volatility_denies_before_either_guard (0.01s)",
+        "    --- FAIL: TestFundedLaneAuthorityPostgres/runtime_parallel_denies_before_either_guard (0.01s)",
+        "    --- FAIL: TestFundedLaneAuthorityPostgres/runtime_public_execute_denies_before_either_guard (0.01s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/unqualified_immutable_body_is_never_planned (0.02s)",
+        "    --- FAIL: TestFundedLaneAuthorityPostgres/mismatched_writer_identity_never_calls_runtime (0.01s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/writer_stop_is_observed_in_the_next_transaction (0.01s)",
+        "    --- PASS: TestFundedLaneAuthorityPostgres/runtime_stop_is_observed_in_the_next_transaction (0.01s)",
+        "--- PASS: TestFundedLaneRuntimePostgres (1.07s)",
+        "--- PASS: TestFundedLaneWireDispatchPostgresReleaseAtWrite (1.66s)",
+        "--- PASS: TestFundedLaneWireDispatchPostgresFailures (0.86s)",
+        "    --- PASS: TestFundedLaneWireDispatchPostgresFailures/write-error (0.07s)",
+        "    --- PASS: TestFundedLaneWireDispatchPostgresFailures/missing-confirmation (0.05s)",
+        "    --- PASS: TestFundedLaneWireDispatchPostgresFailures/duplicate-confirmation (0.04s)",
+        "--- PASS: TestFundedLaneWireDispatchPostgresCommitAmbiguity (0.83s)",
+        "    --- PASS: TestFundedLaneWireDispatchPostgresCommitAmbiguity/rejected (0.05s)",
+        "    --- PASS: TestFundedLaneWireDispatchPostgresCommitAmbiguity/lost-ack (0.04s)",
+        "FAIL",
+        "FAIL\tgithub.com/QuantumNous/new-api/model\t14.998s",
+        "FAIL"
+      ]
+    },
+    {
+      "name": "statistics-cache-model",
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/statistics-cache-pg.mHZKoR/model-cache.log",
+      "bytes": 158,
+      "sha256": "1cdbfeb1a373893cf8822cc8e02b55ad534a39b8473e37f02bdcb159abadf0e2",
+      "test_results": [
+        "--- PASS: TestFundedLaneStatisticsCachePostgres (2.05s)",
+        "PASS",
+        "ok  \tgithub.com/QuantumNous/new-api/model\t2.720s"
+      ]
+    },
+    {
+      "name": "statistics-cache-controller",
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/statistics-cache-pg.mHZKoR/controller-usage.log",
+      "bytes": 729,
+      "sha256": "f315159d3e389e08e959fe596fa09dc70f72d9b367e20311e28d87548bd30cab",
+      "test_results": [
+        "--- PASS: TestTokenUsageCurrentCountersPostgresRedis (0.19s)",
+        "    --- PASS: TestTokenUsageCurrentCountersPostgresRedis/key_counters_only (0.10s)",
+        "    --- PASS: TestTokenUsageCurrentCountersPostgresRedis/key_and_user_counters (0.09s)",
+        "PASS",
+        "ok  \tgithub.com/QuantumNous/new-api/controller\t0.272s"
+      ]
+    }
+  ]
+}
