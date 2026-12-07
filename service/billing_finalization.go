@@ -143,6 +143,7 @@ func (s *BillingSession) settleDurableWithAccountingLocked(actual int, accountin
 		return nil
 	}
 	var applied bool
+	batchAccepted := false
 	for attempt := 0; attempt < 3; attempt++ {
 		result = moneyport.SettlementResult{}
 		refundSelectionRejected := false
@@ -153,7 +154,22 @@ func (s *BillingSession) settleDurableWithAccountingLocked(actual int, accountin
 			refundSelectionRejected = err != nil
 			if err == nil {
 				var refund model.BillingWalletRefundSettlement
-				refund, err = model.SettleMeasuredWalletRefund(ctx, receipt, actual, *s.settlementRecovery)
+				if receipt.Paid == receipt.SourceHeld && receipt.Bonus == 0 && receipt.Reward == 0 && activeBillingSettlementBatcher.Load() != nil {
+					// Queue ownership begins only after the exact measured policy
+					// is durable. A process exit leaves the old recovery worker an
+					// executable original intent, never an in-memory-only debt.
+					err = model.RequestRecoverableBillingSettlement(ctx, receipt, actual, *s.settlementRecovery)
+					if err == nil {
+						refund, batchAccepted, err = submitBillingSettlementBatch(ctx, model.BillingWalletRefundBatchItem{
+							Receipt: receipt, Actual: actual, Recovery: *s.settlementRecovery,
+						})
+						if !batchAccepted && err == nil {
+							refund, err = model.SettleMeasuredWalletRefund(ctx, receipt, actual, *s.settlementRecovery)
+						}
+					}
+				} else {
+					refund, err = model.SettleMeasuredWalletRefund(ctx, receipt, actual, *s.settlementRecovery)
+				}
 				applied = refund.Applied
 				result = measuredWalletRefundResult(refund)
 			}
@@ -197,7 +213,7 @@ func (s *BillingSession) settleDurableWithAccountingLocked(actual int, accountin
 			code, class := model.BillingSettlementFailureCode(err)
 			common.SysError(fmt.Sprintf("event=billing_settlement_evidence_unconfirmed request_id=%q actual_quota=%d source_held=%d code=%s class=%s action=manual_reconciliation", receipt.RequestID, actual, receipt.SourceHeld, code, class))
 		}
-		if attempt == 2 || ctx.Err() != nil || !model.IsTransientBillingSettlementError(err) {
+		if batchAccepted || attempt == 2 || ctx.Err() != nil || !model.IsTransientBillingSettlementError(err) {
 			break
 		}
 		select {

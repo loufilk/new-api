@@ -143,5 +143,9 @@ func LockFinancialUserTx(tx *gorm.DB, userID int) error {
 		return errors.New("invalid financial user lock")
 	}
 	var user User
-	return lockForUpdate(tx).Select("id").First(&user, userID).Error
+	err := lockForUpdate(tx).Select("id").First(&user, userID).Error
+	if err == nil {
+		RecordBillingRootLock(tx.Statement.Context, true)
+	}
+	return err
 }

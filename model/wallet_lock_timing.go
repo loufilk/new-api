@@ -105,6 +105,7 @@ func (s *walletLockTiming) lockFinancialUserRecord(tx *gorm.DB, userID int) (*Us
 	if err != nil {
 		return nil, err
 	}
+	RecordBillingRootLock(tx.Statement.Context, true)
 	return &user, nil
 }
 

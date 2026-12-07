@@ -28,6 +28,14 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
 - Development PostgreSQL fixtures use new data directories and dynamic ports.
 - Runtime model, strict microbatch and acceptance harness are being implemented
   independently; the serving adapter and lifecycle are being integrated here.
+- Strict paid-only measured-refund batching passed PostgreSQL 18.6 model and
+  service tests. Coverage includes continuous per-ID balances, one wallet/Key/
+  channel update per batch, overlapping batches, original Key revocation and
+  deletion, rollback boundaries, ambiguous COMMIT, duplicate waiters, queue
+  bounds, cancellation, shutdown drain and recovery takeover.
+- Opt-in batch observation reports actual job queue/settlement time, unique
+  request count, SQL statement and root lock counts, including poisoned-item
+  retries. The first focused runs completed in 6.118s (model) and 2.586s (service).
 
 Acceptance results belong to the exact tested commit and binary. A successful
 ordinary-wallet run does not qualify the funded-lane path. Incomplete evidence
