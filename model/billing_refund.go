@@ -25,37 +25,85 @@ func RequestBillingRefund(ctx context.Context, receipt BillingFinalization) (*Bi
 			return err
 		}
 		owner = r
-		switch r.State {
-		case BillingSettled, BillingTaskOwned, BillingRefunded, BillingRefundReady:
-			return nil
-		case "building":
-			// Source-ledger history alone cannot prove the request's token hold.
-			// Roll back this private claim instead of manufacturing refund authority.
-			return billingRefundReviewError("owner_missing", "refund requires an atomically reserved request owner")
-		case BillingHeld:
-			// Normal measured/task transitions change the state under this same
-			// owner lock. Inconsistent historical metadata cannot authorize an
-			// unused refund merely because its state still says held.
-			if r.ActualQuota != 0 || r.SettlementRecovery != "" || r.TaskID != 0 || r.TaskPublicID != "" {
-				return billingRefundReviewError("terminal_conflict", "held refund owner has measured or task evidence")
-			}
-			changed := tx.Model(r).Where("state = ?", BillingHeld).Update("state", BillingRefundReady)
-			if changed.Error != nil {
-				return changed.Error
-			}
-			if changed.RowsAffected != 1 {
-				return billingRefundReviewError("intent_unconfirmed", "refund intent was not persisted")
-			}
-			r.State = BillingRefundReady
-			return nil
-		default:
-			return ErrBillingFinalized
-		}
+		return admitBillingRefundIntentTx(tx, r)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return owner, nil
+}
+
+// RequestUnsentReservationRefund resolves only a selected native wallet session
+// that already acknowledged its first hold and has never invoked the sender.
+// The caller retains that private in-process proof and its last acknowledged
+// receipt. An initial unknown COMMIT or a replay grants no such authority.
+// A later reserve may have committed different held amounts despite losing its
+// ACK: lock the existing unique owner and bind its immutable authorization in
+// this same intent transaction. Do not acquire a financial slot or User lock.
+// This entry never creates an owner, hydrates a wallet or infers an unused send
+// from persisted Held state. ApplyBillingRefund retains every financial check.
+func RequestUnsentReservationRefund(ctx context.Context, acknowledged BillingFinalization) (*BillingFinalization, error) {
+	if ctx == nil {
+		return nil, errors.New("billing refund context is nil")
+	}
+	if err := acknowledged.validate(); err != nil {
+		return nil, err
+	}
+	if acknowledged.Source != "wallet" || acknowledged.TokenID <= 0 || acknowledged.State != BillingHeld ||
+		acknowledged.PreConsumed <= 0 || acknowledged.SourceHeld != acknowledged.PreConsumed ||
+		acknowledged.TokenHeld != acknowledged.PreConsumed || acknowledged.ActualQuota != 0 ||
+		acknowledged.SettlementRecovery != "" || acknowledged.TaskID != 0 || acknowledged.TaskPublicID != "" {
+		return nil, billingRefundReviewError("receipt_invalid", "unused reservation refund requires an acknowledged wallet hold")
+	}
+	var current BillingFinalization
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockForUpdate(tx).Where("request_id = ?", acknowledged.RequestID).First(&current).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return billingRefundReviewError("owner_missing", "unused reservation refund owner is missing")
+			}
+			return err
+		}
+		if !sameBillingAuthorization(current, acknowledged) {
+			return billingRefundReviewError("identity_mismatch", "unused reservation refund authorization mismatch")
+		}
+		if err := current.validate(); err != nil {
+			return err
+		}
+		return admitBillingRefundIntentTx(tx, &current)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &current, nil
+}
+
+func admitBillingRefundIntentTx(tx *gorm.DB, r *BillingFinalization) error {
+	switch r.State {
+	case BillingSettled, BillingTaskOwned, BillingRefunded, BillingRefundReady:
+		return nil
+	case "building":
+		// Source-ledger history alone cannot prove the request's token hold.
+		// Roll back this private claim instead of manufacturing refund authority.
+		return billingRefundReviewError("owner_missing", "refund requires an atomically reserved request owner")
+	case BillingHeld:
+		// Normal measured/task transitions change the state under this same
+		// owner lock. Inconsistent historical metadata cannot authorize an
+		// unused refund merely because its state still says held.
+		if r.ActualQuota != 0 || r.SettlementRecovery != "" || r.TaskID != 0 || r.TaskPublicID != "" {
+			return billingRefundReviewError("terminal_conflict", "held refund owner has measured or task evidence")
+		}
+		changed := tx.Model(r).Where("state = ?", BillingHeld).Update("state", BillingRefundReady)
+		if changed.Error != nil {
+			return changed.Error
+		}
+		if changed.RowsAffected != 1 {
+			return billingRefundReviewError("intent_unconfirmed", "refund intent was not persisted")
+		}
+		r.State = BillingRefundReady
+		return nil
+	default:
+		return ErrBillingFinalized
+	}
 }
 
 // ApplyBillingRefund executes only an explicitly admitted v2 intent. The

@@ -177,6 +177,16 @@ func (s *BillingSession) settleWalletAndToken(funding transactionalSettlementFun
 func (s *BillingSession) Refund(c *gin.Context) {
 	s.mu.Lock()
 	if s.reservationUncertain {
+		if s.accountAdmission != nil && !s.accountAdmission.dispatchConsumed {
+			// A final pre-send reserve can fail while the original hold remains
+			// committed. Persist this session's proven unused intent before any
+			// financial-user readback; the worker validates the current amounts.
+			if !s.settled && !s.refunded && !s.taskOwned && s.settlementIntent == nil {
+				s.refundDurableLocked()
+			}
+			s.mu.Unlock()
+			return
+		}
 		if err := s.resolveReservationLocked(); err != nil {
 			common.SysError("billing refund held evidence is unresolved")
 			s.mu.Unlock()

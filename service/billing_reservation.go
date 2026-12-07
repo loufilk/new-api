@@ -31,16 +31,17 @@ type transactionalReservationFunding interface {
 // original billing owner and exactly one composed wallet object. With runtime
 // configuration off, nil selection retains the existing billing path.
 type billingAccountAdmissionSelection struct {
-	policy           model.BillingAccountAdmissionPolicy
-	authorization    model.BillingFinalization
-	tokenUnlimited   bool
-	billingModel     string
-	quote            int
-	fundingProof     *moneyport.WalletAdmissionProof
-	ingress          *billingAdmissionIngressPin
-	dispatchConsumed bool                                  // Protected by the owning BillingSession mutex.
-	dispatchTrace    *billingAccountAdmissionDispatchTrace // Diagnostics only; never consulted by admission.
-	upstreamOrigin   string
+	policy                   model.BillingAccountAdmissionPolicy
+	authorization            model.BillingFinalization
+	tokenUnlimited           bool
+	billingModel             string
+	quote                    int
+	fundingProof             *moneyport.WalletAdmissionProof
+	ingress                  *billingAdmissionIngressPin
+	initialAcknowledgedOwner *BillingSession                       // Only the exact fresh session receives its initial COMMIT witness.
+	dispatchConsumed         bool                                  // Protected by the owning BillingSession mutex.
+	dispatchTrace            *billingAccountAdmissionDispatchTrace // Diagnostics only; never consulted by admission.
+	upstreamOrigin           string
 }
 
 // NewBillingSession selects this after the authenticated runtime ingress and
@@ -308,6 +309,9 @@ func (s *BillingSession) reserveDurableLocked(target int, initial bool, initialI
 	}
 	funding.ApplyReservationResult(stored.PreConsumed, result)
 	s.applyHeldReceipt(stored)
+	if s.accountAdmission != nil && initial {
+		s.accountAdmission.initialAcknowledgedOwner = s
+	}
 	if s.accountAdmission == nil && initial && len(initialIngress) == 1 {
 		s.noteScopedChatInitialHold(initialIngress[0], target, attempt)
 	}

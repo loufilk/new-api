@@ -569,7 +569,6 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 			// The ordinary reservation's real five-second context expires while
 			// waiting for this same user lock. No injected sender or error stub.
 			err := send(t, c, info)
-			require.NoError(t, blocker.Rollback().Error)
 			var apiErr *types.NewAPIError
 			require.ErrorAs(t, err, &apiErr)
 			require.ErrorIs(t, apiErr, context.DeadlineExceeded)
@@ -582,6 +581,17 @@ func TestBillingAccountAdmissionRuntimePGHTTP(t *testing.T) {
 			require.Equal(t, initialLedger, ledgerCount(t, requestID))
 			require.Equal(t, "null", trace(t, c, info))
 			info.Billing.Refund(c)
+			var ready model.BillingFinalization
+			require.NoError(t, admin.First(&ready, "request_id=?", requestID).Error)
+			require.Equal(t, model.BillingRefundReady, ready.State,
+				"a failed final reserve must persist unused ownership while the original User lock remains unavailable")
+			require.Equal(t, held, ready.SourceHeld)
+			require.Equal(t, held, ready.TokenHeld)
+			require.Zero(t, ready.ActualQuota)
+			require.Empty(t, ready.SettlementRecovery)
+			require.Equal(t, initialLedger, ledgerCount(t, requestID), "intent cannot refund ahead of the financial lock")
+			require.Equal(t, callsBefore, calls.Load())
+			require.NoError(t, blocker.Rollback().Error)
 			awaitRefund(t, requestID)
 		}))
 		var userAfter model.User

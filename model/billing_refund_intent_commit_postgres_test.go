@@ -17,7 +17,7 @@ import (
 )
 
 func TestBillingRefundIntentCommitAcknowledgementPostgres(t *testing.T) {
-	for _, phase := range []string{"intent", "money"} {
+	for _, phase := range []string{"intent", "unsent_reservation_intent", "money"} {
 		t.Run(phase, func(t *testing.T) {
 			admin, original, role := selectedWalletGatePGFixture(t)
 			t.Setenv(billingAdmissionQueryModeEnvironment, billingAdmissionCachedQueryModeName)
@@ -60,8 +60,12 @@ func TestBillingRefundIntentCommitAcknowledgementPostgres(t *testing.T) {
 			}
 			before := initialWalletPGState(t, admin, held)
 			fault.armed.Store(true)
-			if phase == "intent" {
-				owner, intentErr := RequestBillingRefund(t.Context(), held)
+			if phase != "money" {
+				requestIntent := RequestBillingRefund
+				if phase == "unsent_reservation_intent" {
+					requestIntent = RequestUnsentReservationRefund
+				}
+				owner, intentErr := requestIntent(t.Context(), held)
 				require.Nil(t, owner, "unknown intent COMMIT cannot publish an acknowledgement")
 				err = intentErr
 			} else {
@@ -80,11 +84,17 @@ func TestBillingRefundIntentCommitAcknowledgementPostgres(t *testing.T) {
 			users, _, _ := selectedWalletGateCounts(&selectedWalletTransactions, held.UserID)
 			require.Zero(t, users, "a lost COMMIT acknowledgement releases the local queue")
 			committed := initialWalletPGState(t, admin, held)
-			if phase == "intent" {
+			if phase != "money" {
 				before.Owners[0].State = BillingRefundReady
 				require.GreaterOrEqual(t, committed.Owners[0].UpdatedAt, before.Owners[0].UpdatedAt)
 				before.Owners[0].UpdatedAt = committed.Owners[0].UpdatedAt
 				require.Equal(t, before, committed, "unknown intent outcome writes no financial rows")
+				if phase == "unsent_reservation_intent" {
+					replayed, replayErr := RequestUnsentReservationRefund(t.Context(), held)
+					require.NoError(t, replayErr)
+					require.Equal(t, BillingRefundReady, replayed.State)
+					require.Equal(t, committed, initialWalletPGState(t, admin, held), "same-owner intent replay never moves money")
+				}
 				ready, err := GetReadyBillingRefunds(t.Context(), 10)
 				require.NoError(t, err)
 				require.Len(t, ready, 1)

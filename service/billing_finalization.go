@@ -269,13 +269,32 @@ func (s *BillingSession) resolveSettlementBeforeReserveLocked() error {
 // refundDurableLocked acquires the durable terminal owner synchronously. The
 // worker never has to infer rollback from an error or trust session flags.
 func (s *BillingSession) refundDurableLocked() {
-	receipt, err := s.terminalReceiptLocked()
+	var receipt model.BillingFinalization
+	var err error
+	if s.reservationUncertain {
+		if !s.canRefundUnsentAccountAdmissionReservation() {
+			err = model.ErrBillingAccountAdmissionUnavailable
+		} else {
+			// This is the last acknowledged receipt, not a guessed outcome of
+			// the failed reserve. The model reads its current owner under lock.
+			receipt = *s.terminalReceipt
+		}
+	} else {
+		receipt, err = s.terminalReceiptLocked()
+	}
 	if err == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		var owner *model.BillingFinalization
-		owner, err = model.RequestBillingRefund(ctx, receipt)
+		if s.reservationUncertain {
+			owner, err = model.RequestUnsentReservationRefund(ctx, receipt)
+		} else {
+			owner, err = model.RequestBillingRefund(ctx, receipt)
+		}
 		cancel()
 		if err == nil {
+			// Only an acknowledged terminal owner ends reservation uncertainty.
+			// Never hydrate funding, held amounts or balances from this intent.
+			s.reservationUncertain = false
 			s.settlementUncertain = false
 			switch owner.State {
 			case model.BillingSettled:
@@ -300,4 +319,23 @@ func (s *BillingSession) refundDurableLocked() {
 	s.settlementUncertain = true
 	code, class := model.BillingRefundErrorCode(err)
 	common.SysError(fmt.Sprintf("billing refund admission unresolved: request_id=%s code=%s class=%s", receipt.RequestID, code, class))
+}
+
+// This authority exists only on the exact selected wallet session whose fresh
+// first hold was acknowledged, published to its RelayInfo, and never reached
+// the native sender. Initial unknown COMMITs keep their separate fresh-attempt
+// barrier; copied/replayed sessions and any attempted send cannot use this path.
+func (s *BillingSession) canRefundUnsentAccountAdmissionReservation() bool {
+	if s.accountAdmission == nil || s.accountAdmission.initialAcknowledgedOwner != s ||
+		s.accountAdmission.dispatchConsumed || !s.reservationUncertain ||
+		s.settled || s.refunded || s.taskOwned || s.settlementIntent != nil || s.realtime != nil ||
+		s.relayInfo == nil || s.relayInfo.Billing != s || s.terminalReceipt == nil ||
+		s.validateBillingAccountAdmissionSelection() != nil {
+		return false
+	}
+	r, original := s.terminalReceipt, s.accountAdmission.authorization
+	return r.State == model.BillingHeld && r.RequestID == original.RequestID && r.UserID == original.UserID &&
+		r.Source == original.Source && r.TokenID == original.TokenID && r.TokenFingerprint == original.TokenFingerprint &&
+		r.PreConsumed > 0 && r.PreConsumed == s.preConsumedQuota && r.TokenHeld == s.tokenConsumed &&
+		r.ActualQuota == 0 && r.SettlementRecovery == "" && r.TaskID == 0 && r.TaskPublicID == ""
 }
