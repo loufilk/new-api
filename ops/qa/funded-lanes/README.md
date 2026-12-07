@@ -75,6 +75,8 @@ ordinary 微批使用显式启动配置：最大 8 条、10 ms 收集窗口、2 
 
 传入 `--projector --exporter --clickhouse` 后，配置会加入独立 PG projection/exporter login、HTTPS ClickHouse、独立 CA/叶证书 pin，以及只 INSERT 的 CH writer 和只 SELECT 的 CH reader。启动时实际尝试 writer SELECT 和 reader INSERT，确认权限边界。最终同时导出 append-only raw、canonical 和 conflict 视图，按原 request ID 及完整 tuple 核对。
 
+新生成配置显式以 `-mode worker -batch 128 -poll-interval 100ms` 启动 PG projector，减少非满批后的轮询等待。程序未传该参数时仍默认一秒；非法、溢出或非正 duration 在连接数据库前失败。原候选 `02fc8cb6` 的一秒轮询配置和增长门槛失败独立保留，不回写为新配置结果。
+
 分析 namespace 使用 `fundedqa_<12 位 fixture ID>`，满足实际 exporter 的标识符约束。CH/exporter 故障后的未确认 claim 保留其自然 120 秒 lease 和 retry deadline；排空观察覆盖原始失败 cohort 的再次投递。
 
 例如在持续负载第 600 秒，组合验证自有 ClickHouse 与 exporter 崩溃恢复：

@@ -1,0 +1,2563 @@
+{
+  "schema": "funded-lanes-original-step5000-diagnosis-v1",
+  "source_revision": "02fc8cb63c73d845a43b5bec225405281baddbf8",
+  "original_acceptance": false,
+  "original_failures": [
+    "performance",
+    "pipeline_stability"
+  ],
+  "original_gate_results": {
+    "financial": true,
+    "ordinary_batches": true,
+    "performance": false,
+    "pg_clickhouse": true,
+    "pipeline_stability": false,
+    "pool_isolation": true,
+    "postgres_observation": true,
+    "provenance_and_profile": true,
+    "raw_exports": true,
+    "runtime_traces": true
+  },
+  "performance": {
+    "failures": [
+      "hot_short:growing_steady_backlog"
+    ],
+    "hot_short_growth_per_minute": 1.5714285714285714,
+    "unchanged_hot_short_growth_limit_per_minute": 1,
+    "steady_hot_short_windows": [
+      {
+        "start_seconds": 140,
+        "end_seconds": 160,
+        "scheduled": 1500,
+        "completed": 1498,
+        "outstanding_at_end": 160,
+        "first_ms": {
+          "max": 2258.9922949991887,
+          "p50": 2077.1662520019163,
+          "p95": 2165.0466050014074,
+          "p99": 2218.355845001497,
+          "samples": 1500
+        },
+        "first_overhead_ms": {
+          "max": 237.6147030008724,
+          "p50": 56.028751998383086,
+          "p95": 143.4415150033601,
+          "p99": 196.88323700393084,
+          "samples": 1500
+        }
+      },
+      {
+        "start_seconds": 160,
+        "end_seconds": 180,
+        "scheduled": 1500,
+        "completed": 1506,
+        "outstanding_at_end": 154,
+        "first_ms": {
+          "max": 2669.3624110012024,
+          "p50": 2073.964272996818,
+          "p95": 2283.0333480014815,
+          "p99": 2413.8511790006305,
+          "samples": 1500
+        },
+        "first_overhead_ms": {
+          "max": 648.6373120023927,
+          "p50": 52.811697001743596,
+          "p95": 261.59898600235465,
+          "p99": 392.9753949960286,
+          "samples": 1500
+        }
+      },
+      {
+        "start_seconds": 180,
+        "end_seconds": 200,
+        "scheduled": 1500,
+        "completed": 1494,
+        "outstanding_at_end": 160,
+        "first_ms": {
+          "max": 2490.1136059997953,
+          "p50": 2076.9478769980196,
+          "p95": 2224.979325001186,
+          "p99": 2338.4401949988387,
+          "samples": 1500
+        },
+        "first_overhead_ms": {
+          "max": 466.30487000220455,
+          "p50": 55.862524000986014,
+          "p95": 200.34203799878014,
+          "p99": 317.64559899966116,
+          "samples": 1500
+        }
+      },
+      {
+        "start_seconds": 200,
+        "end_seconds": 220,
+        "scheduled": 1500,
+        "completed": 1504,
+        "outstanding_at_end": 156,
+        "first_ms": {
+          "max": 2267.721371001244,
+          "p50": 2067.121419000614,
+          "p95": 2129.4785120007873,
+          "p99": 2196.7285650025588,
+          "samples": 1500
+        },
+        "first_overhead_ms": {
+          "max": 246.60855900219758,
+          "p50": 46.189076001610374,
+          "p95": 107.39954500240856,
+          "p99": 175.25426500287722,
+          "samples": 1500
+        }
+      },
+      {
+        "start_seconds": 220,
+        "end_seconds": 240,
+        "scheduled": 1500,
+        "completed": 1501,
+        "outstanding_at_end": 155,
+        "first_ms": {
+          "max": 2199.1735349984083,
+          "p50": 2068.559171999368,
+          "p95": 2112.4530009983573,
+          "p99": 2147.6989619986853,
+          "samples": 1500
+        },
+        "first_overhead_ms": {
+          "max": 177.19802599822287,
+          "p50": 47.36552800022764,
+          "p95": 90.75716399820521,
+          "p99": 127.18402799873729,
+          "samples": 1500
+        }
+      },
+      {
+        "start_seconds": 240,
+        "end_seconds": 260,
+        "scheduled": 1500,
+        "completed": 1493,
+        "outstanding_at_end": 162,
+        "first_ms": {
+          "max": 2664.193589000206,
+          "p50": 2078.148186999897,
+          "p95": 2212.460672002635,
+          "p99": 2358.733965000283,
+          "samples": 1500
+        },
+        "first_overhead_ms": {
+          "max": 643.9744729977974,
+          "p50": 57.05372399825137,
+          "p95": 190.826655998535,
+          "p99": 330.8613029985281,
+          "samples": 1500
+        }
+      },
+      {
+        "start_seconds": 260,
+        "end_seconds": 280,
+        "scheduled": 1500,
+        "completed": 1501,
+        "outstanding_at_end": 159,
+        "first_ms": {
+          "max": 2360.0208460011345,
+          "p50": 2077.447272997233,
+          "p95": 2180.909787002747,
+          "p99": 2284.6417159998964,
+          "samples": 1500
+        },
+        "first_overhead_ms": {
+          "max": 336.32945000135805,
+          "p50": 55.9699229997932,
+          "p95": 160.29860700291465,
+          "p99": 261.0912960008136,
+          "samples": 1500
+        }
+      },
+      {
+        "start_seconds": 280,
+        "end_seconds": 300,
+        "scheduled": 1500,
+        "completed": 1499,
+        "outstanding_at_end": 162,
+        "first_ms": {
+          "max": 2827.0072550003533,
+          "p50": 2086.943403002806,
+          "p95": 2310.9523370003444,
+          "p99": 2479.8930960023426,
+          "samples": 1500
+        },
+        "first_overhead_ms": {
+          "max": 803.6430160027521,
+          "p50": 65.12411100266036,
+          "p95": 282.9060709991609,
+          "p99": 457.8745480030193,
+          "samples": 1500
+        }
+      }
+    ]
+  },
+  "pipeline": {
+    "accepted": false,
+    "age_semantics": "elapsed since original queue insertion or terminal outbox creation, never request arrival",
+    "arrival_samples": 58,
+    "count_semantics": "exact committed pending rows; CH includes never-claimed original outbox IDs",
+    "declared_limits": {
+      "depth_seconds": 30,
+      "fault_catchup_seconds": 60,
+      "fault_lease_seconds": 120,
+      "max_growth_per_second": 0.1,
+      "max_oldest_age_seconds": 30,
+      "max_sample_gap_seconds": 15,
+      "min_depth": 64,
+      "min_steady_windows": 3,
+      "sample_interval_seconds": 5,
+      "window_seconds": 20
+    },
+    "excluded_arrival_samples": 0,
+    "failures": [
+      "lane_logs:growing_steady_backlog:140",
+      "pg_projection:growing_steady_backlog:140"
+    ],
+    "fault_exclusion": null,
+    "intervals": [
+      {
+        "end_seconds": 300,
+        "growth_qualified": true,
+        "max_sample_gap_seconds": 5.275727404998179,
+        "queues": [
+          "lane_statistics",
+          "lane_logs",
+          "pg_projection",
+          "ch_delivery"
+        ],
+        "samples": 31,
+        "start_seconds": 140,
+        "windows": [
+          {
+            "end_seconds": 160,
+            "samples": 4,
+            "start_seconds": 140
+          },
+          {
+            "end_seconds": 180,
+            "samples": 4,
+            "start_seconds": 160
+          },
+          {
+            "end_seconds": 200,
+            "samples": 4,
+            "start_seconds": 180
+          },
+          {
+            "end_seconds": 220,
+            "samples": 4,
+            "start_seconds": 200
+          },
+          {
+            "end_seconds": 240,
+            "samples": 4,
+            "start_seconds": 220
+          },
+          {
+            "end_seconds": 260,
+            "samples": 4,
+            "start_seconds": 240
+          },
+          {
+            "end_seconds": 280,
+            "samples": 3,
+            "start_seconds": 260
+          },
+          {
+            "end_seconds": 300,
+            "samples": 4,
+            "start_seconds": 280
+          }
+        ]
+      }
+    ],
+    "max_depth": 2530,
+    "qualified_intervals": 1,
+    "qualified_intervals_by_queue": {
+      "ch_delivery": 1,
+      "lane_logs": 1,
+      "lane_statistics": 1,
+      "pg_projection": 1
+    },
+    "queues": {
+      "ch_delivery": {
+        "arrival_max_oldest_age_seconds": 2.214952,
+        "arrival_peak_depth": 122,
+        "excluded_arrival_samples": 0,
+        "growth_per_second": [
+          {
+            "end_seconds": 300,
+            "rows_per_second": 0.06269301288788331,
+            "start_seconds": 140
+          }
+        ],
+        "steady_max_oldest_age_seconds": 2.214952,
+        "steady_peak_depth": 122
+      },
+      "lane_logs": {
+        "arrival_max_oldest_age_seconds": 13.324539,
+        "arrival_peak_depth": 1046,
+        "excluded_arrival_samples": 0,
+        "growth_per_second": [
+          {
+            "end_seconds": 300,
+            "rows_per_second": 3.485462583538394,
+            "start_seconds": 140
+          }
+        ],
+        "steady_max_oldest_age_seconds": 13.324539,
+        "steady_peak_depth": 1046
+      },
+      "lane_statistics": {
+        "arrival_max_oldest_age_seconds": 1.052706,
+        "arrival_peak_depth": 84,
+        "excluded_arrival_samples": 0,
+        "growth_per_second": [
+          {
+            "end_seconds": 300,
+            "rows_per_second": 0.054614299831452856,
+            "start_seconds": 140
+          }
+        ],
+        "steady_max_oldest_age_seconds": 1.023211,
+        "steady_peak_depth": 84
+      },
+      "pg_projection": {
+        "arrival_max_oldest_age_seconds": 1.82785,
+        "arrival_peak_depth": 84,
+        "excluded_arrival_samples": 0,
+        "growth_per_second": [
+          {
+            "end_seconds": 300,
+            "rows_per_second": 0.2560138027842941,
+            "start_seconds": 140
+          }
+        ],
+        "steady_max_oldest_age_seconds": 1.82785,
+        "steady_peak_depth": 84
+      }
+    },
+    "sample_query_ms": {
+      "max": 269.91582099799416,
+      "p50": 90.36832200217759,
+      "p95": 158.34903700306313,
+      "p99": 269.91582099799416,
+      "samples": 58
+    },
+    "sample_query_ms_semantics": "psql creation, connection, query execution and result transfer",
+    "samples": 98,
+    "schema": "funded-lanes-pipeline-observation-v1",
+    "warmup_seconds": 140
+  },
+  "projector_configuration": {
+    "argv": [
+      "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-02fc8cb6/projector",
+      "-mode",
+      "worker",
+      "-batch",
+      "128"
+    ],
+    "pool_max_open": 2,
+    "source_cli_sha256": "296822f6240be53305bbba1d09ecfb6e8054d03a68b663250912ca779687351a",
+    "poll_semantics": "The tested CLI waits exactly one second after every non-full batch; only processed == 128 bypasses that wait. There was no PollInterval environment variable or flag in the tested source."
+  },
+  "projector_batches": {
+    "count": 417,
+    "total_processed": 25300,
+    "min": 4,
+    "max": 125,
+    "p50": 78,
+    "p95": 97,
+    "full_128_batches": 0,
+    "other_lines": []
+  },
+  "event_integer_delivery_delay": {
+    "semantics": "delivered_at minus created_at, both integer Unix seconds; this is not a subsecond elapsed-time measurement.",
+    "all_events": {
+      "0": 11826,
+      "1": 13467,
+      "2": 7
+    },
+    "steady_created_events": {
+      "0": 6138,
+      "1": 7352,
+      "2": 2
+    }
+  },
+  "steady_observed_flow": {
+    "first_seconds": 142.16150734499752,
+    "last_seconds": 295.6146190219988,
+    "duration_seconds": 153.4531116770013,
+    "derivation": "Within each original SQL snapshot, cumulative settled owner count minus pending count is completed queue inventory. This depends on the passed exact financial and projection gates proving one original job/event per settled owner. It does not estimate successful batch call counts.",
+    "lane_logs": {
+      "first_pending": 240,
+      "last_pending": 1046,
+      "produced": 12781,
+      "completed_derived": 11975,
+      "producer_per_second": 83.28928530887228,
+      "consumer_per_second_derived": 78.03686656550704
+    },
+    "pg_projection": {
+      "first_pending": 3,
+      "last_pending": 80,
+      "produced": 12934,
+      "completed_derived": 12857,
+      "producer_per_second": 84.28633253931257,
+      "consumer_per_second_derived": 83.78455059980995
+    }
+  },
+  "sampling": {
+    "arrival_samples": 58,
+    "steady_samples": 31,
+    "interval_p50_seconds": 5.098536470999534,
+    "interval_max_seconds": 5.275727404998179,
+    "projector_wait_groups": [
+      {
+        "state": "idle",
+        "wait_event_type": "Client",
+        "wait_event": "ClientRead",
+        "sample_occurrences": 30
+      },
+      {
+        "state": "active",
+        "wait_event_type": "Client",
+        "wait_event": "ClientRead",
+        "sample_occurrences": 1
+      }
+    ]
+  },
+  "owned_process_cpu_steady": {
+    "clickhouse": {
+      "cpu_seconds": 8.63,
+      "mean_cpu_cores": 0.05623867711568483,
+      "final_rss_bytes": 690008064
+    },
+    "exporter": {
+      "cpu_seconds": 5.31,
+      "mean_cpu_cores": 0.03460340387998684,
+      "final_rss_bytes": 31891456
+    },
+    "gateway": {
+      "cpu_seconds": 185.25,
+      "mean_cpu_cores": 1.2072091466605577,
+      "final_rss_bytes": 509173760
+    },
+    "mock": {
+      "cpu_seconds": 19.39,
+      "mean_cpu_cores": 0.1263578156747542,
+      "final_rss_bytes": 54394880
+    },
+    "postgres": {
+      "cpu_seconds": 0.05,
+      "mean_cpu_cores": 0.0003258324282484637,
+      "final_rss_bytes": 28319744,
+      "scope": "The owned postmaster only; PostgreSQL backend children are not included in this process CPU counter."
+    },
+    "projector": {
+      "cpu_seconds": 0.52,
+      "mean_cpu_cores": 0.003388657253784022,
+      "final_rss_bytes": 29523968
+    },
+    "redis": {
+      "cpu_seconds": 7.81,
+      "mean_cpu_cores": 0.050895025292410016,
+      "final_rss_bytes": 5926912
+    },
+    "worker": {
+      "cpu_seconds": 31.45,
+      "mean_cpu_cores": 0.20494859736828364,
+      "final_rss_bytes": 83603456
+    }
+  },
+  "original_resource_summary": {
+    "semantics": "Raw counter differences between the first and last samples inside arrivals; excludes counter resets. These are database/cgroup observations, not attribution of all host work to the candidate.",
+    "arrival_samples": 58,
+    "first_seconds": 4.837822114997834,
+    "last_seconds": 295.6146190219988,
+    "wal": {
+      "stats_reset_equal": true,
+      "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+      "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+      "delta": {
+        "wal_records": 4170905,
+        "wal_fpi": 9389,
+        "wal_bytes": 517126717,
+        "wal_buffers_full": 0
+      }
+    },
+    "checkpointer": {
+      "stats_reset_equal": true,
+      "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+      "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+      "delta": {
+        "num_timed": 1,
+        "num_requested": 0,
+        "num_done": 0,
+        "write_time": 0,
+        "sync_time": 0,
+        "buffers_written": 3635
+      }
+    },
+    "database": {
+      "stats_reset_equal": true,
+      "first_stats_reset": null,
+      "last_stats_reset": null,
+      "delta": {
+        "xact_commit": 734456,
+        "xact_rollback": 291,
+        "blks_read": 4705,
+        "blks_hit": 59388408,
+        "temp_files": 0,
+        "temp_bytes": 0,
+        "blk_read_time": 126.22,
+        "blk_write_time": 997.0519999999999,
+        "active_time": 1201426.576
+      }
+    },
+    "io_delta": [
+      {
+        "backend_type": "autovacuum worker",
+        "object": "relation",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": 118,
+          "read_bytes": 1024000,
+          "read_time": 7.964,
+          "writes": 0,
+          "write_bytes": 0,
+          "write_time": 0,
+          "extends": 123,
+          "extend_bytes": 1204224,
+          "extend_time": 6.625,
+          "fsyncs": 0,
+          "fsync_time": 0
+        }
+      },
+      {
+        "backend_type": "autovacuum worker",
+        "object": "relation",
+        "context": "vacuum",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": 802,
+          "read_bytes": 30162944,
+          "read_time": 69.694,
+          "writes": 186,
+          "write_bytes": 1523712,
+          "write_time": 1.039,
+          "extends": 0,
+          "extend_bytes": 0,
+          "extend_time": 0,
+          "fsyncs": null,
+          "fsync_time": null
+        }
+      },
+      {
+        "backend_type": "autovacuum worker",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 103,
+          "write_bytes": 2523136,
+          "write_time": 14.068,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 102,
+          "fsync_time": 67.741
+        }
+      },
+      {
+        "backend_type": "background writer",
+        "object": "relation",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 9547,
+          "write_bytes": 78209024,
+          "write_time": 151.582,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 0,
+          "fsync_time": 0
+        }
+      },
+      {
+        "backend_type": "checkpointer",
+        "object": "relation",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 3635,
+          "write_bytes": 29777920,
+          "write_time": 85.622,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 0,
+          "fsync_time": 0
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "relation",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": 950,
+          "read_bytes": 7872512,
+          "read_time": 53.595,
+          "writes": 0,
+          "write_bytes": 0,
+          "write_time": 0,
+          "extends": 20926,
+          "extend_bytes": 171646976,
+          "extend_time": 999.0550000000001,
+          "fsyncs": 0,
+          "fsync_time": 0
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "wal",
+        "context": "init",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 31,
+          "write_bytes": 520093696,
+          "write_time": 237.847,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 31,
+          "fsync_time": 320.911
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": 0,
+          "read_bytes": 0,
+          "read_time": 0,
+          "writes": 244874,
+          "write_bytes": 2524954624,
+          "write_time": 3335.188,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 244781,
+          "fsync_time": 119925.695
+        }
+      },
+      {
+        "backend_type": "walwriter",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "last_stats_reset": "2026-12-07T08:02:51.668003+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 183,
+          "write_bytes": 1605632,
+          "write_time": 6.9110000000000005,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 183,
+          "fsync_time": 131.46800000000002
+        }
+      }
+    ],
+    "host_sampler": {
+      "samples": 98,
+      "sample_p95_ms": 3.094961000897456,
+      "sample_max_ms": 3.8386300002457574,
+      "unavailable_field_samples": {
+        "cpu_pressure": 98,
+        "io_pressure": 98,
+        "memory_pressure": 98,
+        "cpu.max": 98,
+        "cpu.stat": 98,
+        "io.stat": 98,
+        "memory.current": 98,
+        "memory.max": 98,
+        "memory.events": 98,
+        "cpu.pressure": 98,
+        "io.pressure": 98,
+        "memory.pressure": 98
+      },
+      "scope": "host counters plus observer cgroup and individually fenced owned PIDs; unavailable fields remain explicit in raw samples"
+    }
+  },
+  "worker_error_lines": {
+    "gateway.log.gz": [
+      {
+        "line": 77939,
+        "text": "2026/12/07 17:09:43 github.com/QuantumNous/new-api/model/token_routing_metric.go:47 timeout: context deadline exceeded"
+      },
+      {
+        "line": 78975,
+        "text": "2026/12/07 17:10:11 github.com/QuantumNous/new-api/model/token_routing_metric.go:47 timeout: context deadline exceeded"
+      }
+    ],
+    "worker.log.gz": []
+  },
+  "postgres_checkpoint_and_error_lines": [
+    {
+      "line": 5,
+      "elapsed_seconds": 229.74923658370972,
+      "text": "2026-12-07 08:07:52.482 UTC [66] LOG:  checkpoint starting: time"
+    },
+    {
+      "line": 9,
+      "elapsed_seconds": 497.9412364959717,
+      "text": "2026-12-07 08:12:20.674 UTC [66] LOG:  checkpoint complete: wrote 7779 buffers (47.5%), wrote 90 SLRU buffers; 0 WAL file(s) added, 0 removed, 23 recycled; write=267.891 s, sync=0.227 s, total=268.191 s; sync files=1756, longest=0.007 s, average=0.001 s; distance=375174 kB, estimate=375174 kB; lsn=0/23AEEBD8, redo lsn=0/185DEF00"
+    },
+    {
+      "line": 11,
+      "elapsed_seconds": 497.9562363624573,
+      "text": "2026-12-07 08:12:20.689 UTC [66] LOG:  checkpoint starting: shutdown immediate"
+    },
+    {
+      "line": 12,
+      "elapsed_seconds": 498.21623635292053,
+      "text": "2026-12-07 08:12:20.949 UTC [66] LOG:  checkpoint complete: wrote 2583 buffers (15.8%), wrote 53 SLRU buffers; 0 WAL file(s) added, 0 removed, 11 recycled; write=0.236 s, sync=0.012 s, total=0.262 s; sync files=70, longest=0.003 s, average=0.001 s; distance=185407 kB, estimate=356197 kB; lsn=0/23AEEC50, redo lsn=0/23AEEC50"
+    }
+  ],
+  "arrival_queue_samples": [
+    {
+      "elapsed_seconds": 4.837822114997834,
+      "sample_wall_seconds": 1796630647.549675,
+      "sample_query_ms": 58.19019800037495,
+      "source_settled": 197,
+      "pg_completed_derived": 182,
+      "lane_settled": 194,
+      "lane_logs_completed_derived": 0,
+      "queues": {
+        "lane_statistics": {
+          "count": 14,
+          "oldest_age_seconds": 0.278248
+        },
+        "lane_logs": {
+          "count": 194,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.56609
+        },
+        "pg_projection": {
+          "count": 15,
+          "oldest_age_seconds": 0.56609
+        },
+        "ch_delivery": {
+          "count": 75,
+          "oldest_age_seconds": 1.56609
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 9.915178171999287,
+      "sample_wall_seconds": 1796630652.6287942,
+      "sample_query_ms": 72.9617569995753,
+      "source_settled": 593,
+      "pg_completed_derived": 570,
+      "lane_settled": 585,
+      "lane_logs_completed_derived": 273,
+      "queues": {
+        "lane_statistics": {
+          "count": 73,
+          "oldest_age_seconds": 0.749253
+        },
+        "lane_logs": {
+          "count": 312,
+          "parked_count": 0,
+          "oldest_age_seconds": 4.639293
+        },
+        "pg_projection": {
+          "count": 23,
+          "oldest_age_seconds": 0.639293
+        },
+        "ch_delivery": {
+          "count": 110,
+          "oldest_age_seconds": 1.639293
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 14.974312447997363,
+      "sample_wall_seconds": 1796630657.697718,
+      "sample_query_ms": 51.61579400009941,
+      "source_settled": 972,
+      "pg_completed_derived": 948,
+      "lane_settled": 959,
+      "lane_logs_completed_derived": 636,
+      "queues": {
+        "lane_statistics": {
+          "count": 72,
+          "oldest_age_seconds": 1.052706
+        },
+        "lane_logs": {
+          "count": 323,
+          "parked_count": 0,
+          "oldest_age_seconds": 4.702675
+        },
+        "pg_projection": {
+          "count": 24,
+          "oldest_age_seconds": 0.702675
+        },
+        "ch_delivery": {
+          "count": 82,
+          "oldest_age_seconds": 1.702675
+        }
+      },
+      "locks": 1,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 20.021489412996743,
+      "sample_wall_seconds": 1796630662.742987,
+      "sample_query_ms": 41.44239299785113,
+      "source_settled": 1363,
+      "pg_completed_derived": 1343,
+      "lane_settled": 1345,
+      "lane_logs_completed_derived": 1065,
+      "queues": {
+        "lane_statistics": {
+          "count": 18,
+          "oldest_age_seconds": 0.226956
+        },
+        "lane_logs": {
+          "count": 280,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.749539
+        },
+        "pg_projection": {
+          "count": 20,
+          "oldest_age_seconds": 0.749539
+        },
+        "ch_delivery": {
+          "count": 35,
+          "oldest_age_seconds": 0.749539
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 25.07392520099893,
+      "sample_wall_seconds": 1796630667.7925508,
+      "sample_query_ms": 49.21237700182246,
+      "source_settled": 1740,
+      "pg_completed_derived": 1727,
+      "lane_settled": 1717,
+      "lane_logs_completed_derived": 1525,
+      "queues": {
+        "lane_statistics": {
+          "count": 11,
+          "oldest_age_seconds": 0.229848
+        },
+        "lane_logs": {
+          "count": 192,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.800024
+        },
+        "pg_projection": {
+          "count": 13,
+          "oldest_age_seconds": 0.800024
+        },
+        "ch_delivery": {
+          "count": 51,
+          "oldest_age_seconds": 0.800024
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 30.213205995998578,
+      "sample_wall_seconds": 1796630672.923152,
+      "sample_query_ms": 101.14594500191743,
+      "source_settled": 2092,
+      "pg_completed_derived": 2084,
+      "lane_settled": 2064,
+      "lane_logs_completed_derived": 1906,
+      "queues": {
+        "lane_statistics": {
+          "count": 11,
+          "oldest_age_seconds": 0.62645
+        },
+        "lane_logs": {
+          "count": 158,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.938121
+        },
+        "pg_projection": {
+          "count": 8,
+          "oldest_age_seconds": 0.938121
+        },
+        "ch_delivery": {
+          "count": 49,
+          "oldest_age_seconds": 1.938121
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 35.294777123999665,
+      "sample_wall_seconds": 1796630678.005585,
+      "sample_query_ms": 75.21406800151453,
+      "source_settled": 2520,
+      "pg_completed_derived": 2486,
+      "lane_settled": 2486,
+      "lane_logs_completed_derived": 2297,
+      "queues": {
+        "lane_statistics": {
+          "count": 1,
+          "oldest_age_seconds": 0.027589
+        },
+        "lane_logs": {
+          "count": 189,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.016466
+        },
+        "pg_projection": {
+          "count": 34,
+          "oldest_age_seconds": 1.016466
+        },
+        "ch_delivery": {
+          "count": 30,
+          "oldest_age_seconds": 1.016466
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 40.360001794997515,
+      "sample_wall_seconds": 1796630683.072451,
+      "sample_query_ms": 57.8952500000014,
+      "source_settled": 2908,
+      "pg_completed_derived": 2879,
+      "lane_settled": 2869,
+      "lane_logs_completed_derived": 2708,
+      "queues": {
+        "lane_statistics": {
+          "count": 65,
+          "oldest_age_seconds": 0.620566
+        },
+        "lane_logs": {
+          "count": 161,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.084993
+        },
+        "pg_projection": {
+          "count": 29,
+          "oldest_age_seconds": 1.084993
+        },
+        "ch_delivery": {
+          "count": 55,
+          "oldest_age_seconds": 1.084993
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 45.43090072999985,
+      "sample_wall_seconds": 1796630688.137797,
+      "sample_query_ms": 67.0480930020858,
+      "source_settled": 3293,
+      "pg_completed_derived": 3269,
+      "lane_settled": 3249,
+      "lane_logs_completed_derived": 3069,
+      "queues": {
+        "lane_statistics": {
+          "count": 67,
+          "oldest_age_seconds": 0.698031
+        },
+        "lane_logs": {
+          "count": 180,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.155321
+        },
+        "pg_projection": {
+          "count": 24,
+          "oldest_age_seconds": 1.155321
+        },
+        "ch_delivery": {
+          "count": 86,
+          "oldest_age_seconds": 1.155321
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 50.54017895999641,
+      "sample_wall_seconds": 1796630693.242443,
+      "sample_query_ms": 105.97640499690897,
+      "source_settled": 3678,
+      "pg_completed_derived": 3655,
+      "lane_settled": 3629,
+      "lane_logs_completed_derived": 3461,
+      "queues": {
+        "lane_statistics": {
+          "count": 47,
+          "oldest_age_seconds": 0.622567
+        },
+        "lane_logs": {
+          "count": 168,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.260576
+        },
+        "pg_projection": {
+          "count": 23,
+          "oldest_age_seconds": 1.260576
+        },
+        "ch_delivery": {
+          "count": 65,
+          "oldest_age_seconds": 1.260576
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 55.61468313899968,
+      "sample_wall_seconds": 1796630698.32283,
+      "sample_query_ms": 69.17814900225494,
+      "source_settled": 4061,
+      "pg_completed_derived": 4040,
+      "lane_settled": 4007,
+      "lane_logs_completed_derived": 3800,
+      "queues": {
+        "lane_statistics": {
+          "count": 4,
+          "oldest_age_seconds": 0.154978
+        },
+        "lane_logs": {
+          "count": 207,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.336694
+        },
+        "pg_projection": {
+          "count": 21,
+          "oldest_age_seconds": 1.336694
+        },
+        "ch_delivery": {
+          "count": 28,
+          "oldest_age_seconds": 1.336694
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 60.7548084609989,
+      "sample_wall_seconds": 1796630703.4385548,
+      "sample_query_ms": 136.00880800004234,
+      "source_settled": 4449,
+      "pg_completed_derived": 4403,
+      "lane_settled": 4390,
+      "lane_logs_completed_derived": 4165,
+      "queues": {
+        "lane_statistics": {
+          "count": 57,
+          "oldest_age_seconds": 0.858863
+        },
+        "lane_logs": {
+          "count": 225,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.464252
+        },
+        "pg_projection": {
+          "count": 46,
+          "oldest_age_seconds": 0.464252
+        },
+        "ch_delivery": {
+          "count": 56,
+          "oldest_age_seconds": 1.464252
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 65.88407815399842,
+      "sample_wall_seconds": 1796630708.581725,
+      "sample_query_ms": 122.59849600013695,
+      "source_settled": 4846,
+      "pg_completed_derived": 4811,
+      "lane_settled": 4782,
+      "lane_logs_completed_derived": 4622,
+      "queues": {
+        "lane_statistics": {
+          "count": 35,
+          "oldest_age_seconds": 0.47489
+        },
+        "lane_logs": {
+          "count": 160,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.604375
+        },
+        "pg_projection": {
+          "count": 35,
+          "oldest_age_seconds": 0.604375
+        },
+        "ch_delivery": {
+          "count": 25,
+          "oldest_age_seconds": 0.604375
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 70.94123533099992,
+      "sample_wall_seconds": 1796630713.655481,
+      "sample_query_ms": 50.32488200231455,
+      "source_settled": 5232,
+      "pg_completed_derived": 5194,
+      "lane_settled": 5163,
+      "lane_logs_completed_derived": 4970,
+      "queues": {
+        "lane_statistics": {
+          "count": 14,
+          "oldest_age_seconds": 0.172452
+        },
+        "lane_logs": {
+          "count": 193,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.661516
+        },
+        "pg_projection": {
+          "count": 38,
+          "oldest_age_seconds": 0.661516
+        },
+        "ch_delivery": {
+          "count": 46,
+          "oldest_age_seconds": 0.661516
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 76.01231580699823,
+      "sample_wall_seconds": 1796630718.723763,
+      "sample_query_ms": 66.2430320007843,
+      "source_settled": 5618,
+      "pg_completed_derived": 5579,
+      "lane_settled": 5544,
+      "lane_logs_completed_derived": 5339,
+      "queues": {
+        "lane_statistics": {
+          "count": 63,
+          "oldest_age_seconds": 0.828029
+        },
+        "lane_logs": {
+          "count": 205,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.731808
+        },
+        "pg_projection": {
+          "count": 39,
+          "oldest_age_seconds": 0.731808
+        },
+        "ch_delivery": {
+          "count": 79,
+          "oldest_age_seconds": 1.731808
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 81.05606462799915,
+      "sample_wall_seconds": 1796630723.77351,
+      "sample_query_ms": 40.90786199958529,
+      "source_settled": 6001,
+      "pg_completed_derived": 5962,
+      "lane_settled": 5922,
+      "lane_logs_completed_derived": 5780,
+      "queues": {
+        "lane_statistics": {
+          "count": 18,
+          "oldest_age_seconds": 0.240131
+        },
+        "lane_logs": {
+          "count": 142,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.782447
+        },
+        "pg_projection": {
+          "count": 39,
+          "oldest_age_seconds": 0.782447
+        },
+        "ch_delivery": {
+          "count": 17,
+          "oldest_age_seconds": 0.782447
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 86.11853740299921,
+      "sample_wall_seconds": 1796630728.827399,
+      "sample_query_ms": 58.59418399995775,
+      "source_settled": 6387,
+      "pg_completed_derived": 6348,
+      "lane_settled": 6302,
+      "lane_logs_completed_derived": 6164,
+      "queues": {
+        "lane_statistics": {
+          "count": 78,
+          "oldest_age_seconds": 1.020486
+        },
+        "lane_logs": {
+          "count": 138,
+          "parked_count": 0,
+          "oldest_age_seconds": 1.837562
+        },
+        "pg_projection": {
+          "count": 39,
+          "oldest_age_seconds": 0.837562
+        },
+        "ch_delivery": {
+          "count": 56,
+          "oldest_age_seconds": 0.837562
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 91.23180358099853,
+      "sample_wall_seconds": 1796630733.9210482,
+      "sample_query_ms": 110.03231300128391,
+      "source_settled": 6772,
+      "pg_completed_derived": 6730,
+      "lane_settled": 6682,
+      "lane_logs_completed_derived": 6521,
+      "queues": {
+        "lane_statistics": {
+          "count": 40,
+          "oldest_age_seconds": 0.546571
+        },
+        "lane_logs": {
+          "count": 161,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.942318
+        },
+        "pg_projection": {
+          "count": 42,
+          "oldest_age_seconds": 0.942318
+        },
+        "ch_delivery": {
+          "count": 93,
+          "oldest_age_seconds": 1.942318
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 96.32282094299808,
+      "sample_wall_seconds": 1796630739.029599,
+      "sample_query_ms": 84.11623600113671,
+      "source_settled": 7162,
+      "pg_completed_derived": 7112,
+      "lane_settled": 7067,
+      "lane_logs_completed_derived": 6914,
+      "queues": {
+        "lane_statistics": {
+          "count": 18,
+          "oldest_age_seconds": 0.23959
+        },
+        "lane_logs": {
+          "count": 153,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.043193
+        },
+        "pg_projection": {
+          "count": 50,
+          "oldest_age_seconds": 1.043193
+        },
+        "ch_delivery": {
+          "count": 44,
+          "oldest_age_seconds": 1.043193
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 101.40249852499983,
+      "sample_wall_seconds": 1796630744.1113012,
+      "sample_query_ms": 74.47888200113084,
+      "source_settled": 7546,
+      "pg_completed_derived": 7495,
+      "lane_settled": 7446,
+      "lane_logs_completed_derived": 7288,
+      "queues": {
+        "lane_statistics": {
+          "count": 65,
+          "oldest_age_seconds": 0.853144
+        },
+        "lane_logs": {
+          "count": 158,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.123322
+        },
+        "pg_projection": {
+          "count": 51,
+          "oldest_age_seconds": 1.123322
+        },
+        "ch_delivery": {
+          "count": 71,
+          "oldest_age_seconds": 1.123322
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 106.50454552799783,
+      "sample_wall_seconds": 1796630749.202875,
+      "sample_query_ms": 98.40608399827033,
+      "source_settled": 7932,
+      "pg_completed_derived": 7877,
+      "lane_settled": 7827,
+      "lane_logs_completed_derived": 7662,
+      "queues": {
+        "lane_statistics": {
+          "count": 24,
+          "oldest_age_seconds": 0.339211
+        },
+        "lane_logs": {
+          "count": 165,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.219165
+        },
+        "pg_projection": {
+          "count": 55,
+          "oldest_age_seconds": 1.219165
+        },
+        "ch_delivery": {
+          "count": 15,
+          "oldest_age_seconds": 1.219165
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 111.62603395299811,
+      "sample_wall_seconds": 1796630754.303479,
+      "sample_query_ms": 113.36667100113118,
+      "source_settled": 8313,
+      "pg_completed_derived": 8261,
+      "lane_settled": 8203,
+      "lane_logs_completed_derived": 7999,
+      "queues": {
+        "lane_statistics": {
+          "count": 11,
+          "oldest_age_seconds": 0.152796
+        },
+        "lane_logs": {
+          "count": 204,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.334314
+        },
+        "pg_projection": {
+          "count": 52,
+          "oldest_age_seconds": 1.334314
+        },
+        "ch_delivery": {
+          "count": 38,
+          "oldest_age_seconds": 1.334314
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 116.78937033900002,
+      "sample_wall_seconds": 1796630759.476834,
+      "sample_query_ms": 158.34903700306313,
+      "source_settled": 8706,
+      "pg_completed_derived": 8646,
+      "lane_settled": 8591,
+      "lane_logs_completed_derived": 8413,
+      "queues": {
+        "lane_statistics": {
+          "count": 29,
+          "oldest_age_seconds": 0.494329
+        },
+        "lane_logs": {
+          "count": 178,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.501303
+        },
+        "pg_projection": {
+          "count": 60,
+          "oldest_age_seconds": 1.501303
+        },
+        "ch_delivery": {
+          "count": 78,
+          "oldest_age_seconds": 1.501303
+        }
+      },
+      "locks": 1,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 121.86125952699877,
+      "sample_wall_seconds": 1796630764.5547478,
+      "sample_query_ms": 66.58810299995821,
+      "source_settled": 9098,
+      "pg_completed_derived": 9027,
+      "lane_settled": 8978,
+      "lane_logs_completed_derived": 8814,
+      "queues": {
+        "lane_statistics": {
+          "count": 5,
+          "oldest_age_seconds": 0.081702
+        },
+        "lane_logs": {
+          "count": 164,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.577256
+        },
+        "pg_projection": {
+          "count": 71,
+          "oldest_age_seconds": 1.577256
+        },
+        "ch_delivery": {
+          "count": 24,
+          "oldest_age_seconds": 0.577256
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 126.95619431999876,
+      "sample_wall_seconds": 1796630769.647659,
+      "sample_query_ms": 90.36832200217759,
+      "source_settled": 9525,
+      "pg_completed_derived": 9444,
+      "lane_settled": 9400,
+      "lane_logs_completed_derived": 9183,
+      "queues": {
+        "lane_statistics": {
+          "count": 47,
+          "oldest_age_seconds": 0.589778
+        },
+        "lane_logs": {
+          "count": 217,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.672145
+        },
+        "pg_projection": {
+          "count": 81,
+          "oldest_age_seconds": 1.672145
+        },
+        "ch_delivery": {
+          "count": 61,
+          "oldest_age_seconds": 1.672145
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 132.02796171599766,
+      "sample_wall_seconds": 1796630774.733384,
+      "sample_query_ms": 65.44488600047771,
+      "source_settled": 9951,
+      "pg_completed_derived": 9951,
+      "lane_settled": 9821,
+      "lane_logs_completed_derived": 9576,
+      "queues": {
+        "lane_statistics": {
+          "count": 46,
+          "oldest_age_seconds": 0.624093
+        },
+        "lane_logs": {
+          "count": 245,
+          "parked_count": 0,
+          "oldest_age_seconds": 3.74175
+        },
+        "pg_projection": {
+          "count": 0,
+          "oldest_age_seconds": 0
+        },
+        "ch_delivery": {
+          "count": 74,
+          "oldest_age_seconds": 1.74175
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 137.10679987599724,
+      "sample_wall_seconds": 1796630779.815177,
+      "sample_query_ms": 75.56979699802469,
+      "source_settled": 10384,
+      "pg_completed_derived": 10382,
+      "lane_settled": 10249,
+      "lane_logs_completed_derived": 10029,
+      "queues": {
+        "lane_statistics": {
+          "count": 8,
+          "oldest_age_seconds": 0.114775
+        },
+        "lane_logs": {
+          "count": 220,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.824975
+        },
+        "pg_projection": {
+          "count": 2,
+          "oldest_age_seconds": 0.824975
+        },
+        "ch_delivery": {
+          "count": 104,
+          "oldest_age_seconds": 1.824975
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 142.16150734499752,
+      "sample_wall_seconds": 1796630784.8758788,
+      "sample_query_ms": 50.721834999421844,
+      "source_settled": 10813,
+      "pg_completed_derived": 10810,
+      "lane_settled": 10672,
+      "lane_logs_completed_derived": 10432,
+      "queues": {
+        "lane_statistics": {
+          "count": 56,
+          "oldest_age_seconds": 0.688648
+        },
+        "lane_logs": {
+          "count": 240,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.884854
+        },
+        "pg_projection": {
+          "count": 3,
+          "oldest_age_seconds": 0.884854
+        },
+        "ch_delivery": {
+          "count": 33,
+          "oldest_age_seconds": 0.884854
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 147.2630935039997,
+      "sample_wall_seconds": 1796630789.949495,
+      "sample_query_ms": 98.1708890030859,
+      "source_settled": 11241,
+      "pg_completed_derived": 11236,
+      "lane_settled": 11095,
+      "lane_logs_completed_derived": 10863,
+      "queues": {
+        "lane_statistics": {
+          "count": 19,
+          "oldest_age_seconds": 0.204536
+        },
+        "lane_logs": {
+          "count": 232,
+          "parked_count": 0,
+          "oldest_age_seconds": 2.972528
+        },
+        "pg_projection": {
+          "count": 5,
+          "oldest_age_seconds": 0.972528
+        },
+        "ch_delivery": {
+          "count": 69,
+          "oldest_age_seconds": 0.972528
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 152.37990562999767,
+      "sample_wall_seconds": 1796630795.067679,
+      "sample_query_ms": 111.57427299986011,
+      "source_settled": 11665,
+      "pg_completed_derived": 11659,
+      "lane_settled": 11514,
+      "lane_logs_completed_derived": 11258,
+      "queues": {
+        "lane_statistics": {
+          "count": 49,
+          "oldest_age_seconds": 0.679965
+        },
+        "lane_logs": {
+          "count": 256,
+          "parked_count": 0,
+          "oldest_age_seconds": 4.088118
+        },
+        "pg_projection": {
+          "count": 6,
+          "oldest_age_seconds": 1.088118
+        },
+        "ch_delivery": {
+          "count": 70,
+          "oldest_age_seconds": 1.088118
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 157.51575230499657,
+      "sample_wall_seconds": 1796630800.169653,
+      "sample_query_ms": 131.66659999842523,
+      "source_settled": 12102,
+      "pg_completed_derived": 12083,
+      "lane_settled": 11946,
+      "lane_logs_completed_derived": 11570,
+      "queues": {
+        "lane_statistics": {
+          "count": 6,
+          "oldest_age_seconds": 0.100049
+        },
+        "lane_logs": {
+          "count": 376,
+          "parked_count": 0,
+          "oldest_age_seconds": 5.22337
+        },
+        "pg_projection": {
+          "count": 19,
+          "oldest_age_seconds": 0.22337
+        },
+        "ch_delivery": {
+          "count": 106,
+          "oldest_age_seconds": 1.22337
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 162.59750128499945,
+      "sample_wall_seconds": 1796630805.287998,
+      "sample_query_ms": 77.4312950015883,
+      "source_settled": 12535,
+      "pg_completed_derived": 12517,
+      "lane_settled": 12374,
+      "lane_logs_completed_derived": 11982,
+      "queues": {
+        "lane_statistics": {
+          "count": 51,
+          "oldest_age_seconds": 0.599979
+        },
+        "lane_logs": {
+          "count": 392,
+          "parked_count": 0,
+          "oldest_age_seconds": 5.314062
+        },
+        "pg_projection": {
+          "count": 18,
+          "oldest_age_seconds": 0.314062
+        },
+        "ch_delivery": {
+          "count": 32,
+          "oldest_age_seconds": 1.314062
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 167.696037755999,
+      "sample_wall_seconds": 1796630810.382451,
+      "sample_query_ms": 88.57578400056809,
+      "source_settled": 12942,
+      "pg_completed_derived": 12929,
+      "lane_settled": 12776,
+      "lane_logs_completed_derived": 12414,
+      "queues": {
+        "lane_statistics": {
+          "count": 14,
+          "oldest_age_seconds": 0.348227
+        },
+        "lane_logs": {
+          "count": 362,
+          "parked_count": 0,
+          "oldest_age_seconds": 5.409469
+        },
+        "pg_projection": {
+          "count": 13,
+          "oldest_age_seconds": 0.409469
+        },
+        "ch_delivery": {
+          "count": 14,
+          "oldest_age_seconds": 0.409469
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 172.78429119899738,
+      "sample_wall_seconds": 1796630815.476182,
+      "sample_query_ms": 82.4948029985535,
+      "source_settled": 13392,
+      "pg_completed_derived": 13369,
+      "lane_settled": 13221,
+      "lane_logs_completed_derived": 12812,
+      "queues": {
+        "lane_statistics": {
+          "count": 2,
+          "oldest_age_seconds": 0.050536
+        },
+        "lane_logs": {
+          "count": 409,
+          "parked_count": 0,
+          "oldest_age_seconds": 5.501263
+        },
+        "pg_projection": {
+          "count": 23,
+          "oldest_age_seconds": 0.501263
+        },
+        "ch_delivery": {
+          "count": 71,
+          "oldest_age_seconds": 1.501263
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 177.8994103619989,
+      "sample_wall_seconds": 1796630820.5634408,
+      "sample_query_ms": 107.34555100134457,
+      "source_settled": 13820,
+      "pg_completed_derived": 13794,
+      "lane_settled": 13644,
+      "lane_logs_completed_derived": 13166,
+      "queues": {
+        "lane_statistics": {
+          "count": 41,
+          "oldest_age_seconds": 0.530539
+        },
+        "lane_logs": {
+          "count": 478,
+          "parked_count": 0,
+          "oldest_age_seconds": 6.609614
+        },
+        "pg_projection": {
+          "count": 26,
+          "oldest_age_seconds": 0.609614
+        },
+        "ch_delivery": {
+          "count": 75,
+          "oldest_age_seconds": 1.609614
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 183.01573344199642,
+      "sample_wall_seconds": 1796630825.692199,
+      "sample_query_ms": 105.98547899644473,
+      "source_settled": 14247,
+      "pg_completed_derived": 14216,
+      "lane_settled": 14066,
+      "lane_logs_completed_derived": 13583,
+      "queues": {
+        "lane_statistics": {
+          "count": 66,
+          "oldest_age_seconds": 0.895401
+        },
+        "lane_logs": {
+          "count": 483,
+          "parked_count": 0,
+          "oldest_age_seconds": 6.721653
+        },
+        "pg_projection": {
+          "count": 31,
+          "oldest_age_seconds": 0.721653
+        },
+        "ch_delivery": {
+          "count": 91,
+          "oldest_age_seconds": 1.721653
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 188.13123010099662,
+      "sample_wall_seconds": 1796630830.813733,
+      "sample_query_ms": 110.58471099750022,
+      "source_settled": 14686,
+      "pg_completed_derived": 14641,
+      "lane_settled": 14500,
+      "lane_logs_completed_derived": 13987,
+      "queues": {
+        "lane_statistics": {
+          "count": 20,
+          "oldest_age_seconds": 0.23317
+        },
+        "lane_logs": {
+          "count": 513,
+          "parked_count": 0,
+          "oldest_age_seconds": 6.841267
+        },
+        "pg_projection": {
+          "count": 45,
+          "oldest_age_seconds": 0.841267
+        },
+        "ch_delivery": {
+          "count": 20,
+          "oldest_age_seconds": 0.841267
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 193.22462049099704,
+      "sample_wall_seconds": 1796630835.920845,
+      "sample_query_ms": 87.274317000265,
+      "source_settled": 15115,
+      "pg_completed_derived": 15068,
+      "lane_settled": 14923,
+      "lane_logs_completed_derived": 14330,
+      "queues": {
+        "lane_statistics": {
+          "count": 46,
+          "oldest_age_seconds": 0.573887
+        },
+        "lane_logs": {
+          "count": 593,
+          "parked_count": 0,
+          "oldest_age_seconds": 7.934387
+        },
+        "pg_projection": {
+          "count": 47,
+          "oldest_age_seconds": 0.934387
+        },
+        "ch_delivery": {
+          "count": 23,
+          "oldest_age_seconds": 0.934387
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 198.30778562999694,
+      "sample_wall_seconds": 1796630841.007564,
+      "sample_query_ms": 79.31065499724355,
+      "source_settled": 15547,
+      "pg_completed_derived": 15480,
+      "lane_settled": 15350,
+      "lane_logs_completed_derived": 14713,
+      "queues": {
+        "lane_statistics": {
+          "count": 11,
+          "oldest_age_seconds": 0.127638
+        },
+        "lane_logs": {
+          "count": 637,
+          "parked_count": 0,
+          "oldest_age_seconds": 8.020772
+        },
+        "pg_projection": {
+          "count": 67,
+          "oldest_age_seconds": 1.020772
+        },
+        "ch_delivery": {
+          "count": 48,
+          "oldest_age_seconds": 1.020772
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 203.38746941999852,
+      "sample_wall_seconds": 1796630846.076426,
+      "sample_query_ms": 76.17732300059288,
+      "source_settled": 15974,
+      "pg_completed_derived": 15919,
+      "lane_settled": 15772,
+      "lane_logs_completed_derived": 15154,
+      "queues": {
+        "lane_statistics": {
+          "count": 62,
+          "oldest_age_seconds": 0.764662
+        },
+        "lane_logs": {
+          "count": 618,
+          "parked_count": 0,
+          "oldest_age_seconds": 8.096759
+        },
+        "pg_projection": {
+          "count": 55,
+          "oldest_age_seconds": 1.096759
+        },
+        "ch_delivery": {
+          "count": 60,
+          "oldest_age_seconds": 1.096759
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 208.4678212689978,
+      "sample_wall_seconds": 1796630851.1628768,
+      "sample_query_ms": 75.79928599807317,
+      "source_settled": 16395,
+      "pg_completed_derived": 16347,
+      "lane_settled": 16188,
+      "lane_logs_completed_derived": 15586,
+      "queues": {
+        "lane_statistics": {
+          "count": 28,
+          "oldest_age_seconds": 0.439887
+        },
+        "lane_logs": {
+          "count": 602,
+          "parked_count": 0,
+          "oldest_age_seconds": 8.182425
+        },
+        "pg_projection": {
+          "count": 48,
+          "oldest_age_seconds": 1.182425
+        },
+        "ch_delivery": {
+          "count": 69,
+          "oldest_age_seconds": 1.182425
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 213.52952475299753,
+      "sample_wall_seconds": 1796630856.2319958,
+      "sample_query_ms": 58.98565800089273,
+      "source_settled": 16830,
+      "pg_completed_derived": 16773,
+      "lane_settled": 16618,
+      "lane_logs_completed_derived": 16047,
+      "queues": {
+        "lane_statistics": {
+          "count": 84,
+          "oldest_age_seconds": 1.023211
+        },
+        "lane_logs": {
+          "count": 571,
+          "parked_count": 0,
+          "oldest_age_seconds": 7.250248
+        },
+        "pg_projection": {
+          "count": 57,
+          "oldest_age_seconds": 1.250248
+        },
+        "ch_delivery": {
+          "count": 104,
+          "oldest_age_seconds": 1.250248
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 218.67184705199907,
+      "sample_wall_seconds": 1796630861.341985,
+      "sample_query_ms": 109.23963700042805,
+      "source_settled": 17259,
+      "pg_completed_derived": 17197,
+      "lane_settled": 17042,
+      "lane_logs_completed_derived": 16495,
+      "queues": {
+        "lane_statistics": {
+          "count": 22,
+          "oldest_age_seconds": 0.302876
+        },
+        "lane_logs": {
+          "count": 547,
+          "parked_count": 0,
+          "oldest_age_seconds": 7.388356
+        },
+        "pg_projection": {
+          "count": 62,
+          "oldest_age_seconds": 1.388356
+        },
+        "ch_delivery": {
+          "count": 25,
+          "oldest_age_seconds": 0.388356
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 223.77888587099733,
+      "sample_wall_seconds": 1796630866.450166,
+      "sample_query_ms": 104.21527099970262,
+      "source_settled": 17690,
+      "pg_completed_derived": 17621,
+      "lane_settled": 17468,
+      "lane_logs_completed_derived": 16924,
+      "queues": {
+        "lane_statistics": {
+          "count": 7,
+          "oldest_age_seconds": 0.110521
+        },
+        "lane_logs": {
+          "count": 544,
+          "parked_count": 0,
+          "oldest_age_seconds": 7.487774
+        },
+        "pg_projection": {
+          "count": 69,
+          "oldest_age_seconds": 1.487774
+        },
+        "ch_delivery": {
+          "count": 55,
+          "oldest_age_seconds": 1.487774
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 228.89398008699936,
+      "sample_wall_seconds": 1796630871.556986,
+      "sample_query_ms": 110.52567300066585,
+      "source_settled": 18122,
+      "pg_completed_derived": 18047,
+      "lane_settled": 17895,
+      "lane_logs_completed_derived": 17408,
+      "queues": {
+        "lane_statistics": {
+          "count": 59,
+          "oldest_age_seconds": 0.724464
+        },
+        "lane_logs": {
+          "count": 487,
+          "parked_count": 0,
+          "oldest_age_seconds": 6.598835
+        },
+        "pg_projection": {
+          "count": 75,
+          "oldest_age_seconds": 1.598835
+        },
+        "ch_delivery": {
+          "count": 85,
+          "oldest_age_seconds": 1.598835
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 234.00296659799642,
+      "sample_wall_seconds": 1796630876.661715,
+      "sample_query_ms": 102.50553299920284,
+      "source_settled": 18553,
+      "pg_completed_derived": 18474,
+      "lane_settled": 18321,
+      "lane_logs_completed_derived": 17854,
+      "queues": {
+        "lane_statistics": {
+          "count": 21,
+          "oldest_age_seconds": 0.271244
+        },
+        "lane_logs": {
+          "count": 467,
+          "parked_count": 0,
+          "oldest_age_seconds": 5.703007
+        },
+        "pg_projection": {
+          "count": 79,
+          "oldest_age_seconds": 1.703007
+        },
+        "ch_delivery": {
+          "count": 107,
+          "oldest_age_seconds": 1.703007
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 239.1192901789982,
+      "sample_wall_seconds": 1796630881.7965708,
+      "sample_query_ms": 109.41246299989871,
+      "source_settled": 18985,
+      "pg_completed_derived": 18901,
+      "lane_settled": 18748,
+      "lane_logs_completed_derived": 18299,
+      "queues": {
+        "lane_statistics": {
+          "count": 82,
+          "oldest_age_seconds": 1.022789
+        },
+        "lane_logs": {
+          "count": 449,
+          "parked_count": 0,
+          "oldest_age_seconds": 5.82785
+        },
+        "pg_projection": {
+          "count": 84,
+          "oldest_age_seconds": 1.82785
+        },
+        "ch_delivery": {
+          "count": 28,
+          "oldest_age_seconds": 0.82785
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 244.2589882809989,
+      "sample_wall_seconds": 1796630886.8971908,
+      "sample_query_ms": 133.8235920011357,
+      "source_settled": 19409,
+      "pg_completed_derived": 19400,
+      "lane_settled": 19167,
+      "lane_logs_completed_derived": 18681,
+      "queues": {
+        "lane_statistics": {
+          "count": 14,
+          "oldest_age_seconds": 0.221709
+        },
+        "lane_logs": {
+          "count": 486,
+          "parked_count": 0,
+          "oldest_age_seconds": 5.957213
+        },
+        "pg_projection": {
+          "count": 9,
+          "oldest_age_seconds": 0.957213
+        },
+        "ch_delivery": {
+          "count": 46,
+          "oldest_age_seconds": 0.957213
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 249.4118114399971,
+      "sample_wall_seconds": 1796630892.047743,
+      "sample_query_ms": 147.93971999824862,
+      "source_settled": 19848,
+      "pg_completed_derived": 19837,
+      "lane_settled": 19600,
+      "lane_logs_completed_derived": 19118,
+      "queues": {
+        "lane_statistics": {
+          "count": 79,
+          "oldest_age_seconds": 1.016615
+        },
+        "lane_logs": {
+          "count": 482,
+          "parked_count": 0,
+          "oldest_age_seconds": 6.094549
+        },
+        "pg_projection": {
+          "count": 11,
+          "oldest_age_seconds": 1.094549
+        },
+        "ch_delivery": {
+          "count": 56,
+          "oldest_age_seconds": 1.094549
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 254.50766191399816,
+      "sample_wall_seconds": 1796630897.191885,
+      "sample_query_ms": 88.40593900094973,
+      "source_settled": 20283,
+      "pg_completed_derived": 20260,
+      "lane_settled": 20030,
+      "lane_logs_completed_derived": 19476,
+      "queues": {
+        "lane_statistics": {
+          "count": 28,
+          "oldest_age_seconds": 0.312135
+        },
+        "lane_logs": {
+          "count": 554,
+          "parked_count": 0,
+          "oldest_age_seconds": 7.206366
+        },
+        "pg_projection": {
+          "count": 23,
+          "oldest_age_seconds": 1.206366
+        },
+        "ch_delivery": {
+          "count": 76,
+          "oldest_age_seconds": 1.206366
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 259.63087198299763,
+      "sample_wall_seconds": 1796630902.284433,
+      "sample_query_ms": 117.93089699858683,
+      "source_settled": 20710,
+      "pg_completed_derived": 20692,
+      "lane_settled": 20452,
+      "lane_logs_completed_derived": 19826,
+      "queues": {
+        "lane_statistics": {
+          "count": 58,
+          "oldest_age_seconds": 0.755113
+        },
+        "lane_logs": {
+          "count": 626,
+          "parked_count": 0,
+          "oldest_age_seconds": 8.315522
+        },
+        "pg_projection": {
+          "count": 18,
+          "oldest_age_seconds": 0.315522
+        },
+        "ch_delivery": {
+          "count": 86,
+          "oldest_age_seconds": 1.315522
+        }
+      },
+      "locks": 1,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 264.7453824639997,
+      "sample_wall_seconds": 1796630907.429489,
+      "sample_query_ms": 108.63360200164607,
+      "source_settled": 21147,
+      "pg_completed_derived": 21114,
+      "lane_settled": 20884,
+      "lane_logs_completed_derived": 20271,
+      "queues": {
+        "lane_statistics": {
+          "count": 1,
+          "oldest_age_seconds": 0.034242
+        },
+        "lane_logs": {
+          "count": 613,
+          "parked_count": 0,
+          "oldest_age_seconds": 7.455066
+        },
+        "pg_projection": {
+          "count": 33,
+          "oldest_age_seconds": 0.455066
+        },
+        "ch_delivery": {
+          "count": 119,
+          "oldest_age_seconds": 1.455066
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 269.84988066299775,
+      "sample_wall_seconds": 1796630912.527404,
+      "sample_query_ms": 99.05130699917208,
+      "source_settled": 21572,
+      "pg_completed_derived": 21541,
+      "lane_settled": 21304,
+      "lane_logs_completed_derived": 20659,
+      "queues": {
+        "lane_statistics": {
+          "count": 43,
+          "oldest_age_seconds": 0.58793
+        },
+        "lane_logs": {
+          "count": 645,
+          "parked_count": 0,
+          "oldest_age_seconds": 8.560527
+        },
+        "pg_projection": {
+          "count": 31,
+          "oldest_age_seconds": 0.560527
+        },
+        "ch_delivery": {
+          "count": 11,
+          "oldest_age_seconds": 0.560527
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 274.9482469989998,
+      "sample_wall_seconds": 1796630917.6315079,
+      "sample_query_ms": 91.9408130030206,
+      "source_settled": 22006,
+      "pg_completed_derived": 21964,
+      "lane_settled": 21733,
+      "lane_logs_completed_derived": 21016,
+      "queues": {
+        "lane_statistics": {
+          "count": 54,
+          "oldest_age_seconds": 0.630678
+        },
+        "lane_logs": {
+          "count": 717,
+          "parked_count": 0,
+          "oldest_age_seconds": 9.660064
+        },
+        "pg_projection": {
+          "count": 42,
+          "oldest_age_seconds": 0.660064
+        },
+        "ch_delivery": {
+          "count": 42,
+          "oldest_age_seconds": 0.660064
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 280.223974403998,
+      "sample_wall_seconds": 1796630922.756787,
+      "sample_query_ms": 269.91582099799416,
+      "source_settled": 22433,
+      "pg_completed_derived": 22392,
+      "lane_settled": 22155,
+      "lane_logs_completed_derived": 21365,
+      "queues": {
+        "lane_statistics": {
+          "count": 16,
+          "oldest_age_seconds": 0.370129
+        },
+        "lane_logs": {
+          "count": 790,
+          "parked_count": 0,
+          "oldest_age_seconds": 9.871145
+        },
+        "pg_projection": {
+          "count": 41,
+          "oldest_age_seconds": 0.871145
+        },
+        "ch_delivery": {
+          "count": 25,
+          "oldest_age_seconds": 0.871145
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 285.3930754719986,
+      "sample_wall_seconds": 1796630928.029057,
+      "sample_query_ms": 159.6530429997074,
+      "source_settled": 22857,
+      "pg_completed_derived": 22802,
+      "lane_settled": 22574,
+      "lane_logs_completed_derived": 21671,
+      "queues": {
+        "lane_statistics": {
+          "count": 54,
+          "oldest_age_seconds": 0.737125
+        },
+        "lane_logs": {
+          "count": 903,
+          "parked_count": 0,
+          "oldest_age_seconds": 12.081034
+        },
+        "pg_projection": {
+          "count": 55,
+          "oldest_age_seconds": 1.081034
+        },
+        "ch_delivery": {
+          "count": 45,
+          "oldest_age_seconds": 1.081034
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    },
+    {
+      "elapsed_seconds": 290.5155226809984,
+      "sample_wall_seconds": 1796630933.165666,
+      "sample_query_ms": 118.13702200015541,
+      "source_settled": 23319,
+      "pg_completed_derived": 23245,
+      "lane_settled": 23030,
+      "lane_logs_completed_derived": 22016,
+      "queues": {
+        "lane_statistics": {
+          "count": 19,
+          "oldest_age_seconds": 0.229778
+        },
+        "lane_logs": {
+          "count": 1014,
+          "parked_count": 0,
+          "oldest_age_seconds": 12.214952
+        },
+        "pg_projection": {
+          "count": 74,
+          "oldest_age_seconds": 1.214952
+        },
+        "ch_delivery": {
+          "count": 122,
+          "oldest_age_seconds": 2.214952
+        }
+      },
+      "locks": 0,
+      "io_waiters": 0
+    },
+    {
+      "elapsed_seconds": 295.6146190219988,
+      "sample_wall_seconds": 1796630938.291075,
+      "sample_query_ms": 95.25508200022159,
+      "source_settled": 23747,
+      "pg_completed_derived": 23667,
+      "lane_settled": 23453,
+      "lane_logs_completed_derived": 22407,
+      "queues": {
+        "lane_statistics": {
+          "count": 55,
+          "oldest_age_seconds": 0.71444
+        },
+        "lane_logs": {
+          "count": 1046,
+          "parked_count": 0,
+          "oldest_age_seconds": 13.324539
+        },
+        "pg_projection": {
+          "count": 80,
+          "oldest_age_seconds": 1.324539
+        },
+        "ch_delivery": {
+          "count": 65,
+          "oldest_age_seconds": 1.324539
+        }
+      },
+      "locks": 0,
+      "io_waiters": 1
+    }
+  ],
+  "interpretation": [
+    "The original stage remains failed under the frozen HTTP and pipeline backlog-growth gates.",
+    "Lane log completions lagged new terminal owners over the observed steady interval, so reducing their per-job transaction overhead is supported by actual accumulated inventory.",
+    "PG projection had no full batch or worker error; its pending inventory repeatedly fell back near zero and all integer delivery delays were at most two seconds. The positive short-interval OLS slope coincides with deterministic one-second polling and drifting approximately 5.1-second observations, rather than demonstrating sustained exhaustion of the 128-event batch capacity.",
+    "A configurable positive poll interval with the existing one-second default and an explicitly recorded 100ms campaign value reduces actual wait for non-full batches. It changes service scheduling, not the recorded acceptance threshold or the original failed result.",
+    "The PostgreSQL resource observations have no WAL-requested checkpoint during arrivals. Host/cgroup limitations remain as recorded; the postmaster CPU counter must not be used as total PostgreSQL CPU."
+  ],
+  "input_evidence": {
+    "acceptance.json": {
+      "bytes": 56281,
+      "sha256": "8449563b192b97581d02e26cb92197c0d682c3bafc98f7b563b32fecb6c7bafd"
+    },
+    "pipeline-observation.json": {
+      "bytes": 4097,
+      "sha256": "d20447c4bc1c5c1c544e811bd433abcda3dbfd829f68286fdac093efff89c495"
+    },
+    "stage-summary.json": {
+      "bytes": 84114,
+      "sha256": "1df7b547f6985d5404af67f3e8a8c1071ae49a009c8fb0f15971287427dbc85b"
+    },
+    "pg-samples.jsonl.gz": {
+      "bytes": 409404,
+      "sha256": "75b92a48810bf84dfd59d7ee792d1dc047f16cd3d3922994ffae4e99e3e1f854"
+    },
+    "pool-samples.jsonl.gz": {
+      "bytes": 22200,
+      "sha256": "aa0803abab776e278400a30dd427cf5c1c1c1c278fdda44133391f08c7900082"
+    },
+    "projector.log": {
+      "bytes": 6993,
+      "sha256": "6c28728c2579fd056f9eee8c7077e1d31caec0d25f0d53e3522fbe61b92c8b52"
+    },
+    "gateway.log.gz": {
+      "bytes": 3695936,
+      "sha256": "3f75d0e142e637525de7e3d3efe8a28b51027d358e30ed6c5d1ac740a0b35c8a"
+    },
+    "worker.log.gz": {
+      "bytes": 21208,
+      "sha256": "034e241e85cd9375526db0d7b44055a980013f62dc0c1ad39136ab5a4c62e2c4"
+    },
+    "postgres.log": {
+      "bytes": 1618,
+      "sha256": "0f182eb80d7623a760969a11381a326d17fd8f1fa31c74c0a32e54e930d971d5"
+    },
+    "load/load-clock.json": {
+      "bytes": 1050,
+      "sha256": "49e262aca97e1139043926bb4a7854e9a041d716a69598315e6caf1cdaba39a4"
+    },
+    "financial/outbox.jsonl.gz": {
+      "bytes": 1683351,
+      "sha256": "9b025b566b4ab79f5ef85ecc18f506c58a5208d88e35b790d3494b468f28c4f5"
+    }
+  }
+}

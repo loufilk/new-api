@@ -57,6 +57,29 @@ func storedFundedLaneLogJob(t *testing.T, f *fundedLaneRuntimePGFixture, id stri
 	return job
 }
 
+type fundedLaneLogMoneyState struct {
+	User   User
+	Token  Token
+	Grant  FundedLaneV1GrantSnapshot
+	Owners []BillingFinalization
+	Events []billingLaneV1SettlementEvent
+	Outbox []BillingProjectionEvent
+}
+
+func fundedLaneLogMoneySnapshot(t *testing.T, f *fundedLaneRuntimePGFixture, grant PaidLaneV1GrantRef) fundedLaneLogMoneyState {
+	t.Helper()
+	var result fundedLaneLogMoneyState
+	require.NoError(t, f.admin.First(&result.User, f.user.Id).Error)
+	require.NoError(t, f.admin.First(&result.Token, f.token.Id).Error)
+	var err error
+	result.Grant, err = f.r.SnapshotGrant(t.Context(), grant)
+	require.NoError(t, err)
+	require.NoError(t, f.admin.Where("user_id=?", f.user.Id).Order("request_id").Find(&result.Owners).Error)
+	require.NoError(t, f.admin.Table("public.billing_lane_settlement_events_v1").Order("request_id").Find(&result.Events).Error)
+	require.NoError(t, f.admin.Order("request_id").Find(&result.Outbox).Error)
+	return result
+}
+
 func TestFundedLaneUsageLogPostgres(t *testing.T) {
 	f := newFundedLaneRuntimePGFixture(t)
 	require.NoError(t, f.admin.AutoMigrate(&Log{}))
@@ -66,25 +89,9 @@ func TestFundedLaneUsageLogPostgres(t *testing.T) {
 	grant := f.grant("usage-log-lane")
 	_, err := f.r.FundGrant(t.Context(), grant, "usage-log-funding", 1000, time.Now().Add(time.Hour).Unix(), FundedLaneV1GrantLimits{MaxPending: 4, MaxReservedQuota: 200})
 	require.NoError(t, err)
-	type moneyState struct {
-		User   User
-		Token  Token
-		Grant  FundedLaneV1GrantSnapshot
-		Owners []BillingFinalization
-		Events []billingLaneV1SettlementEvent
-		Outbox []BillingProjectionEvent
-	}
-	money := func(t *testing.T) moneyState {
+	money := func(t *testing.T) fundedLaneLogMoneyState {
 		t.Helper()
-		var result moneyState
-		require.NoError(t, f.admin.First(&result.User, f.user.Id).Error)
-		require.NoError(t, f.admin.First(&result.Token, f.token.Id).Error)
-		result.Grant, err = f.r.SnapshotGrant(t.Context(), grant)
-		require.NoError(t, err)
-		require.NoError(t, f.admin.Where("user_id=?", f.user.Id).Order("request_id").Find(&result.Owners).Error)
-		require.NoError(t, f.admin.Table("public.billing_lane_settlement_events_v1").Order("request_id").Find(&result.Events).Error)
-		require.NoError(t, f.admin.Order("request_id").Find(&result.Outbox).Error)
-		return result
+		return fundedLaneLogMoneySnapshot(t, f, grant)
 	}
 	t.Run("original_quote_corrects_display_and_ack_replay_does_not_requeue", func(t *testing.T) {
 		ref, log := fundedLaneLogFixture(t, f, grant, "funded-log-correct")
@@ -285,11 +292,11 @@ func TestFundedLaneUsageLogPostgres(t *testing.T) {
 		defer cancel()
 		var held atomic.Bool
 		const hook = "funded-log-expire-after-claim"
-		callbacks := f.r.maintenance.main.Callback().Query()
+		callbacks := LOG_DB.Callback().Query()
 		require.NoError(t, callbacks.Before("gorm:query").Register(hook, func(tx *gorm.DB) {
-			if tx.Statement.Table == "billing_finalizations" && held.CompareAndSwap(false, true) {
-				// The separate claim transaction has already committed. Expire
-				// the real caller deadline before this original-evidence query.
+			if tx.Statement.Table == "logs" && held.CompareAndSwap(false, true) {
+				// Claim and its immutable evidence have actually committed.
+				// Expire the real round before its original display lookup.
 				<-ctx.Done()
 			}
 		}))
@@ -419,5 +426,320 @@ func TestFundedLaneUsageLogPostgres(t *testing.T) {
 		require.NoError(t, LOG_DB.First(&unchanged, log.Id).Error)
 		assert.Equal(t, log, unchanged)
 		assert.Equal(t, before, money(t))
+	})
+}
+
+func TestFundedLaneUsageLogBatchPostgres(t *testing.T) {
+	f := newFundedLaneRuntimePGFixture(t)
+	require.NoError(t, f.admin.AutoMigrate(&Log{}))
+	originalLogs := LOG_DB
+	LOG_DB = f.admin
+	t.Cleanup(func() { LOG_DB = originalLogs })
+	grant := f.grant("usage-log-batch-lane")
+	_, err := f.r.FundGrant(t.Context(), grant, "usage-log-batch-funding", 1000, time.Now().Add(time.Hour).Unix(), FundedLaneV1GrantLimits{MaxPending: 4, MaxReservedQuota: 200})
+	require.NoError(t, err)
+	makeLogs := func(t *testing.T, prefix string, count int, settled bool) []Log {
+		t.Helper()
+		logs := make([]Log, 0, count)
+		for i := range count {
+			ref, log := fundedLaneLogFixture(t, f, grant, fmt.Sprintf("%s-%02d", prefix, i))
+			if settled {
+				log.Type, log.Quota, log.Content = LogTypeConsume, 15, ""
+				log.Other = strings.Replace(log.Other, "settlement_unconfirmed", "settled", 1)
+			}
+			require.NoError(t, LOG_DB.Create(&log).Error)
+			dueFundedLaneLog(t, f, ref.RequestID)
+			logs = append(logs, log)
+		}
+		return logs
+	}
+	assertNoJob := func(t *testing.T, id string) {
+		t.Helper()
+		var count int64
+		require.NoError(t, f.admin.Table(fundedLaneLogTable).Where("request_id=?", id).Count(&count).Error)
+		assert.Zero(t, count)
+	}
+	t.Run("eight_job_bound_shares_two_transactions_and_keeps_each_original_log", func(t *testing.T) {
+		logs := makeLogs(t, "funded-batch-bound", 9, true)
+		before := fundedLaneLogMoneySnapshot(t, f, grant)
+		var leaseRows, ackRows []int64
+		transactions := map[*sql.Tx]bool{}
+		recordTransaction := func(tx *gorm.DB) {
+			if native, ok := tx.Statement.ConnPool.(*sql.Tx); ok {
+				transactions[native] = true
+			}
+		}
+		const hook = "funded-log-batch-bound"
+		callbacks := f.r.maintenance.main.Callback()
+		require.NoError(t, callbacks.Query().After("gorm:query").Register(hook, recordTransaction))
+		require.NoError(t, callbacks.Update().After("gorm:update").Register(hook, func(tx *gorm.DB) {
+			recordTransaction(tx)
+			if strings.HasSuffix(tx.Statement.Table, "billing_lane_log_pending_v1") && tx.Error == nil {
+				leaseRows = append(leaseRows, tx.RowsAffected)
+			}
+		}))
+		require.NoError(t, callbacks.Delete().After("gorm:delete").Register(hook, func(tx *gorm.DB) {
+			recordTransaction(tx)
+			if strings.HasSuffix(tx.Statement.Table, "billing_lane_log_pending_v1") && tx.Error == nil {
+				ackRows = append(ackRows, tx.RowsAffected)
+			}
+		}))
+		t.Cleanup(func() {
+			require.NoError(t, callbacks.Query().Remove(hook))
+			require.NoError(t, callbacks.Update().Remove(hook))
+			require.NoError(t, callbacks.Delete().Remove(hook))
+		})
+		count, err := f.r.ReconcileUsageLogs(t.Context(), 9)
+		require.NoError(t, err)
+		assert.Equal(t, 9, count)
+		assert.Equal(t, []int64{8, 1}, leaseRows, "one bounded lease write per actual batch")
+		assert.Equal(t, []int64{8, 1}, ackRows, "one original-tuple ACK per actual batch")
+		assert.Len(t, transactions, 4, "two real PG transactions for each of the two batches")
+		for _, log := range logs {
+			var stored Log
+			require.NoError(t, LOG_DB.First(&stored, log.Id).Error)
+			assert.Equal(t, log, stored)
+			assertNoJob(t, log.RequestId)
+		}
+		assert.Equal(t, before, fundedLaneLogMoneySnapshot(t, f, grant))
+	})
+	t.Run("bad_financial_or_display_evidence_does_not_poison_neighbours", func(t *testing.T) {
+		logs := makeLogs(t, "funded-batch-poison", 3, false)
+		poison := &logs[1]
+		poison.TokenId++
+		require.NoError(t, LOG_DB.Model(&Log{}).Where("id=?", poison.Id).Update("token_id", poison.TokenId).Error)
+		ref, quote, _ := f.owner(t, grant, "funded-batch-forged-queue")
+		_, err := f.r.Reserve(t.Context(), ref, quote, "127.0.0.1")
+		require.NoError(t, err)
+		now := time.Now().Unix()
+		require.NoError(t, f.admin.Table(fundedLaneLogTable).Create(&fundedLaneLogPending{RequestID: ref.RequestID, NextRetryAt: now - 1, CreatedAt: now, UpdatedAt: now}).Error)
+		before := fundedLaneLogMoneySnapshot(t, f, grant)
+		count, err := f.r.ReconcileUsageLogs(t.Context(), 4)
+		require.Error(t, err)
+		assert.Equal(t, 4, count)
+		financial := storedFundedLaneLogJob(t, f, ref.RequestID)
+		assert.Zero(t, financial.NextRetryAt)
+		assert.Equal(t, "financial_evidence", financial.LastErrorCode)
+		display := storedFundedLaneLogJob(t, f, poison.RequestId)
+		assert.Zero(t, display.NextRetryAt)
+		assert.Equal(t, "log_identity", display.LastErrorCode)
+		for i, log := range logs {
+			var stored Log
+			require.NoError(t, LOG_DB.First(&stored, log.Id).Error)
+			if i == 1 {
+				assert.Equal(t, log, stored)
+			} else {
+				assert.Equal(t, LogTypeConsume, stored.Type)
+				assert.Equal(t, 15, stored.Quota)
+				assertNoJob(t, log.RequestId)
+			}
+		}
+		assert.Equal(t, before, fundedLaneLogMoneySnapshot(t, f, grant))
+	})
+	t.Run("cancellation_acks_committed_item_and_retries_every_unstarted_tail", func(t *testing.T) {
+		logs := makeLogs(t, "funded-batch-cancel", 8, false)
+		before := fundedLaneLogMoneySnapshot(t, f, grant)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var committed atomic.Bool
+		const hook = "funded-log-batch-cancel"
+		callbacks := LOG_DB.Callback().Update()
+		require.NoError(t, callbacks.After("gorm:commit_or_rollback_transaction").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "logs" && tx.Error == nil && tx.RowsAffected == 1 && committed.CompareAndSwap(false, true) {
+				cancel()
+			}
+		}))
+		t.Cleanup(func() { require.NoError(t, callbacks.Remove(hook)) })
+		count, err := f.r.ReconcileUsageLogs(ctx, 8)
+		require.ErrorIs(t, err, context.Canceled)
+		require.True(t, committed.Load())
+		assert.Equal(t, 8, count)
+		for i, log := range logs {
+			var stored Log
+			require.NoError(t, LOG_DB.First(&stored, log.Id).Error)
+			if i == 0 {
+				assert.Equal(t, LogTypeConsume, stored.Type)
+				assert.Equal(t, 15, stored.Quota)
+				assertNoJob(t, log.RequestId)
+				continue
+			}
+			assert.Equal(t, log, stored, "the cancelled tail did not start a display write")
+			job := storedFundedLaneLogJob(t, f, log.RequestId)
+			assert.Equal(t, 1, job.Attempts)
+			assert.Equal(t, "context_cancelled", job.LastErrorCode)
+			assert.Equal(t, int64(2), job.NextRetryAt-job.UpdatedAt, "every original tail claim receives its normal retry")
+			dueFundedLaneLog(t, f, log.RequestId)
+		}
+		count, err = f.r.ReconcileUsageLogs(t.Context(), 8)
+		require.NoError(t, err)
+		assert.Equal(t, 7, count)
+		assert.Equal(t, before, fundedLaneLogMoneySnapshot(t, f, grant))
+	})
+	t.Run("one_unknown_display_commit_replays_only_that_original_id", func(t *testing.T) {
+		logs := makeLogs(t, "funded-batch-display-unknown", 3, false)
+		before := fundedLaneLogMoneySnapshot(t, f, grant)
+		var updates atomic.Int32
+		const hook = "funded-log-batch-display-unknown"
+		callbacks := LOG_DB.Callback().Update()
+		require.NoError(t, callbacks.After("gorm:commit_or_rollback_transaction").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "logs" && tx.Error == nil && tx.RowsAffected == 1 && updates.Add(1) == 1 {
+				tx.AddError(errLaneFixtureCommitACK)
+			}
+		}))
+		t.Cleanup(func() { require.NoError(t, callbacks.Remove(hook)) })
+		count, err := f.r.ReconcileUsageLogs(t.Context(), 3)
+		require.ErrorIs(t, err, errLaneFixtureCommitACK)
+		assert.Equal(t, 3, count)
+		for i, log := range logs {
+			var stored Log
+			require.NoError(t, LOG_DB.First(&stored, log.Id).Error)
+			assert.Equal(t, LogTypeConsume, stored.Type)
+			assert.Equal(t, 15, stored.Quota)
+			if i == 0 {
+				job := storedFundedLaneLogJob(t, f, log.RequestId)
+				assert.Equal(t, "storage_unavailable", job.LastErrorCode)
+				assert.Equal(t, 1, job.Attempts)
+			} else {
+				assertNoJob(t, log.RequestId)
+			}
+		}
+		dueFundedLaneLog(t, f, logs[0].RequestId)
+		count, err = f.r.ReconcileUsageLogs(t.Context(), 3)
+		require.NoError(t, err)
+		assert.Equal(t, 1, count)
+		assert.EqualValues(t, 3, updates.Load(), "all three real COMMITs are retained; recovery only rereads the original log")
+		assertNoJob(t, logs[0].RequestId)
+		assert.Equal(t, before, fundedLaneLogMoneySnapshot(t, f, grant))
+	})
+	t.Run("competing_batches_and_stale_tuple_cannot_ack_a_new_claim", func(t *testing.T) {
+		logs := makeLogs(t, "funded-batch-concurrent", 16, false)
+		before := fundedLaneLogMoneySnapshot(t, f, grant)
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		arrived, release := make(chan struct{}, 2), make(chan struct{})
+		var releaseOnce sync.Once
+		releaseWorkers := func() { releaseOnce.Do(func() { close(release) }) }
+		defer releaseWorkers()
+		var firstQueries atomic.Int32
+		const hook = "funded-log-two-live-batches"
+		callbacks := LOG_DB.Callback().Query()
+		require.NoError(t, callbacks.Before("gorm:query").Register(hook, func(tx *gorm.DB) {
+			if tx.Statement.Table == "logs" && firstQueries.Add(1) <= 2 {
+				arrived <- struct{}{}
+				select {
+				case <-release:
+				case <-ctx.Done():
+				}
+			}
+		}))
+		t.Cleanup(func() { require.NoError(t, callbacks.Remove(hook)) })
+		results := make(chan struct {
+			count int
+			err   error
+		}, 2)
+		var workers sync.WaitGroup
+		for range 2 {
+			workers.Go(func() {
+				count, err := f.r.ReconcileUsageLogs(ctx, 8)
+				results <- struct {
+					count int
+					err   error
+				}{count, err}
+			})
+		}
+		defer func() {
+			releaseWorkers()
+			cancel()
+			workers.Wait()
+		}()
+		for range 2 {
+			select {
+			case <-arrived:
+			case <-ctx.Done():
+				require.FailNow(t, "both independent eight-job claims must commit before display processing")
+			}
+		}
+		oldA := storedFundedLaneLogJob(t, f, logs[0].RequestId)
+		for _, log := range logs {
+			assert.Equal(t, 1, storedFundedLaneLogJob(t, f, log.RequestId).Attempts)
+		}
+		// Advance only these test queue deadlines to exercise actual takeover.
+		// Financial owner identities, amounts and the new claims remain original.
+		for _, log := range logs[:2] {
+			dueFundedLaneLog(t, f, log.RequestId)
+		}
+		taken, err := f.r.maintenance.claimFundedLaneLogBatch(ctx, 2)
+		require.NoError(t, err)
+		require.Len(t, taken, 2)
+		require.Equal(t, logs[0].RequestId, taken[0].job.RequestID)
+		require.Equal(t, logs[1].RequestId, taken[1].job.RequestID)
+		require.Equal(t, 2, taken[0].job.Attempts)
+		require.Equal(t, 2, taken[1].job.Attempts)
+		releaseWorkers()
+		workers.Wait()
+		for range 2 {
+			result := <-results
+			require.NoError(t, result.err)
+			assert.Equal(t, 8, result.count)
+		}
+		for _, claim := range taken {
+			assert.Equal(t, claim.job, storedFundedLaneLogJob(t, f, claim.job.RequestID), "old workers cannot delete the new attempt")
+			require.NoError(t, f.r.maintenance.reconcileFundedLaneLog(t.Context(), claim.job.RequestID, claim.evidence))
+		}
+		// The current B tuple shares the new attempt/lease values with A. An
+		// incorrect pair of independent IN sets would wrongly delete current A.
+		require.NoError(t, f.r.maintenance.finishFundedLaneLogBatch(t.Context(), []fundedLaneLogClaim{{job: oldA}, taken[1]}))
+		assert.Equal(t, taken[0].job, storedFundedLaneLogJob(t, f, logs[0].RequestId))
+		assertNoJob(t, logs[1].RequestId)
+		require.NoError(t, f.r.maintenance.finishFundedLaneLogBatch(t.Context(), taken[:1]))
+		for _, log := range logs {
+			assertNoJob(t, log.RequestId)
+			var stored Log
+			require.NoError(t, LOG_DB.First(&stored, log.Id).Error)
+			assert.Equal(t, LogTypeConsume, stored.Type)
+			assert.Equal(t, 15, stored.Quota)
+		}
+		assert.Equal(t, before, fundedLaneLogMoneySnapshot(t, f, grant))
+	})
+	t.Run("unknown_batch_claim_commit_preserves_all_original_leases", func(t *testing.T) {
+		logs := makeLogs(t, "funded-batch-claim-unknown", 8, false)
+		before := fundedLaneLogMoneySnapshot(t, f, grant)
+		dialect, ok := f.r.main.Dialector.(*postgres.Dialector)
+		require.True(t, ok)
+		cfg, err := pgx.ParseConfig(dialect.Config.DSN)
+		require.NoError(t, err)
+		cfg.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+		fault := &fundedWireCommitFaultConnector{Connector: stdlib.GetConnector(*cfg)}
+		pool := sql.OpenDB(fault)
+		t.Cleanup(func() { require.NoError(t, pool.Close()) })
+		pool.SetMaxOpenConns(2)
+		pool.SetMaxIdleConns(2)
+		db, err := gorm.Open(postgres.New(postgres.Config{Conn: pool}), &gorm.Config{SkipDefaultTransaction: true, Logger: logger.Discard})
+		require.NoError(t, err)
+		r, err := NewFundedLaneRuntimeV1(t.Context(), f.r.main, f.cfg)
+		require.NoError(t, err)
+		require.NoError(t, r.ConfigureMaintenancePool(t.Context(), db))
+		fault.mode.Store(2)
+		count, err := r.ReconcileUsageLogs(t.Context(), 8)
+		require.ErrorIs(t, err, errLaneFixtureCommitACK)
+		require.True(t, fault.applied.Load())
+		assert.Zero(t, count, "unknown claim COMMIT cannot authorize any display work")
+		originals := make([]fundedLaneLogPending, len(logs))
+		for i, log := range logs {
+			originals[i] = storedFundedLaneLogJob(t, f, log.RequestId)
+			assert.Equal(t, 1, originals[i].Attempts)
+			assert.Equal(t, int64(30), originals[i].NextRetryAt-originals[i].UpdatedAt)
+			assert.Empty(t, originals[i].LastErrorCode)
+		}
+		count, err = f.r.ReconcileUsageLogs(t.Context(), 8)
+		require.NoError(t, err)
+		assert.Zero(t, count, "a different worker must respect every original natural lease")
+		for i, log := range logs {
+			assert.Equal(t, originals[i], storedFundedLaneLogJob(t, f, log.RequestId))
+			var stored Log
+			require.NoError(t, LOG_DB.First(&stored, log.Id).Error)
+			assert.Equal(t, log, stored)
+		}
+		assert.Equal(t, before, fundedLaneLogMoneySnapshot(t, f, grant))
 	})
 }

@@ -24,9 +24,14 @@ func main() { os.Exit(run()) }
 func run() int {
 	mode := flag.String("mode", "inspect", "inspect, migrate, once, or worker")
 	batch := flag.Int("batch", 128, "bounded batch size (1..128)")
+	pollInterval := flag.Duration("poll-interval", time.Second, "positive worker polling delay after a non-full batch")
 	flag.Parse()
 	if (*mode != "inspect" && *mode != "migrate" && *mode != "once" && *mode != "worker") || *batch < 1 || *batch > 128 {
 		fmt.Fprintln(os.Stderr, "invalid mode or batch size")
+		return 2
+	}
+	if *pollInterval <= 0 {
+		fmt.Fprintln(os.Stderr, "poll interval must be positive")
 		return 2
 	}
 	dsn := os.Getenv("SQL_DSN")
@@ -106,7 +111,7 @@ func run() int {
 		select {
 		case <-ctx.Done():
 			return 0
-		case <-time.After(time.Second):
+		case <-time.After(*pollInterval):
 		}
 	}
 }

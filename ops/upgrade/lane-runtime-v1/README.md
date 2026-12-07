@@ -249,13 +249,29 @@ is needed. `RepairStatisticsQueue` provides a bounded explicit recovery sweep.
 The separate `billing_lane_log_pending_v1` queue reconciles an original pending
 usage log after recovery settlement. It uses a bounded due index, preserved
 attempt identity and retries; it cannot settle money or create a new owner.
-A completed display job is acknowledged after the log commit, and conflicting
-records remain parked for explicit reconciliation. Runtime startup checks the
-queue shape, primary key, owner foreign key and due index.
+Each batch contains at most eight jobs. One qualified PG transaction claims
+the jobs and reads each original owner, quote, native usage, event and outbox;
+display reads or corrections start only after that claim COMMIT is acknowledged.
+A second qualified transaction ACKs successful displays by the complete original
+`(request_id, attempts, next_retry_at)` tuples and records per-ID retries. Bad
+evidence is isolated to its original job; cancelled, unstarted tails are retried.
+An unknown claim COMMIT retains all original 30-second leases; an unknown display
+COMMIT retains that ID for readback. Conflicting records remain parked for
+explicit reconciliation. The worker retains its five-second round budget and
+a separate, joined one-second ACK/retry budget. Runtime startup checks the queue
+shape, primary key, owner foreign key and due index.
 
 The generic `billing_projection_events` outbox uses `source=lane_paid_v1`; both
 the PostgreSQL reporting worker and ClickHouse event validation accept that
 source. Their independent delivery guards preserve original request identity.
+The PG reporting CLI accepts `-poll-interval` as a positive Go duration, defaulting
+to one second after a non-full batch. The delayed-header acceptance configuration
+uses `100ms`; batch size remains 128 and full batches continue immediately.
+
+Shutdown joins native HTTP/SSE callbacks and settlement workers before closing
+their pools and flushing the final logs. `SHUTDOWN_TIMEOUT_SECONDS` defaults to
+120 seconds. The full-length SSE acceptance explicitly uses 180 seconds so a
+stream's two-second header delay, 120-second content and cleanup can all drain.
 
 `04-verify.sql` reports role/epoch authorization, grant conservation, account cap
 allocations and per-request evidence without exporting usable credentials.

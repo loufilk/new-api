@@ -88,7 +88,7 @@ def main():
              "env": {"CLICKHOUSE_WATCHDOG_ENABLE": "0"},
              "ready_command": {"argv": [sys.executable, base + "analytics.py", "ready", "--root", "{ROOT}"], "timeout_seconds": 55},
              "after_start": [{"argv": [sys.executable, base + "analytics.py", "initialize", "--root", "{ROOT}", "--source-root", "{SOURCE_ROOT}"], "timeout_seconds": 60}]},
-            {"name": "projector", "component": "projector", "argv": [str(args.projector.resolve()), "-mode", "worker", "-batch", "128"],
+            {"name": "projector", "component": "projector", "argv": [str(args.projector.resolve()), "-mode", "worker", "-batch", "128", "-poll-interval", "100ms"],
              "env_file": "{ROOT}/analytics/projector-env.private.json"},
             {"name": "exporter", "component": "exporter", "argv": [str(args.exporter.resolve()), "-mode", "worker", "-batch", "128", "-sink", "fundedqa", "-ch-transport", "pinned-qualification"],
              "env_file": "{ROOT}/analytics/exporter-env.private.json"}, *config["services"]]

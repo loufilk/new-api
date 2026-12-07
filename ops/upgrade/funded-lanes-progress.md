@@ -27,17 +27,53 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
 - Core funded serving, strict ordinary refund microbatching, socket-write fence
   release, recovery, independent pools and real PostgreSQL history-upgrade
   regression are implemented. Production activation remains explicit.
+- Clean candidate `02fc8cb6` passed the combined real ClickHouse/exporter
+  restart diagnostic and the 306-request financial/PG/ClickHouse graceful
+  shutdown diagnostic. All 30 full-length SSE streams completed; SIGTERM
+  drained 25 already-producing streams and exited naturally in 121.121 seconds.
+- Its complete 5,000 RPM, 300-second step sent all 25,300 requests exactly once
+  and all succeeded. All P95 and 20-second completion gates passed; 354,200
+  quota, all 64 grant closures and every financial/PG/ClickHouse ID reconciled.
+  Formal acceptance is **failed**: hot short outstanding growth was
+  1.57143/minute, lane-log growth 3.48546/second and PG-projection growth
+  0.256014/second. The original report and detailed diagnosis remain under
+  `../qa/funded-lanes/results/*02fc8cb6*`. Later stages were not started for
+  this candidate.
+- Matched snapshots show actual log input/output of 83.289/78.037 jobs per
+  second. The log consumer now claims and verifies at most eight original
+  jobs in one qualified transaction, performs per-ID display operations, then
+  ACKs or retries in a second qualified transaction. Whole original claim
+  tuples protect ACKs; bad evidence and unknown display commits remain
+  isolated per ID. Unknown claim COMMIT preserves the entire original lease.
+  All 26 real PostgreSQL log cases passed (package 8.847 seconds), including
+  batch boundaries, concurrent takeover, cancellation tails and unknown ACKs.
+  Independent review and affected service compilation also passed.
+- The PG reporting worker's old one-second polling caused a periodic queue:
+  417 successful batches, none full, and no event delivery delay above two
+  integer seconds. It now accepts a strictly positive `-poll-interval`, with
+  its existing one-second default. Acceptance explicitly uses 100 ms to reduce
+  the actual waiting interval. Batch size and transaction semantics are unchanged.
+- The next clean candidate will rebuild all four executables from one saved
+  revision, then run the 6-second/8-grant graceful diagnostic, the original
+  5,000 and 10,000 RPM steps with 64 grants, the complete 1,800-second sustained
+  run with 64 grants, and the 90-second-lease gateway crash. The 10,000 RPM step
+  kills the recovery worker; the sustained run kills ClickHouse and its exporter.
+  All formal limits, two-second upstream headers and full 120-second streams
+  remain unchanged. These stages remain open until executed and reconciled.
+
+## Previous candidate checkpoint
+
 - Clean candidate `8e85a460` passed the 306-request financial/PG/ClickHouse and
   in-flight 120-second SSE graceful-shutdown integration.
 - Its full 1,800-second run sent all 91,800 planned requests exactly once; all
   succeeded. All 64 grants closed and all original financial/PG/ClickHouse IDs
   reconciled. Formal acceptance is **failed**, retained unchanged in
   `../qa/funded-lanes/results/steady-8e85a460-20261207.json`.
-- Open failures: several 20-second throughput/latency windows, two lane-log
+- Failures in that candidate: several 20-second throughput/latency windows, two lane-log
   samples older than the 30-second limit, and incomplete initial ClickHouse
   command-line identity sampling. The last issue is an evidence-collection
   defect; it does not excuse the independent performance/queue failures.
-- Repairs now preserve an independent one-second finish budget for an already
+- Candidate `02fc8cb6` added an independent one-second finish budget for an already
   acknowledged log claim, retain the original 30-second lease on unknown claim
   COMMIT, and record safe per-stage errors. All 20 real-PG log scenarios passed,
   including five new deadline/cancellation/unknown-ACK cases (4.60 seconds;
@@ -48,14 +84,12 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   16-test PostgreSQL 18.6 resource/pipeline run. Gateway-crash scripts now live
   in the repository and bind the configured exact candidate to actual Git,
   Go build, component binary and harness fingerprints.
-- The next clean candidate uses a declared 1 GiB WAL budget, unchanged 128 MiB
+- Candidate `02fc8cb6` used a declared 1 GiB WAL budget, unchanged 128 MiB
   shared buffers, 192 database connection limit, three durability settings on,
   and additional PG/owned-process resource observations. Startup disk budget is
-  at least 3 GiB. All acceptance limits, 64 grants, two-second headers and full
-  120-second streams remain unchanged. The planned order is a short combined
-  CH/exporter diagnostic, graceful SSE diagnostic, 5,000 and 10,000 RPM steps,
-  the complete 1,800-second sustained run, then the 90-second-lease gateway
-  crash. These stages remain open until actually executed and reconciled.
+  at least 3 GiB. Its 5,000 RPM arrival samples recorded no WAL-triggered
+  checkpoint and one timed checkpoint start. This removed the prior frequent
+  WAL-checkpoint pattern; the independent growth failures above remain recorded.
 
 ## Historical checkpoints
 

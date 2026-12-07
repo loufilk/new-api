@@ -15,6 +15,7 @@ import (
 
 const fundedLaneLogTable = "public.billing_lane_log_pending_v1"
 const fundedLaneLogMaxAttempts = 32
+const fundedLaneLogBatchLimit = 8
 const fundedLaneLogClaimBudget = time.Second
 const fundedLaneLogFinishBudget = time.Second
 
@@ -100,9 +101,9 @@ func fundedLaneLogRunError(stage string, job *fundedLaneLogPending, err error) e
 }
 
 // ReconcileUsageLogs processes at most limit due display jobs on the separate
-// maintenance pool. One SKIP LOCKED claim at a time avoids leasing a long tail
-// that cannot start within the caller's budget. Only the small due queue is
-// scanned; financial owners and logs are looked up by their original IDs.
+// maintenance pool. Each short transaction claims and verifies at most eight
+// jobs, amortizing authority checks without leasing a long work queue. Only the
+// small due queue is scanned; immutable evidence is read by the original IDs.
 //
 // Each correction follows committed owner/quote/native evidence/event/outbox
 // verification and commits only to the log database. A failed/unknown log ACK
@@ -128,16 +129,23 @@ func (r *FundedLaneRuntimeV1) ReconcileUsageLogs(ctx context.Context, limit int)
 			}
 			return processed, errors.Join(firstFailure, fundedLaneLogRunError("scan", nil, err))
 		}
-		if deadline, bounded := ctx.Deadline(); bounded && time.Until(deadline) < fundedLaneLogClaimBudget {
-			break // A normal bounded round ending; no new claim has been made.
+		batchLimit := min(fundedLaneLogBatchLimit, limit-processed)
+		if deadline, bounded := ctx.Deadline(); bounded {
+			remaining := time.Until(deadline)
+			if remaining < fundedLaneLogClaimBudget {
+				break // A normal bounded round ending; no new claim has been made.
+			}
+			if remaining < 2*fundedLaneLogClaimBudget {
+				batchLimit = 1 // Do not lease a batch tail at the end of the round.
+			}
 		}
 		claimCtx, cancelClaim := context.WithTimeout(ctx, fundedLaneLogClaimBudget)
-		job, err := r.claimFundedLaneLog(claimCtx)
+		claims, err := r.claimFundedLaneLogBatch(claimCtx, batchLimit)
 		if err != nil && claimCtx.Err() != nil {
 			err = errors.Join(err, claimCtx.Err())
 		}
 		cancelClaim()
-		if err != nil || job == nil {
+		if err != nil || len(claims) == 0 {
 			if err != nil {
 				// A lost claim COMMIT acknowledgement cannot prove that no row
 				// was claimed. Preserve its possible original 30-second lease.
@@ -145,83 +153,143 @@ func (r *FundedLaneRuntimeV1) ReconcileUsageLogs(ctx context.Context, limit int)
 			}
 			break
 		}
-		processed++
-		err = r.reconcileFundedLaneLog(ctx, job.RequestID)
-		if err != nil && ctx.Err() != nil {
-			err = errors.Join(err, ctx.Err())
+		processed += len(claims)
+		var batchFailure *fundedLaneLogClaim
+		for i := range claims {
+			claim := &claims[i]
+			if claim.failure == nil {
+				if err := ctx.Err(); err != nil {
+					// This includes every not-yet-started display in a cancelled
+					// batch. It is a retry, never a default-nil acknowledgement.
+					claim.failure = err
+				} else {
+					claim.failure = r.reconcileFundedLaneLog(ctx, claim.job.RequestID, claim.evidence)
+					if claim.failure != nil && ctx.Err() != nil {
+						claim.failure = errors.Join(claim.failure, ctx.Err())
+					}
+				}
+			}
+			if claim.failure != nil {
+				if batchFailure == nil {
+					batchFailure = claim
+				}
+				if firstFailure == nil {
+					firstFailure = fundedLaneLogRunError("reconcile", &claim.job, claim.failure)
+				}
+			}
 		}
 		// Synchronous, bounded cleanup is still joined by the worker lifecycle.
 		// It can only ACK or record retry for this exact claim CAS. In particular,
 		// a log UPDATE with unknown acknowledgement remains a retry: the next
 		// pass rereads that same log before deciding whether an ACK is safe.
 		finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(ctx), fundedLaneLogFinishBudget)
-		finishErr := r.finishFundedLaneLog(finishCtx, *job, err)
+		finishErr := r.finishFundedLaneLogBatch(finishCtx, claims)
 		if finishErr != nil && finishCtx.Err() != nil {
 			finishErr = errors.Join(finishErr, finishCtx.Err())
 		}
 		cancelFinish()
 		if finishErr != nil {
 			stage := "ack"
-			if err != nil {
+			failedJob := &claims[0].job
+			if batchFailure != nil {
 				stage = "retry"
+				failedJob = &batchFailure.job
 			}
-			return processed, errors.Join(firstFailure, fundedLaneLogRunError(stage, job, finishErr))
-		}
-		if err != nil && firstFailure == nil {
-			firstFailure = fundedLaneLogRunError("reconcile", job, err)
+			return processed, errors.Join(firstFailure, fundedLaneLogRunError(stage, failedJob, finishErr))
 		}
 	}
 	return processed, firstFailure
 }
 
-func (r *FundedLaneRuntimeV1) claimFundedLaneLog(ctx context.Context) (*fundedLaneLogPending, error) {
-	var job fundedLaneLogPending
+type fundedLaneLogClaim struct {
+	job      fundedLaneLogPending
+	evidence fundedLaneLogEvidence
+	failure  error
+}
+
+func (r *FundedLaneRuntimeV1) claimFundedLaneLogBatch(ctx context.Context, limit int) ([]fundedLaneLogClaim, error) {
+	if limit < 1 || limit > fundedLaneLogBatchLimit {
+		return nil, ErrFundedLaneV1Unavailable
+	}
+	var claims []fundedLaneLogClaim
 	err := r.transaction(ctx, func(tx *gorm.DB) error {
 		now := time.Now().Unix()
+		var jobs []fundedLaneLogPending
 		read := tx.Session(&gorm.Session{NewDB: true}).Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
 			Table(fundedLaneLogTable).Where("next_retry_at > 0 AND next_retry_at <= ? AND attempts < ?", now, fundedLaneLogMaxAttempts).
-			Order("next_retry_at, request_id").Limit(1).Find(&job)
+			Order("next_retry_at, request_id").Limit(limit).Find(&jobs)
 		if read.Error != nil || read.RowsAffected == 0 {
 			return read.Error
 		}
-		job.Attempts++
-		job.NextRetryAt, job.UpdatedAt = now+30, now
-		if job.Attempts == fundedLaneLogMaxAttempts {
-			// A process death on the final allowed claim leaves a visible parked
-			// row, not an exhausted item permanently occupying the due index.
-			job.NextRetryAt = 0
+		ids := make([]string, len(jobs))
+		claims = make([]fundedLaneLogClaim, len(jobs))
+		for i := range jobs {
+			ids[i] = jobs[i].RequestID
+			jobs[i].Attempts++
+			jobs[i].NextRetryAt, jobs[i].UpdatedAt = now+30, now
+			if jobs[i].Attempts == fundedLaneLogMaxAttempts {
+				// A process death on the final allowed claim leaves a visible
+				// parked item, not an exhausted row occupying the due index.
+				jobs[i].NextRetryAt = 0
+			}
+			claims[i].job = jobs[i]
 		}
-		updated := tx.Session(&gorm.Session{NewDB: true}).Table(fundedLaneLogTable).Where("request_id=?", job.RequestID).
-			Updates(map[string]any{"attempts": job.Attempts, "next_retry_at": job.NextRetryAt, "updated_at": now})
+		updated := tx.Session(&gorm.Session{NewDB: true}).Table(fundedLaneLogTable).Where("request_id IN ?", ids).
+			Updates(map[string]any{"attempts": gorm.Expr("attempts + 1"),
+				"next_retry_at": gorm.Expr("CASE WHEN attempts + 1 = ? THEN 0 ELSE ? END", fundedLaneLogMaxAttempts, now+30), "updated_at": now})
 		if updated.Error != nil {
 			return updated.Error
 		}
-		if updated.RowsAffected != 1 {
+		if updated.RowsAffected != int64(len(jobs)) {
 			return errors.New("funded lane display claim changed concurrently")
 		}
-		return nil
+		return readFundedLaneLogEvidenceBatchTx(tx, claims, ids)
 	})
-	if err != nil || job.RequestID == "" {
+	if err != nil {
+		// Even fully read evidence cannot authorize a display mutation until
+		// the outer claim COMMIT has been acknowledged for this exact batch.
 		return nil, err
 	}
-	return &job, nil
+	return claims, nil
 }
 
-func (r *FundedLaneRuntimeV1) finishFundedLaneLog(ctx context.Context, job fundedLaneLogPending, failure error) error {
+func (r *FundedLaneRuntimeV1) finishFundedLaneLogBatch(ctx context.Context, claims []fundedLaneLogClaim) error {
+	if len(claims) < 1 || len(claims) > fundedLaneLogBatchLimit {
+		return ErrFundedLaneV1Unavailable
+	}
 	return r.transaction(ctx, func(tx *gorm.DB) error {
-		query := tx.Session(&gorm.Session{NewDB: true}).Table(fundedLaneLogTable).
-			Where("request_id=? AND attempts=? AND next_retry_at=?", job.RequestID, job.Attempts, job.NextRetryAt)
-		if failure == nil {
-			// DELETE is the display ACK, after the separately committed log write.
-			return query.Delete(&fundedLaneLogPending{}).Error
+		var acknowledged [][]any
+		for _, claim := range claims {
+			if claim.failure == nil {
+				acknowledged = append(acknowledged, []any{claim.job.RequestID, claim.job.Attempts, claim.job.NextRetryAt})
+			}
 		}
-		code, permanent := fundedLaneLogFailureCode(failure)
+		if len(acknowledged) > 0 {
+			// Match whole original claim tuples, never independent ID/attempt/
+			// deadline sets that could acknowledge another worker's new claim.
+			if err := tx.Session(&gorm.Session{NewDB: true}).Table(fundedLaneLogTable).
+				Where("(request_id, attempts, next_retry_at) IN ?", acknowledged).Delete(&fundedLaneLogPending{}).Error; err != nil {
+				return err
+			}
+		}
 		now := time.Now().Unix()
-		next := int64(0)
-		if !permanent && job.Attempts < fundedLaneLogMaxAttempts {
-			next = now + min(int64(1)<<min(job.Attempts, 10), int64(600))
+		for _, claim := range claims {
+			if claim.failure == nil {
+				continue
+			}
+			job := claim.job
+			code, permanent := fundedLaneLogFailureCode(claim.failure)
+			next := int64(0)
+			if !permanent && job.Attempts < fundedLaneLogMaxAttempts {
+				next = now + min(int64(1)<<min(job.Attempts, 10), int64(600))
+			}
+			if err := tx.Session(&gorm.Session{NewDB: true}).Table(fundedLaneLogTable).
+				Where("request_id=? AND attempts=? AND next_retry_at=?", job.RequestID, job.Attempts, job.NextRetryAt).
+				Updates(map[string]any{"next_retry_at": next, "last_error_code": code, "updated_at": now}).Error; err != nil {
+				return err
+			}
 		}
-		return query.Updates(map[string]any{"next_retry_at": next, "last_error_code": code, "updated_at": now}).Error
+		return nil
 	})
 }
 
@@ -231,71 +299,93 @@ type fundedLaneLogEvidence struct {
 	usage billingLaneV1UsageEvidence
 }
 
-func (r *FundedLaneRuntimeV1) readFundedLaneLogEvidence(ctx context.Context, requestID string) (fundedLaneLogEvidence, error) {
-	var evidence fundedLaneLogEvidence
-	err := r.transaction(ctx, func(tx *gorm.DB) error {
-		fresh := func() *gorm.DB { return tx.Session(&gorm.Session{NewDB: true}) }
-		// Settled owner and native facts are immutable. These are ordinary MVCC
-		// reads, never root wallet/Key locks or reversed financial lock ordering.
-		if err := fresh().Table("public.billing_finalizations").Where("request_id=?", requestID).Take(&evidence.owner).Error; err != nil {
-			return err
-		}
-		o := evidence.owner
-		if o.Source != billingLaneV1Source || o.State != "lane_settled_v1" {
-			return fundedLaneLogError("financial_evidence", true, nil)
-		}
-		quote, err := paidlanequote.Decode(o.Quote)
-		if err != nil || quote.Version != 2 {
-			return fundedLaneLogError("financial_evidence", true, err)
-		}
-		_, digest, err := paidlanequote.Canonical(quote)
-		if err != nil {
-			return fundedLaneLogError("financial_evidence", true, err)
-		}
-		ref := PaidLaneV1OwnerRef{RequestID: o.RequestID, LaneID: o.LaneID, Epoch: o.Epoch, Generation: o.Generation, UserID: o.UserID, TokenID: o.TokenID,
-			TokenFingerprint: o.TokenFingerprint, TokenRevision: o.TokenRevision, UserAuthVersion: o.UserAuthVersion, UserRevision: o.UserRevision, QuoteDigest: digest, Reserved: o.SourceHeld}
-		if _, err := paidLaneV1ReceiptFromOwner(ref, o, true); err != nil {
-			return fundedLaneLogError("financial_evidence", true, err)
-		}
-		if err := fresh().Table("public.billing_lane_usage_evidence_v1").Where("request_id=?", requestID).Take(&evidence.usage).Error; err != nil {
-			return err
-		}
-		actual, err := settleBillingLaneV1Evidence(ref, quote, evidence.usage)
-		if err != nil || actual != o.ActualQuota {
-			return fundedLaneLogError("financial_evidence", true, err)
-		}
-		var event billingLaneV1SettlementEvent
-		if err := fresh().Table("public.billing_lane_settlement_events_v1").Where("request_id=?", requestID).Take(&event).Error; err != nil {
-			return err
-		}
-		if !event.matches(ref, quote, evidence.usage, actual) {
-			return fundedLaneLogError("financial_evidence", true, nil)
-		}
-		if _, err := laneV1ProjectionFromEvent(event); err != nil {
-			return fundedLaneLogError("financial_evidence", true, err)
-		}
-		var outbox BillingProjectionEvent
-		if err := fresh().Where("request_id=?", requestID).Take(&outbox).Error; err != nil {
-			return err
-		}
-		if !outbox.valid() || outbox.RequestID != o.RequestID || outbox.UserID != o.UserID || outbox.TokenID != o.TokenID ||
-			outbox.Source != billingLaneV1Source || outbox.ActualQuota != int64(actual) {
-			return fundedLaneLogError("financial_evidence", true, nil)
-		}
-		evidence.quote = quote
-		return nil
-	})
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		err = fundedLaneLogError("financial_evidence", true, err)
-	}
-	return evidence, err
-}
-
-func (r *FundedLaneRuntimeV1) reconcileFundedLaneLog(ctx context.Context, requestID string) error {
-	evidence, err := r.readFundedLaneLogEvidence(ctx, requestID)
-	if err != nil {
+func readFundedLaneLogEvidenceBatchTx(tx *gorm.DB, claims []fundedLaneLogClaim, ids []string) error {
+	// Four bounded primary-key reads share the claim's qualified transaction.
+	// Financial facts are immutable; no root wallet/Key locks are acquired.
+	fresh := func() *gorm.DB { return tx.Session(&gorm.Session{NewDB: true}) }
+	var owners []billingLaneV1Owner
+	var usages []billingLaneV1UsageEvidence
+	var events []billingLaneV1SettlementEvent
+	var outboxes []BillingProjectionEvent
+	if err := fresh().Table("public.billing_finalizations").Where("request_id IN ?", ids).Find(&owners).Error; err != nil {
 		return err
 	}
+	if err := fresh().Table("public.billing_lane_usage_evidence_v1").Where("request_id IN ?", ids).Find(&usages).Error; err != nil {
+		return err
+	}
+	if err := fresh().Table("public.billing_lane_settlement_events_v1").Where("request_id IN ?", ids).Find(&events).Error; err != nil {
+		return err
+	}
+	if err := fresh().Where("request_id IN ?", ids).Find(&outboxes).Error; err != nil {
+		return err
+	}
+	byOwner := make(map[string]billingLaneV1Owner, len(owners))
+	byUsage := make(map[string]billingLaneV1UsageEvidence, len(usages))
+	byEvent := make(map[string]billingLaneV1SettlementEvent, len(events))
+	byOutbox := make(map[string]BillingProjectionEvent, len(outboxes))
+	for _, owner := range owners {
+		byOwner[owner.RequestID] = owner
+	}
+	for _, usage := range usages {
+		byUsage[usage.RequestID] = usage
+	}
+	for _, event := range events {
+		byEvent[event.RequestID] = event
+	}
+	for _, outbox := range outboxes {
+		byOutbox[outbox.RequestID] = outbox
+	}
+	for i := range claims {
+		id := claims[i].job.RequestID
+		owner, ownerOK := byOwner[id]
+		usage, usageOK := byUsage[id]
+		event, eventOK := byEvent[id]
+		outbox, outboxOK := byOutbox[id]
+		if !ownerOK || !usageOK || !eventOK || !outboxOK {
+			claims[i].failure = fundedLaneLogError("financial_evidence", true, gorm.ErrRecordNotFound)
+			continue
+		}
+		claims[i].evidence, claims[i].failure = validateFundedLaneLogEvidence(owner, usage, event, outbox)
+	}
+	return nil
+}
+
+func validateFundedLaneLogEvidence(o billingLaneV1Owner, usage billingLaneV1UsageEvidence, event billingLaneV1SettlementEvent, outbox BillingProjectionEvent) (fundedLaneLogEvidence, error) {
+	var evidence fundedLaneLogEvidence
+	if o.Source != billingLaneV1Source || o.State != "lane_settled_v1" {
+		return evidence, fundedLaneLogError("financial_evidence", true, nil)
+	}
+	quote, err := paidlanequote.Decode(o.Quote)
+	if err != nil || quote.Version != 2 {
+		return evidence, fundedLaneLogError("financial_evidence", true, err)
+	}
+	_, digest, err := paidlanequote.Canonical(quote)
+	if err != nil {
+		return evidence, fundedLaneLogError("financial_evidence", true, err)
+	}
+	ref := PaidLaneV1OwnerRef{RequestID: o.RequestID, LaneID: o.LaneID, Epoch: o.Epoch, Generation: o.Generation, UserID: o.UserID, TokenID: o.TokenID,
+		TokenFingerprint: o.TokenFingerprint, TokenRevision: o.TokenRevision, UserAuthVersion: o.UserAuthVersion, UserRevision: o.UserRevision, QuoteDigest: digest, Reserved: o.SourceHeld}
+	if _, err := paidLaneV1ReceiptFromOwner(ref, o, true); err != nil {
+		return evidence, fundedLaneLogError("financial_evidence", true, err)
+	}
+	actual, err := settleBillingLaneV1Evidence(ref, quote, usage)
+	if err != nil || actual != o.ActualQuota {
+		return evidence, fundedLaneLogError("financial_evidence", true, err)
+	}
+	if !event.matches(ref, quote, usage, actual) {
+		return evidence, fundedLaneLogError("financial_evidence", true, nil)
+	}
+	if _, err := laneV1ProjectionFromEvent(event); err != nil {
+		return evidence, fundedLaneLogError("financial_evidence", true, err)
+	}
+	if !outbox.valid() || outbox.RequestID != o.RequestID || outbox.UserID != o.UserID || outbox.TokenID != o.TokenID ||
+		outbox.Source != billingLaneV1Source || outbox.ActualQuota != int64(actual) {
+		return evidence, fundedLaneLogError("financial_evidence", true, nil)
+	}
+	return fundedLaneLogEvidence{owner: o, quote: quote, usage: usage}, nil
+}
+
+func (r *FundedLaneRuntimeV1) reconcileFundedLaneLog(ctx context.Context, requestID string, evidence fundedLaneLogEvidence) error {
 	if LOG_DB == nil {
 		return fundedLaneLogError("log_unavailable", false, nil)
 	}
