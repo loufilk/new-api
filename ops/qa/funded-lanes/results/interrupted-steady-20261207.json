@@ -1,0 +1,981 @@
+{
+  "schema": "funded-lanes-stage-summary-v1",
+  "classification": "generator-defect diagnostic",
+  "formal_acceptance": false,
+  "generator_defect": {
+    "original_unsent": [
+      {
+        "fixture_id": "fundedqa:50fac6ef366d:907a4a8362fd:hot:short:30507",
+        "account": "hot",
+        "attempt": 1,
+        "stream": false,
+        "scheduled_ms": 610139.9999999994,
+        "schedule_lag_ms": 618.1330040017201,
+        "outcome": "generator_unsent",
+        "active": 674
+      },
+      {
+        "fixture_id": "fundedqa:50fac6ef366d:907a4a8362fd:hot:short:30508",
+        "account": "hot",
+        "attempt": 1,
+        "stream": false,
+        "scheduled_ms": 610159.9999999999,
+        "schedule_lag_ms": 598.1681970006321,
+        "outcome": "generator_unsent",
+        "active": 674
+      },
+      {
+        "fixture_id": "fundedqa:50fac6ef366d:907a4a8362fd:hot:short:30509",
+        "account": "hot",
+        "attempt": 1,
+        "stream": false,
+        "scheduled_ms": 610180.0000000002,
+        "schedule_lag_ms": 578.1882170012977,
+        "outcome": "generator_unsent",
+        "active": 674
+      },
+      {
+        "fixture_id": "fundedqa:50fac6ef366d:907a4a8362fd:hot:long:30510",
+        "account": "hot",
+        "attempt": 1,
+        "stream": true,
+        "scheduled_ms": 610200.0000000007,
+        "schedule_lag_ms": 558.2044920010958,
+        "outcome": "generator_unsent",
+        "active": 674
+      },
+      {
+        "fixture_id": "fundedqa:50fac6ef366d:907a4a8362fd:hot:short:30511",
+        "account": "hot",
+        "attempt": 1,
+        "stream": false,
+        "scheduled_ms": 610220.0000000012,
+        "schedule_lag_ms": 538.2193439982075,
+        "outcome": "generator_unsent",
+        "active": 674
+      },
+      {
+        "fixture_id": "fundedqa:50fac6ef366d:907a4a8362fd:hot:short:30512",
+        "account": "hot",
+        "attempt": 1,
+        "stream": false,
+        "scheduled_ms": 610240.0000000016,
+        "schedule_lag_ms": 518.2337160003954,
+        "outcome": "generator_unsent",
+        "active": 674
+      }
+    ],
+    "cause": "731177800-byte ClickHouse executable SHA256 computed synchronously by campaign.start_service blocked the shared open-loop scheduler",
+    "clickhouse_restart_relative_seconds": 610.139199502,
+    "shared_resume_relative_seconds": 610.758133004,
+    "predeclared_max_schedule_lag_ms": 500,
+    "observed_unsent_schedule_lag_ms": [
+      618.1330040017201,
+      598.1681970006321,
+      578.1882170012977,
+      558.2044920010958,
+      538.2193439982075,
+      518.2337160003954
+    ]
+  },
+  "operator_stop": {
+    "schema": "funded-lanes-operator-stop-v1",
+    "reason": "generator_defect_during_synchronous_owned_clickhouse_executable_hash",
+    "original_generator_unsent": 6,
+    "planned_arrivals": {
+      "control": 1800,
+      "hot": 90000
+    },
+    "source_revision": "4ebe2430f44d81d112b189bee8fa6ed6ba5a66ce",
+    "observed_counter": 25706.464379833,
+    "observed_wall": 1796625578.4622493,
+    "fixed_fault_recovery_boundary_seconds": 790,
+    "purpose": "Stop only future arrivals, preserve all original evidence, and await full in-flight terminal usage, drain, grant close, and export"
+  },
+  "load": {
+    "active_after_drain": 0,
+    "active_at_plateau_end": 690,
+    "arrival_seconds": 826.0008479380012,
+    "control_rpm": 60,
+    "counter": "perf_counter",
+    "drain_seconds": 121.7007825239998,
+    "first_ms": {
+      "max": 2703.6585560017556,
+      "p50": 2051.0667090020434,
+      "p95": 2088.0826729990076,
+      "p99": 2194.113176999963,
+      "samples": 42106
+    },
+    "fixture_id": "50fac6ef366d",
+    "headers_delay_seconds": 2.0,
+    "interrupted": true,
+    "long_every": 10,
+    "max_inflight": 4096,
+    "max_schedule_lag_ms": 500,
+    "mock_after_drain": {
+      "active": 0,
+      "content_streams": 0,
+      "delay_ms": 20,
+      "fixture_id": "50fac6ef366d",
+      "headers_delay_seconds": 2.0,
+      "model": "gpt-4o-mini",
+      "peak": 733,
+      "pid": 82,
+      "received": 42106,
+      "schema": "funded-lanes-mock-v1",
+      "stream_seconds": 120
+    },
+    "mock_at_start": {
+      "active": 0,
+      "content_streams": 0,
+      "delay_ms": 20,
+      "fixture_id": "50fac6ef366d",
+      "headers_delay_seconds": 2.0,
+      "model": "gpt-4o-mini",
+      "peak": 0,
+      "pid": 82,
+      "process": {
+        "cmdline_sha256": "663c0af5c36097d02a7b0ab0c9e3bbffd4ff572dc4427d8e112adb901431f860",
+        "exe": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+        "pid": 82,
+        "start_ticks": 2481751
+      },
+      "received": 0,
+      "schema": "funded-lanes-mock-v1",
+      "stream_seconds": 120
+    },
+    "outcomes": {
+      "generator_unsent": 6,
+      "success": 42106
+    },
+    "peak_client_active": 735,
+    "pid": 2,
+    "planned": {
+      "control": 1800,
+      "hot": 90000
+    },
+    "plateau_seconds": 1800,
+    "retry_count": 0,
+    "rpm": 3000,
+    "run": "907a4a8362fd",
+    "schema": "funded-lanes-load-summary-v1",
+    "started_counter": 24880.747061306,
+    "started_wall": 1796624752.744933,
+    "stream_seconds": 120,
+    "unissued_after_stop": 49688
+  },
+  "checks": {
+    "financial": {
+      "accepted": true,
+      "evidence": {
+        "closed_grants": 64,
+        "lane_settled": 41280,
+        "ordinary_settled": 826,
+        "owners": 42106,
+        "quota": 589484,
+        "refunded": 0
+      }
+    },
+    "ordinary_batches": {
+      "accepted": true,
+      "evidence": {
+        "actual_settlement_sql_statements": 11564,
+        "actual_token_locks": 826,
+        "actual_wallet_locks": 826,
+        "batch_size": {
+          "max": 1,
+          "p50": 1,
+          "p95": 1,
+          "p99": 1,
+          "samples": 826
+        },
+        "oldest_queue_wait_ms": {
+          "max": 41.418452,
+          "p50": 10.097948,
+          "p95": 10.856081,
+          "p99": 13.083613,
+          "samples": 826
+        },
+        "original_ids_observed": 826,
+        "per_request_mean_wallet_lock_share": 1.0,
+        "semantics": "shared transaction work allocated across original owners; excludes reserve/dispatch and durable intent",
+        "settlement_ms": {
+          "max": 130.223539,
+          "p50": 7.324257,
+          "p95": 17.829405,
+          "p99": 56.765764,
+          "samples": 826
+        }
+      }
+    },
+    "owned_fault_recovery": {
+      "accepted": true,
+      "evidence": {
+        "clickhouse_outage_seconds": 10.003781819003052,
+        "deadline_fields_changed_by_controller": false,
+        "earliest_original_retry_at": 1796625473,
+        "exporter_outage_seconds": 10.516691098000592,
+        "original_ids_recovered": 56,
+        "original_lane_ids_recovered": 55,
+        "service": "clickhouse_exporter"
+      }
+    },
+    "performance": {
+      "accepted": false,
+      "reason": "arrival evidence omits scheduled requests"
+    },
+    "pg_clickhouse": {
+      "accepted": true,
+      "evidence": {
+        "clickhouse_raw_rows": 42106,
+        "identical_replays": 0,
+        "pg_buckets": 4,
+        "settled_original_ids": 42106
+      }
+    },
+    "pipeline_stability": {
+      "accepted": false,
+      "reason": "pipeline stability failed: incomplete_steady_window:1020, incomplete_steady_window:1040, incomplete_steady_window:1060, incomplete_steady_window:1080, incomplete_steady_window:1100, incomplete_steady_window:1120, incomplete_steady_window:1140, incomplete_steady_window:1160, incomplete_steady_window:1180, incomplete_steady_window:1200, incomplete_steady_window:1220, incomplete_steady_window:1240, incomplete_steady_window:1260, incomplete_steady_window:1280, incomplete_steady_window:1300, incomplete_steady_window:1320, incomplete_steady_window:1340, incomplete_steady_window:1360, incomplete_steady_window:1380, incomplete_steady_window:1400, incomplete_steady_window:1420, incomplete_steady_window:1440, incomplete_steady_window:1460, incomplete_steady_window:1480, incomplete_steady_window:1500, incomplete_steady_window:1520, incomplete_steady_window:1540, incomplete_steady_window:1560, incomplete_steady_window:1580, incomplete_steady_window:1600, incomplete_steady_window:1620, incomplete_steady_window:1640, incomplete_steady_window:1660, incomplete_steady_window:1680, incomplete_steady_window:1700, incomplete_steady_window:1720, incomplete_steady_window:1740, incomplete_steady_window:1760, incomplete_steady_window:1780, steady_sample_gap:140, steady_sample_gap:790"
+    },
+    "pool_isolation": {
+      "accepted": true,
+      "evidence": {
+        "funded_control": {
+          "configured_max_open": [
+            4
+          ],
+          "peak_in_use": 2,
+          "pool_identity": "0x363495bcef70",
+          "samples": 1020,
+          "wait_count": 0,
+          "wait_duration_ms": 0.0
+        },
+        "funded_requests": {
+          "configured_max_open": [
+            16
+          ],
+          "peak_in_use": 16,
+          "pool_identity": "0x363494a9de10",
+          "samples": 1020,
+          "wait_count": 965,
+          "wait_duration_ms": 14895.204308
+        },
+        "ordinary": {
+          "configured_max_open": [
+            16
+          ],
+          "peak_in_use": 16,
+          "pool_identity": "0x3634957644e0",
+          "samples": 1020,
+          "wait_count": 441,
+          "wait_duration_ms": 645.039249
+        }
+      }
+    },
+    "postgres_observation": {
+      "accepted": true,
+      "evidence": {
+        "deadlocks": 0,
+        "minimum_disk_free_bytes": 19060912128,
+        "peak_backends": 59,
+        "peak_database_bytes": 291960511,
+        "peak_io_waiters": 1,
+        "peak_lock_waiters": 1,
+        "peak_wal_bytes": 134217728,
+        "sample_query_ms": {
+          "max": 455.8204710010614,
+          "p50": 68.93114099875675,
+          "p95": 125.74007700095535,
+          "p99": 209.29218099990976,
+          "samples": 203
+        },
+        "samples": 203,
+        "wait_semantics": "sampled simultaneous PG waiters; per-ID phase durations and sql.DB waits are reported separately"
+      }
+    },
+    "provenance_and_profile": {
+      "accepted": true,
+      "evidence": {
+        "binary_sha256": "33fb2e6db1a19144dd4b749e2c39181956ecc9b0c344506f6f4872ae5abd6b33",
+        "profile": {
+          "arrival_seconds": 1800,
+          "control_rpm": 60,
+          "grants": 64,
+          "headers_delay_seconds": 2,
+          "hot_rpm": 3000,
+          "stream_seconds": 120
+        },
+        "source_revision": "4ebe2430f44d81d112b189bee8fa6ed6ba5a66ce"
+      }
+    },
+    "raw_exports": {
+      "accepted": true,
+      "evidence": {
+        "cancellations": 0,
+        "deliveries": 42106,
+        "funding-transfers": 64,
+        "grants": 64,
+        "lane-applied": 41280,
+        "lane-log-pending": 0,
+        "lane-pending": 0,
+        "lane-totals": 64,
+        "ledger": 1780,
+        "outbox": 42106,
+        "owners": 42106,
+        "pg-applied": 42106,
+        "pg-buckets": 4,
+        "returns": 0,
+        "settlements": 41280,
+        "sinks": 1,
+        "tokens-after": 2,
+        "tokens-before": 2,
+        "usage": 42106,
+        "usage-evidence": 41280,
+        "used-returns": 64,
+        "wallets-after": 2,
+        "wallets-before": 2
+      }
+    },
+    "runtime_traces": {
+      "accepted": true,
+      "evidence": {
+        "batch_size": {
+          "max": 1,
+          "p50": 1,
+          "p95": 1,
+          "p99": 1,
+          "samples": 41280
+        },
+        "distinct_batches": 41280,
+        "lane_requests": 41280,
+        "lane_root_token_locks": 0,
+        "lane_root_wallet_locks": 0,
+        "ordinary_instrumented_requests": 0,
+        "ordinary_root_wallet_locks": 0,
+        "phase_ms": {
+          "dispatch_ms": {
+            "max": 2586.383,
+            "p50": 2031.099,
+            "p95": 2043.447,
+            "p99": 2083.536,
+            "samples": 41280
+          },
+          "headers_wait_ms": {
+            "max": 2224.808,
+            "p50": 2020.712,
+            "p95": 2022.64,
+            "p99": 2044.478,
+            "samples": 41280
+          },
+          "observe_ms": {
+            "max": 287.868,
+            "p50": 5.818,
+            "p95": 14.795,
+            "p99": 49.213,
+            "samples": 41280
+          },
+          "reserve_ms": {
+            "max": 353.112,
+            "p50": 6.548,
+            "p95": 14.601,
+            "p99": 38.447,
+            "samples": 41280
+          },
+          "settle_ms": {
+            "max": 232.987,
+            "p50": 6.535,
+            "p95": 15.723,
+            "p99": 44.986,
+            "samples": 41280
+          },
+          "write_fence_ms": {
+            "max": 361.571,
+            "p50": 10.269,
+            "p95": 21.112,
+            "p99": 49.042,
+            "samples": 41280
+          }
+        },
+        "settlement_queue_ms": {
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "samples": 41280
+        }
+      }
+    }
+  },
+  "provenance": {
+    "actual_runner_pid": 2,
+    "binary": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-4ebe2430/gateway",
+    "binary_sha256": "33fb2e6db1a19144dd4b749e2c39181956ecc9b0c344506f6f4872ae5abd6b33",
+    "build_settings": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "0",
+      "GOAMD64": "v1",
+      "GOARCH": "amd64",
+      "GOOS": "linux",
+      "vcs": "git",
+      "vcs.modified": "false",
+      "vcs.revision": "4ebe2430f44d81d112b189bee8fa6ed6ba5a66ce",
+      "vcs.time": "2026-12-07T06:15:41Z"
+    },
+    "component_binaries": {
+      "exporter": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "4ebe2430f44d81d112b189bee8fa6ed6ba5a66ce",
+          "vcs.time": "2026-12-07T06:15:41Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-4ebe2430/exporter",
+        "sha256": "e392289d2166b6e9828ae6dc90521203573715476c4b740de66679ef7a67ca5c"
+      },
+      "projector": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "4ebe2430f44d81d112b189bee8fa6ed6ba5a66ce",
+          "vcs.time": "2026-12-07T06:15:41Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-4ebe2430/projector",
+        "sha256": "482021f9da02994239cbebd91deae1c3ac31e6d2ee8512bc690000f462125a80"
+      },
+      "seed": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-tags": "funded_lane_qa",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "4ebe2430f44d81d112b189bee8fa6ed6ba5a66ce",
+          "vcs.time": "2026-12-07T06:15:41Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-4ebe2430/funded-seed",
+        "sha256": "d0897e357b3defd6c0048d4401df2516caefd7757dd686c83b4d2c803dd752a3"
+      }
+    },
+    "configuration_sha256": "a5abd44fea7a12f7e1fb9358e40141835d2ec061067e743162fac69f89996612",
+    "go": "go version go1.27.4 linux/amd64",
+    "harness_sha256": {
+      "ops/qa/funded-lanes/.gitignore": "6feaded4e28ea86e001a6751b4e3d960e8b7c31b9616ff9936b79297086e809b",
+      "ops/qa/funded-lanes/README.md": "ff52a0c088170f303f200f1aa972a8bd05fedb36d5df28fd4ab24f237b15a1b4",
+      "ops/qa/funded-lanes/analytics.py": "34c2fde17fb9d87344f537edf3076d38a182a6c0c0dbfd14268d4067db51b218",
+      "ops/qa/funded-lanes/bootstrap.py": "92fff4fbbdd32aaa7c5c8af4131a765acb6bc2092bdf546c441b0f368da3b9ee",
+      "ops/qa/funded-lanes/campaign.py": "7f9868b3d47f49873bba602eef206df036299c3d60cd1ef880200aaf3f734e6f",
+      "ops/qa/funded-lanes/check.py": "974a6862433bbe3bd9255f8176eee3edf6c34240aac56fcbca599b49c1d8fc6e",
+      "ops/qa/funded-lanes/common.py": "e5c4bda1653366b1ab1686a75652944577078cf373d82036916b24fae7c3dab7",
+      "ops/qa/funded-lanes/drain.py": "4b19a45a16ff2e441905d51d2f81a87dd6384a92f3615b72f343245bb91ca90c",
+      "ops/qa/funded-lanes/export.py": "940778e2d7abe3b0ea117ab9298a37ae2161282622544ad8866a06386d3bb4f1",
+      "ops/qa/funded-lanes/extract_traces.py": "f02684d6af80ad9282d823d140bc7e73a40983d19e5ee0ba5fe407cfaaa1e52b",
+      "ops/qa/funded-lanes/faults.py": "67fd4a0ce8691ba3c18273fc69a4fcdd641a8eb783debcd45cde2268ebeb75ef",
+      "ops/qa/funded-lanes/fixture.py": "d92497a669d4b0141145c6b0c04ad8704f90316ca7cd46a879ac5cc20eda450b",
+      "ops/qa/funded-lanes/limits.delayed-headers.json": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11",
+      "ops/qa/funded-lanes/limits.example.json": "eecad48e5e2aae2607e2e0a3b0033691427fd425fd5871811b601df1624a1cc0",
+      "ops/qa/funded-lanes/make_campaign.py": "5cf5838fdf045da70cfccc0186a4f996578e28f1c29fb459219303b20a0b947b",
+      "ops/qa/funded-lanes/performance.py": "fc202ce527a821f636d3ba1c2b822d087bd38db90fd5662e5a61deae9dfcdb8f",
+      "ops/qa/funded-lanes/pipeline_observation.py": "fa08e704816e39082e2ca10c13ec55a8efa2ff7d7b07b15743d6f31249414b64",
+      "ops/qa/funded-lanes/provenance.py": "1bcfce762501bddc481f02afa35e52fa70ce94fac656325877fecaf9bde785ce",
+      "ops/qa/funded-lanes/reconcile.py": "0ff6b426b7458f1071af355acae11b171f3a8c829cb84f8ae7798c8560fd1c00",
+      "ops/qa/funded-lanes/results/headers-after-20261207.json": "a68ca9b918493bad910c139a91873c5829aa442ebb5c47ea166e52567cda95cd",
+      "ops/qa/funded-lanes/results/headers-before-20261207.json": "8fd024c29227e7fb106f08d0367e6d384356c946047b022469a5cea4853a55aa",
+      "ops/qa/funded-lanes/results/headers-comparison-20261207.md": "5b8f852860f4cee1b246bb9598167ae19605fdfb3105dec1a28be3f498c5bb24",
+      "ops/qa/funded-lanes/seed.go": "a56cf3b9864fdeb76b9f8c6f22875e91685cbd59a56887ba9f82288470bd6fe4",
+      "ops/qa/funded-lanes/smoke.py": "3a8a1922e6d965465ee13e7f6f7187246a14b8be621e990e2b4452400d914006",
+      "ops/qa/funded-lanes/test_faults.py": "a2ad1240e2cd946cb9e9306f73f17cf0182f79b7fae3608971c3e74a0db80210",
+      "ops/qa/funded-lanes/test_harness.py": "142c0af6344dd11efee7a1c3bf85f57a62a3c6cae7cc11cdb6fdde6c1db91aeb",
+      "ops/qa/funded-lanes/test_pipeline_observation.py": "c808f385ba65d56fac373c850b6590849e6834483ad8fd572b386076de88fc22",
+      "ops/qa/funded-lanes/test_reconcile.py": "f3f5b84726d568feda2a8fca1ba53fc4f8c477e0417d6a72bc0682057f5563af",
+      "ops/qa/funded-lanes/workload.py": "94b94c432ad2e52dbede1a7248f0cb8913f96f52934e6cdb6bef06c8d458929b"
+    },
+    "qualification_candidate": true,
+    "schema": "funded-lanes-provenance-v1",
+    "source_clean": true,
+    "source_revision": "4ebe2430f44d81d112b189bee8fa6ed6ba5a66ce",
+    "source_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source_tree": "acb0c7cb61e733b71ccbdaec0abff13457f9c653"
+  },
+  "lane_distribution": {
+    "funded_grants": 64,
+    "used_lanes": 64,
+    "max_owner_history": 706,
+    "max_single_lane_committed_pending": 27,
+    "per_lane": [
+      {
+        "lane_id": "qa_50fac6ef366d_0",
+        "epoch": 1,
+        "owners": 653,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_1",
+        "epoch": 1,
+        "owners": 648,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_10",
+        "epoch": 1,
+        "owners": 635,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_11",
+        "epoch": 1,
+        "owners": 667,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_12",
+        "epoch": 1,
+        "owners": 615,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_13",
+        "epoch": 1,
+        "owners": 625,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_14",
+        "epoch": 1,
+        "owners": 651,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_15",
+        "epoch": 1,
+        "owners": 678,
+        "peak_committed_pending": 23
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_16",
+        "epoch": 1,
+        "owners": 680,
+        "peak_committed_pending": 25
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_17",
+        "epoch": 1,
+        "owners": 673,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_18",
+        "epoch": 1,
+        "owners": 700,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_19",
+        "epoch": 1,
+        "owners": 660,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_2",
+        "epoch": 1,
+        "owners": 631,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_20",
+        "epoch": 1,
+        "owners": 606,
+        "peak_committed_pending": 16
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_21",
+        "epoch": 1,
+        "owners": 683,
+        "peak_committed_pending": 24
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_22",
+        "epoch": 1,
+        "owners": 666,
+        "peak_committed_pending": 23
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_23",
+        "epoch": 1,
+        "owners": 646,
+        "peak_committed_pending": 17
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_24",
+        "epoch": 1,
+        "owners": 654,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_25",
+        "epoch": 1,
+        "owners": 629,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_26",
+        "epoch": 1,
+        "owners": 616,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_27",
+        "epoch": 1,
+        "owners": 643,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_28",
+        "epoch": 1,
+        "owners": 677,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_29",
+        "epoch": 1,
+        "owners": 652,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_3",
+        "epoch": 1,
+        "owners": 610,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_30",
+        "epoch": 1,
+        "owners": 706,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_31",
+        "epoch": 1,
+        "owners": 625,
+        "peak_committed_pending": 24
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_32",
+        "epoch": 1,
+        "owners": 635,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_33",
+        "epoch": 1,
+        "owners": 629,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_34",
+        "epoch": 1,
+        "owners": 639,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_35",
+        "epoch": 1,
+        "owners": 667,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_36",
+        "epoch": 1,
+        "owners": 631,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_37",
+        "epoch": 1,
+        "owners": 628,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_38",
+        "epoch": 1,
+        "owners": 642,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_39",
+        "epoch": 1,
+        "owners": 631,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_4",
+        "epoch": 1,
+        "owners": 602,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_40",
+        "epoch": 1,
+        "owners": 655,
+        "peak_committed_pending": 24
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_41",
+        "epoch": 1,
+        "owners": 661,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_42",
+        "epoch": 1,
+        "owners": 626,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_43",
+        "epoch": 1,
+        "owners": 604,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_44",
+        "epoch": 1,
+        "owners": 610,
+        "peak_committed_pending": 17
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_45",
+        "epoch": 1,
+        "owners": 636,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_46",
+        "epoch": 1,
+        "owners": 668,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_47",
+        "epoch": 1,
+        "owners": 638,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_48",
+        "epoch": 1,
+        "owners": 653,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_49",
+        "epoch": 1,
+        "owners": 614,
+        "peak_committed_pending": 27
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_5",
+        "epoch": 1,
+        "owners": 671,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_50",
+        "epoch": 1,
+        "owners": 681,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_51",
+        "epoch": 1,
+        "owners": 668,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_52",
+        "epoch": 1,
+        "owners": 665,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_53",
+        "epoch": 1,
+        "owners": 643,
+        "peak_committed_pending": 17
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_54",
+        "epoch": 1,
+        "owners": 610,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_55",
+        "epoch": 1,
+        "owners": 615,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_56",
+        "epoch": 1,
+        "owners": 662,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_57",
+        "epoch": 1,
+        "owners": 682,
+        "peak_committed_pending": 19
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_58",
+        "epoch": 1,
+        "owners": 638,
+        "peak_committed_pending": 18
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_59",
+        "epoch": 1,
+        "owners": 607,
+        "peak_committed_pending": 20
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_6",
+        "epoch": 1,
+        "owners": 644,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_60",
+        "epoch": 1,
+        "owners": 641,
+        "peak_committed_pending": 22
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_61",
+        "epoch": 1,
+        "owners": 650,
+        "peak_committed_pending": 17
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_62",
+        "epoch": 1,
+        "owners": 659,
+        "peak_committed_pending": 24
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_63",
+        "epoch": 1,
+        "owners": 648,
+        "peak_committed_pending": 21
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_7",
+        "epoch": 1,
+        "owners": 651,
+        "peak_committed_pending": 16
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_8",
+        "epoch": 1,
+        "owners": 632,
+        "peak_committed_pending": 17
+      },
+      {
+        "lane_id": "qa_50fac6ef366d_9",
+        "epoch": 1,
+        "owners": 615,
+        "peak_committed_pending": 20
+      }
+    ],
+    "pending_semantics": "Per-lane committed peaks only; peaks across lanes occur at different times and are not summed"
+  },
+  "pipeline_observed_queues": {
+    "ch_delivery": {
+      "arrival_max_oldest_age_seconds": 121.34138,
+      "arrival_peak_depth": 431,
+      "excluded_arrival_samples": 37,
+      "growth_per_second": [
+        {
+          "end_seconds": 600,
+          "rows_per_second": 0.0010305942461176006,
+          "start_seconds": 140
+        },
+        {
+          "end_seconds": 1800,
+          "rows_per_second": -0.12823655204265094,
+          "start_seconds": 790
+        }
+      ],
+      "steady_max_oldest_age_seconds": 2.027667,
+      "steady_peak_depth": 75
+    },
+    "lane_logs": {
+      "arrival_max_oldest_age_seconds": 3.59156,
+      "arrival_peak_depth": 144,
+      "excluded_arrival_samples": 0,
+      "growth_per_second": [
+        {
+          "end_seconds": 1800,
+          "rows_per_second": -0.11969786333166094,
+          "start_seconds": 140
+        }
+      ],
+      "steady_max_oldest_age_seconds": 3.59156,
+      "steady_peak_depth": 144
+    },
+    "lane_statistics": {
+      "arrival_max_oldest_age_seconds": 1.037445,
+      "arrival_peak_depth": 50,
+      "excluded_arrival_samples": 0,
+      "growth_per_second": [
+        {
+          "end_seconds": 1800,
+          "rows_per_second": -0.02467514029228743,
+          "start_seconds": 140
+        }
+      ],
+      "steady_max_oldest_age_seconds": 1.034738,
+      "steady_peak_depth": 50
+    },
+    "pg_projection": {
+      "arrival_max_oldest_age_seconds": 1.927887,
+      "arrival_peak_depth": 52,
+      "excluded_arrival_samples": 0,
+      "growth_per_second": [
+        {
+          "end_seconds": 1800,
+          "rows_per_second": -0.03392803578927907,
+          "start_seconds": 140
+        }
+      ],
+      "steady_max_oldest_age_seconds": 1.927887,
+      "steady_peak_depth": 52
+    }
+  },
+  "cleanup": {
+    "all_owned_processes_stopped": true,
+    "failures": []
+  },
+  "raw_summary_sha256": "db60d6da88bddcf34812073ac722267a848d4074b1f5f4a70e56becaf3c93c5c"
+}

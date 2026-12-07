@@ -5,12 +5,14 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
+import threading
 import sys
 import time
 import unittest
+from unittest import mock
 
 from analytics import fixture_namespace
-from common import EvidenceWriter, loopback_url, process_identity, read_rows, strict_json, write_json
+from common import EvidenceWriter, loopback_url, process_identity, read_rows, sha256, strict_json, write_json
 from check import formal_profile_evidence, graceful_evidence, pool_evidence, postgres_evidence
 from campaign import Campaign, capture_stdout
 from performance import evaluate, verify_transport
@@ -95,6 +97,87 @@ class EvidenceTests(unittest.TestCase):
 
 
 class CompressedProcessEvidence(unittest.IsolatedAsyncioTestCase):
+    async def test_slow_owned_executable_hash_does_not_pause_arrival_scheduler(self):
+        entered, finished = threading.Event(), threading.Event()
+        ticks = 0
+
+        def slow_hash(path):
+            entered.set()
+            try:
+                time.sleep(.2)
+                return sha256(path)
+            finally:
+                finished.set()
+
+        async def arrivals():
+            nonlocal ticks
+            while not finished.is_set():
+                if entered.is_set():
+                    ticks += 1
+                await asyncio.sleep(.01)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            campaign = Campaign({"schema": "funded-lanes-campaign-v1", "root": str(root)}, root / "unused.json")
+            campaign.infra = {"pg_lib_dir": ""}
+            campaign.source = {"binary_sha256": sha256(sys.executable)}
+            spec = {"argv": [sys.executable, "-c", "import time; print('owned',flush=True); time.sleep(30)"],
+                    "candidate": True, "compress_log": True, "stop_timeout_seconds": 2}
+            heartbeat = asyncio.create_task(arrivals())
+            try:
+                with mock.patch("campaign.sha256", side_effect=slow_hash):
+                    record = await campaign.start_service("gateway", spec)
+                await heartbeat
+                self.assertGreaterEqual(ticks, 10)
+                self.assertEqual(record["binary_sha256"], campaign.source["binary_sha256"])
+                self.assertEqual(record["start_ticks"], process_identity(record["pid"])["start_ticks"])
+            finally:
+                finished.set()
+                await heartbeat
+                if "gateway" in campaign.processes:
+                    await campaign.stop_service("gateway")
+            self.assertFalse(campaign.processes)
+            self.assertFalse(campaign.log_tasks)
+
+    async def test_cancelled_startup_hash_keeps_original_child_and_log_for_cleanup(self):
+        entered, release = threading.Event(), threading.Event()
+
+        def paused_hash(path):
+            value = sha256(path)
+            entered.set()
+            release.wait(2)
+            return value
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            campaign = Campaign({"schema": "funded-lanes-campaign-v1", "root": str(root)}, root / "unused.json")
+            campaign.infra = {"pg_lib_dir": ""}
+            spec = {"argv": [sys.executable, "-c", "import time; print('owned',flush=True); time.sleep(30)"],
+                    "compress_log": True, "stop_timeout_seconds": 2}
+            with mock.patch("campaign.sha256", side_effect=paused_hash):
+                startup = asyncio.create_task(campaign.start_service("gateway", spec))
+                try:
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 1))
+                    child, identity, _ = campaign.processes["gateway"]
+                    self.assertIn(child.pid, campaign.log_tasks)
+                    self.assertEqual(identity["start_ticks"], process_identity(child.pid)["start_ticks"])
+                    startup.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await startup
+                    self.assertIn("gateway", campaign.processes)
+                    stopped, _ = await campaign.stop_service("gateway")
+                    self.assertEqual(stopped["pid"], child.pid)
+                    self.assertEqual(stopped["exit_code"], -15)
+                finally:
+                    release.set()
+                    if not startup.done():
+                        startup.cancel()
+                        await asyncio.gather(startup, return_exceptions=True)
+                    if "gateway" in campaign.processes:
+                        await campaign.stop_service("gateway")
+            self.assertFalse(campaign.processes)
+            self.assertFalse(campaign.log_tasks)
+
     async def test_cancelled_stop_keeps_owned_child_available_for_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

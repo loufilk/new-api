@@ -129,6 +129,37 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   restart at second 30; then a separate unknown-hold gateway-crash diagnostic.
   Real process death, unchanged original claim evidence and natural lease expiry
   are required. HTTP arrival denominators include the full fault periods.
+- Clean candidate `4ebe2430` completed the real 306-request integration: all
+  first attempts succeeded, all 300 lane and six ordinary owners reconciled,
+  all 64 grants closed, and all 306 original events matched PostgreSQL and
+  ClickHouse. With 25 content-producing streams in flight at SIGTERM, the
+  gateway completed the actual 120-second streams and exited naturally in
+  121.008 seconds. This remains a short integration result, not a sustained pass.
+- Its first sustained campaign exposed a generator defect during the planned
+  ClickHouse restart: synchronous SHA-256 of the 731,177,800-byte executable
+  blocked the shared arrival event loop for about 618 ms, leaving six original
+  arrivals unsent against the predeclared 500 ms limit. The original failure
+  rows were retained; the campaign stopped future arrivals safely and drained
+  all in-flight requests. It is explicitly not a formal acceptance pass.
+- That interrupted diagnostic still completed exact financial and analytics
+  reconciliation for all 42,106 actually sent requests (41,280 lane and 826
+  ordinary, 589,484 quota), closing all 64 grants. All 56 original failed export
+  claims (55 lane and one ordinary) recovered after their original lease/retry
+  deadline with a higher claim generation and identical payload. The full
+  planned denominator and the 49,688 arrivals unissued after the safe stop are
+  retained in `results/interrupted-steady-20261207.json`.
+- The harness repair moves executable hashing and process identity checks out
+  of the arrival event loop while retaining owned-child cleanup and identity
+  verification. Both real-child scheduling/cancellation checks passed; the
+  unified harness completed 68 checks, with 67 passing and the separately
+  proven PostgreSQL environment check skipped in that invocation. A fresh clean
+  candidate will rerun the unchanged sustained and
+  rate-step limits. The focused PostgreSQL 18.6 history-upgrade test passed
+  (1.82-second case, 2.792-second package): original ordinary epoch/policy,
+  wallets, Keys, terminal and unfinished owners, ledger and outbox survive
+  installation and rejected reinstallation unchanged; original recovery and
+  replay coexist with a new funded settlement and return. Production billing
+  code remains unchanged.
 
 Acceptance results belong to the exact tested commit and binary. A successful
 ordinary-wallet run does not qualify the funded-lane path. Incomplete evidence

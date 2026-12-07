@@ -30,7 +30,7 @@ type fundedLaneRuntimePGFixture struct {
 	cfg          FundedLaneRuntimeConfig
 	user         User
 	token        Token
-	install      func(string) error
+	install      func(string, ...string) error
 	groupVersion int64
 }
 
@@ -38,6 +38,14 @@ type fundedLaneRuntimePGFixture struct {
 // provided loopback PG18.6 cluster. It never touches the old fixture schemas or
 // a fixed port, and tests the production installer without a fixture GUC/name.
 func newFundedLaneRuntimePGFixture(t *testing.T, initialGroupVersion ...int64) *fundedLaneRuntimePGFixture {
+	t.Helper()
+	return newFundedLaneRuntimePGFixtureBeforeInstall(t, nil, initialGroupVersion...)
+}
+
+// The optional hook owns its existing ordinary policy/history after writer
+// qualification and before funded DDL. Enrollment remains explicit for that
+// fixture so upgrade tests can exercise the real operator script.
+func newFundedLaneRuntimePGFixtureBeforeInstall(t *testing.T, beforeInstall func(*gorm.DB, User, Token), initialGroupVersion ...int64) *fundedLaneRuntimePGFixture {
 	t.Helper()
 	require.LessOrEqual(t, len(initialGroupVersion), 1)
 	groupVersion := int64(17)
@@ -128,10 +136,14 @@ func newFundedLaneRuntimePGFixture(t *testing.T, initialGroupVersion ...int64) *
 	cfg := FundedLaneRuntimeConfig{Version: "funded-lane-v1", SystemIdentifier: system, DatabaseOID: dbOID, LoginOID: loginOID, OwnerOID: ownerOID, Generation: 1, CandidateSHA256: hex.EncodeToString(digest[:]), RetiredLoginOIDs: []int64{retiredOID}}
 	upgrade, err := filepath.Abs("../ops/upgrade/lane-runtime-v1")
 	require.NoError(t, err)
-	install := func(file string) error {
+	install := func(file string, variables ...string) error {
 		args := []string{"-Xq", adminDSN, "-v", "ON_ERROR_STOP=1", "-v", "lane_runtime=" + runtimeRole, "-v", "lane_owner=" + ownerRole, "-v", "lane_policy_owner=" + policyRole,
 			"-v", "lane_system_identifier=" + system, "-v", fmt.Sprintf("lane_database_oid=%d", dbOID), "-v", "lane_generation=1", "-v", "lane_candidate_sha256=" + cfg.CandidateSHA256,
-			"-v", fmt.Sprintf("lane_retired_login_ids=[%d]", retiredOID), "-f", filepath.Join(upgrade, file)}
+			"-v", fmt.Sprintf("lane_retired_login_ids=[%d]", retiredOID)}
+		for _, variable := range variables {
+			args = append(args, "-v", variable)
+		}
+		args = append(args, "-f", filepath.Join(upgrade, file))
 		out, e := exec.Command(psql, args...).CombinedOutput()
 		if e != nil {
 			return fmt.Errorf("%s: %w: %s", file, e, string(out))
@@ -140,12 +152,21 @@ func newFundedLaneRuntimePGFixture(t *testing.T, initialGroupVersion ...int64) *
 	}
 	closeDB(admin)
 	require.NoError(t, install("00-install-writer-epoch.sql"))
+	if beforeInstall != nil {
+		func() {
+			prepared := open(adminDSN)
+			defer closeDB(prepared)
+			beforeInstall(prepared, user, token)
+		}()
+	}
 	require.NoError(t, install("01-install.sql"))
 	require.Error(t, install("01-install.sql"), "a second installation must refuse without changing the active schema")
 	admin = open(adminDSN)
 	t.Cleanup(func() { closeDB(admin) })
-	require.NoError(t, admin.Exec("INSERT INTO public.billing_account_admission_policies(user_id,enabled,max_pending,max_reserved_quota,revision) VALUES(?,true,4,200,1)", user.Id).Error)
-	require.NoError(t, admin.Exec("INSERT INTO newapi_funded_lane_control_v1.accounts(user_id,enabled,policy_revision,max_pending,max_reserved_quota) VALUES(?,true,1,4,200)", user.Id).Error)
+	if beforeInstall == nil {
+		require.NoError(t, admin.Exec("INSERT INTO public.billing_account_admission_policies(user_id,enabled,max_pending,max_reserved_quota,revision) VALUES(?,true,4,200,1)", user.Id).Error)
+		require.NoError(t, admin.Exec("INSERT INTO newapi_funded_lane_control_v1.accounts(user_id,enabled,policy_revision,max_pending,max_reserved_quota) VALUES(?,true,1,4,200)", user.Id).Error)
+	}
 	u.User = url.User(runtimeRole)
 	runtimeDSN := u.String()
 	oldDB := DB

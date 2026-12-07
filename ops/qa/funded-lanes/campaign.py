@@ -93,11 +93,21 @@ class Campaign:
             stdin=asyncio.subprocess.DEVNULL, stdout=log, stderr=asyncio.subprocess.STDOUT)
         if compressed:
             self.log_tasks[child.pid] = asyncio.create_task(capture_stdout(child.stdout, log_path))
-        record = {**process_identity(child.pid), "name": name, "started_counter": time.perf_counter(),
-                  "started_wall": time.time(), "binary_sha256": sha256(f"/proc/{child.pid}/exe"),
+        record = {"pid": child.pid, "name": name, "started_counter": time.perf_counter(),
+                  "started_wall": time.time(),
                   "stdout_path": str(log_path), "stdout_encoding": "gzip" if compressed else "plain"}
         self.processes[name] = (child, record, spec)
         self.history.append(record)
+        identity = asyncio.create_task(asyncio.to_thread(process_identity, child.pid))
+        try:
+            record.update(await asyncio.shield(identity))
+        except asyncio.CancelledError:
+            # Cleanup must retain the original ownership fence even when startup
+            # is cancelled while /proc is being read in the worker thread.
+            record.update(await identity)
+            raise
+        record["binary_sha256"] = await asyncio.to_thread(sha256, f"/proc/{child.pid}/exe")
+        await asyncio.to_thread(verify_process, record)
         write_json(self.root / "processes.json", self.history)
         if spec.get("candidate") is True:
             require(record["binary_sha256"] == self.source["binary_sha256"], "running candidate binary differs from provenance")
@@ -130,7 +140,7 @@ class Campaign:
     async def stop_service(self, name, kill=False):
         child, record, spec = self.processes[name]
         if child.returncode is None:
-            verify_process(record)
+            await asyncio.to_thread(verify_process, record)
             record.setdefault("stop_requested_counter", time.perf_counter())
             record.setdefault("stop_requested_wall", time.time())
             record.setdefault("stop_signal", "SIGKILL" if kill else "SIGTERM")
@@ -139,7 +149,7 @@ class Campaign:
             try:
                 await asyncio.wait_for(child.wait(), timeout=spec.get("stop_timeout_seconds", 155))
             except asyncio.TimeoutError:
-                verify_process(record)
+                await asyncio.to_thread(verify_process, record)
                 child.kill()
                 await child.wait()
                 record["forced_after_drain_deadline"] = True
