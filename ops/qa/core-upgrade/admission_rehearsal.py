@@ -15,6 +15,9 @@ from roles_rehearsal import BALANCES, TOKENS, Campaign, DSN, HERE, ROOT
 
 async def reject_invalid_startup_options(c, config):
     """Prove the actual selected launch paths reject a stored invalid option."""
+    # This port has not served baseline traffic, so bind probes cannot confuse
+    # the baseline listener's TIME_WAIT sockets with a live candidate listener.
+    port = 56567
     option_sql = "SELECT row_to_json(t) FROM (SELECT key,value FROM options WHERE key='quota_setting.output_reserve_mode')t"
     original = c.sql(option_sql)
     if json.loads(original) != {"key": "quota_setting.output_reserve_mode", "value": "enforce"}:
@@ -40,14 +43,14 @@ async def reject_invalid_startup_options(c, config):
                                 CORE_IM21_MIGRATION_MODE="serve", CORE_IM21_ROLLOUT_MODE="active",
                                 CORE_IM21_RELEASE_ID=c.release)
             with socket.socket() as vacant:
-                vacant.bind(("127.0.0.1", 56563))
-            proc = c.start_app(name, 56563, role="gateway" if standalone else None)
+                vacant.bind(("127.0.0.1", port))
+            proc = c.start_app(name, port, role="gateway" if standalone else None)
             probes = 0
             deadline = asyncio.get_running_loop().time() + 30
             while proc.poll() is None:
                 with socket.socket() as probe:
                     probe.settimeout(.1)
-                    accepted = probe.connect_ex(("127.0.0.1", 56563)) == 0
+                    accepted = probe.connect_ex(("127.0.0.1", port)) == 0
                 probes += 1
                 if accepted:
                     raise ValueError("invalid stored option exposed an HTTP listener")
@@ -59,10 +62,10 @@ async def reject_invalid_startup_options(c, config):
             if proc.returncode != 1 or fixed_error not in text or bad in text:
                 raise ValueError("selected runtime did not exit with the fixed strict-options error")
             with socket.socket() as vacant:
-                vacant.bind(("127.0.0.1", 56563))
+                vacant.bind(("127.0.0.1", port))
             if json.loads(c.sql(SNAPSHOT)) != before:
                 raise ValueError("failed option startup changed financial history")
-            row = {"name": name, "pid": proc.pid, "standalone": standalone, "account_admission": cap,
+            row = {"name": name, "pid": proc.pid, "port": port, "standalone": standalone, "account_admission": cap,
                    "exit_code": proc.returncode, "port_probes": probes, "accepted_connections": 0,
                    "error": fixed_error, "log": name + ".log"}
             results.append(row)
@@ -96,7 +99,7 @@ async def run(c):
     if revision != provenance["harness_revision"]:
         raise ValueError("admission rehearsal requires one committed candidate/helper/harness SHA")
     (c.output / "preflight.json").write_text(json.dumps(provenance, indent=2))
-    for port in (56561, 56562, 56563, 56564, 56565, 56566):
+    for port in (56561, 56562, 56563, 56564, 56565, 56566, 56567):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", port))
     c.command([c.pg / "initdb", "-D", c.output / "pgdata", "-L", c.runtime / "pg18/usr/share/postgresql/18", "-U", "qa", "-A", "trust", "--no-locale", "--encoding=UTF8"], capture_output=True)
