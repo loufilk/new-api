@@ -1,0 +1,280 @@
+{
+  "acceptance": true,
+  "acceptance_limits": {
+    "path": "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/limits.delayed-headers.json",
+    "sha256": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11"
+  },
+  "candidate_binary": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/gateway",
+  "capacity_diagnostic": {
+    "control_connections": 4,
+    "early_shutdown": false,
+    "ordinary_connections": 16,
+    "request_connections_after": 32,
+    "request_connections_before": 16,
+    "setup_helper": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/configure_capacity_request_pool.py",
+    "setup_helper_sha256": "d62079b20c8d5d607965bd3d73b4db2f4e8753b5195cc78bf7b30e73c4aa12f4"
+  },
+  "component_binaries": {
+    "exporter": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/exporter",
+    "projector": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/projector",
+    "seed": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/funded-seed"
+  },
+  "drain": [
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "{SOURCE_ROOT}/ops/qa/funded-lanes/drain.py",
+        "--infra",
+        "{ROOT}/fixture-infra.private.json",
+        "--timeout-seconds",
+        "300",
+        "--analytics"
+      ],
+      "timeout_seconds": 310
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "{SOURCE_ROOT}/ops/qa/funded-lanes/bootstrap.py",
+        "close",
+        "--infra",
+        "{ROOT}/fixture-infra.private.json",
+        "--candidate",
+        "{CANDIDATE}"
+      ],
+      "timeout_seconds": 3900
+    }
+  ],
+  "exact_revision": "bf5437fb1f228c76bbf012b234ce6fd202dc23df",
+  "export": [
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "{SOURCE_ROOT}/ops/qa/funded-lanes/export.py",
+        "--infra",
+        "{ROOT}/fixture-infra.private.json",
+        "--output",
+        "{ROOT}/financial",
+        "--phase",
+        "after"
+      ],
+      "timeout_seconds": 100
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "{SOURCE_ROOT}/ops/qa/funded-lanes/extract_traces.py",
+        "--root",
+        "{ROOT}",
+        "--log",
+        "{ROOT}/gateway.log.gz"
+      ],
+      "timeout_seconds": 60
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "{SOURCE_ROOT}/ops/qa/funded-lanes/analytics.py",
+        "export",
+        "--root",
+        "{ROOT}"
+      ],
+      "timeout_seconds": 120
+    }
+  ],
+  "go_binary": "/workspace/scratch/ed8fe8f9193a/runtime/go/bin/go",
+  "infra": {
+    "pg_bin_dir": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/lib/postgresql/18/bin",
+    "pg_lib_dir": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/lib/x86_64-linux-gnu",
+    "pg_share_dir": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/share/postgresql/18",
+    "redis_bin": "/workspace/scratch/ed8fe8f9193a/runtime/redis-8.8.0/src/redis-server"
+  },
+  "min_free_mib": 512,
+  "min_start_free_mib": 3072,
+  "profile": {
+    "control_rpm": 60,
+    "headers_delay_seconds": 2.0,
+    "long_every": 10,
+    "max_inflight": 4096,
+    "max_schedule_lag_ms": 500,
+    "rpm": 10000,
+    "seconds": 30,
+    "stream_seconds": 120
+  },
+  "quiesce_before_export": [
+    "gateway",
+    "worker",
+    "projector",
+    "exporter"
+  ],
+  "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/capacity32-10000",
+  "schema": "funded-lanes-campaign-v1",
+  "services": [
+    {
+      "after_start": [
+        {
+          "argv": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+            "{SOURCE_ROOT}/ops/qa/funded-lanes/analytics.py",
+            "initialize",
+            "--root",
+            "{ROOT}",
+            "--source-root",
+            "{SOURCE_ROOT}"
+          ],
+          "timeout_seconds": 60
+        }
+      ],
+      "argv": [
+        "/workspace/scratch/ed8fe8f9193a/runtime/clickhouse-common-static-26.11.12.3/usr/bin/clickhouse",
+        "server",
+        "--config-file",
+        "{ROOT}/analytics/config.xml"
+      ],
+      "env": {
+        "CLICKHOUSE_WATCHDOG_ENABLE": "0"
+      },
+      "name": "clickhouse",
+      "ready_command": {
+        "argv": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "{SOURCE_ROOT}/ops/qa/funded-lanes/analytics.py",
+          "ready",
+          "--root",
+          "{ROOT}"
+        ],
+        "timeout_seconds": 55
+      }
+    },
+    {
+      "argv": [
+        "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/projector",
+        "-mode",
+        "worker",
+        "-batch",
+        "128",
+        "-poll-interval",
+        "100ms"
+      ],
+      "component": "projector",
+      "env_file": "{ROOT}/analytics/projector-env.private.json",
+      "name": "projector"
+    },
+    {
+      "argv": [
+        "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/exporter",
+        "-mode",
+        "worker",
+        "-batch",
+        "128",
+        "-sink",
+        "fundedqa",
+        "-ch-transport",
+        "pinned-qualification"
+      ],
+      "component": "exporter",
+      "env_file": "{ROOT}/analytics/exporter-env.private.json",
+      "name": "exporter"
+    },
+    {
+      "argv": [
+        "{CANDIDATE}",
+        "--port",
+        "{GATEWAY_PORT}",
+        "--log-dir",
+        ""
+      ],
+      "candidate": true,
+      "compress_log": true,
+      "env": {
+        "ENABLE_PPROF": "false",
+        "PORT": "{GATEWAY_PORT}"
+      },
+      "env_file": "{ROOT}/runtime-env.private.json",
+      "name": "gateway",
+      "ready_url": "http://127.0.0.1:{GATEWAY_PORT}/api/readyz",
+      "stop_timeout_seconds": 180
+    },
+    {
+      "argv": [
+        "{CANDIDATE}",
+        "--port",
+        "{WORKER_PORT}",
+        "--log-dir",
+        ""
+      ],
+      "candidate": true,
+      "compress_log": true,
+      "env": {
+        "ENABLE_PPROF": "false",
+        "NEWAPI_PROCESS_ROLE": "worker",
+        "NODE_NAME": "fundedqa-worker",
+        "PORT": "{WORKER_PORT}"
+      },
+      "env_file": "{ROOT}/runtime-env.private.json",
+      "name": "worker",
+      "ready_url": "http://127.0.0.1:{WORKER_PORT}/api/readyz",
+      "stop_timeout_seconds": 185
+    }
+  ],
+  "setup": [
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "{SOURCE_ROOT}/ops/qa/funded-lanes/bootstrap.py",
+        "setup",
+        "--infra",
+        "{ROOT}/fixture-infra.private.json",
+        "--candidate",
+        "{CANDIDATE}",
+        "--seed",
+        "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-bf5437fb/funded-seed",
+        "--source-root",
+        "{SOURCE_ROOT}",
+        "--mock-origin",
+        "http://127.0.0.1:{MOCK_PORT}",
+        "--gateway-origin",
+        "http://127.0.0.1:{GATEWAY_PORT}",
+        "--lanes",
+        "64"
+      ],
+      "timeout_seconds": 240
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/configure_capacity_request_pool.py",
+        "--root",
+        "{ROOT}"
+      ],
+      "timeout_seconds": 15
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "{SOURCE_ROOT}/ops/qa/funded-lanes/bootstrap.py",
+        "fund",
+        "--infra",
+        "{ROOT}/fixture-infra.private.json",
+        "--candidate",
+        "{CANDIDATE}"
+      ],
+      "timeout_seconds": 3900
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "{SOURCE_ROOT}/ops/qa/funded-lanes/analytics.py",
+        "prepare",
+        "--infra",
+        "{ROOT}/fixture-infra.private.json",
+        "--source-root",
+        "{SOURCE_ROOT}",
+        "--port",
+        "{CLICKHOUSE_PORT}"
+      ],
+      "timeout_seconds": 90
+    }
+  ],
+  "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api"
+}

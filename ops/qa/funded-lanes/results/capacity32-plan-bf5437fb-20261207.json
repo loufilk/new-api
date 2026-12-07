@@ -1,0 +1,56 @@
+{
+  "baseline_configuration": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/graceful-10000.config.json",
+  "baseline_configuration_sha256": "bd55fb70e117ff0dc47a1f70f84ae194a56fd52329d82a4aecb9840c83bb234f",
+  "changed_runtime_field": "request_connections 16 -> 32; control=4, ordinary=16 and GOMAXPROCS=2 unchanged",
+  "comparison_scope": {
+    "baseline": "graceful-10000 uses request16/control4/ordinary16 and SIGTERM after the 30-second arrival period +1 second.",
+    "causal_comparison": "Compare original pre-t31 business phases, pool waiting and latency against the same bf candidate. Whole-run terminal errors have two changed conditions and cannot all be attributed to the request-pool change.",
+    "diagnostic": "capacity32-10000 uses request32/control4/ordinary16 and no early SIGTERM."
+  },
+  "config": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/capacity32-10000.config.json",
+  "config_sha256": "946084013a3310c67f2653171e272bb63a35cef2410161ac7500b054102b4b15",
+  "created_wall": 1796635718.7376375,
+  "diagnostic_only": true,
+  "formal_sequence_unchanged": true,
+  "isolation": {
+    "all_ports_dynamically_allocated": true,
+    "fresh_pg_redis_clickhouse_data": true,
+    "gateway_sql_pool_maximum": 52,
+    "max_wal_mib": 1024,
+    "observed_disk_free_bytes": 10886008832,
+    "postgres_max_connections": 192,
+    "request_pool_increment_per_business_process": 16,
+    "separate_one_process_tree": true,
+    "shared_buffers_mib": 128,
+    "start_only_after_current_original_cleanup_and_exports": true,
+    "startup_min_free_mib": 3072,
+    "worker_sql_pool_maximum": 52
+  },
+  "lifecycle": "No early SIGTERM; no injected fault; natural HTTP completion followed by original 300-second financial drain, full close if resolved, and exact-ID PG/CH exports. Original unresolved holds remain held if drain fails.",
+  "limits": {
+    "path": "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/limits.delayed-headers.json",
+    "sha256": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11"
+  },
+  "profile": {
+    "control_rpm": 60,
+    "headers_delay_seconds": 2.0,
+    "long_every": 10,
+    "max_inflight": 4096,
+    "max_schedule_lag_ms": 500,
+    "rpm": 10000,
+    "seconds": 30,
+    "stream_seconds": 120
+  },
+  "read_only_progress_interval_seconds": 5,
+  "root": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/capacity32-10000",
+  "run_argv": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "/workspace/scratch/8e02e9fbbd4c/new-api/ops/qa/funded-lanes/campaign.py",
+    "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/capacity32-10000.config.json"
+  ],
+  "schema": "funded-lanes-capacity32-proposal-v1",
+  "services_started": false,
+  "setup_helper": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-bf5437fb/configure_capacity_request_pool.py",
+  "setup_helper_sha256": "d62079b20c8d5d607965bd3d73b4db2f4e8753b5195cc78bf7b30e73c4aa12f4",
+  "source_revision": "bf5437fb1f228c76bbf012b234ce6fd202dc23df"
+}

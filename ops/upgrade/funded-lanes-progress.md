@@ -22,7 +22,45 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
    binary and fixed-arrival-rate real HTTP/SSE harness, including long streams,
    a 30-minute hot-user/ordinary-user run and higher-rate stair steps.
 
-## Current checkpoint
+## bf5437fb diagnostic checkpoint
+
+- Clean candidate `bf5437fb1f228c76bbf012b234ce6fd202dc23df` binds all
+  four binaries and includes the three request-path repairs below. Its original
+  16/4/16-pool, 30-second 10,000 RPM graceful diagnostic **failed**. All 5,030
+  planned requests were sent once: 4,782 succeeded and 248 had ClientOSError.
+  There were no retries or unissued requests. All 248 failures have no owner
+  and no actual upstream attempt; the original denominator is retained.
+- Hot short/SSE/control first-content P95 was 12,606.485 / 13,223.061 /
+  7,155.780 ms. Request-pool saturation and seconds of Reserve/Dispatch/
+  Observe/Settle delay were present before SIGTERM; native headers remained
+  about 2.02 seconds. The full 16-connection diagnostic did not satisfy
+  performance or financial completion. Its original 300-second financial
+  deadline and every original formal threshold remain unchanged.
+- The 363 streams already producing content at SIGTERM completed, and the
+  gateway exited naturally with code zero after 126.392 seconds. All original
+  in-flight HTTP work ended; 477 long streams succeeded and 23 failed before
+  an upstream attempt. Whole-run errors must not be attributed solely to pool
+  capacity because this run also contains the scheduled graceful shutdown.
+- Read-only original PG/CH export confirmed 4,698 lane and 29 ordinary settled
+  owners, with all 4,727 settled IDs matching every original projection tuple.
+  Fifty-five dispatched owners retain 825 quota, lane spent is 65,772 quota,
+  and all 64 grants remain open with zero returns. Root and per-grant paid/
+  finite-Key conservation passed. Original business and reopened read-only
+  services all stopped; no unresolved owner was closed or refunded.
+- A separate, explicitly declared capacity diagnosis uses the same four
+  binaries with request/control/ordinary pools 32/4/16 and GOMAXPROCS=2.
+  Its 30-second arrivals, 64 grants, two-second headers, full 120-second SSE
+  and original limits are unchanged; it does not send early SIGTERM or inject
+  a fault. The pre-t31 business phases are comparable; whole-run terminal
+  differences have two changed conditions. The frozen configuration, exact
+  helper and plan are saved in `../qa/funded-lanes/results/*capacity32*bf5437fb*`.
+  Results and the subsequent formal configuration remain pending.
+- A further runtime-only reduction of four redundant SAVEPOINT/RELEASE pairs
+  is under isolated implementation and real-PG review. The five outer financial
+  transactions, complete authority, error rollback and unknown-COMMIT rules
+  remain required. No performance result is claimed for this unbuilt change.
+
+## c3a45d1e checkpoint
 
 - Clean candidate `c3a45d1e506417fc0686fedc4edec68b91f21d27` is saved with
   all four executable identities. Seven actual projector CLI checks passed.
@@ -68,11 +106,10 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   hot reads with zero PG queries, current usage from PG, and preserved Fund,
   Close and permission-mutation fences. Independent reviews passed. These
   changes do not change any original financial acknowledgement boundary.
-- The next saved build will first run a 30-second 10,000 RPM graceful diagnostic
-  with 64 grants and complete 120-second streams, then the original 5,000 and
-  10,000 RPM steps, 1,800-second sustained run and 90-second-lease gateway crash.
-  All original formal limits, 16/4/16 pools and full reconciliation stay fixed.
-  The new runtime remains unqualified until that sequence actually passes.
+- The resulting bf candidate's first 30-second 10,000 RPM graceful diagnostic
+  failed as recorded above. Its original 5,000/10,000 RPM, 1,800-second steady
+  and gateway-crash successor stages were not started. The new runtime remains
+  unqualified until a newly declared, fixed-configuration sequence actually passes.
 
 ## 02fc8cb6 checkpoint
 
