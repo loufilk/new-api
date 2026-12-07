@@ -12,6 +12,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,6 +27,7 @@ type preparedAdmissionCommitFault struct {
 	dropReply atomic.Bool
 	committed atomic.Bool
 	readyIdle atomic.Bool
+	replyLost atomic.Bool
 }
 
 // The SQL driver and native transaction stay unchanged. Only the underlying
@@ -72,6 +74,7 @@ func (c *preparedAdmissionCommitConn) Read(data []byte) (int, error) {
 			c.fault.readyIdle.Store(bytes.Equal(payload, []byte{'I'}))
 			c.fault.armed.Store(false)
 			if c.fault.committed.Load() && c.fault.readyIdle.Load() {
+				c.fault.replyLost.Store(true)
 				return 0, errMeasuredRefundCommitACK
 			}
 			return 0, errors.New("isolated transaction did not acknowledge COMMIT and idle")
@@ -163,10 +166,18 @@ func TestBillingAdmissionPreparedRefundCommitAcknowledgementPostgres(t *testing.
 	fault.armed.Store(true)
 	recovery := BillingSettlementRecovery{Version: 1, AccountOrder: []string{string(AccountPaid)}}
 	result, err := SettleMeasuredWalletRefund(t.Context(), owner, 70, recovery)
-	require.ErrorIs(t, err, errMeasuredRefundCommitACK)
+	t.Logf("cached_commit_wire_observation backend_pid=%d simple_commit_writes=%d server_commit=%t server_idle=%t reply_lost=%t error_type=%T error=%v safe_to_retry=%t",
+		pid, fault.commits.Load(), fault.committed.Load(), fault.readyIdle.Load(), fault.replyLost.Load(), err, err, pgconn.SafeToRetry(err))
 	require.True(t, fault.committed.Load(), "the real server returned CommandComplete COMMIT")
 	require.True(t, fault.readyIdle.Load(), "the real server returned idle ReadyForQuery before its reply was lost")
+	require.True(t, fault.replyLost.Load(), "the fault emitted its transport error only after consuming the committed server response")
 	require.EqualValues(t, 2, fault.commits.Load(), "intent and money COMMIT both retained simple Query protocol")
+	// In the pinned pgx v5.13 simple-query path, NextResult first peeks and
+	// ignores the read error. peekMessage closes on that non-timeout error;
+	// the following receiveMessage reports ErrConnClosed, safeToRetry=false.
+	// The transport sentinel is therefore not the driver-visible contract.
+	require.ErrorIs(t, err, pgconn.ErrConnClosed)
+	require.False(t, pgconn.SafeToRetry(err), "a possibly committed money transaction is never safe for a fresh retry")
 	assert.Equal(t, BillingWalletRefundSettlement{}, result, "unknown COMMIT must not hydrate funding or Applied")
 	users, _, _ := selectedWalletGateCounts(&selectedWalletTransactions, owner.UserID)
 	assert.Zero(t, users)
