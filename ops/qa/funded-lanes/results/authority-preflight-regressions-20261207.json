@@ -1,0 +1,198 @@
+{
+  "schema": "funded-authority-preflight-validation-v1",
+  "completed_at": "2026-12-07T12:26:47.177018+00:00",
+  "result": "PASS",
+  "first_run_pass": true,
+  "source_head": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+  "source_manifest": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/funded-authority-preflight-20261207/first-source-frozen.json",
+  "source_manifest_sha256": "61cd27aa1e37a7f1588eb84a7753bb950b2e29caead70dea022b10378344ec95",
+  "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api-authority",
+  "source_sha256": {
+    "model/billing_account_admission_writer_epoch.go": "037c9ede1985fca5ab7125716ac87d8b3db9a1ce98d24b886e65921189d57423",
+    "model/billing_lane_runtime_authority_v1.go": "f23721bc17f6ebdc57513aa4da71a89499576303cda0277a091a63594e538fdb",
+    "ops/upgrade/lane-runtime-v1/README.md": "d8c0a4182f23e8c31789514194dafb26a5ee8a7016dd01e6d8e5f45a6d26b965",
+    "model/billing_lane_runtime_authority_postgres_test.go": "d42d490e1379824982ddd5382c805aef02d0e6c6666ccd835ff361f5571e41c7",
+    "model/billing_lane_owner_transaction_postgres_test.go": "3b273b1991166ae1e55900cca719c1fdee1e13b612baf970479d75cf6a81d9f2",
+    "model/billing_lane_runtime_preflight_postgres_test.go": "f0c3b6d1532b2322132293bf4ed010619c7d54160fc146c6b5423266e7f08c93"
+  },
+  "source_unchanged_during_validation": true,
+  "go_version": "go version go1.27.4 linux/amd64",
+  "postgres": {
+    "fsync": "on",
+    "server_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "full_page_writes": "on",
+    "system_identifier": "7716537043963621393",
+    "synchronous_commit": "on"
+  },
+  "run_directory": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/authority-preflight-first-pg.RQ9bJU",
+  "suites": [
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/authority-preflight-first-pg.RQ9bJU/go-test-model.log",
+      "sha256": "36a019e5c9300818d138b4a8c1ba01bedcf796393acccf1f954b7141cd1f2f7b",
+      "bytes": 10132,
+      "package": "github.com/QuantumNous/new-api/model",
+      "package_elapsed": "9.908s",
+      "leaf_pass": 49,
+      "failed": [],
+      "skipped": [],
+      "leaf_tests": [
+        "TestFundedLaneOwnerOuterTransactionPostgres/normal_owner_uses_40_sql_and_five_acknowledged_commits",
+        "TestFundedLaneOwnerOuterTransactionPostgres/reserve_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/prepare_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/observe_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/settle_partial_write_aborts_complete_outer_transaction",
+        "TestFundedLaneOwnerOuterTransactionPostgres/deferred_commit_rejection_rolls_back_all_settlement_records",
+        "TestFundedLaneOwnerOuterTransactionPostgres/cancellation_after_usage_insert_preserves_original_dispatched_hold",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/reserve_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/prepare_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/observe_unknown_ack_retains_original_id",
+        "TestFundedLaneOwnerOuterCommitUnknownPostgres/settle_unknown_ack_retains_original_id",
+        "TestFundedLaneAuthorityPostgres/two_client_queries_and_both_original_locks_until_commit",
+        "TestFundedLaneAuthorityPostgres/wrong_session_stops_before_definer_planning",
+        "TestFundedLaneAuthorityPostgres/writer_volatility_denies_before_either_guard",
+        "TestFundedLaneAuthorityPostgres/runtime_volatility_denies_before_either_guard",
+        "TestFundedLaneAuthorityPostgres/runtime_parallel_denies_before_either_guard",
+        "TestFundedLaneAuthorityPostgres/runtime_public_execute_denies_before_either_guard",
+        "TestFundedLaneAuthorityPostgres/unqualified_immutable_body_is_never_planned",
+        "TestFundedLaneAuthorityPostgres/mismatched_writer_identity_never_calls_runtime",
+        "TestFundedLaneAuthorityPostgres/writer_stop_is_observed_in_the_next_transaction",
+        "TestFundedLaneAuthorityPostgres/runtime_stop_is_observed_in_the_next_transaction",
+        "TestFundedLanePreflightSearchPathPostgres/force_generic_plan",
+        "TestFundedLanePreflightSearchPathPostgres/force_custom_plan",
+        "TestFundedLanePreflightSessionPostgres/repeatable_read",
+        "TestFundedLanePreflightSessionPostgres/read_only",
+        "TestFundedLanePreflightSessionPostgres/changed_role",
+        "TestFundedLanePreflightSessionPostgres/missing_model",
+        "TestFundedLanePreflightSessionPostgres/temporary_model_shadow",
+        "TestFundedLanePreflightSessionPostgres/invalid_native_context_is_rejected_before_sql",
+        "TestFundedLanePreflightCatalogPostgres/null_config",
+        "TestFundedLanePreflightCatalogPostgres/missing_runtime",
+        "TestFundedLanePreflightCatalogPostgres/missing_writer",
+        "TestFundedLanePreflightCatalogPostgres/changed_body",
+        "TestFundedLanePreflightCatalogPostgres/changed_language",
+        "TestFundedLanePreflightCatalogPostgres/planner_support",
+        "TestFundedLanePreflightCatalogPostgres/schema_outsider_acl",
+        "TestFundedLanePreflightCatalogPostgres/function_outsider_acl",
+        "TestFundedLanePreflightCatalogPostgres/login_is_member",
+        "TestFundedLanePreflightCatalogPostgres/login_is_granted_role",
+        "TestFundedLanePreflightCatalogPostgres/null_expected_catalog_identity_cannot_become_true",
+        "TestFundedLanePreflightIdentityRowsPostgres/null_identity",
+        "TestFundedLanePreflightIdentityRowsPostgres/missing_identity",
+        "TestFundedLanePreflightIdentityRowsPostgres/multiple_identities",
+        "TestFundedLaneWireDispatchPostgresReleaseAtWrite",
+        "TestFundedLaneWireDispatchPostgresFailures/write-error",
+        "TestFundedLaneWireDispatchPostgresFailures/missing-confirmation",
+        "TestFundedLaneWireDispatchPostgresFailures/duplicate-confirmation",
+        "TestFundedLaneWireDispatchPostgresCommitAmbiguity/rejected",
+        "TestFundedLaneWireDispatchPostgresCommitAmbiguity/lost-ack"
+      ]
+    },
+    {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/authority-preflight-first-pg.RQ9bJU/go-test-ordinary.log",
+      "sha256": "c61f797fbb39321c4389014baadf8bb3be0716298d4c3197af8091a23d9b1c49",
+      "bytes": 4937,
+      "package": "github.com/QuantumNous/new-api/relay/channel",
+      "package_elapsed": "7.956s",
+      "leaf_pass": 16,
+      "failed": [],
+      "skipped": [],
+      "leaf_tests": [
+        "TestBillingAccountAdmissionRuntimePGHTTP/actual_ordinary_session_and_one_native_send",
+        "TestBillingAccountAdmissionRuntimePGHTTP/same_account_second_key_refuses_without_debit",
+        "TestBillingAccountAdmissionRuntimePGHTTP/cross_key_concurrent_admission_is_atomic",
+        "TestBillingAccountAdmissionRuntimePGHTTP/initial_native_budget_refuses_before_any_owner_or_debit",
+        "TestBillingAccountAdmissionRuntimePGHTTP/unexpected_actual_wire_growth_still_refuses_before_HTTP",
+        "TestBillingAccountAdmissionRuntimePGHTTP/unsupported_ingress_never_reaches_hold",
+        "TestBillingAccountAdmissionRuntimePGHTTP/unsupported_funding_rejected_before_body_or_hold",
+        "TestBillingAccountAdmissionRuntimePGHTTP/actual_body_cannot_borrow_a_safe_GetBody_proof",
+        "TestBillingAccountAdmissionRuntimePGHTTP/final_origin_remains_bound_to_its_initial_channel",
+        "TestBillingAccountAdmissionRuntimePGHTTP/plugins_refuse_at_ingress_and_negative_snapshot_stays_frozen",
+        "TestBillingAccountAdmissionRuntimePGHTTP/connection_failure_cannot_claim_a_native_response_witness",
+        "TestBillingAccountAdmissionRuntimePGHTTP/covered_final_wire_timeout_is_not_a_balance_refusal",
+        "TestBillingAccountAdmissionRuntimePGHTTP/zero_bump_stale_policy_refuses_before_send",
+        "TestBillingAccountAdmissionRuntimePGHTTP/native_stream_serialization_is_covered_by_its_first_hold",
+        "TestBillingAccountAdmissionRuntimePGHTTP/epoch_rotation_waits_for_the_actual_native_attempt",
+        "TestBillingAccountAdmissionRuntimePGHTTP/old_generation_cannot_send_an_already_covered_request"
+      ]
+    }
+  ],
+  "total_leaf_pass": 65,
+  "leaf_groups": {
+    "new_preflight": 22,
+    "original_authority": 10,
+    "owner_outer_and_commit_unknown": 11,
+    "wire_dispatch": 6,
+    "ordinary_http": 16
+  },
+  "client_sql_by_stage": {
+    "reserve": 9,
+    "prepare": 8,
+    "send": 9,
+    "observe": 5,
+    "settle": 9
+  },
+  "client_sql_total": 40,
+  "native_begins": 5,
+  "native_commits": 5,
+  "evidence_files": {
+    "go-test-ordinary.log": {
+      "sha256": "c61f797fbb39321c4389014baadf8bb3be0716298d4c3197af8091a23d9b1c49",
+      "bytes": 4937
+    },
+    "postgres.log": {
+      "sha256": "60d24eab2a09b3f1cd53ba22c9b3c3b3aa1a46425f56d260f968dfaf41dbf0fa",
+      "bytes": 18666
+    },
+    "go-version.txt": {
+      "sha256": "a29205bd83967c2f70e6768fae009600038d6056499fa289de9d5f9b79beaef4",
+      "bytes": 32
+    },
+    "postgres-stop.log": {
+      "sha256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "bytes": 56
+    },
+    "pg-identity.json": {
+      "sha256": "dec356978f161b93262741d1502c99faea711d98906e69a523a54415361cbd52",
+      "bytes": 250
+    },
+    "pg-controldata-final.txt": {
+      "sha256": "3f66e43b84bfbd0488bfee8e7fb0d093e942c3d0860363200be9cfb650a3fc00",
+      "bytes": 2314
+    },
+    "provision.log": {
+      "sha256": "5f6fad033b52d20427c3bb578010f4d248ea70732093e96c6411e094781aceb9",
+      "bytes": 120
+    },
+    "initdb.log": {
+      "sha256": "45ed96b94240f2dff87320dcba42feefcdb3643251d803ac619bad63df8531a8",
+      "bytes": 1030
+    },
+    "go-test-model.log": {
+      "sha256": "36a019e5c9300818d138b4a8c1ba01bedcf796393acccf1f954b7141cd1f2f7b",
+      "bytes": 10132
+    },
+    "run-targeted-regressions.sh": {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/funded-authority-preflight-20261207/run-targeted-regressions.sh",
+      "sha256": "9b17b4d7895078bb207566900af1d1d6875697ed466ffe5a08f1fdca137bc540",
+      "bytes": 412
+    },
+    "run-inside-pg.sh": {
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/funded-authority-preflight-20261207/run-inside-pg.sh",
+      "sha256": "6c0a3f69f295ee501b276c1f000c81ec8a2f0336189f1de97774b534acc787ff",
+      "bytes": 1212
+    }
+  },
+  "owned_go_exit_code": 0,
+  "owned_postgres_stopped": true,
+  "postgres_final_state": "shut down",
+  "postgres_control_sha256_before_removal": "6ad2e99da08b2b31c0d3f9fa436781c97490782b7ab9d4691214206631d8816e",
+  "source_modified_after_start": false,
+  "notes": [
+    "First preflight independently returned false/true/true with hostile search_path; both prepared plan modes observed zero sequence calls before positive controls.",
+    "Positive controls confirmed malicious native-type operators, IN/NOT IN, ANY/ALL, array equality and unqualified domain casts execute their actual PostgreSQL probes.",
+    "Both original authority FOR SHARE locks remained held until the same native outer COMMIT.",
+    "Real PostgreSQL partial writes, cancellation, rejected COMMIT and post-COMMIT lost ACK retain original owner identity and liability.",
+    "All five financial COMMIT boundaries and frozen guard/installer bodies remain unchanged."
+  ],
+  "owned_postgres_data_removed": true
+}

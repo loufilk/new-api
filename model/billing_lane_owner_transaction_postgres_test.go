@@ -203,7 +203,7 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 	_, err := f.r.FundGrant(t.Context(), grant, "owner-outer-fund", 200, time.Now().Unix()+600, FundedLaneV1GrantLimits{MaxPending: 4, MaxReservedQuota: 200})
 	require.NoError(t, err)
 
-	t.Run("normal_owner_uses_45_sql_and_five_acknowledged_commits", func(t *testing.T) {
+	t.Run("normal_owner_uses_40_sql_and_five_acknowledged_commits", func(t *testing.T) {
 		p := prepareFundedOwnerStage(t, f, r, grant, "owner-outer-normal", "reserve")
 		startedAt := time.Now().Unix()
 		firstSQL, firstBegin, firstCommit := observer.snapshot()
@@ -211,7 +211,7 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 		for _, stage := range []struct {
 			name string
 			sql  int
-		}{{"reserve", 10}, {"prepare", 9}, {"send", 10}, {"observe", 6}, {"settle", 10}} {
+		}{{"reserve", 9}, {"prepare", 8}, {"send", 9}, {"observe", 5}, {"settle", 9}} {
 			beforeSQL, beforeBegin, beforeCommit := observer.snapshot()
 			switch stage.name {
 			case "prepare":
@@ -229,7 +229,7 @@ func TestFundedLaneOwnerOuterTransactionPostgres(t *testing.T) {
 			t.Logf("%s: %d client SQL, %d BEGIN, %d COMMIT", stage.name, afterSQL-beforeSQL, afterBegin-beforeBegin, afterCommit-beforeCommit)
 		}
 		lastSQL, lastBegin, lastCommit := observer.snapshot()
-		assert.Equal(t, 45, lastSQL-firstSQL)
+		assert.Equal(t, 40, lastSQL-firstSQL)
 		assert.Equal(t, 5, lastBegin-firstBegin)
 		assert.Equal(t, 5, lastCommit-firstCommit)
 		observer.mu.Lock()

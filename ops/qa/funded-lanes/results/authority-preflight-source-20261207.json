@@ -1,0 +1,48 @@
+{
+  "schema": "funded-authority-preflight-source-v1",
+  "recorded_at": "2026-12-07T12:24:23.092473+00:00",
+  "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api-authority",
+  "head": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+  "files": [
+    {
+      "path": "model/billing_account_admission_writer_epoch.go",
+      "sha256": "037c9ede1985fca5ab7125716ac87d8b3db9a1ce98d24b886e65921189d57423",
+      "bytes": 12700
+    },
+    {
+      "path": "model/billing_lane_runtime_authority_v1.go",
+      "sha256": "f23721bc17f6ebdc57513aa4da71a89499576303cda0277a091a63594e538fdb",
+      "bytes": 14464
+    },
+    {
+      "path": "ops/upgrade/lane-runtime-v1/README.md",
+      "sha256": "d8c0a4182f23e8c31789514194dafb26a5ee8a7016dd01e6d8e5f45a6d26b965",
+      "bytes": 22440
+    },
+    {
+      "path": "model/billing_lane_runtime_authority_postgres_test.go",
+      "sha256": "d42d490e1379824982ddd5382c805aef02d0e6c6666ccd835ff361f5571e41c7",
+      "bytes": 10771
+    },
+    {
+      "path": "model/billing_lane_owner_transaction_postgres_test.go",
+      "sha256": "3b273b1991166ae1e55900cca719c1fdee1e13b612baf970479d75cf6a81d9f2",
+      "bytes": 21114
+    },
+    {
+      "path": "model/billing_lane_runtime_preflight_postgres_test.go",
+      "sha256": "f0c3b6d1532b2322132293bf4ed010619c7d54160fc146c6b5423266e7f08c93",
+      "bytes": 17995
+    }
+  ],
+  "planned_client_sql_by_stage": {
+    "reserve": 9,
+    "prepare": 8,
+    "send": 9,
+    "observe": 5,
+    "settle": 9
+  },
+  "planned_native_begin_count": 5,
+  "planned_native_commit_count": 5,
+  "validation_started": false
+}

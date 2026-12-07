@@ -96,14 +96,14 @@ func assertFundedAuthorityCallDelta(t *testing.T, tx *gorm.DB, before fundedAuth
 func TestFundedLaneAuthorityPostgres(t *testing.T) {
 	f := newFundedLaneRuntimePGFixture(t, 0)
 	r, observer := newFundedAuthorityObservedRuntime(t, f)
-	t.Run("three_client_queries_and_both_original_locks_until_commit", func(t *testing.T) {
+	t.Run("two_client_queries_and_both_original_locks_until_commit", func(t *testing.T) {
 		tx := r.main.WithContext(t.Context()).Begin()
 		require.NoError(t, tx.Error)
 		defer tx.Rollback()
 		before := readFundedAuthorityCalls(t, tx)
 		observer.queries.Store(0)
 		require.NoError(t, r.lockAuthority(tx))
-		assert.EqualValues(t, 3, observer.queries.Load())
+		assert.EqualValues(t, 2, observer.queries.Load())
 		assertFundedAuthorityCallDelta(t, tx, before, 1, 1)
 		for _, table := range []string{"newapi_account_admission_control_v1.writer_epoch", "newapi_funded_lane_control_v1.installation"} {
 			blocked := f.admin.Transaction(func(other *gorm.DB) error {
@@ -120,7 +120,7 @@ func TestFundedLaneAuthorityPostgres(t *testing.T) {
 			}))
 		}
 	})
-	t.Run("wrong_session_stops_before_catalog_planning", func(t *testing.T) {
+	t.Run("wrong_session_stops_before_definer_planning", func(t *testing.T) {
 		tx := r.main.WithContext(t.Context()).Begin()
 		require.NoError(t, tx.Error)
 		defer tx.Rollback()
@@ -148,7 +148,7 @@ func TestFundedLaneAuthorityPostgres(t *testing.T) {
 			before := readFundedAuthorityCalls(t, tx)
 			observer.queries.Store(0)
 			require.ErrorIs(t, r.lockAuthority(tx), ErrFundedLaneV1Unavailable)
-			assert.EqualValues(t, 2, observer.queries.Load())
+			assert.EqualValues(t, 1, observer.queries.Load())
 			assertFundedAuthorityCallDelta(t, tx, before, 0, 0)
 		})
 	}
@@ -173,7 +173,7 @@ func TestFundedLaneAuthorityPostgres(t *testing.T) {
 		require.NoError(t, tx.Error)
 		observer.queries.Store(0)
 		require.ErrorIs(t, r.lockAuthority(tx), ErrFundedLaneV1Unavailable)
-		assert.EqualValues(t, 2, observer.queries.Load())
+		assert.EqualValues(t, 1, observer.queries.Load())
 		require.NoError(t, tx.Rollback().Error)
 		var planned bool
 		require.NoError(t, f.admin.Raw("SELECT is_called FROM public.authority_planner_probe").Scan(&planned).Error)
@@ -195,7 +195,7 @@ func TestFundedLaneAuthorityPostgres(t *testing.T) {
 		before := readFundedAuthorityCalls(t, tx)
 		observer.queries.Store(0)
 		require.ErrorIs(t, r.lockAuthority(tx), ErrFundedLaneV1Unavailable)
-		assert.EqualValues(t, 3, observer.queries.Load())
+		assert.EqualValues(t, 2, observer.queries.Load())
 		assertFundedAuthorityCallDelta(t, tx, before, 1, 0)
 		// An independent writer can still lock installation: the CASE did not
 		// run the second guard after a valid but mismatched writer observation.

@@ -101,52 +101,67 @@ END
 
 // Nothing here searches for an alternative function, role, schema, or session.
 // Compare exact catalog shape and source before invoking any definer routine.
+// Every resolvable name/operator and cast belongs to pg_catalog, including
+// membership comparisons: this predicate can be planned before the caller's
+// search path has been acknowledged. COALESCE and boolean tests are SQL syntax.
 const billingAdmissionWriterEpochCatalogSQL = `SELECT
- a.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $1
- AND o.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $2
- AND d.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $3
+ a.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $1::pg_catalog.int8
+ AND o.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $2::pg_catalog.int8
+ AND d.oid::pg_catalog.int8 OPERATOR(pg_catalog.=) $3::pg_catalog.int8
  AND current_user OPERATOR(pg_catalog.=) session_user
  AND a.oid OPERATOR(pg_catalog.<>) o.oid
  AND d.datdba OPERATOR(pg_catalog.<>) a.oid AND d.datdba OPERATOR(pg_catalog.<>) o.oid
  AND a.rolcanlogin AND NOT (a.rolsuper OR a.rolcreaterole OR a.rolcreatedb OR a.rolbypassrls OR a.rolreplication)
  AND NOT (o.rolcanlogin OR o.rolsuper OR o.rolcreaterole OR o.rolcreatedb OR o.rolbypassrls OR o.rolreplication)
  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
-  WHERE m.member IN (a.oid,o.oid) OR m.roleid IN (a.oid,o.oid))
- AND pg_catalog.has_schema_privilege(a.oid,n.oid,'USAGE')
- AND NOT pg_catalog.has_schema_privilege(a.oid,n.oid,'CREATE')
- AND NOT pg_catalog.has_schema_privilege(a.oid,'public','CREATE')
- AND NOT pg_catalog.has_database_privilege(a.oid,d.oid,'CREATE,TEMPORARY')
- AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) x
-  WHERE x.grantee NOT IN (a.oid,o.oid) OR (x.grantee=a.oid AND x.is_grantable))
- AND p.proowner=o.oid AND p.prosecdef AND p.proretset AND p.prokind='f' AND p.provolatile='v' AND p.proparallel='u'
- AND p.prosupport::pg_catalog.oid=0::pg_catalog.oid AND lang.lanname='plpgsql'
- AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp']::pg_catalog.text[]
- AND p.prosrc OPERATOR(pg_catalog.=) $4
- AND pg_catalog.has_function_privilege(a.oid,p.oid,'EXECUTE')
- AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) x
-  WHERE x.grantee NOT IN (a.oid,o.oid) OR (x.grantee=a.oid AND x.is_grantable))
- AND c.relowner=o.oid AND c.relkind='r' AND c.relpersistence='p' AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity
- AND NOT pg_catalog.has_table_privilege(a.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
- AND NOT pg_catalog.has_any_column_privilege(a.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
- AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) x WHERE x.grantee<>o.oid)
- AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute col WHERE col.attrelid=c.oid AND col.attnum>0 AND col.attacl IS NOT NULL)
- AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal)
- AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_rewrite r WHERE r.ev_class=c.oid)
- AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent=c.oid OR i.inhrelid=c.oid)
- AND pg_catalog.current_setting('server_version_num')='180006'
- AND pg_catalog.current_setting('fsync')='on' AND pg_catalog.current_setting('full_page_writes')='on'
- AND pg_catalog.current_setting('synchronous_commit')='on'
+  WHERE m.member OPERATOR(pg_catalog.=) ANY (ARRAY[a.oid,o.oid]::pg_catalog.oid[])
+   OR m.roleid OPERATOR(pg_catalog.=) ANY (ARRAY[a.oid,o.oid]::pg_catalog.oid[]))
+ AND pg_catalog.has_schema_privilege(a.oid,n.oid,'USAGE'::pg_catalog.text)
+ AND NOT pg_catalog.has_schema_privilege(a.oid,n.oid,'CREATE'::pg_catalog.text)
+ AND NOT pg_catalog.has_schema_privilege(a.oid,'public'::pg_catalog.text,'CREATE'::pg_catalog.text)
+ AND NOT pg_catalog.has_database_privilege(a.oid,d.oid,'CREATE,TEMPORARY'::pg_catalog.text)
+ AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(COALESCE(n.nspacl,pg_catalog.acldefault('n'::pg_catalog."char",n.nspowner))) x
+  WHERE x.grantee OPERATOR(pg_catalog.<>) ALL (ARRAY[a.oid,o.oid]::pg_catalog.oid[])
+   OR (x.grantee OPERATOR(pg_catalog.=) a.oid AND x.is_grantable))
+ AND p.proowner OPERATOR(pg_catalog.=) o.oid AND p.prosecdef AND p.proretset
+ AND p.prokind OPERATOR(pg_catalog.=) 'f'::pg_catalog."char"
+ AND p.provolatile OPERATOR(pg_catalog.=) 'v'::pg_catalog."char"
+ AND p.proparallel OPERATOR(pg_catalog.=) 'u'::pg_catalog."char"
+ AND p.prosupport::pg_catalog.oid OPERATOR(pg_catalog.=) 0::pg_catalog.oid
+ AND lang.lanname OPERATOR(pg_catalog.=) 'plpgsql'::pg_catalog.name
+ AND p.proconfig OPERATOR(pg_catalog.=) ARRAY['search_path=pg_catalog, pg_temp'::pg_catalog.text]::pg_catalog.text[]
+ AND p.prosrc OPERATOR(pg_catalog.=) $4::pg_catalog.text
+ AND pg_catalog.has_function_privilege(a.oid,p.oid,'EXECUTE'::pg_catalog.text)
+ AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f'::pg_catalog."char",p.proowner))) x
+  WHERE x.grantee OPERATOR(pg_catalog.<>) ALL (ARRAY[a.oid,o.oid]::pg_catalog.oid[])
+   OR (x.grantee OPERATOR(pg_catalog.=) a.oid AND x.is_grantable))
+ AND c.relowner OPERATOR(pg_catalog.=) o.oid
+ AND c.relkind OPERATOR(pg_catalog.=) 'r'::pg_catalog."char"
+ AND c.relpersistence OPERATOR(pg_catalog.=) 'p'::pg_catalog."char" AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity
+ AND NOT pg_catalog.has_table_privilege(a.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::pg_catalog.text)
+ AND NOT pg_catalog.has_any_column_privilege(a.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'::pg_catalog.text)
+ AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r'::pg_catalog."char",c.relowner))) x
+  WHERE x.grantee OPERATOR(pg_catalog.<>) o.oid)
+ AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute col
+  WHERE col.attrelid OPERATOR(pg_catalog.=) c.oid AND col.attnum OPERATOR(pg_catalog.>) 0::pg_catalog.int2 AND col.attacl IS NOT NULL)
+ AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgrelid OPERATOR(pg_catalog.=) c.oid AND NOT t.tgisinternal)
+ AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_rewrite r WHERE r.ev_class OPERATOR(pg_catalog.=) c.oid)
+ AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent OPERATOR(pg_catalog.=) c.oid OR i.inhrelid OPERATOR(pg_catalog.=) c.oid)
+ AND pg_catalog.current_setting('server_version_num'::pg_catalog.text) OPERATOR(pg_catalog.=) '180006'::pg_catalog.text
+ AND pg_catalog.current_setting('fsync'::pg_catalog.text) OPERATOR(pg_catalog.=) 'on'::pg_catalog.text
+ AND pg_catalog.current_setting('full_page_writes'::pg_catalog.text) OPERATOR(pg_catalog.=) 'on'::pg_catalog.text
+ AND pg_catalog.current_setting('synchronous_commit'::pg_catalog.text) OPERATOR(pg_catalog.=) 'on'::pg_catalog.text
 FROM pg_catalog.pg_roles a
-JOIN pg_catalog.pg_database d ON d.datname=pg_catalog.current_database()
-JOIN pg_catalog.pg_namespace n ON n.nspname='newapi_account_admission_control_v1'
-JOIN pg_catalog.pg_roles o ON o.oid=n.nspowner
-JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(
- 'newapi_account_admission_control_v1.require_writer_epoch(pg_catalog.int8,pg_catalog.text,pg_catalog.text)')::pg_catalog.oid
- AND p.pronamespace=n.oid
-JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang
-JOIN pg_catalog.pg_class c ON c.oid=pg_catalog.to_regclass('newapi_account_admission_control_v1.writer_epoch')::pg_catalog.oid
- AND c.relnamespace=n.oid
-WHERE a.rolname=session_user`
+JOIN pg_catalog.pg_database d ON d.datname OPERATOR(pg_catalog.=) pg_catalog.current_database()
+JOIN pg_catalog.pg_namespace n ON n.nspname OPERATOR(pg_catalog.=) 'newapi_account_admission_control_v1'::pg_catalog.name
+JOIN pg_catalog.pg_roles o ON o.oid OPERATOR(pg_catalog.=) n.nspowner
+JOIN pg_catalog.pg_proc p ON p.oid OPERATOR(pg_catalog.=) pg_catalog.to_regprocedure(
+ 'newapi_account_admission_control_v1.require_writer_epoch(pg_catalog.int8,pg_catalog.text,pg_catalog.text)'::pg_catalog.text)::pg_catalog.oid
+ AND p.pronamespace OPERATOR(pg_catalog.=) n.oid
+JOIN pg_catalog.pg_language lang ON lang.oid OPERATOR(pg_catalog.=) p.prolang
+JOIN pg_catalog.pg_class c ON c.oid OPERATOR(pg_catalog.=) pg_catalog.to_regclass('newapi_account_admission_control_v1.writer_epoch'::pg_catalog.text)::pg_catalog.oid
+ AND c.relnamespace OPERATOR(pg_catalog.=) n.oid
+WHERE a.rolname OPERATOR(pg_catalog.=) session_user`
 
 const billingAdmissionWriterEpochCallSQL = `SELECT system_identifier,database_oid::pg_catalog.int8,login_oid::pg_catalog.int8,generation
 FROM newapi_account_admission_control_v1.require_writer_epoch($1::pg_catalog.int8,$2::pg_catalog.text,$3::pg_catalog.text)`

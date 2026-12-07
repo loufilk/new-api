@@ -24,12 +24,13 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
 
 ## Current code checkpoint
 
-- The runtime request path is now measured at 45 client SQL statements plus
+- The runtime request path is now measured at 40 client SQL statements plus
   five separate BEGIN/COMMIT pairs. Four one-owner Store operations retain
   complete authority and use their own outer transaction without redundant
   savepoints; three live User/Token/clock reads use one narrow query each.
   Dependent same-owner writes reduce Observe from seven to six statements and
-  Settle from thirteen to ten, with all original transaction boundaries intact.
+  Settle from thirteen to ten. A fully qualified preflight then removes one
+  authority round trip per transaction, keeping all five transaction boundaries.
 - All fourteen new transaction/rollback/real lost-COMMIT-ACK cases passed,
   together with the original authority, runtime/wire, 26 usage-log and sealed
   savepoint regressions. Narrow snapshots passed real nullable/soft-delete,
@@ -49,6 +50,42 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   Its successor 300-second 5k and 10k steps, 1,800-second sustained run and
   original 90-second-lease gateway crash remain unstarted. Both bf capacity
   failures also remain failed. Performance qualification is pending.
+
+## Fully qualified authority preflight checkpoint
+
+- Each funded transaction now sends one pure query returning three independent
+  booleans: the original session predicate and both complete guard catalogs.
+  Every resolvable catalog operator, type, cast and function is explicitly
+  pg_catalog-bound. IN/NOT IN uses explicit built-in ANY/ALL comparisons.
+  Session/epoch/runtime must each be acknowledged true before the original
+  separate definer query is even planned. Missing/NULL/scalar-multiple/error,
+  cancellation or a changed runtime handle rejects authority.
+- The session predicate, writer/runtime guard bodies, following guard query,
+  exact source qualification and all privilege masks remain byte-identical.
+  Both original SHARE locks and all five native transaction boundaries remain.
+  The pure preflight uses one READ COMMITTED snapshot; the next original
+  guard still obtains its current state and locks. Ordinary admission retains
+  its original call ordering and uses the fully qualified shared catalog.
+- All 65 real PostgreSQL leaf cases passed on their first run: 22 new preflight
+  cases, ten original authority cases, eleven owner/unknown-commit cases, six
+  actual-write fence cases and sixteen ordinary HTTP cases. Model completed
+  in 9.908 seconds and ordinary HTTP in 7.956 seconds. Source and tests were
+  unchanged throughout, with no corrected or repeated run.
+- In both generic and custom prepared modes the hostile search-path test
+  returned false/true/true, independently evaluating the complete catalogs
+  without touching the malicious native-type operators, array equality or
+  same-name domain probes. Separate positive controls demonstrated those
+  probes execute when the unsafe unqualified forms are actually called.
+  Session, catalog and scalar identity negatives still prevent definer calls.
+- Native driver counters measured Reserve/Prepare/Send/Observe/Settle at
+  9/8/9/5/9 = 40 SQL, with five additional BEGIN and five COMMIT calls. Real
+  deferred failures, cancellation and post-COMMIT lost ACK retained original
+  identities and holds. The PG18.6 fixture shut down normally, with its
+  control state and stop logs retained before disposable test data removal.
+- The six exact source/test/doc hashes, original logs and command bindings are
+  recorded in `../qa/funded-lanes/results/authority-preflight-regressions-20261207.json`.
+  No schema change, permission expansion, cache, pool or timeout change was
+  introduced. Four clean binaries will run the unchanged capacity sequence.
 
 ## 10c18326 original 10k diagnosis and qualified-preflight candidate
 
@@ -83,14 +120,9 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   startup hashes/build settings/service identities and final file lengths
   matched; no final binary-payload rehash was run during the new PG regression.
   The post-cleanup receipt records this method. Original failure gates remain.
-- A separate 10c-based worktree is preparing a 40-SQL candidate. Its first
-  authority query returns the unchanged session predicate and both complete
-  guard catalogs as three independent booleans. All catalog operators, casts,
-  parameter types and functions are explicitly pg_catalog-bound. Only a full
-  successful acknowledgement permits the original separate definer query.
-  Original guard bodies, two SHARE locks, live permission masks, five commits
-  and ordinary call ordering remain unchanged. This candidate is undergoing
-  targeted PostgreSQL validation; it has not run a capacity campaign.
+- The 10c-based qualified-preflight successor passed the 65-case checkpoint
+  above and measured 40 client SQL statements. Its capacity campaign is still
+  pending; the original 10c result remains failed.
 - All four successor stages of the 10c plan remain unstarted. The following
   candidate retains the original rates, denominators, resource settings,
   fault points, shutdown/financial budgets and acceptance limits.

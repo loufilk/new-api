@@ -109,15 +109,21 @@ The request pool must be separate from the main authentication/ordinary pool.
 and workers start. The immutable capability binds each transaction to its exact
 native pool, observed database/role, epoch, binary and original retired roster.
 
-Each transaction performs three authority round trips. The original session
-predicate runs first, before either catalog statement is planned. A second
-query checks both complete guard catalogs; only two acknowledged true results
-allow the third query to call either definer routine. The writer guard executes
-once, its complete system/database/login/generation identity must match, then
-the runtime guard executes. Both original shared row locks last until the outer
-transaction ends. Function signature, language, volatility and planner-support
-checks keep unqualified routines out of query planning. These reads are never
-replaced by cached authority, and the five request transaction boundaries remain.
+Each transaction performs two authority round trips. The first query returns
+three independent predicates: the original session check and both complete
+guard catalogs. All resolvable relations, functions, operators and types in
+these predicates belong to `pg_catalog`, including membership and ACL
+comparisons. They can be planned before the session result is known without
+resolving a user-defined operator or type. Only three acknowledged true results
+allow the next query to plan or call either definer routine. The writer guard
+executes once, its complete system/database/login/generation identity must
+match, then the runtime guard executes. Both original shared row locks last
+until the outer transaction ends. Function signature, language, volatility,
+planner-support, source and configuration checks retain their original gates.
+The pure preflight predicates share one READ COMMITTED snapshot; the independent
+guard statement still reads current authority and takes its original locks.
+These reads are never replaced by cached authority, and the five request
+transaction boundaries remain.
 
 The writer guard puts the complete namespace equality, `public` namespace and
 original relation kinds inside a CASE condition around PostgreSQL's native
@@ -155,8 +161,8 @@ there is no fallback write chain. Exact replay retains the existing evidence
 checks and never recreates consumed statistics or log jobs. Sealed fixtures
 retain their original statements and savepoints.
 
-A normal fresh runtime request issues 45 client SQL statements:
-Reserve 10, Prepare 9, SendUntilWritten 10, Observe 6 and Settle 10. Five BEGIN
+By static call-path count, a normal fresh runtime request issues 40 client SQL
+statements: Reserve 9, Prepare 8, SendUntilWritten 9, Observe 5 and Settle 9. Five BEGIN
 and five COMMIT calls are additional. Authentication, routing/group-version
 reads, ordinary logs and background projections are outside that count.
 
@@ -166,7 +172,7 @@ Callers discard the calculated result on failure before consuming a rate-limit
 slot, billing or sending. Initial authentication, the pre-consume point check,
 channel affinity and sensitive-check opening fences retain their contracts.
 By static call-path count, the fixed fixture makes 12 ordinary group-version
-reads per fresh hot request; this is separate from the 45 funded SQL statements above.
+reads per fresh hot request; this is separate from the 40 funded SQL statements above.
 
 ## Funding, request lifecycle and account caps
 

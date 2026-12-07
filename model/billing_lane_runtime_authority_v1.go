@@ -50,24 +50,22 @@ func (r *FundedLaneRuntimeV1) lockAuthority(tx *gorm.DB) error {
 		return ErrFundedLaneV1Unavailable
 	}
 	ctx := tx.Statement.Context
-	// Keep the session check separate: the catalog statements are only planned
-	// after the original search path, relation identities and isolation pass.
-	if !billingAdmissionObservedPredicate(native.QueryRowContext(ctx, ordinaryBillingAdmissionSessionSQL)) {
-		return ErrFundedLaneV1Unavailable
-	}
 	roster, ok := r.epoch.canonicalRoster()
 	if !ok {
 		return ErrFundedLaneV1Unavailable
 	}
-	var epochCatalog, runtimeCatalog bool
-	if err := native.QueryRowContext(ctx, fundedLaneV1CombinedCatalogSQL,
+	// All three predicates resolve only built-in relations, functions, operators
+	// and types. A hostile session cannot run user code while this query is
+	// planned; the original session and both complete catalogs must still pass.
+	var session, epochCatalog, runtimeCatalog bool
+	if err := native.QueryRowContext(ctx, fundedLaneV1PreflightSQL,
 		r.epoch.loginOID, r.epoch.ownerOID, r.epoch.databaseOID,
-		billingAdmissionWriterEpochGuardBody, fundedLaneV1RuntimeGuardBody).Scan(&epochCatalog, &runtimeCatalog); err != nil ||
-		!epochCatalog || !runtimeCatalog {
+		billingAdmissionWriterEpochGuardBody, fundedLaneV1RuntimeGuardBody).Scan(&session, &epochCatalog, &runtimeCatalog); err != nil ||
+		!session || !epochCatalog || !runtimeCatalog || ctx.Err() != nil || !r.valid() {
 		return ErrFundedLaneV1Unavailable
 	}
-	// Neither definer call may even be planned until both complete catalogs are
-	// acknowledged. CASE alone cannot fence IMMUTABLE evaluation by the planner.
+	// Neither definer call may even be planned until the session and both complete
+	// catalogs are acknowledged. CASE alone cannot fence IMMUTABLE evaluation.
 	if !billingAdmissionObservedPredicate(native.QueryRowContext(ctx, fundedLaneV1AuthorityGuardSQL,
 		r.epoch.generation, hex.EncodeToString(r.epoch.candidate[:]), roster,
 		r.epoch.systemID, r.epoch.databaseOID, r.epoch.loginOID)) || !r.valid() {
@@ -76,27 +74,43 @@ func (r *FundedLaneRuntimeV1) lockAuthority(tx *gorm.DB) error {
 	return nil
 }
 
-// Both are pure catalog reads. The original epoch predicate remains shared with
-// ordinary admission; parameters 1..4 retain its original meaning.
-const fundedLaneV1CombinedCatalogSQL = `SELECT (` + billingAdmissionWriterEpochCatalogSQL + `) IS TRUE,
+// These pure predicates share one READ COMMITTED snapshot. Their qualified
+// built-ins are safe to plan before the session result is known. The separate
+// next statement alone invokes the qualified definers and takes their locks.
+// IS TRUE rejects a missing scalar row or NULL; multiple rows remain an error.
+// Parameters 1..4 retain the epoch predicate's ordinary-admission meaning.
+const fundedLaneV1PreflightSQL = `SELECT (` + ordinaryBillingAdmissionSessionSQL + `) IS TRUE,
+ (` + billingAdmissionWriterEpochCatalogSQL + `) IS TRUE,
  (` + fundedLaneV1AuthorityCatalogSQL + `) IS TRUE`
 
 const fundedLaneV1AuthorityCatalogSQL = `SELECT
- n.nspowner=$2::pg_catalog.oid AND c.relowner=$2::pg_catalog.oid AND p.proowner=$2::pg_catalog.oid AND p.prosecdef AND p.provolatile='v'
- AND p.prokind='f' AND NOT p.proretset AND p.prorettype='pg_catalog.bool'::pg_catalog.regtype
- AND p.proparallel='u' AND p.prosupport::pg_catalog.oid=0::pg_catalog.oid AND lang.lanname='plpgsql'
- AND p.prosrc=$5 AND p.proconfig=ARRAY['search_path=pg_catalog','row_security=off']::text[]
- AND c.relkind='r' AND c.relpersistence='p' AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity
- AND NOT pg_catalog.has_schema_privilege($1::oid,n.oid,'CREATE')
- AND NOT pg_catalog.has_table_privilege($1::oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
- AND NOT pg_catalog.has_any_column_privilege($1::oid,c.oid,'INSERT,UPDATE,REFERENCES')
- AND pg_catalog.has_function_privilege($1::oid,p.oid,'EXECUTE')
- AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')
- FROM pg_catalog.pg_namespace n JOIN pg_catalog.pg_class c ON c.relnamespace=n.oid AND c.relname='installation'
- JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure('newapi_funded_lane_control_v1.require_runtime(pg_catalog.int8,pg_catalog.text)')::pg_catalog.oid
-  AND p.pronamespace=n.oid AND p.proname='require_runtime' AND p.pronargs=2
- JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang
- WHERE n.nspname='newapi_funded_lane_control_v1'`
+ n.nspowner OPERATOR(pg_catalog.=) $2::pg_catalog.int8::pg_catalog.oid
+ AND c.relowner OPERATOR(pg_catalog.=) $2::pg_catalog.int8::pg_catalog.oid
+ AND p.proowner OPERATOR(pg_catalog.=) $2::pg_catalog.int8::pg_catalog.oid AND p.prosecdef
+ AND p.provolatile OPERATOR(pg_catalog.=) 'v'::pg_catalog."char"
+ AND p.prokind OPERATOR(pg_catalog.=) 'f'::pg_catalog."char" AND NOT p.proretset
+ AND p.prorettype OPERATOR(pg_catalog.=) 'pg_catalog.bool'::pg_catalog.regtype::pg_catalog.oid
+ AND p.proparallel OPERATOR(pg_catalog.=) 'u'::pg_catalog."char"
+ AND p.prosupport::pg_catalog.oid OPERATOR(pg_catalog.=) 0::pg_catalog.oid
+ AND lang.lanname OPERATOR(pg_catalog.=) 'plpgsql'::pg_catalog.name
+ AND p.prosrc OPERATOR(pg_catalog.=) $5::pg_catalog.text
+ AND p.proconfig OPERATOR(pg_catalog.=) ARRAY['search_path=pg_catalog'::pg_catalog.text,'row_security=off'::pg_catalog.text]::pg_catalog.text[]
+ AND c.relkind OPERATOR(pg_catalog.=) 'r'::pg_catalog."char"
+ AND c.relpersistence OPERATOR(pg_catalog.=) 'p'::pg_catalog."char" AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity
+ AND NOT pg_catalog.has_schema_privilege($1::pg_catalog.int8::pg_catalog.oid,n.oid,'CREATE'::pg_catalog.text)
+ AND NOT pg_catalog.has_table_privilege($1::pg_catalog.int8::pg_catalog.oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES'::pg_catalog.text)
+ AND NOT pg_catalog.has_any_column_privilege($1::pg_catalog.int8::pg_catalog.oid,c.oid,'INSERT,UPDATE,REFERENCES'::pg_catalog.text)
+ AND pg_catalog.has_function_privilege($1::pg_catalog.int8::pg_catalog.oid,p.oid,'EXECUTE'::pg_catalog.text)
+ AND NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f'::pg_catalog."char",p.proowner))) a
+  WHERE a.grantee OPERATOR(pg_catalog.=) 0::pg_catalog.oid AND a.privilege_type OPERATOR(pg_catalog.=) 'EXECUTE'::pg_catalog.text)
+ FROM pg_catalog.pg_namespace n
+ JOIN pg_catalog.pg_class c ON c.relnamespace OPERATOR(pg_catalog.=) n.oid AND c.relname OPERATOR(pg_catalog.=) 'installation'::pg_catalog.name
+ JOIN pg_catalog.pg_proc p ON p.oid OPERATOR(pg_catalog.=) pg_catalog.to_regprocedure(
+  'newapi_funded_lane_control_v1.require_runtime(pg_catalog.int8,pg_catalog.text)'::pg_catalog.text)::pg_catalog.oid
+  AND p.pronamespace OPERATOR(pg_catalog.=) n.oid AND p.proname OPERATOR(pg_catalog.=) 'require_runtime'::pg_catalog.name
+  AND p.pronargs OPERATOR(pg_catalog.=) 2::pg_catalog.int2
+ JOIN pg_catalog.pg_language lang ON lang.oid OPERATOR(pg_catalog.=) p.prolang
+ WHERE n.nspname OPERATOR(pg_catalog.=) 'newapi_funded_lane_control_v1'::pg_catalog.name`
 
 // MATERIALIZED evaluates the qualified writer guard once. The scalar subquery
 // requires exactly one matching identity before the runtime guard can execute;

@@ -1,0 +1,65 @@
+{
+  "schema": "funded-authority-preflight-static-v1",
+  "source_root": "/workspace/scratch/8e02e9fbbd4c/new-api-authority",
+  "base_commit": "10c18326f2f0ec3c1ca8f0c953d85f93bf4b4144",
+  "production_files": {
+    "model/billing_account_admission_writer_epoch.go": "037c9ede1985fca5ab7125716ac87d8b3db9a1ce98d24b886e65921189d57423",
+    "model/billing_lane_runtime_authority_v1.go": "f23721bc17f6ebdc57513aa4da71a89499576303cda0277a091a63594e538fdb",
+    "ops/upgrade/lane-runtime-v1/README.md": "d8c0a4182f23e8c31789514194dafb26a5ee8a7016dd01e6d8e5f45a6d26b965"
+  },
+  "preserved_constants": {
+    "ordinaryBillingAdmissionSessionSQL": {
+      "unchanged_from_head": true,
+      "sha256": "1325612f9799fb3ee46344d0557772afda40ff363843f95bc33fe1d9fff926a2"
+    },
+    "billingAdmissionWriterEpochGuardBody": {
+      "unchanged_from_head": true,
+      "sha256": "8d196a19630c048a1b0c8dbf5bc46d89a2906e9ce2110d2f5f25b9427ed03e2f"
+    },
+    "fundedLaneV1RuntimeGuardBody": {
+      "unchanged_from_head": true,
+      "sha256": "5e840ae2020f485e9f91b0a4d07f21c978fed8671a41d8e68ac017eadd141abd"
+    },
+    "fundedLaneV1AuthorityGuardSQL": {
+      "unchanged_from_head": true,
+      "sha256": "0dc1b5a0625610a78852ae84e8230f5cee46e0169925df2c8de8f576d1584bd1"
+    }
+  },
+  "catalog_lexical_review": {
+    "billingAdmissionWriterEpochCatalogSQL": {
+      "no_bare_comparison_operators": true,
+      "no_implicit_IN_operators": true,
+      "all_written_casts_pg_catalog_qualified": true,
+      "sha256": "8611a7fc8168f533ec2ff021565b5f5f03029bc1d3c8643da31e46f9d0261ada"
+    },
+    "fundedLaneV1AuthorityCatalogSQL": {
+      "no_bare_comparison_operators": true,
+      "no_implicit_IN_operators": true,
+      "all_written_casts_pg_catalog_qualified": true,
+      "sha256": "83a2e15b3e4d967ae98af38421b6dc095f2f9c10c9bc31ceaae52cd0aa3bba52"
+    }
+  },
+  "preflight_constant": "fundedLaneV1PreflightSQL",
+  "preflight_columns": [
+    "session",
+    "epoch_catalog",
+    "runtime_catalog"
+  ],
+  "following_query": "unchanged fundedLaneV1AuthorityGuardSQL",
+  "expected_static_client_sql": {
+    "Reserve": 9,
+    "Prepare": 8,
+    "SendUntilWritten": 9,
+    "Observe": 5,
+    "Settle": 9,
+    "total": 40
+  },
+  "outer_transaction_count": 5,
+  "validation": {
+    "gofmt": true,
+    "git_diff_check": true,
+    "compiled": false,
+    "postgres_run": false
+  },
+  "note": "Static source qualification and review only; database parsing, negative cases and actual query count await the authorized isolated PostgreSQL window."
+}
