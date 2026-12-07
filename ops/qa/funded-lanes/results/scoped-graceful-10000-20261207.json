@@ -1,0 +1,1245 @@
+{
+  "schema": "funded-lanes-stage-summary-v1",
+  "profile": "diagnostic",
+  "overall_acceptance": false,
+  "critical_gates_accepted": false,
+  "failures": [
+    "financial",
+    "performance",
+    "pipeline_stability",
+    "provenance_and_profile"
+  ],
+  "checks": {
+    "financial": {
+      "accepted": false,
+      "reason": "owner remains financially unresolved after drain: 202612071039448849656138268d9d6g9F8Q7kT"
+    },
+    "graceful_shutdown": {
+      "accepted": true,
+      "evidence": {
+        "deadline_seconds": 180,
+        "exit_code": 0,
+        "inflight_original_ids": [
+          "202612071039417600258078268d9d6cSQEYrDd",
+          "202612071039418171932908268d9d6Wpv8fH2m",
+          "202612071039418822242268268d9d66knvkx5W",
+          "202612071039419365543578268d9d6AbYcco6J",
+          "202612071039420226041578268d9d6GD25fHT3",
+          "202612071039420703474988268d9d6PPf6FKLZ",
+          "202612071039421183752628268d9d6DMtrw50f",
+          "202612071039421794476468268d9d6mi3kc7P0",
+          "202612071039422387905368268d9d66GP9ojLs",
+          "202612071039422995019278268d9d6A5ILJODP",
+          "202612071039423578199538268d9d6ITyuSzhG",
+          "202612071039424175818438268d9d6Su8Hx12L",
+          "202612071039424813837688268d9d6gSgjDFWK",
+          "202612071039425379974188268d9d6Jg5kpWEI",
+          "202612071039425976139708268d9d69oCa2B8n",
+          "202612071039426568431698268d9d6W5gIpgQx",
+          "202612071039427211243358268d9d6LA62P98N",
+          "202612071039427778245848268d9d62iBnbzXL",
+          "202612071039428382602308268d9d6upfaEGnl",
+          "202612071039428991942468268d9d6gI0IlDGo",
+          "202612071039429596104538268d9d6toyPr5V8",
+          "202612071039430180169078268d9d6VOtDnEFE",
+          "202612071039430786452728268d9d6eJQefy7T",
+          "202612071039431382238018268d9d6WB0Gj5Uo",
+          "202612071039431985008438268d9d6mEOzQzha",
+          "202612071039432594609538268d9d6taX72GhG",
+          "202612071039433186259308268d9d6juqvPJNe",
+          "202612071039433829142028268d9d6YB71La8k",
+          "202612071039434376087018268d9d6CavsK2ps",
+          "202612071039435016992338268d9d6KP0i9vnJ",
+          "202612071039435574998098268d9d6066GgclD",
+          "202612071039436194343358268d9d6uSEXqcjc",
+          "202612071039436768717018268d9d64LxHvlMd",
+          "202612071039437390169638268d9d6H502GHo9",
+          "202612071039437970539938268d9d62dkAs7yD",
+          "202612071039438607445638268d9d6M8gKeuZr",
+          "202612071039439173246098268d9d6EkS9cXNz",
+          "202612071039439775753888268d9d64OX0YlCC",
+          "202612071039440448003758268d9d6FIlNFTJE",
+          "202612071039441019925478268d9d6ikjy9FYg",
+          "202612071039441576467648268d9d6ccprBeet",
+          "202612071039442213918608268d9d6RGkYgqJ7",
+          "202612071039442792481548268d9d6OCG3rUen",
+          "202612071039443402528178268d9d66OW35bVP",
+          "202612071039443995921348268d9d6cWwsa3Ec",
+          "202612071039446366775358268d9d6a69aQYxu",
+          "202612071039446834865608268d9d6ySSdtRdb",
+          "202612071039447574192158268d9d6Kl1IRkZB",
+          "202612071039447733024258268d9d6Faq9N8rd",
+          "202612071039448263494358268d9d6xQLucVPE",
+          "202612071039449128846748268d9d6n0wrHrDr",
+          "202612071039449550786548268d9d6Uuzzt0ep",
+          "202612071039449676225858268d9d6Pd6nuklT",
+          "202612071039450011500128268d9d6J0F0Ddja",
+          "202612071039452695007258268d9d6hzgCxs2b",
+          "202612071039453688495818268d9d6lbtEcC4T",
+          "202612071039454237332598268d9d6UnUXOM1w",
+          "202612071039454255259238268d9d6uTC0R8eP",
+          "202612071039454895321708268d9d6f1g61zxp",
+          "202612071039455535249818268d9d6VU3TnTw1",
+          "202612071039455802006238268d9d6eo6z9bbR",
+          "202612071039456022672708268d9d61glVicyl",
+          "202612071039456910030038268d9d6N13IQs5J",
+          "202612071039460295026118268d9d6nWuejcje",
+          "202612071039461371148218268d9d68zIJ3qU8",
+          "202612071039461616623398268d9d6UViE2f7i",
+          "202612071039461666923848268d9d6cPb7D9fZ",
+          "202612071039462033875368268d9d674oXs6Mk",
+          "202612071039463605799268268d9d6fW4ropbg",
+          "202612071039464567016628268d9d6ckE1mM7o",
+          "202612071039465683198308268d9d6KwBV2UUy",
+          "202612071039468130096798268d9d6K7rscB4E",
+          "202612071039468597711708268d9d6OYATufTJ",
+          "202612071039468787379948268d9d6ujTPyTyA",
+          "202612071039469144153628268d9d6fuheoTbA",
+          "202612071039469429873118268d9d6NkRaLEeC",
+          "202612071039469708141778268d9d6cVJSrHqn",
+          "202612071039469806730348268d9d6SOPvw2Ck",
+          "202612071039469974250328268d9d6EnL7do7T",
+          "202612071039470067387238268d9d6i8escqqS",
+          "202612071039470401168998268d9d6u2kG8Qm2",
+          "202612071039472417037228268d9d6VXwEjOwW",
+          "202612071039473445274008268d9d6f21dxP95",
+          "202612071039473702382308268d9d6B5H9ITZb",
+          "202612071039474049659298268d9d6Uu8Ns0zY",
+          "202612071039475172013128268d9d6WNWSrcJu",
+          "202612071039475791447268268d9d6xxuGkDVq",
+          "202612071039476389489698268d9d6eIjVSnrP",
+          "202612071039476606197958268d9d6YHTupBow",
+          "202612071039476967386898268d9d6RtCeGy6e",
+          "202612071039477328925648268d9d6pI3stztz",
+          "202612071039477577251628268d9d6JaOr7DY0",
+          "202612071039478184643338268d9d67k44uytQ",
+          "202612071039478363021368268d9d6qOMEoQX8",
+          "202612071039478652607268268d9d6eWgGLgvo",
+          "202612071039478775142608268d9d6xg34V3EC",
+          "202612071039479174456158268d9d62VS3mdqQ",
+          "202612071039480002337268268d9d60tV8Zzxe",
+          "202612071039480601671738268d9d60spOgpYD",
+          "202612071039481825143498268d9d6WaSqlUMZ",
+          "202612071039482686735118268d9d6dZaDy07c",
+          "202612071039484217313818268d9d6T6Y0ryYs",
+          "202612071039484457264328268d9d6jZCLBxRx",
+          "202612071039484796506918268d9d6DiZfo0yM",
+          "202612071039485396326378268d9d6BTkJMbK0",
+          "202612071039485966652808268d9d6vIE2Gc7g",
+          "202612071039486565398048268d9d6uGD1E1ut",
+          "202612071039487182554918268d9d6d0bwPAhr",
+          "202612071039488404035468268d9d6HQCSIAp8",
+          "202612071039488484335908268d9d6rzy9T6C9",
+          "202612071039489607680858268d9d62ebiz2bt",
+          "202612071039490171417728268d9d69fFYxD1G",
+          "202612071039490420615808268d9d6K4G0rFYM",
+          "202612071039491407644338268d9d6HevxvrMG",
+          "202612071039491751583758268d9d6aPELUPZw",
+          "202612071039492155925328268d9d6FK87Nl8p",
+          "202612071039492507431588268d9d6yP31TSAb",
+          "202612071039492684096888268d9d6DBEb2fVG",
+          "202612071039493166874738268d9d6zrqH3qUy",
+          "202612071039493790087518268d9d6NUnoqMd0",
+          "202612071039494369856888268d9d6nVXygzd4",
+          "202612071039494976012778268d9d6osBBfrdx",
+          "202612071039495592298578268d9d6ofBufpvR",
+          "202612071039496201576938268d9d69kSsc9hn",
+          "202612071039497407626158268d9d6zXmGwLp4",
+          "202612071039498029447298268d9d65QNc9dEq",
+          "202612071039498667549098268d9d6eJso9DX6",
+          "202612071039499317188488268d9d6InmnS21X",
+          "202612071039499854675268268d9d6qDYb49Fv",
+          "202612071039500696728568268d9d6Cb9r0i83",
+          "202612071039500750604808268d9d6ksmxpv6Z",
+          "202612071039501990612808268d9d6ctOaH8V6",
+          "202612071039502229297068268d9d6qPZkkYXZ",
+          "202612071039503398564348268d9d6LzakKM9c",
+          "202612071039504032430268268d9d6bgSE8Dwh",
+          "202612071039504645924168268d9d6O8tOrVW2",
+          "202612071039504887459808268d9d6xPlCstzw",
+          "202612071039505249535138268d9d6cK4atPZj",
+          "202612071039505849063098268d9d6rNEvHUL2",
+          "202612071039506395551138268d9d6BetoJ3E3",
+          "202612071039506574072788268d9d6R2MBx4nk",
+          "202612071039507007748088268d9d65fLlIhPE",
+          "202612071039507640990028268d9d6A72ViaAT",
+          "202612071039508258107588268d9d6mSD5JW0y",
+          "202612071039508289230358268d9d6ifebOmQg",
+          "202612071039509367289678268d9d6zkbJ86M0",
+          "202612071039509648927508268d9d68eVUJ4CO",
+          "202612071039511625650028268d9d6FMlVqCII",
+          "202612071039511772589878268d9d62erwjh4q",
+          "202612071039512162684658268d9d6mz4CVZiH",
+          "202612071039512232046218268d9d6GbQtqqpW",
+          "202612071039513001949608268d9d6ARIdZoCy",
+          "202612071039514788478448268d9d6n090UhL6",
+          "202612071039515039434088268d9d6o45D4e3P",
+          "202612071039516681725218268d9d6F0WbFkAl",
+          "202612071039519635467998268d9d6mPxMH1YG",
+          "202612071039520565507998268d9d6gfVkYfQz",
+          "202612071039521386133478268d9d6OonbMAEd",
+          "202612071039521766921148268d9d668s662qw",
+          "202612071039521971537248268d9d6mpga8RAf",
+          "202612071039524682791198268d9d6znWNm0T1",
+          "202612071039525045057368268d9d6YLdTJMif",
+          "202612071039525645127588268d9d63v1dOVr1",
+          "202612071039526794516588268d9d6pnDZT2tl",
+          "202612071039527364420328268d9d6O1Y6EU6J",
+          "202612071039527662910608268d9d6NHHUBRf7",
+          "202612071039528313553728268d9d6syy6NPlV",
+          "202612071039528636407008268d9d6rFJM5YeM",
+          "202612071039528808535738268d9d6oFgjQscX",
+          "202612071039529184530038268d9d65bCzbRrN",
+          "202612071039529392285728268d9d6EBLJVgZx",
+          "202612071039531382502928268d9d6Lkdtv2kg",
+          "202612071039531408114498268d9d644g5PutS",
+          "202612071039532417627958268d9d6RpYAvF3U",
+          "202612071039534647908238268d9d678ZJtU4g",
+          "202612071039534862708598268d9d6kA6ySMDo",
+          "202612071039536483839898268d9d6tXERVZ1J",
+          "202612071039536568788018268d9d6hFoHsSBt",
+          "202612071039536977686258268d9d6EjDKeLLW",
+          "202612071039537585576858268d9d6Rc2zWJuk",
+          "202612071039537588551838268d9d6MPQ1hB9H",
+          "202612071039537640040578268d9d6MpRvnJRq",
+          "202612071039538799718488268d9d6sXtCDdid",
+          "202612071039539370536808268d9d6kKRW0IjW",
+          "202612071039540102429988268d9d6fNqT7Uqt",
+          "202612071039541247431398268d9d66TKHIL7A",
+          "202612071039541895845368268d9d6aejyVm7X",
+          "202612071039542378242048268d9d6aMVO1slK",
+          "202612071039544849669668268d9d6fTjdzQ7b",
+          "202612071039545414477888268d9d63fhSh0O9",
+          "202612071039545970795328268d9d65oFZ2aNx",
+          "202612071039546528119278268d9d6Dxk8bW0y",
+          "202612071039546572342978268d9d63AD963Dq",
+          "202612071039547774117678268d9d6KGjUftU3",
+          "202612071039548412973208268d9d6YiTxtjOC",
+          "202612071039548590948208268d9d6GVQskzZD",
+          "202612071039548625714668268d9d6MAZtnl7T",
+          "202612071039549134102828268d9d6gTXbzFpF",
+          "202612071039552170149948268d9d6s42OHDnW",
+          "202612071039552601286128268d9d6Jp9xTkfn",
+          "202612071039552678040808268d9d6xrCEI07A",
+          "202612071039555618443548268d9d6JEc3cQD2",
+          "202612071039556281443528268d9d6yT7ovwjl",
+          "202612071039556844690098268d9d60CwkwbWe",
+          "202612071039558629211338268d9d6GWeoklGg",
+          "202612071039558740872028268d9d6E1T9ZzJG",
+          "202612071039559174215238268d9d666tHCRsD",
+          "202612071039562516026608268d9d69idazs6b",
+          "202612071039562788063798268d9d6eTdGTYVV",
+          "202612071039565048254488268d9d6eCMWkKRl",
+          "202612071039565687402848268d9d6BYgB4bNa",
+          "202612071039568766904228268d9d6VUEWXeLA",
+          "202612071039568851959728268d9d6v36Q5XCX",
+          "202612071039571594522678268d9d65OnbUcXk",
+          "202612071039571924196608268d9d6BfOV4Daj",
+          "202612071039572802730928268d9d6e2yFzvdV",
+          "202612071039573579386178268d9d6XrMnjZX6",
+          "202612071039574477551508268d9d6SnjDlqEm",
+          "202612071039574902495678268d9d6r4r8prqp",
+          "202612071039575409486008268d9d6XGgsmMqy",
+          "202612071039575623611328268d9d6PcCeJrA1",
+          "202612071039579014694398268d9d6Ui38bWRl",
+          "202612071039579065893808268d9d6lMG5tAmz",
+          "202612071039581678220218268d9d66ZYb3BDF",
+          "202612071039581935585508268d9d6d99btmxQ",
+          "202612071039582590051728268d9d6r6q12vAF",
+          "202612071039583192717608268d9d692lH7xd7",
+          "202612071039586174244288268d9d6eBQYMCzl",
+          "202612071039586799476188268d9d6bgF3C7Yl",
+          "202612071039587963787278268d9d6C0icVlU0",
+          "202612071039588027797938268d9d67FyZRf16",
+          "202612071039590277694028268d9d6cEdHBFU1",
+          "202612071039590294032328268d9d6q6n1OMz3",
+          "202612071039590588699598268d9d6vTdptcT0",
+          "202612071039590717977998268d9d6qxx3OwGb",
+          "202612071039590973618138268d9d6FU3xf5cm",
+          "202612071039591467262718268d9d69T7ROwei",
+          "202612071039592114233448268d9d6jEPwDtub",
+          "202612071039592644762988268d9d6JtDtvk76",
+          "202612071039593064409368268d9d6Z2BuwvuY",
+          "202612071039594178217368268d9d6lSLA5FcX",
+          "202612071039595284667178268d9d60TTutt5I",
+          "202612071039596401771838268d9d6qvBIw2eP",
+          "202612071039599977407648268d9d62GdeZVan",
+          "202612071040001246548118268d9d66KotT6mh",
+          "202612071040001768977098268d9d6oaUttJY2",
+          "202612071040002436838998268d9d6imVSWxan",
+          "202612071040003414520938268d9d6eJsE2pg0",
+          "202612071040003515507128268d9d6srxKnhV6",
+          "202612071040003672458598268d9d6X6P0PIHN",
+          "202612071040006268068378268d9d6fxgthY2s"
+        ],
+        "inflight_streams": 251,
+        "shutdown_seconds": 134.7613385690056,
+        "signal_after_arrivals_seconds": 1.0174171709950315
+      }
+    },
+    "performance": {
+      "accepted": false,
+      "reason": "arrival evidence omits scheduled requests"
+    },
+    "pipeline_stability": {
+      "accepted": false,
+      "reason": "pipeline stability failed: insufficient_unexcluded_steady_observation:ch_delivery, insufficient_unexcluded_steady_observation:lane_logs, insufficient_unexcluded_steady_observation:lane_statistics, insufficient_unexcluded_steady_observation:pg_projection"
+    },
+    "pool_isolation": {
+      "accepted": true,
+      "evidence": {
+        "funded_control": {
+          "configured_max_open": [
+            4
+          ],
+          "peak_in_use": 3,
+          "pool_identity": "0x146c45755860",
+          "samples": 33,
+          "wait_count": 0,
+          "wait_duration_ms": 0.0
+        },
+        "funded_requests": {
+          "configured_max_open": [
+            16
+          ],
+          "peak_in_use": 16,
+          "pool_identity": "0x146c4658f520",
+          "samples": 33,
+          "wait_count": 12465,
+          "wait_duration_ms": 18630862.026502
+        },
+        "ordinary": {
+          "configured_max_open": [
+            16
+          ],
+          "peak_in_use": 16,
+          "pool_identity": "0x146c45d8c5b0",
+          "samples": 33,
+          "wait_count": 40431,
+          "wait_duration_ms": 7282621.19993
+        }
+      }
+    },
+    "postgres_observation": {
+      "accepted": true,
+      "evidence": {
+        "deadlocks": 0,
+        "minimum_disk_free_bytes": 8016650240,
+        "peak_backends": 58,
+        "peak_database_bytes": 64739007,
+        "peak_io_waiters": 1,
+        "peak_lock_waiters": 1,
+        "peak_wal_bytes": 117440512,
+        "sample_query_ms": {
+          "max": 107.42117499466985,
+          "p50": 41.786817004322074,
+          "p95": 86.91675199952442,
+          "p99": 107.42117499466985,
+          "samples": 93
+        },
+        "samples": 93,
+        "wait_semantics": "sampled simultaneous PG waiters; per-ID phase durations and sql.DB waits are reported separately"
+      }
+    },
+    "provenance_and_profile": {
+      "accepted": false,
+      "reason": "[Errno 2] No such file or directory: '/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/campaign-result.json'"
+    },
+    "raw_exports": {
+      "accepted": true,
+      "evidence": {
+        "cancellations": 0,
+        "deliveries": 4426,
+        "funding-transfers": 64,
+        "grants": 64,
+        "lane-applied": 4398,
+        "lane-log-pending": 0,
+        "lane-pending": 0,
+        "lane-totals": 64,
+        "ledger": 120,
+        "outbox": 4426,
+        "owners": 4661,
+        "pg-applied": 4426,
+        "pg-buckets": 2,
+        "returns": 0,
+        "settlements": 4398,
+        "sinks": 1,
+        "tokens-after": 2,
+        "tokens-before": 2,
+        "usage": 4661,
+        "usage-evidence": 4398,
+        "used-returns": 0,
+        "wallets-after": 2,
+        "wallets-before": 2
+      }
+    }
+  },
+  "provenance": {
+    "actual_runner_pid": 5,
+    "binary": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-cdf8128e/gateway",
+    "binary_sha256": "beb861f8dd5361e398c98ac3f0c72f9695767c0ec8d80aac1d817565c4757e1d",
+    "build_settings": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "0",
+      "GOAMD64": "v1",
+      "GOARCH": "amd64",
+      "GOOS": "linux",
+      "vcs": "git",
+      "vcs.modified": "false",
+      "vcs.revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+      "vcs.time": "2026-12-07T10:36:11Z"
+    },
+    "component_binaries": {
+      "exporter": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+          "vcs.time": "2026-12-07T10:36:11Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-cdf8128e/exporter",
+        "sha256": "853d9d9b051f44f76faba10867d0ccc516894de2e909a05f5b5ec27369cd476f"
+      },
+      "projector": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+          "vcs.time": "2026-12-07T10:36:11Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-cdf8128e/projector",
+        "sha256": "871ef34ea1e16567ca3b9693d8b00c9a79e205d7323bb588aab97f94140fa955"
+      },
+      "seed": {
+        "build_settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-tags": "funded_lane_qa",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false",
+          "vcs.revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+          "vcs.time": "2026-12-07T10:36:11Z"
+        },
+        "path": "/home/agent/.cache/newapi-funded-8e02e9fbbd4c/bin/release-cdf8128e/funded-seed",
+        "sha256": "433743525cf9c1e36a6d582e846668efc45729e7943113a74b7197850db06c62"
+      }
+    },
+    "configuration_sha256": "1e10e870059e68f306e18541892ea30ce3cf3d03903c92d0da53b438537b04b5",
+    "go": "go version go1.27.4 linux/amd64",
+    "harness_sha256": {
+      "ops/qa/funded-lanes/.gitignore": "6feaded4e28ea86e001a6751b4e3d960e8b7c31b9616ff9936b79297086e809b",
+      "ops/qa/funded-lanes/README.md": "7938f663b565d685fbb4daf8178597358ea697942aa3fa671f1bafb7554af3f6",
+      "ops/qa/funded-lanes/analytics.py": "34c2fde17fb9d87344f537edf3076d38a182a6c0c0dbfd14268d4067db51b218",
+      "ops/qa/funded-lanes/bootstrap.py": "c594ebac48d4f8437d73384bcf8c11540a49389df22a4845277fccbb68c7cd85",
+      "ops/qa/funded-lanes/campaign.py": "60e504debb1404d533d906a3dc3cabaf5b0844b050f4340c063faf348c3436b4",
+      "ops/qa/funded-lanes/check.py": "974a6862433bbe3bd9255f8176eee3edf6c34240aac56fcbca599b49c1d8fc6e",
+      "ops/qa/funded-lanes/common.py": "e1d7e149ebcfadcff20bbd0349a1b96c3a3355bacc799d0c0ec898cb709b7d22",
+      "ops/qa/funded-lanes/drain.py": "4b19a45a16ff2e441905d51d2f81a87dd6384a92f3615b72f343245bb91ca90c",
+      "ops/qa/funded-lanes/export.py": "940778e2d7abe3b0ea117ab9298a37ae2161282622544ad8866a06386d3bb4f1",
+      "ops/qa/funded-lanes/extract_traces.py": "f02684d6af80ad9282d823d140bc7e73a40983d19e5ee0ba5fe407cfaaa1e52b",
+      "ops/qa/funded-lanes/faults.py": "eea4a811199efa40bc68342bf180cb042c932c3e9b2708b4e234e6a5eae6f047",
+      "ops/qa/funded-lanes/fixture.py": "10cef8475332fd3aefb9e4ecd24dd3b3e473cc97980e5ad9ca56f718107f16fb",
+      "ops/qa/funded-lanes/gateway_crash_check.py": "eda59c73244e46335e4093e2136e6067cbe5e91faaf1ad0ecdceb7c8f605cb1f",
+      "ops/qa/funded-lanes/gateway_crash_runner.py": "df85f725cb61ac842d10fddb83d4bd78e935fd2edc2b193bdcd3bba5b51dc389",
+      "ops/qa/funded-lanes/limits.delayed-headers.json": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11",
+      "ops/qa/funded-lanes/limits.example.json": "eecad48e5e2aae2607e2e0a3b0033691427fd425fd5871811b601df1624a1cc0",
+      "ops/qa/funded-lanes/make_campaign.py": "508084e0af374ad2ba34a96b560023804f3c974bedcf1f5d4ac4a35cf4a847ad",
+      "ops/qa/funded-lanes/performance.py": "fc202ce527a821f636d3ba1c2b822d087bd38db90fd5662e5a61deae9dfcdb8f",
+      "ops/qa/funded-lanes/pipeline_observation.py": "1c6d2da580c2203ae1929e6ffd62db14f664f349cec551949b96fed129f579a1",
+      "ops/qa/funded-lanes/provenance.py": "1bcfce762501bddc481f02afa35e52fa70ce94fac656325877fecaf9bde785ce",
+      "ops/qa/funded-lanes/reconcile.py": "0ff6b426b7458f1071af355acae11b171f3a8c829cb84f8ae7798c8560fd1c00",
+      "ops/qa/funded-lanes/results/campaign-plan-880e8263-20261207.json": "4978d8e2bba7c121ef55720ccf77d75b169abf98aad840616dd12c409f08cda9",
+      "ops/qa/funded-lanes/results/campaign-plan-bf5437fb-20261207.json": "3069bcd84b87ae324df64ab628e1278b2ad0183ab293fa9c48b008566294171b",
+      "ops/qa/funded-lanes/results/campaign-plan-c3a45d1e-20261207.json": "a5613b1a1ddbb6db095a578b952b136d1be2457421c0ea224d8c896335127747",
+      "ops/qa/funded-lanes/results/capacity-window-bf5437fb-20261207.json": "6ed6f43aebc96c899abfe0a4691a58a793d63f5f2f7c5710bf2b6719d9d3f442",
+      "ops/qa/funded-lanes/results/capacity32-bf5437fb-20261207.json": "4e0b6da6094500991a0fba7d89c0291b5d3d1986751106a7d15088165d7042cf",
+      "ops/qa/funded-lanes/results/capacity32-config-bf5437fb-20261207.json": "946084013a3310c67f2653171e272bb63a35cef2410161ac7500b054102b4b15",
+      "ops/qa/funded-lanes/results/capacity32-held-bf5437fb-20261207.json": "332ab124df5fe69475427947e4658ceeff70bddbfeac82c1951aba5dcc2e7423",
+      "ops/qa/funded-lanes/results/capacity32-plan-bf5437fb-20261207.json": "7b0805639f1bbdbaf6f079f07fd9bd3cede6d8e2cd24bf078c34b5bec27c65e7",
+      "ops/qa/funded-lanes/results/capacity32-readonly-bf5437fb-20261207.json": "8069c95aa84843d8568e65821422445b4463dde2dd3310fbfa49e31a924eec5a",
+      "ops/qa/funded-lanes/results/capacity32-setup-bf5437fb-20261207.py": "d62079b20c8d5d607965bd3d73b4db2f4e8753b5195cc78bf7b30e73c4aa12f4",
+      "ops/qa/funded-lanes/results/combined-fault-02fc8cb6-20261207.json": "97dd1bb9049a3609e75df283aea5f7c55e2cc9a7c1612e43dcf8414f1c0eff67",
+      "ops/qa/funded-lanes/results/evidence-880e8263-20261207.json": "ee22062ff38ce4165308883a8fdc1f9f93dc98492969cc6ac8964c3ad2458e78",
+      "ops/qa/funded-lanes/results/graceful-10000-bf5437fb-20261207.json": "c45a17a95358925eb9bc8fa3a052b7f1251a861285760b4fad6cda8885f237fb",
+      "ops/qa/funded-lanes/results/graceful-held-bf5437fb-20261207.json": "395a74cb8af34a645801d26c439061569870df9dad79f9a868c5e91a17be89e0",
+      "ops/qa/funded-lanes/results/graceful-pg-ch-02fc8cb6-20261207.json": "26521bdeabbca0c8d1271c9086a759184a719a7c06a5e2cd207708a240a13e0f",
+      "ops/qa/funded-lanes/results/graceful-pg-ch-20261207.json": "9799c902b4324068ba2de7997a3a04d6b5fdb74d2a18196f43f8052dddc40a38",
+      "ops/qa/funded-lanes/results/graceful-pg-ch-8e85a460-20261207.json": "14ab30abeee7f93f79a2dfac0645222d4657e9ac1cb3d8de04dc0fbc19ac4060",
+      "ops/qa/funded-lanes/results/graceful-pg-ch-c3a45d1e-20261207.json": "90185cd7d62f842b822cf4960ff0f452c40175e4b0bb53d7a55b3c612c20b9c2",
+      "ops/qa/funded-lanes/results/graceful-readonly-bf5437fb-20261207.json": "32bc63afd7c3b9fdc7cc670e1cc65c4fa2185d6519e65bac2e410e4a27446418",
+      "ops/qa/funded-lanes/results/headers-after-20261207.json": "a68ca9b918493bad910c139a91873c5829aa442ebb5c47ea166e52567cda95cd",
+      "ops/qa/funded-lanes/results/headers-before-20261207.json": "8fd024c29227e7fb106f08d0367e6d384356c946047b022469a5cea4853a55aa",
+      "ops/qa/funded-lanes/results/headers-comparison-20261207.md": "5b8f852860f4cee1b246bb9598167ae19605fdfb3105dec1a28be3f498c5bb24",
+      "ops/qa/funded-lanes/results/interrupted-steady-20261207.json": "a05f0c211071415b062a573ca57bafbce83a49795f773cb1d95667d6090d8a74",
+      "ops/qa/funded-lanes/results/profile-10000-c3a45d1e-20261207.json": "d926010cb8edba3af4b6daf4cc4edaaed7bd8040312ef8cdffd38ddd7ed41dba",
+      "ops/qa/funded-lanes/results/profile-cpu-cumulative-c3a45d1e-20261207.txt": "ba1a5764262ecd22c5986e4625f4ebddfba8a0b97f50d48bcd6425886dd82875",
+      "ops/qa/funded-lanes/results/profile-pool-waiters-c3a45d1e-20261207.json": "786e0cde07954893a6b22bb89617d45451e94d38963ac0ff7a57b3bb9e7293f1",
+      "ops/qa/funded-lanes/results/projector-cli-c3a45d1e-20261207.json": "6569e6f9c9278ca74caa3e43e1e4fd13247a9576d83eb46f87512b17aa5a83af",
+      "ops/qa/funded-lanes/results/release-02fc8cb6.json": "086cadab62f2b98dcd32bb28f492d5a8a2f64ba8afab266064d3b5ee32a5959e",
+      "ops/qa/funded-lanes/results/release-4ebe2430.json": "3cab65fc5ac0e677b56bf9b210ddd1355fa5b596f0a42b609fdb86ea7c84ddb1",
+      "ops/qa/funded-lanes/results/release-880e8263-20261207.json": "6f33b42a0afec674cb93365c85d38d44ae2d79f6ebdc5355cefb71596ce398bc",
+      "ops/qa/funded-lanes/results/release-8e85a460.json": "29061a54cc3d95020f5e1da5acb2d35f9a7bfaa49d41ec27659db108662b2e12",
+      "ops/qa/funded-lanes/results/release-bf5437fb-20261207.json": "24aaa4b683d5f2e22a45d849b16496462d003e1cb157c6e0dfacd8b77f014fad",
+      "ops/qa/funded-lanes/results/release-c3a45d1e-20261207.json": "89c3358aa52ae4e3204220d8f7de49ca44568710d0cf4864b1b3a36e8d5d95b9",
+      "ops/qa/funded-lanes/results/request-path-regressions-20261207.json": "f072d295073e19851c762b074f7127c080e257de6800f3af2012c0a7ea5c3660",
+      "ops/qa/funded-lanes/results/sql-roundtrip-regressions-20261207.json": "7feea1cbaf6701fa5cf5f9d1b525d1433ae6bc8f9e6ae832088decb11a4e5213",
+      "ops/qa/funded-lanes/results/sql49-go-profile-20261207.json": "96938d28aeb05066daf21cdc7c20e9d5eb09f37102e1e7414794099759437ade",
+      "ops/qa/funded-lanes/results/sql49-graceful-10000-20261207.json": "007dcfa882fe25aa29d1a9dc3604185003d6d013bdaad2c43f7d73a93bd8b0b7",
+      "ops/qa/funded-lanes/results/sql49-graceful-10000-held-20261207.json": "4e87e1333de78a8969aecb4c056bca12c4b83653efe4c947f5fcab78bad927f4",
+      "ops/qa/funded-lanes/results/sql49-graceful-10000-readonly-20261207.json": "1f89a90ab1dd061d8cf907e3b958ba3a5047f0c50be07e052e3ed6bf300b2da8",
+      "ops/qa/funded-lanes/results/sql49-pg-arrival-cost-20261207.json": "6e03cc8d7d7bf65ffb761a63ac027cc2cbd2ca72397e67feda8b2164cf77b17a",
+      "ops/qa/funded-lanes/results/sql49-pg-profile-20261207.json": "8e33ceb465e0d2175790335c193e3b8b34ab9135da40abd16cf2d568ca003eda",
+      "ops/qa/funded-lanes/results/sql49-pg-profile-plan-20261207.json": "4023d6b79d2a65b5a9d841150e65900de4113db5bb5c644df9593c736b98c302",
+      "ops/qa/funded-lanes/results/sql49-unresolved-20-20261207.json": "13b029b5647dacf8a4bbc0cf3f580fa3f343faa33454d2930d31f328590c6b93",
+      "ops/qa/funded-lanes/results/steady-8e85a460-20261207.json": "0cfacc640901f914e054a8004ff84ee064ebdac548440d01cd0c17a83a6e2843",
+      "ops/qa/funded-lanes/results/steady-diagnosis-8e85a460-20261207.md": "b72442eef827dcae7fb124414d82c5eda6f1c9f8ba41280ebb9bec837526a469",
+      "ops/qa/funded-lanes/results/steady-performance-diagnosis-8e85a460-20261207.json": "e22ea39d3c0205ccf7b639e16db2fc33d323f094d7f090b9b6301cc78a27df49",
+      "ops/qa/funded-lanes/results/steady-postgres-correlation-8e85a460-20261207.json": "7d06153b88f4294499e15f6507efad84503a93a2c1ef1026acc715b391c98e46",
+      "ops/qa/funded-lanes/results/step10000-c3a45d1e-20261207.json": "8ea980b0ff98afe82bae1c3323d331f2be0e64b3432b4f69b5db47391995499c",
+      "ops/qa/funded-lanes/results/step10000-held-conservation-c3a45d1e-20261207.json": "86222ee6651e9e3d93a15dd191f9408f337840f420dafda0804bafa15243f1f1",
+      "ops/qa/funded-lanes/results/step10000-prefault-log-volume-c3a45d1e-20261207.json": "67139d2644e7c781e0971bbea966c75e04d8c93ad9a825741f86e19752ceacf6",
+      "ops/qa/funded-lanes/results/step10000-prefault-resource-c3a45d1e-20261207.json": "587672aef75b57acf753582ee12a59871daa9bc661c7652a2f20e848e33cd1db",
+      "ops/qa/funded-lanes/results/step10000-read-only-reopen-c3a45d1e-20261207.json": "e536d7d4261a58dd5de6d48efe8b8731f42a6b47c8cb5cf5dbcc3ca8e199ffc4",
+      "ops/qa/funded-lanes/results/step5000-02fc8cb6-20261207.json": "1df7b547f6985d5404af67f3e8a8c1071ae49a009c8fb0f15971287427dbc85b",
+      "ops/qa/funded-lanes/results/step5000-c3a45d1e-20261207.json": "4f5a7ebc92b451b54589d3194fabf4ddd6353d8be882ef32c8027272d3d3299e",
+      "ops/qa/funded-lanes/results/step5000-diagnosis-02fc8cb6-20261207.json": "5ac81e9b2066aaaa58a78a2dba4bdfd9a9a75d4f456f33d54de7738537aaf403",
+      "ops/qa/funded-lanes/results/step5000-diagnosis-02fc8cb6-20261207.md": "2f8a707a244dfd252c8c64068737ab44b1e602b962307c3935b0e94131f31ce8",
+      "ops/qa/funded-lanes/results/writer-epoch-original-plan-20261207.json": "1f133a2f0b279b1c8b9c8f7fa1cebaf68fe536c190cb0f21bbd15df68f6eb7f6",
+      "ops/qa/funded-lanes/results/writer-epoch-scope-microbench-20261207.json": "a3c56ca3cff8e2955ba72d65a333115bd87316e5ca5cdc087b2b4aef1f3ec8b3",
+      "ops/qa/funded-lanes/results/writer-epoch-scope-regressions-20261207.json": "7b4819471086363b80463781289f8d2a8ce3ec971b925256efd09bdb7fb01c79",
+      "ops/qa/funded-lanes/results/writer-epoch-scoped-plan-20261207.json": "d7334a499df1c15d868007327a0ca226c4c19ca89887533c776fe4e8abc4ae73",
+      "ops/qa/funded-lanes/seed.go": "a56cf3b9864fdeb76b9f8c6f22875e91685cbd59a56887ba9f82288470bd6fe4",
+      "ops/qa/funded-lanes/smoke.py": "3a8a1922e6d965465ee13e7f6f7187246a14b8be621e990e2b4452400d914006",
+      "ops/qa/funded-lanes/test_faults.py": "84ca1eceb95d567d4e32c94e4fbe152e0fa301107c5bf687c72a6df62cba4e65",
+      "ops/qa/funded-lanes/test_harness.py": "efccffcf04b8b67fb073346aacea2d58227e7999fc087678ecd94cf8bba6dfcc",
+      "ops/qa/funded-lanes/test_pipeline_observation.py": "6c0c973761ca0ebb02d312e316e230fe39d87e579a29e7a851a6629556170e4b",
+      "ops/qa/funded-lanes/test_reconcile.py": "f3f5b84726d568feda2a8fca1ba53fc4f8c477e0417d6a72bc0682057f5563af",
+      "ops/qa/funded-lanes/test_request_connections.py": "37c31f83ba27f8c9957e614fd32b736f4ec8919b4ffb87722cac3aa4e3e75160",
+      "ops/qa/funded-lanes/workload.py": "94b94c432ad2e52dbede1a7248f0cb8913f96f52934e6cdb6bef06c8d458929b"
+    },
+    "qualification_candidate": true,
+    "schema": "funded-lanes-provenance-v1",
+    "source_clean": true,
+    "source_revision": "cdf8128e4d4171d44545f9932d59455fcc7d176f",
+    "source_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source_tree": "6e55110d8c330386d56181f9aa29099d251f2482"
+  },
+  "load": {
+    "active_after_drain": 0,
+    "active_at_plateau_end": 2767,
+    "arrival_seconds": 29.579183285997715,
+    "control_rpm": 60,
+    "counter": "perf_counter",
+    "drain_seconds": 135.9089560220018,
+    "first_ms": {
+      "max": 30451.48353399418,
+      "p50": 12966.477276997466,
+      "p95": 23942.5751939998,
+      "p99": 27041.089193997323,
+      "samples": 4661
+    },
+    "fixture_id": "ceb32d7d116b",
+    "headers_delay_seconds": 2.0,
+    "interrupted": true,
+    "long_every": 10,
+    "max_inflight": 4096,
+    "max_schedule_lag_ms": 500,
+    "mock_after_drain": {
+      "active": 0,
+      "content_streams": 0,
+      "delay_ms": 20,
+      "fixture_id": "ceb32d7d116b",
+      "headers_delay_seconds": 2.0,
+      "model": "gpt-4o-mini",
+      "peak": 1048,
+      "pid": 86,
+      "received": 4661,
+      "schema": "funded-lanes-mock-v1",
+      "stream_seconds": 120
+    },
+    "mock_at_start": {
+      "active": 0,
+      "content_streams": 0,
+      "delay_ms": 20,
+      "fixture_id": "ceb32d7d116b",
+      "headers_delay_seconds": 2.0,
+      "model": "gpt-4o-mini",
+      "peak": 0,
+      "pid": 86,
+      "process": {
+        "cmdline_bytes": 392,
+        "cmdline_sha256": "f857e003a9b81c07a334b5df0ffb431c6adabda64b0afacf8a7604b2e82ff070",
+        "exe": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+        "pid": 86,
+        "start_ticks": 4004180
+      },
+      "received": 0,
+      "schema": "funded-lanes-mock-v1",
+      "stream_seconds": 120
+    },
+    "outcomes": {
+      "client_error": 191,
+      "gateway_reject": 107,
+      "success": 4661
+    },
+    "peak_client_active": 2770,
+    "pid": 5,
+    "planned": {
+      "control": 30,
+      "hot": 5000
+    },
+    "plateau_seconds": 30,
+    "retry_count": 0,
+    "rpm": 10000,
+    "run": "54b7bc0aadca",
+    "schema": "funded-lanes-load-summary-v1",
+    "started_counter": 40109.757221006,
+    "started_wall": 1796639981.7550952,
+    "stream_seconds": 120,
+    "unissued_after_stop": 71
+  },
+  "cleanup": {
+    "all_owned_processes_stopped": true,
+    "failures": []
+  },
+  "lane_distribution": {
+    "funded_grants": 64,
+    "used_lanes": 64,
+    "max_owner_history": 90,
+    "max_single_lane_committed_pending": 55,
+    "per_lane": [
+      {
+        "lane_id": "qa_ceb32d7d116b_0",
+        "epoch": 1,
+        "owners": 81,
+        "peak_committed_pending": 41
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_1",
+        "epoch": 1,
+        "owners": 64,
+        "peak_committed_pending": 40
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_10",
+        "epoch": 1,
+        "owners": 61,
+        "peak_committed_pending": 28
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_11",
+        "epoch": 1,
+        "owners": 79,
+        "peak_committed_pending": 44
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_12",
+        "epoch": 1,
+        "owners": 71,
+        "peak_committed_pending": 37
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_13",
+        "epoch": 1,
+        "owners": 61,
+        "peak_committed_pending": 36
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_14",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 35
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_15",
+        "epoch": 1,
+        "owners": 70,
+        "peak_committed_pending": 43
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_16",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 32
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_17",
+        "epoch": 1,
+        "owners": 72,
+        "peak_committed_pending": 42
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_18",
+        "epoch": 1,
+        "owners": 65,
+        "peak_committed_pending": 35
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_19",
+        "epoch": 1,
+        "owners": 85,
+        "peak_committed_pending": 46
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_2",
+        "epoch": 1,
+        "owners": 73,
+        "peak_committed_pending": 38
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_20",
+        "epoch": 1,
+        "owners": 90,
+        "peak_committed_pending": 51
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_21",
+        "epoch": 1,
+        "owners": 87,
+        "peak_committed_pending": 44
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_22",
+        "epoch": 1,
+        "owners": 63,
+        "peak_committed_pending": 40
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_23",
+        "epoch": 1,
+        "owners": 62,
+        "peak_committed_pending": 27
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_24",
+        "epoch": 1,
+        "owners": 61,
+        "peak_committed_pending": 35
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_25",
+        "epoch": 1,
+        "owners": 58,
+        "peak_committed_pending": 32
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_26",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 35
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_27",
+        "epoch": 1,
+        "owners": 68,
+        "peak_committed_pending": 34
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_28",
+        "epoch": 1,
+        "owners": 80,
+        "peak_committed_pending": 44
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_29",
+        "epoch": 1,
+        "owners": 83,
+        "peak_committed_pending": 41
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_3",
+        "epoch": 1,
+        "owners": 79,
+        "peak_committed_pending": 36
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_30",
+        "epoch": 1,
+        "owners": 73,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_31",
+        "epoch": 1,
+        "owners": 76,
+        "peak_committed_pending": 44
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_32",
+        "epoch": 1,
+        "owners": 77,
+        "peak_committed_pending": 42
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_33",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 41
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_34",
+        "epoch": 1,
+        "owners": 79,
+        "peak_committed_pending": 37
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_35",
+        "epoch": 1,
+        "owners": 75,
+        "peak_committed_pending": 32
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_36",
+        "epoch": 1,
+        "owners": 80,
+        "peak_committed_pending": 39
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_37",
+        "epoch": 1,
+        "owners": 69,
+        "peak_committed_pending": 38
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_38",
+        "epoch": 1,
+        "owners": 76,
+        "peak_committed_pending": 39
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_39",
+        "epoch": 1,
+        "owners": 78,
+        "peak_committed_pending": 36
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_4",
+        "epoch": 1,
+        "owners": 69,
+        "peak_committed_pending": 36
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_40",
+        "epoch": 1,
+        "owners": 64,
+        "peak_committed_pending": 32
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_41",
+        "epoch": 1,
+        "owners": 66,
+        "peak_committed_pending": 33
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_42",
+        "epoch": 1,
+        "owners": 77,
+        "peak_committed_pending": 40
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_43",
+        "epoch": 1,
+        "owners": 74,
+        "peak_committed_pending": 34
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_44",
+        "epoch": 1,
+        "owners": 79,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_45",
+        "epoch": 1,
+        "owners": 75,
+        "peak_committed_pending": 38
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_46",
+        "epoch": 1,
+        "owners": 66,
+        "peak_committed_pending": 37
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_47",
+        "epoch": 1,
+        "owners": 75,
+        "peak_committed_pending": 41
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_48",
+        "epoch": 1,
+        "owners": 72,
+        "peak_committed_pending": 35
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_49",
+        "epoch": 1,
+        "owners": 82,
+        "peak_committed_pending": 46
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_5",
+        "epoch": 1,
+        "owners": 69,
+        "peak_committed_pending": 33
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_50",
+        "epoch": 1,
+        "owners": 59,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_51",
+        "epoch": 1,
+        "owners": 77,
+        "peak_committed_pending": 34
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_52",
+        "epoch": 1,
+        "owners": 68,
+        "peak_committed_pending": 36
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_53",
+        "epoch": 1,
+        "owners": 71,
+        "peak_committed_pending": 37
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_54",
+        "epoch": 1,
+        "owners": 71,
+        "peak_committed_pending": 32
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_55",
+        "epoch": 1,
+        "owners": 68,
+        "peak_committed_pending": 35
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_56",
+        "epoch": 1,
+        "owners": 84,
+        "peak_committed_pending": 55
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_57",
+        "epoch": 1,
+        "owners": 72,
+        "peak_committed_pending": 35
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_58",
+        "epoch": 1,
+        "owners": 70,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_59",
+        "epoch": 1,
+        "owners": 84,
+        "peak_committed_pending": 46
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_6",
+        "epoch": 1,
+        "owners": 72,
+        "peak_committed_pending": 37
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_60",
+        "epoch": 1,
+        "owners": 83,
+        "peak_committed_pending": 38
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_61",
+        "epoch": 1,
+        "owners": 78,
+        "peak_committed_pending": 39
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_62",
+        "epoch": 1,
+        "owners": 66,
+        "peak_committed_pending": 24
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_63",
+        "epoch": 1,
+        "owners": 65,
+        "peak_committed_pending": 37
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_7",
+        "epoch": 1,
+        "owners": 62,
+        "peak_committed_pending": 31
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_8",
+        "epoch": 1,
+        "owners": 67,
+        "peak_committed_pending": 33
+      },
+      {
+        "lane_id": "qa_ceb32d7d116b_9",
+        "epoch": 1,
+        "owners": 63,
+        "peak_committed_pending": 29
+      }
+    ],
+    "pending_semantics": "Per-lane committed peaks from complete terminal event open_before; different lane peaks are not simultaneous and are not summed"
+  },
+  "fixture_resources": {
+    "postgres_settings": {
+      "TimeZone": "UTC",
+      "checkpoint_completion_target": "0.9",
+      "checkpoint_timeout": "300",
+      "fsync": "on",
+      "full_page_writes": "on",
+      "log_checkpoints": "on",
+      "max_connections": "192",
+      "max_wal_size": "1024",
+      "min_wal_size": "32",
+      "server_version": "18.6 (Debian 18.6-1.pgdg13+2)",
+      "shared_buffers": "16384",
+      "synchronous_commit": "on",
+      "track_io_timing": "on",
+      "track_wal_io_timing": "on",
+      "wal_buffers": "512",
+      "wal_compression": "off"
+    },
+    "postgres_setting_units": {
+      "checkpoint_timeout": "s",
+      "max_wal_size": "MB",
+      "min_wal_size": "MB",
+      "shared_buffers": "8kB",
+      "wal_buffers": "8kB"
+    },
+    "disk_budget": {
+      "minimum_start_free_mib": 3072,
+      "observed_start_free_bytes": 8253857792,
+      "postgres_max_wal_mib": 1024
+    }
+  },
+  "resource_observation": {
+    "semantics": "Raw counter differences between the first and last samples inside arrivals; excludes counter resets. These are database/cgroup observations, not attribution of all host work to the candidate.",
+    "arrival_samples": 5,
+    "first_seconds": 4.896796941997309,
+    "last_seconds": 25.24354655099887,
+    "wal": {
+      "stats_reset_equal": true,
+      "first_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+      "last_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+      "delta": {
+        "wal_records": 247978,
+        "wal_fpi": 24,
+        "wal_bytes": 31315692,
+        "wal_buffers_full": 0
+      }
+    },
+    "checkpointer": {
+      "stats_reset_equal": true,
+      "first_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+      "last_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+      "delta": {
+        "num_timed": 0,
+        "num_requested": 0,
+        "num_done": 0,
+        "write_time": 0,
+        "sync_time": 0,
+        "buffers_written": 0
+      }
+    },
+    "database": {
+      "stats_reset_equal": true,
+      "first_stats_reset": null,
+      "last_stats_reset": null,
+      "delta": {
+        "xact_commit": 54816,
+        "xact_rollback": 30,
+        "blks_read": 42,
+        "blks_hit": 3619389,
+        "temp_files": 0,
+        "temp_bytes": 0,
+        "blk_read_time": 26.639000000000003,
+        "blk_write_time": 69.9,
+        "active_time": 120081.008
+      }
+    },
+    "io_delta": [
+      {
+        "backend_type": "autovacuum worker",
+        "object": "relation",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "last_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "delta": {
+          "reads": 0,
+          "read_bytes": 0,
+          "read_time": 0.0,
+          "writes": 0,
+          "write_bytes": 0,
+          "write_time": 0,
+          "extends": 46,
+          "extend_bytes": 376832,
+          "extend_time": 1.4489999999999998,
+          "fsyncs": 0,
+          "fsync_time": 0
+        }
+      },
+      {
+        "backend_type": "autovacuum worker",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "last_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 18,
+          "write_bytes": 360448,
+          "write_time": 1.3430000000000002,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 18,
+          "fsync_time": 30.711
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "relation",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "last_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "delta": {
+          "reads": 42,
+          "read_bytes": 344064,
+          "read_time": 26.653999999999996,
+          "writes": 0,
+          "write_bytes": 0,
+          "write_time": 0,
+          "extends": 1638,
+          "extend_bytes": 13467648,
+          "extend_time": 68.97999999999999,
+          "fsyncs": 0,
+          "fsync_time": 0
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "wal",
+        "context": "init",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "last_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 2,
+          "write_bytes": 33554432,
+          "write_time": 114.71900000000001,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 2,
+          "fsync_time": 63.557
+        }
+      },
+      {
+        "backend_type": "client backend",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "last_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "delta": {
+          "reads": 0,
+          "read_bytes": 0,
+          "read_time": 0,
+          "writes": 12058,
+          "write_bytes": 130310144,
+          "write_time": 247.634,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 12052,
+          "fsync_time": 9823.843
+        }
+      },
+      {
+        "backend_type": "walwriter",
+        "object": "wal",
+        "context": "normal",
+        "stats_reset_equal": true,
+        "first_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "last_stats_reset": "2026-12-07T10:38:32.694851+00:00",
+        "delta": {
+          "reads": null,
+          "read_bytes": null,
+          "read_time": null,
+          "writes": 18,
+          "write_bytes": 155648,
+          "write_time": 0.274,
+          "extends": null,
+          "extend_bytes": null,
+          "extend_time": null,
+          "fsyncs": 18,
+          "fsync_time": 16.134999999999998
+        }
+      }
+    ],
+    "host_sampler": {
+      "samples": 93,
+      "sample_p95_ms": 2.0311090047471225,
+      "sample_max_ms": 9.875522002403159,
+      "unavailable_field_samples": {
+        "cpu_pressure": 93,
+        "io_pressure": 93,
+        "memory_pressure": 93,
+        "cpu.max": 93,
+        "cpu.stat": 93,
+        "io.stat": 93,
+        "memory.current": 93,
+        "memory.max": 93,
+        "memory.events": 93,
+        "cpu.pressure": 93,
+        "io.pressure": 93,
+        "memory.pressure": 93
+      },
+      "scope": "host counters plus observer cgroup and individually fenced owned PIDs; unavailable fields remain explicit in raw samples"
+    }
+  }
+}

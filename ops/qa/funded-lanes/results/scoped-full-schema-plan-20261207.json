@@ -1,0 +1,690 @@
+{
+  "schema": "funded-retired-real-catalog-plan-analysis-v1",
+  "formal_acceptance": false,
+  "instrumented": true,
+  "receipt": {
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/acl-full-schema/run/receipt.json",
+    "sha256": "c1cdb3758413aa5a46fab8c7f315563613cc7c56c5c4c5d4e07125a440e410fb"
+  },
+  "identity_sha256": "27a75cb1fb054b40d6224b3c923ec8d69d4013e9f6e28557c1fe103e43158728",
+  "catalog_sha256": "eb6070018ccab3e8a879f448e01e5ffb3a57c3fea890dcb0599932dfbcfbd130",
+  "source_pg_identity": {
+    "database_oid": "16384",
+    "system_identifier": "7716502784769433655"
+  },
+  "source_unchanged": true,
+  "clone_stopped": true,
+  "public_relations": [
+    {
+      "nspname": "public",
+      "relkind": "S",
+      "relations": 145,
+      "attributes": 435
+    },
+    {
+      "nspname": "public",
+      "relkind": "i",
+      "relations": 729,
+      "attributes": 889
+    },
+    {
+      "nspname": "public",
+      "relkind": "r",
+      "relations": 214,
+      "attributes": 2595
+    }
+  ],
+  "public_columns": {
+    "positive_live": 2595,
+    "with_column_acl": 1,
+    "dropped": 0
+  },
+  "catalog_relation_sizes": [
+    {
+      "relname": "pg_attribute",
+      "relpages": 193,
+      "reltuples": 10575,
+      "relallvisible": 193
+    },
+    {
+      "relname": "pg_class",
+      "relpages": 91,
+      "reltuples": 1737,
+      "relallvisible": 91
+    },
+    {
+      "relname": "pg_authid",
+      "relpages": 1,
+      "reltuples": 17,
+      "relallvisible": 1
+    },
+    {
+      "relname": "pg_namespace",
+      "relpages": 1,
+      "reltuples": 4,
+      "relallvisible": 1
+    }
+  ],
+  "summary": [
+    {
+      "plan_mode": "force_generic_plan",
+      "version": "old",
+      "observations": 2,
+      "execution_ms": [
+        0.837,
+        0.757
+      ],
+      "planning_ms": [
+        0.007,
+        0.012
+      ],
+      "mean_execution_ms": 0.7969999999999999,
+      "mean_table_subplan_inclusive_ms": 0.7150000000000001
+    },
+    {
+      "plan_mode": "force_generic_plan",
+      "version": "new",
+      "observations": 2,
+      "execution_ms": [
+        0.634,
+        0.643
+      ],
+      "planning_ms": [
+        0.011,
+        0.01
+      ],
+      "mean_execution_ms": 0.6385000000000001,
+      "mean_table_subplan_inclusive_ms": 0.5569999999999999
+    },
+    {
+      "plan_mode": "force_custom_plan",
+      "version": "old",
+      "observations": 2,
+      "execution_ms": [
+        0.811,
+        0.834
+      ],
+      "planning_ms": [
+        0.431,
+        0.387
+      ],
+      "mean_execution_ms": 0.8225,
+      "mean_table_subplan_inclusive_ms": 0.7525
+    },
+    {
+      "plan_mode": "force_custom_plan",
+      "version": "new",
+      "observations": 2,
+      "execution_ms": [
+        0.602,
+        0.583
+      ],
+      "planning_ms": [
+        0.386,
+        0.415
+      ],
+      "mean_execution_ms": 0.5925,
+      "mean_table_subplan_inclusive_ms": 0.5235000000000001
+    }
+  ],
+  "plans": [
+    {
+      "path": "force_generic_plan-0-old-plan.json",
+      "version": "old",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "564f422771164d3b1e7f3c7dbbe63c34a0b45e18a3c8323cdf4df83ce357a049",
+      "execution_ms": 0.837,
+      "planning_ms": 0.007,
+      "retired_table_subplan_inclusive_ms": 0.744,
+      "root_actual_ms": 0.776,
+      "components_inclusive_do_not_sum": [
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 1",
+          "Relation Name": "pg_auth_members",
+          "Actual Total Time": 0.001,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 3,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((m.member = pg_authid.oid) OR (m.roleid = pg_authid.oid))"
+        },
+        {
+          "Node Type": "Function Scan",
+          "Subplan Name": "SubPlan 3",
+          "Actual Total Time": 0.006,
+          "Actual Rows": 8.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 4",
+          "Relation Name": "pg_namespace",
+          "Actual Total Time": 0.003,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 7,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((n.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n.oid, 'CREATE'::text))"
+        },
+        {
+          "Node Type": "Nested Loop",
+          "Subplan Name": "SubPlan 5",
+          "Actual Total Time": 0.744,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0,
+          "Join Filter": "(c.relnamespace = n_1.oid)"
+        }
+      ]
+    },
+    {
+      "path": "force_generic_plan-1-new-plan.json",
+      "version": "new",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "5f4c73e910abe6bbbf18ff23bbf84d52141a8077038110cf94d5ee3fe2efbb25",
+      "execution_ms": 0.634,
+      "planning_ms": 0.011,
+      "retired_table_subplan_inclusive_ms": 0.546,
+      "root_actual_ms": 0.586,
+      "components_inclusive_do_not_sum": [
+        {
+          "Node Type": "Hash Join",
+          "Subplan Name": "CTE public_relations",
+          "Actual Total Time": 0.249,
+          "Actual Rows": 214.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 2",
+          "Relation Name": "pg_auth_members",
+          "Actual Total Time": 0.002,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 3,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((m.member = pg_authid.oid) OR (m.roleid = pg_authid.oid))"
+        },
+        {
+          "Node Type": "Function Scan",
+          "Subplan Name": "SubPlan 4",
+          "Actual Total Time": 0.007,
+          "Actual Rows": 8.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 5",
+          "Relation Name": "pg_namespace",
+          "Actual Total Time": 0.004,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 7,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((n_1.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n_1.oid, 'CREATE'::text))"
+        },
+        {
+          "Node Type": "CTE Scan",
+          "Subplan Name": "SubPlan 6",
+          "CTE Name": "public_relations",
+          "Actual Total Time": 0.546,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 214,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0,
+          "Filter": "((c_1.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,REFERENCES'::text))"
+        }
+      ]
+    },
+    {
+      "path": "force_generic_plan-2-new-plan.json",
+      "version": "new",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "7179db5afd8b9401f28ef05621376c6005c98595773fbb665c8305b632c4cfd0",
+      "execution_ms": 0.643,
+      "planning_ms": 0.01,
+      "retired_table_subplan_inclusive_ms": 0.568,
+      "root_actual_ms": 0.606,
+      "components_inclusive_do_not_sum": [
+        {
+          "Node Type": "Hash Join",
+          "Subplan Name": "CTE public_relations",
+          "Actual Total Time": 0.219,
+          "Actual Rows": 214.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 2",
+          "Relation Name": "pg_auth_members",
+          "Actual Total Time": 0.002,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 3,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((m.member = pg_authid.oid) OR (m.roleid = pg_authid.oid))"
+        },
+        {
+          "Node Type": "Function Scan",
+          "Subplan Name": "SubPlan 4",
+          "Actual Total Time": 0.007,
+          "Actual Rows": 8.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 5",
+          "Relation Name": "pg_namespace",
+          "Actual Total Time": 0.003,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 7,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((n_1.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n_1.oid, 'CREATE'::text))"
+        },
+        {
+          "Node Type": "CTE Scan",
+          "Subplan Name": "SubPlan 6",
+          "CTE Name": "public_relations",
+          "Actual Total Time": 0.568,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 214,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0,
+          "Filter": "((c_1.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,REFERENCES'::text))"
+        }
+      ]
+    },
+    {
+      "path": "force_generic_plan-3-old-plan.json",
+      "version": "old",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "3c883d0ef26e8a642acc5d88d58959e8773090866ebbc4519830a11420d916f8",
+      "execution_ms": 0.757,
+      "planning_ms": 0.012,
+      "retired_table_subplan_inclusive_ms": 0.686,
+      "root_actual_ms": 0.723,
+      "components_inclusive_do_not_sum": [
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 1",
+          "Relation Name": "pg_auth_members",
+          "Actual Total Time": 0.002,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 3,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((m.member = pg_authid.oid) OR (m.roleid = pg_authid.oid))"
+        },
+        {
+          "Node Type": "Function Scan",
+          "Subplan Name": "SubPlan 3",
+          "Actual Total Time": 0.007,
+          "Actual Rows": 8.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 4",
+          "Relation Name": "pg_namespace",
+          "Actual Total Time": 0.003,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 7,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((n.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n.oid, 'CREATE'::text))"
+        },
+        {
+          "Node Type": "Nested Loop",
+          "Subplan Name": "SubPlan 5",
+          "Actual Total Time": 0.686,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0,
+          "Join Filter": "(c.relnamespace = n_1.oid)"
+        }
+      ]
+    },
+    {
+      "path": "force_custom_plan-0-old-plan.json",
+      "version": "old",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "8f4b04d1f0c9f59728761092b789e6756a6196b20ba8fd10799b1bda6d475d2a",
+      "execution_ms": 0.811,
+      "planning_ms": 0.431,
+      "retired_table_subplan_inclusive_ms": 0.738,
+      "root_actual_ms": 0.776,
+      "components_inclusive_do_not_sum": [
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 1",
+          "Relation Name": "pg_auth_members",
+          "Actual Total Time": 0.002,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 3,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((m.member = pg_authid.oid) OR (m.roleid = pg_authid.oid))"
+        },
+        {
+          "Node Type": "Function Scan",
+          "Subplan Name": "SubPlan 3",
+          "Actual Total Time": 0.007,
+          "Actual Rows": 8.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 4",
+          "Relation Name": "pg_namespace",
+          "Actual Total Time": 0.004,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 7,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((n.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n.oid, 'CREATE'::text))"
+        },
+        {
+          "Node Type": "Nested Loop",
+          "Subplan Name": "SubPlan 5",
+          "Actual Total Time": 0.738,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0,
+          "Join Filter": "(c.relnamespace = n_1.oid)"
+        }
+      ]
+    },
+    {
+      "path": "force_custom_plan-1-new-plan.json",
+      "version": "new",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "31f1cc2f3ba3579f18c1c9b4790137cb4d29aa9704051c197b7aa1c171d813f8",
+      "execution_ms": 0.602,
+      "planning_ms": 0.386,
+      "retired_table_subplan_inclusive_ms": 0.533,
+      "root_actual_ms": 0.567,
+      "components_inclusive_do_not_sum": [
+        {
+          "Node Type": "Hash Join",
+          "Subplan Name": "CTE public_relations",
+          "Actual Total Time": 0.246,
+          "Actual Rows": 214.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 2",
+          "Relation Name": "pg_auth_members",
+          "Actual Total Time": 0.002,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 3,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((m.member = pg_authid.oid) OR (m.roleid = pg_authid.oid))"
+        },
+        {
+          "Node Type": "Function Scan",
+          "Subplan Name": "SubPlan 4",
+          "Actual Total Time": 0.007,
+          "Actual Rows": 8.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 5",
+          "Relation Name": "pg_namespace",
+          "Actual Total Time": 0.003,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 7,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((n_1.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n_1.oid, 'CREATE'::text))"
+        },
+        {
+          "Node Type": "CTE Scan",
+          "Subplan Name": "SubPlan 6",
+          "CTE Name": "public_relations",
+          "Actual Total Time": 0.533,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 214,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0,
+          "Filter": "((c_1.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,REFERENCES'::text))"
+        }
+      ]
+    },
+    {
+      "path": "force_custom_plan-2-new-plan.json",
+      "version": "new",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "df3c9acb5d6acbacf1ae45e5667d5cfca48bbbaa1c6451ece8eb081ce0c9bfa0",
+      "execution_ms": 0.583,
+      "planning_ms": 0.415,
+      "retired_table_subplan_inclusive_ms": 0.514,
+      "root_actual_ms": 0.549,
+      "components_inclusive_do_not_sum": [
+        {
+          "Node Type": "Hash Join",
+          "Subplan Name": "CTE public_relations",
+          "Actual Total Time": 0.222,
+          "Actual Rows": 214.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 2",
+          "Relation Name": "pg_auth_members",
+          "Actual Total Time": 0.002,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 3,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((m.member = pg_authid.oid) OR (m.roleid = pg_authid.oid))"
+        },
+        {
+          "Node Type": "Function Scan",
+          "Subplan Name": "SubPlan 4",
+          "Actual Total Time": 0.007,
+          "Actual Rows": 8.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 5",
+          "Relation Name": "pg_namespace",
+          "Actual Total Time": 0.003,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 7,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((n_1.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n_1.oid, 'CREATE'::text))"
+        },
+        {
+          "Node Type": "CTE Scan",
+          "Subplan Name": "SubPlan 6",
+          "CTE Name": "public_relations",
+          "Actual Total Time": 0.514,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 214,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0,
+          "Filter": "((c_1.relowner = pg_authid.oid) OR has_table_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'::text) OR has_any_column_privilege(pg_authid.oid, c_1.oid, 'INSERT,UPDATE,REFERENCES'::text))"
+        }
+      ]
+    },
+    {
+      "path": "force_custom_plan-3-old-plan.json",
+      "version": "old",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "cdf0b09be57cb2ae566a0a6804430fac0c2a1bf52d053fe5fad1693bd3cce3a0",
+      "execution_ms": 0.834,
+      "planning_ms": 0.387,
+      "retired_table_subplan_inclusive_ms": 0.767,
+      "root_actual_ms": 0.802,
+      "components_inclusive_do_not_sum": [
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 1",
+          "Relation Name": "pg_auth_members",
+          "Actual Total Time": 0.002,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 3,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((m.member = pg_authid.oid) OR (m.roleid = pg_authid.oid))"
+        },
+        {
+          "Node Type": "Function Scan",
+          "Subplan Name": "SubPlan 3",
+          "Actual Total Time": 0.007,
+          "Actual Rows": 8.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Subplan Name": "SubPlan 4",
+          "Relation Name": "pg_namespace",
+          "Actual Total Time": 0.003,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 7,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Filter": "((n.nspname = ANY ('{public,newapi_account_admission_control_v1}'::name[])) AND has_schema_privilege(pg_authid.oid, n.oid, 'CREATE'::text))"
+        },
+        {
+          "Node Type": "Nested Loop",
+          "Subplan Name": "SubPlan 5",
+          "Actual Total Time": 0.767,
+          "Actual Rows": 0.0,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 92,
+          "Shared Read Blocks": 0,
+          "Join Filter": "(c.relnamespace = n_1.oid)"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    "The actual catalog has 214 public tables and 2,595 live user columns, with 1,088 total public relations. This is the retained actual 880 profile database, not synthetic padding.",
+    "Both real generic/custom old plans execute native permission predicates in the full pg_class scan before the namespace join. The scoped plan limits those checks to 214 public table candidates.",
+    "The table-permission subplan dominates the quiet old predicate: approximately 0.7 ms; membership/activity/schema subplans are each around 0.001-0.007 ms in these observations.",
+    "The scoped public-relations materialization itself consumes around 0.24 ms; its native permission checks still inspect all current public candidates. Parent and child execution times overlap.",
+    "The scoped query remains faster in these eight small read-only EXPLAIN observations. This does not identify the cause of the worse cdf HTTP tail under load.",
+    "The original 35s PGSS retired total 64.275s was server elapsed under load. These quiet-clone operator timings cannot be multiplied into or used to redistribute that total as measured subcomponent CPU.",
+    "The two original 880/cdf graceful runs did not sample actual PG backend CPU or server per-query PGSS; remaining under-load execution/scheduling costs need a separately labeled equivalent instrumented run before further production changes."
+  ],
+  "role_context": "The pure retired SELECT uses current_user=funded_control_owner and the original epoch login/database/retired OIDs as bound parameters. session_user remains the administrative observer and is recorded; the selected predicate does not reference session_user. No definer, FOR SHARE, DDL, financial worker or business mutation was invoked."
+}

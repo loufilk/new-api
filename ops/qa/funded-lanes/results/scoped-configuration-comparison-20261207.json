@@ -1,0 +1,734 @@
+{
+  "audit_boundaries": {
+    "database_or_load_started": false,
+    "large_load_or_log_raw_read": false,
+    "new_process_environment_read": false,
+    "private_input_content_hashes_recorded": false,
+    "private_values_copied_to_output": false,
+    "resource_window_comparison_repeated": false,
+    "runtime_source_changed": false
+  },
+  "background_services": {
+    "exporter_flags": [
+      "-mode",
+      "worker",
+      "-batch",
+      "128",
+      "-sink",
+      "fundedqa",
+      "-ch-transport",
+      "pinned-qualification"
+    ],
+    "private_env_comparison_only": {
+      "exporter_env": {
+        "field_names_equal": true,
+        "fields": {
+          "BILLING_EXPORT_APPROVED": {
+            "equal": true,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_CH_ALLOWED_HOST": {
+            "equal": true,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_CH_DATABASE": {
+            "equal": true,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_CH_ENDPOINT": {
+            "equal": false,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_CH_PASSWORD": {
+            "equal": false,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_CH_QA_CA_FILE": {
+            "equal": false,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_CH_QA_LEAF_SHA256": {
+            "equal": false,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_CH_TABLE": {
+            "equal": true,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_CH_USER": {
+            "equal": true,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_NAMESPACE": {
+            "equal": false,
+            "values_omitted": true
+          },
+          "BILLING_EXPORT_PG_DSN": {
+            "equal": false,
+            "values_omitted": true
+          }
+        }
+      },
+      "projector_env": {
+        "field_names_equal": true,
+        "fields": {
+          "SQL_DSN": {
+            "equal": false,
+            "values_omitted": true
+          }
+        }
+      }
+    },
+    "projector_flags": [
+      "-mode",
+      "worker",
+      "-batch",
+      "128",
+      "-poll-interval",
+      "100ms"
+    ]
+  },
+  "build_and_generator": {
+    "both_source_clean": true,
+    "component_metadata": [
+      {
+        "binary_sha256": {
+          "880e8263": "ebb8f125323a93168a6eb86f412809bba2f8d12830de2bbf592497e731bd6f36",
+          "cdf8128e": "beb861f8dd5361e398c98ac3f0c72f9695767c0ec8d80aac1d817565c4757e1d"
+        },
+        "build_info_identity_difference_fields": [
+          "binary_display_path",
+          "main_module_vcs_pseudo_version",
+          "vcs.revision",
+          "vcs.time"
+        ],
+        "build_info_raw_equal": false,
+        "component": "gateway",
+        "dependency_versions_and_checksums_equal": true,
+        "main_module_versions": {
+          "880e8263": "v0.0.0-20261207095545-880e82639d88",
+          "cdf8128e": "v0.0.0-20261207103611-cdf8128e4d41"
+        },
+        "nonidentity_build_settings_equal": true,
+        "normalized_build_info_equal": true,
+        "settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false"
+        }
+      },
+      {
+        "binary_sha256": {
+          "880e8263": "0089c5614cc7b6a06cd81a6b5cf6d62bf2a70159bb59d137c96931c8ef3620b7",
+          "cdf8128e": "433743525cf9c1e36a6d582e846668efc45729e7943113a74b7197850db06c62"
+        },
+        "build_info_identity_difference_fields": [
+          "binary_display_path",
+          "main_module_vcs_pseudo_version",
+          "vcs.revision",
+          "vcs.time"
+        ],
+        "build_info_raw_equal": false,
+        "component": "funded-seed",
+        "dependency_versions_and_checksums_equal": true,
+        "main_module_versions": {
+          "880e8263": "v0.0.0-20261207095545-880e82639d88",
+          "cdf8128e": "v0.0.0-20261207103611-cdf8128e4d41"
+        },
+        "nonidentity_build_settings_equal": true,
+        "normalized_build_info_equal": true,
+        "settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-tags": "funded_lane_qa",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false"
+        }
+      },
+      {
+        "binary_sha256": {
+          "880e8263": "8d18c368de5c69ddff6bbdfd5c6343931186d3a1425db3508bbabfeb5b9d030a",
+          "cdf8128e": "871ef34ea1e16567ca3b9693d8b00c9a79e205d7323bb588aab97f94140fa955"
+        },
+        "build_info_identity_difference_fields": [
+          "binary_display_path",
+          "main_module_vcs_pseudo_version",
+          "vcs.revision",
+          "vcs.time"
+        ],
+        "build_info_raw_equal": false,
+        "component": "projector",
+        "dependency_versions_and_checksums_equal": true,
+        "main_module_versions": {
+          "880e8263": "v0.0.0-20261207095545-880e82639d88",
+          "cdf8128e": "v0.0.0-20261207103611-cdf8128e4d41"
+        },
+        "nonidentity_build_settings_equal": true,
+        "normalized_build_info_equal": true,
+        "settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false"
+        }
+      },
+      {
+        "binary_sha256": {
+          "880e8263": "737b69f815bd9443cbb5352da4ee826e127776dc4414a0d81e55b32be60009fb",
+          "cdf8128e": "853d9d9b051f44f76faba10867d0ccc516894de2e909a05f5b5ec27369cd476f"
+        },
+        "build_info_identity_difference_fields": [
+          "binary_display_path",
+          "main_module_vcs_pseudo_version",
+          "vcs.revision",
+          "vcs.time"
+        ],
+        "build_info_raw_equal": false,
+        "component": "exporter",
+        "dependency_versions_and_checksums_equal": true,
+        "main_module_versions": {
+          "880e8263": "v0.0.0-20261207095545-880e82639d88",
+          "cdf8128e": "v0.0.0-20261207103611-cdf8128e4d41"
+        },
+        "nonidentity_build_settings_equal": true,
+        "normalized_build_info_equal": true,
+        "settings": {
+          "-buildmode": "exe",
+          "-compiler": "gc",
+          "-trimpath": "true",
+          "CGO_ENABLED": "0",
+          "GOAMD64": "v1",
+          "GOARCH": "amd64",
+          "GOOS": "linux",
+          "vcs": "git",
+          "vcs.modified": "false"
+        }
+      }
+    ],
+    "execution_harness_file_count": 29,
+    "execution_harness_files_equal": true,
+    "execution_harness_sha256": {
+      "ops/qa/funded-lanes/.gitignore": "6feaded4e28ea86e001a6751b4e3d960e8b7c31b9616ff9936b79297086e809b",
+      "ops/qa/funded-lanes/README.md": "7938f663b565d685fbb4daf8178597358ea697942aa3fa671f1bafb7554af3f6",
+      "ops/qa/funded-lanes/analytics.py": "34c2fde17fb9d87344f537edf3076d38a182a6c0c0dbfd14268d4067db51b218",
+      "ops/qa/funded-lanes/bootstrap.py": "c594ebac48d4f8437d73384bcf8c11540a49389df22a4845277fccbb68c7cd85",
+      "ops/qa/funded-lanes/campaign.py": "60e504debb1404d533d906a3dc3cabaf5b0844b050f4340c063faf348c3436b4",
+      "ops/qa/funded-lanes/check.py": "974a6862433bbe3bd9255f8176eee3edf6c34240aac56fcbca599b49c1d8fc6e",
+      "ops/qa/funded-lanes/common.py": "e1d7e149ebcfadcff20bbd0349a1b96c3a3355bacc799d0c0ec898cb709b7d22",
+      "ops/qa/funded-lanes/drain.py": "4b19a45a16ff2e441905d51d2f81a87dd6384a92f3615b72f343245bb91ca90c",
+      "ops/qa/funded-lanes/export.py": "940778e2d7abe3b0ea117ab9298a37ae2161282622544ad8866a06386d3bb4f1",
+      "ops/qa/funded-lanes/extract_traces.py": "f02684d6af80ad9282d823d140bc7e73a40983d19e5ee0ba5fe407cfaaa1e52b",
+      "ops/qa/funded-lanes/faults.py": "eea4a811199efa40bc68342bf180cb042c932c3e9b2708b4e234e6a5eae6f047",
+      "ops/qa/funded-lanes/fixture.py": "10cef8475332fd3aefb9e4ecd24dd3b3e473cc97980e5ad9ca56f718107f16fb",
+      "ops/qa/funded-lanes/gateway_crash_check.py": "eda59c73244e46335e4093e2136e6067cbe5e91faaf1ad0ecdceb7c8f605cb1f",
+      "ops/qa/funded-lanes/gateway_crash_runner.py": "df85f725cb61ac842d10fddb83d4bd78e935fd2edc2b193bdcd3bba5b51dc389",
+      "ops/qa/funded-lanes/limits.delayed-headers.json": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11",
+      "ops/qa/funded-lanes/limits.example.json": "eecad48e5e2aae2607e2e0a3b0033691427fd425fd5871811b601df1624a1cc0",
+      "ops/qa/funded-lanes/make_campaign.py": "508084e0af374ad2ba34a96b560023804f3c974bedcf1f5d4ac4a35cf4a847ad",
+      "ops/qa/funded-lanes/performance.py": "fc202ce527a821f636d3ba1c2b822d087bd38db90fd5662e5a61deae9dfcdb8f",
+      "ops/qa/funded-lanes/pipeline_observation.py": "1c6d2da580c2203ae1929e6ffd62db14f664f349cec551949b96fed129f579a1",
+      "ops/qa/funded-lanes/provenance.py": "1bcfce762501bddc481f02afa35e52fa70ce94fac656325877fecaf9bde785ce",
+      "ops/qa/funded-lanes/reconcile.py": "0ff6b426b7458f1071af355acae11b171f3a8c829cb84f8ae7798c8560fd1c00",
+      "ops/qa/funded-lanes/seed.go": "a56cf3b9864fdeb76b9f8c6f22875e91685cbd59a56887ba9f82288470bd6fe4",
+      "ops/qa/funded-lanes/smoke.py": "3a8a1922e6d965465ee13e7f6f7187246a14b8be621e990e2b4452400d914006",
+      "ops/qa/funded-lanes/test_faults.py": "84ca1eceb95d567d4e32c94e4fbe152e0fa301107c5bf687c72a6df62cba4e65",
+      "ops/qa/funded-lanes/test_harness.py": "efccffcf04b8b67fb073346aacea2d58227e7999fc087678ecd94cf8bba6dfcc",
+      "ops/qa/funded-lanes/test_pipeline_observation.py": "6c0c973761ca0ebb02d312e316e230fe39d87e579a29e7a851a6629556170e4b",
+      "ops/qa/funded-lanes/test_reconcile.py": "f3f5b84726d568feda2a8fca1ba53fc4f8c477e0417d6a72bc0682057f5563af",
+      "ops/qa/funded-lanes/test_request_connections.py": "37c31f83ba27f8c9957e614fd32b736f4ec8919b4ffb87722cac3aa4e3e75160",
+      "ops/qa/funded-lanes/workload.py": "94b94c432ad2e52dbede1a7248f0cb8913f96f52934e6cdb6bef06c8d458929b"
+    },
+    "go": "go version go1.27.4 linux/amd64",
+    "go_equal": true,
+    "source_scope_changed_files": [],
+    "unchanged_source_scopes": [
+      "common",
+      "model/main.go",
+      "runtime.go",
+      "main.go",
+      "service/billing_funded_lane_runtime.go",
+      "model/billing_funded_lane_log.go",
+      "model/billing_lane_runtime_counters_v1.go",
+      "cmd/billing-projection",
+      "go.mod",
+      "go.sum"
+    ]
+  },
+  "campaign": {
+    "acceptance_limits_equal": true,
+    "all_differences_are_candidate_or_artifact_identity": true,
+    "difference_field_names": [
+      "/candidate_binary",
+      "/component_binaries/exporter",
+      "/component_binaries/projector",
+      "/component_binaries/seed",
+      "/exact_revision",
+      "/root",
+      "/services/1/argv/0",
+      "/services/2/argv/0",
+      "/setup/0/argv/8"
+    ],
+    "graceful": {
+      "after_arrivals_seconds": 1,
+      "deadline_seconds": 180,
+      "service": "gateway"
+    },
+    "leaf_count": 185,
+    "min_free_mib": 512,
+    "min_start_free_mib": 3072,
+    "plan_invariants": {
+      "control_pool": 4,
+      "enable_pprof": false,
+      "external_request_pool_override": false,
+      "financial_drain_seconds": 300,
+      "formal_limits_changed": false,
+      "formal_warmup_seconds": 140,
+      "gomaxprocs": 2,
+      "graceful_deadline_seconds": 180,
+      "graceful_signal_after_arrivals_seconds": 1,
+      "headers_delay_seconds": 2,
+      "long_every": 10,
+      "ordinary_pool": 16,
+      "projector_batch": 128,
+      "projector_poll_interval": "100ms",
+      "request_pool": 16,
+      "request_pool_cli": "--request-connections 16",
+      "stream_seconds": 120
+    },
+    "profile": {
+      "control_rpm": 60,
+      "headers_delay_seconds": 2.0,
+      "long_every": 10,
+      "max_inflight": 4096,
+      "max_schedule_lag_ms": 500,
+      "rpm": 10000,
+      "seconds": 30,
+      "stream_seconds": 120
+    }
+  },
+  "candidates": {
+    "880e8263": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+    "cdf8128e": "cdf8128e4d4171d44545f9932d59455fcc7d176f"
+  },
+  "conclusion": "No behavioral drift found in recorded explicit settings. Parent os.environ was not captured; equality of effective unset inherited overrides cannot be established.",
+  "created_at_utc": "2026-12-07T10:51:59.761724+00:00",
+  "effective_inherited_environment_equality_proven": false,
+  "environment_construction": {
+    "full_spawn_environment_recorded": false,
+    "null_meaning": "not recorded; not a claim of unset or a default value",
+    "rule": "os.environ, then GOMAXPROCS=2 and fixture defaults, then saved runtime env, then per-service overrides",
+    "source": "ops/qa/funded-lanes/campaign.py:57",
+    "source_equal_between_revisions": true
+  },
+  "explicit_runtime_environment": {
+    "field_names_equal": true,
+    "identity_field_names": [
+      "CORE_IM21_RELEASE_ID",
+      "NODE_NAME"
+    ],
+    "nonsecret_values": {
+      "BILLING_SHADOW_PROJECTION_ENABLED": "true",
+      "CORE_IM21_MIGRATION_MODE": "serve",
+      "CORE_IM21_ROLLOUT_MODE": "active",
+      "GIN_MODE": "release",
+      "GLOBAL_API_RATE_LIMIT": "30000",
+      "GLOBAL_API_RATE_LIMIT_DURATION": "60",
+      "GOMAXPROCS": "2",
+      "HTTP_BIND_ADDRESS": "127.0.0.1",
+      "MEMORY_CACHE_ENABLED": "true",
+      "NEWAPI_PROCESS_PROFILE": "core-v1",
+      "NEWAPI_PROCESS_ROLE": "gateway",
+      "NODE_TYPE": "slave",
+      "SHUTDOWN_TIMEOUT_SECONDS": "180",
+      "SQL_MAX_IDLE_CONNS": "16",
+      "SQL_MAX_OPEN_CONNS": "16",
+      "TRUSTED_PROXIES": "none",
+      "WALLET_LOCK_TIMING_SAMPLE_PERMILLE": "1000"
+    },
+    "nonsecret_values_equal": true,
+    "ordinary_batch": {
+      "max_batch": 8,
+      "max_pending": 4096,
+      "trace": true,
+      "transaction_timeout_ms": 2000,
+      "window_ms": 10,
+      "workers": 2
+    },
+    "sensitive_comparison_only": {
+      "LOG_SQL_DSN": {
+        "equal": true,
+        "values_omitted": true
+      },
+      "REDIS_CONN_STRING": {
+        "equal": false,
+        "values_omitted": true
+      },
+      "SESSION_SECRET": {
+        "equal": false,
+        "values_omitted": true
+      },
+      "SQL_DSN": {
+        "equal": false,
+        "values_omitted": true
+      }
+    },
+    "structured_difference_field_names": {
+      "BILLING_ACCOUNT_ADMISSION_CONFIG_JSON": [
+        "/allowed_upstream_origins/0",
+        "/candidate_sha256",
+        "/system_identifier"
+      ],
+      "BILLING_FUNDED_LANE_CONFIG_JSON": [
+        "/providers/0/id",
+        "/providers/0/origin",
+        "/runtime/candidate_sha256",
+        "/runtime/system_identifier"
+      ],
+      "BILLING_SETTLEMENT_BATCH_CONFIG_JSON": []
+    }
+  },
+  "generated_settings": {
+    "bootstrap_difference_field_names": [
+      "/candidate_sha256",
+      "/fixture_id",
+      "/pg_identity/system_identifier",
+      "/seed_sha256"
+    ],
+    "bootstrap_is_before_fund": true,
+    "bootstrap_safe_values": {
+      "grant_count": 64,
+      "grants_funded": false,
+      "per_grant_quota": 1000000,
+      "request_connections": 16
+    },
+    "env_json_matches_generated_manifest_both": true,
+    "funded_manifest_difference_field_names": [
+      "/providers/0/id",
+      "/providers/0/origin",
+      "/runtime/candidate_sha256",
+      "/runtime/system_identifier"
+    ],
+    "grant_count": 64,
+    "grant_identity_or_absolute_lease_difference_counts": {
+      "/grant/lane_id": 64,
+      "/grant/token_fingerprint": 64,
+      "/lease_expires_at": 64,
+      "/transfer_id": 64
+    },
+    "grant_sensitive_identity_values_omitted": true,
+    "grant_static_values": {
+      "action": [
+        "fund"
+      ],
+      "max_pending": [
+        "64"
+      ],
+      "max_reserved_quota": [
+        "1000000"
+      ],
+      "quota": [
+        "1000000"
+      ]
+    },
+    "ordinary_manifest_difference_field_names": [
+      "/allowed_upstream_origins/0",
+      "/candidate_sha256",
+      "/system_identifier"
+    ],
+    "provider_credential_sha_equal": true,
+    "provider_nonidentity_values_equal": true,
+    "provider_nonsecret_values": {
+      "billing_policy_version": "fundedqa-fixed-128-16-v1",
+      "channel_id": 5501,
+      "max_billed_input_tokens": 128,
+      "max_billed_output_tokens": 16,
+      "model": "gpt-4o-mini",
+      "organization": "",
+      "protocol": "native-openai-text-bounded-v1"
+    }
+  },
+  "inputs": [
+    {
+      "bytes": 7914,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000.config.json",
+      "private": false,
+      "sha256": "0da9f62253eaf844763ad6f1103f15349d6f52d22982b799702819fa4263189f"
+    },
+    {
+      "bytes": 11254,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/plan.json",
+      "private": false,
+      "sha256": "4978d8e2bba7c121ef55720ccf77d75b169abf98aad840616dd12c409f08cda9"
+    },
+    {
+      "bytes": 51304,
+      "path": "/workspace/scratch/8e02e9fbbd4c/validation/release-880e8263-manifest.json",
+      "private": false,
+      "sha256": "6aa35a9f7d6acbd3efad355bb261eff7240e187253f2565774eece8e0040ab2b"
+    },
+    {
+      "bytes": 526,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/bootstrap.json",
+      "private": false,
+      "sha256": "88ec69bacd735d87e5c1a15e1fe662b9e028fe127ed3cfffc6205f36b914ff74"
+    },
+    {
+      "bytes": 12400,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/provenance.json",
+      "private": false,
+      "sha256": "0abf5e9f330280b2c7543ffc70ac1a708f7156c32f76e91f977260d4c1cc7141"
+    },
+    {
+      "bytes": 2615,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/runtime-env.private.json",
+      "private": true
+    },
+    {
+      "bytes": 2482,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/fixture-infra.private.json",
+      "private": true
+    },
+    {
+      "bytes": 1116,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/funded-runtime.json",
+      "private": false,
+      "sha256": "4f112c762b42553270a8c0323fb84a5133db9f6476f9ae8ff9e464c9f2c9fc70"
+    },
+    {
+      "bytes": 369,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/ordinary-runtime.json",
+      "private": false,
+      "sha256": "fb47fe896879421920a8f53dff85bb4f84141d8f76fd5adf6432a534ec3025a7"
+    },
+    {
+      "bytes": 32943,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/grant-commands.json",
+      "private": false,
+      "sha256": "37a83b1e2bb81cd07f91ce71f6fc64587c0f3e66642a3ea68e238a0c826d3625"
+    },
+    {
+      "bytes": 985,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/acceptance-limits.json",
+      "private": false,
+      "sha256": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11"
+    },
+    {
+      "bytes": 178,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/analytics/projector-env.private.json",
+      "private": true
+    },
+    {
+      "bytes": 880,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/graceful-10000/analytics/exporter-env.private.json",
+      "private": true
+    },
+    {
+      "bytes": 7914,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000.config.json",
+      "private": false,
+      "sha256": "1e10e870059e68f306e18541892ea30ce3cf3d03903c92d0da53b438537b04b5"
+    },
+    {
+      "bytes": 11254,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/plan.json",
+      "private": false,
+      "sha256": "b6b6b4c988a36873706c7de11205e7e3fcc927ca2d51f8e91029d0741e33c7b4"
+    },
+    {
+      "bytes": 51305,
+      "path": "/workspace/scratch/8e02e9fbbd4c/validation/release-cdf8128e-manifest.json",
+      "private": false,
+      "sha256": "43a7b9ef6859a484f4fd6f74e3f15a5448b328cd97254a6d7e3262623cd6221f"
+    },
+    {
+      "bytes": 526,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/bootstrap.json",
+      "private": false,
+      "sha256": "0c46ba624eae52822b47d6e7e446a83dcd96064be20c2fc069501984cedd9ad0"
+    },
+    {
+      "bytes": 14501,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/provenance.json",
+      "private": false,
+      "sha256": "115c67902d79048d4fc361034143219e7796d35a95eeb9723f3c5ad1e83f4c83"
+    },
+    {
+      "bytes": 2615,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/runtime-env.private.json",
+      "private": true
+    },
+    {
+      "bytes": 2482,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/fixture-infra.private.json",
+      "private": true
+    },
+    {
+      "bytes": 1116,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/funded-runtime.json",
+      "private": false,
+      "sha256": "1083a9257f9d89716f45a03717477086c357ffa9a6a2f44f6dd08012a08cfe38"
+    },
+    {
+      "bytes": 369,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/ordinary-runtime.json",
+      "private": false,
+      "sha256": "83d9a721b54d0f400fb514df8475cf04c4ed10ff19caa4d1dfe9418275f221a2"
+    },
+    {
+      "bytes": 32943,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/grant-commands.json",
+      "private": false,
+      "sha256": "006cedcabad3d0694d2b1278546ad9beeb53cd1bef676e175f7e94c6f29c1516"
+    },
+    {
+      "bytes": 985,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/acceptance-limits.json",
+      "private": false,
+      "sha256": "e9a2b59c9794c6b6b46abd73de61551a3d20e2f42bb84b1630a280773e5c4e11"
+    },
+    {
+      "bytes": 178,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/analytics/projector-env.private.json",
+      "private": true
+    },
+    {
+      "bytes": 880,
+      "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/graceful-10000/analytics/exporter-env.private.json",
+      "private": true
+    }
+  ],
+  "postgres_and_dependencies": {
+    "actual_setting_values": {
+      "TimeZone": "UTC",
+      "checkpoint_completion_target": "0.9",
+      "checkpoint_timeout": "300",
+      "fsync": "on",
+      "full_page_writes": "on",
+      "log_checkpoints": "on",
+      "max_connections": "192",
+      "max_wal_size": "1024",
+      "min_wal_size": "32",
+      "server_version": "18.6 (Debian 18.6-1.pgdg13+2)",
+      "shared_buffers": "16384",
+      "synchronous_commit": "on",
+      "track_io_timing": "on",
+      "track_wal_io_timing": "on",
+      "wal_buffers": "512",
+      "wal_compression": "off"
+    },
+    "actual_setting_values_equal": true,
+    "setting_units": {
+      "checkpoint_timeout": "s",
+      "max_wal_size": "MB",
+      "min_wal_size": "MB",
+      "shared_buffers": "8kB",
+      "wal_buffers": "8kB"
+    },
+    "versions": {
+      "postgres": "postgres (PostgreSQL) 18.6 (Debian 18.6-1.pgdg13+2)",
+      "redis": "Redis server v=8.8.0 sha=00000000:1 malloc=libc bits=64 build=52a49c63ead0801b"
+    }
+  },
+  "recorded_behavior_settings_equal": true,
+  "scenario": "graceful-10000",
+  "schema": "funded-lanes-recorded-configuration-comparison-v1",
+  "service_overrides": {
+    "clickhouse": {
+      "equal": true,
+      "nonsecret_values": {
+        "CLICKHOUSE_WATCHDOG_ENABLE": "0"
+      },
+      "other_identity_field_names": []
+    },
+    "exporter": {
+      "equal": true,
+      "nonsecret_values": {},
+      "other_identity_field_names": []
+    },
+    "gateway": {
+      "equal": true,
+      "nonsecret_values": {
+        "ENABLE_PPROF": "false",
+        "GOMAXPROCS": "2",
+        "SQL_MAX_IDLE_CONNS": "16",
+        "SQL_MAX_OPEN_CONNS": "16"
+      },
+      "other_identity_field_names": [
+        "PORT"
+      ]
+    },
+    "projector": {
+      "equal": true,
+      "nonsecret_values": {},
+      "other_identity_field_names": []
+    },
+    "worker": {
+      "equal": true,
+      "nonsecret_values": {
+        "ENABLE_PPROF": "false",
+        "GOMAXPROCS": "2",
+        "NEWAPI_PROCESS_ROLE": "worker",
+        "SQL_MAX_IDLE_CONNS": "16",
+        "SQL_MAX_OPEN_CONNS": "16"
+      },
+      "other_identity_field_names": [
+        "NODE_NAME",
+        "PORT"
+      ]
+    }
+  },
+  "unrecorded_inherited_values": {
+    "DEBUG": {
+      "effective_value": null,
+      "equality": null,
+      "explicit_gateway_override_present": false,
+      "explicit_runtime_env_present": false
+    },
+    "GODEBUG": {
+      "effective_value": null,
+      "equality": null,
+      "explicit_gateway_override_present": false,
+      "explicit_runtime_env_present": false
+    },
+    "GOGC": {
+      "effective_value": null,
+      "equality": null,
+      "explicit_gateway_override_present": false,
+      "explicit_runtime_env_present": false
+    },
+    "GOMEMLIMIT": {
+      "effective_value": null,
+      "equality": null,
+      "explicit_gateway_override_present": false,
+      "explicit_runtime_env_present": false
+    },
+    "LOG_LEVEL": {
+      "effective_value": null,
+      "equality": null,
+      "explicit_gateway_override_present": false,
+      "explicit_runtime_env_present": false
+    },
+    "SQL_LOG_LEVEL": {
+      "effective_value": null,
+      "equality": null,
+      "explicit_gateway_override_present": false,
+      "explicit_runtime_env_present": false
+    }
+  }
+}

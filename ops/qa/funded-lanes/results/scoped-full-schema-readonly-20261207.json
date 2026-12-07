@@ -1,0 +1,221 @@
+{
+  "schema": "funded-retired-full-schema-explain-v1",
+  "formal_acceptance": false,
+  "instrumented": true,
+  "source_run": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-880e8263/profile-pg-10000",
+  "source_revision": "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+  "source_pg_identity": {
+    "database_oid": "16384",
+    "system_identifier": "7716502784769433655"
+  },
+  "source_pg_control_sha256": "e84786ec40f7451d385eda1437fc363ec4fdbb0cc85d4ad9b4763761f63d9b0c",
+  "source_inventory_sha256": "06a6b769663fe7e93596ca9da0d58bb92f090ac3af694327dd6947ade1b799d2",
+  "purpose": "Read-only old/new retired predicate EXPLAIN on a physical copy of the actual complete app catalog. Original functions/roles/epochs/financial rows are untouched.",
+  "source_settings": {
+    "max_connections": "192",
+    "shared_buffers": "'128MB'",
+    "dynamic_shared_memory_type": "posix",
+    "max_wal_size": "'1GB'",
+    "min_wal_size": "'32MB'",
+    "log_timezone": "'UTC'",
+    "autovacuum_worker_slots": "16",
+    "datestyle": "'iso, mdy'",
+    "timezone": "'UTC'",
+    "lc_messages": "C",
+    "lc_monetary": "C",
+    "lc_numeric": "C",
+    "lc_time": "C",
+    "default_text_search_config": "'pg_catalog.english'",
+    "listen_addresses": "'127.0.0.1'",
+    "port": "50743",
+    "unix_socket_directories": "''",
+    "fsync": "on",
+    "full_page_writes": "on",
+    "synchronous_commit": "on",
+    "log_min_messages": "warning",
+    "log_min_error_statement": "error",
+    "log_statement": "'none'",
+    "track_io_timing": "on",
+    "track_wal_io_timing": "on",
+    "log_checkpoints": "on",
+    "log_lock_waits": "on",
+    "deadlock_timeout": "'200ms'",
+    "shared_preload_libraries": "'pg_stat_statements'",
+    "compute_query_id": "'on'",
+    "pg_stat_statements.track": "'all'",
+    "pg_stat_statements.track_planning": "'off'",
+    "pg_stat_statements.track_utility": "'off'"
+  },
+  "changes_to_clone_configuration": {
+    "default_transaction_read_only": "on",
+    "autovacuum": "off",
+    "listen_addresses": "127.0.0.1",
+    "unix_socket_directories": "disabled",
+    "paths": "all write targets contained in the new output directory"
+  },
+  "files": {
+    "runner": "114d7a443dcd329db23562aa6d281659cb8c80f34a71e57e43ece4c8a693aaac",
+    "common": "e1d7e149ebcfadcff20bbd0349a1b96c3a3355bacc799d0c0ec898cb709b7d22"
+  },
+  "plans": [
+    {
+      "path": "force_generic_plan-0-old-plan.json",
+      "version": "old",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "564f422771164d3b1e7f3c7dbbe63c34a0b45e18a3c8323cdf4df83ce357a049",
+      "execution_ms": 0.837,
+      "planning_ms": 0.007
+    },
+    {
+      "path": "force_generic_plan-1-new-plan.json",
+      "version": "new",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "5f4c73e910abe6bbbf18ff23bbf84d52141a8077038110cf94d5ee3fe2efbb25",
+      "execution_ms": 0.634,
+      "planning_ms": 0.011
+    },
+    {
+      "path": "force_generic_plan-2-new-plan.json",
+      "version": "new",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "7179db5afd8b9401f28ef05621376c6005c98595773fbb665c8305b632c4cfd0",
+      "execution_ms": 0.643,
+      "planning_ms": 0.01
+    },
+    {
+      "path": "force_generic_plan-3-old-plan.json",
+      "version": "old",
+      "plan_mode": "force_generic_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_generic_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "3c883d0ef26e8a642acc5d88d58959e8773090866ebbc4519830a11420d916f8",
+      "execution_ms": 0.757,
+      "planning_ms": 0.012
+    },
+    {
+      "path": "force_custom_plan-0-old-plan.json",
+      "version": "old",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "8f4b04d1f0c9f59728761092b789e6756a6196b20ba8fd10799b1bda6d475d2a",
+      "execution_ms": 0.811,
+      "planning_ms": 0.431
+    },
+    {
+      "path": "force_custom_plan-1-new-plan.json",
+      "version": "new",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "31f1cc2f3ba3579f18c1c9b4790137cb4d29aa9704051c197b7aa1c171d813f8",
+      "execution_ms": 0.602,
+      "planning_ms": 0.386
+    },
+    {
+      "path": "force_custom_plan-2-new-plan.json",
+      "version": "new",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "df3c9acb5d6acbacf1ae45e5667d5cfca48bbbaa1c6451ece8eb081ce0c9bfa0",
+      "execution_ms": 0.583,
+      "planning_ms": 0.415
+    },
+    {
+      "path": "force_custom_plan-3-old-plan.json",
+      "version": "old",
+      "plan_mode": "force_custom_plan",
+      "context": {
+        "session_user": "qa",
+        "current_user": "funded_control_owner",
+        "read_only": "on",
+        "search_path": "pg_catalog, pg_temp",
+        "plan_cache_mode": "force_custom_plan"
+      },
+      "warmup_each": 12,
+      "sha256": "cdf0b09be57cb2ae566a0a6804430fac0c2a1bf52d053fe5fad1693bd3cce3a0",
+      "execution_ms": 0.834,
+      "planning_ms": 0.387
+    }
+  ],
+  "cleanup_errors": [],
+  "started_wall": 1796640694.5672581,
+  "clone_paths": {
+    "data_directory": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/acl-full-schema/run/pg",
+    "hba_file": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/acl-full-schema/run/pg_hba.conf",
+    "ident_file": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/acl-full-schema/run/pg_ident.conf",
+    "external_pid_file": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/acl-full-schema/run/postmaster.external.pid",
+    "log_directory": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/acl-full-schema/run/pg-log"
+  },
+  "clone_config_sha256": "9437fa1bb1c27de989dc9edb124de683c881db51737a9702f5b297cd837d751d",
+  "port": 43337,
+  "postgres_binary_sha256": "4944085dba4adcf0f65b8fb4e698c5ac353ecff890fdc89afe8007c2547b1469",
+  "process": {
+    "pid": 8,
+    "start_ticks": 4082430,
+    "exe": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/lib/postgresql/18/bin/postgres",
+    "cmdline_sha256": "4f81978df321e7bad6759045af84c81aafb1d99850aa17cba3863e135c66ceb0",
+    "cmdline_bytes": 327,
+    "pre_signal_identity": {
+      "pid": 8,
+      "start_ticks": 4082430,
+      "exe": "/workspace/scratch/ed8fe8f9193a/runtime/pg18/usr/lib/postgresql/18/bin/postgres",
+      "cmdline_sha256": "4f81978df321e7bad6759045af84c81aafb1d99850aa17cba3863e135c66ceb0",
+      "cmdline_bytes": 327
+    }
+  },
+  "read_only_completed": true,
+  "clone_stopped": true,
+  "source_inventory_unchanged": true,
+  "source_control_unchanged": true,
+  "ended_wall": 1796640696.8140397
+}

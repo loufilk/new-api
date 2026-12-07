@@ -1,0 +1,1908 @@
+{
+  "comparison_scope": "Same declared 10k+60 profile, 16/4/16 pools, 2s headers and 120s stream timing during t5..25, before either original SIGTERM or STOP. Actual source revisions and native observation intervals remain explicit. Neither run sampled PostgreSQL backend child CPU.",
+  "created_wall": 1796640427.086421,
+  "full_original_comparison": {
+    "bytes": 1128228,
+    "path": "/workspace/library-files/newapi-funded-validation-8e02e9fbbd4c/candidate-cdf8128e/resource-window-comparison.json",
+    "sha256": "3885b98e2f76963f3f199fc79274cb8be37e51406022213d46095f33c8924e67"
+  },
+  "runs": {
+    "880-graceful": {
+      "gateway_logs": {
+        "group_config_read": {
+          "logged_count": 0
+        },
+        "lane_root_token_locks": 0,
+        "lane_root_wallet_locks": 0,
+        "log_offset_seconds_derived_from_native_pool_wall_ns": 32400,
+        "logged_sql_rows": 0,
+        "parsed_decompressed_prefix_sha256": "f6c3abf5e3d59088f340edf3e297e5de573b5e85478fc45fb898103eecc8c2ae",
+        "phase_ms": {
+          "headers_wait_ms": {
+            "max": 2110.224,
+            "min": 1990.844,
+            "p50": 2019.951,
+            "p95": 2026.418,
+            "samples": 2254
+          },
+          "observe_ms": {
+            "max": 5002.086,
+            "min": 9.573,
+            "p50": 339.33,
+            "p95": 1821.132,
+            "samples": 2254
+          },
+          "reserve_ms": {
+            "max": 4318.167,
+            "min": 6.345,
+            "p50": 384.173,
+            "p95": 1902.479,
+            "samples": 2254
+          },
+          "settle_ms": {
+            "max": 4732.458,
+            "min": 0,
+            "p50": 348.981,
+            "p95": 1940.197,
+            "samples": 2254
+          },
+          "write_fence_ms": {
+            "max": 7544.511,
+            "min": 10.842,
+            "p50": 670.476,
+            "p95": 2400.815,
+            "samples": 2254
+          }
+        },
+        "phase_semantics": "Durations of terminal traces emitted in the original t5..25 log interval, before any SIGTERM; not a complete arrival cohort.",
+        "pool_waits": {
+          "funded_control": {
+            "actual_first_seconds": 4.586057662963867,
+            "actual_last_seconds": 24.604598999023438,
+            "cumulative_wait_seconds_per_wall_second": 0.0,
+            "max_open": [
+              4
+            ],
+            "peak_in_use": 3,
+            "wait_count_delta": 0,
+            "wait_seconds_delta": 0.0
+          },
+          "funded_requests": {
+            "actual_first_seconds": 4.586035251617432,
+            "actual_last_seconds": 24.604637622833252,
+            "cumulative_wait_seconds_per_wall_second": 348.37367473589336,
+            "max_open": [
+              16
+            ],
+            "peak_in_use": 16,
+            "wait_count_delta": 13620,
+            "wait_seconds_delta": 6973.954120531
+          },
+          "ordinary": {
+            "actual_first_seconds": 4.586061000823975,
+            "actual_last_seconds": 24.604630708694458,
+            "cumulative_wait_seconds_per_wall_second": 1.2262905947293135,
+            "max_open": [
+              16
+            ],
+            "peak_in_use": 16,
+            "wait_count_delta": 6671,
+            "wait_seconds_delta": 24.548583797
+          }
+        },
+        "query_locations": {},
+        "sql_semantics": "GORM slow/error rows only; duration includes application pool/driver waiting. These counts are not total SQL executions.",
+        "target_seconds": [
+          5,
+          25
+        ],
+        "terminal_emission_states": {
+          "review": 1,
+          "settled": 2243,
+          "settlement_pending": 10
+        },
+        "timestamp_resolution_seconds": 1,
+        "window_log_lines": 6963,
+        "window_uncompressed_log_bytes": 4397678
+      },
+      "load_clock": {
+        "control_rpm": 60,
+        "counter": "perf_counter",
+        "fixture_id": "9b99f9d35603",
+        "headers_delay_seconds": 2.0,
+        "long_every": 10,
+        "max_inflight": 4096,
+        "max_schedule_lag_ms": 500,
+        "mock_at_start": {
+          "active": 0,
+          "content_streams": 0,
+          "delay_ms": 20,
+          "fixture_id": "9b99f9d35603",
+          "headers_delay_seconds": 2.0,
+          "model": "gpt-4o-mini",
+          "peak": 0,
+          "pid": 85,
+          "process": {
+            "cmdline_bytes": 392,
+            "cmdline_sha256": "448500a3b0d6cbd29cdbae0965635b5c004bd13f6c326372e0fda14dd0a04765",
+            "exe": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+            "pid": 85,
+            "start_ticks": 3760002
+          },
+          "received": 0,
+          "schema": "funded-lanes-mock-v1",
+          "stream_seconds": 120
+        },
+        "pid": 5,
+        "planned": {
+          "control": 30,
+          "hot": 5000
+        },
+        "plateau_seconds": 30,
+        "rpm": 10000,
+        "run": "91ac39e5d5fc",
+        "schema": "funded-lanes-load-clock-v1",
+        "started_counter": 37666.825125076,
+        "started_wall": 1796637538.822999,
+        "stream_seconds": 120
+      },
+      "resources": {
+        "actual_first_seconds": 4.870664314003079,
+        "actual_last_seconds": 25.288116076000733,
+        "host_observation_seconds": 20.418674779997673,
+        "owned_processes": {
+          "clickhouse": {
+            "average_cores": 0.052403009085005954,
+            "cpu_seconds": 1.07,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 12855470,
+              "read_bytes": 0,
+              "syscr": 4819,
+              "syscw": 619,
+              "wchar": 1134909,
+              "write_bytes": 2162688
+            },
+            "observed_seconds": 20.418674779997673,
+            "pid": 707,
+            "rss_bytes_after": 722661376,
+            "rss_bytes_before": 717164544,
+            "start_ticks": 3766261,
+            "system_cpu_seconds": 0.46,
+            "user_cpu_seconds": 0.61
+          },
+          "exporter": {
+            "average_cores": 0.04799527934888396,
+            "cpu_seconds": 0.98,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 1810120,
+              "read_bytes": 4096,
+              "syscr": 11876,
+              "syscw": 6941,
+              "wchar": 3804910,
+              "write_bytes": 4096
+            },
+            "observed_seconds": 20.418674779997673,
+            "pid": 838,
+            "rss_bytes_after": 36655104,
+            "rss_bytes_before": 35291136,
+            "start_ticks": 3766451,
+            "system_cpu_seconds": 0.41,
+            "user_cpu_seconds": 0.57
+          },
+          "gateway": {
+            "average_cores": 1.3193804343458508,
+            "cpu_seconds": 26.94,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 47795577,
+              "read_bytes": 0,
+              "syscr": 537466,
+              "syscw": 282847,
+              "wchar": 143154484,
+              "write_bytes": 0
+            },
+            "observed_seconds": 20.418674779997673,
+            "pid": 847,
+            "rss_bytes_after": 400338944,
+            "rss_bytes_before": 219074560,
+            "start_ticks": 3766455,
+            "system_cpu_seconds": 6.08,
+            "user_cpu_seconds": 20.86
+          },
+          "mock": {
+            "average_cores": 0.10382652267309592,
+            "cpu_seconds": 2.12,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 0,
+              "read_bytes": 0,
+              "syscr": 0,
+              "syscw": 20,
+              "wchar": 329062,
+              "write_bytes": 331776
+            },
+            "observed_seconds": 20.418674779997673,
+            "pid": 85,
+            "rss_bytes_after": 41734144,
+            "rss_bytes_before": 37670912,
+            "start_ticks": 3760002,
+            "system_cpu_seconds": 0.21,
+            "user_cpu_seconds": 1.91
+          },
+          "postgres": {
+            "average_cores": 0.0004897477484579996,
+            "cpu_seconds": 0.01,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 2146308,
+              "read_bytes": 0,
+              "syscr": 2158,
+              "syscw": 806,
+              "wchar": 8340520,
+              "write_bytes": 615043072
+            },
+            "observed_seconds": 20.418674779997673,
+            "pid": 63,
+            "rss_bytes_after": 30179328,
+            "rss_bytes_before": 30179328,
+            "start_ticks": 3759964,
+            "system_cpu_seconds": 0.01,
+            "user_cpu_seconds": 0.0
+          },
+          "projector": {
+            "average_cores": 0.019589909938319983,
+            "cpu_seconds": 0.4,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 826173,
+              "read_bytes": 4096,
+              "syscr": 3515,
+              "syscw": 2264,
+              "wchar": 554030,
+              "write_bytes": 4096
+            },
+            "observed_seconds": 20.418674779997673,
+            "pid": 830,
+            "rss_bytes_after": 34676736,
+            "rss_bytes_before": 32579584,
+            "start_ticks": 3766447,
+            "system_cpu_seconds": 0.14,
+            "user_cpu_seconds": 0.26
+          },
+          "redis": {
+            "average_cores": 0.05093376583963196,
+            "cpu_seconds": 1.04,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 4880487,
+              "read_bytes": 86016,
+              "syscr": 26374,
+              "syscw": 28424,
+              "wchar": 6443024,
+              "write_bytes": 1257472
+            },
+            "observed_seconds": 20.418674779997673,
+            "pid": 81,
+            "rss_bytes_after": 5881856,
+            "rss_bytes_before": 5881856,
+            "start_ticks": 3759991,
+            "system_cpu_seconds": 0.38,
+            "user_cpu_seconds": 0.66
+          },
+          "worker": {
+            "average_cores": 0.12782416234753788,
+            "cpu_seconds": 2.61,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 8517607,
+              "read_bytes": 0,
+              "syscr": 35388,
+              "syscw": 19094,
+              "wchar": 6854725,
+              "write_bytes": 0
+            },
+            "observed_seconds": 20.418674779997673,
+            "pid": 860,
+            "rss_bytes_after": 96804864,
+            "rss_bytes_before": 93335552,
+            "start_ticks": 3766549,
+            "system_cpu_seconds": 0.87,
+            "user_cpu_seconds": 1.74
+          }
+        },
+        "pg_cpu_scope": "The owned postgres PID is the postmaster only. No PostgreSQL backend child CPU was sampled; it is unavailable, not zero.",
+        "pg_samples": [
+          {
+            "backends": 58,
+            "deadlocks": 0,
+            "io_waiters": 0,
+            "lock_waiters": 0,
+            "sample_query_ms": 73.33776400628267,
+            "seconds": 4.870664314003079,
+            "states": {
+              "held_v2": 2,
+              "lane_dispatched_v1": 306,
+              "lane_held_v1": 44,
+              "lane_observed_v1": 28,
+              "lane_settled_v1": 332,
+              "settled": 3
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 4,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 30,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 2,
+                "state": "idle",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 16,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": "WalSync",
+                "wait_event_type": "IO"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          },
+          {
+            "backends": 58,
+            "deadlocks": 0,
+            "io_waiters": 1,
+            "lock_waiters": 0,
+            "sample_query_ms": 75.4986430038116,
+            "seconds": 9.952420148001693,
+            "states": {
+              "held_v2": 2,
+              "lane_dispatched_v1": 482,
+              "lane_held_v1": 40,
+              "lane_observed_v1": 40,
+              "lane_settled_v1": 937,
+              "settled": 8
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 4,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "active",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "active",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 28,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "WalSync",
+                "wait_event_type": "IO"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 4,
+                "state": "idle",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 10,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 4,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          },
+          {
+            "backends": 58,
+            "deadlocks": 0,
+            "io_waiters": 0,
+            "lock_waiters": 0,
+            "sample_query_ms": 92.08565299923066,
+            "seconds": 15.052825972001301,
+            "states": {
+              "held_v2": 2,
+              "lane_dispatched_v1": 626,
+              "lane_held_v1": 80,
+              "lane_observed_v1": 51,
+              "lane_settled_v1": 1449,
+              "settled": 12
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 30,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "WalSync",
+                "wait_event_type": "IO"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 4,
+                "state": "idle",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "transactionid",
+                "wait_event_type": "Lock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 12,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 3,
+                "state": "idle in transaction",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 4,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          },
+          {
+            "backends": 58,
+            "deadlocks": 0,
+            "io_waiters": 1,
+            "lock_waiters": 0,
+            "sample_query_ms": 80.87938599783229,
+            "seconds": 20.13884046000021,
+            "states": {
+              "held_v2": 1,
+              "lane_dispatched_v1": 767,
+              "lane_held_v1": 124,
+              "lane_observed_v1": 83,
+              "lane_settled_v1": 2041,
+              "settled": 18
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 3,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "active",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 35,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 7,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": "WalSync",
+                "wait_event_type": "IO"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 7,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          },
+          {
+            "backends": 58,
+            "deadlocks": 0,
+            "io_waiters": 0,
+            "lock_waiters": 0,
+            "sample_query_ms": 141.8674460001057,
+            "seconds": 25.288116076000733,
+            "states": {
+              "held_v2": 3,
+              "lane_dispatched_v1": 817,
+              "lane_held_v1": 163,
+              "lane_observed_v1": 87,
+              "lane_settled_v1": 2637,
+              "settled": 21,
+              "settlement_review_v2": 1
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 5,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "active",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 33,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "WALWrite",
+                "wait_event_type": "LWLock"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 13,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": "WalSync",
+                "wait_event_type": "IO"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          }
+        ],
+        "resources": {
+          "checkpointer": {
+            "buffers_written": 0,
+            "num_done": 0,
+            "num_requested": 0,
+            "num_timed": 0,
+            "sync_time": 0,
+            "write_time": 0
+          },
+          "database": {
+            "active_time": 146678.67,
+            "blk_read_time": 0.8160000000000007,
+            "blk_write_time": 122.33600000000001,
+            "blks_hit": 5282364,
+            "blks_read": 28,
+            "idle_in_transaction_time": 301514.172,
+            "temp_bytes": 0,
+            "temp_files": 0,
+            "xact_commit": 69982,
+            "xact_rollback": 20
+          },
+          "io": [
+            {
+              "backend_type": "autovacuum worker",
+              "context": "normal",
+              "delta": {
+                "extend_bytes": 417792,
+                "extend_time": 1.8350000000000002,
+                "extends": 51,
+                "fsync_time": 0,
+                "fsyncs": 0,
+                "read_bytes": 0,
+                "read_time": 0.0,
+                "reads": 0,
+                "write_bytes": 0,
+                "write_time": 0,
+                "writes": 0
+              },
+              "object": "relation"
+            },
+            {
+              "backend_type": "autovacuum worker",
+              "context": "normal",
+              "delta": {
+                "fsync_time": 23.198,
+                "fsyncs": 21,
+                "write_bytes": 434176,
+                "write_time": 0.332,
+                "writes": 21
+              },
+              "object": "wal"
+            },
+            {
+              "backend_type": "client backend",
+              "context": "normal",
+              "delta": {
+                "extend_bytes": 23126016,
+                "extend_time": 121.779,
+                "extends": 2815,
+                "fsync_time": 0,
+                "fsyncs": 0,
+                "read_bytes": 229376,
+                "read_time": 0.8279999999999976,
+                "reads": 28,
+                "write_bytes": 0,
+                "write_time": 0,
+                "writes": 0
+              },
+              "object": "relation"
+            },
+            {
+              "backend_type": "client backend",
+              "context": "init",
+              "delta": {
+                "fsync_time": 20.273,
+                "fsyncs": 3,
+                "write_bytes": 50331648,
+                "write_time": 64.224,
+                "writes": 3
+              },
+              "object": "wal"
+            },
+            {
+              "backend_type": "client backend",
+              "context": "normal",
+              "delta": {
+                "fsync_time": 11307.162,
+                "fsyncs": 17724,
+                "read_bytes": 0,
+                "read_time": 0,
+                "reads": 0,
+                "write_bytes": 197943296,
+                "write_time": 308.766,
+                "writes": 17734
+              },
+              "object": "wal"
+            },
+            {
+              "backend_type": "walwriter",
+              "context": "normal",
+              "delta": {
+                "fsync_time": 6.818000000000001,
+                "fsyncs": 16,
+                "write_bytes": 131072,
+                "write_time": 0.30200000000000005,
+                "writes": 16
+              },
+              "object": "wal"
+            }
+          ],
+          "wal": {
+            "wal_buffers_full": 0,
+            "wal_bytes": 52509303,
+            "wal_fpi": 39,
+            "wal_records": 416355
+          }
+        },
+        "target_seconds": [
+          5,
+          25
+        ]
+      },
+      "source": "880e82639d883d1755aabaff4e8cfd9c7c9030c0"
+    },
+    "cdf-graceful": {
+      "gateway_logs": {
+        "group_config_read": {
+          "logged_count": 3556
+        },
+        "lane_root_token_locks": 0,
+        "lane_root_wallet_locks": 0,
+        "log_offset_seconds_derived_from_native_pool_wall_ns": 32400,
+        "logged_sql_rows": 3983,
+        "parsed_decompressed_prefix_sha256": "4baa437725bd31638c729e956b3a902e6841e6c4f157e80ea63dd00ae4f2b73a",
+        "phase_ms": {
+          "headers_wait_ms": {
+            "max": 2067.923,
+            "min": 1928.191,
+            "p50": 2020.195,
+            "p95": 2032.956,
+            "samples": 1320
+          },
+          "observe_ms": {
+            "max": 5040.139,
+            "min": 22.204,
+            "p50": 1009.001,
+            "p95": 5001.103,
+            "samples": 1320
+          },
+          "reserve_ms": {
+            "max": 8526.209,
+            "min": 17.227,
+            "p50": 864.597,
+            "p95": 3462.2,
+            "samples": 1320
+          },
+          "settle_ms": {
+            "max": 4980.169,
+            "min": 0,
+            "p50": 822.43,
+            "p95": 4104.832,
+            "samples": 1320
+          },
+          "write_fence_ms": {
+            "max": 10839.04,
+            "min": 52.825,
+            "p50": 1456.201,
+            "p95": 4741.894,
+            "samples": 1320
+          }
+        },
+        "phase_semantics": "Durations of terminal traces emitted in the original t5..25 log interval, before any SIGTERM; not a complete arrival cohort.",
+        "pool_waits": {
+          "funded_control": {
+            "actual_first_seconds": 4.725613355636597,
+            "actual_last_seconds": 24.757277250289917,
+            "cumulative_wait_seconds_per_wall_second": 0.0,
+            "max_open": [
+              4
+            ],
+            "peak_in_use": 3,
+            "wait_count_delta": 0,
+            "wait_seconds_delta": 0.0
+          },
+          "funded_requests": {
+            "actual_first_seconds": 4.725640296936035,
+            "actual_last_seconds": 24.757227897644043,
+            "cumulative_wait_seconds_per_wall_second": 617.5364574936452,
+            "max_open": [
+              16
+            ],
+            "peak_in_use": 16,
+            "wait_count_delta": 8598,
+            "wait_seconds_delta": 12370.235625334
+          },
+          "ordinary": {
+            "actual_first_seconds": 4.725634336471558,
+            "actual_last_seconds": 24.757282257080078,
+            "cumulative_wait_seconds_per_wall_second": 122.32141339378131,
+            "max_open": [
+              16
+            ],
+            "peak_in_use": 16,
+            "wait_count_delta": 27365,
+            "wait_seconds_delta": 2450.299486181
+          }
+        },
+        "query_locations": {
+          "model/balance_ledger.go:1446": {
+            "count": 1,
+            "deadline_count": 0,
+            "duration_ms": {
+              "max": 1274.489,
+              "min": 1274.489,
+              "p50": 1274.489,
+              "p95": 1274.489,
+              "samples": 1
+            },
+            "slow_count": 1,
+            "sql_types": {
+              "SELECT": 1
+            },
+            "tables": {
+              "balance_ledger": 1
+            }
+          },
+          "model/billing_funded_lane_log.go:397": {
+            "count": 8,
+            "deadline_count": 0,
+            "duration_ms": {
+              "max": 657.642,
+              "min": 210.411,
+              "p50": 275.99,
+              "p95": 657.642,
+              "samples": 8
+            },
+            "slow_count": 8,
+            "sql_types": {
+              "SELECT": 8
+            },
+            "tables": {
+              "logs": 8
+            }
+          },
+          "model/group_config_read.go:37": {
+            "count": 3556,
+            "deadline_count": 0,
+            "duration_ms": {
+              "max": 3282.565,
+              "min": 200.004,
+              "p50": 390.864,
+              "p95": 1015.988,
+              "samples": 3556
+            },
+            "slow_count": 3556,
+            "sql_types": {
+              "SELECT": 3556
+            },
+            "tables": {
+              "options": 3556
+            }
+          },
+          "model/log.go:103": {
+            "count": 148,
+            "deadline_count": 0,
+            "duration_ms": {
+              "max": 1424.183,
+              "min": 200.048,
+              "p50": 373.799,
+              "p95": 987.505,
+              "samples": 148
+            },
+            "slow_count": 148,
+            "sql_types": {
+              "INSERT": 148
+            },
+            "tables": {
+              "logs": 148
+            }
+          },
+          "model/model_bonus_eligible.go:62": {
+            "count": 2,
+            "deadline_count": 0,
+            "duration_ms": {
+              "max": 702.315,
+              "min": 611.675,
+              "p50": 611.675,
+              "p95": 702.315,
+              "samples": 2
+            },
+            "slow_count": 2,
+            "sql_types": {
+              "SELECT": 2
+            },
+            "tables": {
+              "models": 2
+            }
+          },
+          "model/system_task.go:315": {
+            "count": 1,
+            "deadline_count": 0,
+            "duration_ms": {
+              "max": 478.768,
+              "min": 478.768,
+              "p50": 478.768,
+              "p95": 478.768,
+              "samples": 1
+            },
+            "slow_count": 1,
+            "sql_types": {
+              "SELECT": 1
+            },
+            "tables": {
+              "system_tasks": 1
+            }
+          },
+          "model/token.go:381": {
+            "count": 4,
+            "deadline_count": 0,
+            "duration_ms": {
+              "max": 398.798,
+              "min": 285.915,
+              "p50": 290.729,
+              "p95": 398.798,
+              "samples": 4
+            },
+            "slow_count": 4,
+            "sql_types": {
+              "SELECT": 4
+            },
+            "tables": {
+              "tokens": 4
+            }
+          },
+          "model/token_routing_metric.go:47": {
+            "count": 261,
+            "deadline_count": 261,
+            "duration_ms": {
+              "max": 152.904,
+              "min": 96.268,
+              "p50": 100.573,
+              "p95": 113.415,
+              "samples": 261
+            },
+            "slow_count": 0,
+            "sql_types": {
+              "INSERT": 261
+            },
+            "tables": {
+              "token_routing_metrics": 261
+            }
+          },
+          "model/user.go:586": {
+            "count": 2,
+            "deadline_count": 0,
+            "duration_ms": {
+              "max": 525.893,
+              "min": 473.29,
+              "p50": 473.29,
+              "p95": 525.893,
+              "samples": 2
+            },
+            "slow_count": 2,
+            "sql_types": {
+              "SELECT": 2
+            },
+            "tables": {
+              "users": 2
+            }
+          }
+        },
+        "sql_semantics": "GORM slow/error rows only; duration includes application pool/driver waiting. These counts are not total SQL executions.",
+        "target_seconds": [
+          5,
+          25
+        ],
+        "terminal_emission_states": {
+          "review": 158,
+          "settled": 927,
+          "settlement_pending": 235
+        },
+        "timestamp_resolution_seconds": 1,
+        "window_log_lines": 16473,
+        "window_uncompressed_log_bytes": 3717234
+      },
+      "load_clock": {
+        "control_rpm": 60,
+        "counter": "perf_counter",
+        "fixture_id": "ceb32d7d116b",
+        "headers_delay_seconds": 2.0,
+        "long_every": 10,
+        "max_inflight": 4096,
+        "max_schedule_lag_ms": 500,
+        "mock_at_start": {
+          "active": 0,
+          "content_streams": 0,
+          "delay_ms": 20,
+          "fixture_id": "ceb32d7d116b",
+          "headers_delay_seconds": 2.0,
+          "model": "gpt-4o-mini",
+          "peak": 0,
+          "pid": 86,
+          "process": {
+            "cmdline_bytes": 392,
+            "cmdline_sha256": "f857e003a9b81c07a334b5df0ffb431c6adabda64b0afacf8a7604b2e82ff070",
+            "exe": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+            "pid": 86,
+            "start_ticks": 4004180
+          },
+          "received": 0,
+          "schema": "funded-lanes-mock-v1",
+          "stream_seconds": 120
+        },
+        "pid": 5,
+        "planned": {
+          "control": 30,
+          "hot": 5000
+        },
+        "plateau_seconds": 30,
+        "rpm": 10000,
+        "run": "54b7bc0aadca",
+        "schema": "funded-lanes-load-clock-v1",
+        "started_counter": 40109.757221006,
+        "started_wall": 1796639981.7550952,
+        "stream_seconds": 120
+      },
+      "resources": {
+        "actual_first_seconds": 4.896796941997309,
+        "actual_last_seconds": 25.24354655099887,
+        "host_observation_seconds": 20.34824615300022,
+        "owned_processes": {
+          "clickhouse": {
+            "average_cores": 0.054550155903059866,
+            "cpu_seconds": 1.11,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 13447200,
+              "read_bytes": 0,
+              "syscr": 4635,
+              "syscw": 437,
+              "wchar": 513287,
+              "write_bytes": 1236992
+            },
+            "observed_seconds": 20.34824615300022,
+            "pid": 715,
+            "rss_bytes_after": 715313152,
+            "rss_bytes_before": 713273344,
+            "start_ticks": 4010600,
+            "system_cpu_seconds": 0.5,
+            "user_cpu_seconds": 0.61
+          },
+          "exporter": {
+            "average_cores": 0.030960899296331272,
+            "cpu_seconds": 0.63,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 967005,
+              "read_bytes": 0,
+              "syscr": 6447,
+              "syscw": 3745,
+              "wchar": 2009819,
+              "write_bytes": 4096
+            },
+            "observed_seconds": 20.34824615300022,
+            "pid": 846,
+            "rss_bytes_after": 35856384,
+            "rss_bytes_before": 34562048,
+            "start_ticks": 4010741,
+            "system_cpu_seconds": 0.2,
+            "user_cpu_seconds": 0.43
+          },
+          "gateway": {
+            "average_cores": 1.0477561476155282,
+            "cpu_seconds": 21.32,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 31228707,
+              "read_bytes": 0,
+              "syscr": 360985,
+              "syscw": 195070,
+              "wchar": 100443496,
+              "write_bytes": 0
+            },
+            "observed_seconds": 20.34824615300022,
+            "pid": 854,
+            "rss_bytes_after": 470589440,
+            "rss_bytes_before": 224567296,
+            "start_ticks": 4010745,
+            "system_cpu_seconds": 4.9,
+            "user_cpu_seconds": 16.42
+          },
+          "mock": {
+            "average_cores": 0.07175065551213279,
+            "cpu_seconds": 1.46,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 0,
+              "read_bytes": 0,
+              "syscr": 0,
+              "syscw": 12,
+              "wchar": 198158,
+              "write_bytes": 200704
+            },
+            "observed_seconds": 20.34824615300022,
+            "pid": 86,
+            "rss_bytes_after": 37801984,
+            "rss_bytes_before": 37670912,
+            "start_ticks": 4004180,
+            "system_cpu_seconds": 0.12,
+            "user_cpu_seconds": 1.34
+          },
+          "postgres": {
+            "average_cores": 0.0014743285379205367,
+            "cpu_seconds": 0.03,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 8896082,
+              "read_bytes": 598016,
+              "syscr": 12700,
+              "syscw": 6345,
+              "wchar": 66105611,
+              "write_bytes": 3797032960
+            },
+            "observed_seconds": 20.34824615300022,
+            "pid": 64,
+            "rss_bytes_after": 30044160,
+            "rss_bytes_before": 30044160,
+            "start_ticks": 4004144,
+            "system_cpu_seconds": 0.03,
+            "user_cpu_seconds": 0.0
+          },
+          "projector": {
+            "average_cores": 0.01720049960907293,
+            "cpu_seconds": 0.35,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 451749,
+              "read_bytes": 0,
+              "syscr": 3433,
+              "syscw": 2194,
+              "wchar": 355259,
+              "write_bytes": 4096
+            },
+            "observed_seconds": 20.34824615300022,
+            "pid": 838,
+            "rss_bytes_after": 34549760,
+            "rss_bytes_before": 33370112,
+            "start_ticks": 4010736,
+            "system_cpu_seconds": 0.13,
+            "user_cpu_seconds": 0.22
+          },
+          "redis": {
+            "average_cores": 0.044229856137616104,
+            "cpu_seconds": 0.9,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 4306772,
+              "read_bytes": 118784,
+              "syscr": 22974,
+              "syscw": 24099,
+              "wchar": 5399332,
+              "write_bytes": 778240
+            },
+            "observed_seconds": 20.34824615300022,
+            "pid": 82,
+            "rss_bytes_after": 6221824,
+            "rss_bytes_before": 6090752,
+            "start_ticks": 4004180,
+            "system_cpu_seconds": 0.25,
+            "user_cpu_seconds": 0.65
+          },
+          "worker": {
+            "average_cores": 0.10910031180611973,
+            "cpu_seconds": 2.22,
+            "io_delta": {
+              "cancelled_write_bytes": 0,
+              "rchar": 6030367,
+              "read_bytes": 0,
+              "syscr": 23891,
+              "syscw": 12977,
+              "wchar": 5156005,
+              "write_bytes": 0
+            },
+            "observed_seconds": 20.34824615300022,
+            "pid": 867,
+            "rss_bytes_after": 97067008,
+            "rss_bytes_before": 89071616,
+            "start_ticks": 4010854,
+            "system_cpu_seconds": 0.65,
+            "user_cpu_seconds": 1.57
+          }
+        },
+        "pg_cpu_scope": "The owned postgres PID is the postmaster only. No PostgreSQL backend child CPU was sampled; it is unavailable, not zero.",
+        "pg_samples": [
+          {
+            "backends": 57,
+            "deadlocks": 0,
+            "io_waiters": 1,
+            "lock_waiters": 1,
+            "sample_query_ms": 48.855704997549765,
+            "seconds": 4.896796941997309,
+            "states": {
+              "held_v2": 2,
+              "lane_dispatched_v1": 282,
+              "lane_held_v1": 42,
+              "lane_observed_v1": 69,
+              "lane_settled_v1": 248,
+              "settled": 3
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 4,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 28,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 2,
+                "state": "idle",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 19,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          },
+          {
+            "backends": 58,
+            "deadlocks": 0,
+            "io_waiters": 1,
+            "lock_waiters": 0,
+            "sample_query_ms": 48.24412699963432,
+            "seconds": 9.949843886999588,
+            "states": {
+              "held_v2": 3,
+              "lane_dispatched_v1": 442,
+              "lane_held_v1": 69,
+              "lane_observed_v1": 32,
+              "lane_settled_v1": 612,
+              "settled": 7
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 6,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "active",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 34,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 12,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 2,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          },
+          {
+            "backends": 57,
+            "deadlocks": 0,
+            "io_waiters": 0,
+            "lock_waiters": 0,
+            "sample_query_ms": 95.68567200039979,
+            "seconds": 15.052669799995783,
+            "states": {
+              "held_v2": 2,
+              "lane_dispatched_v1": 616,
+              "lane_held_v1": 108,
+              "lane_observed_v1": 131,
+              "lane_settled_v1": 933,
+              "settled": 12
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 5,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "active",
+                "wait_event": "WalSync",
+                "wait_event_type": "IO"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "active",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 29,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 2,
+                "state": "idle",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 11,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 5,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          },
+          {
+            "backends": 58,
+            "deadlocks": 0,
+            "io_waiters": 1,
+            "lock_waiters": 0,
+            "sample_query_ms": 81.96917599707376,
+            "seconds": 20.143174817996623,
+            "states": {
+              "held_v2": 1,
+              "lane_dispatched_v1": 691,
+              "lane_held_v1": 321,
+              "lane_observed_v1": 125,
+              "lane_settled_v1": 1222,
+              "settled": 16
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 8,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 29,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 16,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          },
+          {
+            "backends": 58,
+            "deadlocks": 0,
+            "io_waiters": 0,
+            "lock_waiters": 0,
+            "sample_query_ms": 93.7127249999321,
+            "seconds": 25.24354655099887,
+            "states": {
+              "held_v2": 2,
+              "lane_dispatched_v1": 907,
+              "lane_held_v1": 293,
+              "lane_observed_v1": 136,
+              "lane_settled_v1": 1366,
+              "settled": 17
+            },
+            "wait_groups": [
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 4,
+                "state": "active",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 32,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 2,
+                "state": "idle",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 16,
+                "state": "idle in transaction",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle in transaction",
+                "wait_event": null,
+                "wait_event_type": null
+              },
+              {
+                "application_name": "fundedqa-exporter",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              },
+              {
+                "application_name": "fundedqa-projector",
+                "backend_type": "client backend",
+                "count": 1,
+                "state": "idle",
+                "wait_event": "ClientRead",
+                "wait_event_type": "Client"
+              }
+            ]
+          }
+        ],
+        "resources": {
+          "checkpointer": {
+            "buffers_written": 0,
+            "num_done": 0,
+            "num_requested": 0,
+            "num_timed": 0,
+            "sync_time": 0,
+            "write_time": 0
+          },
+          "database": {
+            "active_time": 120081.008,
+            "blk_read_time": 26.639000000000003,
+            "blk_write_time": 69.9,
+            "blks_hit": 3619389,
+            "blks_read": 42,
+            "idle_in_transaction_time": 353924.385,
+            "temp_bytes": 0,
+            "temp_files": 0,
+            "xact_commit": 54816,
+            "xact_rollback": 30
+          },
+          "io": [
+            {
+              "backend_type": "autovacuum worker",
+              "context": "normal",
+              "delta": {
+                "extend_bytes": 376832,
+                "extend_time": 1.4489999999999998,
+                "extends": 46,
+                "fsync_time": 0,
+                "fsyncs": 0,
+                "read_bytes": 0,
+                "read_time": 0.0,
+                "reads": 0,
+                "write_bytes": 0,
+                "write_time": 0,
+                "writes": 0
+              },
+              "object": "relation"
+            },
+            {
+              "backend_type": "autovacuum worker",
+              "context": "normal",
+              "delta": {
+                "fsync_time": 30.711,
+                "fsyncs": 18,
+                "write_bytes": 360448,
+                "write_time": 1.3430000000000002,
+                "writes": 18
+              },
+              "object": "wal"
+            },
+            {
+              "backend_type": "client backend",
+              "context": "normal",
+              "delta": {
+                "extend_bytes": 13467648,
+                "extend_time": 68.97999999999999,
+                "extends": 1638,
+                "fsync_time": 0,
+                "fsyncs": 0,
+                "read_bytes": 344064,
+                "read_time": 26.653999999999996,
+                "reads": 42,
+                "write_bytes": 0,
+                "write_time": 0,
+                "writes": 0
+              },
+              "object": "relation"
+            },
+            {
+              "backend_type": "client backend",
+              "context": "init",
+              "delta": {
+                "fsync_time": 63.557,
+                "fsyncs": 2,
+                "write_bytes": 33554432,
+                "write_time": 114.71900000000001,
+                "writes": 2
+              },
+              "object": "wal"
+            },
+            {
+              "backend_type": "client backend",
+              "context": "normal",
+              "delta": {
+                "fsync_time": 9823.843,
+                "fsyncs": 12052,
+                "read_bytes": 0,
+                "read_time": 0,
+                "reads": 0,
+                "write_bytes": 130310144,
+                "write_time": 247.634,
+                "writes": 12058
+              },
+              "object": "wal"
+            },
+            {
+              "backend_type": "walwriter",
+              "context": "normal",
+              "delta": {
+                "fsync_time": 16.134999999999998,
+                "fsyncs": 18,
+                "write_bytes": 155648,
+                "write_time": 0.274,
+                "writes": 18
+              },
+              "object": "wal"
+            }
+          ],
+          "wal": {
+            "wal_buffers_full": 0,
+            "wal_bytes": 31315692,
+            "wal_fpi": 24,
+            "wal_records": 247978
+          }
+        },
+        "target_seconds": [
+          5,
+          25
+        ]
+      },
+      "source": "cdf8128e4d4171d44545f9932d59455fcc7d176f"
+    }
+  },
+  "schema": "funded-lanes-capacity-window-comparison-v1",
+  "source_revisions": [
+    "880e82639d883d1755aabaff4e8cfd9c7c9030c0",
+    "cdf8128e4d4171d44545f9932d59455fcc7d176f"
+  ],
+  "target_seconds": [
+    5,
+    25
+  ]
+}

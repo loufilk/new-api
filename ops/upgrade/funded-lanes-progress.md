@@ -48,6 +48,48 @@ Base: `f4e8f54ef83ff3c8bb44f1ba690047890b2455cc`
   original 90-second-lease gateway crash remain unstarted. Both bf capacity
   failures also remain failed. Performance qualification is pending.
 
+## cdf8128e end-to-end diagnostic checkpoint
+
+- Clean candidate `cdf8128e4d4171d44545f9932d59455fcc7d176f` includes the
+  permission-scan repair and all four matching binaries. Its original graceful
+  10k diagnosis failed. The original denominator stays 5,030: 4,959 were sent,
+  4,661 succeeded, 107 received admission 503, 191 had ClientOSError, and 71
+  were unissued after STOP at second 29.577. There were no retries.
+- Whole successful-response first-content P95 was 23,942.6 ms. Hot short/SSE/
+  ordinary cohort P95 was approximately 23,989 / 23,798 / 11,835 ms. All in-flight
+  HTTP work drained, including 459 complete long streams. The 251 streams
+  already producing content at SIGTERM completed; natural shutdown took
+  134.761 seconds, within the original 180-second deadline.
+- The original 300-second financial drain failed. Read-only original PG/CH
+  export confirmed 4,398 lane and 28 ordinary settled owners; all 4,426 settled
+  original IDs match their complete projection tuples, hashes and ACKs. The
+  235 dispatched owners retain 3,525 quota, lane spent is 61,572, all 64 grants
+  remain open, and returns/replays are zero. Original IDs, attempts, body
+  digests and root/per-grant paid/finite-Key conservation passed. Original and
+  read-only-reopened services all stopped, with identical before/after state.
+- The matched second-5 through second-25 window recorded gateway CPU falling
+  from 26.94 to 21.32 CPU seconds (about 1.319 to 1.048 cores), while request
+  pool wait grew from 6,973.95 to 12,370.24 seconds and ordinary pool wait from
+  24.55 to 2,450.30 seconds. PG commits fell from 69,982 to 54,816. Logged slow
+  Group SELECT rows rose from zero to 3,556; those are slow-log rows, not all
+  SQL calls. Neither noninstrumented run captured actual PG backend CPU.
+- The frozen configurations, explicit resource/cache/batch settings and
+  relevant harness/build metadata show no behavioral drift. GOGC/GOMEMLIMIT/
+  GODEBUG were inherited but not recorded in the old process receipts, so
+  their effective equality remains unknown instead of being reconstructed.
+- An independent read-only physical copy of the stopped 880 profile database
+  preserved the original database/role identities and complete application
+  schema: 214 public tables and 2,595 live columns. Generic/custom plans still
+  show the old namespace-filter ordering and the new correctly bounded scope.
+  Eight warmed quiet EXPLAIN observations had old/new means 0.7970/0.6385 ms
+  (generic) and 0.8225/0.5925 ms (custom). Source data inventory/pg_control and
+  cloned financial summaries remained unchanged, and the clone stopped.
+  These small static observations do not explain the load-time regression.
+- All successor formal stages remain unstarted. The next separate diagnostic
+  will capture CDF's actual PG statement/backend CPU and Go costs under the
+  original instrumented workload, with explicit process-environment and visible
+  CPU-limit observations. Production source remains frozen pending that data.
+
 ## PostgreSQL permission-scan repair checkpoint
 
 - PostgreSQL execution plans reproduced the retired-login hotspot: the original
