@@ -95,10 +95,19 @@ func PrepareTextOutputReservationWithQuotaSetting(c *gin.Context, info *relaycom
 	}
 	mode := quotaSetting.OutputReserveMode
 	scoped := binding.state != nil
+	admission, admissionErr := checkedBillingAdmissionIngress(c)
+	if admissionErr != nil {
+		return admissionErr
+	}
 	if info.OutputReservation != nil {
 		mode = info.OutputReservation.Mode
 	} else {
 		mode, scoped = selectTextOutputReservationTarget(c, info, mode)
+	}
+	if admission != nil && admission.policy.Enabled {
+		// Account admission always covers input plus the explicit output cap,
+		// independent of a live global option or the dormant pilot's targets.
+		mode, scoped = "enforce", true
 	}
 	if mode == "" || mode == "off" {
 		return nil
@@ -186,6 +195,23 @@ func PrepareTextOutputReservationWithQuotaSetting(c *gin.Context, info *relaycom
 
 // CheckTextOutputReservationTransport also runs on each selected retry route.
 func CheckTextOutputReservationTransport(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	admission, admissionErr := checkedBillingAdmissionIngress(c)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	if admission != nil && admission.policy.Enabled {
+		if !validBillingAdmissionChannel(c, info, admission) {
+			return billingAdmissionUnavailable(c)
+		}
+		if session, ok := info.Billing.(*BillingSession); ok && session != nil {
+			session.mu.Lock()
+			consumed := session.accountAdmission == nil || session.accountAdmission.dispatchConsumed
+			session.mu.Unlock()
+			if consumed {
+				return billingAdmissionUnavailable(c)
+			}
+		}
+	}
 	if _, apiErr := checkedScopedTextReservation(c, info, false); apiErr != nil {
 		return apiErr
 	}

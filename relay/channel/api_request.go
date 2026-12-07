@@ -597,6 +597,13 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 	if stopped := service.RelayRequestCancellation(c); stopped != nil {
 		return nil, stopped
 	}
+	nativeRequest, nativeClient, nativeBody, admissionErr := prepareBillingAdmissionNativeHTTP(c, req, info)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	if nativeClient != nil {
+		req, client = nativeRequest, nativeClient
+	}
 	if apiErr := service.ValidateTextOutputReservationHTTP(c, req, info); apiErr != nil {
 		return nil, apiErr
 	}
@@ -643,12 +650,33 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 		common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestUnsent, true)
 		return nil, apiErr
 	}
+	var releaseAdmission func()
+	if nativeClient != nil {
+		var apiErr *types.NewAPIError
+		releaseAdmission, apiErr = service.BeginBillingAccountAdmissionHTTPAttempt(c, info, nativeBody, req.URL.String())
+		if apiErr != nil {
+			return nil, apiErr
+		}
+		if releaseAdmission == nil {
+			return nil, errors.New("account admission attempt is unavailable")
+		}
+		defer func() {
+			if releaseAdmission != nil {
+				releaseAdmission()
+			}
+		}()
+		req.GetBody = nil
+	}
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestOrigin, req.URL.Scheme+"://"+req.URL.Host)
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestUnsent, false)
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestAttempted, true)
 	applySingleAttemptTransportPolicy(c, req)
 	tracedReq, finishTiming := relay_timing.TraceUpstream(c, req)
 	resp, err := relayClient.Do(tracedReq)
+	if releaseAdmission != nil {
+		releaseAdmission()
+		releaseAdmission = nil
+	}
 	if finishTiming != nil {
 		finishTiming(resp)
 	}

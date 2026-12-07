@@ -39,6 +39,16 @@ func main() {
 	model.DB = db
 	model.LOG_DB = db
 	common.SetDatabaseTypes(common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
+	if action := os.Getenv("QA_SEED_ACTION"); action != "" {
+		if action != "admission" || len(os.Args) != 2 {
+			panic("invalid isolated fixture action")
+		}
+		if err := runAdmissionFixture(os.Args[1]); err != nil {
+			fmt.Fprintln(os.Stderr, "isolated admission fixture:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	keys := map[string]any{}
 	for i, name := range []string{"hot", "control"} {
 		id := 5301 + i

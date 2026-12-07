@@ -11,10 +11,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// Private input for a future isolated writer handoff, not an issuer input from
-// HTTP, middleware, environment variables or a cached enrollment observation.
-// The independently authorized control owner pins the candidate digest and
-// complete retired-login roster. This type alone conveys no authority.
+// The startup reader binds this private expectation to an independently
+// installed epoch. HTTP and cached enrollment cannot issue it. The control
+// owner pins the candidate digest and complete retired-login roster.
 type billingAdmissionWriterEpochExpectation struct {
 	systemID                        string
 	databaseOID, loginOID, ownerOID int64
@@ -45,7 +44,7 @@ func (e billingAdmissionWriterEpochExpectation) canonicalRoster() (string, bool)
 	return string(b), err == nil
 }
 
-// A future reviewed installer must use this exact function body. It runs as a
+// The reviewed installer uses this exact function body. It runs as a
 // non-login control owner with a fixed pg_catalog/pg_temp search path. Runtime
 // gets EXECUTE only and can neither lock the epoch table directly nor change it.
 // Replace the epoch only under FOR UPDATE while ingress remains closed; this
@@ -70,7 +69,7 @@ BEGIN
      OR pg_catalog.current_setting('max_prepared_transactions') <> '0'
      OR EXISTS (SELECT 1 FROM pg_catalog.pg_prepared_xacts p WHERE p.database=pg_catalog.current_database())
      OR (SELECT pg_catalog.count(*) FROM (SELECT 1 FROM pg_catalog.pg_class c
-         JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' LIMIT 513) scope) > 512 THEN
+         JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' LIMIT 4097) scope) > 4096 THEN
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='ordinary_admission_epoch_denied';
   END IF;
   IF EXISTS (
@@ -149,10 +148,10 @@ WHERE a.rolname=session_user`
 const billingAdmissionWriterEpochCallSQL = `SELECT system_identifier,database_oid::pg_catalog.int8,login_oid::pg_catalog.int8,generation
 FROM newapi_account_admission_control_v1.require_writer_epoch($1::pg_catalog.int8,$2::pg_catalog.text,$3::pg_catalog.text)`
 
-// This only qualifies the database half of an already-reviewed isolated
-// handoff. It cannot discover the full old-writer roster, prove an image is
-// the only holder of the new login, stop a detached sender or authorize
-// selection. No current startup/reservation/auth path calls it.
+// This qualifies the database half of the operator's writer handoff. It cannot
+// discover the full old-writer roster, prove an image is the only holder of the
+// new login, or stop a detached sender. Runtime reservation/dispatch keep this
+// exact lock; the offline procedure separately drains/terminates old processes.
 func lockBillingAdmissionWriterEpochTx(tx, main *gorm.DB, nativeMain *sql.DB, expected billingAdmissionWriterEpochExpectation) error {
 	roster, valid := expected.canonicalRoster()
 	if !valid {

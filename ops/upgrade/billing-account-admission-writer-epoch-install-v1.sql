@@ -210,7 +210,7 @@ BEGIN
      OR pg_catalog.current_setting('max_prepared_transactions') <> '0'
      OR EXISTS (SELECT 1 FROM pg_catalog.pg_prepared_xacts p WHERE p.database=pg_catalog.current_database())
      OR (SELECT pg_catalog.count(*) FROM (SELECT 1 FROM pg_catalog.pg_class c
-         JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' LIMIT 513) scope) > 512 THEN
+         JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' LIMIT 4097) scope) > 4096 THEN
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='ordinary_admission_epoch_denied';
   END IF;
   IF EXISTS (
@@ -244,7 +244,7 @@ GRANT EXECUTE ON FUNCTION newapi_account_admission_control_v1.require_writer_epo
 -- exact pinned body and checking actual LOGIN happens again in the verifier.
 SELECT current_user=:'epoch_owner' AND NOT control.rolcanlogin AND n.nspowner=control.oid
  AND c.relowner=control.oid AND p.proowner=control.oid AND p.prosecdef
- AND encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')='cc2f592f8b3020f8de74e8633270bc9008ab6c56d3521462ab1b07a0b20d8e93'
+ AND encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')='c951bce354d9d26412eb37bc123e145a7308f0087614e50e4b8029a90108bacc'
  AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) x
   WHERE x.grantee NOT IN (control.oid,runtime.oid) OR (x.grantee=runtime.oid AND (x.is_grantable OR x.privilege_type<>'USAGE')))
  AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) x

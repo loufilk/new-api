@@ -2,18 +2,18 @@
 
 This is a real, bounded installation source for an **explicitly closed**
 PostgreSQL 18.6 control fixture, not a qualifying writer handoff. Its CHECK
-forces `phase='closed'` for every row. This patch contains no phase promotion,
+forces `phase='closed'` for every row. This SQL installer contains no phase promotion,
 membership/policy edit, sender, call or production rollout. It cannot provide a
 selected request proof or permission to run with mixed writers.
 
-Source base: `9e8c3c3ff0adc032203bee79efb103a2219e2dcb`. The embedded PL/pgSQL
-body is taken byte-for-byte from the separately reviewed model epoch source
-(diff `2d2872e7656ef51b6d3feebf40fa2a20fccd13ddd11771e44640c19c66525130`).
-Body SHA-256: `cc2f592f8b3020f8de74e8633270bc9008ab6c56d3521462ab1b07a0b20d8e93`. This base does not itself contain the model
-epoch file. Integrate and check both source units together before future
-acceptance. Without the model primitive or any actual request issuer, the control
-schema cannot route or admit a single call. These SQL scripts were not executed
-when authored.
+The embedded PL/pgSQL body matches the model's epoch guard byte for byte.
+Body SHA-256: `c951bce354d9d26412eb37bc123e145a7308f0087614e50e4b8029a90108bacc`.
+The runtime integration raises the bounded public-relation count to 4,096
+because the complete application schema has 1,021 relations (194 tables, 682
+indexes, 145 sequences). Retired-role privilege checks inspect every public
+relation after that bound check. The closed seal is unchanged. See
+[the runtime integration](billing-account-admission-runtime-v1.md) for actual
+request selection, supported origins, offline cutover and focused verification.
 
 ## Prepare the separately owned fixture
 

@@ -112,7 +112,12 @@ need independent tests. Observe is also supported as a separately labelled leg.
 ## Independent price oracle for the new consolidated fixture
 
 For the requested single-candidate hot-account/control acceptance, use the fixed
-30-minute profile with `QA_REDIS_FAULT_MODE=pause`. The runner pins its own Redis
+30-minute profile with `QA_CORE_PROFILE=core-v1 QA_ACCOUNT_CAP=1
+QA_RESERVATION_MODE=enforce QA_REDIS_FAULT_MODE=pause`. The runner migrates twice,
+retires the actual isolated bootstrap login, installs a separate restricted
+runtime login and finite account policies, then starts gateway/admin/worker.
+This disposable fixture helper is excluded from production builds; it does not
+unseal the existing closed operator installer. The runner pins its own Redis
 child by Linux pidfd, observes two three-second process pauses at 600 and 1200
 seconds, resumes the same process, and records successful PING recovery. A failed,
 missing or cancelled injection fails the evidence gate. These are cache service

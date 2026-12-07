@@ -91,6 +91,10 @@ class Campaign:
             try:
                 with self.http.open(f"http://127.0.0.1:{port}{path}", timeout=1) as response:
                     if response.status == 200:
+                        if name == "mock":
+                            state = json.load(response)
+                            if state.get("kind") != "coreqa-mock-v1" or state.get("pid") != self.processes[name].pid or any(type(state.get(key)) is not int or state[key] < 0 for key in ("active", "peak", "accepted", "received")):
+                                raise RuntimeError("mock readiness is not bound to the owned process")
                         self.record("ready", name=name, port=port)
                         return
             except OSError:
@@ -191,13 +195,17 @@ class Campaign:
                         raise RuntimeError("role route boundary did not reject " + path)
                     self.record("route_boundary", port=port, method=method, path=path, status=status)
             async with client.get("http://127.0.0.1:56564/state") as response:
-                if (await response.json())["accepted"] != 0:
+                state = await response.json()
+                if state["accepted"] != 0 or state["received"] != 0:
                     raise RuntimeError("role rejection dispatched upstream work")
             second = self.start_app("worker-contender", 56567, role="worker")
             code = await asyncio.to_thread(second.wait, timeout=25)
             contender_log = (self.output / "worker-contender.log").read_text()
-            if code == 0 or "worker" not in contender_log or "owner" not in contender_log:
+            if code == 0 or "core worker owner unavailable; another worker may still own this schema" not in contender_log:
                 raise RuntimeError("second worker lacks the expected exclusive-owner refusal")
+            await self.ready("worker", 56566)
+            if self.sql("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=832653146 AND granted") != "1":
+                raise RuntimeError("original worker did not retain its unique database owner")
             self.record("second_worker_refused", exit_code=code)
             self.sql("""CREATE TABLE qa_role_fault(active boolean NOT NULL); INSERT INTO qa_role_fault VALUES(true);
 CREATE FUNCTION qa_role_fail_settlement() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -212,6 +220,11 @@ CREATE TRIGGER qa_role_settlement_fault BEFORE UPDATE ON tokens FOR EACH ROW EXE
             first = await self.request(client, fixture, run, "hot", 1)
             pending = await self.wait_receipt(first["request_id"], lambda row: row["state"] == "settlement_review_v2" and row["attempts"] > 0)
             self.record("durable_recovery_pending", receipt=pending)
+            # Join the original request process before removing the injected
+            # SQL failure. Its bounded inline tail cannot impersonate takeover.
+            await self.stop("gateway")
+            pending = await self.wait_receipt(first["request_id"], lambda row: row["state"] == "settlement_review_v2")
+            self.record("original_gateway_joined_with_pending_receipt", receipt=pending)
             self.processes["worker"].kill()
             code = await asyncio.to_thread(self.processes["worker"].wait, timeout=10)
             self.record("worker_crashed", exit_code=code)
@@ -220,6 +233,8 @@ CREATE TRIGGER qa_role_settlement_fault BEFORE UPDATE ON tokens FOR EACH ROW EXE
             await self.ready("worker-replacement", 56566)
             recovered = await self.wait_receipt(first["request_id"], lambda row: row["state"] == "settled" and row["next_retry_at"] == 0 and row["settlement_log_retry_at"] == 0, timeout=60)
             self.record("replacement_recovered", receipt=recovered)
+            self.start_app("gateway-restarted", 56563, role="gateway")
+            await self.ready("gateway-restarted", 56563)
             await self.request(client, fixture, run, "control", 0)
             headers = asyncio.Event()
             stream = asyncio.create_task(self.request(client, fixture, run, "hot", 0, stream=True, headers=headers))
@@ -229,7 +244,7 @@ CREATE TRIGGER qa_role_settlement_fault BEFORE UPDATE ON tokens FOR EACH ROW EXE
                 if active != 1:
                     raise RuntimeError("long stream not active before SIGTERM")
             self.record("gateway_drain_started", active_upstream=active)
-            draining = asyncio.create_task(self.stop("gateway"))
+            draining = asyncio.create_task(self.stop("gateway-restarted"))
             terminal = await stream
             await draining
             if terminal["duration_ms"] < 120000:

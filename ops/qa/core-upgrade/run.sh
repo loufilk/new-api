@@ -20,12 +20,18 @@ export PGCONNECT_TIMEOUT=3
 command -v timeout >/dev/null
 DRAIN_SECONDS=${QA_POST_CLIENT_DRAIN_SECONDS:-90}
 [[ $DRAIN_SECONDS =~ ^[1-9][0-9]{0,2}$ ]] && (( DRAIN_SECONDS <= 300 )) || exit 2
+CORE_PROFILE=${QA_CORE_PROFILE:-off}
+ACCOUNT_CAP=${QA_ACCOUNT_CAP:-0}
+[[ $CORE_PROFILE = off || $CORE_PROFILE = core-v1 ]] || exit 2
+[[ $ACCOUNT_CAP = 0 || ( $ACCOUNT_CAP = 1 && $CORE_PROFILE = core-v1 ) ]] || exit 2
 timed(){ timeout -k 2s "$@"; }
 # Before initdb or any service, bind source, actual binary, versions and seed.
 # A baseline binary may have another SHA; the common harness must still be exact.
 timed 120s python "$ROOT/ops/qa/core-upgrade/preflight.py" source --root "$ROOT" --evidence "$QA_EVIDENCE" > "$QA_EVIDENCE/preflight.json"
 SQL_DSN='postgres://qa@127.0.0.1:56561/coreupgrade?sslmode=disable'
-A=0 M=0 S=0 R=0 P=0 F=0
+A=0 M=0 S=0 R=0 P=0 F=0 W=0 D=0
+APP_SQL_DSN=$SQL_DSN
+APP_ADMISSION_CONFIG=''
 qpsql(){ local budget=$1;shift; PGOPTIONS='-c statement_timeout=8000 -c lock_timeout=1500' timed "$budget" psql "$SQL_DSN" -XqAt -v ON_ERROR_STOP=1 "$@"; }
 loopback_http(){ curl --disable --noproxy '*' --connect-timeout 2 --max-time 3 -fsS "$1"; }
 stop_owned(){
@@ -45,7 +51,9 @@ stop_owned(){
 cleanup(){
  stop_owned "$F" 5 fault-controller || true
  stop_owned "$S" 5 sampler || true
- stop_owned "$A" 165 gateway || true
+ stop_owned "$A" 195 gateway || true
+ stop_owned "$W" 195 worker || true
+ stop_owned "$D" 195 admin || true
  stop_owned "$M" 5 mock || true
  stop_owned "$R" 10 redis || true
  if [[ "$P" = 1 ]]; then timed 30s pg_ctl -D "$QA_EVIDENCE/pgdata" -m fast -w -t 28 stop >>"$QA_EVIDENCE/pg-stop.log" 2>&1 || true; fi
@@ -54,7 +62,7 @@ trap cleanup EXIT
 python - <<'PY'
 import socket
 s=[]
-for port in (56561,56562,56563,56564):
+for port in (56561,56562,56563,56564,56565,56566):
  q=socket.socket();q.bind(('127.0.0.1',port));s.append(q)
 PY
 postgres --version > "$QA_EVIDENCE/versions.txt";redis-server --version >> "$QA_EVIDENCE/versions.txt";go version >> "$QA_EVIDENCE/versions.txt"
@@ -65,7 +73,13 @@ git -C "$ROOT" rev-parse HEAD > "$QA_EVIDENCE/source-commit.txt";git -C "$ROOT" 
 tar --exclude=__pycache__ -czf "$QA_EVIDENCE/harness-source.tar.gz" -C "$ROOT" ops/qa/core-upgrade
 timed 60s initdb -D "$QA_EVIDENCE/pgdata" -L "$QA_RUNTIME/pg18/usr/share/postgresql/18" -U qa -A trust --no-locale --encoding=UTF8 > "$QA_EVIDENCE/initdb.log"
 P=1;timed 45s pg_ctl -D "$QA_EVIDENCE/pgdata" -l "$QA_EVIDENCE/pg.log" -o '-p 56561 -h 127.0.0.1 -c unix_socket_directories= -c max_connections=100 -c shared_buffers=128MB -c log_lock_waits=on' -w -t 40 start
-timed 15s createdb -h127.0.0.1 -p56561 -Uqa coreupgrade
+if [[ $CORE_PROFILE = core-v1 ]]; then
+ timed 15s psql 'postgres://qa@127.0.0.1:56561/postgres?sslmode=disable' -XqAt -v ON_ERROR_STOP=1 -c 'CREATE ROLE newapi_legacy_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION'
+ timed 15s createdb -h127.0.0.1 -p56561 -Uqa -O newapi_legacy_runtime coreupgrade
+ APP_SQL_DSN='postgres://newapi_legacy_runtime@127.0.0.1:56561/coreupgrade?sslmode=disable'
+else
+ timed 15s createdb -h127.0.0.1 -p56561 -Uqa coreupgrade
+fi
 redis-server --port 56562 --bind 127.0.0.1 --protected-mode yes --appendonly yes --appendfsync everysec --dir "$QA_EVIDENCE/redis" --daemonize no --pidfile "$QA_EVIDENCE/redis.pid" --logfile "$QA_EVIDENCE/redis.log" & R=$!
 redis_ready=0
 for i in $(seq 1 20); do
@@ -78,11 +92,30 @@ secret=$(openssl rand -hex 32)
 start_app(){
  local binary="${1:-$QA_BINARY}"
  local revision="${2:-$QA_BINARY_REVISION}" version="${3:-$QA_BINARY_VERSION}"
- (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=master HTTP_BIND_ADDRESS=127.0.0.1 PORT=56563 SQL_MAX_OPEN_CONNS=50 SQL_MAX_IDLE_CONNS=20 GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true "$binary" --port 56563 --log-dir "$QA_EVIDENCE/logs") >> "$QA_EVIDENCE/gateway.log" 2>&1 & A=$!
+ (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=master NODE_NAME=coreqa-combined HTTP_BIND_ADDRESS=127.0.0.1 PORT=56563 SQL_MAX_OPEN_CONNS=50 SQL_MAX_IDLE_CONNS=20 GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true SHUTDOWN_TIMEOUT_SECONDS=180 "$binary" --port 56563 --log-dir "$QA_EVIDENCE/logs") >> "$QA_EVIDENCE/gateway.log" 2>&1 & A=$!
  local deadline=$((SECONDS+120))
  while (( SECONDS < deadline ));do if loopback_http http://127.0.0.1:56563/api/status > "$QA_EVIDENCE/status.json" 2>/dev/null && kill -0 "$A";then
   timed 10s python "$ROOT/ops/qa/core-upgrade/preflight.py" status --file "$QA_EVIDENCE/status.json" --version "$version" --revision "$revision" > "$QA_EVIDENCE/status-verified.json"; return
  fi;kill -0 "$A" || return 1;sleep 1;done;return 1
+}
+start_core(){
+ local role=$1 port=$2 pid_slot=$3 max_open=10 max_idle=5
+ if [[ $role = gateway ]]; then max_open=50;max_idle=20;fi
+ (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
+ local pid=$! deadline=$((SECONDS+120))
+ printf -v "$pid_slot" '%s' "$pid"
+ while (( SECONDS < deadline )); do
+  if loopback_http "http://127.0.0.1:$port/api/readyz" > "$QA_EVIDENCE/$role-ready.json" 2>/dev/null && kill -0 "$pid";then return;fi
+  kill -0 "$pid" || return 1;sleep 0.2
+ done
+ return 1
+}
+start_target(){
+ if [[ $CORE_PROFILE = core-v1 ]]; then
+  start_core gateway 56563 A
+  loopback_http http://127.0.0.1:56565/api/status > "$QA_EVIDENCE/status.json"
+  timed 10s python "$ROOT/ops/qa/core-upgrade/preflight.py" status --file "$QA_EVIDENCE/status.json" --version "$QA_BINARY_VERSION" --revision "$QA_BINARY_REVISION" > "$QA_EVIDENCE/status-verified.json"
+ else start_app;fi
 }
 start_app "${QA_BOOTSTRAP_BINARY:-$QA_BINARY}" "${QA_BOOTSTRAP_REVISION:-$QA_BINARY_REVISION}" "${QA_BOOTSTRAP_VERSION:-$QA_BINARY_VERSION}"
 if stop_owned "$A" 165 bootstrap; then A=0;else A=0;exit 2;fi
@@ -99,6 +132,19 @@ if [[ -n ${QA_BOOTSTRAP_BINARY:-} ]];then
  printf '%s\n' "$QA_BOOTSTRAP_REVISION" > "$QA_EVIDENCE/bootstrap-source-commit.txt";sha256sum "$QA_BOOTSTRAP_BINARY" > "$QA_EVIDENCE/bootstrap-binary-sha256.txt"
  timed 60s pg_dump "$SQL_DSN" --schema-only --no-owner --no-privileges > "$QA_EVIDENCE/schema-before.sql"
 fi
+if [[ $CORE_PROFILE = core-v1 ]]; then
+ CORE_RELEASE=$(openssl rand -hex 16)
+ for migration_pass in 1 2;do
+  (cd "$QA_EVIDENCE"; timed 180s env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' SESSION_SECRET="$secret" NODE_TYPE=master CORE_IM21_MIGRATION_MODE=migrate CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" GOMAXPROCS=4 GIN_MODE=release SQL_MAX_OPEN_CONNS=10 SQL_MAX_IDLE_CONNS=2 "$QA_BINARY" --log-dir "$QA_EVIDENCE/migrator-logs") > "$QA_EVIDENCE/migration-$migration_pass.log" 2>&1
+  snapshot_fixture > "$QA_EVIDENCE/fixture-after-migration-$migration_pass.json"
+  cmp "$QA_EVIDENCE/fixture-before-target-start.json" "$QA_EVIDENCE/fixture-after-migration-$migration_pass.json"
+ done
+ if [[ $ACCOUNT_CAP = 1 ]]; then
+  SQL_DSN="$SQL_DSN" QA_SEED_ACTION=admission QA_SOURCE_ROOT="$ROOT" timed 90s "$QA_SEED_BINARY" "$QA_EVIDENCE/admission-runtime.json" > "$QA_EVIDENCE/admission-install.log" 2>&1
+  APP_ADMISSION_CONFIG=$(cat "$QA_EVIDENCE/admission-runtime.json")
+  APP_SQL_DSN='postgres://newapi_core_runtime@127.0.0.1:56561/coreupgrade?sslmode=disable'
+ fi
+fi
 python "$ROOT/ops/qa/core-upgrade/harness.py" mock --output "$QA_EVIDENCE/upstream.jsonl" --stream-seconds "${QA_STREAM_SECONDS:-120}" > "$QA_EVIDENCE/mock.log" 2>&1 & M=$!
 mock_ready=0
 for i in $(seq 1 20); do
@@ -106,10 +152,11 @@ for i in $(seq 1 20); do
  kill -0 "$M" || exit 2;sleep 0.2
 done
 [[ $mock_ready = 1 ]] || exit 2
-start_app;snapshot_fixture > "$QA_EVIDENCE/fixture-after-target-start.json";cmp "$QA_EVIDENCE/fixture-before-target-start.json" "$QA_EVIDENCE/fixture-after-target-start.json"
+if [[ $CORE_PROFILE = core-v1 ]];then start_core worker 56566 W;start_core admin 56565 D;fi
+start_target;snapshot_fixture > "$QA_EVIDENCE/fixture-after-target-start.json";cmp "$QA_EVIDENCE/fixture-before-target-start.json" "$QA_EVIDENCE/fixture-after-target-start.json"
 if [[ ${QA_VERIFY_RESTART:-0} = 1 ]]; then
- if stop_owned "$A" 165 restart-verification; then A=0;else A=0;exit 2;fi
- start_app
+ if stop_owned "$A" 195 restart-verification; then A=0;else A=0;exit 2;fi
+ start_target
  snapshot_fixture > "$QA_EVIDENCE/fixture-after-second-target-start.json"
  cmp "$QA_EVIDENCE/fixture-before-target-start.json" "$QA_EVIDENCE/fixture-after-second-target-start.json"
 fi
@@ -121,6 +168,7 @@ pricing_snapshot(){ qpsql 12s -c "SELECT row_to_json(t) FROM (SELECT key,value F
 pricing_snapshot > "$QA_EVIDENCE/pricing-options-before.jsonl"
 python "$ROOT/ops/qa/core-upgrade/sample.py" "$QA_EVIDENCE/resources.jsonl" "$A" "$M" > "$QA_EVIDENCE/sampler.log" 2>&1 & S=$!
 printf '%s\n' 'gateway_gomaxprocs=4 sql_pool_open=50 sql_pool_idle=20 pg_max_connections=100 redis_appendfsync=everysec memory_cache=true global_api_rpm=12000 log_db=shared mock_delay_ms=20 replicas=1 shadow_sink=disabled' "reservation_mode=${QA_RESERVATION_MODE:-off} post_client_drain_limit_seconds=$DRAIN_SECONDS" > "$QA_EVIDENCE/runtime-config.txt"
+printf 'core_profile=%s account_cap=%s worker_pool_open=10 admin_pool_open=10\n' "$CORE_PROFILE" "$ACCOUNT_CAP" >> "$QA_EVIDENCE/runtime-config.txt"
 cat /proc/meminfo > "$QA_EVIDENCE/meminfo.txt";ulimit -a > "$QA_EVIDENCE/limits.txt";df -h "$QA_EVIDENCE" > "$QA_EVIDENCE/disk.txt"
 LOAD_SECONDS=${QA_SECONDS:-1800};STREAM_SECONDS=${QA_STREAM_SECONDS:-120}
 [[ $LOAD_SECONDS =~ ^[1-9][0-9]{0,4}$ && $STREAM_SECONDS =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOAD_SECONDS<=14400 && STREAM_SECONDS<=3600 )) || exit 2
@@ -195,7 +243,11 @@ PY
  sleep 1
 done
 stop_owned "$S" 5 sampler || true;S=0
-gateway_status=0; stop_owned "$A" 165 gateway || gateway_status=$?;A=0
+gateway_status=0; stop_owned "$A" 195 gateway || gateway_status=$?;A=0
+worker_status=0;admin_status=0
+stop_owned "$W" 195 worker || worker_status=$?;W=0
+stop_owned "$D" 195 admin || admin_status=$?;D=0
+printf '{"profile":"%s","account_cap":%s,"gateway_exit":%s,"worker_exit":%s,"admin_exit":%s}\n' "$CORE_PROFILE" "$ACCOUNT_CAP" "$gateway_status" "$worker_status" "$admin_status" > "$QA_EVIDENCE/roles-status.json"
 mock_final=$(loopback_http http://127.0.0.1:56564/state) || mock_final='null'
 printf '%s\n' "$mock_final" > "$QA_EVIDENCE/mock-final.json"
 mock_pid=$M
@@ -207,6 +259,7 @@ timed 5s redis-cli -h 127.0.0.1 -p 56562 info persistence > "$QA_EVIDENCE/redis-
 
 rc=0
 (( fault_status == 0 )) || rc=3
+(( worker_status == 0 && admin_status == 0 )) || rc=3
 printf 'pre_shutdown=%s\nload_exit=%s\ngateway_exit=%s\nexport_exit=%s\n' "$drain_status" "$load_status" "$gateway_status" "$export_status" > "$QA_EVIDENCE/drain-status.txt"
 if [[ $drain_status = quiet_before_shutdown && $load_status = 0 && $gateway_status = 0 && $export_status = 0 && ! -s "$QA_EVIDENCE/shutdown.txt" && -f "$QA_EVIDENCE/unresolved-owners.jsonl" && ! -s "$QA_EVIDENCE/unresolved-owners.jsonl" && -f "$QA_EVIDENCE/pending-projection.jsonl" && ! -s "$QA_EVIDENCE/pending-projection.jsonl" ]] && python - "$QA_EVIDENCE" "$prev_accepted" "$mock_pid" <<'PY'
 import json,pathlib,sys

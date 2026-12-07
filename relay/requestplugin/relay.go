@@ -46,6 +46,16 @@ func planOf(c *gin.Context) *Plan {
 // the request, it starts capturing the response for Report; Reply starts it
 // for those a channel attempt brings.
 func Ingress(c *gin.Context, format types.RelayFormat) ([]relaycommon.RequestPluginStep, []relaycommon.RequestPluginRecord, *types.NewAPIError) {
+	empty, admissionErr := service.BillingAccountAdmissionRequestPluginGate(c, format)
+	if admissionErr != nil {
+		return nil, nil, admissionErr
+	}
+	if empty {
+		// Retain the authenticated ingress's negative snapshot for every stage.
+		// A later settings update must never insert hooks into this request.
+		c.Set(planContextKey, &Plan{})
+		return nil, nil, nil
+	}
 	plan := NewPlan()
 	if plan == nil {
 		return nil, nil, nil

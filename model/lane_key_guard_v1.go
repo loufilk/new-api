@@ -40,7 +40,8 @@ type billingLaneV1GroupAuthority struct{ version int64 }
 // Acquire before any original owner/User/Key/grant row locks. Ordinary group
 // writers take the same namespace lock exclusively. The version row is also
 // read FOR SHARE so a transaction with an older snapshot cannot validate an
-// already-updated row. No namespace lock is held across upstream I/O.
+// already-updated row. Admission releases it at COMMIT; the separately sealed
+// final-dispatch attempt retains it across its bounded transport callback.
 func lockBillingLaneV1GroupAuthorityTx(tx *gorm.DB) (billingLaneV1GroupAuthority, error) {
 	if _, err := billingLaneV1GuardDB(tx); err != nil {
 		return billingLaneV1GroupAuthority{}, err

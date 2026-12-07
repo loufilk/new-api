@@ -44,8 +44,8 @@ func ReserveBillingFinalization(ctx context.Context, authorization BillingFinali
 }
 
 // ReserveBillingFinalizationWithAccountAdmission is the explicit wallet-only
-// transaction unit. Nothing installs or selects it at startup. It does not
-// authorize upstream dispatch, qualify all writers, or enable the Chat fixture.
+// transaction unit. The runtime service selects it for its qualified ingress;
+// it does not authorize upstream dispatch or enable the sealed Chat fixture.
 // Selection must be made before billable work and must cover every writer for
 // that account. A failure must not fall back to the unguarded exported API.
 // The supplied policy is copied, and is revalidated against PG under the same
@@ -67,15 +67,19 @@ func ReserveBillingFinalizationWithAccountAdmission(ctx context.Context, authori
 	return reserveBillingFinalizationWithAdmission(ctx, authorization, previous, target, apply, nil, &expected)
 }
 
-// The private receiver path is dormant until a genuine ingress/route/price
-// issuer exists. The ordinary exported API always passes nil and keeps its
-// original callback, transaction and acknowledgment behavior.
+// The private sealed-fixture receiver remains dormant. The ordinary exported
+// API passes nil here; optional runtime enrollment is checked independently in
+// the shared transaction and cannot turn this receiver into dispatch authority.
 func reserveBillingFinalization(ctx context.Context, authorization BillingFinalization, previous *BillingFinalization, target int, apply func(*gorm.DB, *BillingFinalization) error, receiver *scopedChatReservationReceiver, inspect ...func(*gorm.DB, BillingFinalization) error) (BillingFinalization, BillingReservationAttempt, error) {
 	return reserveBillingFinalizationWithAdmission(ctx, authorization, previous, target, apply, receiver, nil, inspect...)
 }
 
 func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization BillingFinalization, previous *BillingFinalization, target int, apply func(*gorm.DB, *BillingFinalization) error, receiver *scopedChatReservationReceiver, admission *BillingAccountAdmissionPolicy, inspect ...func(*gorm.DB, BillingFinalization) error) (BillingFinalization, BillingReservationAttempt, error) {
 	var result BillingFinalization
+	runtime := billingAdmissionRuntimeState.Load()
+	if runtime != nil && receiver != nil {
+		return result, BillingReservationAttempt{}, ErrBillingAccountAdmissionUnavailable
+	}
 	if admission != nil && (receiver != nil || len(inspect) != 0 ||
 		!admission.validForUser(authorization.UserID) || authorization.Source != "wallet") {
 		return result, BillingReservationAttempt{}, ErrBillingAccountAdmissionUnavailable
@@ -120,7 +124,7 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 	reservationDB, txCtx := DB, ctx
 	var mainPool *sql.DB
 	var opener *gorm.DB
-	if admission != nil {
+	if admission != nil || runtime != nil {
 		if ordinaryBillingAdmissionMainPool(reservationDB) == nil {
 			return result, BillingReservationAttempt{}, ErrBillingAccountAdmissionUnavailable
 		}
@@ -149,13 +153,18 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 		opener = reservationDB.WithContext(txCtx)
 	}
 	err := opener.Transaction(func(tx *gorm.DB) error {
-		if admission != nil {
+		if admission != nil || runtime != nil {
 			// Before the first owner claim, user lock, or wallet/Key mutation.
 			if err := qualifyOrdinaryBillingAdmissionWriterTx(tx, reservationDB, mainPool); err != nil {
 				return err
 			}
 			if err := checkBillingAccountAdmissionCatalogTx(tx); err != nil {
 				return err
+			}
+			if runtime != nil {
+				if err := runtime.lock(tx); err != nil {
+					return err
+				}
 			}
 		}
 		if receiver != nil {
@@ -201,6 +210,17 @@ func reserveBillingFinalizationWithAdmission(ctx context.Context, authorization 
 		}
 		if err := timing.lockFinancialUser(userTx, stored.UserID); err != nil {
 			return err
+		}
+		if runtime != nil {
+			// Re-read enrollment under the same financial-user lock. A request
+			// observed before enrollment, a direct legacy constructor, or another
+			// funding source cannot silently bypass the selected account's cap.
+			policy, err := readBillingAdmissionRuntimePolicy(tx, stored.UserID)
+			if err != nil || billingAdmissionRuntimeState.Load() != runtime ||
+				(policy.Enabled && (admission == nil || policy != *admission)) ||
+				(!policy.Enabled && admission != nil) {
+				return ErrBillingAccountAdmissionUnavailable
+			}
 		}
 		if receiver != nil {
 			if err := lockScopedChatOriginalUserTx(tx, stored); err != nil {

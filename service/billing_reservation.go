@@ -28,21 +28,23 @@ type transactionalReservationFunding interface {
 }
 
 // billingAccountAdmissionSelection binds one already-qualified request to its
-// original billing owner and exactly one composed wallet object. Nil selection
-// retains the existing billing path and never reads an admission policy.
+// original billing owner and exactly one composed wallet object. With runtime
+// configuration off, nil selection retains the existing billing path.
 type billingAccountAdmissionSelection struct {
-	policy         model.BillingAccountAdmissionPolicy
-	authorization  model.BillingFinalization
-	tokenUnlimited bool
-	billingModel   string
-	quote          int
-	fundingProof   *moneyport.WalletAdmissionProof
+	policy           model.BillingAccountAdmissionPolicy
+	authorization    model.BillingFinalization
+	tokenUnlimited   bool
+	billingModel     string
+	quote            int
+	fundingProof     *moneyport.WalletAdmissionProof
+	ingress          *billingAdmissionIngressPin
+	dispatchConsumed bool // Protected by the owning BillingSession mutex.
+	upstreamOrigin   string
 }
 
-// No production caller selects this constructor. A future caller must qualify
-// the route, auth, price/group generation, bounded quote and all account writers
-// before passing the immutable policy. It must attach the returned BillingSession
-// to the existing request and never downgrade to the legacy constructor on error.
+// NewBillingSession selects this after the authenticated runtime ingress and
+// bounded output quote. The constructor retains the original wallet/Key owner;
+// no error permits fallback to a subscription or an unguarded constructor.
 func newBillingSessionWithAccountAdmission(c *gin.Context, info *relaycommon.RelayInfo, quota int, policy model.BillingAccountAdmissionPolicy) (*BillingSession, *types.NewAPIError) {
 	selection, err := bindBillingAccountAdmissionSelection(c, info, quota, policy)
 	if err != nil {
@@ -164,7 +166,8 @@ func (s *BillingSession) reserveBillingFinalization(ctx context.Context, previou
 		return model.ReserveBillingFinalizationWithAccountAdmission(ctx, *s.billingIdentity, previous, target,
 			s.accountAdmission.policy, apply)
 	}
-	// Legacy callers retain the exact API and do not query the policy table.
+	// Default-off callers retain the exact API. With runtime configured the
+	// model rechecks enrollment before any ordinary durable funding callback.
 	return model.ReserveBillingFinalization(ctx, *s.billingIdentity, previous, target, apply, inspect...)
 }
 

@@ -64,7 +64,12 @@ func paidLaneSessionFixture(t *testing.T) (*paidLaneSession, *[4]int) {
 		r.State, r.Actual = "lane_observed_v1", 22
 		return paidLaneObservedReceipt{Receipt: r, Evidence: evidence}, nil
 	}
-	s, err := newPaidLaneSession(store, mark, paidLaneTrustedTransport{provider: admission.provider, send: transport}, observe, owner, quote, []byte(paidLaneTestBody), "192.0.2.1", admission)
+	// Explicit synthetic fence. The model fixture separately exercises actual
+	// PG locks around loopback HTTP; this helper only composes service phases.
+	fence := func(ctx context.Context, body []byte, send func(context.Context, []byte) error) error {
+		return send(ctx, body)
+	}
+	s, err := newPaidLaneSession(store, mark, fence, paidLaneTrustedTransport{provider: admission.provider, send: transport}, observe, owner, quote, []byte(paidLaneTestBody), "192.0.2.1", admission)
 	require.NoError(t, err)
 	return s, counts
 }

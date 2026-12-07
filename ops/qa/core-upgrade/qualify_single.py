@@ -38,10 +38,24 @@ def qualify(root, revision):
     fault_plan = strict_json((root / "faults-plan.json").read_text())
     if fault_plan.get("mode") != "owned-redis-pause-v1" or fault_plan.get("at_seconds") != [600, 1200]:
         findings.append("fixed acceptance requires observed Redis interruptions at 600 and 1200 seconds")
+    roles = strict_json((root / "roles-status.json").read_text())
+    if roles.get("profile") != "core-v1" or type(roles.get("account_cap")) is not int or roles["account_cap"] != 1:
+        findings.append("integrated acceptance requires separate core roles and live account admission")
+    runtime = (root / "runtime-config.txt").read_text().split()
+    if "reservation_mode=enforce" not in runtime:
+        findings.append("integrated acceptance requires enforce input/output reservation")
+    for row in read_rows(root, "usage.jsonl"):
+        if row.get("type") != 2:
+            continue
+        metadata = strict_json(row["other"])
+        reservation = metadata.get("admin_info", {}).get("output_reservation", {})
+        if reservation.get("mode") != "enforce" or reservation.get("status") != "reserved":
+            findings.append("a consume log lacks enforced final-wire reservation evidence")
+            break
     return {"mode": "single-candidate-hot-control-30m", "source_sha": revision,
             "passed": not findings, "findings": findings, "arrivals": result["arrivals"],
             "reconciliation": result["reconciliation"], "groups": result["groups"],
-            "resources": result["resources"], "faults": strict_json((root / "faults-result.json").read_text())}
+            "resources": result["resources"], "faults": strict_json((root / "faults-result.json").read_text()), "roles": roles}
 
 
 if __name__ == "__main__":

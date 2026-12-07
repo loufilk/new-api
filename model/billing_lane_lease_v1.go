@@ -92,6 +92,21 @@ func renewBillingLaneV1LeaseTx(tx *gorm.DB, b billingLaneV1Binding, previous, ne
 // primitive: it does not claim the enumeration or writer integration exists.
 // It never clears held funds, credits a wallet, deletes evidence or replaces a Key.
 func stopBillingLaneV1GrantTx(tx *gorm.DB, b billingLaneV1Binding) (billingLaneV1Grant, error) {
+	if _, err := billingLaneV1GuardDB(tx); err != nil || !b.valid() {
+		return billingLaneV1Grant{}, errBillingLaneV1Owner
+	}
+	// Final transport holds control SHARE, independently of the money row.
+	// Stop/revocation must acquire this fence before locking the grant, while
+	// ordinary same-generation reserve/settle never need an exclusive control.
+	var control billingLaneV1Control
+	if err := tx.Session(&gorm.Session{NewDB: true}).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).
+		Table("public.billing_lane_controls_v1").Where("lane_id=?", b.LaneID).Take(&control).Error; err != nil {
+		return billingLaneV1Grant{}, err
+	}
+	if control.UserID != b.UserID || control.TokenID != b.TokenID || control.TokenFingerprint != b.TokenFingerprint ||
+		control.LastEpoch < b.Epoch || control.LastGeneration < b.Generation {
+		return billingLaneV1Grant{}, errBillingLaneV1Owner
+	}
 	g, err := lockBillingLaneV1GrantTx(tx, b)
 	if err != nil {
 		return g, err
@@ -99,6 +114,9 @@ func stopBillingLaneV1GrantTx(tx *gorm.DB, b billingLaneV1Binding) (billingLaneV
 	planned, err := planBillingLaneV1Stop(g)
 	if err != nil || planned.Phase == g.Phase {
 		return g, err
+	}
+	if control.LastEpoch != b.Epoch || control.LastGeneration != b.Generation {
+		return g, errBillingLaneV1Owner
 	}
 	result := tx.Session(&gorm.Session{NewDB: true}).Table("public.billing_lane_grants_v1").
 		Where("lane_id = ? AND funding_epoch = ? AND holder_generation = ? AND phase = 'open'", b.LaneID, b.Epoch, b.Generation).

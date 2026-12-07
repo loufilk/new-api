@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"sync/atomic"
 
 	"github.com/QuantumNous/new-api/model"
 )
@@ -16,12 +18,36 @@ func newPaidLaneModelSession(store *model.PaidLaneV1Store, transport paidLaneTru
 		return nil, errPaidLaneAdapter
 	}
 	observer := &paidLaneModelObserver{store: store}
-	session, err := newPaidLaneSession(store, store.MarkDispatch, transport, observer.observe, owner, quote, body, clientIP, admission)
+	dispatch := &paidLaneModelDispatch{store: store}
+	session, err := newPaidLaneSession(store, dispatch.mark, dispatch.send, transport, observer.observe, owner, quote, body, clientIP, admission)
 	if err != nil {
 		return nil, err
 	}
 	session.state.settle = store.Settle
 	return session, nil
+}
+
+type paidLaneModelDispatch struct {
+	store   *model.PaidLaneV1Store
+	attempt atomic.Pointer[model.PaidLaneV1DispatchAttempt]
+}
+
+func (d *paidLaneModelDispatch) mark(ctx context.Context, owner model.PaidLaneV1OwnerRef, digest [sha256.Size]byte, clientIP string) (model.PaidLaneV1Receipt, bool, error) {
+	if d == nil || d.store == nil {
+		return model.PaidLaneV1Receipt{}, false, errPaidLaneAdapter
+	}
+	receipt, attempt, err := d.store.PrepareFencedDispatch(ctx, owner, digest, clientIP)
+	if err != nil || attempt == nil || !d.attempt.CompareAndSwap(nil, attempt) {
+		return model.PaidLaneV1Receipt{}, false, errPaidLaneAdapter
+	}
+	return receipt, true, nil
+}
+
+func (d *paidLaneModelDispatch) send(ctx context.Context, body []byte, send func(context.Context, []byte) error) error {
+	if d == nil {
+		return errPaidLaneAdapter
+	}
+	return d.attempt.Load().Send(ctx, body, send)
 }
 
 type paidLaneModelObserver struct{ store *model.PaidLaneV1Store }

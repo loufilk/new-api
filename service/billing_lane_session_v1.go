@@ -17,6 +17,11 @@ import (
 // any provider has qualified bounded input/output or real transport provenance.
 type paidLaneTransportSend func(context.Context, paidLaneTransportRequest) (status int, native []byte, readErr error)
 
+// The fence wraps the final transport callback, not just dispatch marking.
+// The model implementation consumes a fresh opaque attempt and keeps its control
+// lock through the callback. Synthetic tests supply their explicit fixture.
+type paidLaneDispatchFence func(context.Context, []byte, func(context.Context, []byte) error) error
+
 // An isolated transport registration pins its independent account/policy
 // identity. Passing a proof identity as a request argument alone would not
 // bind the selected consumer. A real implementation must also enforce this
@@ -50,6 +55,7 @@ type paidLaneSessionState struct {
 	attempted atomic.Bool
 	store     paidLaneOwnerModelStore
 	gate      *paidLaneDispatchGate
+	fence     paidLaneDispatchFence
 	transport paidLaneTrustedTransport
 	observe   paidLaneObserveTerminal
 	settle    paidLaneSettleOriginal
@@ -76,8 +82,8 @@ type paidLaneSessionResult struct {
 	settlement             *paidLaneSettlementContinuation
 }
 
-func newPaidLaneSession(store paidLaneOwnerModelStore, mark paidLaneMarkDispatch, transport paidLaneTrustedTransport, observe paidLaneObserveTerminal, owner paidLaneOwnerRef, quote paidLaneTextQuote, body []byte, clientIP string, admission paidLaneBoundAdmission) (*paidLaneSession, error) {
-	if store == nil || transport.send == nil || observe == nil || transport.provider != admission.provider {
+func newPaidLaneSession(store paidLaneOwnerModelStore, mark paidLaneMarkDispatch, fence paidLaneDispatchFence, transport paidLaneTrustedTransport, observe paidLaneObserveTerminal, owner paidLaneOwnerRef, quote paidLaneTextQuote, body []byte, clientIP string, admission paidLaneBoundAdmission) (*paidLaneSession, error) {
+	if store == nil || fence == nil || transport.send == nil || observe == nil || transport.provider != admission.provider {
 		return nil, errPaidLaneAdapter
 	}
 	gate, err := newPaidLaneDispatchGate(mark, owner, quote, body, clientIP)
@@ -88,7 +94,7 @@ func newPaidLaneSession(store paidLaneOwnerModelStore, mark paidLaneMarkDispatch
 	if err != nil || digest != owner.QuoteDigest {
 		return nil, errPaidLaneAdapter
 	}
-	return &paidLaneSession{state: &paidLaneSessionState{store: store, gate: gate, transport: transport,
+	return &paidLaneSession{state: &paidLaneSessionState{store: store, gate: gate, fence: fence, transport: transport,
 		observe: observe, owner: owner, quote: quote, admission: admission, clientIP: clientIP}}, nil
 }
 
@@ -105,8 +111,8 @@ func (s *paidLaneSession) run(ctx context.Context) (paidLaneSessionResult, error
 	// Keep the qualified registration by value across all asynchronous or
 	// callback work. A later replacement in a caller's registry cannot select
 	// a different sender after the first callback has already reserved funds.
-	transport, admission := r.transport, r.admission
-	if transport.send == nil || transport.provider != admission.provider {
+	transport, admission, fence := r.transport, r.admission, r.fence
+	if fence == nil || transport.send == nil || transport.provider != admission.provider {
 		result.Stage = "bound_rejected"
 		return result, errPaidLaneAdapter
 	}
@@ -146,10 +152,24 @@ func (s *paidLaneSession) run(ctx context.Context) (paidLaneSessionResult, error
 	// The consumer receives an independent byte slice. It cannot mutate the
 	// bytes/hash retained for the same attempt's terminal-evidence comparison.
 	// All phases use this original lifecycle, not Background/WithoutCancel.
-	result.Stage = "transport_unknown"
-	status, native, readErr := transport.send(ctx, paidLaneTransportRequest{
-		Owner: r.owner, Quote: r.quote, Body: bytes.Clone(input.Body), Provider: admission.provider,
+	result.Stage = "dispatch_fence_pending"
+	var status int
+	var native []byte
+	var readErr error
+	var transportTaken atomic.Bool
+	err = fence(ctx, bytes.Clone(input.Body), func(sendCtx context.Context, body []byte) error {
+		if !transportTaken.CompareAndSwap(false, true) || sendCtx == nil || sendCtx.Err() != nil || ctx.Err() != nil {
+			return errPaidLaneAdapter
+		}
+		result.Stage = "transport_unknown"
+		status, native, readErr = transport.send(sendCtx, paidLaneTransportRequest{
+			Owner: r.owner, Quote: r.quote, Body: body, Provider: admission.provider,
+		})
+		return readErr
 	})
+	if err != nil || ctx.Err() != nil {
+		return result, errPaidLaneAdapter
+	}
 	evidence, err := capturePaidLaneTerminalUsage(ctx, input, status, native, readErr)
 	if err != nil {
 		return result, errPaidLaneAdapter

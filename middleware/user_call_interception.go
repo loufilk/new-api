@@ -30,6 +30,10 @@ func UserCallInterception() gin.HandlerFunc {
 }
 
 func interceptAuthenticatedUserCall(c *gin.Context) bool {
+	if apiErr := service.PinBillingAccountAdmissionIngress(c); apiErr != nil {
+		c.AbortWithStatusJSON(apiErr.StatusCode, gin.H{"error": apiErr.ToOpenAIError()})
+		return true
+	}
 	// The old billing introspection API does not invoke models. Do not prevent
 	// account recovery or turn reads of account information into synthetic chat.
 	if c.FullPath() == "/dashboard/billing/subscription" || c.FullPath() == "/v1/dashboard/billing/subscription" ||

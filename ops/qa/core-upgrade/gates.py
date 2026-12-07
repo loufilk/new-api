@@ -282,6 +282,10 @@ def evidence_findings(root, record):
             reasons += validate_fault_report(strict_json((root / "faults-plan.json").read_text()),
                                              strict_json((root / "faults-result.json").read_text()),
                                              read_rows(root, "faults.jsonl"))
+        if (root / "roles-status.json").exists():
+            roles = strict_json((root / "roles-status.json").read_text())
+            if any(type(roles.get(key)) is not int or roles[key] != 0 for key in ("gateway_exit", "worker_exit", "admin_exit")):
+                reasons.append("one or more process roles failed to drain")
         reasons += [reason for reason in raw_findings(summary, clients, recomputed) if reason not in reasons]
         if (root / "drain-status.txt").read_text().splitlines() != [
                 "pre_shutdown=quiet_before_shutdown", "load_exit=0", "gateway_exit=0", "export_exit=0", "gate=drained"]:

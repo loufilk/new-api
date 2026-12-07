@@ -216,6 +216,9 @@ func runApplication(mode string) error {
 	if err != nil {
 		return fmt.Errorf("failed to initialize resources: %w", err)
 	}
+	if err := service.ConfigureBillingAccountAdmissionRuntime(os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
+		return fmt.Errorf("failed to configure account admission: %w", err)
+	}
 	// Opt-in shadow writes must not first discover a missing/incompatible table
 	// inside a customer's financial settlement. Readiness never migrates.
 	if err := model.CheckBillingProjectionProducerReady(context.Background(), model.DB); err != nil {

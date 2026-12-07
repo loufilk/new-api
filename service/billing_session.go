@@ -633,6 +633,22 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 	if relayInfo == nil {
 		return nil, types.NewError(fmt.Errorf("relayInfo is nil"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 	}
+	pin, admissionErr := checkedBillingAdmissionIngress(c)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	if pin != nil && pin.policy.Enabled {
+		if !validBillingAdmissionChannel(c, relayInfo, pin) || relayInfo.OutputReservation == nil ||
+			relayInfo.OutputReservation.Mode != "enforce" || !relayInfo.ForcePreConsume || relayInfo.PriceData.FreeModel {
+			return nil, billingAdmissionUnavailable(c)
+		}
+		session, apiErr := newBillingSessionWithAccountAdmission(c, relayInfo, preConsumedQuota, pin.policy)
+		if apiErr == nil {
+			session.accountAdmission.ingress = pin
+			session.accountAdmission.upstreamOrigin = billingAdmissionUpstreamOrigin(relayInfo)
+		}
+		return session, apiErr
+	}
 
 	pref := common.NormalizeBillingPreference(relayInfo.UserSetting.BillingPreference)
 

@@ -251,8 +251,14 @@ func (w *laneKeyFenceQAWriter) prepareDisableTx(tx *gorm.DB) error {
 	if err != nil || requireLaneKeyFenceQAExactGrant(grants) != nil {
 		return errLaneKeyFenceQA
 	}
-	_, err = stopBillingLaneV1GrantTx(tx, b)
-	if err != nil {
+	// This narrowly permissioned four-table legacy fixture deliberately has
+	// no dispatch-control table. Its catalogue and exact grant are already
+	// locked/verified above; retain its phase-only CAS without calling the new
+	// funded-lane control-fence primitive or weakening that runtime contract.
+	stopped := tx.Session(&gorm.Session{NewDB: true}).Table("public.billing_lane_grants_v1").
+		Where("lane_id=? AND funding_epoch=? AND holder_generation=? AND phase='open'", b.LaneID, b.Epoch, b.Generation).
+		Update("phase", "stopped")
+	if stopped.Error != nil || stopped.RowsAffected != 1 {
 		return errLaneKeyFenceQA
 	}
 	return nil
