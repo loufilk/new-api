@@ -1,0 +1,5 @@
+{
+  "test": "restart preflight after owned loopback active close",
+  "ordinary_bind_blocked": true,
+  "reuse_bind_succeeded": true
+}

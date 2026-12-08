@@ -1,0 +1,14 @@
+{
+  "source_commit": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d",
+  "web_source_changes": "",
+  "production_dist": "/workspace/scratch/c59f0c8a99ab/new-api/web/dist",
+  "index_html_sha256": "042741d4d9a01dd0a6e1c88434c169a42658512f5b49f50154ceb3dd7fe9da60",
+  "build_log": "layout-build.log",
+  "typecheck_initial": "typecheck.log",
+  "typecheck_after_css_only_change": "PASS on clean final source 0ca4c2353ac584d2233aa3a6580dbf9881f4564d; exit 0 in 56.70 seconds with GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB, bounded to 120 seconds.",
+  "browser_reports": [
+    "../ui/browser-report.json",
+    "../ui/layout-report.json"
+  ],
+  "typecheck_final_result": "typecheck-final-bounded-result.json"
+}

@@ -1,0 +1,58 @@
+{
+  "base": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d",
+  "candidate": "3d7c62681986a48bf3823f5859778514686090c0",
+  "changed_web_files": 9,
+  "review": "Only three UI translation literals, matching locale keys/values, existing test label, and FormLabel whitespace change. No TypeScript declarations, imports, control flow, API fields, or dependency/type config changes.",
+  "files": [
+    {
+      "path": "web/src/features/system-settings/general/__tests__/pre-consume-settings.test.tsx",
+      "non_string_text_matches_after_whitespace_normalization": true
+    },
+    {
+      "path": "web/src/features/system-settings/general/quota-settings-section.tsx",
+      "non_string_text_matches_after_whitespace_normalization": true
+    },
+    {
+      "path": "web/src/i18n/locales/en.json",
+      "removed_keys": 3,
+      "added_keys": 3,
+      "changed_existing_values": 0
+    },
+    {
+      "path": "web/src/i18n/locales/fr.json",
+      "removed_keys": 3,
+      "added_keys": 3,
+      "changed_existing_values": 0
+    },
+    {
+      "path": "web/src/i18n/locales/ja.json",
+      "removed_keys": 3,
+      "added_keys": 3,
+      "changed_existing_values": 0
+    },
+    {
+      "path": "web/src/i18n/locales/ru.json",
+      "removed_keys": 3,
+      "added_keys": 3,
+      "changed_existing_values": 0
+    },
+    {
+      "path": "web/src/i18n/locales/vi.json",
+      "removed_keys": 3,
+      "added_keys": 3,
+      "changed_existing_values": 0
+    },
+    {
+      "path": "web/src/i18n/locales/zh-TW.json",
+      "removed_keys": 3,
+      "added_keys": 3,
+      "changed_existing_values": 0
+    },
+    {
+      "path": "web/src/i18n/locales/zh.json",
+      "removed_keys": 3,
+      "added_keys": 3,
+      "changed_existing_values": 0
+    }
+  ]
+}

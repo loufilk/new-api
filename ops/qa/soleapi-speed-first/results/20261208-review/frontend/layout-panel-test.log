@@ -1,0 +1,12 @@
+Base commit: af4b38b3440bd5e4be12765bbc4718e8dfb0efc8
+Command: bun run test src/features/system-settings/billing/speed-billing/__tests__/panel.test.tsx
+$ vitest run src/features/system-settings/billing/speed-billing/__tests__/panel.test.tsx
+
+ RUN  v5.1.1 /workspace/scratch/c59f0c8a99ab/new-api/web
+
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  09:31:07
+   Duration  70.73s (import 83%, transform 11%, tests 3%, environment 2%)
+

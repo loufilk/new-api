@@ -1,0 +1,9 @@
+Source commit: 3d7c62681986a48bf3823f5859778514686090c0
+Command: GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB bun run typecheck
+Deadline: 120 seconds
+$ bun check -b
+$ tsc -b
+error: script "check" was terminated by signal SIGKILL (Forced quit)
+error: script "typecheck" was terminated by signal SIGKILL (Forced quit)
+
+{"source_commit": "3d7c62681986a48bf3823f5859778514686090c0", "command": "GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB bun run typecheck", "exit_code": -9, "duration_seconds": 58.26, "timeout_seconds": 120, "timed_out": false, "log": "finalcopy-typecheck.log"}

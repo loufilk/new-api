@@ -1,0 +1,14 @@
+{
+  "reconciled_archived_compressed_inputs": [
+    {
+      "estimate": 4096,
+      "exit_code": 0,
+      "report_equal_to_recorded": true
+    },
+    {
+      "estimate": 131072,
+      "exit_code": 0,
+      "report_equal_to_recorded": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "file": "phase60/client.jsonl.gz",
+    "original_bytes": 5369381,
+    "compressed_bytes": 1167020,
+    "sha256": "80a410b2af240486c8bc056dcc80edae46df107bf8087bcb4614c20c5db2be10"
+  },
+  {
+    "file": "phase60/mock.jsonl.gz",
+    "original_bytes": 3557621,
+    "compressed_bytes": 594577,
+    "sha256": "85cc3e1f85377f463691171710e2f29619657b7c9d3154a405ca2b1cc2b83e80"
+  },
+  {
+    "file": "phase60/stat.jsonl.gz",
+    "original_bytes": 13802,
+    "compressed_bytes": 2819,
+    "sha256": "5a9ce73155b74a3ad9308bfddea7e6f05f323757be52f686455bee96c37876ce"
+  }
+]

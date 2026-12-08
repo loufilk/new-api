@@ -1,0 +1,61 @@
+{
+  "at": 1796690524.209003,
+  "logs": null,
+  "users": [
+    {
+      "id": 5301,
+      "quota": 1000000000,
+      "username": "coreqa_hot",
+      "quota_paid": 1000000000,
+      "used_quota": 0,
+      "quota_bonus": 0,
+      "quota_reward": 0,
+      "request_count": 0
+    },
+    {
+      "id": 5302,
+      "quota": 1000000000,
+      "username": "coreqa_control",
+      "quota_paid": 1000000000,
+      "used_quota": 0,
+      "quota_bonus": 0,
+      "quota_reward": 0,
+      "request_count": 0
+    }
+  ],
+  "tokens": [
+    {
+      "id": 5401,
+      "user_id": 5301,
+      "used_quota": 0,
+      "remain_quota": 1000000000
+    },
+    {
+      "id": 5402,
+      "user_id": 5302,
+      "used_quota": 0,
+      "remain_quota": 1000000000
+    }
+  ],
+  "buckets": null,
+  "database": {
+    "blks_hit": 210634,
+    "blks_read": 262,
+    "deadlocks": 0,
+    "temp_bytes": 0,
+    "tup_fetched": 128788,
+    "tup_updated": 628,
+    "xact_commit": 978,
+    "tup_inserted": 15300,
+    "tup_returned": 138207,
+    "blk_read_time": 0,
+    "xact_rollback": 0,
+    "blk_write_time": 0
+  },
+  "receipts": null,
+  "legacy_quota_data": null,
+  "receipt_export": {
+    "file": "before.receipts.csv.gz",
+    "sha256": "a7c257e7b4e06826fe0a12d3471db952d5f95d209fbd8313d7c6e0f3cb4f4413"
+  }
+}

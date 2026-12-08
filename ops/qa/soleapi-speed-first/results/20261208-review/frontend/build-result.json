@@ -1,0 +1,7 @@
+{
+  "commit": "1b50b6102fd06222e1c50ef14c00d223e4ab116f",
+  "command": "bun run build",
+  "exit_code": 0,
+  "duration_seconds": 10.63,
+  "log": "/workspace/scratch/c59f0c8a99ab/review-evidence/frontend/build.log"
+}

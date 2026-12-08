@@ -1,0 +1,7 @@
+{
+  "command": "bun run typecheck",
+  "exit_code": -9,
+  "duration_seconds": 17.63,
+  "log": "/workspace/scratch/c59f0c8a99ab/review-evidence/frontend/layout-typecheck-retry.log",
+  "reason": "Previous parallel attempt received SIGKILL without TypeScript diagnostics; rerun in isolation."
+}

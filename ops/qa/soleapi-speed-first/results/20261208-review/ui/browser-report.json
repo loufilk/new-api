@@ -1,0 +1,421 @@
+{
+  "source_commit": "af4b38b3440bd5e4be12765bbc4718e8dfb0efc8",
+  "browserVersion": "156.0.8078.79",
+  "executablePath": "/workspace/scratch/c59f0c8a99ab/runtime/browser-deps/usr/lib/chromium/chromium-headless-shell",
+  "api_mode": "synthetic isolated QA fixtures; not real backend authorization or settlement verification",
+  "pageErrors": [],
+  "blockedExternalRequests": [],
+  "stubbed_external_urls": [
+    "https://api.github.com/repos/QuantumNous/new-api/releases?per_page=100"
+  ],
+  "results": [
+    {
+      "name": "desktop Chinese production page renders active settings and shared/node scopes",
+      "passed": true,
+      "details": {
+        "browserVersion": "156.0.8078.79",
+        "viewport": "1440x1000"
+      }
+    },
+    {
+      "name": "desktop page has no horizontal overflow",
+      "passed": true,
+      "details": {
+        "viewport": 1440,
+        "document": 1440,
+        "body": 1440
+      }
+    },
+    {
+      "name": "manual refresh reloads status",
+      "passed": true
+    },
+    {
+      "name": "optional five-second refresh polls and can be disabled",
+      "passed": true
+    },
+    {
+      "name": "browser refresh restores the protected panel from synthetic session",
+      "passed": true
+    },
+    {
+      "name": "390px mobile page has no horizontal overflow",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "document": 390,
+        "body": 390
+      }
+    },
+    {
+      "name": "mobile dead-letter table scrolls inside its container",
+      "passed": true,
+      "details": {
+        "beforeScroll": {
+          "width": 332,
+          "scrollWidth": 1125,
+          "left": 0
+        },
+        "afterScroll": {
+          "width": 332,
+          "scrollWidth": 1125,
+          "left": 793
+        }
+      }
+    },
+    {
+      "name": "mobile refund confirmation fits viewport and cancellation makes no POST",
+      "passed": true,
+      "details": {
+        "dialogBox": {
+          "x": 38.39301300048828,
+          "y": 269.7975769042969,
+          "width": 313.21398162841797,
+          "height": 304.4048156738281
+        }
+      }
+    },
+    {
+      "name": "confirmed replay sends one request, disables pending action and refreshes dead letters",
+      "passed": true,
+      "details": {
+        "scenario": "normal",
+        "counters": {
+          "status_reads": 6,
+          "replay_requests": 1
+        },
+        "remaining_events": 1
+      }
+    },
+    {
+      "name": "Redis failure displays unknown global metrics and an explicit reason",
+      "passed": true
+    },
+    {
+      "name": "status business failure displays retry UI rather than zero counters",
+      "passed": true
+    },
+    {
+      "name": "mobile empty state has no wide placeholder table",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "document": 390,
+        "body": 390
+      }
+    },
+    {
+      "name": "320px viewport remains within page width",
+      "passed": true,
+      "details": {
+        "viewport": 320,
+        "document": 320,
+        "body": 320
+      }
+    },
+    {
+      "name": "ordinary-user route guard redirects before operational queries",
+      "passed": true
+    },
+    {
+      "name": "all rendered scenarios have zero unhandled JavaScript errors",
+      "passed": true
+    }
+  ],
+  "screenshots": [
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/desktop-overview-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/desktop-configuration-deadletters-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/mobile-overview-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/mobile-configuration-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/mobile-deadletters-scrolled-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/mobile-replay-confirmation-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/mobile-replay-complete-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/mobile-redis-unavailable-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/mobile-status-error-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/mobile-empty-deadletters-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/small-mobile-overview-zh.png",
+    "/workspace/scratch/c59f0c8a99ab/review-evidence/ui/ordinary-user-forbidden-zh.png"
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/setup?t=1796689737193"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/status"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/user/auth/refresh"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/notice"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/option/model_pricing/issues"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/agent-platform/simple/reminders/unread"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/dead-letters?limit=50"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/user/new-user-benefit"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/setup?t=1796689744453"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/status"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/user/auth/refresh"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/notice"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/option/model_pricing/issues"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/agent-platform/simple/reminders/unread"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/dead-letters?limit=50"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/user/new-user-benefit"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/setup?t=1796689745851"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/status"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/user/auth/refresh"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/notice"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/option/model_pricing/issues"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/agent-platform/simple/reminders/unread"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/dead-letters?limit=50"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/user/new-user-benefit"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/billing/speed/dead-letters/1796687999000-1/replay"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/dead-letters?limit=50"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/setup?t=1796689749865"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/status"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/user/auth/refresh"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/notice"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/option/model_pricing/issues"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/agent-platform/simple/reminders/unread"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/dead-letters?limit=50"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/user/new-user-benefit"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/setup?t=1796689751586"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/status"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/user/auth/refresh"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/notice"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/option/model_pricing/issues"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/agent-platform/simple/reminders/unread"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/user/new-user-benefit"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/setup?t=1796689752795"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/status"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/user/auth/refresh"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/notice"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/option/model_pricing/issues"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/agent-platform/simple/reminders/unread"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/dead-letters?limit=50"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/user/new-user-benefit"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/setup?t=1796689754330"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/status"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/user/auth/refresh"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/notice"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/option/model_pricing/issues"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/agent-platform/simple/reminders/unread"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/billing/speed/dead-letters?limit=50"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/user/new-user-benefit"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/setup?t=1796689755613"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:44173/api/status"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:44173/api/user/auth/refresh"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+[SYS] 2026/12/08 - 00:40:48 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:40:48 | SQL pool log=false max_open=50 max_idle=20 lifetime=30m0s idle_time=5m0s 
+[SYS] 2026/12/08 - 00:40:48 | database migration started 
+[SYS] 2026/12/08 - 00:40:49 | system is not initialized and no root user exists 
+[SYS] 2026/12/08 - 00:40:49 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:40:49 | SQL pool log=true max_open=8 max_idle=4 lifetime=30m0s idle_time=5m0s 
+[SYS] 2026/12/08 - 00:40:49 | database migration started 
+[SYS] 2026/12/08 - 00:40:49 | SYNC_FREQUENCY not set, use default value 60 
+[SYS] 2026/12/08 - 00:40:49 | Redis is enabled 
+[SYS] 2026/12/08 - 00:40:49 | i18n initialized with languages: zh-CN, zh-TW, en 
+[SYS] 2026/12/08 - 00:40:49 | Loaded 0 custom OAuth providers 
+[SYS] 2026/12/08 - 00:40:49 | New API v0.0.0 started 
+[SYS] 2026/12/08 - 00:40:49 | serving process role=combined profile= capabilities=gateway-http,control-http,local-lifecycle-and-drain,shared-durable-workers,legacy-master-duties 
+[SYS] 2026/12/08 - 00:40:49 | memory cache enabled 
+[SYS] 2026/12/08 - 00:40:49 | sync frequency: 60 seconds 
+[SYS] 2026/12/08 - 00:40:49 | channels synced from database 
+2026/12/08 00:40:49 route ip+net: netlinkrib: operation not permitted
+
+  [33mWarning: Refresh cookie is not secure and refresh/logout Origin validation is disabled. Please set SESSION_COOKIE_SECURE=true in production.[0m
+
+
+  [32mNew API v0.0.0[0m  ready in 1029 ms
+
+  ➜  [1mLocal:  [0m http://127.0.0.1:56563/
+
+[GIN] 2026/12/08 - 00:40:49 | web | 202612080040491919909538268d9d6e4CzDCl5 | 200 |     494.946µs |       127.0.0.1 |     GET /api/readyz
+[SYS] 2026/12/08 - 00:40:49 | received signal: terminated, shutting down... 
+[SYS] 2026/12/08 - 00:40:49 | server exited 

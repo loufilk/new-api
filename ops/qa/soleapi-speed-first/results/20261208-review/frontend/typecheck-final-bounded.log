@@ -1,0 +1,7 @@
+Source commit: 0ca4c2353ac584d2233aa3a6580dbf9881f4564d
+Command: GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB bun run typecheck
+Deadline: 120 seconds
+$ bun check -b
+$ tsc -b
+
+{"source_commit": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d", "command": "GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB bun run typecheck", "exit_code": 0, "duration_seconds": 56.7, "timeout_seconds": 120, "timed_out": false, "log": "typecheck-final-bounded.log"}

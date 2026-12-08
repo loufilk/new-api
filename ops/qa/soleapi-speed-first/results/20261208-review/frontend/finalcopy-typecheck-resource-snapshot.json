@@ -1,0 +1,16 @@
+{
+  "/proc/self/cgroup": "0::/\n",
+  "/sys/fs/cgroup/memory.max": "FileNotFoundError: [Errno 2] No such file or directory: '/sys/fs/cgroup/memory.max'",
+  "/sys/fs/cgroup/memory.current": "FileNotFoundError: [Errno 2] No such file or directory: '/sys/fs/cgroup/memory.current'",
+  "/sys/fs/cgroup/memory.peak": "FileNotFoundError: [Errno 2] No such file or directory: '/sys/fs/cgroup/memory.peak'",
+  "/sys/fs/cgroup/memory.events": "FileNotFoundError: [Errno 2] No such file or directory: '/sys/fs/cgroup/memory.events'",
+  "/sys/fs/cgroup/memory.events.local": "FileNotFoundError: [Errno 2] No such file or directory: '/sys/fs/cgroup/memory.events.local'",
+  "/sys/fs/cgroup/memory.swap.max": "FileNotFoundError: [Errno 2] No such file or directory: '/sys/fs/cgroup/memory.swap.max'",
+  "/sys/fs/cgroup/memory.stat": "FileNotFoundError: [Errno 2] No such file or directory: '/sys/fs/cgroup/memory.stat'",
+  "/proc/meminfo": "MemTotal:       10206448 kB\nMemFree:         3563460 kB\nMemAvailable:    4324136 kB\nBuffers:           31256 kB\nCached:          5190496 kB\nSwapCached:            0 kB\nActive:          4644436 kB\nInactive:         905256 kB\nActive(anon):    4300020 kB\nInactive(anon):   658976 kB\nActive(file):     344416 kB\nInactive(file):   246280 kB\nUnevictable:       29944 kB\nMlocked:               0 kB\nSwapTotal:             0 kB\nSwapFree:              0 kB\nDirty:            200940 kB\nWriteback:             0 kB\nAnonPages:        358312 kB\nMapped:           273484 kB\nShmem:           4601056 kB\nKReclaimable:     483680 kB\nSlab:             722388 kB\nSReclaimable:     483680 kB\nSUnreclaim:       238708 kB\nKernelStack:        7436 kB\nPageTables:        15572 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     5103224 kB\nCommitted_AS:    7795616 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:        8796 kB\nVmallocChunk:          0 kB\nPercpu:             3312 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      454656 kB\nDirectMap2M:     9107456 kB\nDirectMap1G:    17825792 kB\n",
+  "tsc_link": {
+    "path": "/workspace/scratch/c59f0c8a99ab/new-api/web/node_modules/.bin/tsc",
+    "resolved": "/workspace/scratch/c59f0c8a99ab/new-api/web/node_modules/typescript/bin/tsc",
+    "is_symlink": true
+  }
+}

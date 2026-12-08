@@ -1,0 +1,32 @@
+[SYS] 2026/12/08 - 00:48:07 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:48:07 | SQL pool log=false max_open=8 max_idle=4 lifetime=30m0s idle_time=5m0s 
+[SYS] 2026/12/08 - 00:48:07 | database migration started 
+[SYS] 2026/12/08 - 00:48:09 | system is not initialized and no root user exists 
+[SYS] 2026/12/08 - 00:48:09 | SYNC_FREQUENCY not set, use default value 60 
+[SYS] 2026/12/08 - 00:48:09 | Redis is enabled 
+[SYS] 2026/12/08 - 00:48:09 | i18n initialized with languages: zh-CN, zh-TW, en 
+[SYS] 2026/12/08 - 00:48:09 | Loaded 0 custom OAuth providers 
+[SYS] 2026/12/08 - 00:48:09 | New API v0.0.0 started 
+[SYS] 2026/12/08 - 00:48:09 | serving process role=combined profile= capabilities=gateway-http,control-http,local-lifecycle-and-drain,shared-durable-workers,legacy-master-duties 
+[SYS] 2026/12/08 - 00:48:09 | memory cache enabled 
+[SYS] 2026/12/08 - 00:48:09 | sync frequency: 60 seconds 
+[SYS] 2026/12/08 - 00:48:09 | channels synced from database 
+2026/12/08 00:48:09 route ip+net: netlinkrib: operation not permitted
+
+  [33mWarning: Refresh cookie is not secure and refresh/logout Origin validation is disabled. Please set SESSION_COOKIE_SECURE=true in production.[0m
+
+
+  [32mNew API v0.0.0[0m  ready in 1697 ms
+
+  ➜  [1mLocal:  [0m http://127.0.0.1:56563/
+
+[GIN] 2026/12/08 - 00:48:09 | web | 202612080048090760857788268d9d60M3TkjZG | 200 |     969.384µs |       127.0.0.1 |     GET /api/readyz
+[GIN] 2026/12/08 - 00:48:09 | web | 202612080048090790524208268d9d6zcO3TsFt | 200 |     426.197µs |       127.0.0.1 |     GET /
+[GIN] 2026/12/08 - 00:48:09 | web | 202612080048090925785708268d9d6AHfP9ENM | 200 |     4.70831ms |       127.0.0.1 |     GET /static/css/index.8a3f99ff90.css
+[GIN] 2026/12/08 - 00:48:09 | web | 202612080048090988781368268d9d6I7mwp0Nv | 200 |      724.07µs |       127.0.0.1 |     GET /static/js/3.50563edc63.js
+[GIN] 2026/12/08 - 00:48:09 | web | 202612080048091042273628268d9d64EkK7ewq | 200 |    2.196317ms |       127.0.0.1 |     GET /static/js/index.58c2847f41.js
+[GIN] 2026/12/08 - 00:48:09 | web | 202612080048091105330528268d9d64x9rMoly | 200 |     710.439µs |       127.0.0.1 |     GET /static/js/lib-react.7c89730526.js
+[GIN] 2026/12/08 - 00:48:09 | web | 202612080048091121893018268d9d645wnEfY7 | 200 |     281.985µs |       127.0.0.1 |     GET /static/js/vendor-tanstack.ed7927b8ec.js
+[GIN] 2026/12/08 - 00:48:09 | web | 202612080048091132317268268d9d6Lz5Ktkak | 200 |     377.839µs |       127.0.0.1 |     GET /static/js/vendor-ui-primitives.76a2654a1f.js
+[SYS] 2026/12/08 - 00:48:09 | received signal: terminated, shutting down... 
+[SYS] 2026/12/08 - 00:48:09 | server exited 

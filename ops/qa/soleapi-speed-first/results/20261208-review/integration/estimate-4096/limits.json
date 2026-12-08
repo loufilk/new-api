@@ -1,0 +1,13 @@
+{
+  "open_files_soft": 16384,
+  "gomaxprocs": 4,
+  "gateway_sql_pool": 50,
+  "gateway_log_pool": 8,
+  "rpm_hot": 10000,
+  "rpm_control": 60,
+  "phase_seconds": 60,
+  "stream_fraction": 0.1,
+  "stream_seconds": 2,
+  "request_max_tokens": 131072,
+  "stat_requests_per_second": 1
+}

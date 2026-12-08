@@ -1,0 +1,17 @@
+{
+  "baseline-api": {
+    "revision": "1332f2450b21f01a6db94a83e7d1e7bb05980778",
+    "sha256": "be4af02cd45dfe27cd22e4618bd0b201738fb0dde29b8cfb8a6274565ed7458b",
+    "bytes": 136488644
+  },
+  "seed": {
+    "revision": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d",
+    "sha256": "180ba3092cefe02cb82e4df1a4d242e617a2ae89963f796a994fd029dde42aa0",
+    "bytes": 76103463
+  },
+  "candidate-full": {
+    "revision": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d",
+    "sha256": "e26242093535f2536c81bf6d6bc104fba330a37fcf68aa471d785a27ad9330d9",
+    "bytes": 201015419
+  }
+}

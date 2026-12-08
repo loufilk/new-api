@@ -1,0 +1,521 @@
+{
+  "browserVersion": "156.0.8078.79",
+  "api_mode": "synthetic",
+  "timezone": "Asia/Shanghai",
+  "source_patch": "metrics.tsx: xl:grid-cols-4 -> 2xl:grid-cols-4",
+  "records": [
+    {
+      "viewport": "1440x1000",
+      "columns": 2,
+      "layout": {
+        "timezone": "Asia/Shanghai",
+        "localTime": "Tue Dec 08 2026 08:33:41 GMT+0800 (中国标准时间)",
+        "viewport": 1440,
+        "pageWidth": 1440,
+        "cards": [
+          {
+            "bounds": {
+              "x": 241,
+              "y": 268.25,
+              "width": 571,
+              "height": 139.5,
+              "top": 268.25,
+              "right": 812,
+              "bottom": 407.75,
+              "left": 241
+            },
+            "paragraphs": [
+              {
+                "text": "所有节点共用的 Redis 流",
+                "clientWidth": 571,
+                "scrollWidth": 571,
+                "bounds": {
+                  "x": 241,
+                  "y": 344.25,
+                  "width": 571,
+                  "height": 19.5,
+                  "top": 344.25,
+                  "right": 812,
+                  "bottom": 363.75,
+                  "left": 241
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 828,
+              "y": 268.25,
+              "width": 571,
+              "height": 139.5,
+              "top": 268.25,
+              "right": 1399,
+              "bottom": 407.75,
+              "left": 828
+            },
+            "paragraphs": [
+              {
+                "text": "已投递、待确认的事件",
+                "clientWidth": 571,
+                "scrollWidth": 571,
+                "bounds": {
+                  "x": 828,
+                  "y": 344.25,
+                  "width": 571,
+                  "height": 19.5,
+                  "top": 344.25,
+                  "right": 1399,
+                  "bottom": 363.75,
+                  "left": 828
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 241,
+              "y": 423.75,
+              "width": 571,
+              "height": 139.5,
+              "top": 423.75,
+              "right": 812,
+              "bottom": 563.25,
+              "left": 241
+            },
+            "paragraphs": [
+              {
+                "text": "已提交 128 个批次",
+                "clientWidth": 571,
+                "scrollWidth": 571,
+                "bounds": {
+                  "x": 241,
+                  "y": 499.75,
+                  "width": 571,
+                  "height": 19.5,
+                  "top": 499.75,
+                  "right": 812,
+                  "bottom": 519.25,
+                  "left": 241
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 828,
+              "y": 423.75,
+              "width": 571,
+              "height": 139.5,
+              "top": 423.75,
+              "right": 1399,
+              "bottom": 563.25,
+              "left": 828
+            },
+            "paragraphs": [
+              {
+                "text": "本进程启动后的累计平均值",
+                "clientWidth": 571,
+                "scrollWidth": 571,
+                "bounds": {
+                  "x": 828,
+                  "y": 499.75,
+                  "width": 571,
+                  "height": 19.5,
+                  "top": 499.75,
+                  "right": 1399,
+                  "bottom": 519.25,
+                  "left": 828
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "viewport": "1920x1080",
+      "columns": 4,
+      "layout": {
+        "timezone": "Asia/Shanghai",
+        "localTime": "Tue Dec 08 2026 08:33:43 GMT+0800 (中国标准时间)",
+        "viewport": 1920,
+        "pageWidth": 1920,
+        "cards": [
+          {
+            "bounds": {
+              "x": 241,
+              "y": 268.25,
+              "width": 397.5,
+              "height": 139.5,
+              "top": 268.25,
+              "right": 638.5,
+              "bottom": 407.75,
+              "left": 241
+            },
+            "paragraphs": [
+              {
+                "text": "所有节点共用的 Redis 流",
+                "clientWidth": 398,
+                "scrollWidth": 398,
+                "bounds": {
+                  "x": 241,
+                  "y": 344.25,
+                  "width": 397.5,
+                  "height": 19.5,
+                  "top": 344.25,
+                  "right": 638.5,
+                  "bottom": 363.75,
+                  "left": 241
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 654.5,
+              "y": 268.25,
+              "width": 397.5,
+              "height": 139.5,
+              "top": 268.25,
+              "right": 1052,
+              "bottom": 407.75,
+              "left": 654.5
+            },
+            "paragraphs": [
+              {
+                "text": "已投递、待确认的事件",
+                "clientWidth": 398,
+                "scrollWidth": 398,
+                "bounds": {
+                  "x": 654.5,
+                  "y": 344.25,
+                  "width": 397.5,
+                  "height": 19.5,
+                  "top": 344.25,
+                  "right": 1052,
+                  "bottom": 363.75,
+                  "left": 654.5
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 1068,
+              "y": 268.25,
+              "width": 397.5,
+              "height": 139.5,
+              "top": 268.25,
+              "right": 1465.5,
+              "bottom": 407.75,
+              "left": 1068
+            },
+            "paragraphs": [
+              {
+                "text": "已提交 128 个批次",
+                "clientWidth": 398,
+                "scrollWidth": 398,
+                "bounds": {
+                  "x": 1068,
+                  "y": 344.25,
+                  "width": 397.5,
+                  "height": 19.5,
+                  "top": 344.25,
+                  "right": 1465.5,
+                  "bottom": 363.75,
+                  "left": 1068
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 1481.5,
+              "y": 268.25,
+              "width": 397.5,
+              "height": 139.5,
+              "top": 268.25,
+              "right": 1879,
+              "bottom": 407.75,
+              "left": 1481.5
+            },
+            "paragraphs": [
+              {
+                "text": "本进程启动后的累计平均值",
+                "clientWidth": 398,
+                "scrollWidth": 398,
+                "bounds": {
+                  "x": 1481.5,
+                  "y": 344.25,
+                  "width": 397.5,
+                  "height": 19.5,
+                  "top": 344.25,
+                  "right": 1879,
+                  "bottom": 363.75,
+                  "left": 1481.5
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "viewport": "390x844",
+      "columns": 1,
+      "layout": {
+        "timezone": "Asia/Shanghai",
+        "localTime": "Tue Dec 08 2026 08:33:45 GMT+0800 (中国标准时间)",
+        "viewport": 390,
+        "pageWidth": 390,
+        "cards": [
+          {
+            "bounds": {
+              "x": 29,
+              "y": 287.765625,
+              "width": 332,
+              "height": 71.875,
+              "top": 287.765625,
+              "right": 361,
+              "bottom": 359.640625,
+              "left": 29
+            },
+            "paragraphs": [
+              {
+                "text": "所有节点共用的 Redis 流",
+                "clientWidth": 332,
+                "scrollWidth": 332,
+                "bounds": {
+                  "x": 29,
+                  "y": 341.765625,
+                  "width": 332,
+                  "height": 17.875,
+                  "top": 341.765625,
+                  "right": 361,
+                  "bottom": 359.640625,
+                  "left": 29
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 29,
+              "y": 375.640625,
+              "width": 332,
+              "height": 71.875,
+              "top": 375.640625,
+              "right": 361,
+              "bottom": 447.515625,
+              "left": 29
+            },
+            "paragraphs": [
+              {
+                "text": "已投递、待确认的事件",
+                "clientWidth": 332,
+                "scrollWidth": 332,
+                "bounds": {
+                  "x": 29,
+                  "y": 429.640625,
+                  "width": 332,
+                  "height": 17.875,
+                  "top": 429.640625,
+                  "right": 361,
+                  "bottom": 447.515625,
+                  "left": 29
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 29,
+              "y": 463.515625,
+              "width": 332,
+              "height": 71.875,
+              "top": 463.515625,
+              "right": 361,
+              "bottom": 535.390625,
+              "left": 29
+            },
+            "paragraphs": [
+              {
+                "text": "已提交 128 个批次",
+                "clientWidth": 332,
+                "scrollWidth": 332,
+                "bounds": {
+                  "x": 29,
+                  "y": 517.515625,
+                  "width": 332,
+                  "height": 17.875,
+                  "top": 517.515625,
+                  "right": 361,
+                  "bottom": 535.390625,
+                  "left": 29
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 29,
+              "y": 551.390625,
+              "width": 332,
+              "height": 71.875,
+              "top": 551.390625,
+              "right": 361,
+              "bottom": 623.265625,
+              "left": 29
+            },
+            "paragraphs": [
+              {
+                "text": "本进程启动后的累计平均值",
+                "clientWidth": 332,
+                "scrollWidth": 332,
+                "bounds": {
+                  "x": 29,
+                  "y": 605.390625,
+                  "width": 332,
+                  "height": 17.875,
+                  "top": 605.390625,
+                  "right": 361,
+                  "bottom": 623.265625,
+                  "left": 29
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "viewport": "320x720",
+      "columns": 1,
+      "layout": {
+        "timezone": "Asia/Shanghai",
+        "localTime": "Tue Dec 08 2026 08:33:47 GMT+0800 (中国标准时间)",
+        "viewport": 320,
+        "pageWidth": 320,
+        "cards": [
+          {
+            "bounds": {
+              "x": 29,
+              "y": 287.765625,
+              "width": 262,
+              "height": 71.875,
+              "top": 287.765625,
+              "right": 291,
+              "bottom": 359.640625,
+              "left": 29
+            },
+            "paragraphs": [
+              {
+                "text": "所有节点共用的 Redis 流",
+                "clientWidth": 262,
+                "scrollWidth": 262,
+                "bounds": {
+                  "x": 29,
+                  "y": 341.765625,
+                  "width": 262,
+                  "height": 17.875,
+                  "top": 341.765625,
+                  "right": 291,
+                  "bottom": 359.640625,
+                  "left": 29
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 29,
+              "y": 375.640625,
+              "width": 262,
+              "height": 71.875,
+              "top": 375.640625,
+              "right": 291,
+              "bottom": 447.515625,
+              "left": 29
+            },
+            "paragraphs": [
+              {
+                "text": "已投递、待确认的事件",
+                "clientWidth": 262,
+                "scrollWidth": 262,
+                "bounds": {
+                  "x": 29,
+                  "y": 429.640625,
+                  "width": 262,
+                  "height": 17.875,
+                  "top": 429.640625,
+                  "right": 291,
+                  "bottom": 447.515625,
+                  "left": 29
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 29,
+              "y": 463.515625,
+              "width": 262,
+              "height": 71.875,
+              "top": 463.515625,
+              "right": 291,
+              "bottom": 535.390625,
+              "left": 29
+            },
+            "paragraphs": [
+              {
+                "text": "已提交 128 个批次",
+                "clientWidth": 262,
+                "scrollWidth": 262,
+                "bounds": {
+                  "x": 29,
+                  "y": 517.515625,
+                  "width": 262,
+                  "height": 17.875,
+                  "top": 517.515625,
+                  "right": 291,
+                  "bottom": 535.390625,
+                  "left": 29
+                }
+              }
+            ]
+          },
+          {
+            "bounds": {
+              "x": 29,
+              "y": 551.390625,
+              "width": 262,
+              "height": 71.875,
+              "top": 551.390625,
+              "right": 291,
+              "bottom": 623.265625,
+              "left": 29
+            },
+            "paragraphs": [
+              {
+                "text": "本进程启动后的累计平均值",
+                "clientWidth": 262,
+                "scrollWidth": 262,
+                "bounds": {
+                  "x": 29,
+                  "y": 605.390625,
+                  "width": 262,
+                  "height": 17.875,
+                  "top": 605.390625,
+                  "right": 291,
+                  "bottom": 623.265625,
+                  "left": 29
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "errors": []
+}

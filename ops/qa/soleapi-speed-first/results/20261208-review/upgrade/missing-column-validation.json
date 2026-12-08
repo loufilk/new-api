@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "ever_ready": false,
+  "exit_code": 1,
+  "exited_before_supervisor_term": true,
+  "actionable_migration_error": true
+}

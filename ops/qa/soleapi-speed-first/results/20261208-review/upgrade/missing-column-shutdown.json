@@ -1,0 +1,7 @@
+{
+  "exit_code": 1,
+  "term_sent": false,
+  "timeout_seconds": 60,
+  "timed_out": false,
+  "passed": false
+}

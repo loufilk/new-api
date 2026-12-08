@@ -1,0 +1,509 @@
+{
+  "schema": "speed-billing-final-integration-summary-v1",
+  "tested_application_commit": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d",
+  "tested_application_sha256": "e26242093535f2536c81bf6d6bc104fba330a37fcf68aa471d785a27ad9330d9",
+  "baseline_commit": "1332f2450b21f01a6db94a83e7d1e7bb05980778",
+  "application_source_changes_during_comparison": "No backend changes; QA fixture preflight was adjusted after first attempt, and separate UI-only wording work was not part of this built application.",
+  "passed": true,
+  "executions": [
+    {
+      "directory": "run-0ca4c235-attempt1",
+      "supervisor_exit_code": 1,
+      "upgrade_passed": true,
+      "load_requests_issued": 0,
+      "reason": "Next disposable fixture preflight bind failed with EADDRINUSE after completed upgrade dependencies shut down. TIME_WAIT behavior reproduced separately. The original supervisor then attempted cleanup for a fixture that had not created its owner marker, producing a secondary cleanup error."
+    },
+    {
+      "directory": "run-0ca4c235-estimate4096",
+      "supervisor_exit_code": 0,
+      "passed": true,
+      "cleanup_failures": []
+    },
+    {
+      "directory": "run-0ca4c235-estimate131072",
+      "supervisor_exit_code": 0,
+      "passed": true,
+      "cleanup_failures": []
+    }
+  ],
+  "upgrade": {
+    "passed": true,
+    "baseline_revision": "1332f2450b21f01a6db94a83e7d1e7bb05980778",
+    "candidate_sha256": "e26242093535f2536c81bf6d6bc104fba330a37fcf68aa471d785a27ad9330d9",
+    "baseline_speed_tables": 0,
+    "repeated_migration_schema_identical": true,
+    "migrations": [
+      {
+        "migration": 1,
+        "balances_keys_options_unchanged": true
+      },
+      {
+        "migration": 2,
+        "balances_keys_options_unchanged": true
+      }
+    ],
+    "schema_unchanged_during_dml_startup": true,
+    "runtime_ddl_statements": [],
+    "role_permissions": {
+      "superuser": false,
+      "create_role": false,
+      "policy_rows": 9,
+      "database_temp": false,
+      "schema_create": false,
+      "all_tables_dml": true,
+      "built_in_roles": 2,
+      "create_database": false,
+      "database_create": false,
+      "owned_relations": 0
+    },
+    "split_readiness": {
+      "gateway": {
+        "status": 200,
+        "body": {
+          "success": true
+        },
+        "ready_seconds": 0.3031525800001873
+      },
+      "admin": {
+        "status": 200,
+        "body": {
+          "success": true
+        },
+        "ready_seconds": 0.30270902799975374
+      },
+      "worker": {
+        "status": 200,
+        "body": {
+          "success": true
+        },
+        "ready_seconds": 0.3028416849997484
+      }
+    },
+    "missing_column": {
+      "passed": true,
+      "ever_ready": false,
+      "exit_code": 1,
+      "exited_before_supervisor_term": true,
+      "actionable_migration_error": true
+    },
+    "frontend": {
+      "http_status": 200,
+      "bytes": 7836,
+      "has_root_element": true,
+      "has_javascript_asset": true,
+      "sha256": "beb05db520e1cb1d31940266ef4c07844312ec718f0c152efd9d1d3966b393bc"
+    }
+  },
+  "comparison": {
+    "application_commit": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d",
+    "application_sha256": "e26242093535f2536c81bf6d6bc104fba330a37fcf68aa471d785a27ad9330d9",
+    "cases": {
+      "4096": {
+        "passed": true,
+        "estimate": 4096,
+        "planned": 10060,
+        "arrival_seconds": 60.00093021600014,
+        "drain_seconds": 1.9675779629997123,
+        "retry_count": 0,
+        "accounting_cross_source": {
+          "hot": {
+            "wallet_debit": 140000,
+            "user_receipt_quota": 140000,
+            "wallet_minus_receipts": 0,
+            "token_debit": 140000,
+            "token_receipt_quota": 140000,
+            "token_minus_receipts": 0,
+            "total_bucket_quota": 140000,
+            "bucket_minus_receipts": 0
+          },
+          "control": {
+            "wallet_debit": 840,
+            "user_receipt_quota": 840,
+            "wallet_minus_receipts": 0,
+            "token_debit": 840,
+            "token_receipt_quota": 840,
+            "token_minus_receipts": 0,
+            "total_bucket_quota": 840,
+            "bucket_minus_receipts": 0
+          }
+        },
+        "accounts": {
+          "control": {
+            "requests": 60,
+            "successes": 60,
+            "outcomes": {
+              "success": 60
+            },
+            "ttfb_ms": {
+              "samples": 60,
+              "min": 21.753840000201308,
+              "p50": 23.143489000176487,
+              "p95": 31.64630599985685,
+              "p99": 43.17906000005678,
+              "max": 43.17906000005678,
+              "mean": 24.235091933307256,
+              "negative_samples": 0
+            },
+            "paired_first_minus_mock_ms": {
+              "samples": 60,
+              "min": 1.4984470003582828,
+              "p50": 2.4920129999372875,
+              "p95": 10.914503000094555,
+              "p99": 22.264287000325567,
+              "max": 22.264287000325567,
+              "mean": 3.5728113333182896,
+              "negative_samples": 0
+            },
+            "schedule_lag_ms": {
+              "samples": 60,
+              "min": 0.1266989997930068,
+              "p50": 0.6382809997376171,
+              "p95": 1.3063040000815818,
+              "p99": 12.174893000064912,
+              "max": 12.174893000064912,
+              "mean": 0.9046297499556507,
+              "negative_samples": 0
+            }
+          },
+          "hot": {
+            "requests": 10000,
+            "successes": 10000,
+            "outcomes": {
+              "success": 10000
+            },
+            "ttfb_ms": {
+              "samples": 10000,
+              "min": 21.368019000419736,
+              "p50": 22.65407699997013,
+              "p95": 25.897437000367063,
+              "p99": 40.28402299991285,
+              "max": 189.12182999974902,
+              "mean": 23.47402460709586,
+              "negative_samples": 0
+            },
+            "paired_first_minus_mock_ms": {
+              "samples": 10000,
+              "min": 1.1312239998915175,
+              "p50": 1.944438000464288,
+              "p95": 5.075938000118185,
+              "p99": 18.924970000171015,
+              "max": 165.30094499967163,
+              "mean": 2.773106680395949,
+              "negative_samples": 0
+            },
+            "schedule_lag_ms": {
+              "samples": 10000,
+              "min": 0.03253800014135777,
+              "p50": 0.6302289998529886,
+              "p95": 1.1558369997146656,
+              "p99": 6.15382599971781,
+              "max": 185.7179910002742,
+              "mean": 1.1386058344402499,
+              "negative_samples": 0
+            }
+          }
+        },
+        "stat_queries": {
+          "queries": 60,
+          "successful": 60,
+          "duration_ms": {
+            "samples": 60,
+            "min": 5.15223899992634,
+            "p50": 10.194870000304945,
+            "p95": 19.074556000305165,
+            "p99": 40.74602499986213,
+            "max": 40.74602499986213,
+            "mean": 12.271000000017315,
+            "negative_samples": 0
+          },
+          "schedule_lag_ms": {
+            "samples": 60,
+            "min": 0.5039610000494577,
+            "p50": 1.5687320001234184,
+            "p95": 2.3218090000227676,
+            "p99": 7.788209999944229,
+            "max": 7.788209999944229,
+            "mean": 1.741319233262099,
+            "negative_samples": 0
+          },
+          "per_minute": [
+            {
+              "minute": 1,
+              "queries": 60,
+              "successful": 60,
+              "duration_ms": {
+                "samples": 60,
+                "min": 5.15223899992634,
+                "p50": 10.194870000304945,
+                "p95": 19.074556000305165,
+                "p99": 40.74602499986213,
+                "max": 40.74602499986213,
+                "mean": 12.271000000017315,
+                "negative_samples": 0
+              }
+            }
+          ]
+        },
+        "redis": {
+          "stream_length": 0,
+          "pending": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "dead_letters": 0,
+          "passed": true
+        },
+        "gateway_shutdown": {
+          "exit_code": 0,
+          "term_sent": true,
+          "timeout_seconds": 60,
+          "timed_out": false,
+          "passed": true
+        }
+      },
+      "131072": {
+        "passed": true,
+        "estimate": 131072,
+        "planned": 10060,
+        "arrival_seconds": 60.00065455799995,
+        "drain_seconds": 1.956259799000236,
+        "retry_count": 0,
+        "accounting_cross_source": {
+          "hot": {
+            "wallet_debit": 140000,
+            "user_receipt_quota": 140000,
+            "wallet_minus_receipts": 0,
+            "token_debit": 140000,
+            "token_receipt_quota": 140000,
+            "token_minus_receipts": 0,
+            "total_bucket_quota": 140000,
+            "bucket_minus_receipts": 0
+          },
+          "control": {
+            "wallet_debit": 840,
+            "user_receipt_quota": 840,
+            "wallet_minus_receipts": 0,
+            "token_debit": 840,
+            "token_receipt_quota": 840,
+            "token_minus_receipts": 0,
+            "total_bucket_quota": 840,
+            "bucket_minus_receipts": 0
+          }
+        },
+        "accounts": {
+          "control": {
+            "requests": 60,
+            "successes": 60,
+            "outcomes": {
+              "success": 60
+            },
+            "ttfb_ms": {
+              "samples": 60,
+              "min": 21.475671999724,
+              "p50": 23.13598999990063,
+              "p95": 27.257326999915676,
+              "p99": 36.00982800026031,
+              "max": 36.00982800026031,
+              "mean": 23.78823363334656,
+              "negative_samples": 0
+            },
+            "paired_first_minus_mock_ms": {
+              "samples": 60,
+              "min": 1.399110999500408,
+              "p50": 2.312716000687942,
+              "p95": 6.483092999587825,
+              "p99": 15.260652000051778,
+              "max": 15.260652000051778,
+              "mean": 3.150079633352713,
+              "negative_samples": 0
+            },
+            "schedule_lag_ms": {
+              "samples": 60,
+              "min": 0.03984800014222856,
+              "p50": 0.578671999846847,
+              "p95": 1.2556199999380624,
+              "p99": 29.59289999989778,
+              "max": 29.59289999989778,
+              "mean": 1.1330582166692693,
+              "negative_samples": 0
+            }
+          },
+          "hot": {
+            "requests": 10000,
+            "successes": 10000,
+            "outcomes": {
+              "success": 10000
+            },
+            "ttfb_ms": {
+              "samples": 10000,
+              "min": 21.344688000226597,
+              "p50": 22.733678999884432,
+              "p95": 25.813690000177303,
+              "p99": 34.863438999764185,
+              "max": 80.66353699996398,
+              "mean": 23.31123247149917,
+              "negative_samples": 0
+            },
+            "paired_first_minus_mock_ms": {
+              "samples": 10000,
+              "min": 1.1415180001677072,
+              "p50": 2.0122159999118594,
+              "p95": 4.876694999893516,
+              "p99": 11.519517000124324,
+              "max": 47.83537200000865,
+              "mean": 2.553565566804218,
+              "negative_samples": 0
+            },
+            "schedule_lag_ms": {
+              "samples": 10000,
+              "min": 0.03215400010958547,
+              "p50": 0.6642450002800615,
+              "p95": 1.1726170000656566,
+              "p99": 3.3519270000397228,
+              "max": 42.34546199995748,
+              "mean": 0.8106031326053198,
+              "negative_samples": 0
+            }
+          }
+        },
+        "stat_queries": {
+          "queries": 60,
+          "successful": 60,
+          "duration_ms": {
+            "samples": 60,
+            "min": 5.607203000181471,
+            "p50": 11.318584000036935,
+            "p95": 19.392839999909484,
+            "p99": 46.21731199995338,
+            "max": 46.21731199995338,
+            "mean": 12.23932448336503,
+            "negative_samples": 0
+          },
+          "schedule_lag_ms": {
+            "samples": 60,
+            "min": 0.9485569999014842,
+            "p50": 1.3016299999435432,
+            "p95": 2.1856729999853997,
+            "p99": 10.962207999909879,
+            "max": 10.962207999909879,
+            "mean": 1.5885081833478882,
+            "negative_samples": 0
+          },
+          "per_minute": [
+            {
+              "minute": 1,
+              "queries": 60,
+              "successful": 60,
+              "duration_ms": {
+                "samples": 60,
+                "min": 5.607203000181471,
+                "p50": 11.318584000036935,
+                "p95": 19.392839999909484,
+                "p99": 46.21731199995338,
+                "max": 46.21731199995338,
+                "mean": 12.23932448336503,
+                "negative_samples": 0
+              }
+            }
+          ]
+        },
+        "redis": {
+          "stream_length": 0,
+          "pending": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "dead_letters": 0,
+          "passed": true
+        },
+        "gateway_shutdown": {
+          "exit_code": 0,
+          "term_sent": true,
+          "timeout_seconds": 60,
+          "timed_out": false,
+          "passed": true
+        }
+      }
+    },
+    "passed": true
+  },
+  "dependency_cleanup": [
+    {
+      "case": "run-0ca4c235-attempt1/upgrade-and-split",
+      "fixture_stop_log": "run-0ca4c235-attempt1/upgrade-and-split/fixture-stop.log",
+      "postgres_clean_shutdown_logged": true,
+      "postgres_pid_file_absent": true,
+      "redis_clean_shutdown_logged": true,
+      "redis_pid_file_absent": true,
+      "passed": true
+    },
+    {
+      "case": "run-0ca4c235-estimate4096/estimate-4096",
+      "fixture_stop_log": "run-0ca4c235-estimate4096/estimate-4096/fixture-stop.log",
+      "postgres_clean_shutdown_logged": true,
+      "postgres_pid_file_absent": true,
+      "redis_clean_shutdown_logged": true,
+      "redis_pid_file_absent": true,
+      "passed": true
+    },
+    {
+      "case": "run-0ca4c235-estimate131072/estimate-131072",
+      "fixture_stop_log": "run-0ca4c235-estimate131072/estimate-131072/fixture-stop.log",
+      "postgres_clean_shutdown_logged": true,
+      "postgres_pid_file_absent": true,
+      "redis_clean_shutdown_logged": true,
+      "redis_pid_file_absent": true,
+      "passed": true
+    }
+  ],
+  "harness_provenance": {
+    "attempt1.supervisor": {
+      "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/integration-attempt1.py",
+      "sha256": "9205e4cb00ed518f4146435152aef1f11106830938d1fa6ea334167c00623385"
+    },
+    "attempt1.fixture": {
+      "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/fixture-attempt1.sh",
+      "sha256": "f1e37cdaf499022a0969f2434fd9a538d70768237382146cddd0d81e824a04b1"
+    },
+    "comparison.supervisor": {
+      "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/integration.py",
+      "sha256": "7807dafda3fadbcf4e0f8da3d943010bf9548fad1d6f21c9b9927cb6c24ec1d9"
+    },
+    "comparison.fixture": {
+      "file": "/workspace/scratch/c59f0c8a99ab/new-api/ops/qa/soleapi-speed-first/fixture.sh",
+      "sha256": "ccab64469e389eba5d186f33594cc23586ad27e046972d5a3e90cf4c27e5c625"
+    },
+    "comparison.reconcile": {
+      "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/reconcile-estimates.py",
+      "sha256": "da7e9aff106137488508dc151ba0dc3ef6f28c60dffb26571698d20674810e7b"
+    },
+    "build": {
+      "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/finish-build.sh",
+      "sha256": "ef5fa6ccaca4c2f2797c8ea3a9d66ed48ff586c204966899724c47763892de7c"
+    }
+  },
+  "socket_preflight_validation": {
+    "address": "loopback ephemeral port",
+    "listener_uses_reuseaddr": true,
+    "probe_uses_reuseaddr": true,
+    "active_listener_rejected": true,
+    "error_code": 98
+  },
+  "socket_timewait_validation": {
+    "test": "restart preflight after owned loopback active close",
+    "ordinary_bind_blocked": true,
+    "reuse_bind_succeeded": true
+  },
+  "interpretation": [
+    "Both estimate configurations completed exactly 10000 hot-account and 60 control-account first attempts in a 60-second arrival window, with no retries, rejections, or unmatched first-byte pairs.",
+    "The same full application binary, PostgreSQL18.6/Redis8.8.0 durability settings, GOMAXPROCS4, main pool50/log pool8, mock contract and 10%2-second streams were used in fresh sequential fixtures.",
+    "Client max_tokens131072 reached the mock unchanged in all20120 requests; mock usage always reported16 output tokens.",
+    "This comparison found no increased latency from the128k estimate. Single sequential60-second samples do not establish a causal performance improvement or long-duration stability.",
+    "Per-request receipt and display-log IDs plus wallet/key/stat-bucket totals matched. Legacy quota_data did not double count. Per-row BalanceLedger entries were not exported by this harness.",
+    "Original first-attempt failure evidence remains intact. Already-passed migration was not rerun after the QA harness correction."
+  ]
+}

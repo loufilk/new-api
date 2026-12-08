@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-08",
+  "timezone": "Asia/Shanghai",
+  "branch": "feat/soleapi-speed-first-20261208",
+  "baseline": "1332f2450b21f01a6db94a83e7d1e7bb05980778",
+  "tested_application": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d",
+  "final_application": "3d7c62681986a48bf3823f5859778514686090c0",
+  "backend_source_and_dependencies_unchanged_after_measured_binary": true,
+  "backend_top_level_tests": {
+    "pass": 37
+  },
+  "backend_tests_including_subtests": {
+    "pass": 86
+  },
+  "frontend_regressions": {
+    "initial_focused": 28,
+    "layout_panel_repeat": 10,
+    "final_settings": 11
+  },
+  "frontend_final_typecheck": {
+    "source_commit": "3d7c62681986a48bf3823f5859778514686090c0",
+    "command": "GOMAXPROCS=1 GOGC=30 GOMEMLIMIT=512MiB bun run typecheck --singleThreaded --builders 1",
+    "exit_code": 0,
+    "duration_seconds": 76.45,
+    "timeout_seconds": 120,
+    "timed_out": false,
+    "log": "frontend/finalcopy-typecheck-singlebuilder.log",
+    "preflight": "frontend/finalcopy-typecheck-singlebuilder-help.log",
+    "process_group_cleaned": true
+  },
+  "chromium_checks": 15,
+  "unhandled_browser_errors": 0,
+  "browser_api_mode": "synthetic isolated fixtures; real backend authorization independently checked by PG/Redis tests",
+  "output_estimate_default": 131072,
+  "comparison": {
+    "passed": true,
+    "per_group_seconds": 60,
+    "requests_per_group": 10060,
+    "total_requests": 20120,
+    "request_max_tokens_both_groups": 131072,
+    "accounting_quota_per_group": 140840,
+    "accounting_quota_total": 281680,
+    "evidence": "integration/estimate-comparison.json"
+  },
+  "upgrade_passed": true,
+  "final_build": {
+    "revision": "3d7c62681986a48bf3823f5859778514686090c0",
+    "tree": "268d112ae87cd9e706baab1aaec74d1c7dd9304a",
+    "sha256": "83a2339979f597078d920fc6a260dde8c3dd6058286c7a5939bf97295d0c45b6",
+    "bytes": 201015419,
+    "build_exit_code": 0,
+    "full_frontend_embedded": true,
+    "backend_changed_from_tested_0ca4c235": false
+  },
+  "final_http_smoke": {
+    "passed": true,
+    "cleanup_failures": [],
+    "binary_provenance": {
+      "revision": "3d7c62681986a48bf3823f5859778514686090c0",
+      "tree": "268d112ae87cd9e706baab1aaec74d1c7dd9304a",
+      "sha256": "83a2339979f597078d920fc6a260dde8c3dd6058286c7a5939bf97295d0c45b6",
+      "bytes": 201015419,
+      "build_exit_code": 0,
+      "full_frontend_embedded": true,
+      "backend_changed_from_tested_0ca4c235": false
+    },
+    "ready_seconds": 1.8940617999996903,
+    "html": {
+      "status": 200,
+      "bytes": 7836,
+      "sha256": "076dd214fdc58cb135ac58fab08141dddbdb006c5aa651329932d94d92eaf5a8"
+    },
+    "assets": [
+      {
+        "path": "/static/css/index.8a3f99ff90.css",
+        "status": 200,
+        "bytes": 452426,
+        "sha256": "ba517953152ec2886417b4e2cde6f9519cbe5bc4f50ec8a4fb9a7d2d1763e23b",
+        "matches_production_dist": true,
+        "contains_updated_reservation_wording": false
+      },
+      {
+        "path": "/static/js/3.50563edc63.js",
+        "status": 200,
+        "bytes": 841531,
+        "sha256": "0df96247dd6549bcdc2c375ba32b1c6852a500406a932455ca7154d2b9bc1d86",
+        "matches_production_dist": true,
+        "contains_updated_reservation_wording": false
+      },
+      {
+        "path": "/static/js/index.58c2847f41.js",
+        "status": 200,
+        "bytes": 1182761,
+        "sha256": "660386a047e18720a4b6ee9361c57d6c274dd730a9ba1a8199e200b11087524c",
+        "matches_production_dist": true,
+        "contains_updated_reservation_wording": true
+      },
+      {
+        "path": "/static/js/lib-react.7c89730526.js",
+        "status": 200,
+        "bytes": 218193,
+        "sha256": "52a88dfcfe9ba917b844fc7750e8e2148a912cca4857059f5580b7faf9f6fe42",
+        "matches_production_dist": true,
+        "contains_updated_reservation_wording": false
+      },
+      {
+        "path": "/static/js/vendor-tanstack.ed7927b8ec.js",
+        "status": 200,
+        "bytes": 181208,
+        "sha256": "ff9b40e75f0d181b2ee5e1e32012ec8750eb4733619687652be4c06d00d7f5b5",
+        "matches_production_dist": true,
+        "contains_updated_reservation_wording": false
+      },
+      {
+        "path": "/static/js/vendor-ui-primitives.76a2654a1f.js",
+        "status": 200,
+        "bytes": 311744,
+        "sha256": "30bdaf85f7a6bc54f3cfd20a5df842c26ab95c292e982dd38913dead1c757d7c",
+        "matches_production_dist": true,
+        "contains_updated_reservation_wording": false
+      }
+    ],
+    "updated_wording_asset_count": 1,
+    "app_shutdown_exit_code": 0
+  },
+  "clickhouse_runtime_write_test": false,
+  "prior_failures_preserved": [
+    "missing ChannelMeta in realtime fixture",
+    "TypeScript SIGKILL without type diagnostics; final single builder succeeded",
+    "TIME_WAIT QA preflight after successful upgrade, before any load; corrected without repeating successful upgrade"
+  ]
+}

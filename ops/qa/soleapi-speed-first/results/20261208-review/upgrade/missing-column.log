@@ -1,0 +1,8 @@
+[SYS] 2026/12/08 - 00:41:06 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:41:06 | SQL pool log=false max_open=50 max_idle=8 lifetime=30m0s idle_time=5m0s 
+[SYS] 2026/12/08 - 00:41:06 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:41:06 | SQL pool log=true max_open=8 max_idle=2 lifetime=30m0s idle_time=5m0s 
+
+2026/12/08 00:41:06 [31;1m/workspace/scratch/c59f0c8a99ab/new-api/model/speed_startup.go:47 [35;1mpostgres error SQLSTATE 42703
+[0m[33m[0.271ms] [34;1m[rows:-][0m SELECT "event_id","request_id","user_id","token_id","channel_id","model_name","use_group","node_name","prompt_tokens","completion_tokens","cache_read_tokens","cache_creation_tokens","adjustment","quota","funding_source","payload","created_at" FROM "speed_billing_receipts" LIMIT $1$
+[FATAL] 2026/12/08 - 00:41:06 | [speed billing schema is not ready; run CORE_IM21_MIGRATION_MODE=migrate with the current image first: ERROR: column "payload" does not exist (SQLSTATE 42703)] 

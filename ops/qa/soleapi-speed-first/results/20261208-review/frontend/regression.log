@@ -1,0 +1,12 @@
+Source commit: 1b50b6102fd06222e1c50ef14c00d223e4ab116f
+Command: bun run test src/features/system-settings/billing/speed-billing/__tests__/panel.test.tsx src/features/subscriptions/components/dialogs/__tests__/subscription-purchase-balance.test.tsx src/features/users/components/__tests__/quota-display.test.tsx src/features/usage-logs/components/__tests__/quota-adjustment.test.tsx
+$ vitest run src/features/system-settings/billing/speed-billing/__tests__/panel.test.tsx src/features/subscriptions/components/dialogs/__tests__/subscription-purchase-balance.test.tsx src/features/users/components/__tests__/quota-display.test.tsx src/features/usage-logs/components/__tests__/quota-adjustment.test.tsx
+
+ RUN  v5.1.1 /workspace/scratch/c59f0c8a99ab/new-api/web
+
+
+ Test Files  4 passed (4)
+      Tests  28 passed (28)
+   Start at  09:17:13
+   Duration  10.97s (import 43%, transform 23%, environment 18%, tests 12%, setup 4%)
+

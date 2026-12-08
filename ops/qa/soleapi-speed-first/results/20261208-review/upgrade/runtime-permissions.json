@@ -1,0 +1,12 @@
+{
+  "superuser": false,
+  "create_role": false,
+  "policy_rows": 9,
+  "database_temp": false,
+  "schema_create": false,
+  "all_tables_dml": true,
+  "built_in_roles": 2,
+  "create_database": false,
+  "database_create": false,
+  "owned_relations": 0
+}

@@ -1,0 +1,21 @@
+panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]
+[signal SIGSEGV: segmentation violation code=0x1 addr=0x8 pc=0x2677f1e]
+
+goroutine 81 [running]:
+testing.tRunner.func1.2({0x55a6768, 0x59ac840})
+	/workspace/scratch/c59f0c8a99ab/runtime/go/src/testing/testing.go:2125 +0x232
+testing.tRunner.func1()
+	/workspace/scratch/c59f0c8a99ab/runtime/go/src/testing/testing.go:2128 +0x329
+panic({0x55a6768?, 0x59ac840?})
+	/workspace/scratch/c59f0c8a99ab/runtime/go/src/runtime/panic.go:859 +0x125
+github.com/QuantumNous/new-api/service.(*BillingSession).realtimeStateLocked(...)
+	/workspace/scratch/c59f0c8a99ab/new-api/service/billing_realtime.go:61
+github.com/QuantumNous/new-api/service.(*BillingSession).reserveObservedRealtime(0x2cdb176682a0, 0x2cdb16ec0ec8, 0x32)
+	/workspace/scratch/c59f0c8a99ab/new-api/service/billing_realtime.go:76 +0x13e
+github.com/QuantumNous/new-api/service.TestSpeedRealtimeRetryKeepsObservedUsageOnce(0x2cdb171d5688)
+	/workspace/scratch/c59f0c8a99ab/new-api/service/speed_billing_test.go:124 +0x22d
+testing.tRunner(0x2cdb171d5688, 0x5882758)
+	/workspace/scratch/c59f0c8a99ab/runtime/go/src/testing/testing.go:2195 +0xea
+created by testing.(*T).Run in goroutine 1
+	/workspace/scratch/c59f0c8a99ab/runtime/go/src/testing/testing.go:2260 +0x4d4
+FAIL	github.com/QuantumNous/new-api/service	2.780s

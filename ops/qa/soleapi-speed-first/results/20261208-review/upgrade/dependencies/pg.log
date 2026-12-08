@@ -1,0 +1,15 @@
+2026-12-08 00:40:47.614 UTC [27] LOG:  starting PostgreSQL 18.6 on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-08 00:40:47.615 UTC [27] LOG:  listening on IPv4 address "127.0.0.1", port 56561
+2026-12-08 00:40:47.619 UTC [33] LOG:  database system was shut down at 2026-12-08 00:40:47 UTC
+2026-12-08 00:40:47.620 UTC [27] LOG:  database system is ready to accept connections
+2026-12-08 00:41:05.145 UTC [27] LOG:  received SIGHUP, reloading configuration files
+2026-12-08 00:41:05.147 UTC [27] user= db= LOG:  parameter "log_line_prefix" changed to "%m [%p] user=%u db=%d "
+2026-12-08 00:41:06.316 UTC [192] user=synthetic_runtime db=coreupgrade ERROR:  column "payload" does not exist at character 221
+2026-12-08 00:41:06.316 UTC [192] user=synthetic_runtime db=coreupgrade STATEMENT:  SELECT "event_id","request_id","user_id","token_id","channel_id","model_name","use_group","node_name","prompt_tokens","completion_tokens","cache_read_tokens","cache_creation_tokens","adjustment","quota","funding_source","payload","created_at" FROM "speed_billing_receipts" LIMIT  '0' 
+2026-12-08 00:41:06.407 UTC [27] user= db= LOG:  received fast shutdown request
+2026-12-08 00:41:06.407 UTC [27] user= db= LOG:  aborting any active transactions
+2026-12-08 00:41:06.408 UTC [27] user= db= LOG:  background worker "logical replication launcher" (PID 36) exited with exit code 1
+2026-12-08 00:41:06.408 UTC [31] user= db= LOG:  shutting down
+2026-12-08 00:41:06.408 UTC [31] user= db= LOG:  checkpoint starting: shutdown immediate
+2026-12-08 00:41:07.491 UTC [31] user= db= LOG:  checkpoint complete: wrote 3471 buffers (21.2%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.135 s, sync=0.944 s, total=1.084 s; sync files=2140, longest=0.023 s, average=0.001 s; distance=18989 kB, estimate=18989 kB; lsn=0/29911C0, redo lsn=0/29911C0
+2026-12-08 00:41:07.510 UTC [27] user= db= LOG:  database system is shut down

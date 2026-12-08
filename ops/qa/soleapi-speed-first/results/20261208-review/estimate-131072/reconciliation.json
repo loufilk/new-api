@@ -1,0 +1,670 @@
+{
+  "schema": "output-estimate-integration-v1",
+  "passed": true,
+  "checks": {
+    "configured_estimate_matches": true,
+    "main_and_log_pool_budget": true,
+    "async_queue_and_log_drain": true,
+    "planned_10060": true,
+    "all_first_attempt_success": true,
+    "no_retries": true,
+    "no_unissued": true,
+    "not_interrupted": true,
+    "client_drained": true,
+    "exact_hot_requests": true,
+    "exact_control_requests": true,
+    "mock_count": true,
+    "upstream_limit_unchanged_131072": true,
+    "mock_actual_usage_contract": true,
+    "client_and_mock_ids_match": true,
+    "stats_60_successful": true,
+    "wallet_key_receipt_bucket_deltas_match": true,
+    "all_receipt_ids_present": true,
+    "no_duplicate_receipt_or_request": true,
+    "correct_receipt_owner_key_amount_source": true,
+    "receipt_total_matches": true,
+    "cross_source_totals_match": true,
+    "consume_log_deltas_match_and_no_legacy_double_count": true,
+    "consume_log_request_ids_match": true,
+    "consume_log_owner_key_and_amount_match": true
+  },
+  "source_commit": "0ca4c2353ac584d2233aa3a6580dbf9881f4564d",
+  "candidate_sha256": "e26242093535f2536c81bf6d6bc104fba330a37fcf68aa471d785a27ad9330d9",
+  "output_estimate_tokens": 131072,
+  "request_max_tokens": 131072,
+  "pricing": {
+    "contract": {
+      "completion_ratio": "4",
+      "completion_tokens": 16,
+      "funding": "paid-only",
+      "group": "default",
+      "group_ratio": "1",
+      "mode": "ratio",
+      "model": "gpt-4o-mini",
+      "model_ratio": "0.075",
+      "prompt_tokens": 128,
+      "rounding": "positive-half-away-from-zero",
+      "schema": 1
+    },
+    "raw_quota": "14.400",
+    "rounded_quota_per_request": 14
+  },
+  "latency_method": "nearest-rank; client first_ms minus paired mock first_ms includes loopback transport and local scheduling",
+  "phase": {
+    "load_clock": {
+      "schema": "coreqa-load-clock-v1",
+      "run": "b3bf3d3231fc",
+      "pid": 135,
+      "counter": "perf_counter",
+      "started_counter": 3220.530928486,
+      "started_wall": 1796690613.9635906,
+      "plateau_seconds": 60
+    },
+    "planned_requests": 10060,
+    "client_rows": 10060,
+    "client_rows_minus_planned": 0,
+    "retry_count": 0,
+    "arrival_seconds": 60.00065455799995,
+    "drain_seconds": 1.956259799000236,
+    "active_after_drain": 0,
+    "duplicate_client_fixture_ids": {
+      "distinct_duplicated_ids": 0,
+      "extra_rows": 0,
+      "examples": {}
+    },
+    "duplicate_client_request_ids": {
+      "distinct_duplicated_ids": 0,
+      "extra_rows": 0,
+      "examples": {}
+    },
+    "successes_without_request_id": 0,
+    "mock_attempts": 10060,
+    "duplicate_mock_fixture_ids": {
+      "distinct_duplicated_ids": 0,
+      "extra_rows": 0,
+      "examples": {}
+    },
+    "duplicate_mock_attempt_ids": {
+      "distinct_duplicated_ids": 0,
+      "extra_rows": 0,
+      "examples": {}
+    },
+    "client_fixture_ids_without_mock": {
+      "count": 0,
+      "examples": []
+    },
+    "mock_fixture_ids_without_client": {
+      "count": 0,
+      "examples": []
+    },
+    "mock_contract_errors": {
+      "count": 0,
+      "examples": []
+    },
+    "accounts": {
+      "control": {
+        "requests": 60,
+        "successes": 60,
+        "outcomes": {
+          "success": 60
+        },
+        "ttfb_ms": {
+          "samples": 60,
+          "min": 21.475671999724,
+          "p50": 23.13598999990063,
+          "p95": 27.257326999915676,
+          "p99": 36.00982800026031,
+          "max": 36.00982800026031,
+          "mean": 23.78823363334656,
+          "negative_samples": 0
+        },
+        "paired_first_minus_mock_ms": {
+          "samples": 60,
+          "min": 1.399110999500408,
+          "p50": 2.312716000687942,
+          "p95": 6.483092999587825,
+          "p99": 15.260652000051778,
+          "max": 15.260652000051778,
+          "mean": 3.150079633352713,
+          "negative_samples": 0
+        },
+        "schedule_lag_ms": {
+          "samples": 60,
+          "min": 0.03984800014222856,
+          "p50": 0.578671999846847,
+          "p95": 1.2556199999380624,
+          "p99": 29.59289999989778,
+          "max": 29.59289999989778,
+          "mean": 1.1330582166692693,
+          "negative_samples": 0
+        },
+        "unmatched_first_byte_pairs": 0,
+        "mismatched_fixture_pairs": 0,
+        "per_minute": [
+          {
+            "minute": 1,
+            "scheduled_start_seconds": 0,
+            "requests": 60,
+            "successes": 60,
+            "outcomes": {
+              "success": 60
+            },
+            "ttfb_ms": {
+              "samples": 60,
+              "min": 21.475671999724,
+              "p50": 23.13598999990063,
+              "p95": 27.257326999915676,
+              "p99": 36.00982800026031,
+              "max": 36.00982800026031,
+              "mean": 23.78823363334656,
+              "negative_samples": 0
+            },
+            "paired_first_minus_mock_ms": {
+              "samples": 60,
+              "min": 1.399110999500408,
+              "p50": 2.312716000687942,
+              "p95": 6.483092999587825,
+              "p99": 15.260652000051778,
+              "max": 15.260652000051778,
+              "mean": 3.150079633352713,
+              "negative_samples": 0
+            },
+            "schedule_lag_ms": {
+              "samples": 60,
+              "min": 0.03984800014222856,
+              "p50": 0.578671999846847,
+              "p95": 1.2556199999380624,
+              "p99": 29.59289999989778,
+              "max": 29.59289999989778,
+              "mean": 1.1330582166692693,
+              "negative_samples": 0
+            },
+            "unmatched_first_byte_pairs": 0,
+            "mismatched_fixture_pairs": 0
+          }
+        ]
+      },
+      "hot": {
+        "requests": 10000,
+        "successes": 10000,
+        "outcomes": {
+          "success": 10000
+        },
+        "ttfb_ms": {
+          "samples": 10000,
+          "min": 21.344688000226597,
+          "p50": 22.733678999884432,
+          "p95": 25.813690000177303,
+          "p99": 34.863438999764185,
+          "max": 80.66353699996398,
+          "mean": 23.31123247149917,
+          "negative_samples": 0
+        },
+        "paired_first_minus_mock_ms": {
+          "samples": 10000,
+          "min": 1.1415180001677072,
+          "p50": 2.0122159999118594,
+          "p95": 4.876694999893516,
+          "p99": 11.519517000124324,
+          "max": 47.83537200000865,
+          "mean": 2.553565566804218,
+          "negative_samples": 0
+        },
+        "schedule_lag_ms": {
+          "samples": 10000,
+          "min": 0.03215400010958547,
+          "p50": 0.6642450002800615,
+          "p95": 1.1726170000656566,
+          "p99": 3.3519270000397228,
+          "max": 42.34546199995748,
+          "mean": 0.8106031326053198,
+          "negative_samples": 0
+        },
+        "unmatched_first_byte_pairs": 0,
+        "mismatched_fixture_pairs": 0,
+        "per_minute": [
+          {
+            "minute": 1,
+            "scheduled_start_seconds": 0,
+            "requests": 10000,
+            "successes": 10000,
+            "outcomes": {
+              "success": 10000
+            },
+            "ttfb_ms": {
+              "samples": 10000,
+              "min": 21.344688000226597,
+              "p50": 22.733678999884432,
+              "p95": 25.813690000177303,
+              "p99": 34.863438999764185,
+              "max": 80.66353699996398,
+              "mean": 23.31123247149917,
+              "negative_samples": 0
+            },
+            "paired_first_minus_mock_ms": {
+              "samples": 10000,
+              "min": 1.1415180001677072,
+              "p50": 2.0122159999118594,
+              "p95": 4.876694999893516,
+              "p99": 11.519517000124324,
+              "max": 47.83537200000865,
+              "mean": 2.553565566804218,
+              "negative_samples": 0
+            },
+            "schedule_lag_ms": {
+              "samples": 10000,
+              "min": 0.03215400010958547,
+              "p50": 0.6642450002800615,
+              "p95": 1.1726170000656566,
+              "p99": 3.3519270000397228,
+              "max": 42.34546199995748,
+              "mean": 0.8106031326053198,
+              "negative_samples": 0
+            },
+            "unmatched_first_byte_pairs": 0,
+            "mismatched_fixture_pairs": 0
+          }
+        ]
+      }
+    },
+    "control_stat_queries": {
+      "queries": 60,
+      "successful": 60,
+      "duration_ms": {
+        "samples": 60,
+        "min": 5.607203000181471,
+        "p50": 11.318584000036935,
+        "p95": 19.392839999909484,
+        "p99": 46.21731199995338,
+        "max": 46.21731199995338,
+        "mean": 12.23932448336503,
+        "negative_samples": 0
+      },
+      "schedule_lag_ms": {
+        "samples": 60,
+        "min": 0.9485569999014842,
+        "p50": 1.3016299999435432,
+        "p95": 2.1856729999853997,
+        "p99": 10.962207999909879,
+        "max": 10.962207999909879,
+        "mean": 1.5885081833478882,
+        "negative_samples": 0
+      },
+      "per_minute": [
+        {
+          "minute": 1,
+          "queries": 60,
+          "successful": 60,
+          "duration_ms": {
+            "samples": 60,
+            "min": 5.607203000181471,
+            "p50": 11.318584000036935,
+            "p95": 19.392839999909484,
+            "p99": 46.21731199995338,
+            "max": 46.21731199995338,
+            "mean": 12.23932448336503,
+            "negative_samples": 0
+          }
+        }
+      ]
+    }
+  },
+  "accounting_deltas": {
+    "hot": {
+      "user_id": 5301,
+      "token_id": 5401,
+      "successful_requests": 10000,
+      "expected_quota": 140000,
+      "mismatched_fields": 0,
+      "checks": {
+        "user.quota": {
+          "actual_delta": -140000,
+          "expected_delta": -140000,
+          "error": 0
+        },
+        "user.quota_paid": {
+          "actual_delta": -140000,
+          "expected_delta": -140000,
+          "error": 0
+        },
+        "user.quota_bonus": {
+          "actual_delta": 0,
+          "expected_delta": 0,
+          "error": 0
+        },
+        "user.quota_reward": {
+          "actual_delta": 0,
+          "expected_delta": 0,
+          "error": 0
+        },
+        "user.used_quota": {
+          "actual_delta": 140000,
+          "expected_delta": 140000,
+          "error": 0
+        },
+        "user.request_count": {
+          "actual_delta": 10000,
+          "expected_delta": 10000,
+          "error": 0
+        },
+        "token.remain_quota": {
+          "actual_delta": -140000,
+          "expected_delta": -140000,
+          "error": 0
+        },
+        "token.used_quota": {
+          "actual_delta": 140000,
+          "expected_delta": 140000,
+          "error": 0
+        },
+        "buckets.quota": {
+          "actual_delta": 140000,
+          "expected_delta": 140000,
+          "error": 0
+        },
+        "buckets.requests": {
+          "actual_delta": 10000,
+          "expected_delta": 10000,
+          "error": 0
+        },
+        "buckets.prompt_tokens": {
+          "actual_delta": 1280000,
+          "expected_delta": 1280000,
+          "error": 0
+        },
+        "buckets.completion_tokens": {
+          "actual_delta": 160000,
+          "expected_delta": 160000,
+          "error": 0
+        },
+        "receipts.quota": {
+          "actual_delta": 140000,
+          "expected_delta": 140000,
+          "error": 0
+        },
+        "receipts.receipts": {
+          "actual_delta": 10000,
+          "expected_delta": 10000,
+          "error": 0
+        },
+        "receipts.request_ids": {
+          "actual_delta": 10000,
+          "expected_delta": 10000,
+          "error": 0
+        },
+        "receipts.prompt_tokens": {
+          "actual_delta": 1280000,
+          "expected_delta": 1280000,
+          "error": 0
+        },
+        "receipts.completion_tokens": {
+          "actual_delta": 160000,
+          "expected_delta": 160000,
+          "error": 0
+        }
+      }
+    },
+    "control": {
+      "user_id": 5302,
+      "token_id": 5402,
+      "successful_requests": 60,
+      "expected_quota": 840,
+      "mismatched_fields": 0,
+      "checks": {
+        "user.quota": {
+          "actual_delta": -840,
+          "expected_delta": -840,
+          "error": 0
+        },
+        "user.quota_paid": {
+          "actual_delta": -840,
+          "expected_delta": -840,
+          "error": 0
+        },
+        "user.quota_bonus": {
+          "actual_delta": 0,
+          "expected_delta": 0,
+          "error": 0
+        },
+        "user.quota_reward": {
+          "actual_delta": 0,
+          "expected_delta": 0,
+          "error": 0
+        },
+        "user.used_quota": {
+          "actual_delta": 840,
+          "expected_delta": 840,
+          "error": 0
+        },
+        "user.request_count": {
+          "actual_delta": 60,
+          "expected_delta": 60,
+          "error": 0
+        },
+        "token.remain_quota": {
+          "actual_delta": -840,
+          "expected_delta": -840,
+          "error": 0
+        },
+        "token.used_quota": {
+          "actual_delta": 840,
+          "expected_delta": 840,
+          "error": 0
+        },
+        "buckets.quota": {
+          "actual_delta": 840,
+          "expected_delta": 840,
+          "error": 0
+        },
+        "buckets.requests": {
+          "actual_delta": 60,
+          "expected_delta": 60,
+          "error": 0
+        },
+        "buckets.prompt_tokens": {
+          "actual_delta": 7680,
+          "expected_delta": 7680,
+          "error": 0
+        },
+        "buckets.completion_tokens": {
+          "actual_delta": 960,
+          "expected_delta": 960,
+          "error": 0
+        },
+        "receipts.quota": {
+          "actual_delta": 840,
+          "expected_delta": 840,
+          "error": 0
+        },
+        "receipts.receipts": {
+          "actual_delta": 60,
+          "expected_delta": 60,
+          "error": 0
+        },
+        "receipts.request_ids": {
+          "actual_delta": 60,
+          "expected_delta": 60,
+          "error": 0
+        },
+        "receipts.prompt_tokens": {
+          "actual_delta": 7680,
+          "expected_delta": 7680,
+          "error": 0
+        },
+        "receipts.completion_tokens": {
+          "actual_delta": 960,
+          "expected_delta": 960,
+          "error": 0
+        }
+      }
+    }
+  },
+  "receipt_rows": {
+    "status": "complete",
+    "receipt_rows": 10060,
+    "successful_unique_client_request_ids": 10060,
+    "empty_receipt_event_ids": 0,
+    "empty_receipt_request_ids": 0,
+    "missing_receipt_request_ids": {
+      "count": 0,
+      "examples": []
+    },
+    "unexpected_receipt_request_ids": {
+      "count": 0,
+      "examples": []
+    },
+    "duplicate_receipt_request_ids": {
+      "distinct_duplicated_ids": 0,
+      "extra_rows": 0,
+      "examples": {}
+    },
+    "duplicate_receipt_event_ids": {
+      "distinct_duplicated_ids": 0,
+      "extra_rows": 0,
+      "examples": {}
+    },
+    "duplicate_client_request_ids": {
+      "distinct_duplicated_ids": 0,
+      "extra_rows": 0,
+      "examples": {}
+    },
+    "wrong_user_rows": {
+      "count": 0,
+      "examples": []
+    },
+    "wrong_token_rows": {
+      "count": 0,
+      "examples": []
+    },
+    "wrong_quota_rows": {
+      "count": 0,
+      "examples": []
+    },
+    "wrong_funding_source_rows": {
+      "count": 0,
+      "examples": []
+    },
+    "total_receipt_quota": 140840,
+    "expected_client_quota": 140840,
+    "receipt_quota_minus_expected": 0,
+    "by_account": {
+      "hot": {
+        "user_id": 5301,
+        "token_id": 5401,
+        "rows": 10000,
+        "quota": 140000,
+        "missing_client_ids": {
+          "count": 0,
+          "examples": []
+        },
+        "unexpected_client_ids": {
+          "count": 0,
+          "examples": []
+        }
+      },
+      "control": {
+        "user_id": 5302,
+        "token_id": 5402,
+        "rows": 60,
+        "quota": 840,
+        "missing_client_ids": {
+          "count": 0,
+          "examples": []
+        },
+        "unexpected_client_ids": {
+          "count": 0,
+          "examples": []
+        }
+      }
+    }
+  },
+  "cross_source": {
+    "hot": {
+      "wallet_debit": 140000,
+      "user_receipt_quota": 140000,
+      "wallet_minus_receipts": 0,
+      "token_debit": 140000,
+      "token_receipt_quota": 140000,
+      "token_minus_receipts": 0,
+      "total_bucket_quota": 140000,
+      "bucket_minus_receipts": 0
+    },
+    "control": {
+      "wallet_debit": 840,
+      "user_receipt_quota": 840,
+      "wallet_minus_receipts": 0,
+      "token_debit": 840,
+      "token_receipt_quota": 840,
+      "token_minus_receipts": 0,
+      "total_bucket_quota": 840,
+      "bucket_minus_receipts": 0
+    }
+  },
+  "display_log_and_legacy_deltas": {
+    "hot": {
+      "logs.logs": {
+        "actual_delta": 10000,
+        "expected_delta": 10000,
+        "error": 0
+      },
+      "logs.quota": {
+        "actual_delta": 140000,
+        "expected_delta": 140000,
+        "error": 0
+      },
+      "legacy_quota_data.requests": {
+        "actual_delta": 0,
+        "expected_delta": 0,
+        "error": 0
+      },
+      "legacy_quota_data.quota": {
+        "actual_delta": 0,
+        "expected_delta": 0,
+        "error": 0
+      }
+    },
+    "control": {
+      "logs.logs": {
+        "actual_delta": 60,
+        "expected_delta": 60,
+        "error": 0
+      },
+      "logs.quota": {
+        "actual_delta": 840,
+        "expected_delta": 840,
+        "error": 0
+      },
+      "legacy_quota_data.requests": {
+        "actual_delta": 0,
+        "expected_delta": 0,
+        "error": 0
+      },
+      "legacy_quota_data.quota": {
+        "actual_delta": 0,
+        "expected_delta": 0,
+        "error": 0
+      }
+    }
+  },
+  "display_log_request_rows": {
+    "rows": 10060,
+    "missing_request_ids": {
+      "count": 0,
+      "examples": []
+    },
+    "unexpected_request_ids": {
+      "count": 0,
+      "examples": []
+    },
+    "duplicate_request_ids": {
+      "distinct_duplicated_ids": 0,
+      "extra_rows": 0,
+      "examples": {}
+    },
+    "wrong_owner_key_or_quota": {
+      "count": 0,
+      "examples": []
+    },
+    "uncompressed_csv_sha256": "d4d07d2dbbcd9d52b3ced043a3394997606768dcbf15b3c8e672fd1d75ae6264"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "passed": false,
+  "upgrade": {
+    "passed": true,
+    "baseline_revision": "1332f2450b21f01a6db94a83e7d1e7bb05980778",
+    "candidate_sha256": "e26242093535f2536c81bf6d6bc104fba330a37fcf68aa471d785a27ad9330d9",
+    "baseline_speed_tables": 0,
+    "repeated_migration_schema_identical": true,
+    "migrations": [
+      {
+        "migration": 1,
+        "balances_keys_options_unchanged": true
+      },
+      {
+        "migration": 2,
+        "balances_keys_options_unchanged": true
+      }
+    ],
+    "schema_unchanged_during_dml_startup": true,
+    "runtime_ddl_statements": [],
+    "role_permissions": {
+      "superuser": false,
+      "create_role": false,
+      "policy_rows": 9,
+      "database_temp": false,
+      "schema_create": false,
+      "all_tables_dml": true,
+      "built_in_roles": 2,
+      "create_database": false,
+      "database_create": false,
+      "owned_relations": 0
+    },
+    "split_readiness": {
+      "gateway": {
+        "status": 200,
+        "body": {
+          "success": true
+        },
+        "ready_seconds": 0.3031525800001873
+      },
+      "admin": {
+        "status": 200,
+        "body": {
+          "success": true
+        },
+        "ready_seconds": 0.30270902799975374
+      },
+      "worker": {
+        "status": 200,
+        "body": {
+          "success": true
+        },
+        "ready_seconds": 0.3028416849997484
+      }
+    },
+    "missing_column": {
+      "passed": true,
+      "ever_ready": false,
+      "exit_code": 1,
+      "exited_before_supervisor_term": true,
+      "actionable_migration_error": true
+    },
+    "frontend": {
+      "http_status": 200,
+      "bytes": 7836,
+      "has_root_element": true,
+      "has_javascript_asset": true,
+      "sha256": "beb05db520e1cb1d31940266ef4c07844312ec718f0c152efd9d1d3966b393bc"
+    }
+  },
+  "error": "RuntimeError: fixture-start.log failed with exit 1; raw evidence preserved",
+  "cleanup_failures": [
+    "fixture-stop.log failed with exit 2; raw evidence preserved"
+  ]
+}

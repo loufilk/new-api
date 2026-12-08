@@ -1,0 +1,126 @@
+[
+  {
+    "bounds": {
+      "x": 241,
+      "y": 268.25,
+      "width": 277.5,
+      "height": 139.5,
+      "top": 268.25,
+      "right": 518.5,
+      "bottom": 407.75,
+      "left": 241
+    },
+    "title": "",
+    "paragraphs": [
+      {
+        "text": "所有节点共用的 Redis 流",
+        "clientWidth": 278,
+        "scrollWidth": 278,
+        "bounds": {
+          "x": 241,
+          "y": 344.25,
+          "width": 277.5,
+          "height": 19.5,
+          "top": 344.25,
+          "right": 518.5,
+          "bottom": 363.75,
+          "left": 241
+        },
+        "lineClamp": "1"
+      }
+    ]
+  },
+  {
+    "bounds": {
+      "x": 534.5,
+      "y": 268.25,
+      "width": 277.5,
+      "height": 139.5,
+      "top": 268.25,
+      "right": 812,
+      "bottom": 407.75,
+      "left": 534.5
+    },
+    "title": "",
+    "paragraphs": [
+      {
+        "text": "已投递、待确认的事件",
+        "clientWidth": 278,
+        "scrollWidth": 278,
+        "bounds": {
+          "x": 534.5,
+          "y": 344.25,
+          "width": 277.5,
+          "height": 19.5,
+          "top": 344.25,
+          "right": 812,
+          "bottom": 363.75,
+          "left": 534.5
+        },
+        "lineClamp": "1"
+      }
+    ]
+  },
+  {
+    "bounds": {
+      "x": 828,
+      "y": 268.25,
+      "width": 277.5,
+      "height": 139.5,
+      "top": 268.25,
+      "right": 1105.5,
+      "bottom": 407.75,
+      "left": 828
+    },
+    "title": "",
+    "paragraphs": [
+      {
+        "text": "已提交 128 个批次",
+        "clientWidth": 278,
+        "scrollWidth": 278,
+        "bounds": {
+          "x": 828,
+          "y": 344.25,
+          "width": 277.5,
+          "height": 19.5,
+          "top": 344.25,
+          "right": 1105.5,
+          "bottom": 363.75,
+          "left": 828
+        },
+        "lineClamp": "1"
+      }
+    ]
+  },
+  {
+    "bounds": {
+      "x": 1121.5,
+      "y": 268.25,
+      "width": 277.5,
+      "height": 139.5,
+      "top": 268.25,
+      "right": 1399,
+      "bottom": 407.75,
+      "left": 1121.5
+    },
+    "title": "",
+    "paragraphs": [
+      {
+        "text": "本进程启动后的累计平均值",
+        "clientWidth": 278,
+        "scrollWidth": 278,
+        "bounds": {
+          "x": 1121.5,
+          "y": 344.25,
+          "width": 277.5,
+          "height": 19.5,
+          "top": 344.25,
+          "right": 1399,
+          "bottom": 363.75,
+          "left": 1121.5
+        },
+        "lineClamp": "1"
+      }
+    ]
+  }
+]

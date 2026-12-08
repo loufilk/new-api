@@ -1,0 +1,124 @@
+{
+  "timezone": "Asia/Shanghai",
+  "localTime": "Tue Dec 08 2026 08:33:41 GMT+0800 (中国标准时间)",
+  "viewport": 1440,
+  "pageWidth": 1440,
+  "cards": [
+    {
+      "bounds": {
+        "x": 241,
+        "y": 268.25,
+        "width": 571,
+        "height": 139.5,
+        "top": 268.25,
+        "right": 812,
+        "bottom": 407.75,
+        "left": 241
+      },
+      "paragraphs": [
+        {
+          "text": "所有节点共用的 Redis 流",
+          "clientWidth": 571,
+          "scrollWidth": 571,
+          "bounds": {
+            "x": 241,
+            "y": 344.25,
+            "width": 571,
+            "height": 19.5,
+            "top": 344.25,
+            "right": 812,
+            "bottom": 363.75,
+            "left": 241
+          }
+        }
+      ]
+    },
+    {
+      "bounds": {
+        "x": 828,
+        "y": 268.25,
+        "width": 571,
+        "height": 139.5,
+        "top": 268.25,
+        "right": 1399,
+        "bottom": 407.75,
+        "left": 828
+      },
+      "paragraphs": [
+        {
+          "text": "已投递、待确认的事件",
+          "clientWidth": 571,
+          "scrollWidth": 571,
+          "bounds": {
+            "x": 828,
+            "y": 344.25,
+            "width": 571,
+            "height": 19.5,
+            "top": 344.25,
+            "right": 1399,
+            "bottom": 363.75,
+            "left": 828
+          }
+        }
+      ]
+    },
+    {
+      "bounds": {
+        "x": 241,
+        "y": 423.75,
+        "width": 571,
+        "height": 139.5,
+        "top": 423.75,
+        "right": 812,
+        "bottom": 563.25,
+        "left": 241
+      },
+      "paragraphs": [
+        {
+          "text": "已提交 128 个批次",
+          "clientWidth": 571,
+          "scrollWidth": 571,
+          "bounds": {
+            "x": 241,
+            "y": 499.75,
+            "width": 571,
+            "height": 19.5,
+            "top": 499.75,
+            "right": 812,
+            "bottom": 519.25,
+            "left": 241
+          }
+        }
+      ]
+    },
+    {
+      "bounds": {
+        "x": 828,
+        "y": 423.75,
+        "width": 571,
+        "height": 139.5,
+        "top": 423.75,
+        "right": 1399,
+        "bottom": 563.25,
+        "left": 828
+      },
+      "paragraphs": [
+        {
+          "text": "本进程启动后的累计平均值",
+          "clientWidth": 571,
+          "scrollWidth": 571,
+          "bounds": {
+            "x": 828,
+            "y": 499.75,
+            "width": 571,
+            "height": 19.5,
+            "top": 499.75,
+            "right": 1399,
+            "bottom": 519.25,
+            "left": 828
+          }
+        }
+      ]
+    }
+  ]
+}

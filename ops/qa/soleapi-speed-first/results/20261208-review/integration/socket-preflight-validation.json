@@ -1,0 +1,7 @@
+{
+  "address": "loopback ephemeral port",
+  "listener_uses_reuseaddr": true,
+  "probe_uses_reuseaddr": true,
+  "active_listener_rejected": true,
+  "error_code": 98
+}

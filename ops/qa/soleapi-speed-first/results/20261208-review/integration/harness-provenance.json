@@ -1,0 +1,26 @@
+{
+  "attempt1.supervisor": {
+    "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/integration-attempt1.py",
+    "sha256": "9205e4cb00ed518f4146435152aef1f11106830938d1fa6ea334167c00623385"
+  },
+  "attempt1.fixture": {
+    "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/fixture-attempt1.sh",
+    "sha256": "f1e37cdaf499022a0969f2434fd9a538d70768237382146cddd0d81e824a04b1"
+  },
+  "comparison.supervisor": {
+    "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/integration.py",
+    "sha256": "7807dafda3fadbcf4e0f8da3d943010bf9548fad1d6f21c9b9927cb6c24ec1d9"
+  },
+  "comparison.fixture": {
+    "file": "/workspace/scratch/c59f0c8a99ab/new-api/ops/qa/soleapi-speed-first/fixture.sh",
+    "sha256": "ccab64469e389eba5d186f33594cc23586ad27e046972d5a3e90cf4c27e5c625"
+  },
+  "comparison.reconcile": {
+    "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/reconcile-estimates.py",
+    "sha256": "da7e9aff106137488508dc151ba0dc3ef6f28c60dffb26571698d20674810e7b"
+  },
+  "build": {
+    "file": "/workspace/scratch/c59f0c8a99ab/review-evidence/integration/finish-build.sh",
+    "sha256": "ef5fa6ccaca4c2f2797c8ea3a9d66ed48ff586c204966899724c47763892de7c"
+  }
+}

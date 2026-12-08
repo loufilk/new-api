@@ -1,0 +1,11 @@
+{
+  "source_commit": "3d7c62681986a48bf3823f5859778514686090c0",
+  "command": "GOMAXPROCS=1 GOGC=30 GOMEMLIMIT=512MiB bun run typecheck --singleThreaded --builders 1",
+  "exit_code": 0,
+  "duration_seconds": 76.45,
+  "timeout_seconds": 120,
+  "timed_out": false,
+  "log": "finalcopy-typecheck-singlebuilder.log",
+  "preflight": "finalcopy-typecheck-singlebuilder-help.log",
+  "process_group_cleaned": true
+}

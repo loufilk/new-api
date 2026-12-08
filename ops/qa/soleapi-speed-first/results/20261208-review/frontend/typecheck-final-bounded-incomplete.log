@@ -1,0 +1,5 @@
+Source commit: 0ca4c2353ac584d2233aa3a6580dbf9881f4564d
+Command: GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB bun run typecheck
+Deadline: 120 seconds
+$ bun check -b
+$ tsc -b

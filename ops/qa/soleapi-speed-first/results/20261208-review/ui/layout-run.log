@@ -1,0 +1,4 @@
+PASS desktop-overview-zh columns=2 pageWidth=1440
+PASS wide-desktop-overview-zh columns=4 pageWidth=1920
+PASS mobile-overview-zh columns=1 pageWidth=390
+PASS small-mobile-overview-zh columns=1 pageWidth=320

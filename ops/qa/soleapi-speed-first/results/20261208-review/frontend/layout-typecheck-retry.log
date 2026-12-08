@@ -1,0 +1,4 @@
+$ bun check -b
+$ tsc -b
+error: script "check" was terminated by signal SIGKILL (Forced quit)
+error: script "typecheck" was terminated by signal SIGKILL (Forced quit)

@@ -1,0 +1,19 @@
+{
+  "source_commit": "3d7c62681986a48bf3823f5859778514686090c0",
+  "source_tree": "268d112ae87cd9e706baab1aaec74d1c7dd9304a",
+  "web_source_changes": "",
+  "production_dist": "/workspace/scratch/c59f0c8a99ab/new-api/web/dist",
+  "index_html_sha256": "03545af68f49a7d73ec952c3245ec8672c2a947ea46af516cfaa4faffc18501c",
+  "build_log": "finalcopy-build.log",
+  "build_result": "finalcopy-build-result.json",
+  "typecheck_final_result": "finalcopy-typecheck-singlebuilder-result.json",
+  "typecheck_final_state": "PASS on source 3d7c62681986a48bf3823f5859778514686090c0; same TypeScript 7.0.2, GOMAXPROCS=1 GOGC=30 GOMEMLIMIT=512MiB, --singleThreaded --builders 1; exit 0 in 76.45 seconds, no diagnostics, 120-second deadline not triggered. Earlier SIGKILL preserved in finalcopy-typecheck-result.json; cause unproven.",
+  "regression_result": "finalcopy-regression-result.json",
+  "previous_production_dist": "production-dist-before-finalcopy.json",
+  "browser_reports": [
+    "../ui/browser-report.json",
+    "../ui/layout-report.json"
+  ],
+  "browser_report_scope": "Reports cover prior identical billing-panel behavior/layout. Finalcopy change updates general quota settings copy/locales and its existing test label only.",
+  "typecheck_previous_result": "finalcopy-typecheck-result.json"
+}

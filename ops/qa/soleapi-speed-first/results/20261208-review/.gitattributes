@@ -1,0 +1,2 @@
+# Preserve the recorded evidence bytes, including original log line endings.
+* -text

@@ -1,0 +1,8 @@
+{
+  "commit": "af4b38b3440bd5e4be12765bbc4718e8dfb0efc8",
+  "source_changes": "diff --git a/web/src/features/system-settings/billing/speed-billing/metrics.tsx b/web/src/features/system-settings/billing/speed-billing/metrics.tsx\nindex afed7d27..7ad75004 100644\n--- a/web/src/features/system-settings/billing/speed-billing/metrics.tsx\n+++ b/web/src/features/system-settings/billing/speed-billing/metrics.tsx\n@@ -79,7 +79,7 @@ export function SpeedBillingMetrics(props: { status: SpeedBillingStatus }) {\n \n   return (\n     <div className='space-y-4'>\n-      <div className='bg-card grid gap-4 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-4'>\n+      <div className='bg-card grid gap-4 rounded-xl border p-4 sm:grid-cols-2 2xl:grid-cols-4'>\n         <StatCard\n           title={t('Shared queue length')}\n           icon={ListTodo}\n",
+  "command": "bun run build",
+  "exit_code": 0,
+  "duration_seconds": 74.57,
+  "log": "/workspace/scratch/c59f0c8a99ab/review-evidence/frontend/layout-build.log"
+}

@@ -1,0 +1,26 @@
+Source commit: 3d7c62681986a48bf3823f5859778514686090c0
+Command: GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB bun run test src/features/system-settings/general/__tests__/pre-consume-settings.test.tsx
+Deadline: 120 seconds
+$ vitest run src/features/system-settings/general/__tests__/pre-consume-settings.test.tsx
+
+ RUN  v5.1.1 /workspace/scratch/c59f0c8a99ab/new-api/web
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  09:46:09
+   Duration  4.50s (environment 33%, import 25%, tests 25%, setup 8%, transform 8%)
+
+
+{"source_commit": "3d7c62681986a48bf3823f5859778514686090c0", "command": "GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB bun run test src/features/system-settings/general/__tests__/pre-consume-settings.test.tsx", "exit_code": 0, "duration_seconds": 5.28, "timeout_seconds": 120, "timed_out": false, "log": "finalcopy-regression.log"}

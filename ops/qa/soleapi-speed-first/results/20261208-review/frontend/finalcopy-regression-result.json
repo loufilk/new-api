@@ -1,0 +1,9 @@
+{
+  "source_commit": "3d7c62681986a48bf3823f5859778514686090c0",
+  "command": "GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB bun run test src/features/system-settings/general/__tests__/pre-consume-settings.test.tsx",
+  "exit_code": 0,
+  "duration_seconds": 5.28,
+  "timeout_seconds": 120,
+  "timed_out": false,
+  "log": "finalcopy-regression.log"
+}

@@ -1,0 +1,7 @@
+[SYS] 2026/12/08 - 00:40:49 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:40:49 | SQL pool log=false max_open=50 max_idle=20 lifetime=30m0s idle_time=5m0s 
+[SYS] 2026/12/08 - 00:40:49 | database migration started 
+[SYS] 2026/12/08 - 00:40:56 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:40:56 | SQL pool log=true max_open=8 max_idle=4 lifetime=30m0s idle_time=5m0s 
+[SYS] 2026/12/08 - 00:40:56 | database migration started 
+[SYS] 2026/12/08 - 00:40:56 | speed main and log schema migration completed 

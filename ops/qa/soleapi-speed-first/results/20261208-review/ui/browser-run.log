@@ -1,0 +1,20 @@
+PASS desktop Chinese production page renders active settings and shared/node scopes
+PASS desktop page has no horizontal overflow
+PASS manual refresh reloads status
+PASS optional five-second refresh polls and can be disabled
+PASS browser refresh restores the protected panel from synthetic session
+PASS 390px mobile page has no horizontal overflow
+PASS mobile dead-letter table scrolls inside its container
+PASS mobile refund confirmation fits viewport and cancellation makes no POST
+PASS confirmed replay sends one request, disables pending action and refreshes dead letters
+PASS Redis failure displays unknown global metrics and an explicit reason
+PASS status business failure displays retry UI rather than zero counters
+PASS mobile empty state has no wide placeholder table
+PASS 320px viewport remains within page width
+PASS ordinary-user route guard redirects before operational queries
+PASS all rendered scenarios have zero unhandled JavaScript errors
+{
+  "passed": 15,
+  "screenshots": 12,
+  "pageErrors": []
+}

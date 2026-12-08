@@ -1,0 +1,26 @@
+[SYS] 2026/12/08 - 00:41:05 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:41:05 | SQL pool log=false max_open=8 max_idle=8 lifetime=30m0s idle_time=5m0s 
+[SYS] 2026/12/08 - 00:41:05 | using PostgreSQL as database 
+[SYS] 2026/12/08 - 00:41:05 | SQL pool log=true max_open=4 max_idle=2 lifetime=30m0s idle_time=5m0s 
+[SYS] 2026/12/08 - 00:41:05 | SYNC_FREQUENCY not set, use default value 60 
+[SYS] 2026/12/08 - 00:41:05 | Redis is enabled 
+[SYS] 2026/12/08 - 00:41:05 | i18n initialized with languages: zh-CN, zh-TW, en 
+[SYS] 2026/12/08 - 00:41:05 | Loaded 0 custom OAuth providers 
+[SYS] 2026/12/08 - 00:41:05 | New API v0.0.0 started 
+[SYS] 2026/12/08 - 00:41:05 | serving process role=admin profile=speed-v1 capabilities=control-http,local-lifecycle-and-drain 
+[SYS] 2026/12/08 - 00:41:05 | memory cache enabled 
+[SYS] 2026/12/08 - 00:41:05 | sync frequency: 60 seconds 
+[SYS] 2026/12/08 - 00:41:05 | channels synced from database 
+2026/12/08 00:41:05 route ip+net: netlinkrib: operation not permitted
+
+  [33mWarning: Refresh cookie is not secure and refresh/logout Origin validation is disabled. Please set SESSION_COOKIE_SECURE=true in production.[0m
+
+
+  [32mNew API v0.0.0[0m  ready in 119 ms
+
+  ➜  [1mLocal:  [0m http://127.0.0.1:56565/
+
+[GIN] 2026/12/08 - 00:41:05 | web | 202612080041057639451288268d9d6UqT64Lmc | 200 |     638.168µs |       127.0.0.1 |     GET /api/readyz
+[GIN] 2026/12/08 - 00:41:06 | web | 202612080041060689945318268d9d6UEadPHg3 | 200 |      562.89µs |       127.0.0.1 |     GET /
+[SYS] 2026/12/08 - 00:41:06 | received signal: terminated, shutting down... 
+[SYS] 2026/12/08 - 00:41:06 | server exited 

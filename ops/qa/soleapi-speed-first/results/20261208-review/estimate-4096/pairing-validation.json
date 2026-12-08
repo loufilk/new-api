@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "checks": {
+    "all_successes_have_request_id": true,
+    "client_fixture_ids_unique": true,
+    "client_request_ids_unique": true,
+    "mock_fixture_ids_unique": true,
+    "mock_attempt_ids_unique": true,
+    "all_first_bytes_paired": true
+  },
+  "source_report_sha256": "62cd07bd6d96498b2f062cc9d5624e4f643da53305dd1fda24a4b666f6a852b3"
+}

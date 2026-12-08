@@ -1,0 +1,99 @@
+{
+  "data": {
+    "accounting": {
+      "enabled": true,
+      "consumer_running": true,
+      "enqueued": 0,
+      "applied": 0,
+      "duplicates": 0,
+      "direct_fallbacks": 0,
+      "failures": 0,
+      "lost": 0,
+      "dead_letters": 0,
+      "hold_fail_open": 0,
+      "hold_release_errors": 0,
+      "pending": 0,
+      "stream_length": 0,
+      "last_commit_unix": 0,
+      "committed_batches": 0,
+      "committed_events": 0,
+      "commit_duration_ns": 0,
+      "subscription_period_skips": 0
+    },
+    "configuration": {
+      "balance_cache_ms": 5000,
+      "batch_size": 256,
+      "flush_interval_ms": 100,
+      "hold_ttl_seconds": 1800,
+      "output_estimate_tokens": 131072,
+      "stream_max_length": 100000,
+      "workers": 4
+    },
+    "display_logs": {
+      "accepted": 0,
+      "written": 0,
+      "dropped": 0,
+      "failed": 0,
+      "batches": 0,
+      "failed_batches": 0,
+      "pending": 0,
+      "buffered_bytes": 0,
+      "last_error_at": 0
+    },
+    "log_pool": {
+      "idle": 1,
+      "in_use": 0,
+      "max_open": 8,
+      "open": 1,
+      "wait_count": 0,
+      "wait_duration_ms": 0
+    },
+    "main_pool": {
+      "idle": 15,
+      "in_use": 0,
+      "max_open": 50,
+      "open": 15,
+      "wait_count": 0,
+      "wait_duration_ms": 0
+    },
+    "node_name": "speedqa-combined",
+    "queue": {
+      "available": true,
+      "dead_letters": 0,
+      "pending": 0,
+      "sampled_at": 1796690613,
+      "stream_length": 0
+    },
+    "sampled_at": 1796690613,
+    "storage": {
+      "log_database_separate": true,
+      "log_database_type": "postgres",
+      "main_database_type": "postgres",
+      "redis_enabled": true,
+      "shadow_projection_enabled": false
+    },
+    "tasks": {
+      "unknown_delivery_estimates": 0
+    }
+  },
+  "success": true,
+  "observed_drain_seconds": 0.011564514999918174,
+  "observed_drained": true,
+  "validation": {
+    "collection_error": null,
+    "drain": {
+      "requested": false,
+      "checks": {
+        "enqueued_events_accounted": true,
+        "sampled_pending_zero": true,
+        "sampled_stream_length_zero": true,
+        "display_log_pending_zero": true
+      },
+      "timed_out": false
+    },
+    "accounting_and_log_health": {
+      "passed": true,
+      "nonzero_error_counters": {}
+    }
+  }
+}

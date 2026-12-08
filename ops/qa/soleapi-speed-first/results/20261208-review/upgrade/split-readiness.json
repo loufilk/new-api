@@ -1,0 +1,23 @@
+{
+  "gateway": {
+    "status": 200,
+    "body": {
+      "success": true
+    },
+    "ready_seconds": 0.3031525800001873
+  },
+  "admin": {
+    "status": 200,
+    "body": {
+      "success": true
+    },
+    "ready_seconds": 0.30270902799975374
+  },
+  "worker": {
+    "status": 200,
+    "body": {
+      "success": true
+    },
+    "ready_seconds": 0.3028416849997484
+  }
+}

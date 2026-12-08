@@ -1,0 +1,7 @@
+{
+  "commit": "1b50b6102fd06222e1c50ef14c00d223e4ab116f",
+  "command": "bun run test src/features/system-settings/billing/speed-billing/__tests__/panel.test.tsx src/features/subscriptions/components/dialogs/__tests__/subscription-purchase-balance.test.tsx src/features/users/components/__tests__/quota-display.test.tsx src/features/usage-logs/components/__tests__/quota-adjustment.test.tsx",
+  "exit_code": 0,
+  "duration_seconds": 11.87,
+  "log": "/workspace/scratch/c59f0c8a99ab/review-evidence/frontend/regression.log"
+}
