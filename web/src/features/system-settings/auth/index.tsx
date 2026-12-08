@@ -16,8 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SettingsPage } from '../components/settings-page'
+import { useParams } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+
+import { SettingsPage, SettingsPageFrame } from '../components/settings-page'
 import type { AuthSettings } from '../types'
+import { CanvasIntegrationPanel } from './canvas-integration'
 import {
   AUTH_DEFAULT_SECTION,
   getAuthSectionContent,
@@ -78,6 +82,17 @@ const defaultAuthSettings: AuthSettings = {
 }
 
 export function AuthSettings() {
+  const { t } = useTranslation()
+  const { section } = useParams({
+    from: '/_authenticated/system-settings/auth/$section',
+  })
+  if (section === 'canvas') {
+    return (
+      <SettingsPageFrame title={t('Canvas subsite')}>
+        <CanvasIntegrationPanel />
+      </SettingsPageFrame>
+    )
+  }
   return (
     <SettingsPage
       routePath='/_authenticated/system-settings/auth/$section'

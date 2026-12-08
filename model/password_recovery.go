@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -13,22 +14,31 @@ import (
 
 const AuthFlowPurposePasswordRecovery = "password_recovery"
 
+// PasswordRecoveryDelivery keeps the one-time token and its verified recipient
+// together. Neither field belongs in logs or public API responses.
+type PasswordRecoveryDelivery struct {
+	Token string
+	Email string
+}
+
 // A profile address, including an email imported from an OAuth userinfo
 // response, is not by itself evidence that the mailbox can recover the user.
-func IssuePasswordRecovery(ctx context.Context, email string, lifetime time.Duration) (string, error) {
-	var token string
+func IssuePasswordRecovery(ctx context.Context, email string, lifetime time.Duration) (PasswordRecoveryDelivery, error) {
+	var delivery PasswordRecoveryDelivery
 	email = NormalizeEmail(email)
 	err := DB.WithContext(ctx).Session(&gorm.Session{Logger: logger.Discard}).Transaction(func(tx *gorm.DB) error {
-		var candidates []User
-		if err := lockForUpdate(tx).Where("LOWER(email) = ?", email).Order("id").Limit(2).Find(&candidates).Error; err != nil {
-			return err
-		}
-		if len(candidates) != 1 || candidates[0].Status != common.UserStatusEnabled || !VerifiedSupportEmail(&candidates[0]) {
+		user, err := getUniqueUserByEmail(lockForUpdate(tx), email)
+		if errors.Is(err, ErrEmailNotFound) || errors.Is(err, ErrEmailAmbiguous) {
 			return ErrAuthFlowInvalid
 		}
-		user := candidates[0]
-		var err error
-		token, _, err = createAuthFlowWithTx(tx, AuthFlowCreate{
+		if err != nil {
+			return err
+		}
+		if user.Status != common.UserStatusEnabled || !VerifiedSupportEmail(user) {
+			return ErrAuthFlowInvalid
+		}
+		delivery.Email = strings.TrimSpace(user.Email)
+		delivery.Token, _, err = createAuthFlowWithTx(tx, AuthFlowCreate{
 			Purpose: AuthFlowPurposePasswordRecovery, UserId: user.Id,
 			SessionId: strconv.FormatInt(user.AuthVersion, 10),
 			Payload:   strconv.FormatInt(user.EmailVerificationVersion, 10),
@@ -37,9 +47,9 @@ func IssuePasswordRecovery(ctx context.Context, email string, lifetime time.Dura
 		return err
 	})
 	if err != nil {
-		return "", err
+		return PasswordRecoveryDelivery{}, err
 	}
-	return token, nil
+	return delivery, nil
 }
 
 // FinishPasswordRecovery atomically consumes the newest eligible flow with

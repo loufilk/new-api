@@ -13,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/bytedance/gopkg/util/gopool"
 	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 )
 
 type Token struct {
@@ -435,41 +436,86 @@ func lockCredentialOwnerForWriteTx(tx *gorm.DB, userID int, expectedAuthVersion 
 }
 
 func (token *Token) Insert(expectedAuthVersion ...int64) error {
-	return token.insertWithGroupConfig(nil, expectedAuthVersion...)
+	return token.insert(tokenInsertOptions{}, expectedAuthVersion...)
 }
 
 // InsertAtGroupConfigVersion binds HTTP scope validation to the namespace lock.
 func (token *Token) InsertAtGroupConfigVersion(authVersion, groupVersion int64) error {
-	return token.insertWithGroupConfig(&groupVersion, authVersion)
+	return token.insert(tokenInsertOptions{groupVersion: &groupVersion, enforceLimit: true}, authVersion)
 }
 
-func (token *Token) insertWithGroupConfig(groupVersion *int64, expectedAuthVersion ...int64) error {
+// ErrTokenLimitReached matches, with errors.Is, the owner's token-limit
+// failure. The error itself is the web console message with the limit.
+var ErrTokenLimitReached = errors.New("maximum number of tokens reached")
+
+type tokenLimitError struct{ *common.Message }
+
+func (e tokenLimitError) Unwrap() []error { return []error{e.Message, ErrTokenLimitReached} }
+
+// InsertBound creates a token for a trusted internal issuer that records the
+// token in its own table. Under the owner lock, existing reports whether the
+// issuer already holds a token; then nothing is created. Otherwise the token
+// limit is enforced and bind runs in the same transaction as the insert: an
+// error from bind rolls the token back, so no token is left unrecorded. The
+// statements are not logged even in debug mode because the INSERT carries
+// the full key.
+func (token *Token) InsertBound(authVersion int64, existing func(tx *gorm.DB) (bool, error), bind func(tx *gorm.DB) error) error {
+	if existing == nil || bind == nil {
+		return errors.New("token binding callbacks are required")
+	}
+	return token.insert(tokenInsertOptions{enforceLimit: true, silent: true, existing: existing, afterCreate: bind}, authVersion)
+}
+
+type tokenInsertOptions struct {
+	groupVersion *int64
+	enforceLimit bool
+	silent       bool
+	existing     func(tx *gorm.DB) (bool, error)
+	afterCreate  func(tx *gorm.DB) error
+}
+
+func (token *Token) insert(opts tokenInsertOptions, expectedAuthVersion ...int64) error {
 	if err := token.ValidateRoutingSettings(); err != nil {
 		return err
 	}
-	return DB.Transaction(func(tx *gorm.DB) error {
+	db := DB
+	if opts.silent {
+		db = DB.Session(&gorm.Session{Logger: DB.Logger.LogMode(gormlogger.Silent)})
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
 		if err := lockGroupNamespace(tx); err != nil {
 			return err
 		}
-		if err := validateGroupConfigVersionTx(tx, groupVersion); err != nil {
+		if err := validateGroupConfigVersionTx(tx, opts.groupVersion); err != nil {
 			return err
 		}
 		if err := lockCredentialOwnerForWriteTx(tx, token.UserId, expectedAuthVersion...); err != nil {
 			return err
 		}
-		if groupVersion != nil {
+		if opts.existing != nil {
+			if found, err := opts.existing(tx); err != nil || found {
+				return err
+			}
+		}
+		if opts.enforceLimit {
 			var count int64
 			if err := tx.Model(&Token{}).Where("user_id = ?", token.UserId).Count(&count).Error; err != nil {
 				return err
 			}
 			if maxTokens := operation_setting.GetMaxUserTokens(); count >= int64(maxTokens) {
-				return common.NewMessage("Maximum number of tokens reached ({{max}})", map[string]any{"max": maxTokens})
+				return tokenLimitError{common.NewMessage("Maximum number of tokens reached ({{max}})", map[string]any{"max": maxTokens})}
 			}
 		}
 		if err := validateTokenGroupsForWriteTx(tx, token); err != nil {
 			return err
 		}
-		return tx.Create(token).Error
+		if err := tx.Create(token).Error; err != nil {
+			return err
+		}
+		if opts.afterCreate != nil {
+			return opts.afterCreate(tx)
+		}
+		return nil
 	})
 }
 

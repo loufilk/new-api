@@ -1,0 +1,209 @@
+package canvaslink
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+)
+
+func (f *linkFixture) makeRoot() {
+	f.t.Helper()
+	require.NoError(f.t, f.db.Model(&model.User{}).Where("id = ?", f.user.Id).Update("role", common.RoleRootUser).Error)
+	f.user.Role = common.RoleRootUser
+}
+
+func (f *linkFixture) dashboardRequest(method, path, body string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, testOrigin+path, strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", testOrigin)
+	request.Header.Set("Authorization", "Bearer "+f.access)
+	recorder := httptest.NewRecorder()
+	f.engine.ServeHTTP(recorder, request)
+	return recorder
+}
+
+func decodeConfigView(t *testing.T, recorder *httptest.ResponseRecorder) configView {
+	t.Helper()
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	var response struct {
+		Data configView `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	return response.Data
+}
+
+func TestAdminConfigPersistsWithoutExposingSecrets(t *testing.T) {
+	f := newLinkFixture(t, map[string]string{})
+	assert.Equal(t, http.StatusForbidden, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", "").Code)
+	f.makeRoot()
+	initial := decodeConfigView(t, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", ""))
+	assert.Equal(t, "disabled", initial.Status)
+	assert.Equal(t, []string{"site_url", "redirect_uris", "secret"}, initial.MissingFields)
+	assert.Equal(t, "default", initial.ConfigurationSource)
+
+	body, err := common.Marshal(map[string]any{"site_url": testSiteURL, "enabled": true, "secret": testSecret})
+	require.NoError(t, err)
+	saved := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", string(body))
+	view := decodeConfigView(t, saved)
+	assert.Equal(t, "ready", view.Status)
+	assert.Equal(t, []string{testRedirectURI}, view.RedirectURIs)
+	assert.Equal(t, "database", view.ConfigurationSource)
+	assert.True(t, view.SecretConfigured)
+	assert.Equal(t, 1, view.SecretSlots)
+	assert.Empty(t, view.MissingFields)
+	assert.NotContains(t, saved.Body.String(), testSecret)
+	assert.NotContains(t, saved.Body.String(), hashCode(testSecret))
+	var option model.Option
+	require.NoError(t, f.db.Where("key = ?", configOptionKey).First(&option).Error)
+	assert.NotContains(t, option.Value, testSecret)
+	assert.Contains(t, option.Value, hashCode(testSecret))
+	assert.Contains(t, saved.Header().Get("Cache-Control"), "no-store")
+
+	generic := f.dashboardRequest(http.MethodGet, "/api/option/", "")
+	require.Equal(t, http.StatusOK, generic.Code, generic.Body.String())
+	assert.NotContains(t, generic.Body.String(), configOptionKey)
+	assert.NotContains(t, generic.Body.String(), hashCode(testSecret))
+	write := f.dashboardRequest(http.MethodPut, "/api/option/", `{"key":"CanvasLinkConfigSecret","value":"{}"}`)
+	assert.Equal(t, http.StatusBadRequest, write.Code)
+
+	// A fresh node reads the shared option value rather than its empty env.
+	other := &handler{cfg: Config{TokenName: defaultTokenName, CodeTTLSeconds: defaultCodeTTLSeconds}}
+	reloaded, source, err := other.runtimeConfig()
+	require.NoError(t, err)
+	assert.Equal(t, "database", source)
+	assert.True(t, reloaded.secretMatches(testSecret))
+	require.Equal(t, http.StatusOK, f.exchange(testSecret, f.issueCode(), testRedirectURI).Code)
+
+	for _, row := range f.auditActions() {
+		encoded, err := common.Marshal(row)
+		require.NoError(t, err)
+		assert.NotContains(t, string(encoded), testSecret)
+		assert.NotContains(t, string(encoded), hashCode(testSecret))
+	}
+}
+
+func TestAdminRotationAndDisableApplyWithoutRestart(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	pending := f.issueCode()
+	rotation := f.dashboardRequest(http.MethodPost, "/api/option/canvas-link/rotate-secret", `{}`)
+	require.Equal(t, http.StatusOK, rotation.Code, rotation.Body.String())
+	var rotated struct {
+		Data struct {
+			Secret string     `json:"secret"`
+			Config configView `json:"config"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(rotation.Body.Bytes(), &rotated))
+	assert.Len(t, rotated.Data.Secret, 43)
+	assert.Equal(t, 2, rotated.Data.Config.SecretSlots)
+	assert.Contains(t, rotation.Header().Get("Cache-Control"), "no-store")
+	view := f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", "")
+	assert.NotContains(t, view.Body.String(), rotated.Data.Secret)
+	assert.NotContains(t, view.Body.String(), hashCode(rotated.Data.Secret))
+	assert.Equal(t, http.StatusOK, f.exchange(testSecret, pending, testRedirectURI).Code, "previous primary remains valid during rollover")
+	assert.Equal(t, http.StatusOK, f.exchange(rotated.Data.Secret, f.issueCode(), testRedirectURI).Code)
+	assert.Equal(t, http.StatusUnauthorized, f.exchange(testNextSecret, f.issueCode(), testRedirectURI).Code, "rotation has at most two slots")
+	retired := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"remove_previous_secret":true}`)
+	assert.Equal(t, 1, decodeConfigView(t, retired).SecretSlots)
+	assert.NotContains(t, retired.Body.String(), rotated.Data.Secret)
+	assert.Equal(t, http.StatusOK, f.exchange(rotated.Data.Secret, f.issueCode(), testRedirectURI).Code, "current secret is preserved")
+	assert.Equal(t, http.StatusUnauthorized, f.exchange(testSecret, f.issueCode(), testRedirectURI).Code, "previous secret is retired without a second rotation")
+
+	disable := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"enabled":false}`)
+	assert.Equal(t, "disabled", decodeConfigView(t, disable).Status)
+	assert.Equal(t, http.StatusNotFound, f.authorize(testRedirectURI, testState).Code)
+	assert.Equal(t, http.StatusNotFound, f.exchange(rotated.Data.Secret, "unused", testRedirectURI).Code)
+	reenable := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"enabled":true,"secret":""}`)
+	assert.True(t, decodeConfigView(t, reenable).SecretConfigured, "empty secret input preserves existing configuration")
+	assert.Equal(t, http.StatusOK, f.exchange(rotated.Data.Secret, f.issueCode(), testRedirectURI).Code)
+}
+
+func TestAdminRejectsIncompleteConfigOriginAndPAT(t *testing.T) {
+	f := newLinkFixture(t, map[string]string{})
+	f.makeRoot()
+	for _, body := range []string{
+		`{"enabled":true}`, `{"site_url":"http://public.example","secret":"` + testSecret + `"}`,
+		`{"site_url":"https://canvas.example/?redirect=x"}`, `{"secret":"short"}`,
+		`{"site_url":"https://canvas.example","redirect_uris":["https://canvas.example/api/auth/callback?state=fixed"]}`,
+	} {
+		recorder := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", body)
+		assert.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
+	}
+	request := httptest.NewRequest(http.MethodPut, testOrigin+"/api/option/canvas-link", strings.NewReader(`{"enabled":false}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", "https://untrusted.example")
+	request.Header.Set("Authorization", "Bearer "+f.access)
+	recorder := httptest.NewRecorder()
+	f.engine.ServeHTTP(recorder, request)
+	assert.Equal(t, http.StatusForbidden, recorder.Code)
+
+	suffix, err := common.GenerateRandomCharsKey(43)
+	require.NoError(t, err)
+	pat := model.AccessTokenPrefix + suffix
+	token := model.UserAccessToken{Name: "canvas-admin", TokenHash: model.AccessTokenFingerprint(pat), TokenHint: model.AccessTokenHint(pat)}
+	require.NoError(t, token.SetScopes([]string{"option:read", "option:write"}))
+	require.NoError(t, model.CreateUserAccessToken(f.user.Id, &token, service.AccessTokenMaxPerUser))
+	f.access = pat
+	for _, path := range []string{"/api/option/canvas-link", "/api/option/canvas-link/rotate-secret"} {
+		recorder := f.dashboardRequest(http.MethodPost, path, `{}`)
+		if path == "/api/option/canvas-link" {
+			recorder = f.dashboardRequest(http.MethodGet, path, "")
+		}
+		assert.Equal(t, http.StatusForbidden, recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestCanvasSchemaRequiresCurrentColumnsWithoutDDL(t *testing.T) {
+	f := newLinkFixture(t, map[string]string{})
+	require.NoError(t, f.db.Transaction(func(tx *gorm.DB) error {
+		require.NoError(t, tx.Exec("SET TRANSACTION READ ONLY").Error)
+		return CheckSchema(t.Context(), tx)
+	}))
+	require.NoError(t, f.db.Exec("ALTER TABLE canvas_link_codes DROP COLUMN auth_version").Error)
+	err := CheckSchema(t.Context(), f.db)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "run CORE_IM21_MIGRATION_MODE=migrate")
+}
+
+func TestConfigCASDoesNotOverwriteConcurrentSecretRotation(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	// Seed a database record, then capture the same snapshot on two nodes.
+	require.Equal(t, http.StatusOK, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"token_name":"Canvas Studio"}`).Code)
+	var before model.Option
+	require.NoError(t, f.db.Where("key = ?", configOptionKey).First(&before).Error)
+	stale, err := decodeConfig(before.Value)
+	require.NoError(t, err)
+	rotation := f.dashboardRequest(http.MethodPost, "/api/option/canvas-link/rotate-secret", `{}`)
+	require.Equal(t, http.StatusOK, rotation.Code, rotation.Body.String())
+	stale.TokenName = "old node edit"
+	staleRaw, err := encodeConfig(stale)
+	require.NoError(t, err)
+	err = model.CompareAndSwapPrivateOption(t.Context(), configOptionKey, &before.Value, staleRaw)
+	assert.ErrorIs(t, err, model.ErrOptionChanged)
+	err = model.CompareAndSwapPrivateOption(t.Context(), configOptionKey, nil, staleRaw)
+	assert.ErrorIs(t, err, model.ErrOptionChanged, "concurrent first setup cannot replace an existing configuration")
+	var after model.Option
+	require.NoError(t, f.db.Where("key = ?", configOptionKey).First(&after).Error)
+	assert.NotEqual(t, before.Value, after.Value)
+	cfg, err := decodeConfig(after.Value)
+	require.NoError(t, err)
+	assert.Equal(t, "Canvas Studio", cfg.TokenName)
+	var result struct {
+		Data struct {
+			Secret string `json:"secret"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(rotation.Body.Bytes(), &result))
+	assert.True(t, cfg.secretMatches(result.Data.Secret))
+	assert.True(t, cfg.secretMatches(testSecret))
+}

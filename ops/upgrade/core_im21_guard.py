@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only CORE im.21 and im.22 maintenance-window gates. No pull, exec, start or deploy."""
+"""Read-only CORE im.21 through im.23 maintenance-window gates."""
 import argparse
 from datetime import datetime, timedelta, timezone
 import http.client
@@ -12,7 +12,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 
 BASE = "v1.0.0-rc.51.chuanapi.im.21"
-APPROVED_VERSIONS = (BASE, "v1.0.0-rc.51.chuanapi.im.22")
+APPROVED_VERSIONS = (BASE, "v1.0.0-rc.51.chuanapi.im.22", "v1.0.0-rc.51.chuanapi.im.23")
 RAW = "0dff956284eda773db217445724d1d85e8d0b840"
 SHA = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")

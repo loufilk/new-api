@@ -284,6 +284,11 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/subscription/admin/user_subscriptions/:id/invalidate": accessTokenScopeRule("billing:write"),
 	"DELETE /api/subscription/admin/user_subscriptions/:id":          accessTokenScopeRule("billing:write"),
 
+	// Canvas integration management is a browser-session-only settings flow.
+	"GET /api/option/canvas-link":                accessTokenSessionRule,
+	"PUT /api/option/canvas-link":                accessTokenSessionRule,
+	"POST /api/option/canvas-link/rotate-secret": accessTokenSessionRule,
+
 	// router/api-router.go: /api/option
 	"GET /api/option/group-catalog/activity":                     accessTokenSessionRule,
 	"GET /api/option/group-catalog":                              accessTokenSessionRule,

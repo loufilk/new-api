@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/extension"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/modules/canvaslink"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/gin-gonic/gin"
@@ -68,6 +69,11 @@ var accessTokenExemptRoutes = []string{
 	// Browser session cookie endpoints.
 	"POST /api/user/auth/refresh",
 	"POST /api/user/auth/logout",
+	"GET /api/user/auth/canvas-link/config",
+	"POST /api/user/auth/canvas-link/authorize",
+
+	// Canvas server exchange authenticated by the shared secret header.
+	"POST /api/canvas-link/exchange",
 
 	// Payment callbacks.
 	"POST /api/stripe/webhook",
@@ -119,6 +125,10 @@ func newAccessTokenScopeTestEngine(t *testing.T) *gin.Engine {
 		reg := newChuanRouteRegistry(t)
 		require.NoError(t, reg.ApplyRoutesWithScopes(scopes, extension.PriorityBeforePlugin))
 		require.NoError(t, reg.ApplyRoutesWithScopes(scopes, extension.PriorityAfterPlugin))
+		canvasLink := extension.NewRegistry()
+		require.NoError(t, canvaslink.Register(canvasLink))
+		require.NoError(t, canvasLink.Freeze())
+		require.NoError(t, canvasLink.ApplyRoutesWithScopes(scopes, extension.PriorityBeforePlugin))
 	})
 	return engine
 }

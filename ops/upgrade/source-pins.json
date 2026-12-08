@@ -22,7 +22,7 @@
     "pinned_at": "2026-10-31T09:09:00Z",
     "verified_at": "2026-10-31T09:47:00Z"
   },
-  "version": "v1.0.0-rc.51.chuanapi.im.19",
+  "version": "v1.0.0-rc.51.chuanapi.im.23",
   "im19_alignment": {
     "branch": "fix/im19-upstream-native-errors-20261120",
     "im18_source": "a396886013659439d4caa57b7373a167ea945126",
@@ -85,5 +85,23 @@
     "branch": "dot/sub2-tool-descriptions-20261101",
     "commit": "04f958fb73fdb4944a0a1c925854a57a5d7b2f6a",
     "tree": "22681cba6f43a796fc0d44e895a99d6aad6150db"
+  },
+  "speed_canvas_integration": {
+    "branch": "feat/speed-canvas-integration-20261208",
+    "base_commit": "9cc84b106bcc01cad5e029861af9a79fd24d934f",
+    "upstream_reference": {
+      "repository": "QuantumNous/new-api",
+      "commit": "6e40d9a639ff048ac4e0ac6634b724a8c16215cb"
+    },
+    "canvas_reference": {
+      "repository": "JerryMouseZ/canvas-studio",
+      "commit": "f45b663b691dec819b32b8b990b51386fac42f18"
+    },
+    "canvas_link_pr": {
+      "repository": "loufilk/new-api",
+      "number": 7,
+      "commit": "578b4f68c21f4229bf68bacac4d2c60817151ecf"
+    },
+    "alignment_method": "Selectively adapt protocol and authentication fixes; preserve the speed-first relay and durable account recovery, add an independently deployed Canvas site using per-user relay tokens and the existing wallet."
   }
 }

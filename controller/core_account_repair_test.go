@@ -33,21 +33,21 @@ func TestCoreAccountPasswordRecoveryContracts(t *testing.T) {
 	require.NoError(t, err)
 	fresh, err := model.IssuePasswordRecovery(t.Context(), email, time.Minute)
 	require.NoError(t, err)
-	_, err = model.FinishPasswordRecovery(email, stale, "Fixture-password-12")
+	_, err = model.FinishPasswordRecovery(email, stale.Token, "Fixture-password-12")
 	require.ErrorIs(t, err, model.ErrAuthFlowInvalid)
-	link, err := passwordRecoveryURL("https://example.invalid/console", email, fresh)
+	link, err := passwordRecoveryURL("https://example.invalid/console", email, fresh.Token)
 	require.NoError(t, err)
 	parsed, err := url.Parse(link)
 	require.NoError(t, err)
 	assert.Equal(t, email, parsed.Query().Get("email"))
 	assert.Equal(t, "/console/user/reset", parsed.Path)
-	assert.True(t, fresh == parsed.Query().Get("token"))
+	assert.Equal(t, fresh.Token, parsed.Query().Get("token"))
 
 	var wg sync.WaitGroup
 	results := make(chan error, 2)
 	for range 2 {
 		wg.Go(func() {
-			_, err := model.FinishPasswordRecovery(email, fresh, "Fixture-password-12")
+			_, err := model.FinishPasswordRecovery(email, fresh.Token, "Fixture-password-12")
 			results <- err
 		})
 	}
@@ -70,7 +70,7 @@ func TestCoreAccountPasswordRecoveryContracts(t *testing.T) {
 	next, err := model.IssuePasswordRecovery(t.Context(), email, time.Minute)
 	require.NoError(t, err)
 	require.NoError(t, model.DB.Model(user).Update("email_verification_version", 2).Error)
-	_, err = model.FinishPasswordRecovery(email, next, "Other-fixture-password-12")
+	_, err = model.FinishPasswordRecovery(email, next.Token, "Other-fixture-password-12")
 	require.ErrorIs(t, err, model.ErrAuthFlowInvalid)
 }
 

@@ -26,6 +26,7 @@ import { Route as errors403RouteImport } from './routes/(errors)/403'
 import { Route as errors404RouteImport } from './routes/(errors)/404'
 import { Route as errors500RouteImport } from './routes/(errors)/500'
 import { Route as errors503RouteImport } from './routes/(errors)/503'
+import { Route as AuthenticatedCanvasLinkRouteImport } from './routes/_authenticated/canvas-link'
 import { Route as AuthenticatedPartnerRouteImport } from './routes/_authenticated/partner'
 import { Route as AuthenticatedPartnerApplyRouteImport } from './routes/_authenticated/partner-apply'
 import { Route as AuthenticatedSystemSettingsRouteRouteImport } from './routes/_authenticated/system-settings/route'
@@ -178,6 +179,11 @@ const errors503Route = errors503RouteImport.update({
   id: '/(errors)/503',
   path: '/503',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedCanvasLinkRoute = AuthenticatedCanvasLinkRouteImport.update({
+  id: '/canvas-link',
+  path: '/canvas-link',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPartnerRoute = AuthenticatedPartnerRouteImport.update({
   id: '/partner',
@@ -593,6 +599,7 @@ export interface FileRoutesByFullPath {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/canvas-link': typeof AuthenticatedCanvasLinkRoute
   '/partner': typeof AuthenticatedPartnerRoute
   '/partner-apply': typeof AuthenticatedPartnerApplyRoute
   '/agent-pay/$publicID': typeof AgentPayPublicIDRoute
@@ -678,6 +685,7 @@ export interface FileRoutesByTo {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/canvas-link': typeof AuthenticatedCanvasLinkRoute
   '/partner': typeof AuthenticatedPartnerRoute
   '/partner-apply': typeof AuthenticatedPartnerApplyRoute
   '/agent-pay/$publicID': typeof AgentPayPublicIDRoute
@@ -767,6 +775,7 @@ export interface FileRoutesById {
   '/(errors)/404': typeof errors404Route
   '/(errors)/500': typeof errors500Route
   '/(errors)/503': typeof errors503Route
+  '/_authenticated/canvas-link': typeof AuthenticatedCanvasLinkRoute
   '/_authenticated/partner': typeof AuthenticatedPartnerRoute
   '/_authenticated/partner-apply': typeof AuthenticatedPartnerApplyRoute
   '/agent-pay/$publicID': typeof AgentPayPublicIDRoute
@@ -855,6 +864,7 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/503'
+    | '/canvas-link'
     | '/partner'
     | '/partner-apply'
     | '/agent-pay/$publicID'
@@ -940,6 +950,7 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/503'
+    | '/canvas-link'
     | '/partner'
     | '/partner-apply'
     | '/agent-pay/$publicID'
@@ -1028,6 +1039,7 @@ export interface FileRouteTypes {
     | '/(errors)/404'
     | '/(errors)/500'
     | '/(errors)/503'
+    | '/_authenticated/canvas-link'
     | '/_authenticated/partner'
     | '/_authenticated/partner-apply'
     | '/agent-pay/$publicID'
@@ -1244,6 +1256,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/503'
       preLoaderRoute: typeof errors503RouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/canvas-link': {
+      id: '/_authenticated/canvas-link'
+      path: '/canvas-link'
+      fullPath: '/canvas-link'
+      preLoaderRoute: typeof AuthenticatedCanvasLinkRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/partner': {
       id: '/_authenticated/partner'
@@ -1822,6 +1841,7 @@ const AuthenticatedSystemSettingsRouteRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedSystemSettingsRouteRoute: typeof AuthenticatedSystemSettingsRouteRouteWithChildren
+  AuthenticatedCanvasLinkRoute: typeof AuthenticatedCanvasLinkRoute
   AuthenticatedPartnerRoute: typeof AuthenticatedPartnerRoute
   AuthenticatedPartnerApplyRoute: typeof AuthenticatedPartnerApplyRoute
   AuthenticatedAgentPlatformClaimRoute: typeof AuthenticatedAgentPlatformClaimRoute
@@ -1864,6 +1884,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSystemSettingsRouteRoute:
     AuthenticatedSystemSettingsRouteRouteWithChildren,
+  AuthenticatedCanvasLinkRoute: AuthenticatedCanvasLinkRoute,
   AuthenticatedPartnerRoute: AuthenticatedPartnerRoute,
   AuthenticatedPartnerApplyRoute: AuthenticatedPartnerApplyRoute,
   AuthenticatedAgentPlatformClaimRoute: AuthenticatedAgentPlatformClaimRoute,

@@ -203,6 +203,9 @@ func UpdateOption(c *gin.Context) {
 		option.Value = fmt.Sprintf("%v", option.Value)
 	}
 	switch option.Key {
+	case "CanvasLinkConfigSecret":
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Use the canvas link management page to update this configuration"))
+		return
 	default:
 		if isPaymentComplianceOptionKey(option.Key) {
 			common.ApiErrorT(c, "Compliance confirmation fields cannot be changed through the general settings API")

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { setBrandExtension } from './brand'
+import { canvasSidebarNavigationExtension } from './canvas'
 import {
   chuanapiBrandExtension,
   chuanapiConsoleToolsExtension,
@@ -34,8 +35,8 @@ import { setExtensionFlags } from './flags'
 import { setHelpExtension } from './help'
 import { setI18nExtensions } from './i18n'
 import { setNavigationExtensions } from './navigation'
-import { setSidebarNavigationExtensions } from './sidebar-navigation'
 import { setPaymentSettingsExtension } from './payment-settings'
+import { setSidebarNavigationExtensions } from './sidebar-navigation'
 import { setWalletExtension } from './wallet'
 
 // Frontend composition root. Generic application code imports only from
@@ -45,7 +46,10 @@ setNavigationExtensions([
   chuanapiNavigationExtension,
   chuanapiToolsNavigationExtension,
 ])
-setSidebarNavigationExtensions([chuanapiSidebarNavigationExtension])
+setSidebarNavigationExtensions([
+  chuanapiSidebarNavigationExtension,
+  canvasSidebarNavigationExtension,
+])
 setBrandExtension(chuanapiBrandExtension)
 setHelpExtension(chuanapiHelpExtension)
 setI18nExtensions([chuanapiI18nExtension])

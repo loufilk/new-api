@@ -1,0 +1,256 @@
+package canvaslink
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+const configContextKey = "canvaslink.config"
+
+// runtimeConfig only reads the replicated host option map. Parsing occurs
+// once per changed value; no database or cross-service request is made here.
+func (h *handler) runtimeConfig() (Config, string, error) {
+	common.OptionMapRWMutex.RLock()
+	raw, exists := common.OptionMap[configOptionKey]
+	common.OptionMapRWMutex.RUnlock()
+	if !exists {
+		source := "default"
+		if h.cfg.SiteURL != "" || h.cfg.Enabled || len(h.cfg.secretDigests) != 0 || h.envErr != nil {
+			source = "environment"
+		}
+		return h.cfg, source, h.envErr
+	}
+	h.cacheMu.Lock()
+	defer h.cacheMu.Unlock()
+	if !h.cached || raw != h.cachedRaw {
+		h.cachedRaw, h.cached = raw, true
+		h.cachedConfig, h.cachedErr = decodeConfig(raw)
+	}
+	return h.cachedConfig, "database", h.cachedErr
+}
+
+func requestConfig(c *gin.Context) Config {
+	value, _ := c.Get(configContextKey)
+	cfg, _ := value.(Config)
+	return cfg
+}
+
+type configView struct {
+	Enabled              bool     `json:"enabled"`
+	SiteURL              string   `json:"site_url"`
+	RedirectURIs         []string `json:"redirect_uris"`
+	AllowedGroups        []string `json:"allowed_groups"`
+	TokenName            string   `json:"token_name"`
+	CodeTTLSeconds       int64    `json:"code_ttl_seconds"`
+	SecretConfigured     bool     `json:"secret_configured"`
+	SecretSlots          int      `json:"secret_slots"`
+	ConfigurationSource  string   `json:"configuration_source"`
+	Status               string   `json:"status"`
+	MissingFields        []string `json:"missing_fields"`
+	SuggestedRedirectURI string   `json:"suggested_redirect_uri"`
+	AuthorizePath        string   `json:"authorize_path"`
+	ExchangePath         string   `json:"exchange_path"`
+	ValidationError      string   `json:"validation_error,omitempty"`
+}
+
+func viewConfig(cfg Config, source string, configErr error) configView {
+	missing := cfg.missingFields()
+	status := "ready"
+	if len(missing) > 0 || configErr != nil {
+		status = "incomplete"
+	}
+	if !cfg.Enabled {
+		status = "disabled"
+	}
+	view := configView{Enabled: cfg.Enabled, SiteURL: cfg.SiteURL, RedirectURIs: cfg.redirects(),
+		AllowedGroups: append([]string{}, cfg.AllowedGroups...), TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds,
+		SecretConfigured: len(cfg.secretDigests) > 0, SecretSlots: len(cfg.secretDigests),
+		ConfigurationSource: source, Status: status, MissingFields: missing,
+		SuggestedRedirectURI: cfg.suggestedRedirectURI(), AuthorizePath: "/canvas-link", ExchangePath: "/api/canvas-link/exchange"}
+	if configErr != nil {
+		view.MissingFields = append(view.MissingFields, "configuration")
+		view.ValidationError = configErr.Error()
+	}
+	return view
+}
+
+func (h *handler) getConfig(c *gin.Context) {
+	cfg, source, err := h.runtimeConfig()
+	respondSuccess(c, viewConfig(cfg, source, err))
+}
+
+type updateConfigRequest struct {
+	Enabled              *bool     `json:"enabled"`
+	SiteURL              *string   `json:"site_url"`
+	RedirectURIs         *[]string `json:"redirect_uris"`
+	AllowedGroups        *[]string `json:"allowed_groups"`
+	TokenName            *string   `json:"token_name"`
+	CodeTTLSeconds       *int64    `json:"code_ttl_seconds"`
+	Secret               string    `json:"secret"`
+	RemovePreviousSecret bool      `json:"remove_previous_secret"`
+}
+
+// configForWrite reads the latest primary option, avoiding stale replica
+// configuration when an admin saves immediately after a different node did.
+func (h *handler) configForWrite(c *gin.Context) (Config, *string, error) {
+	var option model.Option
+	err := model.DB.WithContext(c.Request.Context()).Where("key = ?", configOptionKey).First(&option).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return h.cfg, nil, nil
+	}
+	if err != nil {
+		return Config{}, nil, err
+	}
+	cfg, err := decodeConfig(option.Value)
+	return cfg, &option.Value, err
+}
+
+func (h *handler) putConfig(c *gin.Context) {
+	var req updateConfigRequest
+	if err := common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 32<<10), &req); err != nil {
+		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Invalid canvas link configuration"})
+		return
+	}
+	h.writeMu.Lock()
+	defer h.writeMu.Unlock()
+	cfg, expected, err := h.configForWrite(c)
+	if err != nil {
+		respondError(c, errInternal)
+		return
+	}
+	previousSite, previousDefault := cfg.SiteURL, cfg.suggestedRedirectURI()
+	redirects := cfg.redirects()
+	if req.Enabled != nil {
+		cfg.Enabled = *req.Enabled
+	}
+	if req.SiteURL != nil {
+		cfg.SiteURL = *req.SiteURL
+		// A deployment changing its site should not retain the old implicit
+		// callback. Explicit additional callbacks remain an admin choice.
+		if req.RedirectURIs == nil && previousSite != cfg.SiteURL && (len(redirects) == 0 || len(redirects) == 1 && redirects[0] == previousDefault) {
+			redirects = nil
+		}
+	}
+	if req.RedirectURIs != nil {
+		redirects = *req.RedirectURIs
+	}
+	if req.AllowedGroups != nil {
+		cfg.AllowedGroups = *req.AllowedGroups
+	}
+	if req.TokenName != nil {
+		cfg.TokenName = *req.TokenName
+	}
+	if req.CodeTTLSeconds != nil {
+		cfg.CodeTTLSeconds = *req.CodeTTLSeconds
+	}
+	if secret := strings.TrimSpace(req.Secret); secret != "" {
+		if err := validateSecret(secret); err != nil {
+			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", err.Error()})
+			return
+		}
+		cfg.secretDigests = [][sha256.Size]byte{sha256.Sum256([]byte(secret))}
+	}
+	if req.RemovePreviousSecret && len(cfg.secretDigests) > 1 {
+		cfg.secretDigests = append([][sha256.Size]byte{}, cfg.secretDigests[0])
+	}
+	if err := cfg.normalize(redirects); err != nil {
+		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", err.Error()})
+		return
+	}
+	if cfg.Enabled && len(cfg.missingFields()) > 0 {
+		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Complete the site URL and shared secret before enabling canvas link"})
+		return
+	}
+	if err := saveConfig(c, cfg, expected); err != nil {
+		respondConfigSaveError(c, err)
+		return
+	}
+	action := "canvas_link.config.update"
+	if req.RemovePreviousSecret {
+		action = "canvas_link.secret.retire_previous"
+	}
+	h.auditConfig(c, action, cfg)
+	respondSuccess(c, viewConfig(cfg, "database", nil))
+}
+
+func saveConfig(c *gin.Context, cfg Config, expected *string) error {
+	raw, err := encodeConfig(cfg)
+	if err != nil {
+		return err
+	}
+	// This publishes the local option and bumps the host sync revision; Redis
+	// notification and periodic polling both converge other nodes.
+	return model.CompareAndSwapPrivateOption(c.Request.Context(), configOptionKey, expected, raw)
+}
+
+func (h *handler) rotateSecret(c *gin.Context) {
+	var req struct {
+		KeepPrevious *bool `json:"keep_previous"`
+	}
+	if c.Request.ContentLength != 0 {
+		if err := common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 1024), &req); err != nil {
+			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Invalid secret rotation request"})
+			return
+		}
+	}
+	h.writeMu.Lock()
+	defer h.writeMu.Unlock()
+	cfg, expected, err := h.configForWrite(c)
+	if err != nil {
+		respondError(c, errInternal)
+		return
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		respondError(c, errInternal)
+		return
+	}
+	secret := base64.RawURLEncoding.EncodeToString(raw)
+	digests := [][sha256.Size]byte{sha256.Sum256([]byte(secret))}
+	if (req.KeepPrevious == nil || *req.KeepPrevious) && len(cfg.secretDigests) > 0 {
+		digests = append(digests, cfg.secretDigests[0])
+	}
+	cfg.secretDigests = digests
+	if err := cfg.normalize(cfg.redirects()); err != nil {
+		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", err.Error()})
+		return
+	}
+	if err := saveConfig(c, cfg, expected); err != nil {
+		respondConfigSaveError(c, err)
+		return
+	}
+	h.auditConfig(c, "canvas_link.secret.rotate", cfg)
+	// The secret is never stored in options or audit logs. This response is
+	// the only opportunity to copy it into the Canvas deployment environment.
+	respondSuccess(c, gin.H{"secret": secret, "config": viewConfig(cfg, "database", nil)})
+}
+
+func (h *handler) auditConfig(c *gin.Context, action string, cfg Config) {
+	common.SetContextKey(c, constant.ContextKeyAuditLogged, true)
+	model.RecordAuditLog(c, model.AuditLog{
+		UserId: c.GetInt("id"), Username: c.GetString("username"), ActorRole: c.GetInt("role"),
+		Category: model.AuditCategorySecurity, Action: action, Status: http.StatusOK, Success: true,
+		Content: "Canvas link configuration updated",
+		Other: model.AuditOther{Op: &model.AuditOperation{Action: action, Params: model.AuditFields{
+			"enabled": cfg.Enabled, "site_url": cfg.SiteURL, "secret_slots": len(cfg.secretDigests),
+		}}},
+	})
+}
+
+func respondConfigSaveError(c *gin.Context, err error) {
+	if errors.Is(err, model.ErrOptionChanged) {
+		respondError(c, &apiError{http.StatusConflict, "CANVAS_LINK_CONFIG_CHANGED", "Canvas link configuration changed. Reload the page and try again."})
+		return
+	}
+	respondError(c, errInternal)
+}

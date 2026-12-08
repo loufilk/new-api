@@ -121,6 +121,11 @@ const AUTH_SECTIONS = [
     ),
   },
   {
+    id: 'canvas',
+    titleKey: 'Canvas subsite',
+    build: () => null,
+  },
+  {
     id: 'custom-oauth',
     titleKey: 'Custom OAuth',
     build: (settings: AuthSettings) => (

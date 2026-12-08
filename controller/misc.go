@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -295,9 +294,9 @@ func SendPasswordResetEmail(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	code, err := model.IssuePasswordRecovery(c.Request.Context(), email, time.Duration(common.VerificationValidMinutes)*time.Minute)
+	delivery, err := model.IssuePasswordRecovery(c.Request.Context(), email, time.Duration(common.VerificationValidMinutes)*time.Minute)
 	if err == nil {
-		link, err := passwordRecoveryURL(system_setting.ServerAddress, email, code)
+		link, err := passwordRecoveryURL(system_setting.ServerAddress, model.NormalizeEmail(delivery.Email), delivery.Token)
 		if err == nil {
 			subject := fmt.Sprintf("【%s】密码重置", common.SystemName)
 			plainText, content := renderAuthEmail(authEmailContent{
@@ -310,9 +309,15 @@ func SendPasswordResetEmail(c *gin.Context) {
 				SystemName:      common.SystemName,
 				PublicHost:      system_setting.PublicSiteDisplayHost(),
 			})
-			err = common.SendEmailWithPlainText(subject, email, plainText, content)
+			err = common.SendEmailWithPlainText(subject, delivery.Email, plainText, content)
 		}
 		if err != nil {
+			// Only revoke this delivery's proof; a concurrent newer request keeps
+			// its own link. The same atomic flow operation prevents replay.
+			if _, revokeErr := model.ConsumeAuthFlow(delivery.Token, model.AuthFlowMatch{Purpose: model.AuthFlowPurposePasswordRecovery}); revokeErr != nil &&
+				!errors.Is(revokeErr, model.ErrAuthFlowConsumed) && !errors.Is(revokeErr, model.ErrAuthFlowExpired) {
+				logger.LogWarn(c.Request.Context(), "password recovery delivery cleanup unavailable")
+			}
 			logger.LogWarn(c.Request.Context(), "password recovery email delivery unavailable")
 		}
 	} else if !errors.Is(err, model.ErrAuthFlowInvalid) {
@@ -329,7 +334,7 @@ type PasswordResetRequest struct {
 func ResetPassword(c *gin.Context) {
 	setAuthNoStore(c)
 	var req PasswordResetRequest
-	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}

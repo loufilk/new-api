@@ -140,8 +140,22 @@ class ReleaseGateTest(unittest.TestCase):
                 with self.assertRaisesRegex(guard.Blocked, "candidate image"):
                     self.inspect("locked")
 
+    def test_im23_requires_its_own_exact_build_identity(self):
+        version = "v1.0.0-rc.51.chuanapi.im.23"
+        self.plan["version"] = version
+
+        def stage_im23(stage):
+            self.engine.stage(stage)
+            self.engine.image["Config"]["Labels"]["org.opencontainers.image.version"] = version + "+g" + REV[:12]
+
+        self.assertEqual(self.window(stage_im23), [("drained", 1), ("migrated", 2),
+                                                   ("locked", 4), ("active", 4)])
+        self.engine.image["Config"]["Labels"]["org.opencontainers.image.version"] = guard.BASE + "+g" + REV[:12]
+        with self.assertRaisesRegex(guard.Blocked, "candidate image"):
+            self.inspect("locked")
+
     def test_refuse_unapproved_explicit_release_versions_before_engine_inspection(self):
-        for bad in ("v1.0.0-rc.51.chuanapi.im.23", "v1.0.0-rc.51.chuanapi.im.22+g" + REV[:12], None):
+        for bad in ("v1.0.0-rc.51.chuanapi.im.24", "v1.0.0-rc.51.chuanapi.im.22+g" + REV[:12], None):
             with self.subTest(bad=bad):
                 self.plan["version"] = bad
                 with self.assertRaisesRegex(guard.Blocked, "unapproved release plan version"):

@@ -44,6 +44,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { SidebarBadges, SidebarData } from '@/components/layout/types'
 import { applySidebarNavigationExtensions } from '@/extensions'
+import { useCanvasSiteUrl } from '@/features/canvas-link/hooks/use-canvas-site-url'
 import { useStatus } from '@/hooks/use-status'
 import { isAgentWorkspaceUser } from '@/lib/agent-permissions'
 import { ROLE } from '@/lib/roles'
@@ -58,6 +59,7 @@ import { useAuthStore } from '@/stores/auth-store'
 export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.auth.user)
+  const canvasSiteUrl = useCanvasSiteUrl(user?.id)
   // A different session may change navigation while this tab is in the background.
   const { status } = useStatus(Boolean(user))
   const invoiceVisibility = status?.customer_invoice_center_visible
@@ -274,5 +276,6 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
     isAuthenticated: Boolean(user),
     role: user?.role,
     user,
+    canvasSiteUrl,
   })
 }

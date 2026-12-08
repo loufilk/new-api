@@ -23,6 +23,7 @@ export type SidebarNavigationContext = {
   isAuthenticated: boolean
   role?: number
   user?: AuthUser | null
+  canvasSiteUrl?: string
 }
 
 export type SidebarNavigationExtension = {

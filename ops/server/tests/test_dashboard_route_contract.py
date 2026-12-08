@@ -73,6 +73,20 @@ class DashboardRouteContractTest(unittest.TestCase):
         ):
             self.assertIn(path, matcher_tokens)
 
+    def test_canvas_authorization_route_and_management_api_keep_backend_ownership(self) -> None:
+        matcher_tokens = set(self.ui_matcher.split())
+        self.assertIn("/canvas-link", matcher_tokens)
+        self.assertIn("/canvas-link/*", matcher_tokens)
+        self.assertNotIn("/canvas-link*", matcher_tokens)
+        api_matcher = named_block(self.caddy, "@new_api {")
+        self.assertIn("/api/*", set(api_matcher.split()))
+        api_handler = named_block(self.caddy, "handle @new_api {")
+        self.assertIn("reverse_proxy http://127.0.0.1:3000", api_handler)
+        self.assertNotIn("header_up -Cookie", api_handler)
+        self.assertNotIn("header_up -Authorization", api_handler)
+        self.assertLess(self.caddy.index("handle @new_api_ui"),
+                        self.caddy.index("try_files {path}index.html"))
+
     def test_customer_and_admin_invoice_deep_links_belong_to_new_api(self) -> None:
         matcher_tokens = set(self.ui_matcher.split())
         for path in ("/invoice", "/invoice/*", "/invoice-management", "/invoice-management/*"):
