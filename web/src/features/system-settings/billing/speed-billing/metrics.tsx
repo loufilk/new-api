@@ -79,7 +79,7 @@ export function SpeedBillingMetrics(props: { status: SpeedBillingStatus }) {
 
   return (
     <div className='space-y-4'>
-      <div className='bg-card grid gap-4 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-4'>
+      <div className='bg-card grid gap-4 rounded-xl border p-4 sm:grid-cols-2 2xl:grid-cols-4'>
         <StatCard
           title={t('Shared queue length')}
           icon={ListTodo}
