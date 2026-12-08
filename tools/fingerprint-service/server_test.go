@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	lmfpd "github.com/Ikaleio/lm-detector/sdk/go"
+	lmfpd "github.com/Ikaleio/dubias/sdk/go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

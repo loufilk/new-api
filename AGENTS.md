@@ -5,9 +5,13 @@ DO NOT send optional commentary
 ## ChuanAPI production validation scope
 
 The owner's instruction on 2026-11-18 sets PostgreSQL 18.6 as the production
-database baseline. For the dependency migration candidate, verify the affected
-contracts on PostgreSQL 18.7 in isolation and compare with the 18.6 baseline.
-Do not access the production database for tests.
+database baseline. The 2026-12-08 dependency experiment targets PostgreSQL 19.0
+and Redis 8.12.1. Verify the affected contracts in isolation against PostgreSQL
+18.6 (baseline), 18.7 (same-major control), and 19.0 (candidate). Preserve the
+original baseline evidence and record each actual server version separately.
+Do not access the production database for tests. A PostgreSQL major upgrade and
+replacement of an installed billing gate's Redis instance require the migration
+boundaries in `ops/upgrade/dependencies-latest-20261208.md`.
 This scope supersedes the multi-database verification requirements below: do not
 run SQLite, MySQL, or older PostgreSQL compatibility matrices for this deployment.
 
@@ -37,10 +41,10 @@ This is an AI API gateway/proxy built with Go. It aggregates 40+ upstream AI pro
 
 ## Tech Stack
 
-- **Backend**: Go 1.27.4 for the root module and `relaykit/`, Go 1.26 for `tokenkit/` (see each module’s `go.mod`), Gin web framework, GORM v2 ORM
+- **Backend**: Go 1.27.4 build toolchain; each module's `go.mod` records its minimum version. Gin web framework, GORM v2 ORM
 - **Frontend**: React 19, TypeScript, Rsbuild 2, TanStack Router/Query/Table, Zustand, Base UI, Tailwind CSS 4
 - **Databases**: SQLite, MySQL, PostgreSQL for the primary database (all three must be supported); a separately configured log database also supports ClickHouse
-- **Cache**: Redis (go-redis) + in-memory cache
+- **Cache**: Redis 8.12.1 candidate (go-redis) + in-memory cache; Redis 8.8.0 remains the recorded production validation baseline
 - **Auth**: Browser sessions, API tokens and personal access tokens, JWT, WebAuthn/Passkeys, TOTP, OAuth/OIDC; Casbin authorization in `service/authz/`
 - **Extensions**: JavaScript task plugins executed by moejs; Electron desktop wrapper
 - **Frontend package manager**: Bun (preferred over npm/yarn/pnpm)

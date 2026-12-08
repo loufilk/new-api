@@ -1,0 +1,147 @@
+{
+  "checked_on": "2026-12-08",
+  "base_commit": "4560bf01ced6ed4499736e7abefe51f6317070d1",
+  "status": "installed; native protocol tests are recorded separately",
+  "datastores": [
+    {
+      "name": "postgresql",
+      "version": "18.6",
+      "source_url": "https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.bz2",
+      "checksum_url": "https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.bz2.sha256",
+      "sha256": "555610c24d53e4316da5b7d3fc25c279d96856d5e0e23ee308c328c5fa881d9f",
+      "archive": "/workspace/scratch/newapi-toolchains/datastore-downloads/postgresql-18.6.tar.bz2",
+      "prefix": "/workspace/scratch/newapi-toolchains/postgresql-18.6",
+      "binary_version": "postgres (PostgreSQL) 18.6",
+      "binary_sha256": "b7f4317e2e4daa3ca0d7515a970d9e85c291de6ce1546edb96c1014f3c682ae9",
+      "build": {
+        "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+        "parallel_jobs": 2,
+        "configure": [
+          "--without-readline",
+          "--without-icu",
+          "--with-ssl=openssl",
+          "--with-zstd"
+        ]
+      },
+      "tool_versions": {
+        "postgres": "postgres (PostgreSQL) 18.6",
+        "initdb": "initdb (PostgreSQL) 18.6",
+        "pg_ctl": "pg_ctl (PostgreSQL) 18.6",
+        "psql": "psql (PostgreSQL) 18.6",
+        "pg_dump": "pg_dump (PostgreSQL) 18.6",
+        "pg_restore": "pg_restore (PostgreSQL) 18.6"
+      }
+    },
+    {
+      "name": "postgresql",
+      "version": "18.7",
+      "source_url": "https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.bz2",
+      "checksum_url": "https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.bz2.sha256",
+      "sha256": "441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd",
+      "archive": "/workspace/scratch/newapi-toolchains/datastore-downloads/postgresql-18.7.tar.bz2",
+      "prefix": "/workspace/scratch/newapi-toolchains/postgresql-18.7",
+      "binary_version": "postgres (PostgreSQL) 18.7",
+      "binary_sha256": "2ae2d546e5ed011b5539dfb1c0af9982319cc3fc71c13e859532566a98569945",
+      "build": {
+        "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+        "parallel_jobs": 2,
+        "configure": [
+          "--without-readline",
+          "--without-icu",
+          "--with-ssl=openssl",
+          "--with-zstd"
+        ]
+      },
+      "tool_versions": {
+        "postgres": "postgres (PostgreSQL) 18.7",
+        "initdb": "initdb (PostgreSQL) 18.7",
+        "pg_ctl": "pg_ctl (PostgreSQL) 18.7",
+        "psql": "psql (PostgreSQL) 18.7",
+        "pg_dump": "pg_dump (PostgreSQL) 18.7",
+        "pg_restore": "pg_restore (PostgreSQL) 18.7"
+      }
+    },
+    {
+      "name": "postgresql",
+      "version": "19.0",
+      "source_url": "https://ftp.postgresql.org/pub/source/v19.0/postgresql-19.0.tar.bz2",
+      "checksum_url": "https://ftp.postgresql.org/pub/source/v19.0/postgresql-19.0.tar.bz2.sha256",
+      "sha256": "a89fd70efbad6a08c7dbed8d4872e3af30170d9e5ca9dc7906523be95b4e692d",
+      "archive": "/workspace/scratch/newapi-toolchains/datastore-downloads/postgresql-19.0.tar.bz2",
+      "prefix": "/workspace/scratch/newapi-toolchains/postgresql-19.0",
+      "binary_version": "postgres (PostgreSQL) 19.0",
+      "binary_sha256": "ac610c468e41ec7dad01bcf1b058566171ca0d77326041b32c25bf56745cda16",
+      "build": {
+        "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+        "parallel_jobs": 2,
+        "configure": [
+          "--without-readline",
+          "--without-icu",
+          "--with-ssl=openssl",
+          "--with-zstd"
+        ]
+      },
+      "tool_versions": {
+        "postgres": "postgres (PostgreSQL) 19.0",
+        "initdb": "initdb (PostgreSQL) 19.0",
+        "pg_ctl": "pg_ctl (PostgreSQL) 19.0",
+        "psql": "psql (PostgreSQL) 19.0",
+        "pg_dump": "pg_dump (PostgreSQL) 19.0",
+        "pg_restore": "pg_restore (PostgreSQL) 19.0"
+      }
+    },
+    {
+      "name": "redis",
+      "version": "8.12.1",
+      "source_url": "https://github.com/redis/redis/releases/download/8.12.1/redis-full-8.12.1.tar.gz",
+      "sha256": "452c260bfc94fad3cc7e1fc03205056b7baa3a62b5cc188a12c773475c9f475f",
+      "checksum_source": "https://raw.githubusercontent.com/redis/docker-library-redis/cb520ee536b62299ffc018d052be8b1a82370d58/alpine/Dockerfile",
+      "archive": "/workspace/scratch/newapi-toolchains/datastore-downloads/redis-full-8.12.1.tar.gz",
+      "prefix": "/workspace/scratch/newapi-toolchains/redis-8.12.1",
+      "binary_version": "Redis server v=8.12.1 sha=00000000:1 malloc=libc bits=64 build=b2b424ec14420ccf",
+      "binary_sha256": "ef635a532503c24f1f37bb29e0cc9a2b4fe04603523a885b996dbbeaec1adf29",
+      "build": {
+        "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+        "parallel_jobs": 2,
+        "make": [
+          "make -j2 build redis BUILD_TLS=yes MALLOC=libc",
+          "make install redis PREFIX=<owned-prefix> BUILD_TLS=yes MALLOC=libc"
+        ],
+        "optional_modules": false
+      },
+      "tool_versions": {
+        "redis-server": "Redis server v=8.12.1 sha=00000000:1 malloc=libc bits=64 build=b2b424ec14420ccf",
+        "redis-cli": "redis-cli 8.12.1"
+      }
+    }
+  ],
+  "node": {
+    "version": "v26.14.0",
+    "sha256": "9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1",
+    "source": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.xz",
+    "checksum_source": "https://nodejs.org/dist/v26.14.0/SHASUMS256.txt",
+    "binary": "/workspace/scratch/newapi-toolchains/node-v26.14.0-linux-x64/bin/node"
+  },
+  "isolated_build_prerequisites": [
+    {
+      "name": "m4",
+      "sha256": "221b3e224708c1da2a1a88b6824380593579b2254ae7d914afa14cbd5d343334",
+      "installation": "unpacked to owned prefix with dpkg-deb -x; no system package changes"
+    },
+    {
+      "name": "bison",
+      "sha256": "ce6eb1f7aad18850e32d223a68f54bcbe756d74f138c8ec5460ad9d220f4d335",
+      "installation": "unpacked to owned prefix with dpkg-deb -x; no system package changes"
+    },
+    {
+      "name": "flex",
+      "sha256": "75f963765232c356d0a2fb70e780dfa9de2425aca036ec60eefb7fc98a2c905b",
+      "installation": "unpacked to owned prefix with dpkg-deb -x; no system package changes"
+    }
+  ],
+  "build_adjustments": [
+    "Unpacked m4 alongside bison/flex after the first PG compilation identified the missing m4 executable.",
+    "Selected the Redis full archive documented core-only make build redis / make install redis target after its default optional-module build required uninstalled Rust/CMake tooling."
+  ],
+  "scope": "Owned native fixtures only; no production data or system configuration accessed."
+}

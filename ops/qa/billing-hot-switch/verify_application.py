@@ -12,14 +12,18 @@ import urllib.request
 
 parser = argparse.ArgumentParser(description='Verify billing hot switching on the explicitly owned loopback fixture.')
 parser.add_argument('--fixture-root', type=Path, required=True)
+parser.add_argument('--postgres-port', type=int, default=56561)
+parser.add_argument('--redis-port', type=int, default=56562)
+parser.add_argument('--http-port', type=int, default=56563)
 args = parser.parse_args()
+assert all(1024 <= port <= 65535 for port in (args.postgres_port, args.redis_port, args.http_port))
 ROOT = args.fixture_root.resolve()
 assert (ROOT / 'fixture-owner').read_text().strip() == 'soleapi-speed-first-loopback-v1'
 BINARY = ROOT / 'new-api-hot-switch'
 REPO = Path(__file__).resolve().parents[3]
 run_suffix = secrets.token_hex(4)
 DATABASES = ('hot_switch_application_' + run_suffix, 'hot_switch_application_logs_' + run_suffix)
-BASE = 'http://127.0.0.1:56563'
+BASE = f'http://127.0.0.1:{args.http_port}'
 env = os.environ.copy()
 env.update({
     'BILLING_MODE': 'strict',
@@ -30,11 +34,11 @@ env.update({
     'NEWAPI_PROCESS_PROFILE': '',
     'NODE_TYPE': 'master',
     'NODE_NAME': 'qa-hot-switch-application',
-    'SQL_DSN': 'postgres://qa@127.0.0.1:56561/' + DATABASES[0] + '?sslmode=disable',
-    'LOG_SQL_DSN': 'postgres://qa@127.0.0.1:56561/' + DATABASES[1] + '?sslmode=disable',
-    'REDIS_CONN_STRING': 'redis://127.0.0.1:56562/5',
+    'SQL_DSN': f'postgres://qa@127.0.0.1:{args.postgres_port}/' + DATABASES[0] + '?sslmode=disable',
+    'LOG_SQL_DSN': f'postgres://qa@127.0.0.1:{args.postgres_port}/' + DATABASES[1] + '?sslmode=disable',
+    'REDIS_CONN_STRING': f'redis://127.0.0.1:{args.redis_port}/5',
     'HTTP_BIND_ADDRESS': '127.0.0.1',
-    'PORT': '56563',
+    'PORT': str(args.http_port),
     'SESSION_SECRET': secrets.token_hex(32),
     'DEFAULT_LANGUAGE': 'en',
     'GIN_MODE': 'release',
@@ -112,8 +116,12 @@ def wait_mode(mode, revision):
 
 
 try:
+    postgres_version = subprocess.check_output(['psql', '-X', '-At', '-h', '127.0.0.1',
+        '-p', str(args.postgres_port), '-U', 'qa', '-d', 'postgres', '-c', 'SHOW server_version'], text=True).strip()
+    redis_info = subprocess.check_output(['redis-cli', '-h', '127.0.0.1', '-p', str(args.redis_port), 'INFO', 'server'], text=True)
+    redis_version = next(line.split(':', 1)[1] for line in redis_info.splitlines() if line.startswith('redis_version:'))
     for database in DATABASES:
-        subprocess.run(['createdb', '-h', '127.0.0.1', '-p', '56561', '-U', 'qa', database], check=True)
+        subprocess.run(['createdb', '-h', '127.0.0.1', '-p', str(args.postgres_port), '-U', 'qa', database], check=True)
     for attempt in ('fresh', 'repeat'):
         with (ROOT / ('application-migrate-' + attempt + '.log')).open('wb') as handle:
             result = subprocess.run([str(BINARY), '--log-dir', str(ROOT / 'application-logs')],
@@ -163,7 +171,8 @@ try:
             stdout=handle, stderr=subprocess.STDOUT, timeout=45)
     assert result.returncode != 0 and 'installed_gate_cannot_be_bypassed' in (ROOT / 'application-disable-refusal.log').read_text()
     checks.append('installed_gate_cannot_be_disabled_on_restart')
-    summary = {'passed': True, 'checks': checks, 'count': len(checks), 'fixture': 'owned_loopback_postgresql_18.6_redis_8.8.0',
+    summary = {'passed': True, 'checks': checks, 'count': len(checks), 'fixture': 'owned_loopback',
+        'postgres_version': postgres_version, 'redis_version': redis_version,
         'log_database': 'independent_postgresql', 'binary': BINARY.name}
     (ROOT / 'application-verification.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps(summary), flush=True)

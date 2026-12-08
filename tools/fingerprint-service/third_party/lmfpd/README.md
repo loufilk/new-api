@@ -1,14 +1,14 @@
 # lmfpd (Go)
 
-Go SDK for lmfpd, which identifies the language model behind a reply from the numbers it picks. It scores saved replies the same way as `fpd --input --json`, generates challenges, and runs one live detection round against an OpenAI- or Anthropic-compatible API.
+Go SDK for lmfpd, which identifies the language model behind a reply from the numbers it picks. It scores saved replies the same way as `fpd --input --json`, generates challenges, and runs one live detection round against an OpenAI, Anthropic, or Gemini API.
 
 Documentation: https://lm.ikale.io/docs/en/sdk
 
 ```sh
-go get github.com/Ikaleio/lm-detector/sdk/go@latest
+go get github.com/Ikaleio/dubias/sdk/go@latest
 ```
 
-The module needs Go 1.23 or later. Its only dependency is `github.com/klauspost/compress` (zstd).
+The module needs Go 1.23 or later. Its only dependency is `github.com/klauspost/compress` (zstd). Versions 0.2.1 and earlier remain under the old module path `github.com/Ikaleio/lm-detector/sdk/go`; change the import path when upgrading to 0.2.2.
 
 ## Loading data
 

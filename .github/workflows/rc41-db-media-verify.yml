@@ -39,7 +39,7 @@ jobs:
       sha: ${{ steps.source.outputs.sha }}
       tree: ${{ steps.source.outputs.tree }}
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: '${{ github.sha }}', fetch-depth: 0, persist-credentials: false}
       - name: Assemble only the reviewed upstream and incident changes
         id: source
@@ -100,7 +100,7 @@ jobs:
           git archive --format=tar.gz -o "$out/source.tar.gz" HEAD
           (cd "$out" && sha256sum candidate.bundle source.tar.gz > SHA256SUMS)
           git diff --exit-code
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rc41-source-${{ github.sha }}
@@ -113,9 +113,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: '27a20d391044bc169b18bd1e0a8b6adc9668b30d', fetch-depth: 0, persist-credentials: false}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: 'rc41-source-${{ github.sha }}', path: '${{ runner.temp }}/rc41-source'}
       - name: Check out the immutable candidate, not the recipe commit
         env: {SOURCE_SHA: '${{ needs.assemble.outputs.sha }}', SOURCE_TREE: '${{ needs.assemble.outputs.tree }}'}
@@ -130,7 +130,7 @@ jobs:
           touch web/dist/index.html
           printf 'OUT=%s\n' "$RUNNER_TEMP/rc41-backend" >> "$GITHUB_ENV"
           printf '%s\n' "$SOURCE_SHA" > "$RUNNER_TEMP/rc41-backend/revision.txt"
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -189,7 +189,7 @@ jobs:
           (root / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
           print(json.dumps(summary, indent=2))
           PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: {name: 'rc41-backend-${{ github.sha }}', path: '${{ runner.temp }}/rc41-backend/', retention-days: 7, if-no-files-found: error}
 
@@ -198,9 +198,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: '27a20d391044bc169b18bd1e0a8b6adc9668b30d', fetch-depth: 0, persist-credentials: false}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: 'rc41-source-${{ github.sha }}', path: '${{ runner.temp }}/rc41-source'}
       - name: Check out the immutable candidate
         env: {SOURCE_SHA: '${{ needs.assemble.outputs.sha }}', SOURCE_TREE: '${{ needs.assemble.outputs.tree }}'}
@@ -214,7 +214,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/rc41-relaykit"
           printf 'OUT=%s\n' "$RUNNER_TEMP/rc41-relaykit" >> "$GITHUB_ENV"
           printf '%s\n' "$SOURCE_SHA" > "$RUNNER_TEMP/rc41-relaykit/revision.txt"
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: {go-version-file: relaykit/go.mod, cache-dependency-path: relaykit/go.sum}
       - name: Independent module build, vet and complete race tests
         working-directory: relaykit
@@ -233,7 +233,7 @@ jobs:
           assert not [r for r in rows if r.get('Action') in ('fail', 'build-fail')]
           PY
           git diff --exit-code
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: {name: 'rc41-relaykit-${{ github.sha }}', path: '${{ runner.temp }}/rc41-relaykit/', retention-days: 7, if-no-files-found: error}
 
@@ -275,9 +275,9 @@ jobs:
           --health-cmd="clickhouse-client --user compat --password compat --query 'SELECT 1'"
           --health-interval=5s --health-timeout=5s --health-retries=24 --ulimit nofile=262144:262144
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: '27a20d391044bc169b18bd1e0a8b6adc9668b30d', fetch-depth: 0, persist-credentials: false}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: 'rc41-source-${{ github.sha }}', path: '${{ runner.temp }}/rc41-source'}
       - name: Check out the immutable database candidate
         env: {SOURCE_SHA: '${{ needs.assemble.outputs.sha }}', SOURCE_TREE: '${{ needs.assemble.outputs.tree }}'}
@@ -293,7 +293,7 @@ jobs:
           touch web/dist/index.html
           printf 'OUT=%s\n' "$out" >> "$GITHUB_ENV"
           printf '%s\n' "$SOURCE_SHA" > "$out/revision.txt"
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -319,7 +319,7 @@ jobs:
           done
           bash ops/ci/verify_candidate_services.sh
           git diff --exit-code
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: {name: 'rc41-db-${{ matrix.name }}-${{ github.sha }}', path: '${{ runner.temp }}/rc41-db-${{ matrix.name }}/', retention-days: 7, if-no-files-found: error}
 
@@ -330,9 +330,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: '27a20d391044bc169b18bd1e0a8b6adc9668b30d', fetch-depth: 0, persist-credentials: false}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: 'rc41-source-${{ github.sha }}', path: '${{ runner.temp }}/rc41-source'}
       - name: Publish only the already verified immutable candidate
         env:
@@ -356,5 +356,5 @@ jobs:
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:$GITHUB_REF"
           mkdir -p "$RUNNER_TEMP/rc41-acceptance"
           printf 'commit=%s\ntree=%s\nversion=%s\nbackend=success\nrelaykit=success\ndatabases=success\ndeployed=false\n' "$SOURCE_SHA" "$SOURCE_TREE" "$(cat VERSION)" | tee "$RUNNER_TEMP/rc41-acceptance/result.txt" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: 'rc41-acceptance-${{ github.sha }}', path: '${{ runner.temp }}/rc41-acceptance/', retention-days: 7, if-no-files-found: error}

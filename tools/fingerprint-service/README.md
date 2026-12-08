@@ -10,8 +10,9 @@ this service.
 
 There is no TCP listener, public HTTP API, model request, download, refresh or
 SDK cache. The only SDK operations used are local `Load`, `GenerateChallenges`,
-`ParseNumbers` and `Analyze`. The upstream source is copied unchanged under
-`third_party/lmfpd` and used by a local module replacement. Its generic README
+`ParseNumbers` and `Analyze`. The tagged upstream SDK implementation is copied under
+`third_party/lmfpd` and used by a local module replacement. Its dependency
+manifests track the repository-selected compression version. Its generic README
 also documents online SDK features; those features are not used here.
 See [UPSTREAM.md](UPSTREAM.md) for the snapshot and data provenance.
 
@@ -34,9 +35,11 @@ Unix socket. They do not call a live model or incur model charges. An environmen
 that prohibits binding Unix sockets needs permission to run the socket tests;
 no TCP fallback is provided.
 
-The independently selected `github.com/klauspost/compress v1.18.7` is already
-cached in the development environment and satisfies the SDK's `v1.18.4` minimum
-through Go module version selection. The SDK's own module files are unchanged.
+Both the service and bundled SDK select `github.com/klauspost/compress v1.20.5`.
+The bundled module requires Go 1.25 or later; service builds use Go 1.27.4.
+The SDK implementation is the official `github.com/Ikaleio/dubias/sdk/go v0.2.2`
+release, with source provenance and local manifest updates recorded in
+`UPSTREAM.md`.
 
 ## Start the service before enabling probes
 
@@ -133,24 +136,22 @@ online sources, stale cache or caller-supplied digests.
 
 ## Verification recorded for this change
 
-On 2026-11-05 with Go 1.27.3, the offline SDK, reference-integrity and in-memory
-HTTP protocol suite passed with the race detector:
+On 2026-12-08, Go 1.27.4 built both the service and the standalone SDK module
+with `GOWORK=off`. The complete `go test -p 1 -count=1 -json ./...` run passed
+14 top-level tests (64 test nodes), covering the pinned reference score,
+partial/strict/truncated replies, invalid inputs, reference integrity,
+no network/cache fallback, and HTTP request limits. The saved numeric reference
+fixture still ranked `claude-haiku-4.5` first with SDK v0.2.2.
 
-```sh
-GOPROXY=off GOSUMDB=off GOWORK=off go test -race -count=1 -v \
-  -run 'Test(Official|Partial|Threshold|NonModel|Invalid|Quality|Generate|Load|Pinned|Reference|HTTP)' ./...
-```
+Three top-level Unix-socket tests failed before transport startup because the
+execution host rejects `socket(AF_UNIX, SOCK_STREAM)` with `EPERM`:
+`TestUnixSocketProtocolAndPermissions`, `TestSocketNeverDeletesExistingPaths`
+(the existing-socket subtest), and
+`TestSocketCleanupPreservesReplacementAndRequiresPrivateDirectory`.
+They remain in the full suite for execution on a host that supports Unix sockets.
 
-Result: PASS (`11.362s` for the complete selected suite, including repeated data
-loads). The real reference fixture ranked `claude-haiku-4.5` first. The same run
-covered partial/strict/truncated samples, invalid input, safe errors, data
-tampering, no network/cache fallback and HTTP request limits. `go vet ./...`,
-`go build` and `sha256sum -c SDK_SHA256SUMS` also passed.
-
-The complete `go test -race ./...` was attempted, including one normal permission
-request. This execution environment still prohibited Unix socket creation. The
-three socket-dependent tests could not pass here: real Unix-socket HTTP exchange,
-existing-socket preservation, and socket cleanup/replacement. They remain in the
-suite and must run on a host that permits local Unix sockets. This is **not** a
-claim that transport integration or deployment was verified. No live-model calls,
-push or deployment were performed.
+`sha256sum -c SDK_SHA256SUMS` passed for all 15 bundled files. The SDK's
+implementation files match the checksum-verified v0.2.2 module; its local
+compression manifests are documented in `UPSTREAM.md`. Detailed commands,
+versions and results are recorded under
+`ops/qa/dependencies-latest-20261208/results` in the repository root.

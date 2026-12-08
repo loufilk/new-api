@@ -24,7 +24,7 @@ jobs:
     runs-on: [self-hosted, linux, rc40]
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -38,7 +38,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/rc40-checks" web/dist
           touch web/dist/index.html
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/rc40-checks/commit.txt"
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -62,7 +62,7 @@ jobs:
       - name: Release evidence gate regression tests
         if: success() || failure()
         run: set -o pipefail; python3 -m unittest discover -s ops/server/tests -p test_release_gate.py -v 2>&1 | tee "$RUNNER_TEMP/rc40-checks/release-gate.log"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rc40-backend-${{ github.sha }}
@@ -77,13 +77,13 @@ jobs:
         shell: bash
         working-directory: web
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: '1.4.0'
+          bun-version: '1.4.5'
       - name: Add runner Node runtime
         run: |
           set -euo pipefail
@@ -113,7 +113,7 @@ jobs:
       - name: Production dependency audit
         if: success() || failure()
         run: set -o pipefail; bun audit --production 2>&1 | tee "$RUNNER_TEMP/rc40-checks/dependencies.log"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rc40-frontend-${{ github.sha }}
@@ -128,13 +128,13 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: '1.4.0'
+          bun-version: '1.4.5'
           no-cache: true
       - name: Add runner Node runtime
         run: |
@@ -167,7 +167,7 @@ jobs:
         run: |
           set -o pipefail
           bun run test --shard=${{ matrix.shard }}/4 --reporter=default --reporter=json --outputFile="$RC40_CHECK_DIR/vitest.json" 2>&1 | tee "$RC40_CHECK_DIR/vitest.log"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rc40-vitest-${{ matrix.shard }}-${{ github.sha }}
@@ -193,11 +193,11 @@ jobs:
       TEST_DATABASE_DSN: postgres://postgres:compat@127.0.0.1:5432/newapi_compat?sslmode=disable
       TEST_LOG_DATABASE_DSN: postgres://postgres:compat@127.0.0.1:5432/newapi_compat_log?sslmode=disable
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -220,7 +220,7 @@ jobs:
       - name: Split-wallet pre-consume policy on PostgreSQL
         if: success() || failure()
         run: set -o pipefail; go test ./controller -run '^TestPreConsumePolicyDatabaseMatrix$/postgres' -count=1 -v 2>&1 | tee "$RUNNER_TEMP/rc40-checks/preconsume.log"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rc40-databases-${{ github.sha }}

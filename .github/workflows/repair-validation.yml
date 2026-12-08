@@ -84,11 +84,11 @@ jobs:
           out="$RUNNER_TEMP/repair-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$REPORT_LABEL"
           mkdir -p "$out"
           printf 'OUT=%s\n' "$out" >> "$GITHUB_ENV"
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -109,7 +109,7 @@ jobs:
           python3 -m unittest discover -s ops/ci/tests -p test_repair_service_env.py -v
       - name: Preserve exact-SHA database evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: repair-${{ matrix.name }}-${{ env.SOURCE_SHA }}
           path: ${{ env.OUT }}/
@@ -144,11 +144,11 @@ jobs:
           out="$RUNNER_TEMP/repair-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ matrix.name }}"
           mkdir -p "$out"
           printf 'OUT=%s\n' "$out" >> "$GITHUB_ENV"
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -163,7 +163,7 @@ jobs:
         run: bash ops/ci/verify_repair_services.sh redis
       - name: Preserve exact-SHA Redis evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: repair-${{ matrix.name }}-${{ env.SOURCE_SHA }}
           path: ${{ env.OUT }}/
@@ -183,7 +183,7 @@ jobs:
           out="$RUNNER_TEMP/repair-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-api-image"
           mkdir -p "$out"
           printf 'OUT=%s\n' "$out" >> "$GITHUB_ENV"
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
@@ -191,7 +191,7 @@ jobs:
         run: bash ops/ci/smoke_api_container.sh
       - name: Preserve image, startup and health evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: repair-api-image-${{ env.SOURCE_SHA }}
           path: ${{ env.OUT }}/
@@ -215,12 +215,12 @@ jobs:
           out="$RUNNER_TEMP/repair-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-synthetic-lifecycle-${{ matrix.log_layout }}"
           mkdir -p "$out"
           printf 'OUT=%s\n' "$out" >> "$GITHUB_ENV"
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SOURCE_SHA }}
           path: candidate
           persist-credentials: false
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: 093c7197d5eac50787971fd5ff7553a414142fc7
           path: baseline
@@ -236,7 +236,7 @@ jobs:
             --log-database-layout "${{ matrix.log_layout }}"
       - name: Preserve synthetic lifecycle evidence (not production equivalence)
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: repair-synthetic-lifecycle-${{ matrix.log_layout }}-${{ env.SOURCE_SHA }}
           path: ${{ env.OUT }}/

@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	lmfpd "github.com/Ikaleio/lm-detector/sdk/go"
+	lmfpd "github.com/Ikaleio/dubias/sdk/go"
 )
 
-const SDKCommit = "f920cfe2ff0bab94989ce01ac061e21425b6e321"
+const SDKCommit = "f5eab0c409da9a8253b311f84d742cb5b993cd48"
 const ProbabilityNote = "Probabilities rank candidates only within the bundled reference library; they are not proof of model identity. Models absent from the library can still rank highly."
 const MaxResponseBytes = 64 * 1024
 

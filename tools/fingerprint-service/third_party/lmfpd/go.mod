@@ -1,5 +1,5 @@
-module github.com/Ikaleio/lm-detector/sdk/go
+module github.com/Ikaleio/dubias/sdk/go
 
-go 1.23
+go 1.25
 
-require github.com/klauspost/compress v1.18.4
+require github.com/klauspost/compress v1.20.5

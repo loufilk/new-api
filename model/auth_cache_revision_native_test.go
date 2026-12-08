@@ -18,7 +18,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// These tests use only disposable PostgreSQL 18.6/18.7 and Redis 8.8.0/8.10.3 fixtures. Barriers expose
+// These tests use only disposable PostgreSQL 18.6/18.7/19.0 and Redis 8.8.0/8.10.3/8.12.1 fixtures. Barriers expose
 // the exact read/commit/cache-write ordering, without relying on sleeps.
 func nativeAuthCacheFixture(t *testing.T) {
 	t.Helper()
@@ -36,7 +36,7 @@ func nativeAuthCacheFixture(t *testing.T) {
 	rdb := redis.NewClient(options)
 	info, err := rdb.InfoMap(t.Context(), "server").Result()
 	require.NoError(t, err)
-	require.Contains(t, []string{"8.8.0", "8.10.3"}, info["Server"]["redis_version"], "unsupported Redis fixture version")
+	require.Contains(t, []string{"8.8.0", "8.10.3", "8.12.1"}, info["Server"]["redis_version"], "unsupported Redis fixture version")
 	size, err := rdb.DBSize(t.Context()).Result()
 	require.NoError(t, err)
 	require.Zero(t, size, "fixture Redis DB must start empty")

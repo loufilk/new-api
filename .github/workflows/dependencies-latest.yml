@@ -1,0 +1,218 @@
+name: Latest dependency data-store contracts
+
+on:
+  push:
+    branches: ['chore/dependencies-latest-*']
+  pull_request:
+    paths:
+      - '.github/workflows/dependencies-latest.yml'
+      - 'go.mod'
+      - 'go.sum'
+      - 'common/redis*.go'
+      - 'common/*billing*.go'
+      - 'model/*billing*.go'
+      - 'service/*billing*.go'
+      - 'tools/fingerprint-service/**'
+      - 'docker-compose.dev.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: latest-data-stores-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fingerprint-native:
+    name: Fingerprint SDK and native Unix socket contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/fingerprint-service
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOFLAGS: '-mod=readonly -p=1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/fingerprint-service/go.mod
+          cache-dependency-path: |
+            tools/fingerprint-service/go.sum
+            tools/fingerprint-service/third_party/lmfpd/go.sum
+      - name: Test the complete fingerprint service with native sockets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          out="$RUNNER_TEMP/latest-fingerprint-native"
+          mkdir -p "$out"
+          printf 'OUT=%s\n' "$out" >> "$GITHUB_ENV"
+          git rev-parse HEAD 'HEAD^{tree}' > "$out/source-identity.txt"
+          go version > "$out/go-version.txt"
+          go list -m all > "$out/modules.txt"
+          go test -json -count=1 -timeout=10m ./... | tee "$out/tests.jsonl"
+      - name: Require all three Unix socket contracts to pass
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          events = [json.loads(line) for line in (Path(os.environ['OUT']) / 'tests.jsonl').read_text().splitlines()]
+          passed = {e.get('Test') for e in events if e['Action'] == 'pass'}
+          required = {
+              'TestUnixSocketProtocolAndPermissions',
+              'TestSocketNeverDeletesExistingPaths',
+              'TestSocketCleanupPreservesReplacementAndRequiresPrivateDirectory',
+          }
+          missing = required - passed
+          if missing:
+              raise SystemExit('Native Unix socket contracts did not pass: ' + ', '.join(sorted(missing)))
+          print('All three native Unix socket contracts passed in the complete service suite')
+          PY
+      - name: Upload native SDK evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: latest-fingerprint-native-${{ env.SOURCE_SHA }}
+          path: ${{ env.OUT }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  postgres-redis:
+    name: PostgreSQL ${{ matrix.pg_version }} and Redis 8.12.1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pg_version: '18.6'
+            profile: production-postgres-baseline
+            pg_image: postgres:18.6-alpine@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2
+          - pg_version: '18.7'
+            profile: same-major-control
+            pg_image: postgres:18.7-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+          - pg_version: '19.0'
+            profile: latest-major-candidate
+            pg_image: postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
+    services:
+      postgres:
+        image: ${{ matrix.pg_image }}
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+      redis:
+        image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOFLAGS: '-mod=readonly -p=1'
+      NO_AGENT_FIXTURE_OWNED: '1'
+      TEST_MODEL_POSTGRES_DSN: postgres://postgres:fixture@127.0.0.1:5432/newapi_test_model?sslmode=disable
+      TEST_SERVICE_POSTGRES_DSN: postgres://postgres:fixture@127.0.0.1:5432/newapi_test_service?sslmode=disable
+      TEST_DATABASE_COMPAT: '1'
+      TEST_DATABASE_DIALECT: postgres
+      TEST_DATABASE_DSN: postgres://postgres:fixture@127.0.0.1:5432/newapi_test_compat?sslmode=disable
+      TEST_LOG_DATABASE_DSN: postgres://postgres:fixture@127.0.0.1:5432/newapi_test_compat_log?sslmode=disable
+      TEST_AUTH_REDIS_DSN: redis://127.0.0.1:6379/2
+      SQL_DSN: ''
+      LOG_SQL_DSN: ''
+      REDIS_CONN_STRING: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            relaykit/go.sum
+            tokenkit/go.sum
+      - name: Record source and actual engine versions
+        shell: bash
+        env:
+          EXPECTED_PG_VERSION: ${{ matrix.pg_version }}
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          out="$RUNNER_TEMP/latest-data-stores-${{ matrix.pg_version }}"
+          mkdir -p "$out"
+          printf 'OUT=%s\n' "$out" >> "$GITHUB_ENV"
+          git rev-parse HEAD 'HEAD^{tree}' > "$out/source-identity.txt"
+          printf '%s\n' "$PROFILE" > "$out/profile.txt"
+          go version > "$out/go-version.txt"
+          docker exec '${{ job.services.postgres.id }}' psql -U postgres -Atc 'SHOW server_version' > "$out/postgres-version.txt"
+          grep -Fx "$EXPECTED_PG_VERSION" "$out/postgres-version.txt"
+          docker exec '${{ job.services.postgres.id }}' psql -U postgres -Atc 'SHOW fsync; SHOW full_page_writes; SHOW synchronous_commit' > "$out/postgres-durability.txt"
+          docker exec '${{ job.services.redis.id }}' redis-cli INFO server | tr -d '\r' > "$out/redis-info.txt"
+          grep -Fx 'redis_version:8.12.1' "$out/redis-info.txt"
+          for database in newapi_test_model newapi_test_service newapi_test_compat newapi_test_compat_log; do
+            docker exec '${{ job.services.postgres.id }}' createdb -U postgres "$database"
+          done
+      - name: Native main/log schema migration and repeated startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -json -p 1 -tags api_only -count=1 -timeout=10m -run '^TestDatabaseCompatibilityReal$' ./model | tee "$OUT/migration.jsonl"
+      - name: Account generations, consumer permissions and pending recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -json -p 1 -tags api_only -count=1 -timeout=10m -run '^(TestBillingModeAccountPostgres|TestSpeedBillingHotSwitchStartup|TestSpeedBillingRedisPendingRecoveryAndDrain)' ./model | tee "$OUT/gate.jsonl"
+      - name: Original request mode through tasks and logs
+        shell: bash
+        env:
+          TEST_AUTH_REDIS_DSN: redis://127.0.0.1:6379/3
+        run: |
+          set -euo pipefail
+          go test -json -p 1 -tags api_only -count=1 -timeout=10m -run '^TestBillingMode(FreeTaskPersistsOriginalMode|SessionFactoriesKeepOriginalMode|ViolationFeeKeepsOriginalRequest|LogsKeepOriginalProjection)Postgres$' ./service | tee "$OUT/service.jsonl"
+      - name: Reject skipped native contracts
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          for name, minimum in {'migration': 1, 'gate': 12, 'service': 4}.items():
+              events = [json.loads(line) for line in (Path(os.environ['OUT']) / (name + '.jsonl')).read_text().splitlines()]
+              top = [e for e in events if e.get('Test') and '/' not in e['Test']]
+              passed = {e['Test'] for e in top if e['Action'] == 'pass'}
+              skipped = {e['Test'] for e in top if e['Action'] == 'skip'}
+              if skipped or len(passed) < minimum:
+                  raise SystemExit(f'{name}: native contracts incomplete: passed={len(passed)}, skipped={sorted(skipped)}')
+              print(f'{name}: {len(passed)} native top-level contracts passed')
+          PY
+      - name: Upload source and protocol evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: latest-data-stores-pg${{ matrix.pg_version }}-${{ env.SOURCE_SHA }}
+          path: ${{ env.OUT }}/
+          if-no-files-found: error
+          retention-days: 7

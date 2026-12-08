@@ -28,7 +28,7 @@ jobs:
       LOG_SQL_DSN: ''
       REDIS_CONN_STRING: ''
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -68,7 +68,7 @@ jobs:
           PY
           python3 ops/upgrade/finish_20261001.py
           git add -A
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -108,14 +108,14 @@ jobs:
           set -euo pipefail
           go test -p 2 ./relay/channel/cline -count=1 -timeout=5m -json 2>&1 | tee "$RUNNER_TEMP/merge-evidence/cline-tests.jsonl"
           go test -p 2 ./... -count=1 -timeout=15m -json 2>&1 | tee "$RUNNER_TEMP/merge-evidence/root-tests.jsonl"
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: success() || failure()
         with:
-          node-version: '22'
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+          node-version: '26.14.0'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: success() || failure()
         with:
-          bun-version: '1.4.0'
+          bun-version: '1.4.5'
           no-cache: true
       - name: Format and typecheck the merged frontend
         if: success() || failure()
@@ -170,7 +170,7 @@ jobs:
           git diff 62d951fab129f4df1a921735835e5e9c7b8db031 --stat > "$out/diff-stat.txt"
           git status --short > "$out/status.txt"
           sha256sum "$out/source.tar.gz" > "$out/source.sha256"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: db-upstream-assembly-${{ github.sha }}
