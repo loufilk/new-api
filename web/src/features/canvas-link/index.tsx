@@ -82,8 +82,9 @@ function CanvasConsent(props: CanvasLinkProps) {
       destination.origin !== callback.origin ||
       destination.pathname !== callback.pathname ||
       destination.searchParams.get('state') !== props.state
-    )
+    ) {
       return
+    }
     window.location.replace(target)
   }, [authorization.data, props.redirectUri, props.state])
 
@@ -236,8 +237,9 @@ function CanvasAuthorizeButton(props: {
       const seconds = Number(value)
       if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds)
       const until = Date.parse(String(value))
-      if (Number.isFinite(until))
+      if (Number.isFinite(until)) {
         return Math.max(0, Math.ceil((until - Date.now()) / 1000))
+      }
     }
     return 30
   })

@@ -103,8 +103,9 @@ function canvasFormValues(config: CanvasIntegrationConfig) {
 export function CanvasIntegrationPanel() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.auth.user)
-  if (user?.role !== ROLE.SUPER_ADMIN)
+  if (user?.role !== ROLE.SUPER_ADMIN) {
     return <ErrorState title={t('Permission denied')} />
+  }
   return <CanvasIntegrationLoader key={user.id} userId={user.id} />
 }
 
@@ -166,13 +167,14 @@ function CanvasIntegrationForm(props: {
         })
         .superRefine((value, context) => {
           if (!value.enabled) return
-          if (!value.site_url)
+          if (!value.site_url) {
             context.addIssue({
               code: 'custom',
               path: ['site_url'],
               message: t('Required'),
             })
-          if (!props.config.secret_configured && !value.secret.trim())
+          }
+          if (!props.config.secret_configured && !value.secret.trim()) {
             context.addIssue({
               code: 'custom',
               path: ['secret'],
@@ -180,6 +182,7 @@ function CanvasIntegrationForm(props: {
                 'Add or generate a shared secret before enabling Canvas Studio.'
               ),
             })
+          }
         }),
     [t, props.config.secret_configured]
   )
@@ -271,9 +274,12 @@ function CanvasIntegrationForm(props: {
     <div className='flex min-w-0 flex-col gap-6'>
       <CanvasSavedStatus config={props.config} />
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(save)} className='min-w-0 space-y-6'>
+        <form
+          onSubmit={(event) => void form.handleSubmit(save)(event)}
+          className='min-w-0 space-y-6'
+        >
           <SettingsPageFormActions
-            onSave={form.handleSubmit(save)}
+            onSave={() => void form.handleSubmit(save)()}
             isSaving={saving}
             isSaveDisabled={busy || !form.formState.isDirty}
           />
@@ -339,7 +345,11 @@ function CanvasIntegrationForm(props: {
                     <FormItem>
                       <FormLabel>{t('Canvas API key name')}</FormLabel>
                       <FormControl>
-                      <Input {...field} autoComplete='off' placeholder='Canvas Studio' />
+                        <Input
+                          {...field}
+                          autoComplete='off'
+                          placeholder='Canvas Studio'
+                        />
                       </FormControl>
                       <FormDescription>
                         {t(
@@ -394,11 +404,15 @@ function CanvasIntegrationForm(props: {
                             ? t('Rotate secret')
                             : t('Generate secret')}
                         </Button>
-                      {props.config.secret_slots > 1 && (
-                        <Button type='button' variant='outline' onClick={() => setConfirmRetirement(true)}>
-                          {t('Deactivate previous secret')}
-                        </Button>
-                      )}
+                        {props.config.secret_slots > 1 && (
+                          <Button
+                            type='button'
+                            variant='outline'
+                            onClick={() => setConfirmRetirement(true)}
+                          >
+                            {t('Deactivate previous secret')}
+                          </Button>
+                        )}
                       </div>
                       <FormDescription>
                         {t(
@@ -513,9 +527,13 @@ function CanvasIntegrationForm(props: {
       </Dialog>
       <ConfirmDialog
         open={confirmRetirement}
-        onOpenChange={(open) => { if (!retiring) setConfirmRetirement(open) }}
+        onOpenChange={(open) => {
+          if (!retiring) setConfirmRetirement(open)
+        }}
         title={t('Deactivate previous shared secret')}
-        desc={t('Confirm Canvas Studio is using the new secret. Connections using the previous secret will stop working.')}
+        desc={t(
+          'Confirm Canvas Studio is using the new secret. Connections using the previous secret will stop working.'
+        )}
         confirmText={t('Deactivate previous secret')}
         isLoading={retiring}
         handleConfirm={() => void retirePrevious()}

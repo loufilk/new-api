@@ -54,8 +54,9 @@ function responseData(response: unknown): unknown {
   const parsed = z
     .object({ success: z.literal(true), data: z.unknown() })
     .safeParse(response)
-  if (!parsed.success)
+  if (!parsed.success) {
     throw createServerError({ message: 'Invalid server response' })
+  }
   return parsed.data.data
 }
 
@@ -88,7 +89,11 @@ export async function rotateCanvasSecret(keepPrevious: boolean) {
 }
 
 export async function deactivatePreviousCanvasSecret() {
-  const response = await api.put('/api/option/canvas-link', { remove_previous_secret: true }, requestOptions)
+  const response = await api.put(
+    '/api/option/canvas-link',
+    { remove_previous_secret: true },
+    requestOptions
+  )
   return configSchema.parse(responseData(response.data))
 }
 
@@ -102,8 +107,9 @@ export function canvasCallbackUrl(siteUrl: string): string {
       url.password ||
       url.search ||
       url.hash
-    )
+    ) {
       return ''
+    }
     return `${url.href.replace(/\/+$/, '')}/api/auth/callback`
   } catch {
     return ''

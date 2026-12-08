@@ -22,6 +22,10 @@ import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 
 import './extensions/bootstrap'
+import {
+  parseCanvasLinkSearch,
+  stringifyCanvasLinkSearch,
+} from '@/features/canvas-link/search'
 import { setupStatusQueryOptions } from '@/features/setup/api'
 import { installBuildMetadata } from '@/lib/build-metadata'
 import { applyFaviconToDom } from '@/lib/dom-utils'
@@ -58,6 +62,8 @@ if (!window.location.pathname.startsWith('/setup')) {
 // Create a new router instance
 const router = createRouter({
   routeTree,
+  parseSearch: parseCanvasLinkSearch,
+  stringifySearch: stringifyCanvasLinkSearch,
   context: { queryClient },
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,

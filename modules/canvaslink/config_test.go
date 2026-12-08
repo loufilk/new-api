@@ -18,8 +18,8 @@ func TestLoadConfigFailsClosedWhenEnabled(t *testing.T) {
 		wantErr string
 	}{
 		{name: "missing secret", change: map[string]string{"CANVAS_LINK_SECRET": ""}, wantErr: "secret"},
-		{name: "short secret", change: map[string]string{"CANVAS_LINK_SECRET": strings.Repeat("s", 31)}, wantErr: "at least 32 bytes"},
-		{name: "short rotation secret", change: map[string]string{"CANVAS_LINK_SECRET": testSecret + ",short"}, wantErr: "at least 32 bytes"},
+		{name: "short secret", change: map[string]string{"CANVAS_LINK_SECRET": strings.Repeat("s", 31)}, wantErr: "shared secret"},
+		{name: "short rotation secret", change: map[string]string{"CANVAS_LINK_SECRET": testSecret + ",short"}, wantErr: "shared secret"},
 		{name: "three secrets", change: map[string]string{"CANVAS_LINK_SECRET": strings.Join([]string{testSecret, testNextSecret, testSecret + "x"}, ",")}, wantErr: "at most 2"},
 
 		{name: "relative redirect", change: map[string]string{"CANVAS_LINK_REDIRECT_URIS": "/api/auth/callback"}, wantErr: "https"},
