@@ -1,0 +1,32 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "check",
+    "-b",
+    "--force",
+    "--singleThreaded",
+    "--builders",
+    "1",
+    "--extendedDiagnostics"
+  ],
+  "env": {
+    "GOMAXPROCS": "1",
+    "GOGC": "30",
+    "GOMEMLIMIT": "1024MiB"
+  },
+  "started_at_utc": "2026-12-08T04:44:24.546701+00:00",
+  "finished_at_utc": "2026-12-08T04:45:47.371340+00:00",
+  "duration_seconds": 82.82,
+  "exit_code": 1,
+  "timed_out": false,
+  "peak_rss_kib": 2194800,
+  "source_file_count": 2139,
+  "source_manifest_sha256": "7166e317ede8fdf3e8cf11492eb5a5815c3da7f82ede9a0f17cd0f1b35bc1ed9",
+  "source_changes_during_check": [
+    "web/src/features/system-settings/content/__tests__/dashboard-section.test.tsx",
+    "web/src/features/system-settings/content/dashboard-section.tsx"
+  ],
+  "checked_project": "tsconfig.json references tsconfig.app.json and tsconfig.node.json",
+  "force_recheck": true,
+  "check_exclusions_added": false
+}

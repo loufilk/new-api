@@ -1,0 +1,16 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "run",
+    "test",
+    "src/features/about/__tests__/route.test.tsx",
+    "--maxWorkers=1"
+  ],
+  "exit_code": 1,
+  "duration_seconds": 8.42,
+  "expected_failure": true,
+  "mutation": "In test-only route options, keep the production About component and replace beforeLoad with the historical reloadDocument redirect to location.href. Production source is not modified.",
+  "source_before_sha256": "4a6e9529bccbc1112927eefb1a3fae62f40cffdeeabe7a881265115e24f2e747",
+  "mutation_sha256": "df9a8db59a1f04a645602be839b0abd4e2418562d0a6dae9d8389fdba1768217",
+  "source_restored_sha256": "4a6e9529bccbc1112927eefb1a3fae62f40cffdeeabe7a881265115e24f2e747"
+}

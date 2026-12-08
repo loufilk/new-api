@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "name": "lint",
+      "command": [
+        "./node_modules/.bin/oxlint",
+        "-c",
+        ".oxlintrc.json",
+        "src/features/about/__tests__/route.test.tsx"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.33
+    },
+    {
+      "name": "format",
+      "command": [
+        "./node_modules/.bin/oxfmt",
+        "-c",
+        ".oxfmtrc.json",
+        "--check",
+        "src/features/about/__tests__/route.test.tsx"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.08
+    }
+  ],
+  "source_sha256": "4a6e9529bccbc1112927eefb1a3fae62f40cffdeeabe7a881265115e24f2e747"
+}

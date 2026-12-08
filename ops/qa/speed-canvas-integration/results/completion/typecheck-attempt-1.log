@@ -1,0 +1,54 @@
+$ tsc -b --force --singleThreaded --builders "1" --extendedDiagnostics
+src/features/about/__tests__/route.test.tsx(67,23): error TS2339: Property 'redirect' does not exist on type 'RouterState<Route<Register, any, "/", "/", string, "__root__", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 10 more ..., undefined>, ... 15 more ..., undefined>], unknown, unknown, unknown, undefined>, MakeRouteMatchUnion>'.
+Files:                    9451
+Lines:                 1075934
+Identifiers:           1272804
+Symbols:               3359324
+Types:                  976162
+Instantiations:        3491131
+Memory used:          1981337K
+Memory allocs:        15000241
+Config time:            0.009s
+BuildInfo read time:    0.000s
+Parse time:             7.101s
+Bind time:              1.382s
+Check time:            56.633s
+Emit time:              0.840s
+Changes compute time:   0.000s
+Total time:            66.013s
+Files:                     729
+Lines:                  156793
+Identifiers:            154107
+Symbols:                111384
+Types:                    2807
+Instantiations:           2172
+Memory used:           464628K
+Memory allocs:        15138865
+Config time:            0.000s
+BuildInfo read time:    0.000s
+Parse time:             0.286s
+Bind time:              0.045s
+Check time:             0.046s
+Emit time:              0.009s
+Changes compute time:   0.000s
+Total time:            76.559s
+Projects in scope:                     3
+Projects built:                        2
+Timestamps only updates:               0
+Aggregate Files:                   10180
+Aggregate Lines:                 1232727
+Aggregate Identifiers:           1426911
+Aggregate Symbols:               3470708
+Aggregate Types:                  978969
+Aggregate Instantiations:        3493303
+Aggregate Memory used:          2445966K
+Aggregate Memory allocs:        30139106
+Aggregate Config time:            0.009s
+Aggregate BuildInfo read time:    0.000s
+Aggregate Parse time:             7.388s
+Aggregate Bind time:              1.428s
+Aggregate Check time:            56.679s
+Aggregate Emit time:              0.849s
+Aggregate Changes compute time:   0.000s
+Aggregate Total time:            82.180s
+error: script "check" exited with code 1

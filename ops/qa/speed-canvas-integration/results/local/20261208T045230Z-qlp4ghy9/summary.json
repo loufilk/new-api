@@ -1,0 +1,10 @@
+{
+  "run_id": "20261208T045230Z-qlp4ghy9",
+  "source_commit": "e3dfe9dd2741d189afb717f5e104a3336da2b2a0",
+  "source_tree": "ae09221c63a11bfb8596c56faee5375eb6db2d9d",
+  "source_changes": "M ops/qa/speed-canvas-integration/README.md\n M ops/qa/speed-canvas-integration/results/frontend/final-verification.md\n M ops/server/Caddyfile\n M ops/upgrade/canvas-studio-integration-20261208.md\n M web/src/features/about/__tests__/route.test.tsx\n M web/src/features/system-settings/content/dashboard-section.tsx\n?? ops/qa/speed-canvas-integration/results/completion/\n?? ops/qa/speed-canvas-integration/results/local/20261208T044946Z-qlp4ghy9/\n?? ops/server/tests/test_canvas_console_return.py\n?? web/src/features/system-settings/content/__tests__/dashboard-section.test.tsx",
+  "checks": {},
+  "state": "failed",
+  "error": "build-new-api timed out; private log retained",
+  "shutdown": {}
+}

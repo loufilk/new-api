@@ -64,7 +64,7 @@ async function renderAbout(entry: string, content: string) {
     history: createMemoryHistory({ initialEntries: [entry] }),
   })
   await router.load()
-  expect(router.state.redirect).toBeUndefined()
+  expect(router.state.matches.at(-1)?.status).toBe('success')
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />

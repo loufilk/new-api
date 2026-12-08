@@ -1,0 +1,17 @@
+test_agent_checkout_routes_are_separate_from_cached_public_api (__main__.DashboardRouteContractTest.test_agent_checkout_routes_are_separate_from_cached_public_api) ... ok
+test_auth_customer_chat_and_admin_ui_are_explicit (__main__.DashboardRouteContractTest.test_auth_customer_chat_and_admin_ui_are_explicit) ... ok
+test_canvas_authorization_route_and_management_api_keep_backend_ownership (__main__.DashboardRouteContractTest.test_canvas_authorization_route_and_management_api_keep_backend_ownership) ... ok
+test_customer_and_admin_invoice_deep_links_belong_to_new_api (__main__.DashboardRouteContractTest.test_customer_and_admin_invoice_deep_links_belong_to_new_api) ... ok
+test_customer_and_admin_partner_application_deep_links_belong_to_new_api (__main__.DashboardRouteContractTest.test_customer_and_admin_partner_application_deep_links_belong_to_new_api) ... ok
+test_dashboard_and_direct_console_paths_belong_to_new_api (__main__.DashboardRouteContractTest.test_dashboard_and_direct_console_paths_belong_to_new_api) ... ok
+test_legacy_redirects_and_split_dashboard_matcher_are_absent (__main__.DashboardRouteContractTest.test_legacy_redirects_and_split_dashboard_matcher_are_absent) ... ok
+test_public_and_new_api_product_routes_remain_split (__main__.DashboardRouteContractTest.test_public_and_new_api_product_routes_remain_split) ... ok
+test_static_assets_retain_prior_chunks_with_application_fallback (__main__.DashboardRouteContractTest.test_static_assets_retain_prior_chunks_with_application_fallback) ... ok
+test_task_plugin_and_error_deep_links_belong_to_new_api (__main__.DashboardRouteContractTest.test_task_plugin_and_error_deep_links_belong_to_new_api) ... ok
+test_ui_handler_precedes_web_home_fallback (__main__.DashboardRouteContractTest.test_ui_handler_precedes_web_home_fallback) ... ok
+test_ui_handler_proxies_new_api_and_sets_private_html_headers (__main__.DashboardRouteContractTest.test_ui_handler_proxies_new_api_and_sets_private_html_headers) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.001s
+
+OK

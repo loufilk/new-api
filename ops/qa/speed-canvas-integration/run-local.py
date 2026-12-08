@@ -195,7 +195,7 @@ class LocalPreview:
             if tags:
                 command += ["-tags", tags]
             command += ["-o", self.binaries / name, package]
-            self.run("build-" + name, command, cwd=REPO, evidence=True)
+            self.run("build-" + name, command, cwd=REPO, timeout=600, evidence=True)
         if digest(BASELINE) != BASELINE_HASH:
             raise RuntimeError("The pinned im.22 baseline binary hash does not match")
         self.result["build"] = {

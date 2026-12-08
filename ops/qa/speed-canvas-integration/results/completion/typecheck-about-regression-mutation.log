@@ -1,0 +1,62 @@
+$ vitest run src/features/about/__tests__/route.test.tsx "--maxWorkers=1"
+
+ RUN  v5.1.1 /workspace/scratch/328e9eb62cbf/new-api/web
+
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+ ❯ src/features/about/__tests__/route.test.tsx (3 tests | 3 failed) 23ms
+   × opening /about with empty content renders its explanation without a document redirect 15ms
+   × opening /about/ with empty content renders its explanation without a document redirect 2ms
+   × opening About with configured content displays that content 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/about/__tests__/route.test.tsx > opening /about with empty content renders its explanation without a document redirect
+ FAIL  src/features/about/__tests__/route.test.tsx > opening /about/ with empty content renders its explanation without a document redirect
+AssertionError: expected undefined to be 'success' // Object.is equality
+
+- Expected:
+"success"
+
++ Received:
+undefined
+
+ ❯ renderAbout src/features/about/__tests__/route.test.tsx:70:47
+     68|   })
+     69|   await router.load()
+     70|   expect(router.state.matches.at(-1)?.status).toBe('success')
+       |                                               ^
+     71|   render(
+     72|     <QueryClientProvider client={client}>
+ ❯ src/features/about/__tests__/route.test.tsx:88:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/features/about/__tests__/route.test.tsx > opening About with configured content displays that content
+AssertionError: expected undefined to be 'success' // Object.is equality
+
+- Expected:
+"success"
+
++ Received:
+undefined
+
+ ❯ renderAbout src/features/about/__tests__/route.test.tsx:70:47
+     68|   })
+     69|   await router.load()
+     70|   expect(router.state.matches.at(-1)?.status).toBe('success')
+       |                                               ^
+     71|   render(
+     72|     <QueryClientProvider client={client}>
+ ❯ src/features/about/__tests__/route.test.tsx:96:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  13:47:05
+   Duration  7.94s (import 74%, transform 12%, environment 11%, setup 3%)
+
+error: script "test" exited with code 1

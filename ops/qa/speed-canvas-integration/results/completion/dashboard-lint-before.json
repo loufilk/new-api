@@ -1,0 +1,15 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "x",
+    "--no-install",
+    "oxlint",
+    "-c",
+    ".oxlintrc.json",
+    "src/features/system-settings/content/dashboard-section.tsx"
+  ],
+  "exit_code": 1,
+  "duration_seconds": 0.599,
+  "captured_at_utc": "2026-12-08T04:44:04.279029+00:00",
+  "source_sha256": "a7d13f935643dfe9bb031ea617f4e60b9539c193669a85115977e240761f0c0c"
+}

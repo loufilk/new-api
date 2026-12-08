@@ -1,0 +1,26 @@
+{
+  "source_sha256": "4f56b5fff5961069a2ef4fe036c30a7ccc400e09054198c4483dcf89bc7ce954",
+  "checks": {
+    "validate-before": {
+      "command": [
+        "/workspace/scratch/328e9eb62cbf/caddy-runtime/caddy",
+        "validate",
+        "--config",
+        "/workspace/scratch/328e9eb62cbf/new-api/ops/server/Caddyfile",
+        "--adapter",
+        "caddyfile"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.807
+    },
+    "http-before": {
+      "command": [
+        "python3",
+        "ops/server/tests/test_canvas_console_return.py",
+        "-v"
+      ],
+      "exit_code": 1,
+      "duration_seconds": 1.086
+    }
+  }
+}

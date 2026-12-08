@@ -1,0 +1,12 @@
+{
+  "recorded_at_utc": "2026-12-08T05:05:44.560376+00:00",
+  "status": "passed",
+  "candidate_files": 61,
+  "json_files_parsed": 23,
+  "jsonl_rows_parsed": 8,
+  "python_files_parsed": 2,
+  "known_secret_values_checked": 6,
+  "files_matching_known_secret_values": [],
+  "git_diff_check_exit_code": 0,
+  "git_diff_check_output": ""
+}

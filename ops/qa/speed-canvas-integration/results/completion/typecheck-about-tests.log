@@ -1,0 +1,13 @@
+$ vitest run src/features/about/__tests__/route.test.tsx src/hooks/__tests__/use-top-nav-links.test.tsx "--maxWorkers=1"
+
+ RUN  v5.1.1 /workspace/scratch/328e9eb62cbf/new-api/web
+
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  13:46:35
+   Duration  14.39s (import 54%, transform 25%, environment 14%, tests 4%, setup 3%)
+
+    Isolate  2 workers spawned · ~1.16s startup each (spawn + environment, per file)
+             at least ~1.16s faster with isolate: false — reuses workers across files instead of one per file
+

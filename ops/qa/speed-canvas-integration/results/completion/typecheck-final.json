@@ -1,0 +1,39 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "check",
+    "-b",
+    "--force",
+    "--singleThreaded",
+    "--builders",
+    "1",
+    "--extendedDiagnostics"
+  ],
+  "env": {
+    "GOMAXPROCS": "1",
+    "GOGC": "30",
+    "GOMEMLIMIT": "1024MiB"
+  },
+  "started_at_utc": "2026-12-08T04:47:28.630227+00:00",
+  "finished_at_utc": "2026-12-08T04:48:48.382281+00:00",
+  "duration_seconds": 79.75,
+  "exit_code": 0,
+  "timed_out": false,
+  "peak_rss_kib": 2222196,
+  "source_file_count": 2139,
+  "source_manifest_sha256": "0aad03750b7601a7d0f9192b58bf5134e50d98b76732bc884277d820046eb58c",
+  "source_changes_during_check": [],
+  "source_files_added_during_check": [],
+  "checked_project": "tsconfig.json references tsconfig.app.json and tsconfig.node.json",
+  "force_recheck": true,
+  "check_exclusions_added": false,
+  "compiler_version": "TypeScript 7.0.2",
+  "source_files": {
+    "web/src/features/about/__tests__/route.test.tsx": "4a6e9529bccbc1112927eefb1a3fae62f40cffdeeabe7a881265115e24f2e747",
+    "web/src/features/system-settings/content/dashboard-section.tsx": "1f691533cedbacd1c8bfd4d5cb7cb5bf86e5db820641a61e8ca46cb2a7aa055c",
+    "web/src/features/system-settings/content/__tests__/dashboard-section.test.tsx": "4c546229d6e01acc85e7db1ed060d68853194514ebda526d559a168be7ebafd7"
+  },
+  "peak_rss_source": "resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss",
+  "live_resource_sampling_available": false,
+  "result": "passed"
+}

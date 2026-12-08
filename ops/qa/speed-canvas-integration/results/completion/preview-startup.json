@@ -1,0 +1,38 @@
+{
+  "first_start": "timed_out",
+  "failed_evidence": "/workspace/scratch/328e9eb62cbf/new-api/ops/qa/speed-canvas-integration/results/local/20261208T044946Z-qlp4ghy9",
+  "reason_observed": "Go module metadata write failed because /home/agent tmpfs was full; previous binaries remain unchanged.",
+  "recovery": "Copy existing dependency cache to task scratch, precompile with GOMODCACHE pointing there, resume original prepared fixture.",
+  "original_fixture_evidence": "/workspace/scratch/c59f0c8a99ab/new-api/ops/qa/speed-canvas-integration/results/local/20261208T040541Z-qlp4ghy9",
+  "recorded_at_utc": "2026-12-08T04:52:30.211068+00:00",
+  "cold_build_attempt": {
+    "evidence": "/workspace/scratch/328e9eb62cbf/new-api/ops/qa/speed-canvas-integration/results/local/20261208T045230Z-qlp4ghy9",
+    "result": "240 second cold compilation timeout",
+    "observed_progress": "Recent Go archive objects were produced while the compiler was active.",
+    "fix": "Increase only the two build command deadlines to 600 seconds; dependency/application readiness deadlines remain unchanged."
+  },
+  "status": "passed",
+  "completed_at_utc": "2026-12-08T05:04:57.985010+00:00",
+  "successful_precompile_evidence": "../local/20261208T045649Z-qlp4ghy9/summary.json",
+  "successful_managed_preview_evidence": "../local/20261208T045828Z-qlp4ghy9/summary.json",
+  "browser_evidence": "browser-verification.json",
+  "build": {
+    "full_new_api": true,
+    "guarded_fixture_seeder": true,
+    "final_production_frontend_embedded": true,
+    "web_index_sha256": "d27766c099764bde11d98d8d03c8ea9375eb666836cde18b6bf078b2478734cd",
+    "new_api_binary_sha256": "414e71b17e3d1e730db3f139beb29dffca4621c934e235c0a217d127345fefcd"
+  },
+  "fixture_restored_without_reseed": true,
+  "readiness_http_status": {
+    "provider": 200,
+    "new_api": 200,
+    "canvas": 200,
+    "setup": 200
+  },
+  "preview_shutdown": {
+    "command": "sites-preview stop",
+    "exit_code": 0,
+    "observed_output": "Sites preview stopped"
+  }
+}

@@ -1,0 +1,63 @@
+test_console_children_and_similar_names_stay_with_web_home (__main__.CanvasConsoleReturnTest.test_console_children_and_similar_names_stay_with_web_home) ... ok
+test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) ... 
+  test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='GET', path='/console') ... FAIL
+  test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='GET', path='/console/') ... FAIL
+  test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='GET', path='/console?from=canvas%2Fqa&x=1') ... FAIL
+  test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='HEAD', path='/console') ... FAIL
+  test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='HEAD', path='/console/') ... FAIL
+  test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='HEAD', path='/console?from=canvas%2Fqa&x=1') ... FAIL
+test_existing_canvas_and_dashboard_routes_keep_backend_ownership (__main__.CanvasConsoleReturnTest.test_existing_canvas_and_dashboard_routes_keep_backend_ownership) ... ok
+test_public_home_stays_with_web_home (__main__.CanvasConsoleReturnTest.test_public_home_stays_with_web_home) ... ok
+
+======================================================================
+FAIL: test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='GET', path='/console')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/328e9eb62cbf/new-api/ops/server/tests/test_canvas_console_return.py", line 127, in test_exact_console_returns_preserve_method_query_and_session
+    self.assertEqual(headers.get("X-Fixture-Owner"), "new-api")
+AssertionError: None != 'new-api'
+
+======================================================================
+FAIL: test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='GET', path='/console/')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/328e9eb62cbf/new-api/ops/server/tests/test_canvas_console_return.py", line 127, in test_exact_console_returns_preserve_method_query_and_session
+    self.assertEqual(headers.get("X-Fixture-Owner"), "new-api")
+AssertionError: None != 'new-api'
+
+======================================================================
+FAIL: test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='GET', path='/console?from=canvas%2Fqa&x=1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/328e9eb62cbf/new-api/ops/server/tests/test_canvas_console_return.py", line 127, in test_exact_console_returns_preserve_method_query_and_session
+    self.assertEqual(headers.get("X-Fixture-Owner"), "new-api")
+AssertionError: None != 'new-api'
+
+======================================================================
+FAIL: test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='HEAD', path='/console')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/328e9eb62cbf/new-api/ops/server/tests/test_canvas_console_return.py", line 127, in test_exact_console_returns_preserve_method_query_and_session
+    self.assertEqual(headers.get("X-Fixture-Owner"), "new-api")
+AssertionError: None != 'new-api'
+
+======================================================================
+FAIL: test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='HEAD', path='/console/')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/328e9eb62cbf/new-api/ops/server/tests/test_canvas_console_return.py", line 127, in test_exact_console_returns_preserve_method_query_and_session
+    self.assertEqual(headers.get("X-Fixture-Owner"), "new-api")
+AssertionError: None != 'new-api'
+
+======================================================================
+FAIL: test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) (method='HEAD', path='/console?from=canvas%2Fqa&x=1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/328e9eb62cbf/new-api/ops/server/tests/test_canvas_console_return.py", line 127, in test_exact_console_returns_preserve_method_query_and_session
+    self.assertEqual(headers.get("X-Fixture-Owner"), "new-api")
+AssertionError: None != 'new-api'
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.983s
+
+FAILED (failures=6)

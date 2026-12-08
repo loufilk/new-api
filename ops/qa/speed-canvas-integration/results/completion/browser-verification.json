@@ -1,0 +1,75 @@
+{
+  "status": "passed",
+  "recorded_at_utc": "2026-12-08T05:04:57.985010+00:00",
+  "method": "Direct Chrome cdp UI actions, accessibility observations, and desktop screenshot through Browser",
+  "origin": "http://127.0.0.1:4173",
+  "preview_mode": "managed same-origin isolated integration",
+  "base_commit": "e3dfe9dd2741d189afb717f5e104a3336da2b2a0",
+  "version": "v1.0.0-rc.51.chuanapi.im.23",
+  "web_index_sha256": "d27766c099764bde11d98d8d03c8ea9375eb666836cde18b6bf078b2478734cd",
+  "new_api_binary_sha256": "414e71b17e3d1e730db3f139beb29dffca4621c934e235c0a217d127345fefcd",
+  "runtime_evidence": "../local/20261208T045828Z-qlp4ghy9/summary.json",
+  "checks": [
+    {
+      "check": "about_navigation",
+      "path": "/about",
+      "passed": true,
+      "observation": "Clicking the actual top About link rendered the empty-content explanation and retained the signed-in header."
+    },
+    {
+      "check": "root_session",
+      "path": "/dashboard/overview",
+      "passed": true,
+      "observation": "Preset root session reached the real overview and administrator navigation."
+    },
+    {
+      "check": "dashboard_toggle",
+      "path": "/system-settings/content/dashboard",
+      "passed": true,
+      "initial": {
+        "enabled": true,
+        "interval_enabled": true,
+        "granularity_enabled": true
+      },
+      "disabled": {
+        "enabled": false,
+        "interval_enabled": false,
+        "granularity_enabled": false
+      },
+      "restored": {
+        "enabled": true,
+        "interval_enabled": true,
+        "granularity_enabled": true
+      },
+      "observation": "Disabling immediately disabled both dependent controls; re-enabling restored them. Original draft state restored without submitting changes."
+    },
+    {
+      "check": "dashboard_visual",
+      "path": "/system-settings/content/dashboard",
+      "passed": true,
+      "observation": "Desktop screenshot showed readable labels, aligned controls, and the hourly-storage explanation without clipping."
+    },
+    {
+      "check": "console_return",
+      "requested_path": "/console",
+      "final_path": "/dashboard/overview",
+      "passed": true,
+      "observation": "The backend console endpoint redirected to the real overview with the synthetic root session retained."
+    },
+    {
+      "check": "canvas_admin_settings",
+      "path": "/system-settings/auth/canvas",
+      "passed": true,
+      "observation": "Canvas admin settings rendered saved configuration, account-link switch, dedicated key name, masked shared-secret field and deployment settings."
+    }
+  ],
+  "passed_checks": 6,
+  "authentication": "Fixed synthetic QA role invokes the real login API; browser receives its real session and the application refreshes it.",
+  "production_proxy_evidence": "caddy-verification.json",
+  "production_domain_verification": "Deployment instructions retain the separate two-domain acceptance sequence.",
+  "preview_shutdown": {
+    "command": "sites-preview stop",
+    "exit_code": 0,
+    "observed_output": "Sites preview stopped"
+  }
+}

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
@@ -78,6 +78,10 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
     resolver: zodResolver(dataDashboardSchema),
     defaultValues,
   })
+  const isEnabled = useWatch({
+    control: form.control,
+    name: 'DataExportEnabled',
+  })
 
   useEffect(() => {
     form.reset(defaultValues)
@@ -93,8 +97,6 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
       await updateOption.mutateAsync({ key, value })
     }
   }
-
-  const isEnabled = form.watch('DataExportEnabled')
 
   return (
     <SettingsSection title={t('Data Dashboard')}>

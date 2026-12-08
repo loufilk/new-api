@@ -37,12 +37,14 @@ Canvas Studio 独立部署站点、Node 服务、PostgreSQL 和媒体存储。�
 1. 填写正式分站地址，例如 `https://canvas.example.com`。
 2. 页面默认生成 `https://canvas.example.com/api/auth/callback`。需要额外正式回调时再打开高级设置，逐项填写完整地址。
 3. 生成共享密钥，复制到分站的 `CANVAS_LINK_SECRET`。后台只保存摘要；生成后的原文只显示这一次。
-4. 设置允许关联的用户组；留空表示所有已登录用户。专用 Key 默认名为 `Canvas Studio`，便于与分站现有错误提示一致。
+4. 设置允许关联的用户组；这里匹配主站账户的 `user.group`，留空表示所有符合账户状态要求的已登录用户。它不选择模型调用的计费分组。专用 Key 默认名为 `Canvas Studio`，便于与分站现有错误提示一致。
 5. 分站部署完成后开启接入，保存并检查状态。
 
 页面保存成功后会通过现有配置通知与版本巡检传播到其他节点。环境变量 `CANVAS_LINK_*` 仍可用于已有部署，后台保存的配置优先。跨节点并发写入发生冲突时，重新读取最新配置后再保存。
 
 关闭“允许新的账户关联”会阻止新的授权与兑换。已签发的 Key 继续遵循普通令牌状态；要停止现有分站调用，在 API Keys 中禁用或删除相应 Key。限制用户组也作用于新关联，不自动删除用户已有令牌。
+
+首次关联创建的专用 Key 使用现有智能路由，跟随该用户当前可选分组和主站定价规则；重复关联复用原 Key。已禁用、过期或耗尽的绑定 Key 会明确报错，不会通过重新关联绕过限制另发一把。删除该 Key 后重新关联可以创建新 Key，仍受账户令牌数量限制。
 
 轮换时可暂留上一把密钥：先生成新密钥，更新分站并验证关联，再移除旧密钥。不要再次生成新值来代替“移除旧值”；使用页面对应操作保留正在部署的当前密钥。
 
@@ -52,22 +54,108 @@ Canvas Studio 独立部署站点、Node 服务、PostgreSQL 和媒体存储。�
 
 | 变量 | 填写方式 |
 | --- | --- |
-| `STUDIO_DOMAIN` | 分站域名，如 `canvas.example.com` |
-| `STUDIO_PUBLIC_URL` | 正式 HTTPS 地址，与主站管理页一致 |
-| `NEWAPI_PUBLIC_URL` | 用户浏览器能访问的主站地址 |
-| `NEWAPI_INTERNAL_URL` | 分站服务端访问主站的地址；留空沿用公开地址 |
+| `STUDIO_DOMAIN` | 分站域名，如 `canvas.example.com`，不含协议、端口和路径 |
+| `STUDIO_PUBLIC_URL` | 分站正式 HTTPS 来源，如 `https://canvas.example.com`；与主站管理页一致，不加末尾斜杠或子路径 |
+| `NEWAPI_PUBLIC_URL` | 用户浏览器能访问的主站来源，如 `https://chuanapi.com`；不加 `/v1`、`/console` 或其他路径 |
+| `NEWAPI_INTERNAL_URL` | 分站容器访问主站的共同入口；留空沿用公开地址。该入口必须同时路由兑换接口、`/v1/models` 和实际模型接口 |
 | `CANVAS_LINK_SECRET` | 主站后台刚生成的共享密钥 |
-| `STUDIO_DATABASE_URL` | 分站自己的 PostgreSQL 连接串 |
-| `POSTGRES_PASSWORD` | 分站 PostgreSQL 密码 |
+| `POSTGRES_DB`、`POSTGRES_USER` | 自带 Compose 的分站数据库名和账户；示例均为 `studio` |
+| `POSTGRES_PASSWORD` | 分站 PostgreSQL 密码；与连接串中的密码保持一致 |
+| `STUDIO_DATABASE_URL` | 自带 Compose 使用 `postgres://studio:实际密码@postgres:5432/studio`；主机名 `postgres` 是 Compose 服务名，用户名与库名跟随前两项 |
 | `STUDIO_KEY_ENCRYPTION_KEY` | 独立生成的 32 字节随机值，base64 编码；用于保存用户 Key |
-| `STUDIO_ADMIN_USER_IDS` | 需要分站管理权限的主站用户 ID，逗号分隔 |
-| `STUDIO_S3_*` | 分站私有 S3/R2 存储连接与凭据，填写仓库示例中的完整一组 |
+| `STUDIO_ADMIN_USER_IDS` | 额外指定分站管理员的主站用户 ID，逗号分隔；主站管理员及以上角色关联后本身已有分站管理权限 |
+| `STUDIO_S3_ENDPOINT` | S3/R2 API 端点；预签名上传由浏览器访问该端点，参考素材也需能被模型供应商读取 |
+| `STUDIO_S3_REGION` | 存储区域；R2 填 `auto` |
+| `STUDIO_S3_BUCKET` | 私有桶名称 |
+| `STUDIO_S3_ACCESS_KEY`、`STUDIO_S3_SECRET_KEY` | 该桶对应的服务端读、写、删除凭据 |
+| `STUDIO_S3_PREFIX` | 对象前缀，原版默认 `canvas`；权限与生命周期规则使用相同前缀 |
+| `STUDIO_S3_FORCE_PATH_STYLE` | 默认 `false`；需要路径式寻址的存储（如对应 MinIO 配置）设为 `true` |
 
-`STUDIO_KEY_ENCRYPTION_KEY` 与共享密钥用途不同，应分别生成并备份。生产环境保持 `STUDIO_DEV_API_KEY` 为空。若只配置账户与模型转发、未配置 S3/R2，素材和模板上传无法使用；生图分站正式提供这些功能前需要完成存储配置。
+`STUDIO_KEY_ENCRYPTION_KEY` 与共享密钥用途不同，应分别生成并备份；恢复分站数据库时保留原加密密钥。生产环境保持 `STUDIO_DEV_API_KEY` 为空。五个 S3 连接变量（端点、区域、桶、Access Key、Secret Key）必须全部填写或全部留空；部分填写会拒绝启动，全部留空时素材和模板上传返回 `STUDIO_STORAGE_ERROR`。
 
-不需要把分站加入主站 `CONSOLE_CORS_ALLOW_ORIGINS` 或 `SESSION_COOKIE_TRUSTED_URL`。登录通过跳转完成，模型调用由分站服务端转发。主站反向代理需把 `/canvas-link` 送往控制台前端，并把 `/api/canvas-link/exchange` 送往拥有 admin 路由的进程；本仓库 Caddy 路由已包含该页面。
+不需要把分站加入主站 `CONSOLE_CORS_ALLOW_ORIGINS` 或 `SESSION_COOKIE_TRUSTED_URL`。登录通过跳转完成，模型调用由分站服务端转发。主站反向代理按下表分流；分角色部署时，`NEWAPI_INTERNAL_URL` 应指向能执行这些分流的共同入口，不能只指向 gateway 或 admin 单一进程。容器中的 `127.0.0.1` 指向该容器自身，不能用它代替另一台主机或宿主机的主站地址。
+
+| 主站路径 | 目标与要求 |
+| --- | --- |
+| `/canvas-link` | NewAPI 控制台前端，保留原查询参数 |
+| `/api/user/auth/canvas-link/*`、`/api/option/canvas-link*` | admin 路由所属进程，保留现有浏览器会话鉴权与来源检查 |
+| `/api/canvas-link/exchange` | admin 路由所属进程，允许分站服务端请求到达并保留 `X-Canvas-Link-Secret` 请求头 |
+| `/v1/models`、`/v1/*`、`/v1beta/*`、使用中的 `/api/v3/*` | gateway；保留用户专用 Key 与流式转发行为 |
+| 精确 `/console`、`/console/` | NewAPI Go 服务，再跳转至 `/dashboard/overview`；不要落入营销静态站的文件回退 |
+
+本仓库 `ops/server/Caddyfile` 已包含 `/canvas-link`。`e3dfe9dd` 的 Go 返回入口虽已通过隔离联调，其 Caddy 白名单仍遗漏 `/console` 和 `/console/`；本次收尾补入这两个精确路径。部署时应发布包含该补丁的最终分支版本，并同步更新主站实际使用的反向代理配置。
 
 分站 Caddy 保留 `/relay/*` 的 `flush_interval -1`，以便流式内容及时到达浏览器。不要在该路径加入响应缓冲。
+
+## 首次独立部署命令
+
+以下命令用于新分站目录。在部署主机准备好 Docker Engine、Compose v2 和支持 Dockerfile `1.20` 的 BuildKit；域名 DNS 指向该主机，原版 Caddy 使用公网 80/443。全部命令都从 Canvas 仓库根目录执行。
+
+```bash
+git clone https://github.com/JerryMouseZ/canvas-studio.git /opt/canvas-studio
+cd /opt/canvas-studio
+git checkout --detach f45b663b691dec819b32b8b990b51386fac42f18
+git rev-parse HEAD
+umask 077
+cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
+```
+
+填写上述变量后再继续。数据库密码可以用 `openssl rand -hex 24` 生成，避免连接串转义；使用其他密码时，连接串中的密码部分须做 URL 百分号编码，`POSTGRES_PASSWORD` 则保存原密码。加密密钥用 `openssl rand -base64 32` 生成；共享密钥使用主站后台生成的同一值。
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env config --quiet
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env build studio
+docker image inspect canvas-studio:latest --format '{{.Id}}'
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --wait postgres
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm --no-deps studio node dist/migrate.js
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d studio caddy
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env ps
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --tail 100 studio caddy
+curl -fsS https://canvas.example.com/healthz
+curl -fsS https://canvas.example.com/readyz
+```
+
+将最后两条命令的域名替换为实际值。显式迁移命令成功后应出现 `migrations applied`；镜像默认启动命令也会先运行同一个 `node dist/migrate.js`，重复执行由迁移记录跳过，多个实例通过 PostgreSQL advisory lock 串行。分站迁移只连接 `STUDIO_DATABASE_URL`，与主站迁移分开执行。
+
+Compose 的构建上下文是仓库根目录，镜像包含 `dist/`、`drizzle/` 和 `public/`，以非 root 的 `node` 用户运行；PostgreSQL 18 数据持久化到 `pgdata` 卷，数据库端口只在 Compose 网络内开放。原 Dockerfile 使用 Node 22，现有 QA 证据是在 Node 24.22.3 / pnpm 12.6.0 上完成的源码构建和双服务运行，因此部署记录还需保留上述容器构建结果与不可变 image ID；镜像推送到仓库后再记录对应 repo digest。
+
+`/healthz` 确认进程存活，`/readyz` 确认分站数据库可用。主站关联、模型和对象存储按下方正式域名验收步骤分别检查。修改 `deploy/.env` 后使用以下命令重建容器以应用新环境变量：
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --force-recreate studio
+```
+
+## 对象存储配置
+
+使用私有桶，服务端凭据仅授予 `STUDIO_S3_PREFIX` 前缀下的 `GetObject`、`PutObject`、`DeleteObject`。上传先进入暂存对象，再由服务端核对并复制到正式键，因此凭据也必须允许读取复制源和写入复制目标。浏览器通过预签名地址直接访问存储，按实际分站 HTTPS 来源配置 CORS。
+
+下面是 CORS 规则数组；存储控制台填写对应规则，使用 S3 `PutBucketCors` API 时将数组放入 `CORSRules` 字段。
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://canvas.example.com"],
+    "AllowedMethods": ["PUT", "GET", "HEAD"],
+    "AllowedHeaders": ["Content-Type", "Range"],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+原版运行手册的生命周期兜底为：`canvas/assets/` 12 天、`canvas/refs/` 3 天、`canvas/staging/` 1 天，模板 `canvas/templates/` 不设到期；修改对象前缀时同步替换这些规则前缀。完整配置来源是固定 Canvas 提交中的 `deploy/.env.example`、`apps/studio-server/src/config.ts`、`apps/studio-server/src/storage/s3.ts` 和 `studio-docs/RUNBOOK.md`。
+
+## 正式域名验收顺序
+
+1. 按下一节完成主站迁移与新表授权，发布最终 NewAPI 构建和主站代理配置；在后台先保存完整分站配置，保持新的账户关联关闭。
+2. 完成分站数据库迁移、容器启动、HTTPS 与 `/readyz` 检查；配置私有桶和 CORS。
+3. 主站后台将允许组设为要试用的账户所属组，开启并保存。浏览器从分站实际 `/api/auth/login` 发起，经过主站明确授权，再回到精确的 `/api/auth/callback`。确认主站与分站显示同一用户。
+4. 用已配置模型完成一次生图，确认预览与创作历史；到主站消费日志按实际请求核对用户、模型和扣费，确认复用该用户的 Canvas 专用 Key。
+5. 点击分站“返回控制台”，实际经过 `/console` 到达 `/dashboard/overview`，原主站会话仍有效。
+6. 实际上传一个小素材，完成确认、读取和删除；有模板业务时，再验证模板包上传与读取。完成后按运营安排扩大允许关联的账户组。
+
+本轮已完成的同源浏览器预览与双端口协议验收见 [QA 结果](../qa/speed-canvas-integration/README.md)；正式两域名下的这一组验收需记录实际域名、最终主站提交、Canvas 固定提交、容器 image ID 和请求结果。
 
 ## 主站升级顺序
 
@@ -85,7 +173,7 @@ TO newapi_runtime;
 
 如果生产仍运行早于速度分支的构建，需要先执行 [速度分支升级核对](soleapi-speed-review-20261208.md) 的旧结算与队列检查，不能仅凭新增两张 Canvas 表判断整次计费升级完成。
 
-本轮隔离验收结果与截图保存于 `ops/qa/speed-canvas-integration/`。正式发布时固定最终源码 SHA 与镜像 digest，并在正式域名验证一次“主站登录 → 明确授权 → 分站进入 → 生图 → 主站同账户用量记录”。
+本轮隔离验收结果与截图保存于 `ops/qa/speed-canvas-integration/`。正式发布时固定最终源码 SHA、本地镜像 image ID 或已发布镜像 digest，并执行上面的正式域名验收。
 
 ## 账号修复依据
 

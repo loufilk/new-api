@@ -1,0 +1,64 @@
+{
+  "base_commit": "e3dfe9dd2741d189afb717f5e104a3336da2b2a0",
+  "status": "passed",
+  "source_sha256": {
+    "src/features/system-settings/content/dashboard-section.tsx": "1f691533cedbacd1c8bfd4d5cb7cb5bf86e5db820641a61e8ca46cb2a7aa055c",
+    "src/features/system-settings/content/__tests__/dashboard-section.test.tsx": "4c546229d6e01acc85e7db1ed060d68853194514ebda526d559a168be7ebafd7"
+  },
+  "checks": {
+    "lint": {
+      "command": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+        "x",
+        "--no-install",
+        "oxlint",
+        "-c",
+        ".oxlintrc.json",
+        "src/features/system-settings/content/dashboard-section.tsx",
+        "src/features/system-settings/content/__tests__/dashboard-section.test.tsx"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.389,
+      "started_at_utc": "2026-12-08T04:44:59.337661+00:00",
+      "log": "dashboard-lint-after.log"
+    },
+    "format": {
+      "command": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+        "x",
+        "--no-install",
+        "oxfmt",
+        "--check",
+        "src/features/system-settings/content/dashboard-section.tsx",
+        "src/features/system-settings/content/__tests__/dashboard-section.test.tsx"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.299,
+      "started_at_utc": "2026-12-08T04:44:59.726697+00:00",
+      "log": "dashboard-format-after.log"
+    },
+    "behavior": {
+      "command": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+        "x",
+        "--no-install",
+        "vitest",
+        "run",
+        "src/features/system-settings/content/__tests__/dashboard-section.test.tsx",
+        "--maxWorkers",
+        "1"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 10.129,
+      "started_at_utc": "2026-12-08T04:45:00.025831+00:00",
+      "log": "dashboard-behavior-after.log"
+    }
+  },
+  "source_unchanged_during_checks": true,
+  "notes": [
+    "Replaced imperative form.watch with scoped useWatch subscription.",
+    "Existing settings form, controls, mutation and reset flow reused without layout or API changes.",
+    "Two behavior checks preserve toggle-dependent disabled states and refreshed-default resets.",
+    "Full-tree TypeScript verification is tracked separately by the typecheck task."
+  ]
+}

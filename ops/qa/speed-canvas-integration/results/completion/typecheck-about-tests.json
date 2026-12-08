@@ -1,0 +1,13 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "run",
+    "test",
+    "src/features/about/__tests__/route.test.tsx",
+    "src/hooks/__tests__/use-top-nav-links.test.tsx",
+    "--maxWorkers=1"
+  ],
+  "exit_code": 0,
+  "duration_seconds": 15.08,
+  "source_sha256": "4a6e9529bccbc1112927eefb1a3fae62f40cffdeeabe7a881265115e24f2e747"
+}

@@ -1,0 +1,25 @@
+{
+  "recorded_at_utc": "2026-12-08T05:04:57.985010+00:00",
+  "manifests": {
+    "typecheck-final-source.json": {
+      "files": 2139,
+      "differences": [],
+      "passed": true
+    },
+    "production-build-source.json": {
+      "files": 2173,
+      "differences": [],
+      "passed": true
+    }
+  },
+  "changed_sources": {
+    "web/src/features/about/__tests__/route.test.tsx": "4a6e9529bccbc1112927eefb1a3fae62f40cffdeeabe7a881265115e24f2e747",
+    "web/src/features/system-settings/content/dashboard-section.tsx": "1f691533cedbacd1c8bfd4d5cb7cb5bf86e5db820641a61e8ca46cb2a7aa055c",
+    "web/src/features/system-settings/content/__tests__/dashboard-section.test.tsx": "4c546229d6e01acc85e7db1ed060d68853194514ebda526d559a168be7ebafd7",
+    "ops/server/Caddyfile": "47996974310480bb73367164eacb8bd59fec64fbf20526936bb4c0206ee75d8d",
+    "ops/server/tests/test_canvas_console_return.py": "5d167935997e93af9fd486356b58e615e553a454152a5f32eea0c2769e877f0d",
+    "ops/qa/speed-canvas-integration/run-local.py": "75e0db52f046e5f736657ad7762a8f4333651e571e25b2eee1f8cd8542f24434"
+  },
+  "web_index_sha256": "d27766c099764bde11d98d8d03c8ea9375eb666836cde18b6bf078b2478734cd",
+  "passed": true
+}

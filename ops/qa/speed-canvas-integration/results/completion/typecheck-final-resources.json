@@ -1,0 +1,38 @@
+{
+  "live_sampling_available": false,
+  "reason": "Child process entries were not observable through /proc in this command environment. Zero reads are recorded as unavailable, not zero resource use.",
+  "samples": [
+    {
+      "elapsed_seconds": 15.0,
+      "process_group_rss_kib": null,
+      "process_count": null,
+      "cpu_ticks": null
+    },
+    {
+      "elapsed_seconds": 30.0,
+      "process_group_rss_kib": null,
+      "process_count": null,
+      "cpu_ticks": null
+    },
+    {
+      "elapsed_seconds": 45.0,
+      "process_group_rss_kib": null,
+      "process_count": null,
+      "cpu_ticks": null
+    },
+    {
+      "elapsed_seconds": 60.0,
+      "process_group_rss_kib": null,
+      "process_count": null,
+      "cpu_ticks": null
+    },
+    {
+      "elapsed_seconds": 75.0,
+      "process_group_rss_kib": null,
+      "process_count": null,
+      "cpu_ticks": null
+    }
+  ],
+  "completed_peak_source": "resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss",
+  "completed_peak_rss_kib": 2222196
+}

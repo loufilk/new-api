@@ -1,0 +1,9 @@
+test_console_children_and_similar_names_stay_with_web_home (__main__.CanvasConsoleReturnTest.test_console_children_and_similar_names_stay_with_web_home) ... ok
+test_exact_console_returns_preserve_method_query_and_session (__main__.CanvasConsoleReturnTest.test_exact_console_returns_preserve_method_query_and_session) ... ok
+test_existing_canvas_and_dashboard_routes_keep_backend_ownership (__main__.CanvasConsoleReturnTest.test_existing_canvas_and_dashboard_routes_keep_backend_ownership) ... ok
+test_public_home_stays_with_web_home (__main__.CanvasConsoleReturnTest.test_public_home_stays_with_web_home) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.682s
+
+OK

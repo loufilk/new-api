@@ -1,0 +1,80 @@
+{
+  "run_id": "20261208T045649Z-qlp4ghy9",
+  "source_commit": "e3dfe9dd2741d189afb717f5e104a3336da2b2a0",
+  "source_tree": "ae09221c63a11bfb8596c56faee5375eb6db2d9d",
+  "source_changes": "M ops/qa/speed-canvas-integration/README.md\n M ops/qa/speed-canvas-integration/results/frontend/final-verification.md\n M ops/qa/speed-canvas-integration/run-local.py\n M ops/server/Caddyfile\n M ops/upgrade/canvas-studio-integration-20261208.md\n M web/src/features/about/__tests__/route.test.tsx\n M web/src/features/system-settings/content/dashboard-section.tsx\n?? ops/qa/speed-canvas-integration/results/completion/\n?? ops/qa/speed-canvas-integration/results/local/20261208T044946Z-qlp4ghy9/\n?? ops/qa/speed-canvas-integration/results/local/20261208T045230Z-qlp4ghy9/\n?? ops/server/tests/test_canvas_console_return.py\n?? web/src/features/system-settings/content/__tests__/dashboard-section.test.tsx",
+  "checks": {
+    "im22_upgrade": {
+      "passed": true,
+      "baseline_commit": "3d7c62681986a48bf3823f5859778514686090c0",
+      "balances_keys_prices_preserved": [
+        true,
+        true
+      ],
+      "repeat_schema_identical": true,
+      "new_tables": [
+        "canvas_link_bindings",
+        "canvas_link_codes"
+      ],
+      "schema_sha256": "e079e34e246a1325d6c7c72ddc4f99f644101d14dc3b00a4702a373167c0bd3b"
+    },
+    "fresh_migration": {
+      "passed": true,
+      "repeat_schema_identical": true,
+      "canvas_table_count": 2,
+      "schema_sha256": "e079e34e246a1325d6c7c72ddc4f99f644101d14dc3b00a4702a373167c0bd3b"
+    },
+    "fixture": {
+      "passed": true,
+      "users": 6,
+      "roles": [
+        "agent",
+        "member",
+        "mfa",
+        "reset",
+        "reset_alias",
+        "root"
+      ],
+      "records": 22
+    },
+    "prior_canvas_flow_driver": {
+      "exit_code": 0,
+      "evidence": "/workspace/scratch/c59f0c8a99ab/new-api/ops/qa/speed-canvas-integration/results/local/20261208T030904Z-qlp4ghy9/canvas-flow-1796699630660327425"
+    },
+    "resumed_fixture": {
+      "passed": true,
+      "repeated_migration": false,
+      "reseeded": false
+    }
+  },
+  "state": "stopped",
+  "build": {
+    "version": "v1.0.0-rc.51.chuanapi.im.23",
+    "go_version": "go version go1.27.4 linux/amd64",
+    "full_frontend_embedded": true,
+    "web_index_sha256": "d27766c099764bde11d98d8d03c8ea9375eb666836cde18b6bf078b2478734cd",
+    "binaries": {
+      "new-api": {
+        "sha256": "414e71b17e3d1e730db3f139beb29dffca4621c934e235c0a217d127345fefcd",
+        "bytes": 201338207
+      },
+      "seed": {
+        "sha256": "1e867281d18579a5ff6e5ff307e834a2f68b1a671801e1f99a15f04b920eb37f",
+        "bytes": 105479123
+      }
+    },
+    "baseline": {
+      "commit": "3d7c62681986a48bf3823f5859778514686090c0",
+      "sha256": "83a2339979f597078d920fc6a260dde8c3dd6058286c7a5939bf97295d0c45b6"
+    }
+  },
+  "prepared_source_commit": "e3dfe9dd2741d189afb717f5e104a3336da2b2a0",
+  "dependencies": {
+    "postgresql": "18.6",
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "full_page_writes": "on",
+    "redis": "Redis server v=8.8.0 sha=00000000:1 malloc=libc bits=64 build=b7c2e5a3a4ad3d8"
+  },
+  "shutdown": {}
+}

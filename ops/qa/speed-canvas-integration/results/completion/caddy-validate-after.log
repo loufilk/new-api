@@ -1,0 +1,12 @@
+Valid configuration
+{"level":"info","ts":1796705343.7715487,"msg":"using config from file","file":"/workspace/scratch/328e9eb62cbf/new-api/ops/server/Caddyfile"}
+{"level":"warn","ts":1796705343.7758994,"logger":"caddyfile","msg":"Unnecessary header_up X-Forwarded-Host: the reverse proxy's default behavior is to pass headers to the upstream"}
+{"level":"warn","ts":1796705343.7761776,"logger":"caddyfile","msg":"Unnecessary header_up X-Forwarded-Host: the reverse proxy's default behavior is to pass headers to the upstream"}
+{"level":"warn","ts":1796705343.776291,"logger":"caddyfile","msg":"Unnecessary header_up X-Forwarded-Host: the reverse proxy's default behavior is to pass headers to the upstream"}
+{"level":"warn","ts":1796705343.7763479,"logger":"caddyfile","msg":"Unnecessary header_up X-Forwarded-Host: the reverse proxy's default behavior is to pass headers to the upstream"}
+{"level":"warn","ts":1796705343.776406,"logger":"caddyfile","msg":"Unnecessary header_up X-Forwarded-Host: the reverse proxy's default behavior is to pass headers to the upstream"}
+{"level":"info","ts":1796705343.7777567,"msg":"adapted config to JSON","adapter":"caddyfile"}
+{"level":"warn","ts":1796705343.7777762,"msg":"Caddyfile input is not formatted; run 'caddy fmt --overwrite' to fix inconsistencies","adapter":"caddyfile","file":"/workspace/scratch/328e9eb62cbf/new-api/ops/server/Caddyfile","line":6}
+{"level":"info","ts":1796705343.779498,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0xaf421f14300"}
+{"level":"info","ts":1796705343.782224,"logger":"tls.cache.maintenance","msg":"stopped background certificate maintenance","cache":"0xaf421f14300"}
+{"level":"info","ts":1796705343.7822735,"logger":"http","msg":"servers shutting down with eternal grace period"}

@@ -2,6 +2,12 @@
 
 日期：2026-12-08（Asia/Shanghai）。开发分支：`feat/speed-canvas-integration-20261208`。本目录承接此前聊天中未完成的构建、真实服务联调、页面核对和交付记录。
 
+## 最新收尾结果
+
+在已推送检查点 `e3dfe9dd2741d189afb717f5e104a3336da2b2a0` 上继续完成：修复 About 测试读取不存在的路由字段、仪表盘 `form.watch` lint 错误，以及生产 Caddy 遗漏 `/console` 返回路径。完整 app/node TypeScript 强制检查已通过，原有检查规则与源码范围保持不变；最终生产前端和完整 NewAPI 构建成功，最终浏览器六项复核通过。
+
+最新命令、源码对应关系、真实 Caddy 前后对照及浏览器复核见 [收尾交付记录](results/completion/README.md)。下方保留前一检查点的分层证据；其中类型检查中断和仪表盘 lint 遗留已由本次收尾解决。
+
 ## 被测版本与环境
 
 - 应用版本：`v1.0.0-rc.51.chuanapi.im.23`。
@@ -29,9 +35,9 @@
 
 顶层测试和叶子用例是两种统计口径，不能与含父测试的 PASS 标记数量相加。HTTP 联调检查也单独统计。
 
-最新整树类型检查在 94.14 秒时收到 SIGKILL，峰值 RSS 约 1.88 GiB，未产生 TypeScript 诊断；该项没有取得通过结果。此前 `44b4bb5a` 检查点的类型检查通过仍保留为该版本证据；[最终运行状态](results/frontend/final-typecheck-result.json) 记录当前源码、资源采样和退出结果。
+`e3dfe9dd` 收尾前的整树类型检查在 94.14 秒时收到 SIGKILL，峰值 RSS 约 1.88 GiB；[历史运行状态](results/frontend/final-typecheck-result.json) 保留原始失败证据。后续完整检查暴露并修复了 About 测试的 `TS2339`，当前 app/node 强制重检退出 0，耗时 79.75 秒，见 [本次完整通过结果](results/completion/typecheck-final.json)。
 
-仪表板文件 `form.watch` 的既有 `react(incompatible-library)` lint 错误已在 HEAD 原文件复现；本轮 About 和 Canvas 受影响文件的 lint/格式检查通过，单条仪表板文案和七语言 JSON 的格式/一致性通过。详见 [前端最终核验说明](results/frontend/final-verification.md)。
+仪表板文件的 `react(incompatible-library)` 错误已通过现有 `useWatch` 订阅修复；控件启停和默认配置刷新两项交互检查、受影响文件 lint/格式均通过，见 [仪表盘本次核验](results/completion/dashboard-verification.json)。[前一检查点说明](results/frontend/final-verification.md) 保留当时的构建与测试记录。
 
 128k 准入专项使用固定 131072 quota 的输出预算：4096 估价允许 32 个在途冻结，默认 131072 允许 1 个，显式 32768 允许 4 个，下一笔均拒绝且不会增加冻结或扣减 PG 钱包。Chat/Responses/Claude/Gemini 的实际请求输出上限保持原值；估价上限与最终实际用量结算分别验证。
 
@@ -72,6 +78,7 @@
 ## 复现入口
 
 - `run-local.py`：统一管理本地 PG、Redis、NewAPI、Canvas 和上游 fixture。初次运行构建与迁移；`--resume-latest --with-canvas` 恢复已准备的隔离状态。
+- 冷缓存或前端更新后，可先运行 `run-local.py --resume-latest --refresh-build --prepare-only` 完成预编译，再启动受管预览；两个构建命令各保留 600 秒时限，服务就绪检查仍使用原时限。
 - `canvas-flow.py`：真实 Canvas 协议与账务核对。运行中的 supervisor 读取私有 `control.json` 的固定 `canvas-flow` 动作，在同一进程网络环境运行该脚本。
 - `results/backend/run-focused.sh`、`results/upstream/run-focused.py`：分别复现定向后端与协议测试，保留独立尝试编号。
 - `run-speed-regressions.py`：使用独立 PostgreSQL/Redis 与新 attempt 编号执行 128k/速度账务回归，不共享 UI fixture。
