@@ -151,7 +151,7 @@ export function QuotaSettingsSection({
                   </FormControl>
                   <FormDescription>
                     {t(
-                      'Skip pre-consumption when the wallet balance and limited API key balance both exceed this amount. Set to 0 to always pre-consume. Subscriptions and asynchronous tasks always reserve quota.'
+                      'Applies only in strict mode. Skip wallet pre-consumption when the wallet balance and any limited API key balance both exceed this amount. Set to 0 to always pre-consume. Subscriptions and asynchronous tasks always reserve quota.'
                     )}
                   </FormDescription>
                   <FormMessage />
@@ -164,7 +164,9 @@ export function QuotaSettingsSection({
               name='quota_setting.pre_consume_multiplier'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('Input pre-consume multiplier')}</FormLabel>
+                  <FormLabel>
+                    {t('Request reservation estimate multiplier')}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       type='number'
@@ -179,7 +181,7 @@ export function QuotaSettingsSection({
                   </FormControl>
                   <FormDescription>
                     {t(
-                      'Reserve the estimated input cost multiplied by this value, without estimating output tokens. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.'
+                      'For token expressions, scales the estimated input cost; speed mode also includes estimated output cost for supported text requests. With legacy ratio pricing, scales only the input cost. Defaults to 1 and supports positive decimals. Settlement uses actual usage; per-request and task prices are unchanged.'
                     )}
                   </FormDescription>
                   <FormMessage />

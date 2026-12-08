@@ -33,6 +33,9 @@ import socket
 sockets=[]
 for port in (56561,56562):
     sock=socket.socket()
+    # Match the servers' restart behavior: ignore closed sockets in TIME_WAIT,
+    # while an active listener still prevents this address from being bound.
+    sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
     sock.bind(('127.0.0.1',port))
     sockets.append(sock)
 PY

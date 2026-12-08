@@ -70,7 +70,7 @@ async function renderSettings() {
     </QueryClientProvider>
   )
   return screen.findByRole('spinbutton', {
-    name: 'Input pre-consume multiplier',
+    name: 'Request reservation estimate multiplier',
   })
 }
 
