@@ -115,7 +115,8 @@ func TestSpeedRealtimeRetryKeepsObservedUsageOnce(t *testing.T) {
 	oldRedis := common.RedisEnabled
 	common.RedisEnabled = false
 	t.Cleanup(func() { common.RedisEnabled = oldRedis })
-	info := &relaycommon.RelayInfo{UserId: 1, RequestId: "speed-realtime-retry", OriginModelName: "speed-realtime"}
+	info := &relaycommon.RelayInfo{UserId: 1, RequestId: "speed-realtime-retry", OriginModelName: "speed-realtime",
+		ChannelMeta: &relaycommon.ChannelMeta{ChannelId: 1}}
 	info.PriceData.UsePrice, info.PriceData.ModelPrice = true, 50/common.QuotaPerUnit
 	info.PriceData.GroupRatioInfo.GroupRatio = 1
 	s := &BillingSession{relayInfo: info, speed: &speedBillingSession{balance: 1, tokenUnlimited: true,
