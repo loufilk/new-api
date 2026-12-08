@@ -10418,5 +10418,9 @@
     "Accounts awaiting a mode change": "等待模式切换的账户",
     "Showing up to 20 accounts that are waiting or need attention.": "最多显示 20 个等待切换或需要处理的账户。",
     "Offline node must reconnect or be retired after its process has stopped.": "离线节点须重新连接；确认进程已停止后，可移除其登记。"
-  }
+  },
+  "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "新请求可切换到速度优先模式，旧 strict 请求和账务继续单独追踪。切回 strict 需等待未完成责任结清。",
+  "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "将新请求切到速度优先模式？旧 strict 请求和账务将保留追踪，直到结算或核对完成。",
+  "Old strict billing awaiting closure: {{accounts}} accounts": "待结案的旧 strict 账务：{{accounts}} 个账户",
+  "Retained strict billing must be closed before switching back.": "切回前需结清保留的 strict 计费责任。"
 }

@@ -10388,5 +10388,9 @@
     "Accounts awaiting a mode change": "Tài khoản đang chờ đổi chế độ",
     "Showing up to 20 accounts that are waiting or need attention.": "Hiển thị tối đa 20 tài khoản đang chờ hoặc cần xử lý.",
     "Offline node must reconnect or be retired after its process has stopped.": "Nút ngoại tuyến phải kết nối lại hoặc được gỡ đăng ký sau khi xác nhận tiến trình đã dừng."
-  }
+  },
+  "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "Yêu cầu mới có thể chuyển sang chế độ ưu tiên tốc độ trong khi yêu cầu và khoản tính phí strict cũ vẫn được theo dõi riêng. Chuyển lại cần chờ xử lý xong các nghĩa vụ còn lại.",
+  "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "Chuyển yêu cầu mới sang ưu tiên tốc độ? Yêu cầu và khoản tính phí strict cũ sẽ được theo dõi đến khi quyết toán hoặc đối soát xong.",
+  "Old strict billing awaiting closure: {{accounts}} accounts": "Khoản tính phí strict cũ chờ đóng: {{accounts}} tài khoản",
+  "Retained strict billing must be closed before switching back.": "Cần đóng các nghĩa vụ tính phí strict được giữ lại trước khi chuyển lại."
 }

@@ -399,21 +399,23 @@ func CreditWalletRefundTx(tx *gorm.DB, entry LedgerEntry, amount int) (*LedgerRe
 //
 // 对 OverrideQuota，Delta 表示目标绝对余额（覆盖值）而非变动量。
 type LedgerEntry struct {
-	bonusGrant     *bonusSourceGrant
-	bonusExpireLot int64
-	UserId         int
-	Account        LedgerAccount
-	Delta          int
-	Reason         string
-	ReferenceType  string
-	ReferenceId    string
-	RequestId      string
-	OperatorId     int
-	Metadata       string // 任意 JSON 字符串
-	IdempotencyKey string
-	DebitOrder     []LedgerAccount // 仅内部使用：参与 debit 幂等签名
-	TargetAccount  LedgerAccount   // 仅内部使用：参与 transfer 幂等签名
-	CreditShares   []LedgerShare   // 仅内部使用：参与多账户 credit 幂等签名
+	// Set only by the approved historical-maintenance transaction.
+	approvedHistoricalPaidDebt bool
+	bonusGrant                 *bonusSourceGrant
+	bonusExpireLot             int64
+	UserId                     int
+	Account                    LedgerAccount
+	Delta                      int
+	Reason                     string
+	ReferenceType              string
+	ReferenceId                string
+	RequestId                  string
+	OperatorId                 int
+	Metadata                   string // 任意 JSON 字符串
+	IdempotencyKey             string
+	DebitOrder                 []LedgerAccount // 仅内部使用：参与 debit 幂等签名
+	TargetAccount              LedgerAccount   // 仅内部使用：参与 transfer 幂等签名
+	CreditShares               []LedgerShare   // 仅内部使用：参与多账户 credit 幂等签名
 }
 
 // SetMetadata 便捷方法：将 map 序列化为 metadata JSON 字符串。
@@ -921,6 +923,9 @@ func ledgerOperationSignature(entry LedgerEntry, op ledgerOpKind) string {
 		entry.ReferenceId,
 		entry.OperatorId,
 	)
+	if entry.approvedHistoricalPaidDebt {
+		payload += "|approved_historical_paid_debt=true"
+	}
 	if grant := entry.bonusGrant; grant != nil {
 		payload += fmt.Sprintf("|bonus_source=%d:%d:%d:%t", grant.CampaignID, grant.ClaimID, grant.ExpiresAt, grant.Revocable)
 	}
@@ -1098,12 +1103,13 @@ func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, k
 
 	totalBefore := user.QuotaPaid + user.QuotaBonus + user.QuotaReward
 	totalAfter := totalBefore
-	allowDebt := common.SpeedBillingEnabled() || user.QuotaPaid < 0
+	approvedDebt := entry.approvedHistoricalPaidDebt && op == ledgerOpDebit && entry.Account == AccountPaid && entry.ReferenceType == "historical_manual_debit" && entry.OperatorId > 0
+	allowDebt := common.SpeedBillingEnabled() || user.QuotaPaid < 0 || approvedDebt
 	updates := map[string]interface{}{}
 	balanceBefore := map[LedgerAccount]int{}
 	for _, d := range deltas {
 		balanceBefore[d.account] = user.AccountBalance(d.account)
-		if d.delta < -balanceBefore[d.account] && !(allowDebt && d.account == AccountPaid && d.delta >= 0) {
+		if d.delta < -balanceBefore[d.account] && !(d.account == AccountPaid && ((allowDebt && d.delta >= 0) || (approvedDebt && d.delta == -entry.Delta))) {
 			return nil, ErrLedgerInsufficientBalance
 		}
 		if d.delta > common.MaxWalletQuota-balanceBefore[d.account] {

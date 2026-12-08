@@ -41,8 +41,13 @@ func billingModeAccountFixture(t *testing.T) (speedBillingFixture, *billingModeG
 	r := activeBillingModeGate.Load()
 	require.NotNil(t, r)
 	t.Cleanup(func() {
+		keys, err := common.RDB.Keys(context.Background(), r.key(f.user.Id)+":generation:*").Result()
+		require.NoError(t, err)
+		if len(keys) > 0 {
+			require.NoError(t, common.RDB.Del(context.Background(), keys...).Err())
+		}
 		require.NoError(t, common.RDB.Del(context.Background(), r.key(f.user.Id)).Err())
-		for _, value := range []any{&BillingModeAccount{}, &BillingFinalization{}, &Task{}, &Midjourney{}} {
+		for _, value := range []any{&BillingModeAccount{}, &BillingModeRetiredGeneration{}, &BillingFinalization{}, &Task{}, &Midjourney{}} {
 			require.NoError(t, DB.Where("user_id = ?", f.user.Id).Delete(value).Error)
 		}
 		require.NoError(t, DB.Where("id = ?", 1).Delete(&BillingModeRedisFence{}).Error)
@@ -241,7 +246,13 @@ func (h *billingModePublishFailure) ProcessHook(next redis.ProcessHook) redis.Pr
 		if action == "" {
 			action = "publish"
 		}
-		if len(args) > 4 && (cmd.Name() == "evalsha" || cmd.Name() == "eval") && args[4] == action && h.fail.Load() {
+		actionIndex := 0
+		if len(args) > 2 {
+			if n, ok := args[2].(int); ok {
+				actionIndex = 3 + n
+			}
+		}
+		if actionIndex > 0 && len(args) > actionIndex && (cmd.Name() == "evalsha" || cmd.Name() == "eval") && args[actionIndex] == action && h.fail.Load() {
 			return errors.New("injected Redis publication outage")
 		}
 		return next(ctx, cmd)
@@ -366,7 +377,7 @@ func (h *billingModeConcurrencyBarrier) ProcessHook(next redis.ProcessHook) redi
 	return func(ctx context.Context, cmd redis.Cmder) error {
 		err := next(ctx, cmd)
 		args := cmd.Args()
-		if err != nil || len(args) <= 4 || cmd.Name() != "evalsha" && cmd.Name() != "eval" {
+		if err != nil || len(args) <= 5 || cmd.Name() != "evalsha" && cmd.Name() != "eval" {
 			return err
 		}
 		value, ok := cmd.(*redis.Cmd)
@@ -377,7 +388,7 @@ func (h *billingModeConcurrencyBarrier) ProcessHook(next redis.ProcessHook) redi
 		if resultErr != nil || len(result) == 0 {
 			return err
 		}
-		if args[4] == "prepare" && result[0] == int64(0) && h.prepared != nil {
+		if args[5] == "prepare" && result[0] == int64(0) && h.prepared != nil {
 			h.preparedOnce.Do(func() { close(h.prepared) })
 			select {
 			case <-h.continueSwitch:
@@ -385,7 +396,7 @@ func (h *billingModeConcurrencyBarrier) ProcessHook(next redis.ProcessHook) redi
 				return ctx.Err()
 			}
 		}
-		if args[4] == "register" && result[0] == int64(1) && h.waiting != nil {
+		if args[5] == "register" && result[0] == int64(1) && h.waiting != nil {
 			h.waitingOnce.Do(func() { close(h.waiting) })
 		}
 		return err

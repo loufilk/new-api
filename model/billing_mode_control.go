@@ -14,7 +14,7 @@ import (
 const (
 	BillingModeControlOptionKey = "billing_mode_control"
 	SyncTopicBillingMode        = "billing_mode"
-	BillingModeCapability       = 1
+	BillingModeCapability       = 2
 )
 
 var (
@@ -29,10 +29,11 @@ var (
 // BillingModeControl is the durable target for new account transitions. Its
 // revision does not imply that outstanding requests or accounts have moved.
 type BillingModeControl struct {
-	TargetMode string `json:"target_mode"`
-	Revision   int64  `json:"revision"`
-	UpdatedAt  int64  `json:"updated_at"`
-	UpdatedBy  int    `json:"updated_by"`
+	RetainStrict bool   `json:"retain_strict_responsibilities,omitempty"`
+	TargetMode   string `json:"target_mode"`
+	Revision     int64  `json:"revision"`
+	UpdatedAt    int64  `json:"updated_at"`
+	UpdatedBy    int    `json:"updated_by"`
 }
 
 // BillingModeNodeAcknowledgment is explicit: old nodes that omit this value
@@ -115,7 +116,7 @@ func ReloadBillingModeControl(ctx context.Context) error {
 		if current != nil && next.Revision < current.Revision {
 			return nil
 		}
-		if current != nil && next.Revision == current.Revision && next.TargetMode != current.TargetMode {
+		if current != nil && next.Revision == current.Revision && (next.TargetMode != current.TargetMode || next.RetainStrict != current.RetainStrict) {
 			return ErrBillingModeControlInvalid
 		}
 		if billingModeControl.CompareAndSwap(current, &next) {
@@ -268,7 +269,7 @@ func UpdateBillingModeControl(ctx context.Context, mode string, expected int64, 
 		if current.Revision >= common.MaxWalletQuota {
 			return ErrBillingModeControlInvalid
 		}
-		next = BillingModeControl{TargetMode: mode, Revision: current.Revision + 1, UpdatedAt: common.GetTimestamp(), UpdatedBy: actor}
+		next = BillingModeControl{RetainStrict: current.RetainStrict, TargetMode: mode, Revision: current.Revision + 1, UpdatedAt: common.GetTimestamp(), UpdatedBy: actor}
 		wire, err := common.Marshal(next)
 		if err != nil {
 			return err

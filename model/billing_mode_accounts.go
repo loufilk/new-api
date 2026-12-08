@@ -57,15 +57,16 @@ type BillingModeRedisFence struct {
 }
 
 type BillingModeGateSummary struct {
-	Enrolled   int64                      `json:"enrolled"`
-	Strict     int64                      `json:"strict"`
-	SpeedFirst int64                      `json:"speed_first"`
-	Waiting    int64                      `json:"waiting"`
-	Blocked    int64                      `json:"blocked"`
-	Ready      bool                       `json:"ready"`
-	Reason     string                     `json:"reason,omitempty"`
-	Reasons    map[string]int64           `gorm:"-" json:"reasons,omitempty"`
-	Accounts   []BillingModeAccountStatus `gorm:"-" json:"accounts,omitempty"`
+	RetainedAccounts int64                      `json:"retained_accounts"`
+	Enrolled         int64                      `json:"enrolled"`
+	Strict           int64                      `json:"strict"`
+	SpeedFirst       int64                      `json:"speed_first"`
+	Waiting          int64                      `json:"waiting"`
+	Blocked          int64                      `json:"blocked"`
+	Ready            bool                       `json:"ready"`
+	Reason           string                     `json:"reason,omitempty"`
+	Reasons          map[string]int64           `gorm:"-" json:"reasons,omitempty"`
+	Accounts         []BillingModeAccountStatus `gorm:"-" json:"accounts,omitempty"`
 }
 
 type BillingModeAccountStatus struct {
@@ -166,14 +167,14 @@ func MigrateBillingModeAccounts(db *gorm.DB) error {
 	if db == nil {
 		return ErrBillingModeGateUnavailable
 	}
-	return db.AutoMigrate(&BillingModeRedisFence{}, &BillingModeAccount{})
+	return db.AutoMigrate(&BillingModeRedisFence{}, &BillingModeAccount{}, &BillingModeRetiredGeneration{}, &BillingHistoricalResolution{})
 }
 
 func CheckBillingModeAccountsSchema(ctx context.Context, db *gorm.DB) error {
 	if db == nil || ctx == nil {
 		return ErrBillingModeGateUnavailable
 	}
-	for _, value := range []any{&BillingModeRedisFence{}, &BillingModeAccount{}} {
+	for _, value := range []any{&BillingModeRedisFence{}, &BillingModeAccount{}, &BillingModeRetiredGeneration{}, &BillingHistoricalResolution{}} {
 		statement := &gorm.Statement{DB: db}
 		if err := statement.Parse(value); err != nil {
 			return err
@@ -198,7 +199,7 @@ func ConfigureBillingModeGate(ctx context.Context, enabled bool) error {
 		return ErrBillingModeGateUnavailable
 	}
 	if !enabled {
-		for _, value := range []any{&BillingModeRedisFence{}, &BillingModeAccount{}} {
+		for _, value := range []any{&BillingModeRedisFence{}, &BillingModeAccount{}, &BillingModeRetiredGeneration{}, &BillingHistoricalResolution{}} {
 			if !DB.Migrator().HasTable(value) {
 				continue
 			}
@@ -315,6 +316,15 @@ func (r *billingModeGateRuntime) account(ctx context.Context, userID int) (Billi
 			}
 		} else if err != nil {
 			return account, err
+		}
+		control, err := readBillingModeControl(r.db.WithContext(ctx))
+		if err != nil {
+			return account, err
+		}
+		if control.RetainStrict && control.TargetMode == common.BillingModeSpeedFirst {
+			if err := r.advance(ctx, userID, control, true); err != nil {
+				return account, err
+			}
 		}
 		if len(account.GateNonce) != 48 || account.Generation < 1 {
 			return account, fmt.Errorf("%w: gate_identity_invalid", ErrBillingModeGateUnavailable)
@@ -434,6 +444,9 @@ func BillingModeGateStatusForControl(ctx context.Context, target BillingModeCont
 		Where("effective_mode <> ? OR applied_revision < ? OR phase <> ?", target.TargetMode, target.Revision, "active").
 		Select("user_id, effective_mode, ? AS target_mode, phase, CASE WHEN blocker = '' THEN 'waiting_for_controller' ELSE blocker END AS blocker, active_requests, pending_events, unknown_requests", target.TargetMode).
 		Order("updated_at, user_id").Limit(20).Scan(&summary.Accounts).Error; err != nil {
+		return summary, err
+	}
+	if err := r.db.WithContext(ctx).Model(&BillingModeRetiredGeneration{}).Where("closed_at = 0").Distinct("user_id").Count(&summary.RetainedAccounts).Error; err != nil {
 		return summary, err
 	}
 	run, err := billingModeRedisIdentity(ctx, r.redis)

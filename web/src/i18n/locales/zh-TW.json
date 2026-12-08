@@ -10418,5 +10418,9 @@
     "Accounts awaiting a mode change": "等待模式切換的帳戶",
     "Showing up to 20 accounts that are waiting or need attention.": "最多顯示 20 個等待切換或需要處理的帳戶。",
     "Offline node must reconnect or be retired after its process has stopped.": "離線節點須重新連線；確認程序已停止後，可移除其登記。"
-  }
+  },
+  "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "新請求可切換到速度優先模式，舊 strict 請求和帳務繼續單獨追蹤。切回 strict 需等待未完成責任結清。",
+  "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "將新請求切到速度優先模式？舊 strict 請求和帳務將保留追蹤，直到結算或核對完成。",
+  "Old strict billing awaiting closure: {{accounts}} accounts": "待結案的舊 strict 帳務：{{accounts}} 個帳戶",
+  "Retained strict billing must be closed before switching back.": "切回前需結清保留的 strict 計費責任。"
 }

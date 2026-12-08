@@ -131,7 +131,9 @@ function BillingModeForm(props: {
         <CardTitle>{t('Billing mode')}</CardTitle>
         <CardDescription>
           {t(
-            'New requests move to the selected mode when their account is ready. Requests already running keep their original billing mode.'
+            props.status.retain_strict_responsibilities
+              ? 'New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.'
+              : 'New requests move to the selected mode when their account is ready. Requests already running keep their original billing mode.'
           )}
         </CardDescription>
       </CardHeader>
@@ -195,15 +197,22 @@ function BillingModeForm(props: {
             if (!open && !mutation.isPending) setPending(null)
           }}
           title={t('Confirm billing mode change')}
-          desc={t(
-            'Switch eligible accounts to {{mode}}? Running requests keep their current mode while accounts finish their outstanding billing.',
-            {
-              mode:
-                pending?.target_mode === 'speed_first'
-                  ? t('Speed-first mode')
-                  : t('Strict mode'),
-            }
-          )}
+          desc={
+            props.status.retain_strict_responsibilities &&
+            pending?.target_mode === 'speed_first'
+              ? t(
+                  'Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.'
+                )
+              : t(
+                  'Switch eligible accounts to {{mode}}? Running requests keep their current mode while accounts finish their outstanding billing.',
+                  {
+                    mode:
+                      pending?.target_mode === 'speed_first'
+                        ? t('Speed-first mode')
+                        : t('Strict mode'),
+                  }
+                )
+          }
           confirmText={t('Request mode change')}
           isLoading={mutation.isPending}
           disabled={!props.status.can_switch}

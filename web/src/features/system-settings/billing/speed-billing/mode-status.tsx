@@ -100,6 +100,19 @@ export function BillingModeProgress(props: { status: BillingModeStatus }) {
           <AlertDescription>{t(status.reason)}</AlertDescription>
         </Alert>
       )}
+      {status.retain_strict_responsibilities &&
+        status.accounts?.retained_accounts !== undefined && (
+          <Alert>
+            <AlertDescription>
+              {t('Old strict billing awaiting closure: {{accounts}} accounts', {
+                accounts: formatNumber(
+                  status.accounts.retained_accounts,
+                  locale
+                ),
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
       {status.accounts && <BillingModeAccounts accounts={status.accounts} />}
       <StaticDataTable
         columns={columns}

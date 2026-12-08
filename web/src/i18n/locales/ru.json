@@ -10388,5 +10388,9 @@
     "Accounts awaiting a mode change": "Счета, ожидающие смены режима",
     "Showing up to 20 accounts that are waiting or need attention.": "Показано до 20 счетов, ожидающих переключения или требующих внимания.",
     "Offline node must reconnect or be retired after its process has stopped.": "Отключённый узел должен подключиться снова либо быть удалён из реестра после остановки процесса."
-  }
+  },
+  "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "Новые запросы могут перейти в скоростной режим, пока прежние строгие запросы и расчёты учитываются отдельно. Обратный переход ожидает их завершения.",
+  "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "Перевести новые запросы в скоростной режим? Прежние строгие запросы и расчёты будут учитываться до завершения или проверки.",
+  "Old strict billing awaiting closure: {{accounts}} accounts": "Прежние строгие расчёты к закрытию: {{accounts}} аккаунтов",
+  "Retained strict billing must be closed before switching back.": "Перед обратным переходом необходимо закрыть сохранённые строгие расчёты."
 }

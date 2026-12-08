@@ -10388,5 +10388,9 @@
     "Accounts awaiting a mode change": "Comptes en attente de changement de mode",
     "Showing up to 20 accounts that are waiting or need attention.": "Affichage de 20 comptes au maximum en attente ou nécessitant une intervention.",
     "Offline node must reconnect or be retired after its process has stopped.": "Le nœud hors ligne doit se reconnecter ou être retiré après l’arrêt confirmé de son processus."
-  }
+  },
+  "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "Les nouvelles requêtes peuvent passer en mode rapide tandis que les requêtes et comptes stricts antérieurs restent suivis séparément. Le retour attend leur clôture.",
+  "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "Passer les nouvelles requêtes en mode rapide ? Les requêtes et comptes stricts antérieurs restent suivis jusqu’au règlement ou à la vérification.",
+  "Old strict billing awaiting closure: {{accounts}} accounts": "Facturation stricte antérieure à clôturer : {{accounts}} comptes",
+  "Retained strict billing must be closed before switching back.": "La facturation stricte conservée doit être clôturée avant le retour."
 }

@@ -34,6 +34,9 @@ export function BillingModeAccounts(props: { accounts: Accounts }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const reasons: Record<string, string> = {
+    retained_strict_responsibilities: t(
+      'Retained strict billing must be closed before switching back.'
+    ),
     active_requests: t('Requests are still running'),
     speed_settlement_pending: t('Speed billing settlement is pending'),
     request_outcome_unknown: t('Request outcome needs review'),

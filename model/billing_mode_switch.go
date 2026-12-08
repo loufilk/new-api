@@ -72,13 +72,17 @@ func AdvanceBillingModeAccounts(ctx context.Context, limit int) error {
 func (r *billingModeGateRuntime) advance(ctx context.Context, userID int, target BillingModeControl, allowSwitch bool) error {
 	var stored BillingModeAccount
 	var token string
-	var publish, resume bool
+	var publish, resume, retained bool
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockForUpdate(tx).First(&stored, userID).Error; err != nil {
 			return err
 		}
 		// A prior COMMIT may have won even when its worker saw an error. Finish
 		// that exact durable generation before considering a newer target.
+		if stored.Phase == "publishing_retained" {
+			retained = true
+			return nil
+		}
 		if stored.Phase == "publishing" {
 			publish, token = true, stored.TransitionToken
 			return nil
@@ -102,7 +106,7 @@ func (r *billingModeGateRuntime) advance(ctx context.Context, userID int, target
 			if err != nil {
 				return err
 			}
-			state, err = r.operate(ctx, stored, "prepare", stored.EffectiveMode, stored.Generation, token)
+			state, err = r.operate(ctx, stored, "prepare_retained", stored.EffectiveMode, stored.Generation, token)
 			if err != nil {
 				return err
 			}
@@ -139,6 +143,42 @@ func (r *billingModeGateRuntime) advance(ctx context.Context, userID int, target
 		// evidence that can disappear when the speed hold's TTL elapses.
 		if stored.Blocker == "untracked_speed_hold" {
 			updates["phase"], updates["blocker"] = "blocked", stored.Blocker
+			return tx.Model(&stored).Updates(updates).Error
+		}
+		needsRetention := state.Requests > 0 || state.Unknown > 0
+		if target.RetainStrict && target.TargetMode == common.BillingModeSpeedFirst && stored.EffectiveMode == common.BillingModeStrict && !needsRetention {
+			blocker, err := billingModeOutstandingPG(ctx, tx, userID)
+			if err != nil {
+				return err
+			}
+			needsRetention = blocker != ""
+		}
+		if target.RetainStrict && target.TargetMode == common.BillingModeSpeedFirst && stored.EffectiveMode == common.BillingModeStrict && state.Pending == 0 && needsRetention {
+			if stored.Generation >= common.MaxWalletQuota {
+				return ErrBillingModeGateUnavailable
+			}
+			token, err = billingModeNonce()
+			if err != nil {
+				return err
+			}
+			state, err = r.operate(ctx, stored, "prepare_retained", stored.EffectiveMode, stored.Generation, token)
+			if err != nil {
+				return err
+			}
+			if state.Code != 0 {
+				return ErrBillingModeGateUnavailable
+			}
+			generation := BillingModeRetiredGeneration{UserID: userID, Generation: stored.Generation,
+				Mode: stored.EffectiveMode, NextGeneration: stored.Generation + 1, TargetRevision: target.Revision,
+				GateNonce: stored.GateNonce, TransitionToken: token, RequestsAtHandover: state.Requests, UnknownAtHandover: state.Unknown}
+			if err := tx.Create(&generation).Error; err != nil {
+				return err
+			}
+			stored.EffectiveMode, stored.Generation = common.BillingModeSpeedFirst, stored.Generation+1
+			stored.TransitionToken, stored.Phase = token, "publishing_retained"
+			updates["effective_mode"], updates["generation"], updates["applied_revision"] = stored.EffectiveMode, stored.Generation, target.Revision
+			updates["phase"], updates["blocker"], updates["transition_token"] = stored.Phase, "publication_pending", token
+			retained = true
 			return tx.Model(&stored).Updates(updates).Error
 		}
 		if state.Unknown != 0 {
@@ -214,6 +254,9 @@ func (r *billingModeGateRuntime) advance(ctx context.Context, userID int, target
 		// be unknown. A subsequent worker re-reads the durable generation.
 		return err
 	}
+	if retained {
+		return r.finishRetainedPublication(ctx, stored)
+	}
 	if publish {
 		if token == "" {
 			return fmt.Errorf("%w: transition_owner_missing", ErrBillingModeGateUnavailable)
@@ -241,8 +284,14 @@ func billingModeOutstandingPG(ctx context.Context, tx *gorm.DB, userID int) (str
 		return "database_not_qualified", nil
 	}
 	var count int64
+	if err := tx.WithContext(ctx).Model(&BillingModeRetiredGeneration{}).Where("user_id = ? AND closed_at = 0", userID).Count(&count).Error; err != nil {
+		return "", err
+	}
+	if count > 0 {
+		return "retained_strict_responsibilities", nil
+	}
 	if err := tx.WithContext(ctx).Model(&BillingFinalization{}).Where("user_id = ? AND state NOT IN ?", userID,
-		[]string{BillingSettled, BillingRefunded, BillingTaskOwned}).Count(&count).Error; err != nil {
+		[]string{BillingSettled, BillingRefunded, BillingTaskOwned, BillingOperatorClosed}).Count(&count).Error; err != nil {
 		return "", err
 	}
 	if count != 0 {

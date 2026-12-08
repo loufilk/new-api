@@ -331,3 +331,43 @@ test('a failed status refresh removes mode actions until a successful retry', as
     screen.queryByRole('button', { name: 'Change billing mode' })
   ).not.toBeInTheDocument()
 })
+
+test('retained strict bills remain visible after new request modes are applied', async () => {
+  const status: BillingModeStatus = {
+    ...billingModeFixture,
+    target_mode: 'speed_first',
+    retain_strict_responsibilities: true,
+    accounts: {
+      enrolled: 2,
+      waiting: 0,
+      blocked: 0,
+      ready: true,
+      strict: 0,
+      speed_first: 2,
+      retained_accounts: 1,
+    },
+  }
+  const { response, user } = renderControl(status)
+  expect(await screen.findByText('Billing mode applied')).toBeVisible()
+  expect(
+    screen.getByText('Old strict billing awaiting closure: 1 accounts')
+  ).toBeVisible()
+  response.status = {
+    ...status,
+    accounts: {
+      ...status.accounts,
+      enrolled: 2,
+      strict: 0,
+      speed_first: 2,
+      waiting: 0,
+      blocked: 0,
+      ready: true,
+      retained_accounts: 0,
+    },
+  }
+  await user.click(screen.getByRole('button', { name: 'Refresh mode status' }))
+  expect(
+    await screen.findByText('Old strict billing awaiting closure: 0 accounts')
+  ).toBeVisible()
+  expect(screen.getByText('Billing mode applied')).toBeVisible()
+})

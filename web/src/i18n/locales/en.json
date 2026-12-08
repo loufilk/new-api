@@ -10388,5 +10388,9 @@
     "Accounts awaiting a mode change": "Accounts awaiting a mode change",
     "Showing up to 20 accounts that are waiting or need attention.": "Showing up to 20 accounts that are waiting or need attention.",
     "Offline node must reconnect or be retired after its process has stopped.": "Offline node must reconnect or be retired after its process has stopped."
-  }
+  },
+  "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.",
+  "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.",
+  "Old strict billing awaiting closure: {{accounts}} accounts": "Old strict billing awaiting closure: {{accounts}} accounts",
+  "Retained strict billing must be closed before switching back.": "Retained strict billing must be closed before switching back."
 }

@@ -154,6 +154,9 @@ func claimBillingFinalizationTx(tx *gorm.DB, receipt BillingFinalization) (*Bill
 	if !sameBillingIdentity(stored, receipt) {
 		return nil, billingRefundReviewError("identity_mismatch", "billing finalization identity mismatch")
 	}
+	if stored.State == BillingOperatorClosed {
+		return nil, ErrBillingFinalized
+	}
 	if stored.State == receipt.State {
 		stored.State = "building"
 	} else {

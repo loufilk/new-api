@@ -10388,5 +10388,9 @@
     "Accounts awaiting a mode change": "モード変更待ちのアカウント",
     "Showing up to 20 accounts that are waiting or need attention.": "切り替え待ちまたは対応が必要なアカウントを最大20件表示します。",
     "Offline node must reconnect or be retired after its process has stopped.": "オフラインのノードは再接続するか、プロセスの停止を確認してから登録を解除してください。"
-  }
+  },
+  "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "新しいリクエストは速度優先に切り替わり、以前の strict リクエストと請求は個別に追跡されます。元に戻すには未完了の処理の完了を待ちます。",
+  "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "新しいリクエストを速度優先に切り替えますか？以前の strict リクエストと請求は、精算または確認が完了するまで追跡されます。",
+  "Old strict billing awaiting closure: {{accounts}} accounts": "未完了の旧 strict 請求：{{accounts}} アカウント",
+  "Retained strict billing must be closed before switching back.": "元に戻す前に、保持された strict 請求を完了する必要があります。"
 }

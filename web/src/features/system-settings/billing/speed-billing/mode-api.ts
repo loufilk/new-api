@@ -34,6 +34,7 @@ export const billingModeChangeSchema = z.object({
 export type BillingModeChange = z.infer<typeof billingModeChangeSchema>
 
 const controlSchema = z.object({
+  retain_strict_responsibilities: z.boolean().optional(),
   target_mode: billingModeSchema,
   revision,
   updated_at: count,
@@ -74,6 +75,7 @@ export const billingModeStatusSchema = controlSchema.extend({
   ),
   accounts: z
     .object({
+      retained_accounts: count.optional(),
       enrolled: count,
       strict: count,
       speed_first: count,
