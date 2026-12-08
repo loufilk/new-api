@@ -1,0 +1,49 @@
+{
+  "phase": "public_pages_and_first_root_session",
+  "source_commit": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "browser": "CUA cloud Chrome through managed Sites preview",
+  "preview_origin": "http://127.0.0.1:4173",
+  "started_at_utc": "2026-12-08T03:12:57.397Z",
+  "latest_completed_page_at_utc": "2026-12-08T03:21:42.252Z",
+  "public_linked_instances_observed": 67,
+  "public_linked_instances_missing": [],
+  "observations": "public-observed.tsv",
+  "root_observed": [
+    {
+      "path": "/dashboard/overview",
+      "status": "rendered",
+      "session": "genuine main API login cookies followed by frontend auth refresh",
+      "visible_version": "v1.0.0-rc.51.chuanapi.im.23",
+      "visible_root_navigation": true,
+      "password_ui_submission_exercised": false
+    }
+  ],
+  "additional_defects": [
+    {
+      "path": "/about",
+      "entry": "public header About link",
+      "observed": "repeated full-document navigation to the same /about URL; only loading text visible",
+      "initial_status": "failed",
+      "browser_issue_id": "b6600fb5-db53-4ac4-8465-3c9339246402",
+      "cause": "beforeLoad redirected location.href to itself with reloadDocument=true",
+      "resolution": "minimal route/component and navigation repair in progress; later phase must verify fresh build"
+    }
+  ],
+  "infrastructure_events": [
+    {
+      "attempted_path": "/system-settings/auth/canvas",
+      "observed": "navigation and DOM snapshot timed out; browser tab later became a chrome error page and a new tab remained blank",
+      "browser_issue_id": "ead86a81-1e1c-4f71-81be-51a6d9ae539f",
+      "cli_status": {"launch_id": null, "version": 1, "work_listening": false},
+      "product_failure_established": false,
+      "next_action": "restore managed preview after build repair and repeat the actual page check"
+    }
+  ],
+  "special_state_pages_remaining": ["/oauth", "/reset", "/user/reset", "/agent-pay/$publicID", "/oauth/$provider", "/setup"],
+  "scope_notes": [
+    "48 guide pages were each opened and checked for rendered title and content; shared copy/search/anchor/navigation controls were exercised on representative pages.",
+    "OTP without a pending login challenge correctly returned to sign-in; this is distinct from completing an OTP form.",
+    "Privacy policy and user agreement displayed their real unconfigured state.",
+    "HTTP 200 was not used as a substitute for browser rendering or interaction evidence."
+  ]
+}

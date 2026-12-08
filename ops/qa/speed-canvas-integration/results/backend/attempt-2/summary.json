@@ -1,0 +1,81 @@
+{
+  "status": "PASS",
+  "source_commit": "578657d1a72e73dba4ec7c04f5d3cb4c4cfd63e0",
+  "source_tree": "a20a0fb7ef9a25d95d2696c74b4a4db8d23f83c0",
+  "source_backend_patch_sha256": "7d029f13dbc1f356c06157f9af8457835f74abe4012b4edb0ec2c8d73667084f",
+  "runtime": "go1.27.4 linux/amd64",
+  "database": "PostgreSQL 18.6 (fsync=on,synchronous_commit=on,full_page_writes=on)",
+  "redis": "8.8.0",
+  "suites": [
+    {
+      "suite": "canvaslink",
+      "status": "pass",
+      "elapsed_seconds": 4.689,
+      "top_level_tests": 33,
+      "leaf_cases": 65,
+      "all_test_pass_markers": 75,
+      "failures": [],
+      "skips": []
+    },
+    {
+      "suite": "architecture",
+      "status": "pass",
+      "elapsed_seconds": 0.139,
+      "top_level_tests": 1,
+      "leaf_cases": 1,
+      "all_test_pass_markers": 1,
+      "failures": [],
+      "skips": []
+    },
+    {
+      "suite": "router",
+      "status": "pass",
+      "elapsed_seconds": 0.125,
+      "top_level_tests": 1,
+      "leaf_cases": 1,
+      "all_test_pass_markers": 1,
+      "failures": [],
+      "skips": []
+    },
+    {
+      "suite": "password-recovery",
+      "status": "pass",
+      "elapsed_seconds": 1.738,
+      "top_level_tests": 3,
+      "leaf_cases": 4,
+      "all_test_pass_markers": 5,
+      "failures": [],
+      "skips": []
+    },
+    {
+      "suite": "email-identity",
+      "status": "pass",
+      "elapsed_seconds": 0.77,
+      "top_level_tests": 2,
+      "leaf_cases": 2,
+      "all_test_pass_markers": 2,
+      "failures": [],
+      "skips": []
+    },
+    {
+      "suite": "verification",
+      "status": "pass",
+      "elapsed_seconds": 0.012,
+      "top_level_tests": 2,
+      "leaf_cases": 2,
+      "all_test_pass_markers": 2,
+      "failures": [],
+      "skips": []
+    }
+  ],
+  "totals": {
+    "top_level_tests": 42,
+    "leaf_cases": 75,
+    "all_test_pass_markers": 86,
+    "failed_cases": 0,
+    "skipped_cases": 0
+  },
+  "harness_path": "ops/qa/speed-canvas-integration/results/backend/run-focused.sh",
+  "harness_sha256": "70c8750113bfd5ef7534b664968c68330600e8e509ff98b42c77a0667c80583b",
+  "source_manifest_sha256": "295c51f8de3728f1b0b0f459c8126df65ebb6c5161558e0c83d7b1771860cdd7"
+}

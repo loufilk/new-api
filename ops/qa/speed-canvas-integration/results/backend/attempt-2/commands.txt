@@ -1,0 +1,6 @@
+go test -p 1 -tags api_only -count=1 -json -timeout=120s ./modules/canvaslink
+go test -p 1 -tags api_only -count=1 -json -run ^TestCanvasLinkModuleBoundary$ -timeout=60s ./architecture
+go test -p 1 -tags api_only -count=1 -json -run ^TestAccessTokenRouteRulesCoverEveryDashboardRoute$ -timeout=60s ./router
+go test -p 1 -tags api_only -count=1 -json -run ^Test(PasswordRecovery|CoreAccountPasswordRecoveryContracts) -timeout=120s ./controller
+go test -p 1 -tags api_only -count=1 -json -run ^TestEmail(Identity|Login) -timeout=120s ./model
+go test -p 1 -tags api_only -count=1 -json -run ^TestConsumeVerificationCode -timeout=60s ./common

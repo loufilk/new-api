@@ -48,10 +48,22 @@ func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.Han
 		middleware.Cache(),
 		middleware.ServeFrontendFiles(frontendFS),
 		func(c *gin.Context) {
+			// Canvas Studio links back to this historical console entry. Keep
+			// the compatibility redirect exact so nested SPA and plugin routes
+			// retain their existing behavior.
+			requestPath := c.Request.URL.Path
+			if (c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead) && (requestPath == "/console" || requestPath == "/console/") {
+				target := "/dashboard/overview"
+				if query := c.Request.URL.Query().Encode(); query != "" {
+					target += "?" + query
+				}
+				c.Header("Cache-Control", "no-store")
+				c.Redirect(http.StatusFound, target)
+				return
+			}
 			// A missing build asset must not receive the SPA shell. Preserve
 			// plugin dispatch precedence, and reject encoded/dot-segment
 			// static paths without changing legitimate nested SPA routes.
-			requestPath := c.Request.URL.Path
 			cleanPath := path.Clean(requestPath)
 			if strings.HasPrefix(requestPath, "/static/") || cleanPath == "/static" || strings.HasPrefix(cleanPath, "/static/") {
 				c.Header("Cache-Control", "no-store")

@@ -1,0 +1,155 @@
+{
+  "status": "counts_unchanged",
+  "captured_at_utc": "2026-12-08T04:07:27.267662+00:00",
+  "method": "Read original Go JSON run/completion intervals and compare prefix-derived parent names. No completed sibling was counted as a parent; every prefix-derived parent in these suites is a top-level test. Pause events are retained in the review. No tests were re-executed.",
+  "suites": [
+    {
+      "suite": "backend",
+      "top_level_passed": 42,
+      "leaf_passed": 75,
+      "pass_markers": 86,
+      "pause_events": 0,
+      "prefix_collisions": [],
+      "files": [
+        {
+          "path": "backend/attempt-2/architecture.jsonl",
+          "sha256": "5668002e2d728aee9997b236b3dec60c2dd7d148281427a5fbad0dc3055092b2",
+          "top_level_passed": 1,
+          "leaf_passed": 1,
+          "pass_markers": 1,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "backend/attempt-2/canvaslink.jsonl",
+          "sha256": "f3d6b4f721eea666151da778afcf4c789c82aae87601fd172cbabe04ceb64365",
+          "top_level_passed": 33,
+          "leaf_passed": 65,
+          "pass_markers": 75,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "backend/attempt-2/email-identity.jsonl",
+          "sha256": "48d07e83f08846e2450c5127682c15a4df17b8d85bcb4afd63ddca4152af7783",
+          "top_level_passed": 2,
+          "leaf_passed": 2,
+          "pass_markers": 2,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "backend/attempt-2/password-recovery.jsonl",
+          "sha256": "cc36ea0c7300e6a6c5c3823e9ac385503880675ede98f69e098204090cd2bda6",
+          "top_level_passed": 3,
+          "leaf_passed": 4,
+          "pass_markers": 5,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "backend/attempt-2/router.jsonl",
+          "sha256": "efa982efa2f81870ccbb78d3f4de1c8c6c6ff3c1b72721415481a335e659e27b",
+          "top_level_passed": 1,
+          "leaf_passed": 1,
+          "pass_markers": 1,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "backend/attempt-2/verification.jsonl",
+          "sha256": "64f5687207ed2259c485f97fa2d6e5d7db9d4c18616c690d804393915f9e4e96",
+          "top_level_passed": 2,
+          "leaf_passed": 2,
+          "pass_markers": 2,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        }
+      ]
+    },
+    {
+      "suite": "upstream",
+      "top_level_passed": 34,
+      "leaf_passed": 111,
+      "pass_markers": 128,
+      "pause_events": 20,
+      "prefix_collisions": [],
+      "files": [
+        {
+          "path": "upstream/claude-converter-entries.jsonl",
+          "sha256": "ba263098d782cc363e63b8f01f2607834ad35ac9fc3c264cb1a724f4ba8a878b",
+          "top_level_passed": 6,
+          "leaf_passed": 26,
+          "pass_markers": 32,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "upstream/claude-schema-toolconv.jsonl",
+          "sha256": "9e612142dd4fe8446b20489b6e7c212d4c380cd49c17aca4c78366b4c010a24a",
+          "top_level_passed": 7,
+          "leaf_passed": 15,
+          "pass_markers": 18,
+          "pause_events": 12,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "upstream/gemini-inline-usage-terminal-failure.jsonl",
+          "sha256": "779126d338a318c72a124e8af0c77186363e7f86e8a38bba1b837249fb28f80e",
+          "top_level_passed": 21,
+          "leaf_passed": 70,
+          "pass_markers": 78,
+          "pause_events": 8,
+          "parent_names_containing_slash": []
+        }
+      ]
+    },
+    {
+      "suite": "speed",
+      "top_level_passed": 22,
+      "leaf_passed": 40,
+      "pass_markers": 45,
+      "pause_events": 0,
+      "prefix_collisions": [],
+      "files": [
+        {
+          "path": "speed/attempt-2/common-config.jsonl",
+          "sha256": "7b0cd0713679b86dca9a8dd775104a07638d0a13b4df48195ce071b26db89a1d",
+          "top_level_passed": 1,
+          "leaf_passed": 5,
+          "pass_markers": 6,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "speed/attempt-2/model-accounting-admission-startup.jsonl",
+          "sha256": "4ca324ce20d2e86da1dcd7d7463158ac15103e07b712fef967534a0b028609b5",
+          "top_level_passed": 13,
+          "leaf_passed": 16,
+          "pass_markers": 18,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "speed/attempt-2/output-estimate.jsonl",
+          "sha256": "7a7ac345f70efec0b9521222a528988b4d029bd2d3ebff6ff7b87b033b1ae671",
+          "top_level_passed": 1,
+          "leaf_passed": 11,
+          "pass_markers": 12,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        },
+        {
+          "path": "speed/attempt-2/service-session-task.jsonl",
+          "sha256": "0cf36dfc6edfaa6b968120365e1c894862e65a8b17e0892229f1c01a04fb1f71",
+          "top_level_passed": 7,
+          "leaf_passed": 8,
+          "pass_markers": 9,
+          "pause_events": 0,
+          "parent_names_containing_slash": []
+        }
+      ]
+    }
+  ],
+  "console_correction": "Console route cases contain literal slash characters in t.Run names and require event-hierarchy/source-calibrated case counts; their separate correction does not change these suites."
+}

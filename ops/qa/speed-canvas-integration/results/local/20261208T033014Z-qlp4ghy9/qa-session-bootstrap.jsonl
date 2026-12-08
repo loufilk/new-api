@@ -1,0 +1,4 @@
+{"at_utc": "2026-12-08T03:30:42.863169+00:00", "role": "root", "user_id": 88101, "real_password_api_login": true, "real_totp_api_verification": false, "genuine_cookie_forwarded": true, "password_ui_submission_exercised": false}
+{"at_utc": "2026-12-08T03:30:42.939810+00:00", "role": "member", "user_id": 88102, "real_password_api_login": true, "real_totp_api_verification": false, "genuine_cookie_forwarded": true, "password_ui_submission_exercised": false}
+{"at_utc": "2026-12-08T03:30:42.979133+00:00", "role": "agent", "user_id": 88103, "real_password_api_login": true, "real_totp_api_verification": false, "genuine_cookie_forwarded": true, "password_ui_submission_exercised": false}
+{"at_utc": "2026-12-08T03:30:43.021552+00:00", "role": "mfa", "user_id": 88104, "real_password_api_login": true, "real_totp_api_verification": true, "genuine_cookie_forwarded": true, "password_ui_submission_exercised": false}

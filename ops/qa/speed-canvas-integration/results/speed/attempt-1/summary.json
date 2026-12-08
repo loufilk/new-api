@@ -1,0 +1,21 @@
+{
+  "status": "deferred_resource_coordination",
+  "started_unix": 1796700302,
+  "suites": [],
+  "postgres_port": 56661,
+  "redis_port": 56662,
+  "fixture_dir": "/workspace/scratch/7d6b6c3a08e2/runtime/speed-regression-20261208-1",
+  "ui_fixture_shared": false,
+  "production_load_test": false,
+  "runner_sha256": "30c3b7b3b28b5a34d6be44c4b6e770de452ef77b0c008917844c7d3e54b63454",
+  "source_commit": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "source_tree": "d3dc33b9ac61ed90881e95cf76e9e3ca441c0599",
+  "source_changes": "M model/speed_billing_postgres_test.go\n M web/src/hooks/__tests__/use-top-nav-links.test.tsx\n M web/src/hooks/use-top-nav-links.ts\n M web/src/routes/about/index.tsx\n?? ops/qa/speed-canvas-integration/\n?? web/src/features/about/__tests__/",
+  "interruption": "Stopped at parent request while shared frontend build and UI recovery were active. No database initialization or test execution had begun.",
+  "test_execution_started": false,
+  "cleanup": {
+    "postgres": "not_started",
+    "redis": "not_started"
+  },
+  "interruption_exit_code": 130
+}

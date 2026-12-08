@@ -1,0 +1,12 @@
+{"Time":"2026-12-08T11:56:59.883891286+09:00","Action":"start","Package":"github.com/QuantumNous/new-api/common"}
+{"Time":"2026-12-08T11:56:59.894671332+09:00","Action":"run","Package":"github.com/QuantumNous/new-api/common","Test":"TestConsumeVerificationCodeOnlyOneConcurrentAttemptCanSucceed"}
+{"Time":"2026-12-08T11:56:59.894741077+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/common","Test":"TestConsumeVerificationCodeOnlyOneConcurrentAttemptCanSucceed","Output":"=== RUN   TestConsumeVerificationCodeOnlyOneConcurrentAttemptCanSucceed\n","OutputType":"frame"}
+{"Time":"2026-12-08T11:56:59.894765924+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/common","Test":"TestConsumeVerificationCodeOnlyOneConcurrentAttemptCanSucceed","Output":"--- PASS: TestConsumeVerificationCodeOnlyOneConcurrentAttemptCanSucceed (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T11:56:59.89476971+09:00","Action":"pass","Package":"github.com/QuantumNous/new-api/common","Test":"TestConsumeVerificationCodeOnlyOneConcurrentAttemptCanSucceed","Elapsed":0}
+{"Time":"2026-12-08T11:56:59.894777832+09:00","Action":"run","Package":"github.com/QuantumNous/new-api/common","Test":"TestConsumeVerificationCodeRejectsExpiredAndWrongPurpose"}
+{"Time":"2026-12-08T11:56:59.894779915+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/common","Test":"TestConsumeVerificationCodeRejectsExpiredAndWrongPurpose","Output":"=== RUN   TestConsumeVerificationCodeRejectsExpiredAndWrongPurpose\n","OutputType":"frame"}
+{"Time":"2026-12-08T11:56:59.894801027+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/common","Test":"TestConsumeVerificationCodeRejectsExpiredAndWrongPurpose","Output":"--- PASS: TestConsumeVerificationCodeRejectsExpiredAndWrongPurpose (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T11:56:59.894803441+09:00","Action":"pass","Package":"github.com/QuantumNous/new-api/common","Test":"TestConsumeVerificationCodeRejectsExpiredAndWrongPurpose","Elapsed":0}
+{"Time":"2026-12-08T11:56:59.894805284+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/common","Output":"PASS\n","OutputType":"frame"}
+{"Time":"2026-12-08T11:56:59.895436104+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/common","Output":"ok  \tgithub.com/QuantumNous/new-api/common\t0.011s\n"}
+{"Time":"2026-12-08T11:56:59.895461973+09:00","Action":"pass","Package":"github.com/QuantumNous/new-api/common","Elapsed":0.012}

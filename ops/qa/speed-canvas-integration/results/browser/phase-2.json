@@ -1,0 +1,159 @@
+{
+  "status": "all_159_inventory_entries_observed",
+  "base_commit": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "production_index_sha256": "0a17d3061cfaea6b036015d4b79f1abec74c0c9d172133f35af39b73d673b53c",
+  "main_binary_sha256": "1d7b7ff434dd6737714d4e650fc7676090739354cd67a56a30e76b8ac4b1c399",
+  "browser_origin": "http://127.0.0.1:4173",
+  "observation_method": "Actual browser navigation, rendered DOM/accessibility text, representative screenshots and direct UI actions against the full application.",
+  "inventory": {
+    "route_templates": 65,
+    "instances": 159,
+    "guest": 74,
+    "member": 26,
+    "root": 58,
+    "agent": 1
+  },
+  "coverage_check": {
+    "previous_158_entry_inventory": {
+      "guest": {
+        "expected": 73,
+        "observed": 73
+      },
+      "member": {
+        "expected": 26,
+        "observed": 26
+      },
+      "root": {
+        "expected": 58,
+        "observed": 58
+      },
+      "agent": {
+        "expected": 1,
+        "observed": 1
+      }
+    },
+    "about": {
+      "observed_at_utc": "2026-12-08T03:36:03.931Z",
+      "session_role": "root",
+      "public_route": true,
+      "heading": "未设置关于内容",
+      "status": "fixed_route_rendered_stably"
+    }
+  },
+  "artifacts": [
+    "public-observed.tsv",
+    "authenticated-observed.tsv",
+    "phase-1.json"
+  ],
+  "special_routes": [
+    {
+      "path": "/reset",
+      "observed_at_utc": "2026-12-08T03:47:29.533Z",
+      "result": "valid recovery link renders confirmation form",
+      "completion_scope": "confirmation view; credential change was not submitted in browser"
+    },
+    {
+      "path": "/user/reset",
+      "observed_at_utc": "2026-12-08T03:47:30.533Z",
+      "result": "legacy recovery link renders same confirmation form with separate fixture account",
+      "completion_scope": "confirmation view"
+    },
+    {
+      "path": "/agent-pay/$publicID",
+      "observed_at_utc": "2026-12-08T03:47:45.788Z",
+      "result": "private fixture order displays QA product, USD1 quota and CNY10 payment button",
+      "completion_scope": "order display; no payment settlement"
+    },
+    {
+      "path": "/setup",
+      "observed_at_utc": "2026-12-08T03:47:57.934Z",
+      "result": "independent uninitialized PostgreSQL instance; database step, administrator form, empty username validation",
+      "completion_scope": "first two steps and validation"
+    },
+    {
+      "path": "/oauth",
+      "observed_at_utc": "2026-12-08T03:48:11.490Z",
+      "result": "missing code returns to sign-in with OAuth failure"
+    },
+    {
+      "path": "/oauth/$provider",
+      "tested_path": "/oauth/github",
+      "observed_at_utc": "2026-12-08T03:48:15.874Z",
+      "result": "missing code returns to sign-in with failure"
+    },
+    {
+      "path": "/oauth/plugin/$key/callback",
+      "tested_path": "/oauth/plugin/sora/callback",
+      "role": "member",
+      "observed_at_utc": "2026-12-08T03:48:32.337Z",
+      "result": "real callback API rejects missing channel sensitive-write permission and renders explicit error"
+    }
+  ],
+  "interactions": [
+    {
+      "flow": "Canvas settings persistence",
+      "result": "PASS",
+      "details": "Expanded advanced fields; changed key name Canvas Studio → Canvas Studio QA; saved via actual admin API; reloaded and observed persistence; restored Canvas Studio and saved."
+    },
+    {
+      "flow": "Canvas admin authorization",
+      "result": "PASS",
+      "details": "Ordinary member navigating directly to /system-settings/auth/canvas reaches /403."
+    },
+    {
+      "flow": "Playground SSE",
+      "result": "PASS",
+      "observed_at_utc": "2026-12-08T03:46:10.496Z",
+      "details": "Selected gpt-qa-chat and submitted browser prompt; response 本地模型联调成功。; UI reported160ms and4 output tokens; local fixture provider."
+    },
+    {
+      "flow": "Image generation and preview",
+      "result": "PASS",
+      "observed_at_utc": "2026-12-08T03:46:29.815Z",
+      "details": "Used QA member key and gpt-image-1; actual relay request returned fixture image; result history and full preview show1×1 actual dimensions and generation parameters."
+    },
+    {
+      "flow": "Key creation form",
+      "result": "PASS",
+      "details": "Opened actual create form, group picker and advanced section; no new credential required for this view test."
+    },
+    {
+      "flow": "Support ticket details",
+      "result": "PASS",
+      "details": "Loaded fixture ticket #1, customer/staff messages and reply composer."
+    },
+    {
+      "flow": "Agent pricing preview",
+      "result": "PASS",
+      "details": "USD1 quota/CNY10 price → cost CNY0.90/fee CNY0.10; confirmation screen with return-to-edit; no new payment link created."
+    },
+    {
+      "flow": "Agent center and records",
+      "result": "PASS",
+      "details": "Actual center/records navigation, USD99 balance, existing code and pending public order."
+    },
+    {
+      "flow": "Channel cross-tab validation",
+      "result": "PASS",
+      "details": "OpenAI create drawer exposes4 tabs; empty submit from routing/mapping returns to connection/model tab, marks tab error, displays required-model message."
+    },
+    {
+      "flow": "Personal pricing navigation",
+      "result": "OBSERVED_UX_FRICTION",
+      "details": "User row menu has no pricing deep link. Pricing page defaults to market display. Personal ratio requires search then selecting same user. Refresh resets tab/user."
+    },
+    {
+      "flow": "Dashboard range",
+      "result": "PASS",
+      "details": "Root user consumption chart and7-day range inspected."
+    }
+  ],
+  "testing_boundaries": [
+    "Route coverage means each inventory entry was opened and its rendered state inspected; it is not a claim that all possible actions and success/error branches were executed.",
+    "UI session setup called real login and refresh APIs through the QA helper; direct username/password UI submission and the in-memory OTP challenge were not exercised.",
+    "External OAuth/provider success, payment settlement and object-store archiving require their corresponding configured services.",
+    "This phase covers desktop rendering; mobile responsiveness remains part of the separate simplification proposal."
+  ],
+  "privacy": "Recovery tokens, public-order fragment tokens, usable keys, cookies and full redemption codes are omitted from committed evidence.",
+  "qa_services": "Isolated PostgreSQL18.6/Redis8.8, real main application; model provider returns deterministic fixture data."
+}

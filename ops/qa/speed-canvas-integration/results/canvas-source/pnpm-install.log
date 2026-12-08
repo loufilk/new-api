@@ -1,0 +1,22 @@
+Scope: 8 of 22 workspace projects
+? Verifying lockfile against supply-chain policies (1233 entries)...
+Update available! 12.6.0 → 12.26.0.
+Changelog: https://pnpm.io/v/12.26.0
+To update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -
+✓ Lockfile passes supply-chain policies (1233 entries in 12.2s)
+Lockfile is up to date, resolution step is skipped
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /workspace/scratch/7d6b6c3a08e2/runtime/pnpm-store/v11
+  Virtual store is at:             node_modules/.pnpm
+Progress: resolved 888, reused 0, downloaded 479, added 512
+Packages: +888
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 888, reused 0, downloaded 822, added 888, done
+
+devDependencies:
++ eslint 10.13.0
++ tsx 4.23.15
++ typescript 6.0.3
++ typescript-eslint 8.72.1
+
+Done in 14.6s using pnpm v12.6.0

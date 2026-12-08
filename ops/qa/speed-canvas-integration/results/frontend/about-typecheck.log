@@ -1,0 +1,2 @@
+$ tsc -b --singleThreaded --builders "1"
+error: script "check" was terminated by signal SIGKILL (Forced quit)

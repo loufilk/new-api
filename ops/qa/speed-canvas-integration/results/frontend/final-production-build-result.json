@@ -1,0 +1,26 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "run",
+    "build"
+  ],
+  "env": {
+    "GOMAXPROCS": "1",
+    "GOGC": "30",
+    "GOMEMLIMIT": "512MiB",
+    "RAYON_NUM_THREADS": "1",
+    "VITE_REACT_APP_VERSION": "v1.0.0-rc.51.chuanapi.im.23"
+  },
+  "exit_code": 0,
+  "timeout_seconds": 180,
+  "timed_out": false,
+  "duration_seconds": 21.39,
+  "finished_at_utc": "2026-12-08T03:59:15.325513+00:00",
+  "source_head": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "source_tree_sha256": "f64bf651efa3ed31959c865fe0449fe2d9509b172ddb71bc5004c9553c253d7c",
+  "source_manifest": "final-build-source-sha256.json",
+  "index_html_sha256": "4ff8b8cd26c386128038fd802e05ec608dbe268b3d438391520c8b9293a26a41",
+  "dist_files": 2028,
+  "dist_tree_sha256": "db8cd125aafaee77895a1c95ead19dc376e299a9a5c1d1dcc515fba4a0abc1c1",
+  "source_changed_during_build": []
+}

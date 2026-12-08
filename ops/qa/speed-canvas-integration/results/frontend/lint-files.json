@@ -1,0 +1,19 @@
+[
+  "src/extensions/bootstrap.ts",
+  "src/extensions/canvas/index.ts",
+  "src/extensions/sidebar-navigation.ts",
+  "src/features/canvas-link/__tests__/consent.test.tsx",
+  "src/features/canvas-link/__tests__/search.test.ts",
+  "src/features/canvas-link/api.ts",
+  "src/features/canvas-link/hooks/use-canvas-site-url.ts",
+  "src/features/canvas-link/index.tsx",
+  "src/features/canvas-link/search.ts",
+  "src/features/system-settings/auth/canvas-integration/__tests__/panel.test.tsx",
+  "src/features/system-settings/auth/canvas-integration/api.ts",
+  "src/features/system-settings/auth/canvas-integration/index.tsx",
+  "src/features/system-settings/auth/index.tsx",
+  "src/features/system-settings/auth/section-registry.tsx",
+  "src/hooks/use-sidebar-data.ts",
+  "src/main.tsx",
+  "src/routes/_authenticated/canvas-link.tsx"
+]

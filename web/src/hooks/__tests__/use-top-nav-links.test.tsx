@@ -61,6 +61,13 @@ afterEach(() => {
   queryClients.splice(0).forEach((client) => client.clear())
 })
 
+test('About opens its internal page without requesting a document reload', () => {
+  const { result } = renderNavLinks({})
+  const about = findLink(result.current, 'About')
+  expect(about?.href).toBe('/about')
+  expect(about?.documentNavigation).not.toBe(true)
+})
+
 describe('top navigation docs entry', () => {
   test('a blank docs configuration falls back to the built-in /help SPA route', () => {
     const { result } = renderNavLinks({})

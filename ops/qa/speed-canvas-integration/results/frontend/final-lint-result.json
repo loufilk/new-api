@@ -1,0 +1,28 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "node_modules/oxlint/bin/oxlint",
+    "-c",
+    ".oxlintrc.json",
+    "src/extensions/bootstrap.ts",
+    "src/extensions/canvas/index.ts",
+    "src/extensions/sidebar-navigation.ts",
+    "src/features/canvas-link/__tests__/consent.test.tsx",
+    "src/features/canvas-link/__tests__/search.test.ts",
+    "src/features/canvas-link/api.ts",
+    "src/features/canvas-link/hooks/use-canvas-site-url.ts",
+    "src/features/canvas-link/index.tsx",
+    "src/features/canvas-link/search.ts",
+    "src/features/system-settings/auth/canvas-integration/__tests__/panel.test.tsx",
+    "src/features/system-settings/auth/canvas-integration/api.ts",
+    "src/features/system-settings/auth/canvas-integration/index.tsx",
+    "src/features/system-settings/auth/index.tsx",
+    "src/features/system-settings/auth/section-registry.tsx",
+    "src/hooks/use-sidebar-data.ts",
+    "src/main.tsx",
+    "src/routes/_authenticated/canvas-link.tsx"
+  ],
+  "exit_code": 0,
+  "files": 17,
+  "finished_at_utc": "2026-12-08T03:00:57.969491+00:00"
+}

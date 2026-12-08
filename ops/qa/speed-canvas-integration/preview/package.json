@@ -1,0 +1,8 @@
+{
+  "name": "newapi-canvas-isolated-qa-preview",
+  "private": true,
+  "scripts": {
+    "dev": "python3 ../run-local.py --resume-latest --with-canvas --with-setup --canvas-same-origin-preview",
+    "dev:dual-port": "python3 ../run-local.py --resume-latest --with-canvas --with-setup"
+  }
+}

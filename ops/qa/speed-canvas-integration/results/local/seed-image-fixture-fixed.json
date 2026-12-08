@@ -1,0 +1,21 @@
+{
+  "started_utc": "2026-12-08T03:13:57.178955+00:00",
+  "finished_utc": "2026-12-08T03:14:06.027883+00:00",
+  "exit_code": 0,
+  "fixture_expression": "tier(\"qa\", fixed(0.01)) * image_count",
+  "seed_source_sha256": "1b1224481d36260572fba318921f9d9a7fadb248db3a559854764131830b635b",
+  "command": [
+    "go",
+    "build",
+    "-p",
+    "1",
+    "-buildvcs=true",
+    "-tags",
+    "speed_canvas_qa",
+    "-o",
+    "<private-runtime>/seed-image-fixture-fixed",
+    "./ops/qa/speed-canvas-integration/fixtures"
+  ],
+  "prepared_runtime_seed_unchanged": true,
+  "binary_sha256": "624280d2ab092e2b3789a17f4fb9777e7b3c480a11fd01180368811112da2f02"
+}

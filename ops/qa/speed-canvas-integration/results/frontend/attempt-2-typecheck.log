@@ -1,0 +1,5 @@
+$ tsc -b --singleThreaded --builders "1"
+src/features/canvas-link/search.ts(36,8): error TS7053: Element implicitly has an 'any' type because expression of type '"redirect_uri" | "state"' can't be used to index type 'AnySchema'.
+  Property 'redirect_uri' does not exist on type 'AnySchema'.
+src/features/system-settings/auth/canvas-integration/__tests__/panel.test.tsx(107,50): error TS2698: Spread types may only be created from object types.
+error: script "check" exited with code 1

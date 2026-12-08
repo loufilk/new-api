@@ -1,0 +1,17 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "node_modules/oxlint/bin/oxlint",
+    "-c",
+    ".oxlintrc.json",
+    "--threads",
+    "1",
+    "src/features/about/__tests__/route.test.tsx",
+    "src/hooks/__tests__/use-top-nav-links.test.tsx",
+    "src/hooks/use-top-nav-links.ts",
+    "src/routes/about/index.tsx"
+  ],
+  "exit_code": 0,
+  "files": 4,
+  "finished_at_utc": "2026-12-08T03:33:40.152033+00:00"
+}

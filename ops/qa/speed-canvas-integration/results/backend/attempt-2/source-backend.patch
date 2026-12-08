@@ -1,0 +1,65 @@
+diff --git a/modules/canvaslink/config_test.go b/modules/canvaslink/config_test.go
+index 1a5b797f6..cadaff090 100644
+--- a/modules/canvaslink/config_test.go
++++ b/modules/canvaslink/config_test.go
+@@ -18,8 +18,8 @@ func TestLoadConfigFailsClosedWhenEnabled(t *testing.T) {
+ 		wantErr string
+ 	}{
+ 		{name: "missing secret", change: map[string]string{"CANVAS_LINK_SECRET": ""}, wantErr: "secret"},
+-		{name: "short secret", change: map[string]string{"CANVAS_LINK_SECRET": strings.Repeat("s", 31)}, wantErr: "at least 32 bytes"},
+-		{name: "short rotation secret", change: map[string]string{"CANVAS_LINK_SECRET": testSecret + ",short"}, wantErr: "at least 32 bytes"},
++		{name: "short secret", change: map[string]string{"CANVAS_LINK_SECRET": strings.Repeat("s", 31)}, wantErr: "shared secret"},
++		{name: "short rotation secret", change: map[string]string{"CANVAS_LINK_SECRET": testSecret + ",short"}, wantErr: "shared secret"},
+ 		{name: "three secrets", change: map[string]string{"CANVAS_LINK_SECRET": strings.Join([]string{testSecret, testNextSecret, testSecret + "x"}, ",")}, wantErr: "at most 2"},
+ 
+ 		{name: "relative redirect", change: map[string]string{"CANVAS_LINK_REDIRECT_URIS": "/api/auth/callback"}, wantErr: "https"},
+diff --git a/modules/canvaslink/session_test.go b/modules/canvaslink/session_test.go
+index 47dd649e8..4fd067e1e 100644
+--- a/modules/canvaslink/session_test.go
++++ b/modules/canvaslink/session_test.go
+@@ -1,13 +1,14 @@
+ package canvaslink
+ 
+ import (
++	"net"
++	"os"
+ 	"strings"
+ 	"testing"
+ 
+ 	"github.com/QuantumNous/new-api/common"
+ 	"github.com/QuantumNous/new-api/model"
+ 	"github.com/QuantumNous/new-api/service"
+-	"github.com/alicebob/miniredis/v2"
+ 	"github.com/redis/go-redis/v9"
+ 	"github.com/stretchr/testify/assert"
+ 	"github.com/stretchr/testify/require"
+@@ -16,8 +17,18 @@ import (
+ func TestBrowserSessionReadsRefreshVerifierFromPrimaryWhenRedisOmitsIt(t *testing.T) {
+ 	f := newLinkFixture(t, enabledEnv())
+ 	previousRedis, previousRDB := common.RedisEnabled, common.RDB
+-	server := miniredis.RunT(t)
+-	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
++	redisDSN := os.Getenv("TEST_AUTH_REDIS_DSN")
++	if redisDSN == "" {
++		t.Skip("requires disposable Redis TEST_AUTH_REDIS_DSN")
++	}
++	options, err := redis.ParseURL(redisDSN)
++	require.NoError(t, err)
++	host, port, err := net.SplitHostPort(options.Addr)
++	require.NoError(t, err)
++	ip := net.ParseIP(host)
++	require.True(t, ip != nil && ip.IsLoopback() && port != "6379", "Redis must be an isolated loopback fixture")
++	client := redis.NewClient(options)
++	require.NoError(t, client.Ping(t.Context()).Err())
+ 	common.RedisEnabled, common.RDB = true, client
+ 	t.Cleanup(func() {
+ 		common.RedisEnabled, common.RDB = previousRedis, previousRDB
+@@ -25,7 +36,7 @@ func TestBrowserSessionReadsRefreshVerifierFromPrimaryWhenRedisOmitsIt(t *testin
+ 	})
+ 	sid, _, ok := strings.Cut(f.refresh, ".")
+ 	require.True(t, ok)
+-	_, err := model.GetUserSessionCached(sid)
++	_, err = model.GetUserSessionCached(sid)
+ 	require.NoError(t, err)
+ 	cached, err := model.GetUserSessionCached(sid)
+ 	require.NoError(t, err)

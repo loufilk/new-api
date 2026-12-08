@@ -1,0 +1,4 @@
+# Preserve exact tool output and unified-diff context in recorded evidence.
+results/**/*.log -whitespace
+results/**/*.patch -whitespace
+results/**/*-build-info.txt -whitespace

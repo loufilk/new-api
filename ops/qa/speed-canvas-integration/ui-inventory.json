@@ -1,0 +1,3048 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "route_files": 88,
+    "registered_routes": 87,
+    "layouts_excluded": 3,
+    "redirects_excluded": 19,
+    "page_templates": 65,
+    "section_groups": 11,
+    "section_pages": 54,
+    "settings_pages": 44,
+    "guide_pages": 48,
+    "concrete_pages": 159,
+    "categories": {
+      "public": 18,
+      "protocol": 3,
+      "error": 10,
+      "console": 35,
+      "settings": 44,
+      "guide": 48,
+      "setup": 1
+    },
+    "primary_roles": {
+      "guest": 74,
+      "member": 26,
+      "root": 58,
+      "agent": 1
+    }
+  },
+  "pages": [
+    {
+      "id": "page-001",
+      "path": "/forgot-password",
+      "template": "/forgot-password",
+      "source": "web/src/routes/(auth)/forgot-password.tsx",
+      "category": "public",
+      "entry": "登录页找回密码",
+      "actions": "输入邮箱、返回登录、验证错误",
+      "dependencies": "本地邮件sink或仅表单验证",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-002",
+      "path": "/oauth",
+      "template": "/oauth",
+      "source": "web/src/routes/(auth)/oauth.tsx",
+      "category": "protocol",
+      "entry": "直接路由/返回流程",
+      "actions": "合法回调成功、取消/错误、过期state；外部依赖不可用须标记阻塞",
+      "dependencies": "真实或隔离本地OAuth/插件服务；失败态和成功态分开记录",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-003",
+      "path": "/otp",
+      "template": "/otp",
+      "source": "web/src/routes/(auth)/otp.tsx",
+      "category": "public",
+      "entry": "含MFA账号真实登录",
+      "actions": "选择安全验证方式、TOTP输入、返回登录",
+      "dependencies": "users.mfa及真实登录challenge",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-004",
+      "path": "/reset",
+      "template": "/reset",
+      "source": "web/src/routes/(auth)/reset.tsx",
+      "category": "public",
+      "entry": "密码恢复邮件链接",
+      "actions": "有效恢复确认、生成新密码结果与复制、返回登录",
+      "dependencies": "records.reset_urls.reset；一次性真实恢复流程",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-005",
+      "path": "/sign-in",
+      "template": "/sign-in",
+      "source": "web/src/routes/(auth)/sign-in.tsx",
+      "category": "public",
+      "entry": "公开导航登录入口",
+      "actions": "真实用户名密码登录、密码可见、注册/找回密码入口",
+      "dependencies": "真实QA账号",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "redirect:dashboard",
+        "root": "redirect:dashboard",
+        "agent": "redirect:dashboard"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-006",
+      "path": "/sign-up",
+      "template": "/sign-up",
+      "source": "web/src/routes/(auth)/sign-up.tsx",
+      "category": "public",
+      "entry": "登录页注册链接",
+      "actions": "表单验证、密码可见、协议链接",
+      "dependencies": "允许注册，禁用邮件/验证码外部依赖",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "redirect:dashboard",
+        "root": "redirect:dashboard",
+        "agent": "redirect:dashboard"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-007",
+      "path": "/user/reset",
+      "template": "/user/reset",
+      "source": "web/src/routes/(auth)/user/reset.tsx",
+      "category": "public",
+      "entry": "旧密码恢复邮件链接",
+      "actions": "有效恢复确认、生成新密码结果与复制、返回登录",
+      "dependencies": "records.reset_urls.reset_alias；一次性真实恢复流程",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-008",
+      "path": "/401",
+      "template": "/401",
+      "source": "web/src/routes/(errors)/401.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-009",
+      "path": "/403",
+      "template": "/403",
+      "source": "web/src/routes/(errors)/403.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-010",
+      "path": "/404",
+      "template": "/404",
+      "source": "web/src/routes/(errors)/404.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-011",
+      "path": "/500",
+      "template": "/500",
+      "source": "web/src/routes/(errors)/500.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-012",
+      "path": "/503",
+      "template": "/503",
+      "source": "web/src/routes/(errors)/503.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-013",
+      "path": "/account-pool",
+      "template": "/account-pool",
+      "source": "web/src/routes/_authenticated/account-pool/index.tsx",
+      "category": "console",
+      "entry": "个人侧栏账户池",
+      "actions": "列表、创建/邀请对话框、成员及用量",
+      "dependencies": "account_pool_enabled=true及成员fixture",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-014",
+      "path": "/affiliate",
+      "template": "/affiliate",
+      "source": "web/src/routes/_authenticated/affiliate/index.tsx",
+      "category": "console",
+      "entry": "个人侧栏邀请奖励",
+      "actions": "邀请链接复制、奖励/被邀请列表",
+      "dependencies": "邀请关系与奖励样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-015",
+      "path": "/agent-platform/finance",
+      "template": "/agent-platform/finance",
+      "source": "web/src/routes/_authenticated/agent-platform/finance.tsx",
+      "category": "console",
+      "entry": "管理侧栏代理管理",
+      "actions": "代理、订单、退款/提现记录、筛选和详情",
+      "dependencies": "A07代理/订单/账务fixture",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-016",
+      "path": "/agent-platform",
+      "template": "/agent-platform",
+      "source": "web/src/routes/_authenticated/agent-platform/index.tsx",
+      "category": "console",
+      "entry": "代理侧栏概览",
+      "actions": "概览、账单提醒、商品/兑换码流程入口",
+      "dependencies": "active A07 agent及销售/结算权限",
+      "primary_role": "agent",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "redirect:finance",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-017",
+      "path": "/canvas-link",
+      "template": "/canvas-link",
+      "source": "web/src/routes/_authenticated/canvas-link.tsx",
+      "category": "console",
+      "entry": "画布分站登录回调",
+      "actions": "明确授权、取消、原始state、失败/重试、真实回调",
+      "dependencies": "Canvas已配置并启动，真实跨站登录",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-018",
+      "path": "/channel-status",
+      "template": "/channel-status",
+      "source": "web/src/routes/_authenticated/channel-status/index.tsx",
+      "category": "console",
+      "entry": "监控页我的分组状态",
+      "actions": "分组筛选、历史时间、刷新",
+      "dependencies": "分组可见channel及状态样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-019",
+      "path": "/channels",
+      "template": "/channels",
+      "source": "web/src/routes/_authenticated/channels/index.tsx",
+      "category": "console",
+      "entry": "管理侧栏渠道",
+      "actions": "搜索筛选、添加/编辑抽屉、模型/密钥菜单",
+      "dependencies": "模拟上游channel；不调用真实收费API",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-020",
+      "path": "/dashboard/overview",
+      "template": "/dashboard/$section",
+      "source": "web/src/routes/_authenticated/dashboard/$section.tsx",
+      "category": "console",
+      "entry": "常用侧栏概览/分析与页内分区",
+      "actions": "日期/模型筛选、图表设置、标签、刷新",
+      "dependencies": "真实usage统计样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-021",
+      "path": "/dashboard/models",
+      "template": "/dashboard/$section",
+      "source": "web/src/routes/_authenticated/dashboard/$section.tsx",
+      "category": "console",
+      "entry": "常用侧栏概览/分析与页内分区",
+      "actions": "日期/模型筛选、图表设置、标签、刷新",
+      "dependencies": "真实usage统计样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-022",
+      "path": "/dashboard/flow",
+      "template": "/dashboard/$section",
+      "source": "web/src/routes/_authenticated/dashboard/$section.tsx",
+      "category": "console",
+      "entry": "常用侧栏概览/分析与页内分区",
+      "actions": "日期/模型筛选、图表设置、标签、刷新",
+      "dependencies": "真实usage统计样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-023",
+      "path": "/dashboard/users",
+      "template": "/dashboard/$section",
+      "source": "web/src/routes/_authenticated/dashboard/$section.tsx",
+      "category": "console",
+      "entry": "常用侧栏概览/分析与页内分区",
+      "actions": "日期/模型筛选、图表设置、标签、刷新",
+      "dependencies": "真实usage统计样本",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-024",
+      "path": "/errors/unauthorized",
+      "template": "/errors/$error",
+      "source": "web/src/routes/_authenticated/errors/$error.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-025",
+      "path": "/errors/forbidden",
+      "template": "/errors/$error",
+      "source": "web/src/routes/_authenticated/errors/$error.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-026",
+      "path": "/errors/not-found",
+      "template": "/errors/$error",
+      "source": "web/src/routes/_authenticated/errors/$error.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-027",
+      "path": "/errors/internal-server-error",
+      "template": "/errors/$error",
+      "source": "web/src/routes/_authenticated/errors/$error.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-028",
+      "path": "/errors/maintenance-error",
+      "template": "/errors/$error",
+      "source": "web/src/routes/_authenticated/errors/$error.tsx",
+      "category": "error",
+      "entry": "直接路由/返回流程",
+      "actions": "错误说明、返回首页/上一页、移动布局",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-029",
+      "path": "/image",
+      "template": "/image",
+      "source": "web/src/routes/_authenticated/image/index.tsx",
+      "category": "console",
+      "entry": "聊天侧栏图片生成",
+      "actions": "模型选择、尺寸/数量参数、历史、预览",
+      "dependencies": "图片模型及本地模拟上游",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-030",
+      "path": "/invoice",
+      "template": "/invoice",
+      "source": "web/src/routes/_authenticated/invoice/index.tsx",
+      "category": "console",
+      "entry": "个人侧栏发票中心",
+      "actions": "抬头、充值记录选择、申请、详情",
+      "dependencies": "开启发票中心及可申请topup/profile/invoice",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-031",
+      "path": "/invoice-management",
+      "template": "/invoice-management",
+      "source": "web/src/routes/_authenticated/invoice-management/index.tsx",
+      "category": "console",
+      "entry": "管理侧栏发票管理",
+      "actions": "申请筛选、详情、认领/拒绝对话框",
+      "dependencies": "有效申请及管理员权限",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-032",
+      "path": "/keys",
+      "template": "/keys",
+      "source": "web/src/routes/_authenticated/keys/index.tsx",
+      "category": "console",
+      "entry": "常用侧栏API密钥",
+      "actions": "搜索、创建/编辑、分组/模型选择、诊断、额度查看",
+      "dependencies": "本人API key及模型可用路由",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-033",
+      "path": "/model-management/metadata",
+      "template": "/model-management/$section",
+      "source": "web/src/routes/_authenticated/model-management/$section.tsx",
+      "category": "console",
+      "entry": "管理侧栏模型管理",
+      "actions": "分区导航、搜索、添加/编辑、详情、关联配置",
+      "dependencies": "模型metadata/vendor/deployment fixture",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-034",
+      "path": "/model-management/vendors",
+      "template": "/model-management/$section",
+      "source": "web/src/routes/_authenticated/model-management/$section.tsx",
+      "category": "console",
+      "entry": "管理侧栏模型管理",
+      "actions": "分区导航、搜索、添加/编辑、详情、关联配置",
+      "dependencies": "模型metadata/vendor/deployment fixture",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-035",
+      "path": "/model-management/deployments",
+      "template": "/model-management/$section",
+      "source": "web/src/routes/_authenticated/model-management/$section.tsx",
+      "category": "console",
+      "entry": "管理侧栏模型管理",
+      "actions": "分区导航、搜索、添加/编辑、详情、关联配置",
+      "dependencies": "模型metadata/vendor/deployment fixture",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-036",
+      "path": "/oauth/plugin/$key/callback",
+      "template": "/oauth/plugin/$key/callback",
+      "source": "web/src/routes/_authenticated/oauth/plugin/$key/callback.tsx",
+      "category": "protocol",
+      "entry": "直接路由/返回流程",
+      "actions": "合法回调成功、取消/错误、过期state；外部依赖不可用须标记阻塞",
+      "dependencies": "真实或隔离本地OAuth/插件服务；失败态和成功态分开记录",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-037",
+      "path": "/partner-application-management",
+      "template": "/partner-application-management",
+      "source": "web/src/routes/_authenticated/partner-application-management/index.tsx",
+      "category": "console",
+      "entry": "管理侧栏合作申请管理",
+      "actions": "筛选、申请详情、审核对话框",
+      "dependencies": "申请fixture及root权限",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-038",
+      "path": "/partner-applications",
+      "template": "/partner-applications",
+      "source": "web/src/routes/_authenticated/partner-applications/index.tsx",
+      "category": "console",
+      "entry": "个人侧栏合作申请",
+      "actions": "申请列表、创建/编辑、详情",
+      "dependencies": "本人合作申请及配置",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-039",
+      "path": "/playground",
+      "template": "/playground",
+      "source": "web/src/routes/_authenticated/playground/index.tsx",
+      "category": "console",
+      "entry": "聊天侧栏文本生成",
+      "actions": "模型/参数、消息输入、会话历史、模拟流式回复",
+      "dependencies": "文本模型及本地模拟上游",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-040",
+      "path": "/profile",
+      "template": "/profile",
+      "source": "web/src/routes/_authenticated/profile/index.tsx",
+      "category": "console",
+      "entry": "个人侧栏个人资料",
+      "actions": "资料、显示名称/邮箱表单、偏好/导航设置",
+      "dependencies": "真实已登录账号",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-041",
+      "path": "/redemption-codes",
+      "template": "/redemption-codes",
+      "source": "web/src/routes/_authenticated/redemption-codes/index.tsx",
+      "category": "console",
+      "entry": "管理/代理侧栏兑换码",
+      "actions": "列表、搜索、生成对话框、详情、代理center/records",
+      "dependencies": "root及active代理，有兑换码/订单",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-042",
+      "path": "/request-processing",
+      "template": "/request-processing",
+      "source": "web/src/routes/_authenticated/request-processing/index.tsx",
+      "category": "console",
+      "entry": "管理侧栏请求处理",
+      "actions": "规则列表、新建/编辑、匹配条件、预览",
+      "dependencies": "请求处理规则fixture",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-043",
+      "path": "/security",
+      "template": "/security",
+      "source": "web/src/routes/_authenticated/security/index.tsx",
+      "category": "console",
+      "entry": "个人侧栏安全与访问",
+      "actions": "密码、绑定、会话、MFA/Passkey入口",
+      "dependencies": "真实session；外部绑定为依赖场景",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-044",
+      "path": "/subscriptions",
+      "template": "/subscriptions",
+      "source": "web/src/routes/_authenticated/subscriptions/index.tsx",
+      "category": "console",
+      "entry": "管理侧栏订阅",
+      "actions": "套餐列表、创建/编辑、分配/订单对话框",
+      "dependencies": "有效套餐和订单fixture",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-045",
+      "path": "/support",
+      "template": "/support",
+      "source": "web/src/routes/_authenticated/support/index.tsx",
+      "category": "console",
+      "entry": "个人侧栏支持中心",
+      "actions": "工单搜索筛选、新工单、详情/消息、附件控件",
+      "dependencies": "本人和管理员可见工单/留言",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-046",
+      "path": "/system-info",
+      "template": "/system-info",
+      "source": "web/src/routes/_authenticated/system-info/index.tsx",
+      "category": "console",
+      "entry": "管理侧栏系统信息",
+      "actions": "版本/状态、连接池等诊断、刷新",
+      "dependencies": "真实候选backend",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-047",
+      "path": "/system-settings/auth/basic-auth",
+      "template": "/system-settings/auth/$section",
+      "source": "web/src/routes/_authenticated/system-settings/auth/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-048",
+      "path": "/system-settings/auth/oauth",
+      "template": "/system-settings/auth/$section",
+      "source": "web/src/routes/_authenticated/system-settings/auth/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-049",
+      "path": "/system-settings/auth/passkey",
+      "template": "/system-settings/auth/$section",
+      "source": "web/src/routes/_authenticated/system-settings/auth/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-050",
+      "path": "/system-settings/auth/bot-protection",
+      "template": "/system-settings/auth/$section",
+      "source": "web/src/routes/_authenticated/system-settings/auth/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-051",
+      "path": "/system-settings/auth/canvas",
+      "template": "/system-settings/auth/$section",
+      "source": "web/src/routes/_authenticated/system-settings/auth/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-052",
+      "path": "/system-settings/auth/custom-oauth",
+      "template": "/system-settings/auth/$section",
+      "source": "web/src/routes/_authenticated/system-settings/auth/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-053",
+      "path": "/system-settings/billing/speed",
+      "template": "/system-settings/billing/$section",
+      "source": "web/src/routes/_authenticated/system-settings/billing/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-054",
+      "path": "/system-settings/billing/quota",
+      "template": "/system-settings/billing/$section",
+      "source": "web/src/routes/_authenticated/system-settings/billing/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-055",
+      "path": "/system-settings/billing/currency",
+      "template": "/system-settings/billing/$section",
+      "source": "web/src/routes/_authenticated/system-settings/billing/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-056",
+      "path": "/system-settings/billing/model-pricing",
+      "template": "/system-settings/billing/$section",
+      "source": "web/src/routes/_authenticated/system-settings/billing/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-057",
+      "path": "/system-settings/billing/group-pricing",
+      "template": "/system-settings/billing/$section",
+      "source": "web/src/routes/_authenticated/system-settings/billing/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-058",
+      "path": "/system-settings/billing/payment",
+      "template": "/system-settings/billing/$section",
+      "source": "web/src/routes/_authenticated/system-settings/billing/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-059",
+      "path": "/system-settings/billing/new-user-benefit",
+      "template": "/system-settings/billing/$section",
+      "source": "web/src/routes/_authenticated/system-settings/billing/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-060",
+      "path": "/system-settings/billing/checkin",
+      "template": "/system-settings/billing/$section",
+      "source": "web/src/routes/_authenticated/system-settings/billing/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-061",
+      "path": "/system-settings/content/support-email",
+      "template": "/system-settings/content/$section",
+      "source": "web/src/routes/_authenticated/system-settings/content/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-062",
+      "path": "/system-settings/content/account-pool",
+      "template": "/system-settings/content/$section",
+      "source": "web/src/routes/_authenticated/system-settings/content/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-063",
+      "path": "/system-settings/content/dashboard",
+      "template": "/system-settings/content/$section",
+      "source": "web/src/routes/_authenticated/system-settings/content/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-064",
+      "path": "/system-settings/content/announcements",
+      "template": "/system-settings/content/$section",
+      "source": "web/src/routes/_authenticated/system-settings/content/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-065",
+      "path": "/system-settings/content/api-info",
+      "template": "/system-settings/content/$section",
+      "source": "web/src/routes/_authenticated/system-settings/content/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-066",
+      "path": "/system-settings/content/faq",
+      "template": "/system-settings/content/$section",
+      "source": "web/src/routes/_authenticated/system-settings/content/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-067",
+      "path": "/system-settings/content/uptime-kuma",
+      "template": "/system-settings/content/$section",
+      "source": "web/src/routes/_authenticated/system-settings/content/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-068",
+      "path": "/system-settings/content/drawing",
+      "template": "/system-settings/content/$section",
+      "source": "web/src/routes/_authenticated/system-settings/content/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-069",
+      "path": "/system-settings/models/global",
+      "template": "/system-settings/models/$section",
+      "source": "web/src/routes/_authenticated/system-settings/models/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-070",
+      "path": "/system-settings/models/gemini",
+      "template": "/system-settings/models/$section",
+      "source": "web/src/routes/_authenticated/system-settings/models/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-071",
+      "path": "/system-settings/models/claude",
+      "template": "/system-settings/models/$section",
+      "source": "web/src/routes/_authenticated/system-settings/models/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-072",
+      "path": "/system-settings/models/grok",
+      "template": "/system-settings/models/$section",
+      "source": "web/src/routes/_authenticated/system-settings/models/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-073",
+      "path": "/system-settings/models/model-deployment",
+      "template": "/system-settings/models/$section",
+      "source": "web/src/routes/_authenticated/system-settings/models/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-074",
+      "path": "/system-settings/operations/behavior",
+      "template": "/system-settings/operations/$section",
+      "source": "web/src/routes/_authenticated/system-settings/operations/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-075",
+      "path": "/system-settings/operations/alerts",
+      "template": "/system-settings/operations/$section",
+      "source": "web/src/routes/_authenticated/system-settings/operations/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-076",
+      "path": "/system-settings/operations/email",
+      "template": "/system-settings/operations/$section",
+      "source": "web/src/routes/_authenticated/system-settings/operations/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-077",
+      "path": "/system-settings/operations/worker",
+      "template": "/system-settings/operations/$section",
+      "source": "web/src/routes/_authenticated/system-settings/operations/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-078",
+      "path": "/system-settings/operations/logs",
+      "template": "/system-settings/operations/$section",
+      "source": "web/src/routes/_authenticated/system-settings/operations/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-079",
+      "path": "/system-settings/operations/performance",
+      "template": "/system-settings/operations/$section",
+      "source": "web/src/routes/_authenticated/system-settings/operations/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-080",
+      "path": "/system-settings/operations/update-checker",
+      "template": "/system-settings/operations/$section",
+      "source": "web/src/routes/_authenticated/system-settings/operations/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-081",
+      "path": "/system-settings/request-policies/filtering",
+      "template": "/system-settings/request-policies/$section",
+      "source": "web/src/routes/_authenticated/system-settings/request-policies/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-082",
+      "path": "/system-settings/request-policies/routing",
+      "template": "/system-settings/request-policies/$section",
+      "source": "web/src/routes/_authenticated/system-settings/request-policies/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-083",
+      "path": "/system-settings/request-policies/health",
+      "template": "/system-settings/request-policies/$section",
+      "source": "web/src/routes/_authenticated/system-settings/request-policies/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-084",
+      "path": "/system-settings/security/rate-limit",
+      "template": "/system-settings/security/$section",
+      "source": "web/src/routes/_authenticated/system-settings/security/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-085",
+      "path": "/system-settings/security/ssrf",
+      "template": "/system-settings/security/$section",
+      "source": "web/src/routes/_authenticated/system-settings/security/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-086",
+      "path": "/system-settings/security/token-limits",
+      "template": "/system-settings/security/$section",
+      "source": "web/src/routes/_authenticated/system-settings/security/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-087",
+      "path": "/system-settings/site/system-info",
+      "template": "/system-settings/site/$section",
+      "source": "web/src/routes/_authenticated/system-settings/site/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-088",
+      "path": "/system-settings/site/notice",
+      "template": "/system-settings/site/$section",
+      "source": "web/src/routes/_authenticated/system-settings/site/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-089",
+      "path": "/system-settings/site/header-navigation",
+      "template": "/system-settings/site/$section",
+      "source": "web/src/routes/_authenticated/system-settings/site/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-090",
+      "path": "/system-settings/site/sidebar-modules",
+      "template": "/system-settings/site/$section",
+      "source": "web/src/routes/_authenticated/system-settings/site/$section.tsx",
+      "category": "settings",
+      "entry": "系统设置分组侧栏",
+      "actions": "展开分区、表单/下拉/编辑对话框、保存按钮状态、移动布局",
+      "dependencies": "root session与真实系统配置",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-091",
+      "path": "/task-plugins",
+      "template": "/task-plugins",
+      "source": "web/src/routes/_authenticated/task-plugins/index.tsx",
+      "category": "console",
+      "entry": "管理侧栏插件",
+      "actions": "插件列表、安装/配置对话框、详情",
+      "dependencies": "本地插件定义；外部OAuth另列",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-092",
+      "path": "/usage-logs/common",
+      "template": "/usage-logs/$section",
+      "source": "web/src/routes/_authenticated/usage-logs/$section.tsx",
+      "category": "console",
+      "entry": "常用侧栏用量/任务日志",
+      "actions": "时间/模型筛选、分页、详情、复制",
+      "dependencies": "本人及管理员日志/task样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-093",
+      "path": "/usage-logs/drawing",
+      "template": "/usage-logs/$section",
+      "source": "web/src/routes/_authenticated/usage-logs/$section.tsx",
+      "category": "console",
+      "entry": "常用侧栏用量/任务日志",
+      "actions": "时间/模型筛选、分页、详情、复制",
+      "dependencies": "本人及管理员日志/task样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-094",
+      "path": "/usage-logs/task",
+      "template": "/usage-logs/$section",
+      "source": "web/src/routes/_authenticated/usage-logs/$section.tsx",
+      "category": "console",
+      "entry": "常用侧栏用量/任务日志",
+      "actions": "时间/模型筛选、分页、详情、复制",
+      "dependencies": "本人及管理员日志/task样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-095",
+      "path": "/usage-logs/audit",
+      "template": "/usage-logs/audit",
+      "source": "web/src/routes/_authenticated/usage-logs/audit.tsx",
+      "category": "console",
+      "entry": "常用侧栏审计日志",
+      "actions": "类型/日期筛选、分页、详情",
+      "dependencies": "本人/管理员audit样本",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-096",
+      "path": "/users",
+      "template": "/users",
+      "source": "web/src/routes/_authenticated/users/index.tsx",
+      "category": "console",
+      "entry": "直接路由/返回流程",
+      "actions": "页面状态、导航、可见操作",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "root",
+      "access": {
+        "guest": "sign-in",
+        "member": "forbidden",
+        "root": "page",
+        "agent": "forbidden"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-097",
+      "path": "/wallet",
+      "template": "/wallet",
+      "source": "web/src/routes/_authenticated/wallet/index.tsx",
+      "category": "console",
+      "entry": "直接路由/返回流程",
+      "actions": "页面状态、导航、可见操作",
+      "dependencies": "真实backend及对应状态",
+      "primary_role": "member",
+      "access": {
+        "guest": "sign-in",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-098",
+      "path": "/about",
+      "template": "/about",
+      "source": "web/src/routes/about/index.tsx",
+      "category": "public",
+      "entry": "公开顶部关于入口",
+      "actions": "打开关于内容、未配置状态、顶部导航、移动菜单",
+      "dependencies": "真实 /api/about 配置或未配置响应",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-099",
+      "path": "/agent-pay/$publicID",
+      "template": "/agent-pay/$publicID",
+      "source": "web/src/routes/agent-pay/$publicID.tsx",
+      "category": "public",
+      "entry": "代理生成的公开付款链接",
+      "actions": "订单详情、状态、复制信息、支付入口状态",
+      "dependencies": "records.payment_url含token fragment",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-100",
+      "path": "/health",
+      "template": "/health",
+      "source": "web/src/routes/health/index.tsx",
+      "category": "public",
+      "entry": "公开页状态导航",
+      "actions": "时间范围、筛选、刷新间隔、状态详情",
+      "dependencies": "公开monitor与历史样本",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-101",
+      "path": "/help/api",
+      "template": "/help/api",
+      "source": "web/src/routes/help/api/index.tsx",
+      "category": "public",
+      "entry": "帮助中心API参考",
+      "actions": "搜索、分类、方法详情、代码示例复制",
+      "dependencies": "内置API内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-102",
+      "path": "/help/guides/anthropic-sdk",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-103",
+      "path": "/help/guides/authentication",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-104",
+      "path": "/help/guides/billing",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-105",
+      "path": "/help/guides/cc-switch",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-106",
+      "path": "/help/guides/cherry-studio",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-107",
+      "path": "/help/guides/claude-code",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-108",
+      "path": "/help/guides/cline-roo",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-109",
+      "path": "/help/guides/codex-cli",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-110",
+      "path": "/help/guides/compatibility",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-111",
+      "path": "/help/guides/console-tour",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-112",
+      "path": "/help/guides/function-calling",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-113",
+      "path": "/help/guides/immersive-translate",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-114",
+      "path": "/help/guides/openai-sdk",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-115",
+      "path": "/help/guides/cc-switch-common",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-116",
+      "path": "/help/guides/cc-switch-claude-code",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-117",
+      "path": "/help/guides/cc-switch-codex",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-118",
+      "path": "/help/guides/cc-switch-codex-app",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-119",
+      "path": "/help/guides/cc-switch-claude-desktop",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-120",
+      "path": "/help/guides/cc-switch-usage",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-121",
+      "path": "/help/guides/cc-switch-cli",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-122",
+      "path": "/help/guides/cli-environment",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-123",
+      "path": "/help/guides/kimi-code",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-124",
+      "path": "/help/guides/grok-build",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-125",
+      "path": "/help/guides/opencode",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-126",
+      "path": "/help/guides/openclaw",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-127",
+      "path": "/help/guides/hermes-agent",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-128",
+      "path": "/help/guides/desktop-overview",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-129",
+      "path": "/help/guides/claude-desktop",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-130",
+      "path": "/help/guides/workbuddy",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-131",
+      "path": "/help/guides/aionui",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-132",
+      "path": "/help/guides/all-api-hub",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-133",
+      "path": "/help/guides/gpt-claude-code",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-134",
+      "path": "/help/guides/deepseek-claude-code",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-135",
+      "path": "/help/guides/deepseek-codex",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-136",
+      "path": "/help/guides/images-overview",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-137",
+      "path": "/help/guides/gemini-images",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-138",
+      "path": "/help/guides/openai-images",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-139",
+      "path": "/help/guides/faq",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-140",
+      "path": "/help/guides/faq-claude-code",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-141",
+      "path": "/help/guides/faq-codex",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-142",
+      "path": "/help/guides/faq-gemini",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-143",
+      "path": "/help/guides/cli-cache-fix",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-144",
+      "path": "/help/guides/terms-and-policies",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-145",
+      "path": "/help/guides/playground",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-146",
+      "path": "/help/guides/quick-start",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-147",
+      "path": "/help/guides/streaming",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-148",
+      "path": "/help/guides/troubleshooting",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-149",
+      "path": "/help/guides/vision",
+      "template": "/help/guides/$slug",
+      "source": "web/src/routes/help/guides/$slug.tsx",
+      "category": "guide",
+      "entry": "帮助中心分类/搜索/指南侧栏",
+      "actions": "目录跳转、代码复制、前后文导航、移动菜单",
+      "dependencies": "内置指南内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-150",
+      "path": "/help",
+      "template": "/help",
+      "source": "web/src/routes/help/index.tsx",
+      "category": "public",
+      "entry": "公开页帮助导航",
+      "actions": "搜索、分类、打开指南",
+      "dependencies": "内置帮助内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-151",
+      "path": "/help/integrations",
+      "template": "/help/integrations",
+      "source": "web/src/routes/help/integrations.tsx",
+      "category": "public",
+      "entry": "帮助中心接入向导",
+      "actions": "平台选择、步骤前进/后退、复制配置",
+      "dependencies": "内置集成内容",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-152",
+      "path": "/",
+      "template": "/",
+      "source": "web/src/routes/index.tsx",
+      "category": "public",
+      "entry": "首页导航",
+      "actions": "导航、登录、价格入口、主题、移动菜单",
+      "dependencies": "公开系统配置",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "redirect:dashboard",
+        "root": "redirect:dashboard",
+        "agent": "redirect:dashboard"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-153",
+      "path": "/oauth/$provider",
+      "template": "/oauth/$provider",
+      "source": "web/src/routes/oauth/$provider.tsx",
+      "category": "protocol",
+      "entry": "直接路由/返回流程",
+      "actions": "合法回调成功、取消/错误、过期state；外部依赖不可用须标记阻塞",
+      "dependencies": "真实或隔离本地OAuth/插件服务；失败态和成功态分开记录",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-154",
+      "path": "/pricing/$modelId",
+      "template": "/pricing/$modelId",
+      "source": "web/src/routes/pricing/$modelId/index.tsx",
+      "category": "public",
+      "entry": "价格表模型卡片",
+      "actions": "规格、价目、示例、复制、返回",
+      "dependencies": "records.model_id为有效模型名称",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-155",
+      "path": "/pricing",
+      "template": "/pricing",
+      "source": "web/src/routes/pricing/index.tsx",
+      "category": "public",
+      "entry": "公开页模型价格导航",
+      "actions": "搜索、提供商筛选、排序、模型详情",
+      "dependencies": "启用公开模型定价，有有效模型",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-156",
+      "path": "/privacy-policy",
+      "template": "/privacy-policy",
+      "source": "web/src/routes/privacy-policy.tsx",
+      "category": "public",
+      "entry": "登录/注册协议链接",
+      "actions": "阅读、站点导航、返回",
+      "dependencies": "legal.privacy_policy已配置",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-157",
+      "path": "/rankings",
+      "template": "/rankings",
+      "source": "web/src/routes/rankings/index.tsx",
+      "category": "public",
+      "entry": "公开页榜单导航",
+      "actions": "榜单类型、时间范围、展开详情",
+      "dependencies": "有效统计样本",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-158",
+      "path": "/setup",
+      "template": "/setup",
+      "source": "web/src/routes/setup/index.tsx",
+      "category": "setup",
+      "entry": "未初始化站点",
+      "actions": "初始化向导各步骤、校验、前进/后退",
+      "dependencies": "QA 同源 POST 切换至独立 speed_canvas_setup / Redis DB 2 实例",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    },
+    {
+      "id": "page-159",
+      "path": "/user-agreement",
+      "template": "/user-agreement",
+      "source": "web/src/routes/user-agreement.tsx",
+      "category": "public",
+      "entry": "登录/注册协议链接",
+      "actions": "阅读、站点导航、返回",
+      "dependencies": "legal.user_agreement已配置",
+      "primary_role": "guest",
+      "access": {
+        "guest": "page",
+        "member": "page",
+        "root": "page",
+        "agent": "page"
+      },
+      "state": "pending"
+    }
+  ],
+  "redirects": [
+    {
+      "route_id": "/(auth)/register",
+      "path": "/register",
+      "source": "web/src/routes/(auth)/register.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/agent-platform/claim",
+      "path": "/agent-platform/claim",
+      "source": "web/src/routes/_authenticated/agent-platform/claim.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/agent-redemption/",
+      "path": "/agent-redemption",
+      "source": "web/src/routes/_authenticated/agent-redemption/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/dashboard/",
+      "path": "/dashboard",
+      "source": "web/src/routes/_authenticated/dashboard/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/intelligence/",
+      "path": "/intelligence",
+      "source": "web/src/routes/_authenticated/intelligence/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/model-management/",
+      "path": "/model-management",
+      "source": "web/src/routes/_authenticated/model-management/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/partner-apply",
+      "path": "/partner-apply",
+      "source": "web/src/routes/_authenticated/partner-apply.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/partner",
+      "path": "/partner",
+      "source": "web/src/routes/_authenticated/partner.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/auth/",
+      "path": "/system-settings/auth",
+      "source": "web/src/routes/_authenticated/system-settings/auth/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/billing/",
+      "path": "/system-settings/billing",
+      "source": "web/src/routes/_authenticated/system-settings/billing/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/content/",
+      "path": "/system-settings/content",
+      "source": "web/src/routes/_authenticated/system-settings/content/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/",
+      "path": "/system-settings",
+      "source": "web/src/routes/_authenticated/system-settings/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/models/",
+      "path": "/system-settings/models",
+      "source": "web/src/routes/_authenticated/system-settings/models/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/operations/",
+      "path": "/system-settings/operations",
+      "source": "web/src/routes/_authenticated/system-settings/operations/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/request-policies/",
+      "path": "/system-settings/request-policies",
+      "source": "web/src/routes/_authenticated/system-settings/request-policies/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/security/",
+      "path": "/system-settings/security",
+      "source": "web/src/routes/_authenticated/system-settings/security/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/system-settings/site/",
+      "path": "/system-settings/site",
+      "source": "web/src/routes/_authenticated/system-settings/site/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/_authenticated/usage-logs/",
+      "path": "/usage-logs",
+      "source": "web/src/routes/_authenticated/usage-logs/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    },
+    {
+      "route_id": "/model-monitor/",
+      "path": "/model-monitor",
+      "source": "web/src/routes/model-monitor/index.tsx",
+      "component": false,
+      "layout": false,
+      "kind": "redirect"
+    }
+  ]
+}

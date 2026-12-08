@@ -1,0 +1,141 @@
+{
+  "observed_at_utc": "2026-12-08T03:21:34.733123+00:00",
+  "scan": "read-only route-source inspection; no browser conclusion for the other redirects",
+  "routes": [
+    {
+      "path": "/register",
+      "source": "web/src/routes/(auth)/register.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/(auth)/register')({ beforeLoad: ({ location }) => { throw redirect({ to: '/sign-up', search: location.search, replace: true, }) }, })"
+    },
+    {
+      "path": "/agent-platform/claim",
+      "source": "web/src/routes/_authenticated/agent-platform/claim.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/agent-platform/claim')({ beforeLoad: () => { throw redirect({ to: '/agent-platform', replace: true }) }, })"
+    },
+    {
+      "path": "/agent-redemption",
+      "source": "web/src/routes/_authenticated/agent-redemption/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/agent-redemption/')({ beforeLoad: () => { throw redirect({ to: '/agent-platform' }) }, })"
+    },
+    {
+      "path": "/dashboard",
+      "source": "web/src/routes/_authenticated/dashboard/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/dashboard/')({ beforeLoad: () => { throw redirect({ to: '/dashboard/$section', params: { section: DASHBOARD_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/intelligence",
+      "source": "web/src/routes/_authenticated/intelligence/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/intelligence/')({ beforeLoad: () => { throw redirect({ to: '/keys', replace: true }) }, })"
+    },
+    {
+      "path": "/model-management",
+      "source": "web/src/routes/_authenticated/model-management/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/model-management/')({ beforeLoad: () => { const { auth } = useAuthStore.getState() if (!auth.user || auth.user.role < ROLE.ADMIN) { throw redirect({ to: '/403', }) } throw redirect({ to: '/model-management/$section', params: { section: MODELS_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/partner-apply",
+      "source": "web/src/routes/_authenticated/partner-apply.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/partner-apply')({ beforeLoad: () => { // This is a route alias, not an application entry from query parameters. throw redirect({ to: '/partner-applications', replace: true }) }, })"
+    },
+    {
+      "path": "/partner",
+      "source": "web/src/routes/_authenticated/partner.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/partner')({ beforeLoad: () => { // This is a route alias, not an application entry from query parameters. throw redirect({ to: '/partner-applications', replace: true }) }, })"
+    },
+    {
+      "path": "/system-settings/auth",
+      "source": "web/src/routes/_authenticated/system-settings/auth/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/system-settings/auth/')({ beforeLoad: () => { throw redirect({ to: '/system-settings/auth/$section', params: { section: AUTH_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/system-settings/billing",
+      "source": "web/src/routes/_authenticated/system-settings/billing/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute( '/_authenticated/system-settings/billing/' )({ beforeLoad: () => { throw redirect({ to: '/system-settings/billing/$section', params: { section: BILLING_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/system-settings/content",
+      "source": "web/src/routes/_authenticated/system-settings/content/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute( '/_authenticated/system-settings/content/' )({ beforeLoad: () => { throw redirect({ to: '/system-settings/content/$section', params: { section: CONTENT_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/system-settings",
+      "source": "web/src/routes/_authenticated/system-settings/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/system-settings/')({ beforeLoad: () => { throw redirect({ to: '/system-settings/site', }) }, })"
+    },
+    {
+      "path": "/system-settings/models",
+      "source": "web/src/routes/_authenticated/system-settings/models/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/system-settings/models/')( { beforeLoad: () => { throw redirect({ to: '/system-settings/models/$section', params: { section: MODELS_DEFAULT_SECTION }, }) }, } )"
+    },
+    {
+      "path": "/system-settings/operations",
+      "source": "web/src/routes/_authenticated/system-settings/operations/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute( '/_authenticated/system-settings/operations/' )({ beforeLoad: () => { throw redirect({ to: '/system-settings/operations/$section', params: { section: OPERATIONS_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/system-settings/request-policies",
+      "source": "web/src/routes/_authenticated/system-settings/request-policies/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute( '/_authenticated/system-settings/request-policies/' )({ beforeLoad: () => { throw redirect({ to: '/system-settings/request-policies/$section', params: { section: 'routing' }, replace: true, }) }, })"
+    },
+    {
+      "path": "/system-settings/security",
+      "source": "web/src/routes/_authenticated/system-settings/security/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute( '/_authenticated/system-settings/security/' )({ beforeLoad: () => { throw redirect({ to: '/system-settings/security/$section', params: { section: SECURITY_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/system-settings/site",
+      "source": "web/src/routes/_authenticated/system-settings/site/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/system-settings/site/')({ beforeLoad: () => { throw redirect({ to: '/system-settings/site/$section', params: { section: SITE_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/usage-logs",
+      "source": "web/src/routes/_authenticated/usage-logs/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/_authenticated/usage-logs/')({ beforeLoad: () => { throw redirect({ to: '/usage-logs/$section', params: { section: USAGE_LOGS_DEFAULT_SECTION }, }) }, })"
+    },
+    {
+      "path": "/model-monitor",
+      "source": "web/src/routes/model-monitor/index.tsx",
+      "configured_document_reload": false,
+      "same_location_href": false,
+      "route_definition": "export const Route = createFileRoute('/model-monitor/')({ beforeLoad: () => { throw redirect({ to: '/keys', replace: true }) }, })"
+    }
+  ],
+  "conclusion": "The prior About route was the only same-location document reload. The other 19 excluded routes navigate to different destinations or concrete sections. Setup has a separate, conditional full-document navigation to / after completed setup.",
+  "inventory_state": "After the About route fix: 19 redirects remain excluded; About is now a functional page."
+}

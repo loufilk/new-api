@@ -1,0 +1,2 @@
+ M modules/canvaslink/session_test.go
+?? ops/qa/speed-canvas-integration/

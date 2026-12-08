@@ -1,0 +1,5 @@
+node --version
+corepack pnpm@12.6.0 --version
+corepack pnpm@12.6.0 install --frozen-lockfile --ignore-scripts --store-dir=/workspace/scratch/7d6b6c3a08e2/runtime/pnpm-store --filter '@canvas-studio/studio...' --filter '@canvas-studio/server...'
+corepack pnpm@12.6.0 --filter @canvas-studio/studio build
+corepack pnpm@12.6.0 --filter @canvas-studio/server build

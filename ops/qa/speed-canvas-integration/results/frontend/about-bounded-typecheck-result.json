@@ -1,0 +1,21 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "check",
+    "-b",
+    "--singleThreaded",
+    "--builders",
+    "1"
+  ],
+  "env": {
+    "GOMAXPROCS": "1",
+    "GOGC": "30",
+    "GOMEMLIMIT": "512MiB"
+  },
+  "exit_code": 124,
+  "timed_out": true,
+  "timeout_seconds": 90,
+  "duration_seconds": 95.0,
+  "finished_at_utc": "2026-12-08T03:33:02.504273+00:00",
+  "test_fixture_change": "Route options narrowed to Pick<AnyRoute[options], beforeLoad | component> before createRoute inference"
+}

@@ -1,0 +1,35 @@
+{
+  "status": "PASS",
+  "source_ref": "f45b663b691dec819b32b8b990b51386fac42f18",
+  "source_verification": "source-verification.json",
+  "runtime": "Node.js v24.22.3 linux-x64",
+  "package_manager": "pnpm 12.6.0",
+  "install": {
+    "frozen_lockfile": true,
+    "scripts_ignored": true,
+    "workspace_projects": 8,
+    "packages": 888,
+    "duration_seconds": 14.6,
+    "status": "PASS"
+  },
+  "studio": {
+    "status": "PASS",
+    "duration_seconds": 14.51,
+    "output": "apps/studio/dist",
+    "warning": "Several pre-existing optional code chunks exceed 500kB, including Mermaid."
+  },
+  "server": {
+    "status": "PASS",
+    "checks": [
+      "tsc -p tsconfig.json",
+      "esbuild main and migrate bundles"
+    ],
+    "output": "apps/studio-server/dist"
+  },
+  "artifacts": {
+    "files": 396,
+    "bytes": 32023210,
+    "manifest": "build-artifacts.json"
+  },
+  "source_changes": []
+}

@@ -1,0 +1,40 @@
+{
+  "index_html_sha256": "4ff8b8cd26c386128038fd802e05ec608dbe268b3d438391520c8b9293a26a41",
+  "method": "HTML script/stylesheet references; local Python gzip with mtime=0, not a network waterfall",
+  "assets": [
+    {
+      "path": "/static/js/lib-react.7c89730526.js",
+      "raw_bytes": 218193,
+      "local_gzip_bytes": 68613
+    },
+    {
+      "path": "/static/js/vendor-ui-primitives.6776439cfe.js",
+      "raw_bytes": 311765,
+      "local_gzip_bytes": 99194
+    },
+    {
+      "path": "/static/js/vendor-tanstack.05562ff257.js",
+      "raw_bytes": 181254,
+      "local_gzip_bytes": 55782
+    },
+    {
+      "path": "/static/js/3.e93cda1d1a.js",
+      "raw_bytes": 841532,
+      "local_gzip_bytes": 247718
+    },
+    {
+      "path": "/static/js/index.ab8de4f0d2.js",
+      "raw_bytes": 1184100,
+      "local_gzip_bytes": 314053
+    },
+    {
+      "path": "/static/css/index.d2b2287ff5.css",
+      "raw_bytes": 452473,
+      "local_gzip_bytes": 64992
+    }
+  ],
+  "totals": {
+    "raw_bytes": 3189317,
+    "local_gzip_bytes": 850352
+  }
+}

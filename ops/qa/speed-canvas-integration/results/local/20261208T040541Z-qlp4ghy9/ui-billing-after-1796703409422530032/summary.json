@@ -1,0 +1,183 @@
+{
+  "status": "passed",
+  "balance_delta_measured": true,
+  "checks": 85,
+  "differences": [],
+  "baseline_captured_at_utc": "2026-12-08T04:07:13.806032Z",
+  "after_captured_at_utc": "2026-12-08T04:16:49.495883Z",
+  "scope": "new rows since baseline",
+  "selected_counts": {
+    "users": 0,
+    "keys": 0,
+    "subscriptions": 0,
+    "receipts": 2,
+    "consume_logs": 2,
+    "ledger": 2,
+    "operations": 2
+  },
+  "base_request_count": 2,
+  "request_details": [
+    {
+      "user_id": 88102,
+      "request_id": "202612080410287734077598268d9d6XljpXrDs",
+      "event_ids": [
+        "speed:settle:202612080410287734077598268d9d6XljpXrDs"
+      ],
+      "consume_log_ids": [
+        17
+      ],
+      "ledger_ids": [
+        8
+      ],
+      "key_ids": [
+        1
+      ],
+      "key_counter_required": true,
+      "wallet_quota": 80,
+      "subscription_quota": 0,
+      "net_quota": 80,
+      "adjustment_count": 0,
+      "passed": true
+    },
+    {
+      "user_id": 88102,
+      "request_id": "202612080411065891130818268d9d6ioUCxLCF",
+      "event_ids": [
+        "speed:settle:202612080411065891130818268d9d6ioUCxLCF"
+      ],
+      "consume_log_ids": [
+        18
+      ],
+      "ledger_ids": [
+        9
+      ],
+      "key_ids": [
+        1
+      ],
+      "key_counter_required": true,
+      "wallet_quota": 5000,
+      "subscription_quota": 0,
+      "net_quota": 5000,
+      "adjustment_count": 0,
+      "passed": true
+    }
+  ],
+  "user_deltas": [
+    {
+      "user_id": 88101,
+      "delta": {
+        "quota": 0,
+        "quota_paid": 0,
+        "quota_bonus": 0,
+        "quota_reward": 0,
+        "used_quota": 0,
+        "request_count": 0
+      }
+    },
+    {
+      "user_id": 88102,
+      "delta": {
+        "quota": -5080,
+        "quota_paid": -5080,
+        "quota_bonus": 0,
+        "quota_reward": 0,
+        "used_quota": 5080,
+        "request_count": 2
+      }
+    },
+    {
+      "user_id": 88103,
+      "delta": {
+        "quota": 0,
+        "quota_paid": 0,
+        "quota_bonus": 0,
+        "quota_reward": 0,
+        "used_quota": 0,
+        "request_count": 0
+      }
+    },
+    {
+      "user_id": 88104,
+      "delta": {
+        "quota": 0,
+        "quota_paid": 0,
+        "quota_bonus": 0,
+        "quota_reward": 0,
+        "used_quota": 0,
+        "request_count": 0
+      }
+    },
+    {
+      "user_id": 88105,
+      "delta": {
+        "quota": 0,
+        "quota_paid": 0,
+        "quota_bonus": 0,
+        "quota_reward": 0,
+        "used_quota": 0,
+        "request_count": 0
+      }
+    },
+    {
+      "user_id": 88106,
+      "delta": {
+        "quota": 0,
+        "quota_paid": 0,
+        "quota_bonus": 0,
+        "quota_reward": 0,
+        "used_quota": 0,
+        "request_count": 0
+      }
+    }
+  ],
+  "key_deltas": [
+    {
+      "key_id": 1,
+      "user_id": 88102,
+      "used_quota_delta": 5080,
+      "remain_quota_delta": -5080
+    },
+    {
+      "key_id": 88301,
+      "user_id": 88101,
+      "used_quota_delta": 0,
+      "remain_quota_delta": 0
+    },
+    {
+      "key_id": 88302,
+      "user_id": 88102,
+      "used_quota_delta": 0,
+      "remain_quota_delta": 0
+    },
+    {
+      "key_id": 88303,
+      "user_id": 88103,
+      "used_quota_delta": 0,
+      "remain_quota_delta": 0
+    }
+  ],
+  "subscription_deltas": [
+    {
+      "subscription_id": 1,
+      "user_id": 88102,
+      "quota_period": 1,
+      "amount_used_delta": 0
+    }
+  ],
+  "seeded_display_logs_excluded": 0,
+  "observations": [],
+  "funding_rules": "Wallet receipts match ledger debits; subscription receipts match aggregate stable-period usage deltas. Token ID 0 requires no API-key counter. Receipt payloads are never selected, so no exact subscription ID is inferred per receipt.",
+  "phase": "after",
+  "database": "speed_canvas_ui",
+  "owned_user_ids": [
+    88101,
+    88102,
+    88103,
+    88104,
+    88105,
+    88106
+  ],
+  "read_only": true,
+  "driver_sha256": "d34000212d4559f965b04fa6d03c3939271a844270d2a857490cddec4bb04d2f",
+  "sql_sha256": "960bfbb0da83248588f873d6e31109ebb6a51be31255b0ef2b38a889b037ba87"
+}

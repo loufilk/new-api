@@ -1,0 +1,65 @@
+{
+  "finished_at_utc": "2026-12-08T03:55:43.635952+00:00",
+  "source": "src/features/system-settings/content/dashboard-section.tsx",
+  "locales": [
+    {
+      "locale": "en",
+      "key_present": true,
+      "html_entity_absent": true,
+      "text": "UI granularity only — data is still aggregated hourly"
+    },
+    {
+      "locale": "zh",
+      "key_present": true,
+      "html_entity_absent": true,
+      "text": "仅 UI 粒度 — 数据仍按小时汇总"
+    },
+    {
+      "locale": "zh-TW",
+      "key_present": true,
+      "html_entity_absent": true,
+      "text": "僅 UI 粒度 — 數據仍按小時匯總"
+    },
+    {
+      "locale": "fr",
+      "key_present": true,
+      "html_entity_absent": true,
+      "text": "Granularité de l'interface uniquement — les données sont toujours agrégées par heure"
+    },
+    {
+      "locale": "ru",
+      "key_present": true,
+      "html_entity_absent": true,
+      "text": "Только детализация пользовательского интерфейса — данные по-прежнему агрегируются ежечасно"
+    },
+    {
+      "locale": "ja",
+      "key_present": true,
+      "html_entity_absent": true,
+      "text": "UIの粒度のみ — データは引き続き時間単位で集計されます"
+    },
+    {
+      "locale": "vi",
+      "key_present": true,
+      "html_entity_absent": true,
+      "text": "Chỉ là độ chi tiết UI — dữ liệu vẫn được tổng hợp theo giờ"
+    }
+  ],
+  "format_exit_code": 0,
+  "source_formatted": true,
+  "lint_command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "node_modules/oxlint/bin/oxlint",
+    "-c",
+    ".oxlintrc.json",
+    "--threads",
+    "1",
+    "src/features/system-settings/content/dashboard-section.tsx"
+  ],
+  "lint_exit_code": 1,
+  "scope": "One visible string and its same key/value in all seven locales; no new test needed for the literal punctuation change",
+  "build_status": "included in final-production-build-result.json; awaiting parent final browser reload",
+  "baseline_lint_exit_code": 1,
+  "baseline_lint_log": "dashboard-dash-baseline-lint.log",
+  "lint_baseline_finding": "Existing react(incompatible-library) at form.watch (line 97) is unchanged by the punctuation-only edit."
+}

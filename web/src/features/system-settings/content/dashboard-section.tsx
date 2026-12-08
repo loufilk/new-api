@@ -178,9 +178,7 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    {t(
-                      'UI granularity only &mdash; data is still aggregated hourly'
-                    )}
+                    {t('UI granularity only — data is still aggregated hourly')}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

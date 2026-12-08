@@ -1,0 +1,43 @@
+{
+  "started_at_utc": "2026-12-08T04:03:57.718689+00:00",
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/go/bin/go",
+    "test",
+    "-p",
+    "1",
+    "-count=1",
+    "-timeout=90s",
+    "-run",
+    "^(TestCanvasConsoleCompatibilityRedirect|TestWebFallbackResponseSecurityContract)$",
+    "-json",
+    "./router"
+  ],
+  "source_commit": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "resources": {
+    "GOMAXPROCS": "2",
+    "GOGC": "30",
+    "GOMEMLIMIT": "768MiB"
+  },
+  "finished_at_utc": "2026-12-08T04:04:12.189719+00:00",
+  "exit_code": 0,
+  "top_level_passed": 2,
+  "leaf_passed": 59,
+  "pass_markers": 61,
+  "failed": [],
+  "subtests_passed": 59,
+  "leaf_count_definition": "Each passing t.Run result; case names may contain slash characters without nested t.Run calls.",
+  "by_test": {
+    "TestCanvasConsoleCompatibilityRedirect": {
+      "top_level": 1,
+      "subtests_passed": 13
+    },
+    "TestWebFallbackResponseSecurityContract": {
+      "top_level": 1,
+      "subtests_passed": 46
+    }
+  },
+  "source_sha256": {
+    "router/web-router.go": "b2b0c5b91c90d910a2179e1e1e0911da699587d3d93489dd1d50da523b03ae43",
+    "router/web_console_redirect_test.go": "6672237bee39d7dec7b3e71017178e98ca821d3a85f95968389988daf0ec8b42"
+  }
+}

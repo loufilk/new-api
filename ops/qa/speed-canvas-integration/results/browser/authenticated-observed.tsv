@@ -1,0 +1,86 @@
+role	path	observed_at_utc	headings	visible_text_characters	last_observed_action
+member	/account-pool	2026-12-08T03:42:21.534Z	账号池	490	等待完整业务页面加载
+member	/affiliate	2026-12-08T03:42:22.446Z	邀请奖励 / 邀请链接 / 奖励说明	576	等待完整业务页面加载
+member	/canvas-link	2026-12-08T03:40:54.423Z		366	navigate/render
+member	/channel-status	2026-12-08T03:40:54.785Z	渠道状态 / default	427	navigate/render
+member	/dashboard/overview	2026-12-08T03:40:55.176Z	概览 / 用量概览	507	navigate/render
+member	/dashboard/models	2026-12-08T03:40:55.674Z	模型调用分析	262	navigate/render
+member	/dashboard/flow	2026-12-08T03:40:56.053Z	分流	253	navigate/render
+member	/errors/unauthorized	2026-12-08T03:41:19.171Z	401	306	navigate/render
+member	/errors/forbidden	2026-12-08T03:41:19.529Z	403	301	navigate/render
+member	/errors/not-found	2026-12-08T03:41:19.894Z	404	312	navigate/render
+member	/errors/internal-server-error	2026-12-08T03:41:20.386Z		348	navigate/render
+member	/errors/maintenance-error	2026-12-08T03:41:20.755Z	503	307	navigate/render
+member	/image	2026-12-08T03:46:29.815Z	图片生成 / 开始生成图片 / 生成结果	627	生成结果预览可见，展示实际尺寸、模型、参数及下载复用入口
+member	/invoice	2026-12-08T03:41:21.971Z	开票中心	506	navigate/render
+member	/keys	2026-12-08T03:45:43.654Z	API 密钥 / 创建 API 密钥 / 平台	808	打开创建密钥、分组选择与高级设置，未创建凭据
+member	/oauth/plugin/$key/callback	2026-12-08T03:48:32.337Z		285	真实插件回调 API 拒绝普通会员，页面明确显示权限不足
+member	/partner-applications	2026-12-08T03:41:35.898Z	供货商申请 / 提供您的上游，开启合作 / QA 合作站点	716	navigate/render
+member	/playground	2026-12-08T03:46:10.496Z	游乐场	351	选择 gpt-qa-chat 并发送实际 SSE 请求，已完成返回
+member	/profile	2026-12-08T03:41:36.957Z	QA member	796	navigate/render
+member	/security	2026-12-08T03:41:37.502Z	安全与访问 / 登录与认证 / 会话与访问	973	navigate/render
+member	/support	2026-12-08T03:46:35.488Z	工单中心	660	已有工单完整会话及回复输入框加载成功
+member	/usage-logs/common	2026-12-08T03:41:38.476Z	通用日志	1165	navigate/render
+member	/usage-logs/drawing	2026-12-08T03:41:39.020Z	任务日志	477	navigate/render
+member	/usage-logs/task	2026-12-08T03:41:39.589Z	任务日志	491	navigate/render
+member	/usage-logs/audit	2026-12-08T03:41:40.284Z	审计日志	3213	navigate/render
+member	/wallet	2026-12-08T03:41:41.078Z	钱包	1107	navigate/render
+root	/agent-platform/finance	2026-12-08T03:39:11.837Z	代理与提现	431	navigate/render
+root	/channels	2026-12-08T03:50:21.961Z	渠道最大重试: 0 / 创建渠道 / 基本信息	1327	普通 OpenAI 创建抽屉有4页签；从路由页空提交自动回连接页、页签标错并提示需要模型
+root	/dashboard/users	2026-12-08T03:39:46.615Z	用户统计	378	用户消耗图表及7天时间范围切换
+root	/invoice-management	2026-12-08T03:39:47.509Z	开票管理	580	navigate/render
+root	/model-management/metadata	2026-12-08T03:39:48.151Z	模型管理	722	navigate/render
+root	/model-management/vendors	2026-12-08T03:39:48.738Z	供应商管理	430	navigate/render
+root	/model-management/deployments	2026-12-08T03:39:49.117Z	部署 / 模型部署服务未启用	370	navigate/render
+root	/partner-application-management	2026-12-08T03:39:54.428Z	供货商申请管理	459	navigate/render
+root	/redemption-codes	2026-12-08T03:39:55.011Z	兑换码记录 / 收款码记录 / 平台兑换码	751	navigate/render
+root	/request-processing	2026-12-08T03:39:55.479Z	请求处理	386	navigate/render
+root	/subscriptions	2026-12-08T03:39:56.123Z	订阅管理	499	navigate/render
+root	/system-info	2026-12-08T03:39:56.693Z	系统信息Root / 实例 / 系统任务	1841	navigate/render
+root	/system-settings/auth/basic-auth	2026-12-08T03:36:50.995Z	基本身份验证	416	navigate/render
+root	/system-settings/auth/oauth	2026-12-08T03:36:51.461Z	OAuth 集成	457	navigate/render
+root	/system-settings/auth/passkey	2026-12-08T03:36:51.875Z	通行密钥认证	712	navigate/render
+root	/system-settings/auth/bot-protection	2026-12-08T03:38:29.862Z	机器人保护	300	等待设置表单完成加载并核对操作控件
+root	/system-settings/auth/canvas	2026-12-08T03:36:50.504Z	画布分站	799	刷新确认持久化并恢复Canvas Studio名称
+root	/system-settings/auth/custom-oauth	2026-12-08T03:36:52.650Z	自定义 OAuth	410	navigate/render
+root	/system-settings/billing/speed	2026-12-08T03:36:53.139Z	速度计费状态	1213	navigate/render
+root	/system-settings/billing/quota	2026-12-08T03:36:53.515Z	额度设置	608	navigate/render
+root	/system-settings/billing/currency	2026-12-08T03:38:30.320Z	货币与展示	332	等待设置表单完成加载并核对操作控件
+root	/system-settings/billing/model-pricing	2026-12-08T03:37:02.859Z	模型定价模型价格未设置价格模型工具价格上游价格同步	1763	navigate/render
+root	/system-settings/billing/group-pricing	2026-12-08T03:51:19.636Z	分组定价 / 广场展示	521	刷新后个人倍率与用户选择丢失，恢复默认广场展示
+root	/system-settings/billing/payment	2026-12-08T03:38:31.154Z	支付网关 / 通用设置 / USDT 充值	750	等待设置表单完成加载并核对操作控件
+root	/system-settings/billing/new-user-benefit	2026-12-08T03:38:32.001Z	新手充值福利	1160	等待设置表单完成加载并核对操作控件
+root	/system-settings/billing/checkin	2026-12-08T03:38:32.479Z	签到奖励	273	等待设置表单完成加载并核对操作控件
+root	/system-settings/content/support-email	2026-12-08T03:37:04.845Z	工单邮件通知	629	navigate/render
+root	/system-settings/content/account-pool	2026-12-08T03:38:32.929Z	账号池	359	等待设置表单完成加载并核对操作控件
+root	/system-settings/content/dashboard	2026-12-08T03:38:33.378Z	数据仪表板	327	等待设置表单完成加载并核对操作控件
+root	/system-settings/content/announcements	2026-12-08T03:38:33.875Z	公告	299	等待设置表单完成加载并核对操作控件
+root	/system-settings/content/api-info	2026-12-08T03:38:34.379Z	API 地址	311	等待设置表单完成加载并核对操作控件
+root	/system-settings/content/faq	2026-12-08T03:38:34.845Z	常见问答	299	等待设置表单完成加载并核对操作控件
+root	/system-settings/content/uptime-kuma	2026-12-08T03:38:35.305Z	Uptime Kuma	338	等待设置表单完成加载并核对操作控件
+root	/system-settings/content/drawing	2026-12-08T03:37:20.468Z	绘图	510	navigate/render
+root	/system-settings/models/global	2026-12-08T03:37:20.858Z	全局模型配置 / ChatCompletions → 响应兼容	944	navigate/render
+root	/system-settings/models/gemini	2026-12-08T03:37:21.335Z	Gemini	1517	navigate/render
+root	/system-settings/models/claude	2026-12-08T03:37:21.707Z	Claude	698	navigate/render
+root	/system-settings/models/grok	2026-12-08T03:38:35.813Z	Grok	296	等待设置表单完成加载并核对操作控件
+root	/system-settings/models/model-deployment	2026-12-08T03:38:36.284Z	模型部署	275	等待设置表单完成加载并核对操作控件
+root	/system-settings/operations/behavior	2026-12-08T03:38:36.749Z	系统行为	310	等待设置表单完成加载并核对操作控件
+root	/system-settings/operations/alerts	2026-12-08T03:38:37.231Z	模型性能指标	320	等待设置表单完成加载并核对操作控件
+root	/system-settings/operations/email	2026-12-08T03:37:23.636Z	邮件与通知	601	navigate/render
+root	/system-settings/operations/worker	2026-12-08T03:38:37.836Z	Worker 代理	382	等待设置表单完成加载并核对操作控件
+root	/system-settings/operations/logs	2026-12-08T03:37:24.420Z	日志维护	747	navigate/render
+root	/system-settings/operations/performance	2026-12-08T03:37:24.825Z	性能	835	navigate/render
+root	/system-settings/operations/update-checker	2026-12-08T03:38:38.351Z	系统维护	301	等待设置表单完成加载并核对操作控件
+root	/system-settings/request-policies/filtering	2026-12-08T03:38:00.086Z	请求检查 / 请求文本过滤	510	navigate/render
+root	/system-settings/request-policies/routing	2026-12-08T03:38:00.601Z	会话与重试 / 会话缓存设置 / 会话规则	713	navigate/render
+root	/system-settings/request-policies/health	2026-12-08T03:38:01.048Z	渠道健康	598	navigate/render
+root	/system-settings/security/rate-limit	2026-12-08T03:38:01.434Z	速率限制	416	navigate/render
+root	/system-settings/security/ssrf	2026-12-08T03:38:01.881Z	SSRF 保护	506	navigate/render
+root	/system-settings/security/token-limits	2026-12-08T03:38:38.882Z	令牌限制	269	等待设置表单完成加载并核对操作控件
+root	/system-settings/site/system-info	2026-12-08T03:38:02.713Z	系统信息	609	navigate/render
+root	/system-settings/site/notice	2026-12-08T03:38:39.420Z	系统公告	307	等待设置表单完成加载并核对操作控件
+root	/system-settings/site/header-navigation	2026-12-08T03:38:03.476Z	顶部导航	430	navigate/render
+root	/system-settings/site/sidebar-modules	2026-12-08T03:38:03.890Z	侧边栏模块	642	navigate/render
+root	/task-plugins	2026-12-08T03:39:57.274Z	插件	1965	navigate/render
+root	/users	2026-12-08T03:50:44.254Z	用户	1168	打开会员行更多菜单：绑定、订阅及账户操作可见，没有个人定价深链
+agent	/agent-platform	2026-12-08T03:48:54.364Z	代理总览 / 确认收款信息	699	收款码表单预览成功：售价 ¥10、成本 ¥0.90、手续费 ¥0.10、确认页可返回修改

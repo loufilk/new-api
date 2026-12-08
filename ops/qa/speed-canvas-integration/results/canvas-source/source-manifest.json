@@ -1,0 +1,5247 @@
+[
+  {
+    "path": ".agents/plugins/marketplace.json",
+    "sha": "b8ce1c1b235de9855f87d029e21e1c64dcb38784",
+    "bytes": 402
+  },
+  {
+    "path": ".agents/skills/frontend-design/LICENSE.txt",
+    "sha": "f433b1a53f5b830a205fd2df78e2b34974656c7b",
+    "bytes": 10174
+  },
+  {
+    "path": ".agents/skills/frontend-design/SKILL.md",
+    "sha": "5be498e2585843c7137bf9a74e262f57415de5ce",
+    "bytes": 4440
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/AGENTS.md",
+    "sha": "4e340a50684a8e7811d5bfa4df48bd9989d0fd87",
+    "bytes": 108261
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/README.md",
+    "sha": "f283e1c0c21c5b13c848452528c3949ff544846c",
+    "bytes": 3360
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/SKILL.md",
+    "sha": "237988de4a66dd8a71d30a2c24ebe1a86b58d04e",
+    "bytes": 7251
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/metadata.json",
+    "sha": "3bec38b176cc71d105895ec4678bbe79305dcb4c",
+    "bytes": 921
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/_sections.md",
+    "sha": "4d20c144bc3b9265fc5976c704a8dd60ed3a806a",
+    "bytes": 1554
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/_template.md",
+    "sha": "1e9e70703485021e0b969f5731f38c8b9f8694db",
+    "bytes": 631
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/advanced-effect-event-deps.md",
+    "sha": "24d901b62be66f6088eb1de5b262e67f5c337d57",
+    "bytes": 1802
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/advanced-event-handler-refs.md",
+    "sha": "97e7ade243aa6dae50d6faa5111dea0d04778ead",
+    "bytes": 1483
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/advanced-init-once.md",
+    "sha": "73ee38e5e74c0afa28cb730afe3275479432092a",
+    "bytes": 958
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/advanced-use-latest.md",
+    "sha": "9c7cb501693d4a9521697f13dbd5906dd99f0257",
+    "bytes": 1072
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/async-api-routes.md",
+    "sha": "6feda1ef0ac06b57b33c7b5bd6a19ca88d6c8a34",
+    "bytes": 1125
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/async-cheap-condition-before-await.md",
+    "sha": "5799d7f6ee6e9d70422048ab0cae06ca021d22b2",
+    "bytes": 1220
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/async-defer-await.md",
+    "sha": "460b5e16baf9c66f85e4169eb9d43e4d07f2ce94",
+    "bytes": 2208
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/async-dependencies.md",
+    "sha": "0484ebab993f3db78277e8731872473d02475e6d",
+    "bytes": 1293
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/async-parallel.md",
+    "sha": "64133f6c31fec81eaaabd712586337d20122e09f",
+    "bytes": 654
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/async-suspense-boundaries.md",
+    "sha": "1fbc05b04ed2474637b12014a77688750e78f931",
+    "bytes": 2510
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/bundle-analyzable-paths.md",
+    "sha": "8276f156cf1aa8a611bd5bc3cadcb362e16ccd13",
+    "bytes": 2382
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/bundle-barrel-imports.md",
+    "sha": "22d1050196671b7bc9f9aaf88cc665ba6fa8deb0",
+    "bytes": 2795
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/bundle-conditional.md",
+    "sha": "99d6fc90e31d683d2b6b71353b92d620b484b644",
+    "bytes": 949
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/bundle-defer-third-party.md",
+    "sha": "db041d1510e51defeade05926ba4e6bbad1068b5",
+    "bytes": 920
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/bundle-dynamic-imports.md",
+    "sha": "60b62695e7a080e2020ff2242d8d841c5e3ecbc4",
+    "bytes": 791
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/bundle-preload.md",
+    "sha": "7000504065472628ae614786a3faadd23b0435a7",
+    "bytes": 1149
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/client-event-listeners.md",
+    "sha": "aad4ae91605d715aad8e92b76bd7fb85c91d7cdf",
+    "bytes": 1969
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/client-localstorage-schema.md",
+    "sha": "d30a1a7d4f85b0d50a0808eaa1b382c6deb595f4",
+    "bytes": 1950
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/client-passive-event-listeners.md",
+    "sha": "ce39a889efb4452ec4c044555ff818301dcf7ece",
+    "bytes": 1644
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/client-swr-dedup.md",
+    "sha": "2a430f27fd6abdc1b1b2f809b7a60114ff506790",
+    "bytes": 1159
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-batch-dom-css.md",
+    "sha": "a62d84ed8149b6d4f173debc7043af03f8f8dd06",
+    "bytes": 3266
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-cache-function-results.md",
+    "sha": "180f8ac8fffd7e6ee320242d59d06565d40a12f8",
+    "bytes": 1949
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-cache-property-access.md",
+    "sha": "39eec9061b4ca820150cc8183fb73f9e0c91ce85",
+    "bytes": 532
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-cache-storage.md",
+    "sha": "aa4a30c08176aabd27b41fa44d5c1981457b675f",
+    "bytes": 1651
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-combine-iterations.md",
+    "sha": "044d017ec3b24b53e46d638acd1d936a22ac6323",
+    "bytes": 753
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-early-exit.md",
+    "sha": "f46cb89c6cbe06e481aba0136848e3b17263ba96",
+    "bytes": 1133
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-flatmap-filter.md",
+    "sha": "ee0edf0da256eb8b62c5a998c768c51eb520e8cd",
+    "bytes": 1411
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-hoist-regexp.md",
+    "sha": "dae3fefdc0a1db66badcd4875489715edcdb038b",
+    "bytes": 1028
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-index-maps.md",
+    "sha": "9d357a00b15ac67cdd638886f5197a13173a637d",
+    "bytes": 837
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-length-check-first.md",
+    "sha": "8b89573630fdc3aa10564273f390ecc7e2b1cd3e",
+    "bytes": 1747
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-min-max-loop.md",
+    "sha": "4b6656e96aecf3ae6ade52974090ae8b3e3f2bb5",
+    "bytes": 2290
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-request-idle-callback.md",
+    "sha": "d81927e5f0ddb9fa4eece79197728bfc4382cbfe",
+    "bytes": 2647
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-set-map-lookups.md",
+    "sha": "680a4892ee291c432bf8e769a44d0f1eb102b74b",
+    "bytes": 532
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/js-tosorted-immutable.md",
+    "sha": "eae8b3f8aed2c7a893ceaae4cab55fa1c444b309",
+    "bytes": 1782
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-activity.md",
+    "sha": "c957a490b7c2688542766150741e85e066539251",
+    "bytes": 564
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-animate-svg-wrapper.md",
+    "sha": "646744cbe53b213c6fa5ead54ef107510e5be89d",
+    "bytes": 1185
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-conditional-render.md",
+    "sha": "7e866f5852dac80e0822e7f7c33476f5c9fc22f1",
+    "bytes": 980
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-content-visibility.md",
+    "sha": "aa6656362b2c0dad9ffea788b5850843d6c0629e",
+    "bytes": 815
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-hoist-jsx.md",
+    "sha": "32d2f3fcea53dadcf847231ee20c60fa2c5c3049",
+    "bytes": 1039
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-hydration-no-flicker.md",
+    "sha": "5cf0e79b69afd7564b965c09435a2c7ee79eb2bd",
+    "bytes": 2308
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-hydration-suppress-warning.md",
+    "sha": "24ba2513a29f5259b3184695d2d4da25e03e42ac",
+    "bytes": 872
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-resource-hints.md",
+    "sha": "1290bef06baf459f85dc5856ffc4486951224a48",
+    "bytes": 2549
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-script-defer-async.md",
+    "sha": "ee275ed1c06da8f1ae70e744e47965799eaebf02",
+    "bytes": 1868
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-svg-precision.md",
+    "sha": "6d7712860365294936a1b736d29d3eb970b91da7",
+    "bytes": 588
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rendering-usetransition-loading.md",
+    "sha": "0c1b0b98e884d2c77bdec66df754693bd48c7777",
+    "bytes": 2074
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-defer-reads.md",
+    "sha": "e867c95f02fe6ed6ac2f91fdf1c0922304e0423a",
+    "bytes": 973
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-dependencies.md",
+    "sha": "47a4d92685702e3a3b07073c62a61800fa0a6d7d",
+    "bytes": 824
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-derived-state-no-effect.md",
+    "sha": "3d9fe4050794ea6655add6bee50cfbc104e5dc31",
+    "bytes": 1201
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-derived-state.md",
+    "sha": "e5c899f6c073338bbd1b73c0275bc3e5e7d9ae7b",
+    "bytes": 728
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-functional-setstate.md",
+    "sha": "b004ef45e347503947fee397b6c3d163b0a317fb",
+    "bytes": 2968
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-lazy-state-init.md",
+    "sha": "4ecb350fbadff3db805b72429276e672d42736dc",
+    "bytes": 2016
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-memo-with-default-value.md",
+    "sha": "63570491848cb42c2bc7073bceb754893a6a4cfa",
+    "bytes": 1173
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-memo.md",
+    "sha": "f8982ab612105a3b7faee1292b797338e7fb5271",
+    "bytes": 1148
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-move-effect-to-event.md",
+    "sha": "dd58a1af091b3cf5cb271d25904af4feb836d1aa",
+    "bytes": 1268
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-no-inline-components.md",
+    "sha": "d97592acefced05bc4a8538c77d226fa24c08534",
+    "bytes": 2135
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-simple-expression-in-memo.md",
+    "sha": "59dfab0f3b048097627e0ca6e4c8da36629a5268",
+    "bytes": 1018
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-split-combined-hooks.md",
+    "sha": "89d805644dbffe3877bc1356bdf8ad416a5c715b",
+    "bytes": 1844
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-transitions.md",
+    "sha": "d99f43f764232e994a49a1df89ec9d624552f439",
+    "bytes": 1055
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-use-deferred-value.md",
+    "sha": "619c04b0142bf5a5b7d0f69532a56b797a78f664",
+    "bytes": 1846
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/rerender-use-ref-transient-values.md",
+    "sha": "cf04b81f8a531eacd07a32e8917fb3ed3c1bbecb",
+    "bytes": 1742
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-after-nonblocking.md",
+    "sha": "e8f5b260f5fc6d58141bc61e0a091569adb81e7e",
+    "bytes": 2012
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-auth-actions.md",
+    "sha": "ee82c0442bc69ffae7bf20c07709d57893da1123",
+    "bytes": 2649
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-cache-lru.md",
+    "sha": "ef6938aa53c55dc3c0035bd6c66838810d870260",
+    "bytes": 1353
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-cache-react.md",
+    "sha": "87c9ca33168a321a59fbaaa84843e2f48c99751a",
+    "bytes": 2228
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-dedup-props.md",
+    "sha": "fb24a2562c73fadbb9a11a79897c2cf93ea3c69a",
+    "bytes": 2060
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-hoist-static-io.md",
+    "sha": "25205c2fc42d0dd684d6423acde642774329a8cc",
+    "bytes": 4423
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-no-shared-module-state.md",
+    "sha": "ff7d9f29c6e0e42ec1471acec8a3c7f394c8358d",
+    "bytes": 1766
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-parallel-fetching.md",
+    "sha": "1affc835a601a894fd02de08e6c9cdfd76d34b64",
+    "bytes": 1554
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-parallel-nested-fetching.md",
+    "sha": "be1dc25075e40e6bda46cb24dc5a6f42b916b0e8",
+    "bytes": 992
+  },
+  {
+    "path": ".agents/skills/vercel-react-best-practices/rules/server-serialization.md",
+    "sha": "39c5c4164c31be7f171ea2f4b3b32fe47709a651",
+    "bytes": 996
+  },
+  {
+    "path": ".dockerignore",
+    "sha": "e7776689bbb907e3c529f717765991a772653476",
+    "bytes": 342
+  },
+  {
+    "path": ".github/workflows/docker-image.yml",
+    "sha": "a7b8db6f0e2d91b8bfb44b1d8dd84a9c3f01481a",
+    "bytes": 3090
+  },
+  {
+    "path": ".github/workflows/docs-docker-image.yml",
+    "sha": "cb14add577f4879940f7a4fdbe071229cc3516f0",
+    "bytes": 3151
+  },
+  {
+    "path": ".github/workflows/github-pages.yml",
+    "sha": "fffc7e130b550048d9d1c80b1816f3ae0dfb5d7d",
+    "bytes": 1224
+  },
+  {
+    "path": ".github/workflows/publish-plugins.yml",
+    "sha": "df731580f59882ab1f96eea7e7c10255a202a7da",
+    "bytes": 2373
+  },
+  {
+    "path": ".gitignore",
+    "sha": "a83ad840273e07a28f217452ca947a0c151bc549",
+    "bytes": 189
+  },
+  {
+    "path": "AGENTS.md",
+    "sha": "0460808ee99c18c14680f48d30ae7b32d7d859ae",
+    "bytes": 18070
+  },
+  {
+    "path": "CHANGELOG.md",
+    "sha": "bab8b37bbf57fe5858128761b1ab70399aaaf02c",
+    "bytes": 28723
+  },
+  {
+    "path": "Dockerfile",
+    "sha": "b583839accaba359cb08b52dbe3c75ede6f8d8f9",
+    "bytes": 669
+  },
+  {
+    "path": "LICENSE",
+    "sha": "9114d1bd8a9d419b733e61295a005cb2b39d83e7",
+    "bytes": 1067
+  },
+  {
+    "path": "README.md",
+    "sha": "0cdf6a4d0bfcc1c2ab00f414e4d85cbd96593b00",
+    "bytes": 17406
+  },
+  {
+    "path": "SECURITY.md",
+    "sha": "d65c8605277189ae0fa1697347e0e0c97d52f8e3",
+    "bytes": 3375
+  },
+  {
+    "path": "VERSION",
+    "sha": "60453e6906a5b8d0fbd3d33d8063b42ff3d973c6",
+    "bytes": 6
+  },
+  {
+    "path": "agent-plugins/infinite-canvas/.codex-plugin/plugin.json",
+    "sha": "39e9037a6a33fc36e494566982072053787fecfc",
+    "bytes": 1283
+  },
+  {
+    "path": "agent-plugins/infinite-canvas/.mcp.json",
+    "sha": "1942ffaa4a0df4bf4870f9c732bc78c0cb19fd09",
+    "bytes": 210
+  },
+  {
+    "path": "agent-plugins/infinite-canvas/.zcode-plugin/plugin.json",
+    "sha": "8417a4b5d4e35ebab11a125cf7d4e8804f061d98",
+    "bytes": 595
+  },
+  {
+    "path": "agent-plugins/infinite-canvas/README.md",
+    "sha": "dd33bf85e4d02a0f90a6ceecf1a3c17d7f3e5038",
+    "bytes": 798
+  },
+  {
+    "path": "agent-plugins/infinite-canvas/assets/icon.png",
+    "sha": "b1aa70d8ee2f3a0eec7e416ab83f5777a0f258ee",
+    "bytes": 1049
+  },
+  {
+    "path": "agent-plugins/infinite-canvas/marketplace.json",
+    "sha": "f6c40674fb360d7e231161fc9b5df0a8ae06fc22",
+    "bytes": 357
+  },
+  {
+    "path": "agent-plugins/infinite-canvas/skills/canvas/SKILL.md",
+    "sha": "fc669f9113af46f2aa022bd852943dc69baa3dbb",
+    "bytes": 2410
+  },
+  {
+    "path": "agent-plugins/infinite-canvas/skills/open-canvas/SKILL.md",
+    "sha": "51a793fe553797a60a0aa10facb0fed0750817fd",
+    "bytes": 1204
+  },
+  {
+    "path": "apps/cli/.gitignore",
+    "sha": "de4d1f007dd195ea685034cbda7209013105044b",
+    "bytes": 18
+  },
+  {
+    "path": "apps/cli/README.md",
+    "sha": "d36fcea57458ac08a54c9fdfc80a1adbba941180",
+    "bytes": 4314
+  },
+  {
+    "path": "apps/cli/build.mjs",
+    "sha": "7e14bfab80093511bb1d0a9e99c00b6cc0c3c1ce",
+    "bytes": 870
+  },
+  {
+    "path": "apps/cli/package.json",
+    "sha": "e5d6fe09c230e78059b66959d74e8c41e5f83894",
+    "bytes": 1627
+  },
+  {
+    "path": "apps/cli/src/cli.ts",
+    "sha": "ad6a8e6d41406e3c076d6afbd5771dab94b6a160",
+    "bytes": 5980
+  },
+  {
+    "path": "apps/cli/src/dev-web.ts",
+    "sha": "dc8e3b158607b35fb1671d488764d38d143614e7",
+    "bytes": 554
+  },
+  {
+    "path": "apps/cli/src/dev.ts",
+    "sha": "307c891581cc774b22fe6522f5916e388cf82eea",
+    "bytes": 138
+  },
+  {
+    "path": "apps/cli/src/index.ts",
+    "sha": "af6d23afcc40fd22ee9f3284f4be5a980b60a718",
+    "bytes": 194
+  },
+  {
+    "path": "apps/cli/src/plugins.ts",
+    "sha": "4582819524198e20ff34fea1e91aedf54c72d8e6",
+    "bytes": 2694
+  },
+  {
+    "path": "apps/cli/tsconfig.json",
+    "sha": "2eeaa330996ff09f73f46d3a9a4c0744f43e6d7b",
+    "bytes": 276
+  },
+  {
+    "path": "apps/cli/ui/index.html",
+    "sha": "326306c97de88a76fc5bc13604918c2fe5325616",
+    "bytes": 942
+  },
+  {
+    "path": "apps/cli/ui/src/bootstrap.tsx",
+    "sha": "abd080b5091499810d98a791397829391118510f",
+    "bytes": 882
+  },
+  {
+    "path": "apps/cli/ui/src/main.tsx",
+    "sha": "4616739e15a8f8d8a02cb25b7a58adde7e51a718",
+    "bytes": 554
+  },
+  {
+    "path": "apps/cli/ui/src/navigation.ts",
+    "sha": "740a52326d8f20c152c34584c8325823fa6c84e3",
+    "bytes": 470
+  },
+  {
+    "path": "apps/cli/ui/src/router.tsx",
+    "sha": "9ad3c7942fcd5933963378e493df8f28b0072c20",
+    "bytes": 1547
+  },
+  {
+    "path": "apps/cli/ui/tsconfig.json",
+    "sha": "bcf9749efd23926d3880da018efb02870f9846cf",
+    "bytes": 749
+  },
+  {
+    "path": "apps/cli/ui/vite.config.ts",
+    "sha": "ac9d2fad1d8dc4dd8ffddbc03330082d4c9b1c6b",
+    "bytes": 159
+  },
+  {
+    "path": "apps/desktop/README.md",
+    "sha": "65dee46618ab5c11b44df6af24d97fe6fc1a445d",
+    "bytes": 1347
+  },
+  {
+    "path": "apps/desktop/build.mjs",
+    "sha": "a91aefa539796bbdfee294ce3aebe8998c25c589",
+    "bytes": 1767
+  },
+  {
+    "path": "apps/desktop/main.mjs",
+    "sha": "4cdd19515109211cfe6c7d06a6deefb67a5c4412",
+    "bytes": 4872
+  },
+  {
+    "path": "apps/desktop/package.json",
+    "sha": "61a581fee35af59d5c4331bbf06a62f4824193d8",
+    "bytes": 422
+  },
+  {
+    "path": "apps/docs/.dockerignore",
+    "sha": "bbb43baaf18c9a591a2b9d7cf6ecfed78d12c91c",
+    "bytes": 88
+  },
+  {
+    "path": "apps/docs/.gitignore",
+    "sha": "9e429e498546dad2a3d0ea788dc5b3d81e037511",
+    "bytes": 239
+  },
+  {
+    "path": "apps/docs/Dockerfile",
+    "sha": "e069221277b72a75a359ad94091e653bea5611af",
+    "bytes": 1258
+  },
+  {
+    "path": "apps/docs/README.md",
+    "sha": "01d6d7186d0cffe78cd24cc7afd17b0e4ab95a20",
+    "bytes": 1017
+  },
+  {
+    "path": "apps/docs/content/docs/business/business.mdx",
+    "sha": "0ca995e53ac020e0326ad4703bedcaf277e682d1",
+    "bytes": 1160
+  },
+  {
+    "path": "apps/docs/content/docs/business/license.mdx",
+    "sha": "b21dbe4fccdf90e25724a0fc6aeaf9946542a432",
+    "bytes": 978
+  },
+  {
+    "path": "apps/docs/content/docs/business/meta.json",
+    "sha": "e58651fe83b039387fd37946eaa1616f4d4e21da",
+    "bytes": 117
+  },
+  {
+    "path": "apps/docs/content/docs/canvas/canvas-node-manual.mdx",
+    "sha": "89c5ec63369fbb12b00a8a152daf9ee32029b626",
+    "bytes": 5991
+  },
+  {
+    "path": "apps/docs/content/docs/canvas/canvas-shortcuts.mdx",
+    "sha": "0e50683c1055fdd967c2c4e1ac541e213f5fb096",
+    "bytes": 1342
+  },
+  {
+    "path": "apps/docs/content/docs/canvas/meta.json",
+    "sha": "ac089ebc1177beb80f5539519bfc7113b866bccd",
+    "bytes": 136
+  },
+  {
+    "path": "apps/docs/content/docs/development/builtin-call-scripts.mdx",
+    "sha": "997028e9d253aea04762bdf8cc5b8bd73f233889",
+    "bytes": 22202
+  },
+  {
+    "path": "apps/docs/content/docs/development/call-script-packages.mdx",
+    "sha": "731268eac44dfacd2d7b319486e4b1276380c4c9",
+    "bytes": 3568
+  },
+  {
+    "path": "apps/docs/content/docs/development/call-scripts.mdx",
+    "sha": "6264411697bb49755e2803f34e46df6186014cb8",
+    "bytes": 16053
+  },
+  {
+    "path": "apps/docs/content/docs/development/canvas-data-structure.mdx",
+    "sha": "8884d46432a7edfc39fe4b30f28ca301c9b5abbc",
+    "bytes": 8843
+  },
+  {
+    "path": "apps/docs/content/docs/development/canvas-mcp.mdx",
+    "sha": "cd9128e704e1796ce2598739e93b0be41b51bc40",
+    "bytes": 13732
+  },
+  {
+    "path": "apps/docs/content/docs/development/local-development.mdx",
+    "sha": "8d2cd6aaf95910885e016e7a44c4f5e2c9726526",
+    "bytes": 4437
+  },
+  {
+    "path": "apps/docs/content/docs/development/local-server-architecture.mdx",
+    "sha": "4195327d330a6a5914fb0ea202664de69852cab6",
+    "bytes": 27301
+  },
+  {
+    "path": "apps/docs/content/docs/development/meta.json",
+    "sha": "75ddd331da670976741b0b2a9a05d07b775a3593",
+    "bytes": 293
+  },
+  {
+    "path": "apps/docs/content/docs/development/plugin-development.mdx",
+    "sha": "6d88ffe082fa77b36e8f142d76ebe6dc57e6d883",
+    "bytes": 24190
+  },
+  {
+    "path": "apps/docs/content/docs/meta.json",
+    "sha": "b8afc265c51441ea020922f9468f2e6446aebcc5",
+    "bytes": 153
+  },
+  {
+    "path": "apps/docs/content/docs/overview/codex-app-plugin.mdx",
+    "sha": "468b863e24f7325e5f304a9d0d4612885887d32a",
+    "bytes": 2793
+  },
+  {
+    "path": "apps/docs/content/docs/overview/docker.mdx",
+    "sha": "e516c05e68e08d7f1969b33f2cdf8a4ef44e78dc",
+    "bytes": 3124
+  },
+  {
+    "path": "apps/docs/content/docs/overview/features.mdx",
+    "sha": "265e97f7e7989b7fe1e37f8c046108f8d2a45d4d",
+    "bytes": 11782
+  },
+  {
+    "path": "apps/docs/content/docs/overview/meta.json",
+    "sha": "bbaf606a92990b9cf102503c5e24af367555e04c",
+    "bytes": 256
+  },
+  {
+    "path": "apps/docs/content/docs/overview/quick-start.mdx",
+    "sha": "2f8b0c3610fe05ef505d90ee498343ae14b71add",
+    "bytes": 2293
+  },
+  {
+    "path": "apps/docs/content/docs/overview/render.mdx",
+    "sha": "7c867b0471dfee9b0d288afae20e0f03b98dc755",
+    "bytes": 805
+  },
+  {
+    "path": "apps/docs/content/docs/overview/third-party-prompt-repositories.mdx",
+    "sha": "f7201f5d295e783063560f2503cc7577e6e3e3df",
+    "bytes": 1115
+  },
+  {
+    "path": "apps/docs/content/docs/progress/meta.json",
+    "sha": "f1254f7fccb180fdfae1adc8f1654a5eab71955b",
+    "bytes": 166
+  },
+  {
+    "path": "apps/docs/content/docs/progress/pending-test.mdx",
+    "sha": "b36d5accc61b2101aa3c91ed81098b9516d9e9ae",
+    "bytes": 3030
+  },
+  {
+    "path": "apps/docs/content/docs/progress/todo.mdx",
+    "sha": "2ba340d173cfcc20300d7dbe04977dc0077ddc73",
+    "bytes": 1825
+  },
+  {
+    "path": "apps/docs/content/docs/support/meta.json",
+    "sha": "308272442fe106d6fa650b4ca36a2c281d19d20a",
+    "bytes": 120
+  },
+  {
+    "path": "apps/docs/content/docs/support/security.mdx",
+    "sha": "691eca67164f2fb62e761aaccf93ec802ca75578",
+    "bytes": 1753
+  },
+  {
+    "path": "apps/docs/content/docs/support/sponsor.mdx",
+    "sha": "51a2a883b8512ed193ffc18e7c5bd0f6985e7b14",
+    "bytes": 1574
+  },
+  {
+    "path": "apps/docs/docker-compose.local.yml",
+    "sha": "3401d88e04b2318c4ad56207471e3be8dfb12491",
+    "bytes": 148
+  },
+  {
+    "path": "apps/docs/docker-compose.yml",
+    "sha": "7f67c5e9c8477155618857ee04033b263d582dc2",
+    "bytes": 135
+  },
+  {
+    "path": "apps/docs/index.md",
+    "sha": "844c68bbf02fa72a568d001281d4c9748f4369dd",
+    "bytes": 1696
+  },
+  {
+    "path": "apps/docs/next.config.mjs",
+    "sha": "5a83b6efb6dbdd62530433d6e00d055f76945b09",
+    "bytes": 339
+  },
+  {
+    "path": "apps/docs/package.json",
+    "sha": "28dd9caf484a7f27371c67fd9544136c9bd99b62",
+    "bytes": 876
+  },
+  {
+    "path": "apps/docs/postcss.config.mjs",
+    "sha": "297374d80baa3b6081a566876859cf746a8b3669",
+    "bytes": 94
+  },
+  {
+    "path": "apps/docs/public/github.svg",
+    "sha": "7a51b8e0ee1054826a64377e6b75d8090f93e406",
+    "bytes": 907
+  },
+  {
+    "path": "apps/docs/public/logo.svg",
+    "sha": "027ea5d5dc432e39e583aad04702e2a0ddcd3cbd",
+    "bytes": 229
+  },
+  {
+    "path": "apps/docs/public/qq.svg",
+    "sha": "09bc018cd540ab90b8d039201c96707f2efd709a",
+    "bytes": 780
+  },
+  {
+    "path": "apps/docs/source.config.ts",
+    "sha": "a35628abd4e59931d2c2ccf049e53d28a1208ca2",
+    "bytes": 531
+  },
+  {
+    "path": "apps/docs/src/app/(home)/layout.tsx",
+    "sha": "522e85b3715ab4d14d79f368e6ec2689645f0473",
+    "bytes": 237
+  },
+  {
+    "path": "apps/docs/src/app/(home)/page.tsx",
+    "sha": "ca23394d27ae3eabde35ceedda8ee562e4eb9508",
+    "bytes": 7113
+  },
+  {
+    "path": "apps/docs/src/app/api/search/route.ts",
+    "sha": "fee8952d9fa131ffa3ba4c4ab01de428488128f5",
+    "bytes": 336
+  },
+  {
+    "path": "apps/docs/src/app/docs/[...slug]/page.tsx",
+    "sha": "6a72992271d37889190ef0f9b55fbd179e7351f3",
+    "bytes": 735
+  },
+  {
+    "path": "apps/docs/src/app/docs/layout.tsx",
+    "sha": "96ab32a15efef269813fa9503085e838186aa0b0",
+    "bytes": 502
+  },
+  {
+    "path": "apps/docs/src/app/docs/page.tsx",
+    "sha": "23bcc06272b7b37b8903c45668cc164d6ca3aa44",
+    "bytes": 1208
+  },
+  {
+    "path": "apps/docs/src/app/docs/progress/changelog/page.tsx",
+    "sha": "d23beecaa5024e003f5d282b983efa858361e97d",
+    "bytes": 1083
+  },
+  {
+    "path": "apps/docs/src/app/global.css",
+    "sha": "11a144ae6177fac662c1fb098dc48d101360a8dc",
+    "bytes": 714
+  },
+  {
+    "path": "apps/docs/src/app/icon.svg",
+    "sha": "027ea5d5dc432e39e583aad04702e2a0ddcd3cbd",
+    "bytes": 229
+  },
+  {
+    "path": "apps/docs/src/app/layout.tsx",
+    "sha": "2bab4df2c4d7798f9052f186400d78a6378a1db8",
+    "bytes": 324
+  },
+  {
+    "path": "apps/docs/src/app/llms-full.txt/route.ts",
+    "sha": "ad67bab974dec0d5a97b80ff5f6d0c29d1fd16e2",
+    "bytes": 429
+  },
+  {
+    "path": "apps/docs/src/app/llms.mdx/docs/[[...slug]]/route.ts",
+    "sha": "7352fecba7882e1da15e82d5cc526645555bdb3b",
+    "bytes": 653
+  },
+  {
+    "path": "apps/docs/src/app/llms.txt/route.ts",
+    "sha": "2ec5e9dcfaae613829ba9241d4f576070a228797",
+    "bytes": 378
+  },
+  {
+    "path": "apps/docs/src/components/docs-top-tabs.tsx",
+    "sha": "0c03f216adbbc24e4185483a677339f48e25f4bb",
+    "bytes": 3497
+  },
+  {
+    "path": "apps/docs/src/components/mdx.tsx",
+    "sha": "a640575f008467a1c752d093ab0d2bcbe5b65f97",
+    "bytes": 393
+  },
+  {
+    "path": "apps/docs/src/components/provider.tsx",
+    "sha": "9a920b66fe38732014376822ad8dbfc650d0e420",
+    "bytes": 1850
+  },
+  {
+    "path": "apps/docs/src/components/search.tsx",
+    "sha": "83113419da78d7398daf2986ced9aa3217de74d6",
+    "bytes": 1198
+  },
+  {
+    "path": "apps/docs/src/lib/cn.ts",
+    "sha": "ba66fd250be5045b2de50b38e5b543e45dfe7adf",
+    "bytes": 48
+  },
+  {
+    "path": "apps/docs/src/lib/doc-page.tsx",
+    "sha": "7457d03843fce76fdff372906d995f8dcc2171c7",
+    "bytes": 1622
+  },
+  {
+    "path": "apps/docs/src/lib/layout.shared.tsx",
+    "sha": "21446523637041052c755f7c2e462e22b89c6026",
+    "bytes": 1326
+  },
+  {
+    "path": "apps/docs/src/lib/search-tokenizer.ts",
+    "sha": "3d14cbbac864fec33a20d72e793c1129d15d85a4",
+    "bytes": 1608
+  },
+  {
+    "path": "apps/docs/src/lib/shared.ts",
+    "sha": "db87b14e197e7d796ee5586bd941898cdc103f73",
+    "bytes": 321
+  },
+  {
+    "path": "apps/docs/src/lib/source.ts",
+    "sha": "d0779fc026f1e5da28c83c9a30e56868ad63f0c2",
+    "bytes": 713
+  },
+  {
+    "path": "apps/docs/tsconfig.json",
+    "sha": "59c41baa92533db2aa4a61de1016049ed3496e70",
+    "bytes": 803
+  },
+  {
+    "path": "apps/docs/vercel.json",
+    "sha": "faaf47467bec8d575b5f2a0f83cbd20a321d2d01",
+    "bytes": 118
+  },
+  {
+    "path": "apps/proxy/README.md",
+    "sha": "e25efcc709495f515bf96f03c470fe51b1d5ab36",
+    "bytes": 3007
+  },
+  {
+    "path": "apps/proxy/index.js",
+    "sha": "3156801910c3ec7756cf47c48ea5e544c801c16c",
+    "bytes": 6804
+  },
+  {
+    "path": "apps/proxy/package.json",
+    "sha": "c14eaa96c7fe07fe38102ad669157194d2754c37",
+    "bytes": 508
+  },
+  {
+    "path": "apps/studio-server/drizzle.config.ts",
+    "sha": "bd125f27d1b54b16e326b48a23de0da05fd026c5",
+    "bytes": 162
+  },
+  {
+    "path": "apps/studio-server/drizzle/0000_init.sql",
+    "sha": "0dc8d157caa4a914ae0db4569166191ec0ead2cf",
+    "bytes": 3745
+  },
+  {
+    "path": "apps/studio-server/drizzle/meta/0000_snapshot.json",
+    "sha": "a0a1c29e2d145899e69882ffa8ec6e05a701bc0e",
+    "bytes": 17480
+  },
+  {
+    "path": "apps/studio-server/drizzle/meta/_journal.json",
+    "sha": "b727643ff7f303d8684d2fef518b7da576daeb87",
+    "bytes": 198
+  },
+  {
+    "path": "apps/studio-server/package.json",
+    "sha": "7745febd54719d671c055adefe6223b32a5bf6d4",
+    "bytes": 1123
+  },
+  {
+    "path": "apps/studio-server/scripts/build.mjs",
+    "sha": "e1e6698d4d9d9f60c066793233fa94b263e4c7d6",
+    "bytes": 603
+  },
+  {
+    "path": "apps/studio-server/src/assets/assets.test.ts",
+    "sha": "de9ffee95551dcd0fb8e03f42464bcd0b1d72324",
+    "bytes": 19346
+  },
+  {
+    "path": "apps/studio-server/src/assets/index.ts",
+    "sha": "fc437df1c169e46b280a295d6c50b23eda53112e",
+    "bytes": 15061
+  },
+  {
+    "path": "apps/studio-server/src/assets/keys.ts",
+    "sha": "d1c1325dcaaf596d01c440290db2c450faeacdd4",
+    "bytes": 1462
+  },
+  {
+    "path": "apps/studio-server/src/auth/auth.test.ts",
+    "sha": "ecdef84aa4bf2b48897813c4fea6522bf05aabb5",
+    "bytes": 14740
+  },
+  {
+    "path": "apps/studio-server/src/auth/crypto.ts",
+    "sha": "7cad77c1cd1c23cf6eb676e3c154bb966db58dda",
+    "bytes": 1287
+  },
+  {
+    "path": "apps/studio-server/src/auth/keys.ts",
+    "sha": "601231bcbf694cdcb0e0d98145980a894b897553",
+    "bytes": 4636
+  },
+  {
+    "path": "apps/studio-server/src/auth/newapi.ts",
+    "sha": "00f5bcb6916235852c28bf07d5f2cfeb9e05a6fb",
+    "bytes": 1709
+  },
+  {
+    "path": "apps/studio-server/src/auth/pages.ts",
+    "sha": "aeb10d041016e392019930673a0585e5dd48a986",
+    "bytes": 1273
+  },
+  {
+    "path": "apps/studio-server/src/auth/routes.ts",
+    "sha": "92134f955a752a617c18651f60a6fc2b97322fac",
+    "bytes": 7129
+  },
+  {
+    "path": "apps/studio-server/src/auth/session.ts",
+    "sha": "259c469427324cefb138381b76f2774c52ae0a48",
+    "bytes": 8438
+  },
+  {
+    "path": "apps/studio-server/src/completion.ts",
+    "sha": "d745f7e1eff64af67fef69684fea082a268347a5",
+    "bytes": 1095
+  },
+  {
+    "path": "apps/studio-server/src/config.test.ts",
+    "sha": "b682ffbe956a6aa251660c802aac5c4343b61732",
+    "bytes": 4077
+  },
+  {
+    "path": "apps/studio-server/src/config.ts",
+    "sha": "4648ceb2b4e664a13af5468bf40cc8b81bd4a23f",
+    "bytes": 7410
+  },
+  {
+    "path": "apps/studio-server/src/context.ts",
+    "sha": "884d0ef71ff6544fa9cfbd764ce1773076be7453",
+    "bytes": 556
+  },
+  {
+    "path": "apps/studio-server/src/db/index.ts",
+    "sha": "cb861c07d4cfe9cb36385838f83fc1b5fd85f148",
+    "bytes": 1669
+  },
+  {
+    "path": "apps/studio-server/src/db/migrate.test.ts",
+    "sha": "edf0338bb136aa5b08b765c4ac1250f8583a4d05",
+    "bytes": 1376
+  },
+  {
+    "path": "apps/studio-server/src/db/schema.ts",
+    "sha": "887e3ae035394deec2a395c5e94ed807cb39db2a",
+    "bytes": 4381
+  },
+  {
+    "path": "apps/studio-server/src/http-error.ts",
+    "sha": "4d754cdd30df2fb4428d5efa0190bef68a99cdd9",
+    "bytes": 270
+  },
+  {
+    "path": "apps/studio-server/src/http.test.ts",
+    "sha": "33dc7dadb0ef65a146ce652f7f920c1c379a6351",
+    "bytes": 721
+  },
+  {
+    "path": "apps/studio-server/src/http.ts",
+    "sha": "0e9f6c397cf98a68a8a557841bd3650a5f97ab8e",
+    "bytes": 5453
+  },
+  {
+    "path": "apps/studio-server/src/library/access.ts",
+    "sha": "b29b29fc515aea71d1fbc3c4915c317e5bdf5ba4",
+    "bytes": 2712
+  },
+  {
+    "path": "apps/studio-server/src/library/library.test.ts",
+    "sha": "79dddabdcd6aab9f513988014dc8a0679d279d9a",
+    "bytes": 13144
+  },
+  {
+    "path": "apps/studio-server/src/library/skills.ts",
+    "sha": "374e4dfbbd85a7fe220982262759d2ce5d2b7345",
+    "bytes": 6686
+  },
+  {
+    "path": "apps/studio-server/src/library/templates.ts",
+    "sha": "111e8bf21ab42e1f5e851bccabb080d705f59ef8",
+    "bytes": 10337
+  },
+  {
+    "path": "apps/studio-server/src/log.ts",
+    "sha": "838f58e1ed226a0e2440346d0e7c7ece88bcb5ba",
+    "bytes": 1241
+  },
+  {
+    "path": "apps/studio-server/src/main.ts",
+    "sha": "af1ce75a0ab49ba047f7a97109e897e6fc934b48",
+    "bytes": 1780
+  },
+  {
+    "path": "apps/studio-server/src/migrate.ts",
+    "sha": "2f869f48a46bb2e240947f749d1ea56ec431df2d",
+    "bytes": 310
+  },
+  {
+    "path": "apps/studio-server/src/relay/index.ts",
+    "sha": "d9a151085fd0f36a20a53eadedf60c92afe70d9f",
+    "bytes": 7348
+  },
+  {
+    "path": "apps/studio-server/src/relay/relay.test.ts",
+    "sha": "453663964e55063c63beb8c87d40f80e111372f7",
+    "bytes": 12408
+  },
+  {
+    "path": "apps/studio-server/src/storage/index.ts",
+    "sha": "7ce3b852a51f387f138501bffa4b479a932d085f",
+    "bytes": 1241
+  },
+  {
+    "path": "apps/studio-server/src/storage/memory.ts",
+    "sha": "84e1cce29c18f748ea2126f0b6c4bdeb068a4ec5",
+    "bytes": 1888
+  },
+  {
+    "path": "apps/studio-server/src/storage/s3.integration.test.ts",
+    "sha": "a78166c374d462103a773e719b003dcadbf60089",
+    "bytes": 6634
+  },
+  {
+    "path": "apps/studio-server/src/storage/s3.test.ts",
+    "sha": "b1b6d144990ecb75df75a6eca870122b53376233",
+    "bytes": 1930
+  },
+  {
+    "path": "apps/studio-server/src/storage/s3.ts",
+    "sha": "35d40343860fe14c8d253b2a083c120a4466ba58",
+    "bytes": 4030
+  },
+  {
+    "path": "apps/studio-server/src/test/harness.ts",
+    "sha": "231781a1a9a8997b88c703cac36b098654df2af0",
+    "bytes": 7574
+  },
+  {
+    "path": "apps/studio-server/src/test/media.ts",
+    "sha": "d068543cf836347de23de98e303e952a4b402958",
+    "bytes": 1395
+  },
+  {
+    "path": "apps/studio-server/src/util.ts",
+    "sha": "57cc69b543c5fda488426112fb330682352b0a35",
+    "bytes": 2692
+  },
+  {
+    "path": "apps/studio-server/src/worker/cleanup.test.ts",
+    "sha": "55bb3f97ef815bb85858664d7ee37fad38825c8b",
+    "bytes": 9660
+  },
+  {
+    "path": "apps/studio-server/src/worker/cleanup.ts",
+    "sha": "de60416839226bc592cdf6122118bd75002a1636",
+    "bytes": 6438
+  },
+  {
+    "path": "apps/studio-server/tsconfig.json",
+    "sha": "d00127733539217546098461439b44aedf3dbd06",
+    "bytes": 264
+  },
+  {
+    "path": "apps/studio/index.html",
+    "sha": "3c654643c97ad03382eff801d720c8468ebb8808",
+    "bytes": 701
+  },
+  {
+    "path": "apps/studio/package.json",
+    "sha": "8ac6e452b7f7c2b9fb9066f5f5cbad97c340bf5a",
+    "bytes": 1066
+  },
+  {
+    "path": "apps/studio/public/favicon.png",
+    "sha": "18f1735d4e1caeb1b9e08f30867f3f31ab442aff",
+    "bytes": 1728
+  },
+  {
+    "path": "apps/studio/public/wanchuan.png",
+    "sha": "2f55fa76f686534fecc8f9f57cf6c8ad0e720afa",
+    "bytes": 87713
+  },
+  {
+    "path": "apps/studio/src/bootstrap.tsx",
+    "sha": "41f2d46194bc0eb8aeb6d762fad78d4a508b75e6",
+    "bytes": 904
+  },
+  {
+    "path": "apps/studio/src/channels.ts",
+    "sha": "054d61ecf322c91f4801ec57c15446fb94db1ae2",
+    "bytes": 3548
+  },
+  {
+    "path": "apps/studio/src/gateway-bundle.ts",
+    "sha": "3f3a882da6ac38b2466d8e2f5d6ebfce1e15c96e",
+    "bytes": 1554
+  },
+  {
+    "path": "apps/studio/src/host-commands.ts",
+    "sha": "9e118b9bc0477e80d58d981fc5f31d40896e5a07",
+    "bytes": 3176
+  },
+  {
+    "path": "apps/studio/src/local-storage.ts",
+    "sha": "6657d02c148e969b403fd2dff3fcd7458141884d",
+    "bytes": 1128
+  },
+  {
+    "path": "apps/studio/src/main.tsx",
+    "sha": "572694997357fbd2e3d07463fe8a1cac950193ef",
+    "bytes": 2728
+  },
+  {
+    "path": "apps/studio/src/model-rules.ts",
+    "sha": "c222dc2f8f18aa3bdb651d0b03080bedfd1905bf",
+    "bytes": 2940
+  },
+  {
+    "path": "apps/studio/src/navigation.ts",
+    "sha": "740a52326d8f20c152c34584c8325823fa6c84e3",
+    "bytes": 470
+  },
+  {
+    "path": "apps/studio/src/notice.ts",
+    "sha": "b6eb7f21947ca24ad58d7296e2f88db6a088248a",
+    "bytes": 1323
+  },
+  {
+    "path": "apps/studio/src/plugins.ts",
+    "sha": "ab6ecef0c3e70077a92d79f401f5726f9ee89f54",
+    "bytes": 4294
+  },
+  {
+    "path": "apps/studio/src/reference-upload.ts",
+    "sha": "a0141a3d37ba1bf9579c81ca590420d8e148e837",
+    "bytes": 2706
+  },
+  {
+    "path": "apps/studio/src/router.tsx",
+    "sha": "0efd8d294e321a5a0299ee21a8773272c54df038",
+    "bytes": 2936
+  },
+  {
+    "path": "apps/studio/src/session.ts",
+    "sha": "43b38ffc144842e332a44dd8a3a1daed2cfceab4",
+    "bytes": 4228
+  },
+  {
+    "path": "apps/studio/src/start.ts",
+    "sha": "39608b11c1bb7659683baea88dc988f576cfb07a",
+    "bytes": 4356
+  },
+  {
+    "path": "apps/studio/src/startup-phases.ts",
+    "sha": "215c758cf0645cad2b03bf8acd81e247d1166572",
+    "bytes": 466
+  },
+  {
+    "path": "apps/studio/src/studio.css",
+    "sha": "949ff837fe64cae033a1730d975371502863c479",
+    "bytes": 722
+  },
+  {
+    "path": "apps/studio/src/vite-env.d.ts",
+    "sha": "11f02fe2a0061d6e6e1f271b21da95423b448b32",
+    "bytes": 38
+  },
+  {
+    "path": "apps/studio/tests/agent-instructions.test.ts",
+    "sha": "942c1539d8e41ad7dd01a754f31f2a51f4cabbe1",
+    "bytes": 3409
+  },
+  {
+    "path": "apps/studio/tests/channels.test.ts",
+    "sha": "b4959274a2e20abc33765faa5a5a55ddfea3c0ba",
+    "bytes": 5232
+  },
+  {
+    "path": "apps/studio/tests/plugins.test.ts",
+    "sha": "b1a56f5cd08224247acdfd64ecea0a9a292928d6",
+    "bytes": 2869
+  },
+  {
+    "path": "apps/studio/tests/reference-upload.test.ts",
+    "sha": "02952b3459c9b589a6e4c0ae1b3e6a00277194aa",
+    "bytes": 2396
+  },
+  {
+    "path": "apps/studio/tests/upstream-patches.test.ts",
+    "sha": "4c0d71e53790bd74f49581273aad3b0c970f3e2b",
+    "bytes": 2230
+  },
+  {
+    "path": "apps/studio/tsconfig.json",
+    "sha": "35d4c1284aa091638c9b0368563d33c1570721b5",
+    "bytes": 780
+  },
+  {
+    "path": "apps/studio/vite.config.ts",
+    "sha": "7c254b8773a148224607de72bf0a5560f0790ce9",
+    "bytes": 745
+  },
+  {
+    "path": "apps/web/.editorconfig",
+    "sha": "ef8973c01cfc3f3391382d0141ec633edc39ba21",
+    "bytes": 169
+  },
+  {
+    "path": "apps/web/.prettierignore",
+    "sha": "f8a6be4e14f747c649b212fc00bd303a6a9e4143",
+    "bytes": 104
+  },
+  {
+    "path": "apps/web/.prettierrc.json",
+    "sha": "2780973ce51382b050d5f170c8643f7c98d118ac",
+    "bytes": 351
+  },
+  {
+    "path": "apps/web/docker-entrypoint.sh",
+    "sha": "112feaa7db56992ff2fd5a07510566df0d22801f",
+    "bytes": 883
+  },
+  {
+    "path": "apps/web/index.html",
+    "sha": "a8372ea2458e3e71eade252e6fa6d66ba4b5cae4",
+    "bytes": 966
+  },
+  {
+    "path": "apps/web/package.json",
+    "sha": "8ceb94bda0b146dcf50d3c0a69e5ac38903802f4",
+    "bytes": 891
+  },
+  {
+    "path": "apps/web/src/bootstrap.tsx",
+    "sha": "e601dc6493b214533886fa858d201af1b553f319",
+    "bytes": 948
+  },
+  {
+    "path": "apps/web/src/components/layout/analytics-tracker.tsx",
+    "sha": "0ff05cc1ea222a1b1d646e71d26cd9c02917ef46",
+    "bytes": 472
+  },
+  {
+    "path": "apps/web/src/constant/runtime-config.ts",
+    "sha": "b2daf96396172127856990ec18b3983f28a05ab0",
+    "bytes": 1319
+  },
+  {
+    "path": "apps/web/src/lib/analytics.ts",
+    "sha": "c769cfbf74cf3d6b346c8b97481b46726a84c6a6",
+    "bytes": 2959
+  },
+  {
+    "path": "apps/web/src/main.tsx",
+    "sha": "d940d61d113c6db8461cee5e8d0b667302b79152",
+    "bytes": 527
+  },
+  {
+    "path": "apps/web/src/navigation.ts",
+    "sha": "740a52326d8f20c152c34584c8325823fa6c84e3",
+    "bytes": 470
+  },
+  {
+    "path": "apps/web/src/pages/home/home.css",
+    "sha": "01ef1d0de26856f60f11e3f12423d7a23d3881e7",
+    "bytes": 1925
+  },
+  {
+    "path": "apps/web/src/pages/home/index.tsx",
+    "sha": "a8c9dcf3e69188715e3662f76f7e598f2c475009",
+    "bytes": 7230
+  },
+  {
+    "path": "apps/web/src/router.tsx",
+    "sha": "67209280bae6505ad204e123f4190b75039f1bf6",
+    "bytes": 1658
+  },
+  {
+    "path": "apps/web/src/vite-env.d.ts",
+    "sha": "c5d803ddb4740a3daab35f6b05fdf091edd83af7",
+    "bytes": 159
+  },
+  {
+    "path": "apps/web/tsconfig.json",
+    "sha": "6603b4558213e2b0c43f364f49cab17f282c3768",
+    "bytes": 746
+  },
+  {
+    "path": "apps/web/vercel.json",
+    "sha": "1f95141720d50b7dc67efb6abf79ebb5055acdac",
+    "bytes": 214
+  },
+  {
+    "path": "apps/web/vite.config.ts",
+    "sha": "aca7cc8ec22f4b4646852fedbb17b6e30beba5bd",
+    "bytes": 138
+  },
+  {
+    "path": "assets/88api.png",
+    "sha": "a875ec12a959438d4edcc4bb34e2f1029eab5b46",
+    "bytes": 141153
+  },
+  {
+    "path": "assets/apimart.png",
+    "sha": "853b9417ab9adf11504a1b23f37d920112cedf32",
+    "bytes": 1016414
+  },
+  {
+    "path": "assets/atlascloud.svg",
+    "sha": "da8d7404ca23467bb4861b21bd3dcde29a3d71f1",
+    "bytes": 8544
+  },
+  {
+    "path": "assets/compshare.svg",
+    "sha": "a8529a1f03f52f353d4a9073fdb957d1a287021c",
+    "bytes": 8092
+  },
+  {
+    "path": "assets/heyroute.svg",
+    "sha": "ffb747fbf05e15555cb3796bbd3a43967b7983d6",
+    "bytes": 72000
+  },
+  {
+    "path": "assets/infistar.png",
+    "sha": "27b30f9b0dfcb9b5d4a29188b0789f14945dced3",
+    "bytes": 1421272
+  },
+  {
+    "path": "assets/kunrouai.svg",
+    "sha": "ef390f28ab9bfd5c3760b738ee3e0446617ef131",
+    "bytes": 3798
+  },
+  {
+    "path": "assets/metaso.jpg",
+    "sha": "321f67b3d5e4bc52d391f8917caff0915c3cc6ff",
+    "bytes": 309738
+  },
+  {
+    "path": "assets/packycode.png",
+    "sha": "9be2240a45df527fb995250ba4fa32f8d3edf5cb",
+    "bytes": 78389
+  },
+  {
+    "path": "deploy/.env.example",
+    "sha": "aa30d2b06c63fb75c5bb67a0c331edd089233942",
+    "bytes": 4837
+  },
+  {
+    "path": "deploy/Caddyfile",
+    "sha": "0271d69abf33e70161389b375b6cf812fadaae1a",
+    "bytes": 1187
+  },
+  {
+    "path": "deploy/Dockerfile",
+    "sha": "94e05fe7b82353501471b1cd9bc0e11fa6a10084",
+    "bytes": 1643
+  },
+  {
+    "path": "deploy/backup.sh",
+    "sha": "fa168c5488c220b758c0ad979c7bf7f0d0e43518",
+    "bytes": 601
+  },
+  {
+    "path": "deploy/backup.test.sh",
+    "sha": "0765f3f75ff1a5ad2f63b03de473fe281f15a990",
+    "bytes": 911
+  },
+  {
+    "path": "deploy/docker-compose.yml",
+    "sha": "ca2d603dc6a00e78c765bc0f4cc82c1aae180958",
+    "bytes": 1598
+  },
+  {
+    "path": "docker-compose.local.yml",
+    "sha": "e4fed62b7336d077ede1cfa6ea206eb5c24b28dd",
+    "bytes": 166
+  },
+  {
+    "path": "docker-compose.yml",
+    "sha": "cec8f23eed5cc1bfd07e8d518226728246adb35a",
+    "bytes": 480
+  },
+  {
+    "path": "eslint.config.mjs",
+    "sha": "f19f057f2cfe2eb4f0c7832105004e8f6c45834b",
+    "bytes": 5849
+  },
+  {
+    "path": "nginx.conf",
+    "sha": "35ddc1f6c78cfe2357a036c45d85c7a1017321db",
+    "bytes": 350
+  },
+  {
+    "path": "package.json",
+    "sha": "4fe683f042c9a856f252a77bc77be72766b0acf5",
+    "bytes": 1251
+  },
+  {
+    "path": "packages/model-runtime/package.json",
+    "sha": "37cdd7cb2269657dbc14861635401a07bf0aff96",
+    "bytes": 408
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/agnes.ts",
+    "sha": "08ee03aa1295cfb595b890ca181a2f27d85e5553",
+    "bytes": 5036
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/anthropic.ts",
+    "sha": "fc9d09fae8e8010497a7e322ecbe663e366dd1a1",
+    "bytes": 4548
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/builtin.ts",
+    "sha": "f38a2031f9906043609553efe7c86580f09f45d7",
+    "bytes": 943
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/gemini.ts",
+    "sha": "0b208df64f84710198ffb3114967ee5741aa0212",
+    "bytes": 9165
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/grok2api.ts",
+    "sha": "762a81346226eec2e3d90dad442c416ddc3cc6bd",
+    "bytes": 2328
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/hailuo.ts",
+    "sha": "e5991be34a036c6d0b5f71a211fcac9e28163963",
+    "bytes": 1916
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/kling.ts",
+    "sha": "0242d42d3b85b7340cd0c1d3c975e8b7615953fe",
+    "bytes": 1872
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/openai.ts",
+    "sha": "32935848755c0bd81faffc4009ca69314d45848a",
+    "bytes": 21956
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/seedance.ts",
+    "sha": "c2e982eaae775a3f1510863fab5a3f9e82834ac0",
+    "bytes": 2511
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/template.ts",
+    "sha": "96cdeb6fc942d4405ff2d7531a5cfc0616136d8a",
+    "bytes": 8073
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/video-template.ts",
+    "sha": "cd184f3bcce6b691cf0ec2916b2a454f3c2c22cb",
+    "bytes": 1140
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/vidu.ts",
+    "sha": "5a98f78c32487a4651773b98970829ba4bbfc4c6",
+    "bytes": 1626
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/wan.ts",
+    "sha": "413fdb2be755569b537985379773d62fcc2bfd1c",
+    "bytes": 4092
+  },
+  {
+    "path": "packages/model-runtime/src/call-scripts/xai.ts",
+    "sha": "75bae72b4ab618feb25fa2404e70f87dfe084420",
+    "bytes": 3879
+  },
+  {
+    "path": "packages/model-runtime/src/channels.ts",
+    "sha": "32ead359d6abd045a23822c8bef69c0bca1f65e2",
+    "bytes": 2120
+  },
+  {
+    "path": "packages/model-runtime/src/execute.ts",
+    "sha": "2ab6499557bdec298f986875780080e581f820e9",
+    "bytes": 7854
+  },
+  {
+    "path": "packages/model-runtime/src/media.ts",
+    "sha": "8156b5f05864962d4ad392ce1004b7d347350fc7",
+    "bytes": 2515
+  },
+  {
+    "path": "packages/model-runtime/src/object-storage.ts",
+    "sha": "137509aa59a5a9ceaf15c858e1fdff36745a586f",
+    "bytes": 3306
+  },
+  {
+    "path": "packages/model-runtime/src/script.ts",
+    "sha": "66a5088f21c94be1382e9d83ef1734d9c13d8c4e",
+    "bytes": 14885
+  },
+  {
+    "path": "packages/model-runtime/tsconfig.json",
+    "sha": "a061080cbcf2908ce2f05e4418e1ad45baa28e57",
+    "bytes": 290
+  },
+  {
+    "path": "packages/plugin-sdk/README.md",
+    "sha": "268afc6039dc5ad3372bc211641c1b0bd0d96ad9",
+    "bytes": 851
+  },
+  {
+    "path": "packages/plugin-sdk/build.mjs",
+    "sha": "8526299ee538920bb1f41d161fb5c5b2c0167d6c",
+    "bytes": 9998
+  },
+  {
+    "path": "packages/plugin-sdk/client-css.d.ts",
+    "sha": "d88a9519b869dfcb2d0ee447553fac15ef895ace",
+    "bytes": 1110
+  },
+  {
+    "path": "packages/plugin-sdk/components.json",
+    "sha": "12225540af8c8c767b0e4c4b520bad6f21d9efb7",
+    "bytes": 445
+  },
+  {
+    "path": "packages/plugin-sdk/package.json",
+    "sha": "1f2ab2b2c26784f7b4d22e1e04f531ea978f96f2",
+    "bytes": 2551
+  },
+  {
+    "path": "packages/plugin-sdk/src/builtin.ts",
+    "sha": "9e191f034042bcaf4e35bca9c839f19055b229a6",
+    "bytes": 20405
+  },
+  {
+    "path": "packages/plugin-sdk/src/canvas.ts",
+    "sha": "d6b4484926cecfb2c240a3b3666a2cc4f3406f31",
+    "bytes": 3291
+  },
+  {
+    "path": "packages/plugin-sdk/src/commands.ts",
+    "sha": "824f2975c577f45fe50ce85d3decd119be9a2084",
+    "bytes": 1581
+  },
+  {
+    "path": "packages/plugin-sdk/src/define-plugin.ts",
+    "sha": "e604566aeea412ba7bcd5097bffaadb6029f93b1",
+    "bytes": 209
+  },
+  {
+    "path": "packages/plugin-sdk/src/index.ts",
+    "sha": "803f7e3a837c8d0493cd92c05638ddea41df8819",
+    "bytes": 903
+  },
+  {
+    "path": "packages/plugin-sdk/src/readonly-snapshot.ts",
+    "sha": "60f6690a7db739709f6a32475b82edc973e0cc55",
+    "bytes": 1071
+  },
+  {
+    "path": "packages/plugin-sdk/src/runtime/contracts.ts",
+    "sha": "4012f638231b36adac0cc8b882cf3403baa542f1",
+    "bytes": 3114
+  },
+  {
+    "path": "packages/plugin-sdk/src/runtime/index.ts",
+    "sha": "07da41b7f90265935e7b3b8c68698d0e4d2530b3",
+    "bytes": 150
+  },
+  {
+    "path": "packages/plugin-sdk/src/runtime/registry.ts",
+    "sha": "9fc78394722cde1e30b38ac1c069066c4ee95df0",
+    "bytes": 18305
+  },
+  {
+    "path": "packages/plugin-sdk/src/scope.ts",
+    "sha": "41af4cc51f68dada1b228f1efa9553c8b7881e42",
+    "bytes": 2481
+  },
+  {
+    "path": "packages/plugin-sdk/src/types.ts",
+    "sha": "017d4c1e06b7619c37c095d66de738017fb5c204",
+    "bytes": 30095
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/alert-dialog.tsx",
+    "sha": "9acc92191a9b544acebece1a485139f51df7340d",
+    "bytes": 5429
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/badge.tsx",
+    "sha": "3ea6d7155c253b57a99f4087d76457b141328904",
+    "bytes": 1889
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/button-group.tsx",
+    "sha": "b435be7b0b30deaa1f914e342363b58a235dd783",
+    "bytes": 2399
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/button.tsx",
+    "sha": "856abf6038c34f108e42af58f342acfe7154864c",
+    "bytes": 2387
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/calendar.tsx",
+    "sha": "5ac8141344e6cb2f4a208834cd7463e2f2706fe2",
+    "bytes": 7814
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/collapsible.tsx",
+    "sha": "2f7a4e7fc64a8874373c1584646a63f28cd63c47",
+    "bytes": 795
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/dialog.tsx",
+    "sha": "431e8bdb5f932d0ec387bf42b02f67dd121ecede",
+    "bytes": 3487
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/input.tsx",
+    "sha": "e95e25d4775d69ad0e6321cfd89f95cd90ecb807",
+    "bytes": 957
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/label.tsx",
+    "sha": "551422e7c5f7161b908206976a9519d4ac0e38b4",
+    "bytes": 601
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/popover.tsx",
+    "sha": "d163e883d2994235f866fa2df8d8183f6eac9439",
+    "bytes": 2356
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/radio-group.tsx",
+    "sha": "6b3369c02eb16b800a6194a14e9d8a27b0f1106e",
+    "bytes": 1455
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/select.tsx",
+    "sha": "e9f0c36e435e44dfc2680ef3518a935062a24eb3",
+    "bytes": 6747
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/separator.tsx",
+    "sha": "9ee6b990def63c73598615ad74ef753eaf1be4f1",
+    "bytes": 669
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/switch.tsx",
+    "sha": "e97700982877dd5a2e397a128de13d0ea12a37fa",
+    "bytes": 1403
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/table.tsx",
+    "sha": "53a0bea6d7cd064767d93e74c05aaee8dce072c0",
+    "bytes": 2473
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/tabs.tsx",
+    "sha": "3cbc60076b15e14538cc72254bebc30b5492d64d",
+    "bytes": 3777
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/textarea.tsx",
+    "sha": "6c9749135c3aa692a4cc5814db6169576206fcee",
+    "bytes": 754
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/tooltip.tsx",
+    "sha": "dc490cbcb7d3ede103848f05627a665f321daba5",
+    "bytes": 2102
+  },
+  {
+    "path": "packages/plugin-sdk/src/ui/utils.ts",
+    "sha": "e6a8be071e99eeea616ecb7b1c88ba5b84b95646",
+    "bytes": 171
+  },
+  {
+    "path": "packages/plugin-sdk/tests/commands.test.ts",
+    "sha": "ec5dbe96e758acaee6831b80bcd9c7e0a146a6a6",
+    "bytes": 9160
+  },
+  {
+    "path": "packages/plugin-sdk/tests/registry.test.ts",
+    "sha": "b869643896fa501711d095cfbd18e5f96aa73954",
+    "bytes": 7375
+  },
+  {
+    "path": "packages/plugin-sdk/tsconfig.client.json",
+    "sha": "afea907c5bcf4136d1b57190400907c3b66ffc9b",
+    "bytes": 389
+  },
+  {
+    "path": "packages/plugin-sdk/tsconfig.json",
+    "sha": "69974ea98d75cd2becf26305fac9f91fc6b5c16b",
+    "bytes": 439
+  },
+  {
+    "path": "packages/plugin-sdk/tsconfig.pack.json",
+    "sha": "9829fc58836fa28fafb19d6fea3f65d066a779e5",
+    "bytes": 228
+  },
+  {
+    "path": "packages/server/agent-instructions.md",
+    "sha": "77838aad240c7b150da8906c41a8bb48e9bfe4a8",
+    "bytes": 2616
+  },
+  {
+    "path": "packages/server/package.json",
+    "sha": "5bfc4ecf9b5735c5fc7da645b51a2ecd3b58bae2",
+    "bytes": 881
+  },
+  {
+    "path": "packages/server/src/canvas/session.ts",
+    "sha": "4e31244c6f15bce3eec2c9f0e774d948af11f0d0",
+    "bytes": 6068
+  },
+  {
+    "path": "packages/server/src/config.ts",
+    "sha": "e4ab07878bd8e12405aec13576056f382dceb848",
+    "bytes": 1789
+  },
+  {
+    "path": "packages/server/src/fs-native-extensions.d.ts",
+    "sha": "69cdde501c932aacd1dfaeb79e168952f66f559e",
+    "bytes": 92
+  },
+  {
+    "path": "packages/server/src/index.ts",
+    "sha": "7ee92a64ed2a7f46ba68257bee6b7d0ad7ee78b2",
+    "bytes": 2950
+  },
+  {
+    "path": "packages/server/src/models/channels.ts",
+    "sha": "68b283f6e4754ea8375440c692f27c1c67660483",
+    "bytes": 1589
+  },
+  {
+    "path": "packages/server/src/models/execute.ts",
+    "sha": "3a0ab2918e92f81818de72d16c64843b417a8c7f",
+    "bytes": 7954
+  },
+  {
+    "path": "packages/server/src/models/tasks.ts",
+    "sha": "7c13fb10d05a9e593e1589371f914c27f9216ef1",
+    "bytes": 10775
+  },
+  {
+    "path": "packages/server/src/plugins/manager.test.ts",
+    "sha": "b4fd37ccbd9ac6f5cf3f38c3e39949ea873a8753",
+    "bytes": 9779
+  },
+  {
+    "path": "packages/server/src/plugins/manager.ts",
+    "sha": "60207e673e8fb1abc6e08f730cba09e4da5de374",
+    "bytes": 13675
+  },
+  {
+    "path": "packages/server/src/server/http.ts",
+    "sha": "7526fa2948a15d6748ac5d87a989a5431006e08f",
+    "bytes": 7644
+  },
+  {
+    "path": "packages/server/src/server/mcp.ts",
+    "sha": "35d67141002f433cd077306bcc0d33a614617069",
+    "bytes": 4775
+  },
+  {
+    "path": "packages/server/src/server/models.ts",
+    "sha": "b14a36695039cd72534300ee45d810efb9ce9b57",
+    "bytes": 10857
+  },
+  {
+    "path": "packages/server/src/server/network.ts",
+    "sha": "045d6e0d7404a9447ec2b157ec0a0a8173fec7e6",
+    "bytes": 2860
+  },
+  {
+    "path": "packages/server/src/server/plugins.ts",
+    "sha": "b61696c5ea2fcd8cf18a7bc821d695976ed889b1",
+    "bytes": 3611
+  },
+  {
+    "path": "packages/server/src/server/request-signal.ts",
+    "sha": "b337bd5166b446a8221f74fccd64b74db8c0aedf",
+    "bytes": 243
+  },
+  {
+    "path": "packages/server/src/server/storage.ts",
+    "sha": "c79b6d3eba676c88ad79015cb248f7bb3641401e",
+    "bytes": 9894
+  },
+  {
+    "path": "packages/server/src/server/web.ts",
+    "sha": "52e56d8f9c2e11b7cccc684516eb2786e99cc9e9",
+    "bytes": 381
+  },
+  {
+    "path": "packages/server/src/server/workspace-config.ts",
+    "sha": "9dea2699f9dd2a265b3485d376bd65d453b53c51",
+    "bytes": 1542
+  },
+  {
+    "path": "packages/server/src/storage/fs-storage.ts",
+    "sha": "da3f02b106e2e365aa40ca68ad6a37025f7e2228",
+    "bytes": 24422
+  },
+  {
+    "path": "packages/server/src/storage/records.ts",
+    "sha": "d082ff2cf93bc66670cceb98b8ac69921d0ca1ed",
+    "bytes": 773
+  },
+  {
+    "path": "packages/server/src/utils/date.ts",
+    "sha": "c96886de6b1c7042cadfc441271ad72e0bd2441e",
+    "bytes": 334
+  },
+  {
+    "path": "packages/server/src/utils/logger.ts",
+    "sha": "b46d0ed9fa293131f4dbc47955413f9dff371ed8",
+    "bytes": 3646
+  },
+  {
+    "path": "packages/server/tsconfig.json",
+    "sha": "2eeaa330996ff09f73f46d3a9a4c0744f43e6d7b",
+    "bytes": 276
+  },
+  {
+    "path": "packages/shared/package.json",
+    "sha": "32010641192f37ef66ec43821ad9b7e09acfde16",
+    "bytes": 794
+  },
+  {
+    "path": "packages/shared/src/canvas/config-references.ts",
+    "sha": "9a840170bd08762af8699c74e597caad2c618d57",
+    "bytes": 828
+  },
+  {
+    "path": "packages/shared/src/canvas/ops/apply.ts",
+    "sha": "05a2591c70fb6bde7bc2e519c25d071eafa302d2",
+    "bytes": 10972
+  },
+  {
+    "path": "packages/shared/src/canvas/ops/archive-resources.ts",
+    "sha": "d13435c3c9fd505daf455062d4cf8d594607f0d7",
+    "bytes": 3572
+  },
+  {
+    "path": "packages/shared/src/canvas/ops/groups.ts",
+    "sha": "a1b0535a3ce390f32ec697c1fe91a784d55cc6a6",
+    "bytes": 9873
+  },
+  {
+    "path": "packages/shared/src/canvas/schema/canvas.ts",
+    "sha": "5c40282ee6d7ec428fe5042eb74fa7aa0f55f60e",
+    "bytes": 8223
+  },
+  {
+    "path": "packages/shared/src/canvas/schema/node-specs.ts",
+    "sha": "66000d79a9cf9c4a998e2ffec9ec344558aa3eef",
+    "bytes": 1636
+  },
+  {
+    "path": "packages/shared/src/canvas/tools/errors.ts",
+    "sha": "194956bf0688b0de3accac168a06fdc1317a5139",
+    "bytes": 1983
+  },
+  {
+    "path": "packages/shared/src/canvas/tools/operations.ts",
+    "sha": "8ec5686759240e7ff0e97c700715a1d84cd63e22",
+    "bytes": 4394
+  },
+  {
+    "path": "packages/shared/src/canvas/tools/plugin-tools.ts",
+    "sha": "9b9206a5ec81e4f25a72ed9739e30c7169579773",
+    "bytes": 687
+  },
+  {
+    "path": "packages/shared/src/canvas/tools/schemas.ts",
+    "sha": "4bbdc5680f7369d979b0593122436fb241219676",
+    "bytes": 10711
+  },
+  {
+    "path": "packages/shared/src/canvas/tools/tools.ts",
+    "sha": "0d5beb750c847d3baed12c5c58e50a0833291965",
+    "bytes": 7296
+  },
+  {
+    "path": "packages/shared/src/canvas/tools/types.ts",
+    "sha": "b2c3c0363e00ab615f7c7e18f114e1f0002abbfa",
+    "bytes": 1867
+  },
+  {
+    "path": "packages/shared/src/channels.ts",
+    "sha": "746f21b765816d197fd1cabb867b1f04821ac9cd",
+    "bytes": 2383
+  },
+  {
+    "path": "packages/shared/src/chat.ts",
+    "sha": "d73f0af086b13e9b46bb6da97b2f4375ad1a7dc7",
+    "bytes": 2388
+  },
+  {
+    "path": "packages/shared/src/model-calls.ts",
+    "sha": "3288cdbc77c5ed7abfed55231d51606c635f86ad",
+    "bytes": 2098
+  },
+  {
+    "path": "packages/shared/src/model-execution.ts",
+    "sha": "2110e5a866dfa7edf977534131adeabcd4a1eefd",
+    "bytes": 2887
+  },
+  {
+    "path": "packages/shared/src/model-http.ts",
+    "sha": "9be85d6b6434bf3711a568eff73362efa9aa5000",
+    "bytes": 11456
+  },
+  {
+    "path": "packages/shared/src/models.ts",
+    "sha": "85ebb02180cfb69e3af88919152254a8292c659b",
+    "bytes": 955
+  },
+  {
+    "path": "packages/shared/src/object-storage.ts",
+    "sha": "deffc3c6387e97a2df7ee4172cc8d5c6b9f15833",
+    "bytes": 961
+  },
+  {
+    "path": "packages/shared/src/plugins.ts",
+    "sha": "5bdaad5e244f9a5d4ada3bff2ce4585366256159",
+    "bytes": 15940
+  },
+  {
+    "path": "packages/shared/src/resource-references.ts",
+    "sha": "121a8270e74f591f8a82e2ecca349194f4b31f39",
+    "bytes": 5375
+  },
+  {
+    "path": "packages/shared/src/runtime.ts",
+    "sha": "fc7f62c8e488deaa45dd38ab663e421d21aadbb3",
+    "bytes": 252
+  },
+  {
+    "path": "packages/shared/src/storage-data.ts",
+    "sha": "2431c207ae2e441e77a8c17bd940380ce310e178",
+    "bytes": 9205
+  },
+  {
+    "path": "packages/shared/src/storage-inspection.ts",
+    "sha": "cac71fb85456ad47fd5be0b3c58547b4379671a7",
+    "bytes": 2932
+  },
+  {
+    "path": "packages/shared/src/storage.ts",
+    "sha": "6bded7487477f8240ef9f26e3ae35292178488d5",
+    "bytes": 3773
+  },
+  {
+    "path": "packages/shared/src/sync-data.ts",
+    "sha": "f974c080d6cc0e512b1d1b597018ee78bf046119",
+    "bytes": 2459
+  },
+  {
+    "path": "packages/shared/src/sync-records.ts",
+    "sha": "df3daa102ccfabfcdac3ccc7d63a11407145a119",
+    "bytes": 10210
+  },
+  {
+    "path": "packages/shared/src/utils/sha256.ts",
+    "sha": "5bdd0b4004032c9eeb2e6f13a38c570fbd72530f",
+    "bytes": 550
+  },
+  {
+    "path": "packages/shared/src/work-archive.ts",
+    "sha": "3c210a9285b85cc1440b9f20b45d1bea803ecdca",
+    "bytes": 9783
+  },
+  {
+    "path": "packages/shared/src/workspace-config.ts",
+    "sha": "006dbad42f7bdd2fb14a1ec2bddcfb35e7ba1f9d",
+    "bytes": 3444
+  },
+  {
+    "path": "packages/shared/tsconfig.json",
+    "sha": "3e6dc83a0c2a373baaf25f6a5f76772269588f5b",
+    "bytes": 265
+  },
+  {
+    "path": "packages/studio-contract/package.json",
+    "sha": "c2478486659c9c861b11590cf1b22e5a66c9431e",
+    "bytes": 412
+  },
+  {
+    "path": "packages/studio-contract/src/assets.ts",
+    "sha": "2720132e92c653eb130b6857a1f61fd579e0e5a4",
+    "bytes": 4680
+  },
+  {
+    "path": "packages/studio-contract/src/common.ts",
+    "sha": "a23ad925b2c3738a166d2dc1bc600e69e1d352d5",
+    "bytes": 1205
+  },
+  {
+    "path": "packages/studio-contract/src/errors.ts",
+    "sha": "13b0dbc14a01524c65af36c9339dc4aba0ceb790",
+    "bytes": 2023
+  },
+  {
+    "path": "packages/studio-contract/src/index.ts",
+    "sha": "8702400cf9cafbd9111b7f79b3ae13280f29d277",
+    "bytes": 147
+  },
+  {
+    "path": "packages/studio-contract/src/library.ts",
+    "sha": "d59770046b0ba6e9c521d17b33dcc7c6cae140e0",
+    "bytes": 6250
+  },
+  {
+    "path": "packages/studio-contract/src/session.ts",
+    "sha": "222b6b90255a10f8c9369c42a8027592ce07c1c4",
+    "bytes": 1844
+  },
+  {
+    "path": "packages/studio-contract/tsconfig.json",
+    "sha": "bf4fec0e8502375ffe551e91f83d873d9fc88d2b",
+    "bytes": 212
+  },
+  {
+    "path": "packages/workbench/components.json",
+    "sha": "2449ba8e3f9c2f726f81b3e3bc8ea2cd614be29f",
+    "bytes": 644
+  },
+  {
+    "path": "packages/workbench/package.json",
+    "sha": "3ecefe6611eb8c573f27186e99244af519452245",
+    "bytes": 2423
+  },
+  {
+    "path": "packages/workbench/public/agents/claude-color.svg",
+    "sha": "62dc0db12dafd49c6232d9275c671237dea6a10a",
+    "bytes": 1696
+  },
+  {
+    "path": "packages/workbench/public/agents/cline.svg",
+    "sha": "f754ea9366810c7d25b46778dda92662a1a5822b",
+    "bytes": 750
+  },
+  {
+    "path": "packages/workbench/public/agents/codex-color.svg",
+    "sha": "c77ccfdd9073d71cfbc3521dd7f31efb2455d916",
+    "bytes": 1769
+  },
+  {
+    "path": "packages/workbench/public/agents/cursor.svg",
+    "sha": "a5b2ee3b1edeea3785e73ed16bd0476109dce6c7",
+    "bytes": 547
+  },
+  {
+    "path": "packages/workbench/public/agents/gemini-color.svg",
+    "sha": "62681dfa7cf3db2940b527ed3cbcee7bacbb1b9b",
+    "bytes": 2836
+  },
+  {
+    "path": "packages/workbench/public/agents/opencode.svg",
+    "sha": "9c4cb89eacc6245956599b957c170810677b967b",
+    "bytes": 235
+  },
+  {
+    "path": "packages/workbench/public/config.js",
+    "sha": "26fe6f59674ecc3fcd01a9da9dc34abe4f5fb243",
+    "bytes": 285
+  },
+  {
+    "path": "packages/workbench/public/icons/LICENSE-lobe-icons.txt",
+    "sha": "1dd53d2a9d99e5f91113831a850276ef530cb9d2",
+    "bytes": 1064
+  },
+  {
+    "path": "packages/workbench/public/icons/agnes.png",
+    "sha": "52cf3eef50bb11fae4b52070a1a156de618e2e91",
+    "bytes": 32856
+  },
+  {
+    "path": "packages/workbench/public/icons/claude.svg",
+    "sha": "62dc0db12dafd49c6232d9275c671237dea6a10a",
+    "bytes": 1696
+  },
+  {
+    "path": "packages/workbench/public/icons/deepseek.svg",
+    "sha": "3fc2302406e22f064f3efda71d8a7bcf0fc1dd41",
+    "bytes": 2164
+  },
+  {
+    "path": "packages/workbench/public/icons/doubao.svg",
+    "sha": "e2511454cfd1fb336b9421123f30cbb8fb401eb3",
+    "bytes": 1153
+  },
+  {
+    "path": "packages/workbench/public/icons/gemini.svg",
+    "sha": "62681dfa7cf3db2940b527ed3cbcee7bacbb1b9b",
+    "bytes": 2836
+  },
+  {
+    "path": "packages/workbench/public/icons/glm.svg",
+    "sha": "0c6e61cea8afc110c0bfcb63894b584a9e1e4df1",
+    "bytes": 3597
+  },
+  {
+    "path": "packages/workbench/public/icons/grok.svg",
+    "sha": "efb1a6183cbd9d1b68471805dc6c663e2a6fd7ff",
+    "bytes": 756
+  },
+  {
+    "path": "packages/workbench/public/icons/hailuo.svg",
+    "sha": "29701f3e969a89fb5c051d055e3582b9e9c5551c",
+    "bytes": 1481
+  },
+  {
+    "path": "packages/workbench/public/icons/kling.svg",
+    "sha": "199e2804d1bcc06629ea78af1d1406fcf9213cb4",
+    "bytes": 2245
+  },
+  {
+    "path": "packages/workbench/public/icons/linuxdo.svg",
+    "sha": "e79667bc98d2001425c7ff8f9844f18c83998c42",
+    "bytes": 1483
+  },
+  {
+    "path": "packages/workbench/public/icons/openai.svg",
+    "sha": "78caf4fa20ffb0ae8ebefd74408871c11c1c7fd2",
+    "bytes": 1687
+  },
+  {
+    "path": "packages/workbench/public/icons/suno.svg",
+    "sha": "0b0a2c05e8b262fa02101a91e0b09d057058d993",
+    "bytes": 309
+  },
+  {
+    "path": "packages/workbench/public/icons/vidu.svg",
+    "sha": "f3d890240deef944ecf33ac60905d922102a4bcb",
+    "bytes": 1376
+  },
+  {
+    "path": "packages/workbench/public/icons/wan.png",
+    "sha": "0b52767d5913893b13734c2ad6592baebf591529",
+    "bytes": 4861
+  },
+  {
+    "path": "packages/workbench/public/logo.svg",
+    "sha": "027ea5d5dc432e39e583aad04702e2a0ddcd3cbd",
+    "bytes": 229
+  },
+  {
+    "path": "packages/workbench/public/plugin-files-sw.js",
+    "sha": "fb4d6011d9c7189fc213668d881d8869c25a6578",
+    "bytes": 1596
+  },
+  {
+    "path": "packages/workbench/public/sponsors/88api.png",
+    "sha": "a875ec12a959438d4edcc4bb34e2f1029eab5b46",
+    "bytes": 141153
+  },
+  {
+    "path": "packages/workbench/public/sponsors/apimart.png",
+    "sha": "853b9417ab9adf11504a1b23f37d920112cedf32",
+    "bytes": 1016414
+  },
+  {
+    "path": "packages/workbench/public/sponsors/atlascloud.svg",
+    "sha": "da8d7404ca23467bb4861b21bd3dcde29a3d71f1",
+    "bytes": 8544
+  },
+  {
+    "path": "packages/workbench/public/sponsors/compshare.svg",
+    "sha": "a8529a1f03f52f353d4a9073fdb957d1a287021c",
+    "bytes": 8092
+  },
+  {
+    "path": "packages/workbench/public/sponsors/heyroute.svg",
+    "sha": "ffb747fbf05e15555cb3796bbd3a43967b7983d6",
+    "bytes": 72000
+  },
+  {
+    "path": "packages/workbench/public/sponsors/infistar.png",
+    "sha": "27b30f9b0dfcb9b5d4a29188b0789f14945dced3",
+    "bytes": 1421272
+  },
+  {
+    "path": "packages/workbench/public/sponsors/klong.png",
+    "sha": "5f82c327b09950723abaa3884c1c928ecbef9c22",
+    "bytes": 22003
+  },
+  {
+    "path": "packages/workbench/public/sponsors/kunrouai.svg",
+    "sha": "ef390f28ab9bfd5c3760b738ee3e0446617ef131",
+    "bytes": 3798
+  },
+  {
+    "path": "packages/workbench/public/sponsors/metaso.jpg",
+    "sha": "321f67b3d5e4bc52d391f8917caff0915c3cc6ff",
+    "bytes": 309738
+  },
+  {
+    "path": "packages/workbench/public/sponsors/packycode.png",
+    "sha": "9be2240a45df527fb995250ba4fa32f8d3edf5cb",
+    "bytes": 78389
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-beam.tsx",
+    "sha": "9c7828a24774cc0c7282af75fa02ab1035efbb71",
+    "bytes": 3851
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-chat-images.tsx",
+    "sha": "e948105a872e6dffe46ddd34ce458d83f3134662",
+    "bytes": 6922
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-chat-settings.css",
+    "sha": "94ec11eac2d5358b85a1cf0a89bf787547da70bb",
+    "bytes": 2785
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-chat-settings.tsx",
+    "sha": "4b45c95cd11c8dcddebb5656b1dc5c7596be40c9",
+    "bytes": 7949
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-chat.css",
+    "sha": "d777cbff2799d1500d0aaab0d2063ef71d5b3fb7",
+    "bytes": 517
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-chat.tsx",
+    "sha": "6c872c01b1720dcccb548f418d29728ee073811b",
+    "bytes": 16952
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-history-view.tsx",
+    "sha": "b27e41c83328dbfb67a47eed791d79f0c2df0bc6",
+    "bytes": 6666
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-history.css",
+    "sha": "29bcd6c34ff5838cf928457294131410e4a8288b",
+    "bytes": 623
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-panel-tabs.tsx",
+    "sha": "973cb3206eb279f47cd54d7766f874ccd3ef1a56",
+    "bytes": 1508
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-panel.css",
+    "sha": "7d06837bd148f393614ab1ad9316fc7b22e7674e",
+    "bytes": 972
+  },
+  {
+    "path": "packages/workbench/src/components/agent/agent-panel.tsx",
+    "sha": "8a67b66620e27431a10a742c6e797f307da66950",
+    "bytes": 5918
+  },
+  {
+    "path": "packages/workbench/src/components/agent/canvas-mcp-bridge.tsx",
+    "sha": "2d23f5e57f70d9cda1700170a703e96e29840795",
+    "bytes": 6909
+  },
+  {
+    "path": "packages/workbench/src/components/agent/use-agent-images.ts",
+    "sha": "584f1b54b26739dfd04d292da2f4c79308853958",
+    "bytes": 3015
+  },
+  {
+    "path": "packages/workbench/src/components/ai-elements/code-block.tsx",
+    "sha": "a328a73b998be53464e4abf6577b9bac46fdc802",
+    "bytes": 13858
+  },
+  {
+    "path": "packages/workbench/src/components/ai-elements/conversation.tsx",
+    "sha": "069798169f938ca5b55d698265f7b4c216b230c3",
+    "bytes": 4488
+  },
+  {
+    "path": "packages/workbench/src/components/ai-elements/message.tsx",
+    "sha": "898418efbd6e6dd51b54d38257f7fbc97fcc6070",
+    "bytes": 8370
+  },
+  {
+    "path": "packages/workbench/src/components/ai-elements/reasoning.tsx",
+    "sha": "daa683a5aa568963471d9449c6b5dad2e6f8cfe3",
+    "bytes": 6033
+  },
+  {
+    "path": "packages/workbench/src/components/ai-elements/shimmer.tsx",
+    "sha": "50f8f02b7cef6da546a2dcad91490dfb78f17acf",
+    "bytes": 2146
+  },
+  {
+    "path": "packages/workbench/src/components/ai-elements/tool.tsx",
+    "sha": "98c49bcaf8d329d194b3eec94d07288f00f01247",
+    "bytes": 5083
+  },
+  {
+    "path": "packages/workbench/src/components/audio-settings-panel.tsx",
+    "sha": "10f4f0d956265962572d24aa790e9c7463a40e0c",
+    "bytes": 5511
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/asset-picker-modal.tsx",
+    "sha": "475f9c0e2e60f74fbc46a02302497380dcd22dfe",
+    "bytes": 11624
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/builtin-side-tabs.tsx",
+    "sha": "fcc74b70197304fafa10bfb968294431ff06e2f7",
+    "bytes": 841
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/builtin-zoom-controls.tsx",
+    "sha": "17bc84a2fc32e4927834b28c05bf09ec86614c19",
+    "bytes": 4229
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-audio-settings-popover.tsx",
+    "sha": "5c239df9e4e25b5af9ec36098e753c1a4f44cdb0",
+    "bytes": 5267
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-chrome.tsx",
+    "sha": "13f09de425d91023b252363906ca8942b4a68d32",
+    "bytes": 4654
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-connections.tsx",
+    "sha": "bc65f11c8c9c952e0b3f3c84ba021f1ffac51ba3",
+    "bytes": 3695
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-context-menu.tsx",
+    "sha": "f9033b8410e6a20697ef6c66781e64a18df2ce14",
+    "bytes": 1502
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-create-menus.tsx",
+    "sha": "aca722c1ecc7948d7ba0369e4cd836c6495f7a92",
+    "bytes": 6068
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-delete-projects-dialog.tsx",
+    "sha": "0556bf75427e4130f6f34206c0d56131d2db21d6",
+    "bytes": 4030
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-dialog.tsx",
+    "sha": "0c54e230d5488169236ac57da5abd1c9f9ba4100",
+    "bytes": 2646
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-hover-preview.tsx",
+    "sha": "0070459d808f9e3b5f6c5949276519affd1527a1",
+    "bytes": 3701
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-image-settings-popover.tsx",
+    "sha": "ef10e0b0caa1d011296fce8741141ee810ce9de8",
+    "bytes": 5901
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-image-toolbar-preferences.ts",
+    "sha": "927b0d6b73519d9fc15d1da4310e02b30d0eb078",
+    "bytes": 634
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-image-toolbar-settings-modal.tsx",
+    "sha": "01a177b903ac614d4ad2efa1713470cc1fa37ba2",
+    "bytes": 9019
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-menu-content.tsx",
+    "sha": "670a6c45a20478d1c4ddfa71d11ee0ef901dc9c8",
+    "bytes": 2693
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-mini-map.tsx",
+    "sha": "136e6a475328abc48f98627cb2038ff759a2efea",
+    "bytes": 5859
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-angle-dialog.tsx",
+    "sha": "d084b72ea3dcb0f5dfd6c7d8145b12c363bd80b3",
+    "bytes": 6820
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-batch-frame.tsx",
+    "sha": "6ed7c6758a4724d55bf1b575a19803abb8ab655a",
+    "bytes": 1195
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-crop-dialog.tsx",
+    "sha": "19593b79b5eb935964cc0020387de7a9db464cb8",
+    "bytes": 15044
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-generation.ts",
+    "sha": "e046816de194ab59efe61275ec7055dc808cde9c",
+    "bytes": 8888
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-hover-toolbar.tsx",
+    "sha": "705bd2ce771a5a16b7525ddc12cf06e99c572da2",
+    "bytes": 9261
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-mask-edit-dialog.tsx",
+    "sha": "5becea1bcec8fcee7abec630b1d80b107672dd9d",
+    "bytes": 24119
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-prompt-panel.tsx",
+    "sha": "2ac3e0d0d66820015066b9389b3d14e57e825c35",
+    "bytes": 15860
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-reference-bar.tsx",
+    "sha": "9c0dbcce22846be33919b9add1fccf595275d209",
+    "bytes": 7833
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-split-dialog.tsx",
+    "sha": "2ad66015b992c396c4b0faf6482b9276943ca6e2",
+    "bytes": 18561
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node-upscale-dialog.tsx",
+    "sha": "144a5ccb9118a2ac91924a328d9181a130478f2d",
+    "bytes": 7345
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-node.tsx",
+    "sha": "7c4bd53f6ae9e3c6164f335adef2173567bddab8",
+    "bytes": 21999
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-project-card.tsx",
+    "sha": "40b1fe902f0d5100727f5cc27548aba000b77750",
+    "bytes": 6865
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-prompt-chip-input.tsx",
+    "sha": "78ca206dc1572082a9aaa8904df79efb722d5c8a",
+    "bytes": 22234
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-prompt-library.tsx",
+    "sha": "827ff29efa2973846c0ccb2cc999eed2e230382e",
+    "bytes": 1394
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-refresh-shell.tsx",
+    "sha": "62b4c93dadffe9f65791583c36be3883665e58c6",
+    "bytes": 2177
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-resource-mention-textarea.tsx",
+    "sha": "f8cb160e3b679def3da0a9b49b3321547cf4bac3",
+    "bytes": 18729
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-segments.tsx",
+    "sha": "b1c4c3012919d2c543971ce100dd71b94920eefc",
+    "bytes": 1218
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-selection-toolbar.tsx",
+    "sha": "514063fa8c0e4bf1d2321f17b293b8a1bb3942c4",
+    "bytes": 4563
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-side-panel.tsx",
+    "sha": "2e370f4569bebbb96e48c9455bd71042c41c30a9",
+    "bytes": 7471
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-text-settings-popover.tsx",
+    "sha": "53929416cc6fe3b7b7f093f4156ae120b2ccf0ff",
+    "bytes": 6140
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-toolbar-content.tsx",
+    "sha": "e723e6b16eba48cbab4b55291c4ebb7ffe60b43c",
+    "bytes": 2536
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-toolbar.tsx",
+    "sha": "8717d9586872b4752827c1541197e561491a17f8",
+    "bytes": 9270
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-top-bar.tsx",
+    "sha": "e14a36e06625f912f19d66a7939076274da2b5ba",
+    "bytes": 744
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-video-settings-popover.tsx",
+    "sha": "e34043b396e34136f679ee69f35e6e0cb27b7ee6",
+    "bytes": 5161
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/canvas-zoom-controls.tsx",
+    "sha": "89f820193f5183fa6f07fb2a2b9de2ca32de9584",
+    "bytes": 1708
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/image-editor-action.tsx",
+    "sha": "596febab7315a7d7045348d00541fcd183894479",
+    "bytes": 734
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/infinite-canvas.tsx",
+    "sha": "0bc47251a95b0d010cfc7d3a9f0ffb46ff1bed06",
+    "bytes": 11105
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/builtin-image-tools.tsx",
+    "sha": "553d18aa6247c489862bc34a3d0453f03f3e2cb5",
+    "bytes": 5462
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/builtin-media-tools.tsx",
+    "sha": "a30c3cca68dfac22a2156abe7af4705e4647c023",
+    "bytes": 3388
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/builtin-node-tools.tsx",
+    "sha": "483ee4d3d7bf56b9aee68bac7c222c5261380ed5",
+    "bytes": 2938
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/builtin-nodes.tsx",
+    "sha": "a53e415b9b69912d9dbd3e4decb29059d515d884",
+    "bytes": 5452
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/group.tsx",
+    "sha": "225c277d1fd7988f3f67dfa91faa0c34213fd0b4",
+    "bytes": 1025
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/image-transactions.ts",
+    "sha": "809f8144c84398c3a27b85d966dd155d3a069e73",
+    "bytes": 3625
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/image.tsx",
+    "sha": "4179f3573431af2a68c77f73d36ca0e945e0d4f6",
+    "bytes": 18160
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/media.tsx",
+    "sha": "43a25173b7d3c31308e2ed6a98eb028b89b74ba7",
+    "bytes": 3862
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/nodes/text.tsx",
+    "sha": "333dc2fdfa2a92f7a71fc4808d82123bca1391b0",
+    "bytes": 9420
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/side-panel/assets.tsx",
+    "sha": "af30c3377d10a9fd9d29dfa4d135cc490a210e4e",
+    "bytes": 11964
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/side-panel/nodes.tsx",
+    "sha": "1fafe1f586494f2bc9863befdf6c4509248d018e",
+    "bytes": 18251
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/side-panel/prompts.tsx",
+    "sha": "508fac2a0563c4c68642c473252048fdb5a50587",
+    "bytes": 7042
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/side-panel/search.tsx",
+    "sha": "1cd8fbe87937a4b13552105b7517b93775422066",
+    "bytes": 1326
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/use-canvas-toolbar.tsx",
+    "sha": "534ad80740b012cf613df4924b0fc278646d9a44",
+    "bytes": 6889
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/use-image-editor-viewport.ts",
+    "sha": "51583ab473c075a6c253dfcc919b822cb3f3e7f7",
+    "bytes": 10192
+  },
+  {
+    "path": "packages/workbench/src/components/canvas/use-image-node-edits.tsx",
+    "sha": "70fde1e0464b324555a8f3dc5bc992dc3b40f8dd",
+    "bytes": 14751
+  },
+  {
+    "path": "packages/workbench/src/components/generation-history.css",
+    "sha": "1b71dbd4b749a9daeca2bb4eccfef4f81015e5f6",
+    "bytes": 1685
+  },
+  {
+    "path": "packages/workbench/src/components/generation-history.tsx",
+    "sha": "c1349678abc58c1de3d6c49398ec271f5c7e13b2",
+    "bytes": 7925
+  },
+  {
+    "path": "packages/workbench/src/components/generation-workspace-controls.css",
+    "sha": "4011a875a734f4332b96e78dcdfc7bb4c91e2c8b",
+    "bytes": 4637
+  },
+  {
+    "path": "packages/workbench/src/components/image-settings-panel.css",
+    "sha": "341fee8cdea1008b8ab02c5686901aecd59a3c29",
+    "bytes": 1440
+  },
+  {
+    "path": "packages/workbench/src/components/image-settings-panel.tsx",
+    "sha": "e2e6662de56551f355c56d52aa1af900614c6501",
+    "bytes": 13496
+  },
+  {
+    "path": "packages/workbench/src/components/image-thumbnail.tsx",
+    "sha": "f2bd35a701219ac0a4c371c4417846ca772d1382",
+    "bytes": 1008
+  },
+  {
+    "path": "packages/workbench/src/components/layout/app-config-modal.module.css",
+    "sha": "d7fed80e78e10965f1064831326fc28e2f83ae39",
+    "bytes": 2561
+  },
+  {
+    "path": "packages/workbench/src/components/layout/app-config-modal.tsx",
+    "sha": "222f9eeb66abcb121c251f5822c16a351f2a4cd2",
+    "bytes": 13222
+  },
+  {
+    "path": "packages/workbench/src/components/layout/app-providers.tsx",
+    "sha": "225582d11a11ace310abf6eeae147143c6f9e2f9",
+    "bytes": 1874
+  },
+  {
+    "path": "packages/workbench/src/components/layout/app-sidebar.tsx",
+    "sha": "daedd775d136a025053c4eb35d10093dac97d95a",
+    "bytes": 13830
+  },
+  {
+    "path": "packages/workbench/src/components/layout/app-top-bar.tsx",
+    "sha": "402b8f42fce494c965bfbd8f22a1938cf8eb398d",
+    "bytes": 641
+  },
+  {
+    "path": "packages/workbench/src/components/layout/app-top-nav.tsx",
+    "sha": "acfbbb7292383330c9ce2d6d6bb35db925e116aa",
+    "bytes": 1421
+  },
+  {
+    "path": "packages/workbench/src/components/layout/builtin-application-actions.tsx",
+    "sha": "35578032d2d1b39021a10172782ec928dc8d57f5",
+    "bytes": 4465
+  },
+  {
+    "path": "packages/workbench/src/components/layout/builtin-canvas-leading-actions.tsx",
+    "sha": "3338d940e4e1f92fa27942f700fcf3c2bf1e12d5",
+    "bytes": 7972
+  },
+  {
+    "path": "packages/workbench/src/components/layout/channel-editor-panel.tsx",
+    "sha": "2afdc24adb38b19d16e1be849ae1a870b575de2f",
+    "bytes": 18032
+  },
+  {
+    "path": "packages/workbench/src/components/layout/channel-remove-confirmation.tsx",
+    "sha": "fe319b9cbaf958845e6894a02558467b75abf5f1",
+    "bytes": 3471
+  },
+  {
+    "path": "packages/workbench/src/components/layout/channel-segments.tsx",
+    "sha": "8cc56c15a83f1c22da4e8ff9e41349d28a391be6",
+    "bytes": 965
+  },
+  {
+    "path": "packages/workbench/src/components/layout/client-root-init.tsx",
+    "sha": "d443ec17ffc98130968310dbb26a700d8853adea",
+    "bytes": 472
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-appearance.tsx",
+    "sha": "8f00fe56e1b29c261f8e666e48cd170206473dc1",
+    "bytes": 3893
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-channels.tsx",
+    "sha": "b6a39c2caa12639311ebfe61a15bb3ce06751a0c",
+    "bytes": 15440
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-external-agent.tsx",
+    "sha": "342ce45a279417aa9eb45213bb6da38df04fbef8",
+    "bytes": 5066
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-local-proxy.tsx",
+    "sha": "61abd3ec6a58d3b8aa97d96be3b7ec5576eb9065",
+    "bytes": 5534
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-local-storage.css",
+    "sha": "ea746c0105bb5578ec7d898cd0be45d02dcf2b63",
+    "bytes": 1040
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-local-storage.tsx",
+    "sha": "8ecf87564304fc0861057cb65f9ab287ba3e388f",
+    "bytes": 8718
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-network.css",
+    "sha": "e851de4ae01de9ed866012fb221a7f28c470cf17",
+    "bytes": 6420
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-object-storage.tsx",
+    "sha": "22b2fa253677ba5781035bbe03cb4f8f796c688a",
+    "bytes": 3144
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-plugins.tsx",
+    "sha": "ee0675d8a48625a6cfb803a39cd79770f8d59158",
+    "bytes": 16369
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-preferences.tsx",
+    "sha": "cf9fe8c1b07bedf86ae852177304131ea266f4ab",
+    "bytes": 10990
+  },
+  {
+    "path": "packages/workbench/src/components/layout/config-prompt-sources.tsx",
+    "sha": "0a42f5e336818d350cfa63f2bf18f702801e5a1b",
+    "bytes": 15235
+  },
+  {
+    "path": "packages/workbench/src/components/layout/github-link.tsx",
+    "sha": "a0d7408615027da4e8c1dd3a485e4ffbdd881005",
+    "bytes": 1642
+  },
+  {
+    "path": "packages/workbench/src/components/layout/mobile-nav-drawer.tsx",
+    "sha": "7cd8e2b10d01716defebcda2dc80a252143b3246",
+    "bytes": 2817
+  },
+  {
+    "path": "packages/workbench/src/components/layout/model-call-select-modal.tsx",
+    "sha": "cd67fe09a87be8b8c5f3b42eae4fa35074eb3fa2",
+    "bytes": 19596
+  },
+  {
+    "path": "packages/workbench/src/components/layout/model-script-editor.tsx",
+    "sha": "0329ccc96a0a2b67da0ed4cf756c5f8237cf485a",
+    "bytes": 8715
+  },
+  {
+    "path": "packages/workbench/src/components/layout/model-select-modal.tsx",
+    "sha": "8305e00b29a39d1154bd6126bcdc369258e3433d",
+    "bytes": 7127
+  },
+  {
+    "path": "packages/workbench/src/components/layout/plugin-market.tsx",
+    "sha": "45e4f9ff2307a00b28353583c6efcf13ea979fbc",
+    "bytes": 3582
+  },
+  {
+    "path": "packages/workbench/src/components/layout/prompt-source-content-modal.css",
+    "sha": "37052d42851d635ba0034158c39b8aaed9b3608f",
+    "bytes": 2570
+  },
+  {
+    "path": "packages/workbench/src/components/layout/prompt-source-content-modal.tsx",
+    "sha": "bae375fdc6ebe2ed264e07c700740d49e337b8fc",
+    "bytes": 11175
+  },
+  {
+    "path": "packages/workbench/src/components/layout/prompt-source-editor-drawer.tsx",
+    "sha": "62cbeebbdac9da2499820536e1da8ed322c8ad07",
+    "bytes": 5212
+  },
+  {
+    "path": "packages/workbench/src/components/layout/settings-network-controls.tsx",
+    "sha": "fdec516f24a8e4a246a9178cf2c8a6079f724409",
+    "bytes": 1901
+  },
+  {
+    "path": "packages/workbench/src/components/layout/storage-notice.css",
+    "sha": "5bce5b0405dd4eae99d3bd9b3e983d4018d94ba3",
+    "bytes": 1242
+  },
+  {
+    "path": "packages/workbench/src/components/layout/storage-notice.tsx",
+    "sha": "e1033fcc0c7076548365f43a93389d347ff7c783",
+    "bytes": 8223
+  },
+  {
+    "path": "packages/workbench/src/components/layout/user-status-actions.tsx",
+    "sha": "f2fd1795b83cea24e48206d32fcf79bde38d5281",
+    "bytes": 4057
+  },
+  {
+    "path": "packages/workbench/src/components/layout/version-release-modal.css",
+    "sha": "23258b530b60729a6a4d7b08e67fd90150307331",
+    "bytes": 1422
+  },
+  {
+    "path": "packages/workbench/src/components/layout/version-release-modal.tsx",
+    "sha": "c8abce9679be5feddb957de2c5f22bd779c05fb9",
+    "bytes": 6957
+  },
+  {
+    "path": "packages/workbench/src/components/media-player.tsx",
+    "sha": "b1744dc3a47675322fb4e4b01770669ec8c4dc4c",
+    "bytes": 7414
+  },
+  {
+    "path": "packages/workbench/src/components/model-icon.tsx",
+    "sha": "f9f9b02b5a84777dba98f8b66a467ae131e672dd",
+    "bytes": 653
+  },
+  {
+    "path": "packages/workbench/src/components/model-picker.tsx",
+    "sha": "f6d63d609d3203a4c80ed1345093d45bea2a1913",
+    "bytes": 9901
+  },
+  {
+    "path": "packages/workbench/src/components/plugins/menu-content-view.tsx",
+    "sha": "6e6bdf7d7c2e0f6790ce5262188b509ba9ac275a",
+    "bytes": 1751
+  },
+  {
+    "path": "packages/workbench/src/components/plugins/plugin-contributions.tsx",
+    "sha": "a0de8049c20447b099b503ed9f706f1e4e9d2d57",
+    "bytes": 7911
+  },
+  {
+    "path": "packages/workbench/src/components/plugins/plugin-details.tsx",
+    "sha": "e02bc6a18e88c9849332dcf81762647f149f9ade",
+    "bytes": 2366
+  },
+  {
+    "path": "packages/workbench/src/components/plugins/plugin-icon.tsx",
+    "sha": "86c726cec15118f89c99467e3681f918213811ee",
+    "bytes": 897
+  },
+  {
+    "path": "packages/workbench/src/components/plugins/plugin-readme.css",
+    "sha": "9027a985ca34b43f8943f60c60b45e59557a9c9a",
+    "bytes": 578
+  },
+  {
+    "path": "packages/workbench/src/components/plugins/sync-connection-settings.tsx",
+    "sha": "90ada428cb87336bdea65076e98198ca2a4599bd",
+    "bytes": 4904
+  },
+  {
+    "path": "packages/workbench/src/components/prompts/prompt-card.tsx",
+    "sha": "1c30e2244271a09fb3afbd7f747eda5c20b5929f",
+    "bytes": 3436
+  },
+  {
+    "path": "packages/workbench/src/components/prompts/prompt-detail-dialog.tsx",
+    "sha": "aaf88a1ddbaa6d32702203d0beb177fcbf4d9500",
+    "bytes": 6575
+  },
+  {
+    "path": "packages/workbench/src/components/prompts/prompt-list-controls.tsx",
+    "sha": "91f13ce12187a6e1f8846a591f3df47ebad1ea38",
+    "bytes": 3247
+  },
+  {
+    "path": "packages/workbench/src/components/prompts/prompt-masonry.tsx",
+    "sha": "fdb33b5f41a9dd3ddf434e6ae815ebf09c86be42",
+    "bytes": 1512
+  },
+  {
+    "path": "packages/workbench/src/components/prompts/prompt-select-dialog.tsx",
+    "sha": "5c644eb661b51a5523364b77fd2d4cbbbaf43c1b",
+    "bytes": 6083
+  },
+  {
+    "path": "packages/workbench/src/components/prompts/prompts.css",
+    "sha": "7e140ac6f2a0b3d329a7cba5f555a73fc601f549",
+    "bytes": 3335
+  },
+  {
+    "path": "packages/workbench/src/components/prompts/use-prompt-list.ts",
+    "sha": "c2fda788860c32409ca4ab9acaf243bf540549ef",
+    "bytes": 1515
+  },
+  {
+    "path": "packages/workbench/src/components/text-settings-panel.tsx",
+    "sha": "6923665d6e38fc3bee321cab086742ad448e44ef",
+    "bytes": 2330
+  },
+  {
+    "path": "packages/workbench/src/components/ui/animated-theme-toggler.tsx",
+    "sha": "e2f00491aa838637935ef50c71c62b14f8afe64c",
+    "bytes": 8745
+  },
+  {
+    "path": "packages/workbench/src/components/ui/image-preview-group.css",
+    "sha": "5568e0d05c59ecd2b45f74eef5f1315eb7025890",
+    "bytes": 2533
+  },
+  {
+    "path": "packages/workbench/src/components/ui/image-preview-group.tsx",
+    "sha": "07c95efee920a2645afc8883595fe3c121945b47",
+    "bytes": 1872
+  },
+  {
+    "path": "packages/workbench/src/components/ui/list-empty.tsx",
+    "sha": "62ce3dfeb525d444a2bf14c17a1c57eed7ac9901",
+    "bytes": 805
+  },
+  {
+    "path": "packages/workbench/src/components/ui/list-pagination.css",
+    "sha": "635d2d0b3ffaab63437209dedb868275f5d61d41",
+    "bytes": 2130
+  },
+  {
+    "path": "packages/workbench/src/components/ui/list-pagination.tsx",
+    "sha": "e9186a4266ee20e151913533385d145a2e3107dc",
+    "bytes": 1535
+  },
+  {
+    "path": "packages/workbench/src/components/ui/sheet.tsx",
+    "sha": "65cd4452b94cbae0b3f3565cec003707fcc41190",
+    "bytes": 4491
+  },
+  {
+    "path": "packages/workbench/src/components/ui/sonner.tsx",
+    "sha": "a409216022eb64f0553ac1307dc7776736c8c7e7",
+    "bytes": 1779
+  },
+  {
+    "path": "packages/workbench/src/components/video-settings-panel.tsx",
+    "sha": "eb550bc14054a05ba086be5acf729622ed9e27a1",
+    "bytes": 17508
+  },
+  {
+    "path": "packages/workbench/src/constant/app-name.ts",
+    "sha": "64d2dc6af910672992eaa2061c08bc1cc51ba75d",
+    "bytes": 74
+  },
+  {
+    "path": "packages/workbench/src/constant/canvas.ts",
+    "sha": "9cb88e822e1ce4b8972caad4b7e8d9d609f861d6",
+    "bytes": 627
+  },
+  {
+    "path": "packages/workbench/src/constant/channel-sponsors.ts",
+    "sha": "b903059fc7ff51b0c5a6685e0380e56499452e1b",
+    "bytes": 2348
+  },
+  {
+    "path": "packages/workbench/src/constant/env.ts",
+    "sha": "5f6f711b12e2bba7a50f1b29e7b75bce33329f2c",
+    "bytes": 138
+  },
+  {
+    "path": "packages/workbench/src/constant/labels.ts",
+    "sha": "1790d209a7613a5a0fc7ddab7a954fc149ae1d17",
+    "bytes": 473
+  },
+  {
+    "path": "packages/workbench/src/constant/navigation-tools.ts",
+    "sha": "118a336b2240a7219013ada970379613e23c3468",
+    "bytes": 560
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-canvas-project-actions.ts",
+    "sha": "ba6473a5f06fecbaed6bf1ff078dd5678c64d58a",
+    "bytes": 4283
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-copy-text.ts",
+    "sha": "a8a5ea0c929b29ed1da0a1f96ff0b8c20ae47339",
+    "bytes": 1104
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-grouped-image-preview.ts",
+    "sha": "8226b0ee33ab1b2fb2d53e18b4b923a2dc0c43ec",
+    "bytes": 4216
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-image-preview.ts",
+    "sha": "1162fc14211f4bda87b9b70a82ceebb9768f4dbd",
+    "bytes": 2467
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-plugin-menu.tsx",
+    "sha": "e92f0b479a3b39348e8773d151aa11ecd599c542",
+    "bytes": 3482
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-plugin-view-scope.ts",
+    "sha": "3470cbd5510caf6e85be3c173a2d09cedf4e95b1",
+    "bytes": 998
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-project-export.ts",
+    "sha": "9cebe8c227cdb7689bf024d69e9e094ed3c7946c",
+    "bytes": 1163
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-prompt-source-scheduler.ts",
+    "sha": "f748e4d0b8a292c4ec16427149a41e95ecf166c4",
+    "bytes": 1744
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-reference-images.ts",
+    "sha": "80d54e677d45f29ac8500437358052f0aef0b6f7",
+    "bytes": 5749
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-reference-paste.ts",
+    "sha": "311bc9ebf792e2565e71c479bf55d3f5b2f357e4",
+    "bytes": 1285
+  },
+  {
+    "path": "packages/workbench/src/hooks/use-version-check.ts",
+    "sha": "684ce8a695b6395f76f3511b9b547b67e698da64",
+    "bytes": 3910
+  },
+  {
+    "path": "packages/workbench/src/layouts/user-layout.tsx",
+    "sha": "bbec2f7155564d2f52574e024f9cd1f2c52f576a",
+    "bytes": 7834
+  },
+  {
+    "path": "packages/workbench/src/lib/agent/agent-chat-usage.ts",
+    "sha": "98644279ce8bbd05f8cff6dcd2a4c229bed4903d",
+    "bytes": 1243
+  },
+  {
+    "path": "packages/workbench/src/lib/agent/agent-site-tools.ts",
+    "sha": "6b9bf460e8c65604937271006c1756cd1bc07fc4",
+    "bytes": 14753
+  },
+  {
+    "path": "packages/workbench/src/lib/agent/canvas-tools.ts",
+    "sha": "6f1347471a0b65a4c5dd719f81a3906225d66050",
+    "bytes": 3749
+  },
+  {
+    "path": "packages/workbench/src/lib/agent/plugin-tools.ts",
+    "sha": "7cebe5ef94ec69031187c87439d82e53d8874f0e",
+    "bytes": 4138
+  },
+  {
+    "path": "packages/workbench/src/lib/asset-folders.ts",
+    "sha": "99e2b613a0d11702f1e4274f5a7e2914fd17d7ec",
+    "bytes": 3546
+  },
+  {
+    "path": "packages/workbench/src/lib/asset-utils.ts",
+    "sha": "5c2ea5df71cdd61ef032ed6fa285dcd1c8d46efc",
+    "bytes": 1347
+  },
+  {
+    "path": "packages/workbench/src/lib/audio-generation.ts",
+    "sha": "f1e377d623c457221a96f7d36b7d8a087106f868",
+    "bytes": 1798
+  },
+  {
+    "path": "packages/workbench/src/lib/call-script-archive.ts",
+    "sha": "14801663c0d87ea6537df3290150d4230b62e05e",
+    "bytes": 3537
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas-theme.ts",
+    "sha": "9d13a1167e2663f0f02607dc206b67a40a446d34",
+    "bytes": 3006
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/asset-insert.ts",
+    "sha": "8619f01c8b3c63748e1ee4e41dad2d7571951e8f",
+    "bytes": 3556
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-agent-ops.ts",
+    "sha": "32d76253d64fb6af8abf488e1170ee8dd6709b35",
+    "bytes": 6810
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-clear.tsx",
+    "sha": "eb7a021119f5db378504d1075ca1eda72cee35d1",
+    "bytes": 2253
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-export.ts",
+    "sha": "62606fd801c34606bc3df24d1e7e468ffb0a2f33",
+    "bytes": 3286
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-generation-helpers.ts",
+    "sha": "50b501db1bcd074f67e3ae639dfd8e225ed18698",
+    "bytes": 9239
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-image-data.ts",
+    "sha": "a9583369852783abfea7b9c66994b7ddeb195ebe",
+    "bytes": 6100
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-node-factory.ts",
+    "sha": "bd9ff6e9c0bd3d5020489f5ef60a3510e95b7193",
+    "bytes": 4171
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-node-geometry.ts",
+    "sha": "69f05762131a688c9ec9c8bbefd3387470435cb7",
+    "bytes": 2579
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-node-size.ts",
+    "sha": "b43bb8e7e919a423082ee04c23f418146ea58733",
+    "bytes": 801
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-resource-references.ts",
+    "sha": "54a64c9b1a799da41ee334399fdea5d073067a9d",
+    "bytes": 5248
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-session-media.ts",
+    "sha": "2c04e985df84de7bda428acdd34a4454f17088f6",
+    "bytes": 522
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-session.ts",
+    "sha": "242624e7cee0065899c9cffd211032db75fd174e",
+    "bytes": 16532
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-video-frame.ts",
+    "sha": "7242746ac2d37586dc3098c40a03d1ece615c974",
+    "bytes": 3989
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-view-commands.ts",
+    "sha": "3e5c1194e757449b0a296a579ea8108cc696bbee",
+    "bytes": 1725
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/canvas-view.ts",
+    "sha": "55d1177288dcd5f877cd2cd6f4df6bd23e182cf2",
+    "bytes": 11292
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/clipboard.ts",
+    "sha": "18c5f1d23bee83aec8d84cd1fd7da94b98919e09",
+    "bytes": 6323
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/confirm-node-stop.ts",
+    "sha": "42994216d0b3dcf4cea5bc4abe13a703b13a713b",
+    "bytes": 2266
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/graph-index.ts",
+    "sha": "659dbe0cb374e35ad01047f63aace7b04f03cd49",
+    "bytes": 2051
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/host-actions.ts",
+    "sha": "8228a49eacd8f8079ca3d6715bdfa81a09726407",
+    "bytes": 4670
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/host-transaction.ts",
+    "sha": "d42e3f7a23c772b77df639efa31f2e0f43b09fa0",
+    "bytes": 795
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/media-import.ts",
+    "sha": "69b06ecc83c4811e508d811f06d5d2ba4c33273b",
+    "bytes": 8308
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/node-actions.ts",
+    "sha": "2ee94e1648216c9ec2390c5b1893116d5db99e08",
+    "bytes": 6475
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/node-copy.ts",
+    "sha": "67db45adef210f9b522df47c8a6e09fe92590490",
+    "bytes": 2211
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/node-creation-menus.tsx",
+    "sha": "587aebbcb853dc7e80f62f289a53a3d69966f93c",
+    "bytes": 4294
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/node-creation.ts",
+    "sha": "a6316686c27c84009a1cc0a763e05193193c4a59",
+    "bytes": 3875
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/node-generation-state.ts",
+    "sha": "fcf64398fc41fb67cb847b830662631b4e4b0401",
+    "bytes": 5502
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/node-menus.tsx",
+    "sha": "6ba6ac40fdcdf23eead448583ea469bbc1428864",
+    "bytes": 3643
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/node-registry.ts",
+    "sha": "d0124d2279057303569bd324031708fc12da0ee9",
+    "bytes": 9602
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/plugin-node-context.ts",
+    "sha": "2d92609ed736bada18879eb6efbfc7782cbf7845",
+    "bytes": 3668
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/project-actions.ts",
+    "sha": "432a961d3631d9add202175529ff27a2e0321bd7",
+    "bytes": 2560
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/project-export.ts",
+    "sha": "01146bddd2c618e7ee9a5b2a954eaf16dc8e1527",
+    "bytes": 2391
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/register-canvas-asset.ts",
+    "sha": "0a84c621dd7b7fd87fb4c631e400a8d3383f9548",
+    "bytes": 2444
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/video-frame-command.ts",
+    "sha": "f8bd0271b336feb7bbc425b5293d0d7db1c91fbd",
+    "bytes": 5118
+  },
+  {
+    "path": "packages/workbench/src/lib/canvas/work-archive.ts",
+    "sha": "3ab0c2b9dd1da9a4ab186c5c3db62ab2fc6a599e",
+    "bytes": 9360
+  },
+  {
+    "path": "packages/workbench/src/lib/create-sessions-events.ts",
+    "sha": "e0e6a22508e2992cb8b083967a75353c455b07fc",
+    "bytes": 295
+  },
+  {
+    "path": "packages/workbench/src/lib/generation-options.ts",
+    "sha": "53b4a5f0f23409c85dd9179e4c0c50d5da5f5fdc",
+    "bytes": 4645
+  },
+  {
+    "path": "packages/workbench/src/lib/greeting.ts",
+    "sha": "37adabece66c51e567b56d8be1da01e2b91f6467",
+    "bytes": 250
+  },
+  {
+    "path": "packages/workbench/src/lib/image-reference-prompt.ts",
+    "sha": "dbf042b948945dd30988c65e9f7a5255d81eda3d",
+    "bytes": 495
+  },
+  {
+    "path": "packages/workbench/src/lib/image-thumbnail.ts",
+    "sha": "4481fc9c407ea6d9a7a2c2145c7c3da773b2e8eb",
+    "bytes": 1018
+  },
+  {
+    "path": "packages/workbench/src/lib/image-utils.ts",
+    "sha": "bb47d2d045aac083164bf3d75b7e0869f47b36c6",
+    "bytes": 996
+  },
+  {
+    "path": "packages/workbench/src/lib/keyboard-event.ts",
+    "sha": "fe296f088f647f9499f1b51e1d01c362f48fec68",
+    "bytes": 753
+  },
+  {
+    "path": "packages/workbench/src/lib/local-socket.ts",
+    "sha": "9cf0832094e4418107e91905e21ca106d679d03b",
+    "bytes": 979
+  },
+  {
+    "path": "packages/workbench/src/lib/local-storage-utils.ts",
+    "sha": "3693c07822a40f151ab347a4c678f317508dbae4",
+    "bytes": 358
+  },
+  {
+    "path": "packages/workbench/src/lib/media-size.ts",
+    "sha": "aa4cf4d2a5a11b9de8b4cf51c0945f6ac02387ee",
+    "bytes": 7807
+  },
+  {
+    "path": "packages/workbench/src/lib/media-source.ts",
+    "sha": "387de5f230650ed033b7ae7091f8a6fbda454f95",
+    "bytes": 541
+  },
+  {
+    "path": "packages/workbench/src/lib/model-utils.ts",
+    "sha": "deeb2beaeb50d5503c861c630d44d6560489ee90",
+    "bytes": 2868
+  },
+  {
+    "path": "packages/workbench/src/lib/plugin-appearance.ts",
+    "sha": "42807ec3858525b2131c3503a8d7bbc18d39a408",
+    "bytes": 2396
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/ai-prompt.ts",
+    "sha": "a62e3f0cf8f86b39173eb3c8fe4d18cc65411d20",
+    "bytes": 18386
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/application-actions.ts",
+    "sha": "6b5549a06fa7dde93f8bd18b6a4249c2337de359",
+    "bytes": 4584
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/call-scripts.ts",
+    "sha": "b16348c94b723772a82760e61104a2fb14c53e35",
+    "bytes": 606
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/canvas-side-tabs.ts",
+    "sha": "975369c91b7d4e202295c0d53b3abc7c9e5bea4c",
+    "bytes": 1606
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/capability-caller.ts",
+    "sha": "1795bf50a6056494d6e49281a1b90fcef5f6277b",
+    "bytes": 1111
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/client-files.ts",
+    "sha": "4346dfe2dcc2f78f1006ee57193105e2788e092a",
+    "bytes": 5248
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/commands.ts",
+    "sha": "f18554af85891a253ca4cae97b3ce28b5acb40d8",
+    "bytes": 4515
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/layout.ts",
+    "sha": "3409e04724542a306acc04e38e82e31743432c99",
+    "bytes": 1658
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/manager.ts",
+    "sha": "68b8134f11657be5cf5979bc6134ad3c8c75d49a",
+    "bytes": 10117
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/menu-view.ts",
+    "sha": "8d6bf6e5c6089751d579db22af076259e4158c4d",
+    "bytes": 3471
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/menus.ts",
+    "sha": "fdfebfc3ec6d73a91c8d613dad16080db444ccf4",
+    "bytes": 8806
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/models.ts",
+    "sha": "32c0472f61f4a12791390318bc4f3b89ec3b6e0e",
+    "bytes": 5716
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/navigation.ts",
+    "sha": "884c0cadc0b2d9808c45a19c45b1108d10a27864",
+    "bytes": 2471
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/project-data.ts",
+    "sha": "4a7a53c74fa277b4c13ff5b890c251ebef315588",
+    "bytes": 10536
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/registry.ts",
+    "sha": "35e30292096b8f5f0515774f3625145284693311",
+    "bytes": 1209
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/runtime.ts",
+    "sha": "747c98be873cf93bec657859d3b3122203d6b14a",
+    "bytes": 31289
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/standalone-works.ts",
+    "sha": "33df8b6e7504ca1b2d9a8967cc56975b3bdfae6e",
+    "bytes": 7831
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/sync-transport.ts",
+    "sha": "4099f3468468bc7299fd2ce6072698bc6846a167",
+    "bytes": 10670
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/themes.ts",
+    "sha": "88444a37554a823a16690e06b59e1099f25fb49c",
+    "bytes": 965
+  },
+  {
+    "path": "packages/workbench/src/lib/plugins/video-tasks.ts",
+    "sha": "db4e1f8a2d7dc6b04ad9d4e6dcd02b19af878de7",
+    "bytes": 8206
+  },
+  {
+    "path": "packages/workbench/src/lib/release.ts",
+    "sha": "10a1b2a782414c65ea30fe64ea256413805846f3",
+    "bytes": 891
+  },
+  {
+    "path": "packages/workbench/src/lib/storage-request.ts",
+    "sha": "8d63a4eb20ae450e00fbc2b7c52fedc138d81c71",
+    "bytes": 965
+  },
+  {
+    "path": "packages/workbench/src/lib/zip.ts",
+    "sha": "b1f211ce29ac25076a37ff70996bb437cf6da109",
+    "bytes": 854
+  },
+  {
+    "path": "packages/workbench/src/pages/assets/asset-dialog.tsx",
+    "sha": "e69b5875503be7e7372a33490eaa0cf426064052",
+    "bytes": 2997
+  },
+  {
+    "path": "packages/workbench/src/pages/assets/asset-editor.css",
+    "sha": "610ca66a2b60dec10c2f963252eb4be583e73cb0",
+    "bytes": 2576
+  },
+  {
+    "path": "packages/workbench/src/pages/assets/asset-editor.tsx",
+    "sha": "7cd829dc5b82ea9bba443bc3c5784686d9ff0fce",
+    "bytes": 5075
+  },
+  {
+    "path": "packages/workbench/src/pages/assets/asset-folder-dialogs.tsx",
+    "sha": "eb0cec212b9edd18ee4ff057fad241c42ed1d9f3",
+    "bytes": 6616
+  },
+  {
+    "path": "packages/workbench/src/pages/assets/asset-list.css",
+    "sha": "6d80d11089060da9e0d7a0d73b45fc6cbf73071f",
+    "bytes": 10231
+  },
+  {
+    "path": "packages/workbench/src/pages/assets/asset-transfer.ts",
+    "sha": "1e225a5a77d2d463921ddaba5fb0797a8e32d472",
+    "bytes": 6380
+  },
+  {
+    "path": "packages/workbench/src/pages/assets/index.tsx",
+    "sha": "35849a1eb92df184ff5e9632f4e537d592966866",
+    "bytes": 42323
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/canvas-library.css",
+    "sha": "d2204641989da9bfaafbfbb1212d0d7ee128a0f4",
+    "bytes": 973
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/clipboard.ts",
+    "sha": "262aee2728930fcc1352b2a756ac31bd9797bb36",
+    "bytes": 2557
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/image-edit-generation.ts",
+    "sha": "3b0f69a114123f36a2b9d2fdf561ab63566de8bc",
+    "bytes": 11916
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-agent-bridge.ts",
+    "sha": "bbcd5f221a1af713a8156cf3337fbad8cd63f8af",
+    "bytes": 2263
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-canvas-clear-confirmation.ts",
+    "sha": "38e641ed0c1a76b1a141817abd0947698d086724",
+    "bytes": 3121
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-canvas-project-export.tsx",
+    "sha": "1822852eab56e9905182514172119179e840adb4",
+    "bytes": 2747
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-canvas-project-menu.tsx",
+    "sha": "537f523049221a72c6e08f0d8f2524c33fb14e04",
+    "bytes": 3644
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-canvas-view.tsx",
+    "sha": "4132ec21a90dd3b2d75f4b771c82c49cb68b956e",
+    "bytes": 1311
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-image-node-actions.ts",
+    "sha": "9a9211d111f46a53f0e3f225a586375e1b29d035",
+    "bytes": 4532
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-media-picker.ts",
+    "sha": "4c21ee5e88506972a7329205e8b7017633adc840",
+    "bytes": 4107
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-node-generation.ts",
+    "sha": "cc06eeb6042da5c55bec2035b0f368a02d0618db",
+    "bytes": 70028
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-node-info.ts",
+    "sha": "d3c05b7b7e45272dd5e5660c4003fe8cb29c1c0b",
+    "bytes": 2167
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-plugin-host.tsx",
+    "sha": "6aee3e5caf8990993d2e8721137ecafa59b1cf38",
+    "bytes": 7630
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/use-video-frame-capture.ts",
+    "sha": "0cf318ddc5c4b326febccbd85dfb6b5484afb23c",
+    "bytes": 3978
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/hooks/web-video-task.ts",
+    "sha": "0cfc6da218b62a611352af49a312a2aa13cd831f",
+    "bytes": 7792
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/index.tsx",
+    "sha": "5f904f77fa9af416978c60f3995d9a8b2fca005c",
+    "bytes": 7840
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/project.tsx",
+    "sha": "35a4f649abb5c5f10a4b8fb70ab2141714a9d418",
+    "bytes": 73756
+  },
+  {
+    "path": "packages/workbench/src/pages/canvas/use-canvas-tasks.ts",
+    "sha": "0a76593246f90e01b03221450d530a775b535011",
+    "bytes": 16991
+  },
+  {
+    "path": "packages/workbench/src/pages/create/audio-result.ts",
+    "sha": "3a1df720c5a0b092dcb20658b0ffc8bd00cbbf31",
+    "bytes": 1381
+  },
+  {
+    "path": "packages/workbench/src/pages/create/components/create-agent-conversation.tsx",
+    "sha": "3001708c56ff8e9db2f3399a8cf55dd22d0402aa",
+    "bytes": 16105
+  },
+  {
+    "path": "packages/workbench/src/pages/create/components/create-agent-generation-card.tsx",
+    "sha": "8e99beb0bec3403ebdd1e23fdd5228f463b39ba8",
+    "bytes": 12506
+  },
+  {
+    "path": "packages/workbench/src/pages/create/components/create-agent-settings.tsx",
+    "sha": "1e7b9f0bec849a543fee71ad63d6d2de6541ba5a",
+    "bytes": 6270
+  },
+  {
+    "path": "packages/workbench/src/pages/create/components/create-composer.tsx",
+    "sha": "9aab5844cd2c7e6a214fa6dd200cbe3c79055ea0",
+    "bytes": 14102
+  },
+  {
+    "path": "packages/workbench/src/pages/create/components/create-entry.tsx",
+    "sha": "1f0c78602bcd202de1f15e03336845561f069b6d",
+    "bytes": 14537
+  },
+  {
+    "path": "packages/workbench/src/pages/create/components/create-history.tsx",
+    "sha": "174f28ef4e557f7d5acefdf05e9a297c3e789c45",
+    "bytes": 5662
+  },
+  {
+    "path": "packages/workbench/src/pages/create/components/create-prompt-editor.tsx",
+    "sha": "495c260711f513a2873a7b2e1cc5a93c38721aa1",
+    "bytes": 13642
+  },
+  {
+    "path": "packages/workbench/src/pages/create/create-agent-plan.ts",
+    "sha": "8dd1c6927f755c5fc30c5f877e4e00906311c52e",
+    "bytes": 752
+  },
+  {
+    "path": "packages/workbench/src/pages/create/create-agent-tools.ts",
+    "sha": "3e8df5f91949db4b542e594ca04429e3206ff0b0",
+    "bytes": 8564
+  },
+  {
+    "path": "packages/workbench/src/pages/create/create-runtime-config.ts",
+    "sha": "8805e358f3454b32f5c215c78cadf0f19bcf8d6f",
+    "bytes": 734
+  },
+  {
+    "path": "packages/workbench/src/pages/create/history/components/session-card.tsx",
+    "sha": "a3bbdcd0c6a0ee2ae8c91c8dccf61438489a975a",
+    "bytes": 4020
+  },
+  {
+    "path": "packages/workbench/src/pages/create/history/index.tsx",
+    "sha": "351210a17854bcd52cb66cfefc77dc772b13b490",
+    "bytes": 5750
+  },
+  {
+    "path": "packages/workbench/src/pages/create/image-result.ts",
+    "sha": "a7f7b8535ab353f4b75cbec22cf88256e505e1ef",
+    "bytes": 1107
+  },
+  {
+    "path": "packages/workbench/src/pages/create/index.tsx",
+    "sha": "eaf49fbbf57788672ffe8f60469c7f6e90b6be6d",
+    "bytes": 31208
+  },
+  {
+    "path": "packages/workbench/src/pages/create/use-create-agent.ts",
+    "sha": "c91b4787786b6afd7907e5f2e75d63a93b422e2c",
+    "bytes": 14622
+  },
+  {
+    "path": "packages/workbench/src/pages/create/use-create-generation.ts",
+    "sha": "d8b90b3cb740c814259d0c57667d988197310740",
+    "bytes": 22018
+  },
+  {
+    "path": "packages/workbench/src/pages/create/video-result.ts",
+    "sha": "1a79e34999990a56ca7a8c599a6fcf05026468cc",
+    "bytes": 2070
+  },
+  {
+    "path": "packages/workbench/src/pages/home/index.tsx",
+    "sha": "4548fbf1ba5a3d6fff510cf2456d91cfc05c060f",
+    "bytes": 13694
+  },
+  {
+    "path": "packages/workbench/src/pages/not-found/index.tsx",
+    "sha": "44b39b93e97a19d0d0459d93eb0bf57bfb89a44d",
+    "bytes": 1630
+  },
+  {
+    "path": "packages/workbench/src/pages/prompts/index.tsx",
+    "sha": "a06483109a2a45da43767005c1b27b8b1b956020",
+    "bytes": 4634
+  },
+  {
+    "path": "packages/workbench/src/services/api/agent-chat.ts",
+    "sha": "3004895f728d3f30d2e0d0b1b0c54ed074bb780d",
+    "bytes": 17128
+  },
+  {
+    "path": "packages/workbench/src/services/api/agent-context.ts",
+    "sha": "c597f8732d50892f3a8673d36a049c74ca00c3ff",
+    "bytes": 2261
+  },
+  {
+    "path": "packages/workbench/src/services/api/audio.ts",
+    "sha": "6dc53d15cd68ea5d25c4eccf4c847274b994490b",
+    "bytes": 1052
+  },
+  {
+    "path": "packages/workbench/src/services/api/image.ts",
+    "sha": "90946fbe3a0f68c47be7650b7fcbf533b22e1535",
+    "bytes": 4893
+  },
+  {
+    "path": "packages/workbench/src/services/api/local-proxy.ts",
+    "sha": "8498997de14827d73553582645555aaa56527946",
+    "bytes": 1177
+  },
+  {
+    "path": "packages/workbench/src/services/api/model-plugin.ts",
+    "sha": "1b6ebe28ef0b1341555201e69c488821a19ac71c",
+    "bytes": 6584
+  },
+  {
+    "path": "packages/workbench/src/services/api/models/browser.ts",
+    "sha": "08750a4a7cc30b990b8bafb742b897d971d12876",
+    "bytes": 5917
+  },
+  {
+    "path": "packages/workbench/src/services/api/models/http.ts",
+    "sha": "f59e94efedb4e2aeadc4dbe789c7af4d0eaf253a",
+    "bytes": 14652
+  },
+  {
+    "path": "packages/workbench/src/services/api/models/observe-text.ts",
+    "sha": "1c7846a75c4c0890959ced8821493ee897cdc30e",
+    "bytes": 5181
+  },
+  {
+    "path": "packages/workbench/src/services/api/models/observe.ts",
+    "sha": "45d5a77b73086366944a2aec3658769261b556cf",
+    "bytes": 6441
+  },
+  {
+    "path": "packages/workbench/src/services/api/models/runtime.ts",
+    "sha": "59e42889deedfe71c36e8efa9c0364abdb2587c6",
+    "bytes": 225
+  },
+  {
+    "path": "packages/workbench/src/services/api/models/types.ts",
+    "sha": "aef89a4252de040b984de6974c456a716862ee82",
+    "bytes": 2429
+  },
+  {
+    "path": "packages/workbench/src/services/api/prompt-source-presets.ts",
+    "sha": "c7cc933cd836ad59f7020d37ffe2da18eba43fc3",
+    "bytes": 1823
+  },
+  {
+    "path": "packages/workbench/src/services/api/prompt-source-runtime.ts",
+    "sha": "2239cb4cc1b5e2b4e42594fed848ce6d3751ce05",
+    "bytes": 4252
+  },
+  {
+    "path": "packages/workbench/src/services/api/prompts.ts",
+    "sha": "56c525164bf55bb1266b7fa4da5286198baf9e14",
+    "bytes": 10071
+  },
+  {
+    "path": "packages/workbench/src/services/api/text-agent.ts",
+    "sha": "f4092ebdf190d79f0271af8d9f9f627a6509cb57",
+    "bytes": 8193
+  },
+  {
+    "path": "packages/workbench/src/services/api/video.ts",
+    "sha": "902717cd8b1b4b82c170c3260e670170e7c63046",
+    "bytes": 8117
+  },
+  {
+    "path": "packages/workbench/src/services/app-sync.ts",
+    "sha": "4a1a98b07c6eda5b1c9394ab13a7d385b5573902",
+    "bytes": 22999
+  },
+  {
+    "path": "packages/workbench/src/services/asset-upload.ts",
+    "sha": "fc983741f28c6ab8f2944f7c99a93b4505b36fa9",
+    "bytes": 2742
+  },
+  {
+    "path": "packages/workbench/src/services/channels/browser.ts",
+    "sha": "24642ae6a6c1ebc05192e9419afb77cc2f2b23c7",
+    "bytes": 888
+  },
+  {
+    "path": "packages/workbench/src/services/channels/http.ts",
+    "sha": "799e6f49aeeccefa113f036276c26e3722c127ea",
+    "bytes": 1942
+  },
+  {
+    "path": "packages/workbench/src/services/channels/runtime.ts",
+    "sha": "1cdfd58eded3028421e748983b01ccc70980a1d8",
+    "bytes": 559
+  },
+  {
+    "path": "packages/workbench/src/services/config-file.ts",
+    "sha": "41523b23a0da094423a3af5b59f828a2f160a128",
+    "bytes": 3742
+  },
+  {
+    "path": "packages/workbench/src/services/create/agent-logs.ts",
+    "sha": "9ae48a55ee32bf0eda851f69b17732e910672500",
+    "bytes": 3367
+  },
+  {
+    "path": "packages/workbench/src/services/create/draft.ts",
+    "sha": "a27b869d5d827674c472721bac7b95fe87b7e993",
+    "bytes": 392
+  },
+  {
+    "path": "packages/workbench/src/services/create/logs.ts",
+    "sha": "830d5da5b5503423179ab65af423b1694d4ce438",
+    "bytes": 7706
+  },
+  {
+    "path": "packages/workbench/src/services/create/sessions.ts",
+    "sha": "291ff4ced7bf06ab40ead8ac499cd6e4276be682",
+    "bytes": 2111
+  },
+  {
+    "path": "packages/workbench/src/services/file-storage.ts",
+    "sha": "f87266c0eef23fc69a2cc7512475d750f1e23a52",
+    "bytes": 6101
+  },
+  {
+    "path": "packages/workbench/src/services/generation-records.ts",
+    "sha": "9a302d6663bfb6fb850ff91f762953b3adf9c5dd",
+    "bytes": 6600
+  },
+  {
+    "path": "packages/workbench/src/services/image-storage.ts",
+    "sha": "c4d91977d8505448804f98ba4fa54ef02d505997",
+    "bytes": 8956
+  },
+  {
+    "path": "packages/workbench/src/services/network/browser.ts",
+    "sha": "33c215d1be14a0010f506ef8a450b7468213cbc3",
+    "bytes": 661
+  },
+  {
+    "path": "packages/workbench/src/services/network/local.ts",
+    "sha": "06433dc890ce1b98f9c86f23c989eed5097124bd",
+    "bytes": 390
+  },
+  {
+    "path": "packages/workbench/src/services/network/runtime.ts",
+    "sha": "e7c412d7911a3831fea9cdb287af14ebcb03f727",
+    "bytes": 499
+  },
+  {
+    "path": "packages/workbench/src/services/object-storage.ts",
+    "sha": "905cc857272e9b850ec9476d6519ff79c5a04a81",
+    "bytes": 1172
+  },
+  {
+    "path": "packages/workbench/src/services/plugins/browser.ts",
+    "sha": "64d543a64ac87997bdbb98517c1d0a7a9e928633",
+    "bytes": 10458
+  },
+  {
+    "path": "packages/workbench/src/services/plugins/http.ts",
+    "sha": "71ba9eee5209dcaee6d19cb35e45e194ec178d45",
+    "bytes": 2318
+  },
+  {
+    "path": "packages/workbench/src/services/plugins/runtime.ts",
+    "sha": "e08e114d3eaf46ec08bba6ca611634884116a79a",
+    "bytes": 257
+  },
+  {
+    "path": "packages/workbench/src/services/prompt-assets.ts",
+    "sha": "9b86e6742f470184a6b23e53d99754cea1bc7954",
+    "bytes": 2395
+  },
+  {
+    "path": "packages/workbench/src/services/storage-inspection/browser.ts",
+    "sha": "f3185658ae3800ff4e0f15fc06297956b4d5cdde",
+    "bytes": 7917
+  },
+  {
+    "path": "packages/workbench/src/services/storage-inspection/http.ts",
+    "sha": "179b5c2f0a3d1bbb6a73ab84b56f7c7f74b6fc5e",
+    "bytes": 1849
+  },
+  {
+    "path": "packages/workbench/src/services/storage-inspection/runtime.ts",
+    "sha": "e98b58c83a90759b46cb62f0627951290f95247b",
+    "bytes": 1600
+  },
+  {
+    "path": "packages/workbench/src/services/storage/browser-archive.ts",
+    "sha": "bb669e5f24c06256a5f937de85755cb8752eb11f",
+    "bytes": 2049
+  },
+  {
+    "path": "packages/workbench/src/services/storage/browser-chats.ts",
+    "sha": "e98ebd9d7a5fba2b62ad54c3738d403060143c71",
+    "bytes": 3348
+  },
+  {
+    "path": "packages/workbench/src/services/storage/browser-plugin-video-tasks.ts",
+    "sha": "303c230232a81689f811fd26cc3f22605aea6f39",
+    "bytes": 3455
+  },
+  {
+    "path": "packages/workbench/src/services/storage/browser-references.ts",
+    "sha": "9af20365cb7707a4a0d7a12b60822ada5c0c91ae",
+    "bytes": 2367
+  },
+  {
+    "path": "packages/workbench/src/services/storage/browser-stores.ts",
+    "sha": "67130905ecc8a0649cb2b41de47b351687f58618",
+    "bytes": 2206
+  },
+  {
+    "path": "packages/workbench/src/services/storage/browser.ts",
+    "sha": "ecc5c4bd8754b9d224cf1fb93242553d58bc0a61",
+    "bytes": 8574
+  },
+  {
+    "path": "packages/workbench/src/services/storage/http.ts",
+    "sha": "b1ed075b96fd4be548067e8c15f71c56d0fcc770",
+    "bytes": 13916
+  },
+  {
+    "path": "packages/workbench/src/services/storage/persist.ts",
+    "sha": "a30c120f073766d63744088bd7c7c4c0331ea409",
+    "bytes": 419
+  },
+  {
+    "path": "packages/workbench/src/services/storage/runtime.ts",
+    "sha": "6fcc571f1fe6fe691da87cef1ddb684048ce3d40",
+    "bytes": 260
+  },
+  {
+    "path": "packages/workbench/src/services/storage/status.ts",
+    "sha": "355dd953714d5bdee09dbd16f5acef22ef9f39fd",
+    "bytes": 545
+  },
+  {
+    "path": "packages/workbench/src/services/sync-files.ts",
+    "sha": "e8524ddc028389b26e1a7d9690167675aa7cb78c",
+    "bytes": 5097
+  },
+  {
+    "path": "packages/workbench/src/services/workspace-config/browser.ts",
+    "sha": "32a44f49fab9e5c6258bc5f716700d7f1c8c063a",
+    "bytes": 2276
+  },
+  {
+    "path": "packages/workbench/src/services/workspace-config/http.ts",
+    "sha": "d7a49555481c05160be97daf606294ad45689aa0",
+    "bytes": 1256
+  },
+  {
+    "path": "packages/workbench/src/services/workspace-config/runtime.ts",
+    "sha": "1eb8fd8f6ef76d49771058ae1052603a32ff01dc",
+    "bytes": 809
+  },
+  {
+    "path": "packages/workbench/src/startup/browser.ts",
+    "sha": "30e2a23473f7e973e5d90a58bfa638502ee788ad",
+    "bytes": 1925
+  },
+  {
+    "path": "packages/workbench/src/startup/local.ts",
+    "sha": "545d32a540f520f30e44779ba01dce26926e9179",
+    "bytes": 1773
+  },
+  {
+    "path": "packages/workbench/src/stores/canvas/use-canvas-store.ts",
+    "sha": "5724d9acdc01272d5a89bb5697baf022ce5357b8",
+    "bytes": 32085
+  },
+  {
+    "path": "packages/workbench/src/stores/canvas/use-canvas-ui-store.ts",
+    "sha": "6e266f52f516765cfe90347879563cfa8ffd1262",
+    "bytes": 1389
+  },
+  {
+    "path": "packages/workbench/src/stores/use-agent-chat-store.ts",
+    "sha": "cfe2a17e0ad42f4ebe96a13e78f25d25b484a9af",
+    "bytes": 20925
+  },
+  {
+    "path": "packages/workbench/src/stores/use-agent-store.ts",
+    "sha": "5e136930923a163abaef8d589645f5e01d4ab649",
+    "bytes": 1942
+  },
+  {
+    "path": "packages/workbench/src/stores/use-asset-store.ts",
+    "sha": "4a83e67d1aa74625e68d5a38a3870945668ee084",
+    "bytes": 16453
+  },
+  {
+    "path": "packages/workbench/src/stores/use-call-script-store.ts",
+    "sha": "441c5410461588028290eec3babf2fa427d8d0ac",
+    "bytes": 3789
+  },
+  {
+    "path": "packages/workbench/src/stores/use-canvas-mcp-store.ts",
+    "sha": "7913d4a98bd3330b475b22c511f2dc33e9957c7e",
+    "bytes": 811
+  },
+  {
+    "path": "packages/workbench/src/stores/use-canvas-side-panel-store.ts",
+    "sha": "a96fb4b48a97b294a62012ee6469bdd344c03020",
+    "bytes": 1686
+  },
+  {
+    "path": "packages/workbench/src/stores/use-config-store.ts",
+    "sha": "f2ad24176f31cb44c64fb5f0baa6025079304a68",
+    "bytes": 16988
+  },
+  {
+    "path": "packages/workbench/src/stores/use-create-session-store.ts",
+    "sha": "077302d8350f08ee7d774627224938ae6d9a86aa",
+    "bytes": 3722
+  },
+  {
+    "path": "packages/workbench/src/stores/use-plugin-store.ts",
+    "sha": "558d2648fd16d5488753d390d042c3d353779427",
+    "bytes": 2685
+  },
+  {
+    "path": "packages/workbench/src/stores/use-prompt-source-store.ts",
+    "sha": "4b1fa6eab8285e677526a373527f197a852ae964",
+    "bytes": 4015
+  },
+  {
+    "path": "packages/workbench/src/stores/use-theme-store.ts",
+    "sha": "e37706910d408a45361e943e377f33e367a25290",
+    "bytes": 809
+  },
+  {
+    "path": "packages/workbench/src/stores/use-workspace-config-store.ts",
+    "sha": "eb9b35e8b5523e0a256507f75a49a7254b9affb5",
+    "bytes": 4229
+  },
+  {
+    "path": "packages/workbench/src/styles/app.css",
+    "sha": "c4971f04ebc6ef443eed6ee474608d630266d255",
+    "bytes": 58
+  },
+  {
+    "path": "packages/workbench/src/styles/globals.css",
+    "sha": "635440c4be446be850227d25da2c53189c9a12bd",
+    "bytes": 18103
+  },
+  {
+    "path": "packages/workbench/src/types/canvas.ts",
+    "sha": "438b6a5bee2b85c4dcd33d3010405b8caa560d3d",
+    "bytes": 635
+  },
+  {
+    "path": "packages/workbench/src/types/image.ts",
+    "sha": "aee4a37dbe5124ff808d7b9c98e4e513f8d9b127",
+    "bytes": 151
+  },
+  {
+    "path": "packages/workbench/src/types/media.ts",
+    "sha": "cdb1c184cbeac55295640760d64544db2c454e9b",
+    "bytes": 370
+  },
+  {
+    "path": "packages/workbench/src/utils/indexed-db.ts",
+    "sha": "0715d91060a14a70f8a8df75f17d32fd741cafc1",
+    "bytes": 2641
+  },
+  {
+    "path": "packages/workbench/src/utils/settings-writer.ts",
+    "sha": "027dd99843c65d3d421aa8c94d99b3f8e9dab637",
+    "bytes": 1788
+  },
+  {
+    "path": "packages/workbench/src/vite-env.d.ts",
+    "sha": "f4af14c21e36b4f7e099c574bdcb38e3575c01e7",
+    "bytes": 224
+  },
+  {
+    "path": "packages/workbench/tests/call-scripts.test.ts",
+    "sha": "b7954db7edab1e75fb83b9cdc9486333fa599314",
+    "bytes": 45318
+  },
+  {
+    "path": "packages/workbench/tests/helpers/storage.ts",
+    "sha": "c3172468160f409242721ca8a2f93f52b9ed4f88",
+    "bytes": 11826
+  },
+  {
+    "path": "packages/workbench/tests/plugin-commands.test.ts",
+    "sha": "16ba526ba94c2ae41348e63270e277f70c5ac67c",
+    "bytes": 13398
+  },
+  {
+    "path": "packages/workbench/tests/plugins.test.ts",
+    "sha": "bb3c053b92c8a3128335ea979c1c472abcf5c544",
+    "bytes": 76262
+  },
+  {
+    "path": "packages/workbench/tsconfig.json",
+    "sha": "6f77d67340522f0e21c4d8e5287997846b1c3c70",
+    "bytes": 592
+  },
+  {
+    "path": "packages/workbench/vite.ts",
+    "sha": "c09b80bda69baffd3ed79646e1690da5c38c1da3",
+    "bytes": 4841
+  },
+  {
+    "path": "plugins/README.md",
+    "sha": "cf22188a051be1f957a406773032e3230446b231",
+    "bytes": 1441
+  },
+  {
+    "path": "plugins/api-stats/GUIDE.md",
+    "sha": "c2afe133b6fdbd653fc22021ef543de082e44ded",
+    "bytes": 4015
+  },
+  {
+    "path": "plugins/api-stats/README.md",
+    "sha": "bce39443cd7a25c292c347dd2c0cd1a5e9875ecc",
+    "bytes": 4667
+  },
+  {
+    "path": "plugins/api-stats/build.mjs",
+    "sha": "23d56c87fb991faf540e3da7b5a602d489e92dcb",
+    "bytes": 186
+  },
+  {
+    "path": "plugins/api-stats/icon.svg",
+    "sha": "74a1fe9871d42e5016423caffd09c12180dc0dd2",
+    "bytes": 254
+  },
+  {
+    "path": "plugins/api-stats/package.json",
+    "sha": "17d25177d1389a9c144bc378f5872c1a4268fbb0",
+    "bytes": 590
+  },
+  {
+    "path": "plugins/api-stats/plugin.json",
+    "sha": "6db26496b687df3eb17cff41aef4ca80d8eecb2d",
+    "bytes": 225
+  },
+  {
+    "path": "plugins/api-stats/src/components/call-detail-dialog.tsx",
+    "sha": "a95e980efa737205b01e473955e6073b0af7fc1b",
+    "bytes": 4566
+  },
+  {
+    "path": "plugins/api-stats/src/components/filter-select.tsx",
+    "sha": "e2c9f8b820f084f1e0b77492c3833a7099055f10",
+    "bytes": 835
+  },
+  {
+    "path": "plugins/api-stats/src/components/overview.tsx",
+    "sha": "43671b43d2efb25916899743d787f4f140fa2b44",
+    "bytes": 13534
+  },
+  {
+    "path": "plugins/api-stats/src/lib/statistics.ts",
+    "sha": "6e69789f04f0fdb2e1503218a3e4b3b9000c1de2",
+    "bytes": 10636
+  },
+  {
+    "path": "plugins/api-stats/src/pages/statistics.tsx",
+    "sha": "f460ca4d75629043f778401328758166831959a8",
+    "bytes": 362
+  },
+  {
+    "path": "plugins/api-stats/src/plugin.ts",
+    "sha": "663e1feaed308d912bbaed3fc9174c9e38ff9a50",
+    "bytes": 498
+  },
+  {
+    "path": "plugins/api-stats/src/settings/settings.tsx",
+    "sha": "27a19ceffa97d85be7ff7494b93d0f905d55611d",
+    "bytes": 4945
+  },
+  {
+    "path": "plugins/api-stats/src/setup.ts",
+    "sha": "89e741b655ed027d7f376793db3e9ec2383fc6e8",
+    "bytes": 786
+  },
+  {
+    "path": "plugins/api-stats/src/styles/statistics.css",
+    "sha": "a5668df6fe9fb76ea9866b1acdbd066ba6edf0b2",
+    "bytes": 5215
+  },
+  {
+    "path": "plugins/api-stats/tests/statistics.test.ts",
+    "sha": "a0a4d223ffe423813780b906c35ef92b5ca574d1",
+    "bytes": 11651
+  },
+  {
+    "path": "plugins/api-stats/tsconfig.json",
+    "sha": "ad7e2cfb38ed2ec53a6bc6fd08d4d86186f6cd24",
+    "bytes": 90
+  },
+  {
+    "path": "plugins/director-desk/GUIDE.md",
+    "sha": "228530d4076cdf68e67b8221080c4d9b9e077509",
+    "bytes": 2236
+  },
+  {
+    "path": "plugins/director-desk/LICENSE",
+    "sha": "46d6191292c6b254dc42cad8d59ac04bee0bcc3e",
+    "bytes": 1059
+  },
+  {
+    "path": "plugins/director-desk/build.mjs",
+    "sha": "91b5f9e47e397cf92af1062af5d1529c3af15e29",
+    "bytes": 2267
+  },
+  {
+    "path": "plugins/director-desk/icon.svg",
+    "sha": "c5aced1b27e344f77affb53555320d7301d18ee7",
+    "bytes": 206
+  },
+  {
+    "path": "plugins/director-desk/package.json",
+    "sha": "ae59d55c51ca106d9fd0cda3c9c10e3b3cb1bc1e",
+    "bytes": 1186
+  },
+  {
+    "path": "plugins/director-desk/plugin.json",
+    "sha": "a5684cf1c88f522fd6e92576c2794ec2ce7962e3",
+    "bytes": 162
+  },
+  {
+    "path": "plugins/director-desk/src/api/camera-layouts.ts",
+    "sha": "02f456526b996e87a2baa9fedafbad3415c2959b",
+    "bytes": 3124
+  },
+  {
+    "path": "plugins/director-desk/src/commands/scene-layout.ts",
+    "sha": "969534719cb7931f77f4a9b64e8523fb45dc4ecb",
+    "bytes": 3038
+  },
+  {
+    "path": "plugins/director-desk/src/components/camera-layouts.tsx",
+    "sha": "e9d174a36e0e59c3cfc1f4ad3240d3b44e896b0d",
+    "bytes": 7467
+  },
+  {
+    "path": "plugins/director-desk/src/components/studio.tsx",
+    "sha": "90e1814009d651a05db02e5ef6d6cb36f2d51a8c",
+    "bytes": 6042
+  },
+  {
+    "path": "plugins/director-desk/src/layouts/orbit-parameters.tsx",
+    "sha": "96f1776d7626ad9257ab5b0e291992fc5ee19dd6",
+    "bytes": 1468
+  },
+  {
+    "path": "plugins/director-desk/src/layouts/orbit.ts",
+    "sha": "45c86ee291c750c2cde076c8a9ffd3d34d86b879",
+    "bytes": 1359
+  },
+  {
+    "path": "plugins/director-desk/src/lib/desk-messages.ts",
+    "sha": "05601eba57c3864b159f76a7099dbc14928de7d3",
+    "bytes": 747
+  },
+  {
+    "path": "plugins/director-desk/src/lib/document.d.ts",
+    "sha": "f3c7da2961e3830c03f86f6c750ed5564622fff3",
+    "bytes": 95
+  },
+  {
+    "path": "plugins/director-desk/src/lib/scene-data.ts",
+    "sha": "2876fb01ac952691aea3e6da2a5ecc701366f76e",
+    "bytes": 1196
+  },
+  {
+    "path": "plugins/director-desk/src/nodes/studio.tsx",
+    "sha": "3e82f68c22b6709fbc25600e08bb45e39f8a145e",
+    "bytes": 1194
+  },
+  {
+    "path": "plugins/director-desk/src/plugin.ts",
+    "sha": "c4850715119fd1dd3a6066c3dfd5f387ca3b9219",
+    "bytes": 1003
+  },
+  {
+    "path": "plugins/director-desk/src/studio/App.tsx",
+    "sha": "7beb6fd7108e41d6eaae73f9fea3e14276817449",
+    "bytes": 5032
+  },
+  {
+    "path": "plugins/director-desk/src/studio/app/layout/DirectorDeskShell.tsx",
+    "sha": "f4199ee6943249efdb0f09f7c19385cdc0162b1c",
+    "bytes": 2509
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/canvas/DirectorCanvas.tsx",
+    "sha": "1f398bb989af5b6a592c65df1accdb2658536784",
+    "bytes": 27737
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/canvas/MotionDrawing.tsx",
+    "sha": "11c5b5d5bac5c4c50348cc7bfba266a3a9936cb5",
+    "bytes": 5997
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/canvas/SceneRoot.tsx",
+    "sha": "d7b0f7b2f6787f5954d1dc5598c23fdb970d8813",
+    "bytes": 28155
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/canvas/ViewportAspectOverlay.tsx",
+    "sha": "eb30e1ab371e0c5b2cbfe185a1e1cdf789c40691",
+    "bytes": 4951
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/canvas/ViewportBackground.tsx",
+    "sha": "b046d2276fabfe796aa829c5c92ca11e4f9bd681",
+    "bytes": 4466
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/canvas/ViewportToolbar.tsx",
+    "sha": "03785eb812ac44f7f1332c9b8a493cf2ae3f23e8",
+    "bytes": 33855
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/canvas/panoramaMath.ts",
+    "sha": "876ca368637df3d698174c9ffa2fb34bdcfb8e9a",
+    "bytes": 411
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/canvas/viewportAspectFrame.ts",
+    "sha": "33c8ede3cbf77406239cc31d0e626023fa341fab",
+    "bytes": 1608
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/io/captureBridge.ts",
+    "sha": "27bfb2dbcb93c01cca957ef8ba6a874c7f1366dd",
+    "bytes": 879
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/io/recording.ts",
+    "sha": "23cef6cda6d926030042403af9e3758590e144de",
+    "bytes": 3604
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/io/screenshotExport.ts",
+    "sha": "89606655471504df74ce513c6d5fa1c745ea3332",
+    "bytes": 292
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/io/session.ts",
+    "sha": "6055615dfce5a1f3fd1bc2c0031b24f26679176b",
+    "bytes": 10103
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/loaders/localModelImport.ts",
+    "sha": "84f1f60b156ecd20127560e415cc487e5fc74afb",
+    "bytes": 429
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/loaders/panoramaImport.ts",
+    "sha": "ffbfc66a9f8d9ca86014faa80056ee6c170deedf",
+    "bytes": 10527
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/panels/CameraPanel.tsx",
+    "sha": "41054583d31e74b10a716c8d6aeec61dc5e6c992",
+    "bytes": 21191
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/panels/CharacterPanel.tsx",
+    "sha": "21da9dce6e1aa1b00e9ae291946e718e85edaaf8",
+    "bytes": 15198
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/panels/InspectorControls.tsx",
+    "sha": "27ef75671798ef1a263ebd8105a6cbdc03cf6470",
+    "bytes": 16162
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/panels/MotionPanel.tsx",
+    "sha": "f7b1b70c4d393a319b0fee4e746709d6cc412b0e",
+    "bytes": 1996
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/panels/ObjectTreePanel.tsx",
+    "sha": "02a50d7178141bf63f49e0e1c0b5cc19a223a0e7",
+    "bytes": 16053
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/panels/PropPanel.tsx",
+    "sha": "062f2fc6bfb94a0570d509b6a945955ad9d9a87b",
+    "bytes": 4999
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/panels/RightPanel.tsx",
+    "sha": "880e873101bb0083252cfe6c6660c7ca22a9d94e",
+    "bytes": 590
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/panels/ScenePanel.tsx",
+    "sha": "c72ce951addf6ba0e05de9f03af66df8ae2d43b9",
+    "bytes": 11389
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/presets/mannequinPosePresets.ts",
+    "sha": "ceb0c7ea21dc709173b7685693731de01a75d04c",
+    "bytes": 7910
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/runtime/mannequin/ProceduralMannequin.tsx",
+    "sha": "b29c217c9cf0ad711ad956728c6f292473389cf2",
+    "bytes": 9146
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/runtime/mannequin/bodyTypes.ts",
+    "sha": "12481489a420d4c81a6936e3ddd925d1277b258e",
+    "bytes": 8103
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/runtime/mannequin/mannequinParts.tsx",
+    "sha": "fa006c4f375dfcb316f11b61c9f74716d32b4e91",
+    "bytes": 8042
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/runtime/mannequin/mannequinPose.ts",
+    "sha": "3568f08b6de8c214ee148a83a2dad754d4c13e7b",
+    "bytes": 1252
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/runtime/mannequin/walk.ts",
+    "sha": "1998c0a1611a0fc57fae22bbfacee3afddbb9603",
+    "bytes": 4062
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/schema/cameraGeometry.ts",
+    "sha": "8d3c4a989f2424af87738fca90d94e45c48bb981",
+    "bytes": 1885
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/schema/cameraLayouts.ts",
+    "sha": "f389be74326da8b5d8ac0f700b612a7c0c36d766",
+    "bytes": 1723
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/schema/cameraTarget.ts",
+    "sha": "008bddf452cabaad04cfdb2e73e0ac0afb4ea823",
+    "bytes": 1579
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/schema/directorProject.ts",
+    "sha": "4d000f5a5d7c0d91b3f44cd734b312fe640e1e79",
+    "bytes": 3040
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/schema/motion.ts",
+    "sha": "c538283650c8d5aea126c5a914e1c1b969cdd040",
+    "bytes": 3222
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/schema/poseSchema.ts",
+    "sha": "c5b5d1ca5d379f21a01fddaad34c9bf872bd9793",
+    "bytes": 339
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/schema/viewportAspectRatio.ts",
+    "sha": "8f702dd418d34936446e5ed6e1c802c2ccd19c55",
+    "bytes": 682
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/schema/viewportLabels.ts",
+    "sha": "ac87819bb1785a5c8e6895d89c5968b63382dc85",
+    "bytes": 56
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/store/directorSelectors.ts",
+    "sha": "21e504e16093847f5cc9af4ab6cd1de016ba2d37",
+    "bytes": 857
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/store/directorStore.ts",
+    "sha": "d5779db1931361339d359f62f99b759eeaa3eaac",
+    "bytes": 61924
+  },
+  {
+    "path": "plugins/director-desk/src/studio/editor/store/motionPlayback.ts",
+    "sha": "32d51917ffda280d9d7d72b7b66267b2652c5b3c",
+    "bytes": 899
+  },
+  {
+    "path": "plugins/director-desk/src/studio/main.tsx",
+    "sha": "231e104358b1c267acfece3f8c637b5dd6016feb",
+    "bytes": 770
+  },
+  {
+    "path": "plugins/director-desk/src/studio/styles/index.css",
+    "sha": "0eeff48b0573dc6e8d5e3db3a8bcbbdad58b3802",
+    "bytes": 70300
+  },
+  {
+    "path": "plugins/director-desk/src/tools/orbit.ts",
+    "sha": "faeb50c112249504c03da1b0908aede7df025190",
+    "bytes": 826
+  },
+  {
+    "path": "plugins/director-desk/tests/layouts.test.ts",
+    "sha": "1f5852f6350e75a9ffe16e92ea63fa87cdaea7c9",
+    "bytes": 8930
+  },
+  {
+    "path": "plugins/director-desk/tests/scene-data.test.ts",
+    "sha": "e4ecff66721620c105adb3540394e9cd7712059a",
+    "bytes": 1945
+  },
+  {
+    "path": "plugins/director-desk/tsconfig.json",
+    "sha": "ad7e2cfb38ed2ec53a6bc6fd08d4d86186f6cd24",
+    "bytes": 90
+  },
+  {
+    "path": "plugins/gateway/GUIDE.md",
+    "sha": "787b85b8637464e825ac78b56ee5e5f3c8743d50",
+    "bytes": 769
+  },
+  {
+    "path": "plugins/gateway/build.mjs",
+    "sha": "e6e7136c6051fabcaa3b59413c4f176133445cf2",
+    "bytes": 1301
+  },
+  {
+    "path": "plugins/gateway/icon.svg",
+    "sha": "834254674f15da4cfa4c002973693c3e1b2dc495",
+    "bytes": 272
+  },
+  {
+    "path": "plugins/gateway/package.json",
+    "sha": "1f169cf11599680c230e603231114475d79fd6d1",
+    "bytes": 850
+  },
+  {
+    "path": "plugins/gateway/plugin.json",
+    "sha": "721a02c388e7ec2c41e986a56487685c03fae039",
+    "bytes": 200
+  },
+  {
+    "path": "plugins/gateway/src/actions/application.tsx",
+    "sha": "2622798e8f52d4452b3570b64741f7c13996a844",
+    "bytes": 2449
+  },
+  {
+    "path": "plugins/gateway/src/api/commands.ts",
+    "sha": "31eabbd1321f26adfe469d41e60d515c7db08c6f",
+    "bytes": 1519
+  },
+  {
+    "path": "plugins/gateway/src/api/host.ts",
+    "sha": "033def62912c4de4972badb0f1af76aec07c65e2",
+    "bytes": 1447
+  },
+  {
+    "path": "plugins/gateway/src/builtin/skills.ts",
+    "sha": "a5f109c0001815683706b54f406d5722fa3be87e",
+    "bytes": 20863
+  },
+  {
+    "path": "plugins/gateway/src/builtin/templates.ts",
+    "sha": "b41f47babde10b3e59e65ca0fa5c317a8baf8b07",
+    "bytes": 11051
+  },
+  {
+    "path": "plugins/gateway/src/call-scripts/video.ts",
+    "sha": "be6eb616bc93c4a133eb1ba8dab111fec753f645",
+    "bytes": 3477
+  },
+  {
+    "path": "plugins/gateway/src/commands/library.ts",
+    "sha": "d05a275e1b6028f5163c23b58ab844c757cbc038",
+    "bytes": 4556
+  },
+  {
+    "path": "plugins/gateway/src/components/assets.tsx",
+    "sha": "598df053b776b8663c9a243a1fb54d5bbbb697d2",
+    "bytes": 7921
+  },
+  {
+    "path": "plugins/gateway/src/components/common.tsx",
+    "sha": "63a15970faa5edc276cb2f253c46d491275deaee",
+    "bytes": 4618
+  },
+  {
+    "path": "plugins/gateway/src/components/skills.tsx",
+    "sha": "c7dd78806826ebd8e99003725f3d7d283fc61be1",
+    "bytes": 13103
+  },
+  {
+    "path": "plugins/gateway/src/components/template-preview.tsx",
+    "sha": "86547c15e944005b5ab74170eed57fcbcb2529da",
+    "bytes": 2408
+  },
+  {
+    "path": "plugins/gateway/src/components/templates.tsx",
+    "sha": "df2a0b8c50ea9706b034d9e0d623b530d35f637c",
+    "bytes": 10785
+  },
+  {
+    "path": "plugins/gateway/src/layouts/wanchuan.tsx",
+    "sha": "6fd31b13bd861fb79be11ee4f2bb20c52f3b6c00",
+    "bytes": 1336
+  },
+  {
+    "path": "plugins/gateway/src/lib/api.ts",
+    "sha": "d9ebea5a6ddf86f0dc63815a85e963305edb7846",
+    "bytes": 5099
+  },
+  {
+    "path": "plugins/gateway/src/lib/apply-template.ts",
+    "sha": "47b6bce7868a0ec00d22b6007e11154616432ce4",
+    "bytes": 5976
+  },
+  {
+    "path": "plugins/gateway/src/lib/archive-queue.ts",
+    "sha": "ad0b3bf12aef9e68ca12a52a141bacbc9d86aeb4",
+    "bytes": 8450
+  },
+  {
+    "path": "plugins/gateway/src/lib/archive.ts",
+    "sha": "9dd56427f31d7facc94f7916b4363e42c1c4c3b3",
+    "bytes": 8662
+  },
+  {
+    "path": "plugins/gateway/src/lib/library.ts",
+    "sha": "9c7a54db70fa1e13ee464e19135c86b423c90055",
+    "bytes": 8899
+  },
+  {
+    "path": "plugins/gateway/src/lib/markdown.ts",
+    "sha": "21727ccd6e6d761fd665deae53402151fa088353",
+    "bytes": 335
+  },
+  {
+    "path": "plugins/gateway/src/lib/plugin-context.ts",
+    "sha": "c82f3b5d8751dabcf836f174a8b308fb41d75017",
+    "bytes": 702
+  },
+  {
+    "path": "plugins/gateway/src/lib/save-template.ts",
+    "sha": "f54563cec803f8e966348060e80ea92548648104",
+    "bytes": 2271
+  },
+  {
+    "path": "plugins/gateway/src/lib/skill-state.ts",
+    "sha": "f70a9b97b4da3f9c99007b52062b143b826635dd",
+    "bytes": 1838
+  },
+  {
+    "path": "plugins/gateway/src/lib/skills.ts",
+    "sha": "b4154e06a74f630e507fd228e86ceafda866e23e",
+    "bytes": 3867
+  },
+  {
+    "path": "plugins/gateway/src/lib/store.ts",
+    "sha": "3944937cb340dc66de5ae1025002bab72301ec94",
+    "bytes": 583
+  },
+  {
+    "path": "plugins/gateway/src/lib/template-package.ts",
+    "sha": "b2527d3b32d8850e2bc93b74a70da6043291c0af",
+    "bytes": 15327
+  },
+  {
+    "path": "plugins/gateway/src/menus/save-template.tsx",
+    "sha": "7a3decb843a5b647b17b30854d319ea0d36b6864",
+    "bytes": 5206
+  },
+  {
+    "path": "plugins/gateway/src/node-tools/retry-archive.tsx",
+    "sha": "c826e5e7715b0d1896b35b69410d65e2d96542f9",
+    "bytes": 765
+  },
+  {
+    "path": "plugins/gateway/src/pages/library.tsx",
+    "sha": "a5de3d9bd4ea6348486d9a356ae3de1f257406f9",
+    "bytes": 4256
+  },
+  {
+    "path": "plugins/gateway/src/plugin.ts",
+    "sha": "6b1afa5a9ae398af4dcf4e144952aca1d12b058a",
+    "bytes": 3087
+  },
+  {
+    "path": "plugins/gateway/src/setup.ts",
+    "sha": "b75984e4fe2f54670039d18dd982211eb3bf323d",
+    "bytes": 1758
+  },
+  {
+    "path": "plugins/gateway/src/side-tabs/library.tsx",
+    "sha": "cb3c4ed15be2c1e44bf0982ddec0a694cb940ce9",
+    "bytes": 2166
+  },
+  {
+    "path": "plugins/gateway/src/styles/gateway.css",
+    "sha": "12e48b0d85ff12b62023b149249fb5178574ccfe",
+    "bytes": 5719
+  },
+  {
+    "path": "plugins/gateway/src/themes/wanchuan.ts",
+    "sha": "7b9518774da02646fc476c2752a3be171130c25f",
+    "bytes": 962
+  },
+  {
+    "path": "plugins/gateway/tests/archive-queue.test.ts",
+    "sha": "a00dc9c0f37040457d0164520c5c3d64350b6ebf",
+    "bytes": 9662
+  },
+  {
+    "path": "plugins/gateway/tests/library-transfer.test.ts",
+    "sha": "1837edeeb034c3a996c5abcf9853e53e1f19fb41",
+    "bytes": 4568
+  },
+  {
+    "path": "plugins/gateway/tests/skills.test.ts",
+    "sha": "6ea32fe96f720276124c2f2918275224bcb81a60",
+    "bytes": 4419
+  },
+  {
+    "path": "plugins/gateway/tests/templates.test.ts",
+    "sha": "8863abbabfb9302d77b0c048570374cde568d733",
+    "bytes": 9596
+  },
+  {
+    "path": "plugins/gateway/tests/video-script.test.ts",
+    "sha": "63f2ecb7757d1126f5ed7ea526e0c6b75b3f13c4",
+    "bytes": 5330
+  },
+  {
+    "path": "plugins/gateway/tsconfig.json",
+    "sha": "ad7e2cfb38ed2ec53a6bc6fd08d4d86186f6cd24",
+    "bytes": 90
+  },
+  {
+    "path": "plugins/multi-format-renderer/GUIDE.md",
+    "sha": "926eb5d5789deda9a94446bd558811c86260670b",
+    "bytes": 1342
+  },
+  {
+    "path": "plugins/multi-format-renderer/README.md",
+    "sha": "82f68c6658ace0c08d0080d29d73e1fbcd9c92b3",
+    "bytes": 860
+  },
+  {
+    "path": "plugins/multi-format-renderer/build.mjs",
+    "sha": "23d56c87fb991faf540e3da7b5a602d489e92dcb",
+    "bytes": 186
+  },
+  {
+    "path": "plugins/multi-format-renderer/icon.svg",
+    "sha": "c4c626b08229f769b8721e1a5f9a6b2d7820e2c8",
+    "bytes": 262
+  },
+  {
+    "path": "plugins/multi-format-renderer/package.json",
+    "sha": "7b30db8b41c4ced5e0ce2c82a68f8b4de5acc417",
+    "bytes": 585
+  },
+  {
+    "path": "plugins/multi-format-renderer/plugin.json",
+    "sha": "33d336b1384f72bb7a3a43e772414c30226730fc",
+    "bytes": 145
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodeResources/markdown.ts",
+    "sha": "d090b5372a37de61629acbf1fd995555d24ec7cc",
+    "bytes": 404
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodeTools/edit.ts",
+    "sha": "fe68a3cde39cb5a3ec20234c175cd7ef1c5d0ea7",
+    "bytes": 842
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodes/document.tsx",
+    "sha": "1e03916453e1c40f0c4b1e9307d73216bae98c0f",
+    "bytes": 3993
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodes/format.ts",
+    "sha": "b7478b9d1878af0392f6be3a451da41e3d35fa83",
+    "bytes": 302
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodes/html.tsx",
+    "sha": "8cfa96a41922a09cae8e9e2ccd0dc851a444b407",
+    "bytes": 3760
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodes/markdown.tsx",
+    "sha": "b53c1672caf50dc32055b0bbd2d32d93cad8889b",
+    "bytes": 3817
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodes/panel.tsx",
+    "sha": "214a9060791472d0e0e24bc9f7072e7dedacb1ad",
+    "bytes": 4806
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodes/save-source.ts",
+    "sha": "6ae6668efd1e0bb0cf5a98386c4510356d13f723",
+    "bytes": 616
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/nodes/svg.tsx",
+    "sha": "c608688edcf81f855884281c753f9adfa5cfdf81",
+    "bytes": 2209
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/plugin.ts",
+    "sha": "6dee6fdbcdf8b510caebdc1400567488eceb47dc",
+    "bytes": 680
+  },
+  {
+    "path": "plugins/multi-format-renderer/src/styles/markdown.css",
+    "sha": "972e19cbe55762b0ebadd9fe24c6494816b72dc6",
+    "bytes": 1014
+  },
+  {
+    "path": "plugins/multi-format-renderer/tsconfig.json",
+    "sha": "ad7e2cfb38ed2ec53a6bc6fd08d4d86186f6cd24",
+    "bytes": 90
+  },
+  {
+    "path": "plugins/panorama/GUIDE.md",
+    "sha": "4e9d6b84f92335c44c8a6485af5eacf7ebc406eb",
+    "bytes": 1086
+  },
+  {
+    "path": "plugins/panorama/README.md",
+    "sha": "094fc37ef2905c1fbce7260731342e602d146642",
+    "bytes": 581
+  },
+  {
+    "path": "plugins/panorama/build.mjs",
+    "sha": "23d56c87fb991faf540e3da7b5a602d489e92dcb",
+    "bytes": 186
+  },
+  {
+    "path": "plugins/panorama/icon.svg",
+    "sha": "19245df69efd1f279743a3cc4919649f4b95ab12",
+    "bytes": 273
+  },
+  {
+    "path": "plugins/panorama/package.json",
+    "sha": "486326c3bea7ddc36858a7649bdee84a3f817b6e",
+    "bytes": 576
+  },
+  {
+    "path": "plugins/panorama/plugin.json",
+    "sha": "3d816f82d52623d9d9f79c827ac248b5024696e0",
+    "bytes": 142
+  },
+  {
+    "path": "plugins/panorama/src/nodeResources/viewer.ts",
+    "sha": "03916a23c034ad70c2ede8ae508066b2b456459b",
+    "bytes": 379
+  },
+  {
+    "path": "plugins/panorama/src/nodeTools/viewer.ts",
+    "sha": "2581ac8938fe784f3f02ba2da8e214731e96c782",
+    "bytes": 575
+  },
+  {
+    "path": "plugins/panorama/src/nodes/viewer.tsx",
+    "sha": "0358191db02e91e6315ffe1c13db1a038c7bb1f3",
+    "bytes": 20140
+  },
+  {
+    "path": "plugins/panorama/src/plugin.ts",
+    "sha": "18b2cafd8d8af8fbf36d6575a18d378463541cd9",
+    "bytes": 596
+  },
+  {
+    "path": "plugins/panorama/tsconfig.json",
+    "sha": "ad7e2cfb38ed2ec53a6bc6fd08d4d86186f6cd24",
+    "bytes": 90
+  },
+  {
+    "path": "plugins/template/GUIDE.md",
+    "sha": "731500566d74562129ef135447f7f33e3623e184",
+    "bytes": 180
+  },
+  {
+    "path": "plugins/template/README.md",
+    "sha": "94dc616fbcbfce4b8efbd41909b508d57983b639",
+    "bytes": 1106
+  },
+  {
+    "path": "plugins/template/build.mjs",
+    "sha": "55edde133f942ec04028ede43929f0bc9765b228",
+    "bytes": 102
+  },
+  {
+    "path": "plugins/template/icon.svg",
+    "sha": "834254674f15da4cfa4c002973693c3e1b2dc495",
+    "bytes": 272
+  },
+  {
+    "path": "plugins/template/package.json",
+    "sha": "893428026cbf151c3fde9a7b0df7b38fb3008fe6",
+    "bytes": 502
+  },
+  {
+    "path": "plugins/template/plugin.json",
+    "sha": "2d29ecc63a2e06c482943b578b81dcdd73a6cfff",
+    "bytes": 144
+  },
+  {
+    "path": "plugins/template/src/nodes/note.tsx",
+    "sha": "5738266a8d78601d0e3cf1d3e8586c98a88539c8",
+    "bytes": 1121
+  },
+  {
+    "path": "plugins/template/src/plugin.ts",
+    "sha": "0f3437c6d3922db4281829a06dfb1655e51598c5",
+    "bytes": 418
+  },
+  {
+    "path": "plugins/template/src/settings/overview.tsx",
+    "sha": "08e3bd764f78791847a4338042e6623eb22e004c",
+    "bytes": 214
+  },
+  {
+    "path": "plugins/template/tsconfig.json",
+    "sha": "ad7e2cfb38ed2ec53a6bc6fd08d4d86186f6cd24",
+    "bytes": 90
+  },
+  {
+    "path": "plugins/themes/GUIDE.md",
+    "sha": "9f290ebab2c23f41f056b97b328ae86170a8a343",
+    "bytes": 931
+  },
+  {
+    "path": "plugins/themes/README.md",
+    "sha": "c76f25a23aa5cd118409ba37f9cfeef8cf6a0de5",
+    "bytes": 1116
+  },
+  {
+    "path": "plugins/themes/build.mjs",
+    "sha": "23d56c87fb991faf540e3da7b5a602d489e92dcb",
+    "bytes": 186
+  },
+  {
+    "path": "plugins/themes/icon.svg",
+    "sha": "b35269055430d1bcac5aeaf3504732beb66993ba",
+    "bytes": 310
+  },
+  {
+    "path": "plugins/themes/package.json",
+    "sha": "acbfc1bd36f6c4abb3372ac4d5b9ed215d66535d",
+    "bytes": 462
+  },
+  {
+    "path": "plugins/themes/plugin.json",
+    "sha": "e1f0a07da17676afd858894b16769263e9eabb0b",
+    "bytes": 144
+  },
+  {
+    "path": "plugins/themes/src/layouts/sidebar.tsx",
+    "sha": "35aab967201e63dfbb1e3fae12f366164522d82e",
+    "bytes": 1277
+  },
+  {
+    "path": "plugins/themes/src/lib/palettes.ts",
+    "sha": "0d6ca93bf91ef8ad271826b26865d8a0beeb8f02",
+    "bytes": 1237
+  },
+  {
+    "path": "plugins/themes/src/lib/presets.ts",
+    "sha": "1b4190cca045f9f2640f7f27a7fb0c2ac031e575",
+    "bytes": 3520
+  },
+  {
+    "path": "plugins/themes/src/lib/workspace.ts",
+    "sha": "ef757679bf06091688113631e964042a6549050b",
+    "bytes": 1693
+  },
+  {
+    "path": "plugins/themes/src/navigation/workspace.ts",
+    "sha": "78b8b5eb5301a38d4176fe2014de28dbc2f14356",
+    "bytes": 626
+  },
+  {
+    "path": "plugins/themes/src/pages/color-editor.tsx",
+    "sha": "69b455b7f40a051ab6d6021439f222d9e0d8dd35",
+    "bytes": 1364
+  },
+  {
+    "path": "plugins/themes/src/pages/palette-editor.tsx",
+    "sha": "da3eb7a37b372bb21743170f4c29f88c7bdaf52b",
+    "bytes": 2814
+  },
+  {
+    "path": "plugins/themes/src/pages/workspace-editor.tsx",
+    "sha": "8ca18b4eed70087d416751d8cef7a46e43951283",
+    "bytes": 2535
+  },
+  {
+    "path": "plugins/themes/src/plugin.ts",
+    "sha": "a8ebe787f8ee546d8971f05ea4fad233860432e5",
+    "bytes": 609
+  },
+  {
+    "path": "plugins/themes/src/settings/settings.tsx",
+    "sha": "0398c9bc794126e138ef809d45edb9e54b79b686",
+    "bytes": 430
+  },
+  {
+    "path": "plugins/themes/src/setup.ts",
+    "sha": "463b415677cdac713da751cf29fe3a83c46b0dcd",
+    "bytes": 279
+  },
+  {
+    "path": "plugins/themes/src/styles/theme.css",
+    "sha": "71b8bd0e95d0dfc91a3beb47744ec061b42b9e4b",
+    "bytes": 4628
+  },
+  {
+    "path": "plugins/themes/tsconfig.json",
+    "sha": "ad7e2cfb38ed2ec53a6bc6fd08d4d86186f6cd24",
+    "bytes": 90
+  },
+  {
+    "path": "plugins/webdav-sync/GUIDE.md",
+    "sha": "d75c63e342d518e1e16f1fffa6d695ca7ae55c6b",
+    "bytes": 3014
+  },
+  {
+    "path": "plugins/webdav-sync/build.mjs",
+    "sha": "23d56c87fb991faf540e3da7b5a602d489e92dcb",
+    "bytes": 186
+  },
+  {
+    "path": "plugins/webdav-sync/icon.svg",
+    "sha": "d02d6910180a84960de71bd7df3257bd1444df40",
+    "bytes": 242
+  },
+  {
+    "path": "plugins/webdav-sync/package.json",
+    "sha": "98d1e4a54cb60bdb429dcc47c128bf8fec4175b4",
+    "bytes": 461
+  },
+  {
+    "path": "plugins/webdav-sync/plugin.json",
+    "sha": "6e0379e83f95947f7be42ac16948face7265e2f2",
+    "bytes": 135
+  },
+  {
+    "path": "plugins/webdav-sync/src/plugin.ts",
+    "sha": "a873ef51bbd93dfb489b881f51b8fd65b078b14c",
+    "bytes": 338
+  },
+  {
+    "path": "plugins/webdav-sync/src/transports/webdav.ts",
+    "sha": "ececf1902fa46bf1056de431d25d97bf9c44f8b3",
+    "bytes": 7809
+  },
+  {
+    "path": "plugins/webdav-sync/tests/transport.test.ts",
+    "sha": "3086d38933d6854126beb6158d462bbbc44eed64",
+    "bytes": 7263
+  },
+  {
+    "path": "plugins/webdav-sync/tsconfig.json",
+    "sha": "ad7e2cfb38ed2ec53a6bc6fd08d4d86186f6cd24",
+    "bytes": 90
+  },
+  {
+    "path": "pnpm-lock.yaml",
+    "sha": "ab63a1881fa538c946108c991d2484adf6807b2c",
+    "bytes": 565475
+  },
+  {
+    "path": "pnpm-workspace.yaml",
+    "sha": "c5263432f5cf27bb205243fdedb01dee289f17f5",
+    "bytes": 480
+  },
+  {
+    "path": "render.yaml",
+    "sha": "61cc27f3ede775e19d076141d503dada6c0c1afe",
+    "bytes": 186
+  },
+  {
+    "path": "scripts/publish-plugin-index.mjs",
+    "sha": "3720fcac6ee68d14da029aef76adc11c912a5d8c",
+    "bytes": 2196
+  },
+  {
+    "path": "skills-lock.json",
+    "sha": "3fa42cf098176e13ae1ad7122329010cf661bc99",
+    "bytes": 545
+  },
+  {
+    "path": "studio-docs/ACCEPTANCE.md",
+    "sha": "384d5b889d182686112180b0ce27fc0ef753d326",
+    "bytes": 30373
+  },
+  {
+    "path": "studio-docs/BACKLOG.md",
+    "sha": "692d7783047d8972d35be71a5c4d9b5e0d5ff5e4",
+    "bytes": 5579
+  },
+  {
+    "path": "studio-docs/FINDINGS.md",
+    "sha": "415be7318a621ed349959b624d68b6ffe96f2ac9",
+    "bytes": 4904
+  },
+  {
+    "path": "studio-docs/PLAN.md",
+    "sha": "70206d27f6574473a502efdff5db3cc4ab480129",
+    "bytes": 78435
+  },
+  {
+    "path": "studio-docs/RUNBOOK.md",
+    "sha": "dbdbaf0cf49df15c1421354ed7e7f4ee3519ced5",
+    "bytes": 18785
+  },
+  {
+    "path": "studio-docs/UPSTREAM.md",
+    "sha": "060249edde80e27683a9149ae6f96bc29037e93d",
+    "bytes": 6764
+  },
+  {
+    "path": "vercel.json",
+    "sha": "11218023ed9cb5900bc96d3447e7826c1528f94c",
+    "bytes": 255
+  }
+]

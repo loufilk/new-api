@@ -1,0 +1,19 @@
+$ vitest run src/features/canvas-link/__tests__ src/features/system-settings/auth/canvas-integration/__tests__/panel.test.tsx "--maxWorkers=1"
+
+ RUN  v5.1.1 /workspace/scratch/c59f0c8a99ab/new-api/web
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+   Start at  11:57:52
+   Duration  12.08s (import 51%, environment 22%, tests 10%, transform 10%, setup 7%)
+
+    Isolate  3 workers spawned · ~1.12s startup each (spawn + environment, per file)
+             at least ~2.24s faster with isolate: false — reuses workers across files instead of one per file
+

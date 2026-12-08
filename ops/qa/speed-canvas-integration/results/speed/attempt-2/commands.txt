@@ -1,0 +1,4 @@
+GOMAXPROCS=1 GOMEMLIMIT=512MiB go test -p 1 -tags api_only -count=1 -json -timeout=180s -run '^TestSpeedBillingConfigurationValidatesRecoveryInStrictMode$' ./common
+GOMAXPROCS=1 GOMEMLIMIT=512MiB go test -p 1 -tags api_only -count=1 -json -timeout=180s -run '^TestSpeedOutputEstimateDoesNotChangeProviderCap$' ./relay/helper
+GOMAXPROCS=1 GOMEMLIMIT=512MiB go test -p 1 -tags api_only -count=1 -json -timeout=180s -run '^TestSpeed(Session|Realtime|Task|Midjourney)' ./service
+GOMAXPROCS=1 GOMEMLIMIT=512MiB go test -p 1 -tags api_only -count=1 -json -timeout=180s -run '^TestSpeedBilling(Postgres|Redis|Usage|SchemaReadiness)' ./model

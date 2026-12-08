@@ -1,0 +1,8 @@
+{"Time":"2026-12-08T11:55:22.019922652+09:00","Action":"start","Package":"github.com/QuantumNous/new-api/architecture"}
+{"Time":"2026-12-08T11:55:22.023634131+09:00","Action":"run","Package":"github.com/QuantumNous/new-api/architecture","Test":"TestCanvasLinkModuleBoundary"}
+{"Time":"2026-12-08T11:55:22.023694462+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/architecture","Test":"TestCanvasLinkModuleBoundary","Output":"=== RUN   TestCanvasLinkModuleBoundary\n","OutputType":"frame"}
+{"Time":"2026-12-08T11:55:22.15496796+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/architecture","Test":"TestCanvasLinkModuleBoundary","Output":"--- PASS: TestCanvasLinkModuleBoundary (0.13s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T11:55:22.155653533+09:00","Action":"pass","Package":"github.com/QuantumNous/new-api/architecture","Test":"TestCanvasLinkModuleBoundary","Elapsed":0.13}
+{"Time":"2026-12-08T11:55:22.155960846+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/architecture","Output":"PASS\n","OutputType":"frame"}
+{"Time":"2026-12-08T11:55:22.158485052+09:00","Action":"output","Package":"github.com/QuantumNous/new-api/architecture","Output":"ok  \tgithub.com/QuantumNous/new-api/architecture\t0.137s\n"}
+{"Time":"2026-12-08T11:55:22.158814408+09:00","Action":"pass","Package":"github.com/QuantumNous/new-api/architecture","Elapsed":0.139}

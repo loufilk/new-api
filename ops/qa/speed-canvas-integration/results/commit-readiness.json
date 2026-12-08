@@ -1,0 +1,238 @@
+{
+  "status": "passed",
+  "captured_at_utc": "2026-12-08T04:20:23.426771+00:00",
+  "final_candidate_scan": true,
+  "source_commit": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "scope": "all modified or staged HEAD differences and untracked git candidates, excluding ignored/generated files and this self-report",
+  "known_credential_fields_checked": 19,
+  "known_distinct_sensitive_values_checked": 16,
+  "private_sources": [
+    "owned private.json",
+    "owned fixture.private.json including reset query and payment fragment components"
+  ],
+  "known_credential_matches": [],
+  "credential_pattern_matches": [
+    {
+      "path": "ops/qa/speed-canvas-integration/results/console-redirect/tests.jsonl",
+      "category": "auth_url",
+      "count": 12
+    }
+  ],
+  "file_count": 213,
+  "qa_file_count": 196,
+  "total_bytes": 9673873,
+  "qa_total_bytes": 3164306,
+  "files_over_1MiB": [
+    {
+      "path": "web/src/i18n/locales/ru.json",
+      "bytes": 1180048
+    }
+  ],
+  "large_file_review": [
+    {
+      "path": "web/src/i18n/locales/ru.json",
+      "bytes": 1180048,
+      "tracked_bytes_at_HEAD": 1180056,
+      "delta_bytes": -8,
+      "disposition": "Existing tracked locale source; not a new QA artifact or temporary dump"
+    }
+  ],
+  "unreviewed_large_files": [],
+  "qa_files_over_1MiB": [],
+  "binary_files": [],
+  "unwanted_runtime_or_generated_candidates": [],
+  "largest_qa_files": [
+    {
+      "path": "ops/qa/speed-canvas-integration/results/frontend/frontend-source-sha256.json",
+      "bytes": 284079,
+      "sha256": "447920975ba5300f813aae3683874aca165a87a2a2039f9b55d45e62066dc9e9"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/results/frontend/final-build-source-sha256.json",
+      "bytes": 274407,
+      "sha256": "da5f5fe225350b5e8469df8f6a66630ee423537def028573bcac933a0aa57d17"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/results/frontend/about-build-source-sha256.json",
+      "bytes": 271486,
+      "sha256": "da74c87c9bc205b95157ac12ac9a1aa59d3c0987081375efde83ffaba5f12bda"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/results/frontend/final-dist-sha256.json",
+      "bytes": 233394,
+      "sha256": "9eb021111cadbe751b0835b3785bb1002211bf620b1b6f231d67cee75da8193b"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/results/frontend/about-production-build.log",
+      "bytes": 178311,
+      "sha256": "4bb27ccdb0cbbdcb198da86eddf11a17d2a6bf2c86da61ce4ce1130318292f45"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/results/frontend/final-production-build.log",
+      "bytes": 178311,
+      "sha256": "2018d82aa25690685aa6ef529aea1718dd58c400456c7ea8a71cbcc08f980d76"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/results/frontend/production-build.log",
+      "bytes": 178220,
+      "sha256": "d51f6fd36787ad75f5c2bad520c6306cea60f0479b5c39c6759855a303a59e3b"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/results/canvas-source/source-manifest.json",
+      "bytes": 151346,
+      "sha256": "532bb037e6f0e9312d3975bdbbc9442c627515deb5672f2471917139e77b5f47"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/results/upstream/gemini-inline-usage-terminal-failure.jsonl",
+      "bytes": 119798,
+      "sha256": "779126d338a318c72a124e8af0c77186363e7f86e8a38bba1b837249fb28f80e"
+    },
+    {
+      "path": "ops/qa/speed-canvas-integration/ui-inventory.json",
+      "bytes": 99240,
+      "sha256": "252119ddfd2627a7cc1847545c21ebb3b715bef7428237b92cd9b62f945cc8be"
+    }
+  ],
+  "candidate_manifest_sha256": "4adc942a9bf1122cedfc2215c0d14a6329e3bfe22214471226cd0ffd0ff3a753",
+  "link_checks": [
+    {
+      "file": "README.md",
+      "relative_markdown_links_checked": 21,
+      "missing": []
+    },
+    {
+      "file": "results/browser/RESULTS.md",
+      "relative_markdown_links_checked": 8,
+      "missing": []
+    },
+    {
+      "file": "results/local/UI-BILLING-RESULTS.md",
+      "relative_markdown_links_checked": 0,
+      "missing": []
+    },
+    {
+      "file": "results/browser/phase-3-canvas.json",
+      "relative_json_links_checked": 3,
+      "missing": []
+    }
+  ],
+  "ui_billing_readback_review": {
+    "passed": true,
+    "checks": {
+      "summary_passed": true,
+      "new_rows": true,
+      "request_quota_model_identity": true,
+      "member_balances": true,
+      "member_before_after": true,
+      "key_before_after": true,
+      "other_users_keys_unchanged": true,
+      "subscriptions_unchanged": true,
+      "driver_hash": true,
+      "phase3_values": true,
+      "observations_count": true,
+      "quota_conversion": true,
+      "reported_equality_count": true
+    },
+    "actual_equality_checks": 85,
+    "summary": "results/local/20261208T040541Z-qlp4ghy9/ui-billing-after-1796703409422530032/summary.json",
+    "new_request_quotas": [
+      80,
+      5000
+    ],
+    "total_quota": 5080,
+    "wallet_delta": -5080,
+    "key_used_delta": 5080,
+    "new_receipts_logs_ledger_operations": 2
+  },
+  "speed_dsn_review": "commands and logs contain no credential-bearing DSN; runner uses qa trust authentication on owned loopback PG56661 and no-password loopback Redis56662; both stopped after attempt-2",
+  "browser_review": "phase-2, phase-3, both observed TSV files, UI-BILLING-RESULTS, baseline/after snapshots and summaries were scanned; browser memory and raw DOM were not exported",
+  "reproducibility": "source commits/trees, scoped patches and hashes, pinned versions, commands, prior failures, completed attempts and dependency shutdown are retained; runtime files remain external to git",
+  "checks_performed": "cold file reads, secret/pattern matching, artifact inspection, link resolution and arithmetic against existing snapshots only; no tests, compilation, model requests or database queries",
+  "excluded_generated_artifacts": [
+    "__pycache__/",
+    "*.pyc",
+    "*.pyo",
+    "ignored web/dist and dependencies"
+  ],
+  "recommendation": "Ready for the reviewed checkpoint commit. Include QA source/fixtures/inventory, sanitized reports/logs, source/build hashes and reviewed product changes. Keep runtime private JSON, database files, binaries, full downloaded Canvas source and node_modules outside git.",
+  "reviewed_pattern_matches": [
+    {
+      "path": "ops/qa/speed-canvas-integration/results/console-redirect/tests.jsonl",
+      "category": "auth_url",
+      "count": 12,
+      "disposition": "Fixed nonfunctional recovery-token placeholder in the existing HTTP fallback contract test; matches its source literal and none of the owned runtime credentials",
+      "source": "router/web_static_security_contract_test.go",
+      "source_sha256": "b386576d20b70a9fc6b670950ef12993e519985b6d2c4f8e396c3c740bc83089"
+    }
+  ],
+  "unreviewed_credential_pattern_matches": [],
+  "source_readback_review": {
+    "reported_by": "root agent, read-only verification immediately before checkpoint",
+    "frontend_manifest": "results/frontend/final-build-source-sha256.json",
+    "frontend_source_files_checked": 2161,
+    "frontend_source_differences": 0,
+    "console_test_recorded_source_files_checked": 2,
+    "console_test_recorded_source_differences": 0,
+    "index_path": "web/dist/index.html",
+    "index_sha256": "4ff8b8cd26c386128038fd802e05ec608dbe268b3d438391520c8b9293a26a41",
+    "index_matches_final_build": true
+  },
+  "git_diff_check_passed": true,
+  "file_freeze": "Post-staging metadata refresh complete; this agent will make no further file changes before the root checkpoint commit.",
+  "previous_final_scan_file_count": 212,
+  "previous_candidate_manifest_sha256": "e0fb9115cac8ec829ed5427319bc7060d85c5eae49f3596dd5e263932ec61744",
+  "post_staging_metadata_updated_at_utc": "2026-12-08T04:23:25.317742+00:00",
+  "staging_review": {
+    "cached_diff_check_passed": true,
+    "command": "git diff --cached --check",
+    "staged_files_including_self_report": 214,
+    "staged_files_excluding_self_report": 213,
+    "unstaged_candidates_other_than_self_report": [],
+    "self_report_requires_restage_after_this_update": true,
+    "changes_since_final_scan": "One QA-local attribute file; three Markdown hard line breaks replaced by blank lines in final-verification.md and the UI proposal. No application source changes.",
+    "attribute_files": [
+      {
+        "path": "ops/qa/speed-canvas-integration/.gitattributes",
+        "sha256": "de98d9f703be5e8d698140e3dfdccc834ae25c56c5adc04525ccb2ca7a9e5257"
+      },
+      {
+        "path": "ops/qa/speed-canvas-integration/results/.gitattributes",
+        "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+      }
+    ],
+    "whitespace_check_exemptions": [
+      "results/**/*.log",
+      "results/**/*.patch",
+      "results/**/*-build-info.txt"
+    ],
+    "purpose": "Retain exact recorded compiler output, Go build information and unified-diff context bytes.",
+    "existing_results_text_attribute": "The results-local * -text setting disables line-ending conversion; it does not disable whitespace checks.",
+    "cached_attribute_probes": [
+      {
+        "path": "ops/qa/speed-canvas-integration/results/speed/attempt-2/source.patch",
+        "whitespace": "unset"
+      },
+      {
+        "path": "ops/qa/speed-canvas-integration/results/frontend/final-production-build.log",
+        "whitespace": "unset"
+      },
+      {
+        "path": "ops/qa/speed-canvas-integration/results/local/20261208T040541Z-qlp4ghy9/new-api-build-info.txt",
+        "whitespace": "unset"
+      },
+      {
+        "path": "ops/qa/speed-canvas-integration/results/speed/RESULTS.md",
+        "whitespace": "unspecified"
+      },
+      {
+        "path": "ops/qa/speed-canvas-integration/run-local.py",
+        "whitespace": "unspecified"
+      },
+      {
+        "path": "router/web-router.go",
+        "whitespace": "unspecified"
+      }
+    ],
+    "source_and_markdown_whitespace_checks_remain_enabled": true
+  }
+}

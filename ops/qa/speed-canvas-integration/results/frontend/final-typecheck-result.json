@@ -1,0 +1,28 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "check",
+    "-b",
+    "--singleThreaded",
+    "--builders",
+    "1"
+  ],
+  "env": {
+    "GOMAXPROCS": "1",
+    "GOGC": "100",
+    "GOMEMLIMIT": "1536MiB",
+    "GODEBUG": "gctrace=1"
+  },
+  "exit_code": -9,
+  "timed_out": false,
+  "timeout_seconds": 180,
+  "duration_seconds": 94.14,
+  "finished_at_utc": "2026-12-08T04:01:45.444529+00:00",
+  "sampled_group_peak_rss_kib": 1962656,
+  "child_resource_peak_rss_kib": 1967620,
+  "child_user_cpu_seconds": 34.22,
+  "child_system_cpu_seconds": 47.04,
+  "rss_samples_file": "final-typecheck-rss.json",
+  "gc_log": "final-typecheck-gc.log",
+  "source_tree_sha256": "f64bf651efa3ed31959c865fe0449fe2d9509b172ddb71bc5004c9553c253d7c"
+}

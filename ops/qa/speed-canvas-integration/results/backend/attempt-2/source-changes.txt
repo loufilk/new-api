@@ -1,0 +1,5 @@
+ M modules/canvaslink/config_test.go
+ M modules/canvaslink/session_test.go
+?? ops/qa/speed-canvas-integration/
+?? web/src/features/canvas-link/__tests__/
+?? web/src/features/system-settings/auth/canvas-integration/__tests__/

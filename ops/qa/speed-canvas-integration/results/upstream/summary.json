@@ -1,0 +1,155 @@
+{
+  "source_commit": "578657d1a72e73dba4ec7c04f5d3cb4c4cfd63e0",
+  "source_tree": "a20a0fb7ef9a25d95d2696c74b4a4db8d23f83c0",
+  "checks": [
+    {
+      "name": "claude-schema-toolconv",
+      "cwd": "/workspace/scratch/c59f0c8a99ab/new-api/relaykit",
+      "argv": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/go/bin/go",
+        "test",
+        "-p",
+        "1",
+        "-count=1",
+        "-json",
+        "-timeout=120s",
+        "./relayconvert/internal/shared/claude",
+        "./relayconvert/internal/toolconv"
+      ],
+      "started_at": "2026-12-08T02:56:32.181966+00:00",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 1.876,
+      "stdout": "claude-schema-toolconv.jsonl",
+      "stderr": "claude-schema-toolconv.stderr.log",
+      "tests_including_subtests": {
+        "pass": 18
+      },
+      "top_level_tests": {
+        "pass": 7
+      },
+      "failed_tests": [],
+      "package_results": [
+        {
+          "package": "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/shared/claude",
+          "result": "pass"
+        },
+        {
+          "package": "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/toolconv",
+          "result": "pass"
+        }
+      ],
+      "passed": true,
+      "leaf_tests_passed": 15
+    },
+    {
+      "name": "claude-converter-entries",
+      "cwd": "/workspace/scratch/c59f0c8a99ab/new-api/relaykit",
+      "argv": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/go/bin/go",
+        "test",
+        "-p",
+        "1",
+        "-count=1",
+        "-json",
+        "-timeout=120s",
+        "-run",
+        "^(TestOpenAIChatRequestToClaudeMessages.*|TestConvertRequestResponsesToClaudeKeepsCustomToolHistory|TestConvertRequestRecordsResponsesCustomToolsForEachTarget)$",
+        "./relayconvert/internal/oai_chat",
+        "./relayconvert"
+      ],
+      "started_at": "2026-12-08T02:56:34.058451+00:00",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 2.477,
+      "stdout": "claude-converter-entries.jsonl",
+      "stderr": "claude-converter-entries.stderr.log",
+      "tests_including_subtests": {
+        "pass": 32
+      },
+      "top_level_tests": {
+        "pass": 6
+      },
+      "failed_tests": [],
+      "package_results": [
+        {
+          "package": "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/oai_chat",
+          "result": "pass"
+        },
+        {
+          "package": "github.com/QuantumNous/new-api/relaykit/relayconvert",
+          "result": "pass"
+        }
+      ],
+      "passed": true,
+      "leaf_tests_passed": 26
+    },
+    {
+      "name": "gemini-inline-usage-terminal-failure",
+      "cwd": "/workspace/scratch/c59f0c8a99ab/new-api",
+      "argv": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/go/bin/go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-json",
+        "-timeout=120s",
+        "-run",
+        "^(TestGeminiStreamHandlerWithoutUsageMetadataEstimatesInlineOutput|TestGeminiHandlersWithoutCompletionUsageEstimateInlineOutput|TestGeminiChatHandlerPromptOnlyUsageReplacesAudioCandidateDetail|TestGeminiChatDedicatedTerminalPreservesPayloadAndAlias|TestGeminiNativeRejectsInvalidSuccessfulHTTPEnvelope|TestGeminiStreamFailurePreservesOnlyObservedProviderUsage|TestGeminiStreamDeliveryFailurePreservesNativeUsageAndStops|TestStreamResponseGeminiChat2OpenAIAttachesUsageMetadata|TestGeminiChatStreamHandlerClaudeFirstFrameUsesUpstreamUsage|TestGeminiChatHandlerCompletionTokensExcludeToolUsePromptTokens|TestGeminiStreamHandlerCompletionTokensExcludeToolUsePromptTokens|TestGeminiTextGenerationHandlerPromptTokensIncludeToolUsePromptTokens|TestGeminiChatHandlerUsesEstimatedPromptTokensWhenUsagePromptMissing|TestGeminiStreamHandlerUsesEstimatedPromptTokensWhenUsagePromptMissing|TestGeminiTextGenerationHandlerUsesEstimatedPromptTokensWhenUsagePromptMissing|TestGeminiChatHandlerMissingUsageMetadataBuildsEstimatedBillingUsage|TestGeminiStreamHandlerPromptOnlyUsageMetadataEstimatesCompletionTokens|TestGeminiChatHandlerPromptOnlyUsageMetadataEstimatesCompletionTokens|TestGeminiStreamHandlerEmptyUsageMetadataBuildsEstimatedBillingUsage|TestGeminiTextGenerationHandlerRewritesNativeModelVersionForClient|TestGeminiTextGenerationStreamHandlerRewritesNativeModelVersionForClient)$",
+        "./relay/channel/gemini"
+      ],
+      "started_at": "2026-12-08T02:56:36.536707+00:00",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 4.518,
+      "stdout": "gemini-inline-usage-terminal-failure.jsonl",
+      "stderr": "gemini-inline-usage-terminal-failure.stderr.log",
+      "tests_including_subtests": {
+        "pass": 78
+      },
+      "top_level_tests": {
+        "pass": 21
+      },
+      "failed_tests": [],
+      "package_results": [
+        {
+          "package": "github.com/QuantumNous/new-api/relay/channel/gemini",
+          "result": "pass"
+        }
+      ],
+      "passed": true,
+      "leaf_tests_passed": 70
+    },
+    {
+      "name": "relaykit-independent-build",
+      "cwd": "/workspace/scratch/c59f0c8a99ab/new-api/relaykit",
+      "argv": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/go/bin/go",
+        "build",
+        "-p",
+        "1",
+        "./..."
+      ],
+      "started_at": "2026-12-08T02:56:41.056188+00:00",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.215,
+      "stdout": "relaykit-independent-build.log",
+      "stderr": "relaykit-independent-build.stderr.log",
+      "passed": true
+    }
+  ],
+  "scoped_sources_unchanged_during_run": true,
+  "finished_at": "2026-12-08T02:56:41.281975+00:00",
+  "passed": true,
+  "totals": {
+    "top_level_passed": 34,
+    "passed_including_parents_and_subtests": 128,
+    "unique_leaf_passed": 111,
+    "failed": 0,
+    "skipped": 0
+  }
+}

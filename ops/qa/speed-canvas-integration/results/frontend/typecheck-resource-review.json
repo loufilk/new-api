@@ -1,0 +1,9 @@
+{
+  "gc_log_bytes": 2698,
+  "gc_log_sha256": "d6e6ba2ffa13ad4468a840b606e153623b3a04e334fd833b2d9f37630de2aa3f",
+  "gc_cycles_recorded": 19,
+  "last_gc_cycle": "gc 19 @45.406s 26%: 0.052+46560+0.009 ms clock, 0.052+31/11633/0+0.009 ms cpu, 1729->1829->1767 MB, 1729 MB goal, 0 MB stacks, 0 MB globals, 1 P",
+  "cgroup_budget": "Not exposed: /sys/fs/cgroup budget and OOM event files were unavailable; /proc/self/cgroup reported 0::/.",
+  "rlimit_as": "unlimited",
+  "diagnosis": "Observed live heap grew beyond the earlier 512MiB soft limit. Final run reached about 1.88GiB peak RSS and was SIGKILLed. The kill source and a unique causal attribution are not observable from available counters."
+}

@@ -1,0 +1,647 @@
+{
+  "status": "passed",
+  "started_unix": 1796699630,
+  "main_origin": "http://localhost:3000",
+  "canvas_origin": "http://localhost:4301",
+  "canvas_source_commit": "f45b663b691dec819b32b8b990b51386fac42f18",
+  "user_id": 88102,
+  "mock_boundary": "model provider only",
+  "cookie_policy": "Browser-compatible Secure cookie exception for exact localhost",
+  "checks": [
+    {
+      "name": "main_real_database_readiness",
+      "passed": true,
+      "http_status": 200
+    },
+    {
+      "name": "canvas_real_database_readiness",
+      "passed": true,
+      "http_status": 200
+    },
+    {
+      "name": "member_real_password_login",
+      "passed": true,
+      "http_status": 200,
+      "user_id": 88102
+    },
+    {
+      "name": "root_real_password_login",
+      "passed": true,
+      "http_status": 200,
+      "user_id": 88101
+    },
+    {
+      "name": "synthetic_image_price_validated_through_main_api",
+      "passed": true,
+      "repaired_old_fixture_parentheses": true,
+      "expression": "tier(\"qa\", fixed(0.01)) * image_count",
+      "unit_usd": "0.01"
+    },
+    {
+      "name": "postgres_18_6",
+      "passed": true
+    },
+    {
+      "name": "initial_canvas_login_state",
+      "passed": true,
+      "http_status": 302,
+      "secure_httponly_state": true
+    },
+    {
+      "name": "unlisted_callback_rejected",
+      "passed": true,
+      "http_status": 400
+    },
+    {
+      "name": "initial_main_authorize",
+      "passed": true,
+      "http_status": 200
+    },
+    {
+      "name": "mismatched_state_rejected",
+      "passed": true,
+      "http_status": 400
+    },
+    {
+      "name": "exchange_callback_binding_rejected",
+      "passed": true,
+      "http_status": 400
+    },
+    {
+      "name": "initial_canvas_callback",
+      "passed": true,
+      "http_status": 302
+    },
+    {
+      "name": "initial_same_account_session",
+      "passed": true,
+      "http_status": 200,
+      "user_id": 88102,
+      "api_key_exposed": false
+    },
+    {
+      "name": "single_main_binding",
+      "passed": true
+    },
+    {
+      "name": "dedicated_key_owned_by_main_account",
+      "passed": true,
+      "token_id": 1
+    },
+    {
+      "name": "canvas_persists_same_user_and_encrypted_key",
+      "passed": true,
+      "id": 88102,
+      "token_id": 1,
+      "key_status": "active",
+      "encrypted_key_present": true
+    },
+    {
+      "name": "authorization_code_single_use",
+      "passed": true,
+      "http_status": 400
+    },
+    {
+      "name": "repeat_canvas_login_state",
+      "passed": true,
+      "http_status": 302,
+      "secure_httponly_state": true
+    },
+    {
+      "name": "repeat_main_authorize",
+      "passed": true,
+      "http_status": 200
+    },
+    {
+      "name": "repeat_canvas_callback",
+      "passed": true,
+      "http_status": 302
+    },
+    {
+      "name": "repeat_same_account_session",
+      "passed": true,
+      "http_status": 200,
+      "user_id": 88102,
+      "api_key_exposed": false
+    },
+    {
+      "name": "repeat_link_reuses_exact_key",
+      "passed": true,
+      "token_id": 1
+    },
+    {
+      "name": "models_from_main_real_relay",
+      "passed": true,
+      "http_status": 200,
+      "models": [
+        "gpt-4o-mini",
+        "gpt-image-1",
+        "gpt-qa-chat"
+      ]
+    },
+    {
+      "name": "chat_json_relay_response",
+      "passed": true,
+      "http_status": 200,
+      "request_id": "202612080313510760932288268d9d6pVa2AOgO",
+      "model": "gpt-qa-chat",
+      "stream": false,
+      "response_bytes": 327,
+      "expected_quota": 80
+    },
+    {
+      "name": "chat_json_single_receipt_log_wallet_reconciliation",
+      "passed": true,
+      "request_id": "202612080313510760932288268d9d6pVa2AOgO",
+      "user_id": 88102,
+      "token_id": 1,
+      "quota": 80
+    },
+    {
+      "name": "chat_json_member_dashboard_matches",
+      "passed": true,
+      "request_id": "202612080313510760932288268d9d6pVa2AOgO"
+    },
+    {
+      "name": "image_json_relay_response",
+      "passed": true,
+      "http_status": 200,
+      "request_id": "202612080313513815661198268d9d6JiA5pFyu",
+      "model": "gpt-image-1",
+      "stream": false,
+      "response_bytes": 326,
+      "expected_quota": 5000
+    },
+    {
+      "name": "image_json_single_receipt_log_wallet_reconciliation",
+      "passed": true,
+      "request_id": "202612080313513815661198268d9d6JiA5pFyu",
+      "user_id": 88102,
+      "token_id": 1,
+      "quota": 5000
+    },
+    {
+      "name": "image_json_member_dashboard_matches",
+      "passed": true,
+      "request_id": "202612080313513815661198268d9d6JiA5pFyu"
+    },
+    {
+      "name": "chat_sse_relay_response",
+      "passed": true,
+      "http_status": 200,
+      "request_id": "202612080313516794013488268d9d62BqL0kee",
+      "model": "gpt-qa-chat",
+      "stream": true,
+      "response_bytes": 544,
+      "expected_quota": 80
+    },
+    {
+      "name": "chat_sse_single_receipt_log_wallet_reconciliation",
+      "passed": true,
+      "request_id": "202612080313516794013488268d9d62BqL0kee",
+      "user_id": 88102,
+      "token_id": 1,
+      "quota": 80
+    },
+    {
+      "name": "chat_sse_member_dashboard_matches",
+      "passed": true,
+      "request_id": "202612080313516794013488268d9d62BqL0kee"
+    },
+    {
+      "name": "image_sse_relay_response",
+      "passed": true,
+      "http_status": 200,
+      "request_id": "202612080313519803532068268d9d6oM7KmQph",
+      "model": "gpt-image-1",
+      "stream": true,
+      "response_bytes": 759,
+      "expected_quota": 5000
+    },
+    {
+      "name": "image_sse_single_receipt_log_wallet_reconciliation",
+      "passed": true,
+      "request_id": "202612080313519803532068268d9d6oM7KmQph",
+      "user_id": 88102,
+      "token_id": 1,
+      "quota": 5000
+    },
+    {
+      "name": "image_sse_member_dashboard_matches",
+      "passed": true,
+      "request_id": "202612080313519803532068268d9d6oM7KmQph"
+    },
+    {
+      "name": "aggregate_wallet_charge_matches_four_requests",
+      "passed": true,
+      "total_quota": 10160,
+      "total_usd": "0.02032",
+      "paid_requests": 4
+    },
+    {
+      "name": "stale_browser_account_rejected",
+      "passed": true,
+      "http_status": 409
+    },
+    {
+      "name": "disabled_key_cannot_charge",
+      "passed": true,
+      "http_status": 401
+    },
+    {
+      "name": "rejected_key_requires_relink",
+      "passed": true,
+      "http_status": 401
+    },
+    {
+      "name": "disabled_canvas_login_state",
+      "passed": true,
+      "http_status": 302,
+      "secure_httponly_state": true
+    },
+    {
+      "name": "disabled_main_authorize",
+      "passed": true,
+      "http_status": 200
+    },
+    {
+      "name": "disabled_canvas_callback",
+      "passed": true,
+      "http_status": 409
+    },
+    {
+      "name": "disabled_key_not_replaced",
+      "passed": true,
+      "token_id": 1
+    },
+    {
+      "name": "recovered_canvas_login_state",
+      "passed": true,
+      "http_status": 302,
+      "secure_httponly_state": true
+    },
+    {
+      "name": "recovered_main_authorize",
+      "passed": true,
+      "http_status": 200
+    },
+    {
+      "name": "recovered_canvas_callback",
+      "passed": true,
+      "http_status": 302
+    },
+    {
+      "name": "recovered_same_account_session",
+      "passed": true,
+      "http_status": 200,
+      "user_id": 88102,
+      "api_key_exposed": false
+    },
+    {
+      "name": "failed_requests_do_not_change_wallet",
+      "passed": true
+    },
+    {
+      "name": "recovered_link_keeps_same_key",
+      "passed": true,
+      "token_id": 1
+    }
+  ],
+  "requests": [
+    {
+      "name": "chat_json",
+      "http_status": 200,
+      "request_id": "202612080313510760932288268d9d6pVa2AOgO",
+      "model": "gpt-qa-chat",
+      "stream": false,
+      "response_bytes": 327,
+      "expected_quota": 80,
+      "before": {
+        "token": {
+          "id": 1,
+          "status": 1,
+          "user_id": 88102,
+          "used_quota": 80,
+          "remain_quota": -80,
+          "unlimited_quota": true
+        },
+        "wallet": {
+          "id": 88102,
+          "quota": 499999920,
+          "quota_paid": 499999920,
+          "used_quota": 80,
+          "quota_bonus": 0,
+          "quota_reward": 0,
+          "request_count": 1
+        }
+      },
+      "after": {
+        "token": {
+          "id": 1,
+          "status": 1,
+          "user_id": 88102,
+          "used_quota": 160,
+          "remain_quota": -160,
+          "unlimited_quota": true
+        },
+        "wallet": {
+          "id": 88102,
+          "quota": 499999840,
+          "quota_paid": 499999840,
+          "used_quota": 160,
+          "quota_bonus": 0,
+          "quota_reward": 0,
+          "request_count": 2
+        }
+      },
+      "receipts": [
+        {
+          "quota": 80,
+          "user_id": 88102,
+          "event_id": "speed:settle:202612080313510760932288268d9d6pVa2AOgO",
+          "token_id": 1,
+          "channel_id": 88201,
+          "model_name": "gpt-qa-chat",
+          "request_id": "202612080313510760932288268d9d6pVa2AOgO",
+          "prompt_tokens": 128,
+          "funding_source": "wallet",
+          "completion_tokens": 16
+        }
+      ],
+      "logs": [
+        {
+          "id": 11,
+          "request_id": "202612080313510760932288268d9d6pVa2AOgO",
+          "user_id": 88102,
+          "token_id": 1,
+          "channel": 88201,
+          "model_name": "gpt-qa-chat",
+          "quota": 80,
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "is_stream": false
+        }
+      ],
+      "wallet_delta": 80,
+      "token_usage_delta": 80,
+      "user_usage_delta": 80,
+      "paid_wallet_delta": 80
+    },
+    {
+      "name": "image_json",
+      "http_status": 200,
+      "request_id": "202612080313513815661198268d9d6JiA5pFyu",
+      "model": "gpt-image-1",
+      "stream": false,
+      "response_bytes": 326,
+      "expected_quota": 5000,
+      "before": {
+        "token": {
+          "id": 1,
+          "status": 1,
+          "user_id": 88102,
+          "used_quota": 160,
+          "remain_quota": -160,
+          "unlimited_quota": true
+        },
+        "wallet": {
+          "id": 88102,
+          "quota": 499999840,
+          "quota_paid": 499999840,
+          "used_quota": 160,
+          "quota_bonus": 0,
+          "quota_reward": 0,
+          "request_count": 2
+        }
+      },
+      "after": {
+        "token": {
+          "id": 1,
+          "status": 1,
+          "user_id": 88102,
+          "used_quota": 5160,
+          "remain_quota": -5160,
+          "unlimited_quota": true
+        },
+        "wallet": {
+          "id": 88102,
+          "quota": 499994840,
+          "quota_paid": 499994840,
+          "used_quota": 5160,
+          "quota_bonus": 0,
+          "quota_reward": 0,
+          "request_count": 3
+        }
+      },
+      "receipts": [
+        {
+          "quota": 5000,
+          "user_id": 88102,
+          "event_id": "speed:settle:202612080313513815661198268d9d6JiA5pFyu",
+          "token_id": 1,
+          "channel_id": 88201,
+          "model_name": "gpt-image-1",
+          "request_id": "202612080313513815661198268d9d6JiA5pFyu",
+          "prompt_tokens": 128,
+          "funding_source": "wallet",
+          "completion_tokens": 16
+        }
+      ],
+      "logs": [
+        {
+          "id": 12,
+          "request_id": "202612080313513815661198268d9d6JiA5pFyu",
+          "user_id": 88102,
+          "token_id": 1,
+          "channel": 88201,
+          "model_name": "gpt-image-1",
+          "quota": 5000,
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "is_stream": false
+        }
+      ],
+      "wallet_delta": 5000,
+      "token_usage_delta": 5000,
+      "user_usage_delta": 5000,
+      "paid_wallet_delta": 5000
+    },
+    {
+      "name": "chat_sse",
+      "http_status": 200,
+      "request_id": "202612080313516794013488268d9d62BqL0kee",
+      "model": "gpt-qa-chat",
+      "stream": true,
+      "response_bytes": 544,
+      "expected_quota": 80,
+      "before": {
+        "token": {
+          "id": 1,
+          "status": 1,
+          "user_id": 88102,
+          "used_quota": 5160,
+          "remain_quota": -5160,
+          "unlimited_quota": true
+        },
+        "wallet": {
+          "id": 88102,
+          "quota": 499994840,
+          "quota_paid": 499994840,
+          "used_quota": 5160,
+          "quota_bonus": 0,
+          "quota_reward": 0,
+          "request_count": 3
+        }
+      },
+      "after": {
+        "token": {
+          "id": 1,
+          "status": 1,
+          "user_id": 88102,
+          "used_quota": 5240,
+          "remain_quota": -5240,
+          "unlimited_quota": true
+        },
+        "wallet": {
+          "id": 88102,
+          "quota": 499994760,
+          "quota_paid": 499994760,
+          "used_quota": 5240,
+          "quota_bonus": 0,
+          "quota_reward": 0,
+          "request_count": 4
+        }
+      },
+      "receipts": [
+        {
+          "quota": 80,
+          "user_id": 88102,
+          "event_id": "speed:settle:202612080313516794013488268d9d62BqL0kee",
+          "token_id": 1,
+          "channel_id": 88201,
+          "model_name": "gpt-qa-chat",
+          "request_id": "202612080313516794013488268d9d62BqL0kee",
+          "prompt_tokens": 128,
+          "funding_source": "wallet",
+          "completion_tokens": 16
+        }
+      ],
+      "logs": [
+        {
+          "id": 13,
+          "request_id": "202612080313516794013488268d9d62BqL0kee",
+          "user_id": 88102,
+          "token_id": 1,
+          "channel": 88201,
+          "model_name": "gpt-qa-chat",
+          "quota": 80,
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "is_stream": true
+        }
+      ],
+      "wallet_delta": 80,
+      "token_usage_delta": 80,
+      "user_usage_delta": 80,
+      "paid_wallet_delta": 80
+    },
+    {
+      "name": "image_sse",
+      "http_status": 200,
+      "request_id": "202612080313519803532068268d9d6oM7KmQph",
+      "model": "gpt-image-1",
+      "stream": true,
+      "response_bytes": 759,
+      "expected_quota": 5000,
+      "before": {
+        "token": {
+          "id": 1,
+          "status": 1,
+          "user_id": 88102,
+          "used_quota": 5240,
+          "remain_quota": -5240,
+          "unlimited_quota": true
+        },
+        "wallet": {
+          "id": 88102,
+          "quota": 499994760,
+          "quota_paid": 499994760,
+          "used_quota": 5240,
+          "quota_bonus": 0,
+          "quota_reward": 0,
+          "request_count": 4
+        }
+      },
+      "after": {
+        "token": {
+          "id": 1,
+          "status": 1,
+          "user_id": 88102,
+          "used_quota": 10240,
+          "remain_quota": -10240,
+          "unlimited_quota": true
+        },
+        "wallet": {
+          "id": 88102,
+          "quota": 499989760,
+          "quota_paid": 499989760,
+          "used_quota": 10240,
+          "quota_bonus": 0,
+          "quota_reward": 0,
+          "request_count": 5
+        }
+      },
+      "receipts": [
+        {
+          "quota": 5000,
+          "user_id": 88102,
+          "event_id": "speed:settle:202612080313519803532068268d9d6oM7KmQph",
+          "token_id": 1,
+          "channel_id": 88201,
+          "model_name": "gpt-image-1",
+          "request_id": "202612080313519803532068268d9d6oM7KmQph",
+          "prompt_tokens": 128,
+          "funding_source": "wallet",
+          "completion_tokens": 16
+        }
+      ],
+      "logs": [
+        {
+          "id": 14,
+          "request_id": "202612080313519803532068268d9d6oM7KmQph",
+          "user_id": 88102,
+          "token_id": 1,
+          "channel": 88201,
+          "model_name": "gpt-image-1",
+          "quota": 5000,
+          "prompt_tokens": 128,
+          "completion_tokens": 16,
+          "is_stream": true
+        }
+      ],
+      "wallet_delta": 5000,
+      "token_usage_delta": 5000,
+      "user_usage_delta": 5000,
+      "paid_wallet_delta": 5000
+    }
+  ],
+  "newapi_head": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "newapi_tree": "d3dc33b9ac61ed90881e95cf76e9e3ca441c0599",
+  "driver_sha256": "8e5824201ff2a87b1843e1d9caddf5b7e1b56d443bdac001046c3c39c8cc02d4",
+  "token_id": 1,
+  "wallet_before": {
+    "id": 88102,
+    "quota": 499999920,
+    "used_quota": 80,
+    "request_count": 1
+  },
+  "wallet_after": {
+    "id": 88102,
+    "quota": 499989760,
+    "used_quota": 10240,
+    "request_count": 5
+  },
+  "duration_seconds": 1.632,
+  "passed_checks": 49,
+  "failed_checks": 0
+}

@@ -1,0 +1,65 @@
+{
+  "status": "VALIDATED_WITH_REMAINING_TYPECHECK_AND_BASELINE_LINT_GAPS",
+  "recorded_at_utc": "2026-12-08T04:05:39.569058+00:00",
+  "source_head_at_build": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "source_tree_sha256": "f64bf651efa3ed31959c865fe0449fe2d9509b172ddb71bc5004c9553c253d7c",
+  "dist_tree_sha256": "db8cd125aafaee77895a1c95ead19dc376e299a9a5c1d1dcc515fba4a0abc1c1",
+  "index_html_sha256": "4ff8b8cd26c386128038fd802e05ec608dbe268b3d438391520c8b9293a26a41",
+  "source_changes_since_final_build": [],
+  "canvas_tests": {
+    "status": "PASS",
+    "tests": 21,
+    "files": 3,
+    "source_checkpoint": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+    "source_manifest": "frontend-source-sha256.json",
+    "source_scope_check": "final-test-scope-manifest.json",
+    "log": "final-tests.log",
+    "note": "Existing Canvas run retained; scoped Canvas sources unchanged in final build."
+  },
+  "about_tests": {
+    "status": "PASS",
+    "tests": 14,
+    "files": 2,
+    "result": "about-final-tests-result.json",
+    "log": "about-final-tests.log",
+    "source_scope": "final-test-scope-manifest.json",
+    "note": "3 About route/content cases plus 11 navigation cases; rerun after AnyRoute Pick fixture typing."
+  },
+  "build": {
+    "status": "PASS",
+    "result": "final-production-build-result.json",
+    "duration_seconds": 21.39,
+    "files": 2028
+  },
+  "current_tree_typecheck": {
+    "status": "INCOMPLETE_SIGKILL",
+    "result": "final-typecheck-result.json",
+    "exit_code": -9,
+    "timed_out": false,
+    "duration_seconds": 94.14,
+    "peak_rss_kib": 1967620,
+    "gc_log": "final-typecheck-gc.log",
+    "rss_samples": "final-typecheck-rss.json",
+    "diagnostics": "No TypeScript diagnostics were emitted before termination. The earlier 44b whole-tree PASS remains a baseline, not a PASS for this final tree."
+  },
+  "lint_and_format": {
+    "canvas_checkpoint": "17 affected TS/TSX files passed; see canvas-checkpoint-verification.json",
+    "about": "4 changed files pass; about-lint-result.json and about-format-result.json",
+    "dashboard": "Punctuation source formatting and all 7 locale JSON/key checks pass. One pre-existing react(incompatible-library) error at form.watch line 97 occurs identically in HEAD and current source.",
+    "dashboard_evidence": "dashboard-dash-verification.json",
+    "dashboard_baseline_log": "dashboard-dash-baseline-lint.log"
+  },
+  "browser_observations": {
+    "owner": "root",
+    "evidence_directory": "../browser/",
+    "coverage": "159 entry instances have actual access/visible states; this is not completion of every workflow.",
+    "about": "PASS on final production build: clicking the top About link opens /about stably and displays the empty-content explanation.",
+    "canvas": "Real settings save/refresh/restore succeeded; member settings access returned 403.",
+    "final_punctuation": "PASS on final production build: /system-settings/content/dashboard visibly displays 仅 UI 粒度 — 数据仍按小时汇总.",
+    "final_build_index_html_sha256": "4ff8b8cd26c386128038fd802e05ec608dbe268b3d438391520c8b9293a26a41",
+    "final_build_evidence": "../browser/phase-3-canvas.json"
+  },
+  "resource_review": "typecheck-resource-review.json",
+  "ux_review": "../../../../upgrade/ui-simplification-review-20261208.md",
+  "browser_status_updated_at_utc": "2026-12-08T04:18:22.131553+00:00"
+}

@@ -1,0 +1,59 @@
+diff --git a/model/speed_billing_postgres_test.go b/model/speed_billing_postgres_test.go
+index 582926866..7ccc06e5f 100644
+--- a/model/speed_billing_postgres_test.go
++++ b/model/speed_billing_postgres_test.go
+@@ -369,6 +369,54 @@ func TestSpeedBillingRedisReservation(t *testing.T) {
+ 	assert.False(t, failedOpen.Reserved)
+ }
+ 
++func TestSpeedBillingRedisOutputEstimateAdmissionCapacity(t *testing.T) {
++	// Hold a fixed output-only budget with one quota unit per estimated output
++	// token. This checks the admission effect of the changed default without
++	// conflating it with actual provider usage, final charges or throughput.
++	budget := common.DefaultSpeedBillingConfig().OutputEstimateTokens
++	require.Equal(t, 131072, budget)
++	f := newSpeedBillingPostgresFixture(t, budget, 0, 0)
++	require.NoError(t, DB.Model(&f.key).Update("remain_quota", budget).Error)
++	speedBillingNativeRedisFixture(t, f)
++	for _, test := range []struct {
++		name     string
++		estimate int
++		capacity int
++	}{
++		{"historical_4096", 4096, 32},
++		{"default_131072", budget, 1},
++		{"explicit_32768", 32768, 4},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			holds := make([]SpeedBillingHold, 0, test.capacity)
++			t.Cleanup(func() {
++				for _, hold := range holds {
++					require.NoError(t, SpeedBillingRelease(context.Background(), hold))
++				}
++			})
++			request := SpeedBillingReserveRequest{UserID: f.user.Id, TokenID: f.key.Id,
++				Quota: test.estimate, Balance: budget, TokenBalance: budget}
++			for index := range test.capacity {
++				request.RequestID = fmt.Sprintf("%s-%d", test.name, index)
++				hold, err := SpeedBillingReserve(t.Context(), request)
++				require.NoError(t, err)
++				require.True(t, hold.Reserved)
++				holds = append(holds, hold)
++			}
++			request.RequestID = test.name + "-over-budget"
++			_, err := SpeedBillingReserve(t.Context(), request)
++			require.ErrorIs(t, err, ErrSpeedBillingInsufficientBalance)
++			held, err := common.RDB.HGet(t.Context(), speedBillingHoldKeys(f.user.Id)[2], "wallet").Int()
++			require.NoError(t, err)
++			require.Equal(t, budget, held, "a rejected request must not add another hold")
++			var wallet User
++			require.NoError(t, DB.First(&wallet, f.user.Id).Error)
++			require.Equal(t, budget, wallet.Quota, "Redis admission holds are not PostgreSQL wallet debits")
++			require.Zero(t, wallet.UsedQuota)
++		})
++	}
++}
++
+ func TestSpeedBillingRedisPendingRecoveryAndDrain(t *testing.T) {
+ 	f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+ 	speedBillingNativeRedisFixture(t, f)

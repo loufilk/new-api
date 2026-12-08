@@ -1,0 +1,27 @@
+{
+  "status": "baseline_captured",
+  "balance_delta_measured": false,
+  "captured_at_utc": "2026-12-08T04:07:13.806032Z",
+  "counts": {
+    "users": 6,
+    "keys": 4,
+    "subscriptions": 1,
+    "receipts": 7,
+    "consume_logs": 16,
+    "ledger": 7,
+    "operations": 7
+  },
+  "phase": "baseline",
+  "database": "speed_canvas_ui",
+  "owned_user_ids": [
+    88101,
+    88102,
+    88103,
+    88104,
+    88105,
+    88106
+  ],
+  "read_only": true,
+  "driver_sha256": "d34000212d4559f965b04fa6d03c3939271a844270d2a857490cddec4bb04d2f",
+  "sql_sha256": "960bfbb0da83248588f873d6e31109ebb6a51be31255b0ef2b38a889b037ba87"
+}

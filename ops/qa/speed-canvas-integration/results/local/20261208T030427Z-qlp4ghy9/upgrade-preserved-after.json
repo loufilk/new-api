@@ -1,0 +1,63 @@
+{
+  "users": [
+    {
+      "id": 5301,
+      "role": 1,
+      "quota": 999987655,
+      "status": 1,
+      "username": "coreqa_hot",
+      "quota_paid": 999987655,
+      "used_quota": 12345,
+      "quota_bonus": 0,
+      "auth_version": 1,
+      "quota_reward": 0,
+      "request_count": 7
+    },
+    {
+      "id": 5302,
+      "role": 1,
+      "quota": 499999000,
+      "status": 1,
+      "username": "coreqa_control",
+      "quota_paid": 499999000,
+      "used_quota": 1000,
+      "quota_bonus": 0,
+      "auth_version": 1,
+      "quota_reward": 0,
+      "request_count": 2
+    }
+  ],
+  "tokens": [
+    {
+      "id": 5401,
+      "status": 1,
+      "user_id": 5301,
+      "key_digest": "f4ff01112a9cc49d087fff9a637bf588",
+      "used_quota": 12345,
+      "expired_time": -1,
+      "remain_quota": 999987655,
+      "unlimited_quota": false
+    },
+    {
+      "id": 5402,
+      "status": 1,
+      "user_id": 5302,
+      "key_digest": "c8db223b9bb2de4d0229464f9b314b9f",
+      "used_quota": 1000,
+      "expired_time": -1,
+      "remain_quota": 499999000,
+      "unlimited_quota": false
+    }
+  ],
+  "options": {
+    "GroupRatio": "d7dc9446ad22178a5397ae4f773c4a2b",
+    "ModelPrice": "99914b932bd37a50b983c5e7c90ae93b",
+    "ModelRatio": "7cc67433c7b84310d3a64875e2cb7e51",
+    "CompletionRatio": "52958f3dfa8229c0c9bb81fb92e46658",
+    "GroupGroupRatio": "99914b932bd37a50b983c5e7c90ae93b",
+    "PasswordRegisterEnabled": "68934a3e9455fa72420237eb05902327",
+    "billing_setting.billing_mode": "26da5fcf4962efa588222dd75fd5ea45",
+    "quota_setting.trust_quota_usd": "cfcd208495d565ef66e7dff9f98764da",
+    "quota_setting.output_reserve_mode": "3262d48df5d75e3452f0f16b313b7808"
+  }
+}

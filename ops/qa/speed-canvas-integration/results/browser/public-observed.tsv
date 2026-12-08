@@ -1,0 +1,68 @@
+path	visible_text_characters	heading	latest_observed_action
+/401	39	401	navigate/render
+/403	34	403	navigate/render
+/404	45	404	navigate/render
+/500	81		navigate/render
+/503	40	503	navigate/render
+/health	187	渠道状态	关闭自动刷新并手动刷新
+/help/api	1777	编辑图片	文档搜索images并进入图片编辑端点
+/help/guides/anthropic-sdk	2559	接入 Anthropic SDK	navigate/render
+/help/guides/authentication	1907	认证与密钥	navigate/render
+/help/guides/billing	1245	计费与赠金说明	navigate/render
+/help/guides/cc-switch	1699	CC Switch 一键配置	navigate/render
+/help/guides/cherry-studio	1516	接入 Cherry Studio	navigate/render
+/help/guides/claude-code	2176	接入 Claude Code	navigate/render
+/help/guides/cline-roo	1951	接入 Cline / Roo Code	navigate/render
+/help/guides/codex-cli	2179	接入 Codex CLI	从接入向导打开完整教程
+/help/guides/compatibility	1746	协议兼容总览	navigate/render
+/help/guides/console-tour	1500	控制台导览：令牌、钱包与日志	navigate/render
+/help/guides/function-calling	2823	工具调用	navigate/render
+/help/guides/immersive-translate	1300	接入沉浸式翻译	navigate/render
+/help/guides/openai-sdk	2330	接入 OpenAI SDK	navigate/render
+/help/guides/cc-switch-common	812	CC Switch 通用设置	navigate/render
+/help/guides/cc-switch-claude-code	793	在 CC Switch 里配置 Claude Code	navigate/render
+/help/guides/cc-switch-codex	785	在 CC Switch 里配置 Codex	navigate/render
+/help/guides/cc-switch-codex-app	766	CC Switch 与 Codex App	navigate/render
+/help/guides/cc-switch-claude-desktop	815	在 CC Switch 里配置 Claude Desktop	navigate/render
+/help/guides/cc-switch-usage	762	CC Switch 用量查询与万川对账	navigate/render
+/help/guides/cc-switch-cli	746	CC Switch CLI（社区版）	navigate/render
+/help/guides/cli-environment	728	环境检查：安装 CLI 前先核对什么	navigate/render
+/help/guides/kimi-code	883	Kimi Code CLI 接入	navigate/render
+/help/guides/grok-build	878	Grok Build CLI 配置与兼容性	navigate/render
+/help/guides/opencode	787	OpenCode：接入自定义提供商	navigate/render
+/help/guides/openclaw	752	OpenClaw 模型接入	navigate/render
+/help/guides/hermes-agent	767	Hermes Agent 自定义模型	navigate/render
+/help/guides/desktop-overview	845	桌面应用与浏览器工具接入	navigate/render
+/help/guides/claude-desktop	810	Claude Desktop：区分官方登录与自定义模型	navigate/render
+/help/guides/workbuddy	854	WorkBuddy 自定义模型	navigate/render
+/help/guides/aionui	725	AionUI 接入万川	navigate/render
+/help/guides/all-api-hub	757	All API Hub 管理站点	navigate/render
+/help/guides/gpt-claude-code	738	在 Claude Code 中使用兼容的 GPT 模型	navigate/render
+/help/guides/deepseek-claude-code	739	在 Claude Code 中调用兼容的 DeepSeek	navigate/render
+/help/guides/deepseek-codex	759	在 Codex 中使用兼容的 DeepSeek	navigate/render
+/help/guides/images-overview	703	图像生成的两种接入方式	navigate/render
+/help/guides/gemini-images	649	Gemini 原生图像模型	navigate/render
+/help/guides/openai-images	653	OpenAI Images 兼容接入	navigate/render
+/help/guides/faq	719	万川 API 常见问题	navigate/render
+/help/guides/faq-claude-code	669	Claude Code 常见问题	navigate/render
+/help/guides/faq-codex	690	Codex 常见问题	navigate/render
+/help/guides/faq-gemini	764	Gemini 与 Gemini CLI 常见问题	navigate/render
+/help/guides/cli-cache-fix	738	CLI 缓存、代理与环境排查	navigate/render
+/help/guides/terms-and-policies	458	万川条款与政策入口	navigate/render
+/help/guides/playground	816	文本生成在线对话	navigate/render
+/help/guides/quick-start	2004	快速开始：5 分钟发出第一个请求	navigate/render
+/help/guides/streaming	2550	流式输出	navigate/render
+/help/guides/troubleshooting	2472	错误码与排障	navigate/render
+/help/guides/vision	2346	视觉输入	代码复制及目录锚点跳转
+/forgot-password	80	New API	空邮箱必填校验
+/sign-in	63	New API	空表单必填校验
+/sign-up	171	New API	空表单校验和密码可见性开关
+/help	2979	文档	navigate/render
+/help/integrations	897	客户端接入向导	切换Codex/Windows并复制配置
+/	1368	统一 API 网关，服务于海量 AI 模型	navigate/render
+/pricing/$modelId	428	gpt-qa-chat	从排行榜进入模型详情
+/pricing	621	模型广场	重置筛选和价格Token单位切换
+/privacy-policy	88		公开政策内容状态
+/rankings	360	排行榜	切换时间为今天
+/user-agreement	88		协议未配置状态
+/otp	43	New API	无验证会话时回到登录

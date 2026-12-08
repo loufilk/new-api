@@ -57,7 +57,7 @@
 
 ### 后续优先级
 
-1. 完成本轮 bug 修复、128k/并发准入、任务恢复及 UI 的统一验证。
+1. 本轮 128k/并发准入、任务恢复和 schema 定向回归已完成，见 §8；UI 验收以同目录关联的浏览器记录为准。后续部署验收继续覆盖独立 DML 账户与完整分角色迁移/启动流程。
 2. 通过已加载的模型能力快照限制估价，减少 128k 默认值对小输出模型的无谓冻结；对多模型、多 Key、长流和后台查询测量 PG 桶基数、消费者排空与队列年龄，将容量样本扩展到目标持续时间。
 3. 将 PG 总桶与明细桶拆开，为明细做月分区、提前建分区、默认分区报警和过期分区淘汰；迁移保留现有总计。
 4. 补齐 CH 时延分位和多维运营分析，明确页面上财务统计与观测样本的区别；再提供只操作聚合、不改钱包的试运行/正式重建流程。
@@ -131,7 +131,7 @@ compose 只连接已有 PG/Redis/可选日志库，没有内置 ClickHouse 或 G
 | `080997bf` Claude 流开始后不重试 | 当前已有流中失败、SkipRetry、协议错误和隐私保护定制 | 按行为回归，不覆盖整文件 |
 | `5f56c685` Gemini 终态帧 | 当前已有集中处理 finish_reason | 按现有终态/失败测试验收 |
 | `0d0d396f` 未完成任务利用 status 索引 | 本轮开始仍用 NOT IN/!=；本分支另排除 UNKNOWN 并处理 settlement_pending | 本轮已按本分支状态语义适配正向状态过滤，并覆盖 UNKNOWN/pending/历史 NULL 场景 |
-| `5ff8157d` Claude 顶层组合 JSON Schema | 当前 schema helper 仍是旧实现 | 后续独立移植，与 tools 协议样本一起回归 |
+| `5ff8157d` Claude 顶层组合 JSON Schema | 本轮已选择性移植，保留本分支工具调用及隐私合同，并减少普通 schema 重复解析 | schema/toolconv 15 个末级用例与受影响 Chat/Responses 入口 26 个末级用例通过，见 §8 上游记录 |
 | `1c0b4d64` 订阅超额结算规则 | 本分支有钱包溢出、来源快照、速度异步和任务补差 | 不直接合入，按本分支订阅规则审查 |
 | provider/plugin 新功能及模块拆分 | 改动范围较大，涉及自有 ChuanAPI、隐私和运行期模块 | 独立功能包再评估，不与这次计费切换捆绑 |
 
@@ -139,4 +139,15 @@ compose 只连接已有 PG/Redis/可选日志库，没有内置 ClickHouse 或 G
 
 ## 8. 验证记录的使用
 
-先前 `ops/qa/soleapi-speed-first/results/20261208` 下的结果属于其记录的源码和 4096 估价配置。它能够证明当次隔离 PG/Redis/mock 负载表现；本轮 128k、启动分离、任务/结算修复和 UI 需要新的统一记录。启动回归应覆盖新库 migrate、重复 migrate、serve 无 DDL 权限、缺列拒绝、fresh split 权限初始化；现有生产是否已经使用独立 CH 需单独读取实际配置与连接结果。
+先前 `ops/qa/soleapi-speed-first/results/20261208` 下的结果属于其记录的源码和 4096 估价配置，保留为当次隔离 PG/Redis/mock 负载记录。2026-12-08 新增统一验收入口为 `ops/qa/speed-canvas-integration/`，各组记录自己的源码提交、工作区补丁/哈希与实际运行环境：
+
+| 本轮验收 | 当前完成结果 | 证据 |
+| --- | --- | --- |
+| 128k、并发准入、会话/订阅、任务退款/恢复、批量结算与 schema | 22 个顶层测试、40 个末级用例通过，0 失败/跳过；PG 18.6/Redis 8.8.0 独立实例 | [速度回归报告](../qa/speed-canvas-integration/results/speed/RESULTS.md) |
+| 输出冻结与上游上限 | 输出预算 131072、每 token 1 quota 时，4096/131072/32768 分别接受 32/1/4 个冻结；DTO 前后相等，上游 max 参数语义不变 | 同上及 `attempt-2` 原始 JSONL |
+| Canvas/auth/路由与架构 | 42 个顶层测试、75 个末级用例通过，保留原失败尝试及修复后结果 | [后端汇总](../qa/speed-canvas-integration/results/backend/attempt-2/summary.json) |
+| Claude schema/toolconv、受影响协议入口、Gemini 用量与终态 | 34 个顶层测试、111 个末级用例通过；relaykit 独立构建通过 | [上游协议报告](../qa/speed-canvas-integration/results/upstream/RESULTS.md) |
+| 真实 Canvas 与主站授权、请求和逐 ID 账务 | 49 项通过，四笔请求的用户/Key/钱包/收据/消费日志一致，含失败与复用场景 | [Canvas 流程报告](../qa/speed-canvas-integration/results/local/20261208T030904Z-qlp4ghy9/canvas-flow-1796699630660327425/report.md) |
+| 主站、Canvas、独立 setup 与浏览器页面 | 真实本地 PG/Redis/应用启动及浏览器分阶段记录 | [本地环境报告](../qa/speed-canvas-integration/results/local/RESULTS.md)、[浏览器记录](../qa/speed-canvas-integration/results/browser/RESULTS.md) |
+
+新 schema 用例已证明只读事务检查及缺列拒绝，本地 supervisor 已记录真实迁移/恢复启动；完整分角色的新库/重复 migrate、独立 DML 账户 serve 与 fresh split 默认权限仍属于部署演练。新 128k 记录没有重跑生产负载，不能将旧 4096 样本写成新配置的吞吐或延迟结论。生产独立 CH 状态仍需读取实际环境配置与连接结果。

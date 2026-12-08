@@ -1,0 +1,110 @@
+$ vitest run src/features/about/__tests__/route.test.tsx src/hooks/__tests__/use-top-nav-links.test.tsx "--maxWorkers=1"
+
+ RUN  v5.1.1 /workspace/scratch/c59f0c8a99ab/new-api/web
+
+ ❯ src/hooks/__tests__/use-top-nav-links.test.tsx (11 tests | 1 failed) 60ms
+   × About opens its internal page without requesting a document reload 28ms
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+ ❯ src/features/about/__tests__/route.test.tsx (3 tests | 3 failed) 15058ms
+   × opening /about with empty content renders its explanation without a document redirect 5036ms
+   × opening /about/ with empty content renders its explanation without a document redirect 5009ms
+   × opening About with configured content displays that content 5009ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/hooks/__tests__/use-top-nav-links.test.tsx > About opens its internal page without requesting a document reload
+AssertionError: expected true not to be true // Object.is equality
+ ❯ src/hooks/__tests__/use-top-nav-links.test.tsx:68:41
+     66|   const about = findLink(result.current, 'About')
+     67|   expect(about?.href).toBe('/about')
+     68|   expect(about?.documentNavigation).not.toBe(true)
+       |                                         ^
+     69| })
+     70|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/features/about/__tests__/route.test.tsx > opening /about with empty content renders its explanation without a document redirect
+TestingLibraryElementError: Unable to find role="heading" and name "No About Content Set"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/features/about/__tests__/route.test.tsx:81:20
+     79|     await renderAbout(entry, '')
+     80|     expect(
+     81|       await screen.findByRole('heading', { name: 'No About Content Set…
+       |                    ^
+     82|     ).toBeVisible()
+     83|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/features/about/__tests__/route.test.tsx > opening /about/ with empty content renders its explanation without a document redirect
+TestingLibraryElementError: Unable to find role="heading" and name "No About Content Set"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/features/about/__tests__/route.test.tsx:81:20
+     79|     await renderAbout(entry, '')
+     80|     expect(
+     81|       await screen.findByRole('heading', { name: 'No About Content Set…
+       |                    ^
+     82|     ).toBeVisible()
+     83|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/features/about/__tests__/route.test.tsx > opening About with configured content displays that content
+TestingLibraryElementError: Unable to find role="heading" and name "About this service"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/features/about/__tests__/route.test.tsx:89:18
+     87|   await renderAbout('/about', '# About this service\n\nA configured in…
+     88|   expect(
+     89|     await screen.findByRole('heading', { name: 'About this service' })
+       |                  ^
+     90|   ).toBeVisible()
+     91|   expect(screen.getByText('A configured introduction.')).toBeVisible()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  4 failed | 10 passed (14)
+   Start at  12:20:15
+   Duration  18.60s (tests 83%, environment 10%, import 3%, setup 2%, transform 1%)
+
+    Isolate  2 workers spawned · ~1.13s startup each (spawn + environment, per file)
+             at least ~1.13s faster with isolate: false — reuses workers across files instead of one per file
+
+error: script "test" exited with code 1

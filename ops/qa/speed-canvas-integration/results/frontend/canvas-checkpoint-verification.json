@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "scope": "Canvas frontend implementation, focused component and search regression, affected-file lint and format, whole-frontend typecheck, production build",
+  "verified_at_utc": "2026-12-08T03:03:45.139304+00:00",
+  "current_head": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "frontend_source_matches_manifest": true,
+  "mismatches": [],
+  "tests": {
+    "files": 3,
+    "passed": 21,
+    "failed": 0,
+    "log": "final-tests.log"
+  },
+  "typecheck": {
+    "exit_code": 0,
+    "command": "GOMAXPROCS=1 GOGC=30 GOMEMLIMIT=512MiB bun check -b --singleThreaded --builders 1",
+    "log": "attempt-3-typecheck.log"
+  },
+  "lint": "final-lint-result.json",
+  "format": "final-format-result.json",
+  "build": "production-build-result.json",
+  "browser_scope": "Actual full-page browser verification is owned by parent; component tests are not browser coverage."
+}

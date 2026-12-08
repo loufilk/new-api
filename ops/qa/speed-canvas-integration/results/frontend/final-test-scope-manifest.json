@@ -1,0 +1,38 @@
+{
+  "recorded_at_utc": "2026-12-08T04:05:39.424241+00:00",
+  "canvas_checkpoint": "44b4bb5a4f68db725417e0b3b60005f2e30d7ea3",
+  "canvas_source_manifest": "frontend-source-sha256.json",
+  "canvas_changed_paths_since_checkpoint": [],
+  "about_test_run": "about-final-tests-result.json",
+  "about_scope_hashes": {
+    "web/src/routes/about/index.tsx": "881e0d9c1a3423d0eb93c9300efe6c21575d8bf7a5d79800f6d18e7377986862",
+    "web/src/hooks/use-top-nav-links.ts": "dc5462c6dc47d006b62c7f247ac4db3e0afd94ddb62808677baa9adf35fe68cf",
+    "web/src/features/about/index.tsx": "f695ef36277360c199e3277f2ff3af82cd2078ea51f98f048b817fdd1ced38ec",
+    "web/src/features/about/api.ts": "97d7695a2660e38b70cbd56c364051b9cc42bae6f2ee47a7cd304dd71313efd8",
+    "web/src/features/about/types.ts": "d50f706b749c592860c2e092aa1873f566e6da47dce5cb9a73c2e1b416f99351",
+    "web/src/features/about/__tests__/route.test.tsx": "38383710d09707ee909fe32894a9fa5350764d9829ff20acd97160c0b0c026cd",
+    "web/src/hooks/__tests__/use-top-nav-links.test.tsx": "42e9b9567aeece8b6354b9a2d4cd434cc611ef68f5453f3452b077c85fb8953d"
+  },
+  "about_scope_record_note": "Recorded at final aggregation; these About product and test files are unchanged after the 14-test final run.",
+  "canvas_checked_file_count": 17,
+  "canvas_checked_paths": [
+    "web/src/extensions/bootstrap.ts",
+    "web/src/extensions/canvas/index.ts",
+    "web/src/extensions/sidebar-navigation.ts",
+    "web/src/features/canvas-link/__tests__/consent.test.tsx",
+    "web/src/features/canvas-link/__tests__/search.test.ts",
+    "web/src/features/canvas-link/api.ts",
+    "web/src/features/canvas-link/hooks/use-canvas-site-url.ts",
+    "web/src/features/canvas-link/index.tsx",
+    "web/src/features/canvas-link/search.ts",
+    "web/src/features/system-settings/auth/canvas-integration/__tests__/panel.test.tsx",
+    "web/src/features/system-settings/auth/canvas-integration/api.ts",
+    "web/src/features/system-settings/auth/canvas-integration/index.tsx",
+    "web/src/features/system-settings/auth/index.tsx",
+    "web/src/features/system-settings/auth/section-registry.tsx",
+    "web/src/hooks/use-sidebar-data.ts",
+    "web/src/main.tsx",
+    "web/src/routes/_authenticated/canvas-link.tsx"
+  ],
+  "canvas_missing_from_source_manifest": []
+}

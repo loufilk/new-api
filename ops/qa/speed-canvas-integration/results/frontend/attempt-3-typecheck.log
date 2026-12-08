@@ -1,0 +1,1 @@
+$ tsc -b --singleThreaded --builders "1"

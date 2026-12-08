@@ -1,0 +1,11 @@
+{
+  "command": "GOMAXPROCS=2 GOGC=30 GOMEMLIMIT=768MiB VITE_REACT_APP_VERSION=$(cat ../VERSION) bun run build",
+  "exit_code": 0,
+  "duration_seconds": 10.67,
+  "finished_at_utc": "2026-12-08T03:01:17.053051+00:00",
+  "source_head": "578657d1a72e73dba4ec7c04f5d3cb4c4cfd63e0",
+  "source_state": "working tree with listed frontend fixes; see frontend-source-sha256.json",
+  "version": "v1.0.0-rc.51.chuanapi.im.23",
+  "index_html_sha256": "2c97fdb9ce7144ec93d1ada0f9fd6394c74e4c304b8c5da10e41a82be22d5de9",
+  "dist_files": 2026
+}
