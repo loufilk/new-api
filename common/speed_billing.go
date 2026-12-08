@@ -14,6 +14,7 @@ import (
 // regression fixtures remain on the strict path until explicitly configured.
 type SpeedBillingConfig struct {
 	Enabled              bool
+	HotSwitchEnabled     bool
 	Stream               string
 	Group                string
 	Consumer             string
@@ -59,6 +60,16 @@ func ConfigureSpeedBillingFromEnv() error {
 		cfg.Enabled = false
 	default:
 		return fmt.Errorf("BILLING_MODE must be speed_first or strict")
+	}
+	if raw := os.Getenv("BILLING_HOT_SWITCH_ENABLED"); raw != "" {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return fmt.Errorf("BILLING_HOT_SWITCH_ENABLED must be a boolean")
+		}
+		cfg.HotSwitchEnabled = enabled
+	}
+	if cfg.HotSwitchEnabled && cfg.Enabled {
+		return fmt.Errorf("billing hot switching requires BILLING_MODE=strict as its startup baseline")
 	}
 	for name, dst := range map[string]*string{"SPEED_BILLING_STREAM": &cfg.Stream, "SPEED_BILLING_GROUP": &cfg.Group, "SPEED_BILLING_CONSUMER": &cfg.Consumer} {
 		if value := strings.TrimSpace(os.Getenv(name)); value != "" {
@@ -118,6 +129,18 @@ func SetSpeedBillingConfig(cfg SpeedBillingConfig) error {
 func SpeedBillingEnabled() bool {
 	cfg := speedBillingConfig.Load()
 	return cfg != nil && cfg.Enabled
+}
+
+// BillingHotSwitchEnabled is a process capability, never the effective mode of
+// an individual request. The control plane changes account generations without
+// replacing the startup configuration or stopping either settlement engine.
+func BillingHotSwitchEnabled() bool {
+	cfg := speedBillingConfig.Load()
+	return cfg != nil && cfg.HotSwitchEnabled
+}
+
+func SpeedBillingRuntimeEnabled() bool {
+	return SpeedBillingEnabled() || BillingHotSwitchEnabled()
 }
 
 func SpeedBillingConfigSnapshot() SpeedBillingConfig {

@@ -143,6 +143,7 @@ func persistFreeSpeedTaskBilling(info *relaycommon.RelayInfo, task *model.Task, 
 		return err
 	}
 	if err := model.EnqueueSpeedBilling(context.Background(), task.PrivateData.SpeedBilling.Event); err != nil {
+		markRelayBillingUnknown(info, "speed_enqueue_failed")
 		logger.LogError(context.Background(), fmt.Sprintf("free speed task enqueue failed request_id=%s: %v", event.RequestID, err))
 	}
 	log.afterCommit(ctx, applied)
@@ -167,6 +168,7 @@ func markSpeedTaskSubmissionLog(log *taskSubmissionLog, event model.SpeedBilling
 		return
 	}
 	log.params.OperationID = event.EventID
+	log.params.BillingMode = common.BillingModeSpeedFirst
 	log.params.Other.SetAdmin("accounting_mode", "speed_first")
 	log.params.Other.SetAdmin("accounting_event", event.EventID)
 	log.params.Other.SetAdmin("accounting_state", "queued")
@@ -297,7 +299,7 @@ func applySpeedTaskQuota(ctx context.Context, task *model.Task, actualQuota int,
 		for _, clamp := range clamps {
 			attachQuotaSaturationToOther(other, clamp)
 		}
-		params := model.RecordTaskBillingLogParams{UserId: original.UserID, LogType: logType, ChannelId: original.ChannelID,
+		params := model.RecordTaskBillingLogParams{BillingMode: common.BillingModeSpeedFirst, UserId: original.UserID, LogType: logType, ChannelId: original.ChannelID,
 			ModelName: original.ModelName, Quota: logQuota, TokenId: original.TokenID, Group: original.Group,
 			Other: other, NodeName: persisted.PrivateData.NodeName, OperationID: event.EventID, RequestID: original.RequestID}
 		if report := persisted.PrivateData.RequestPlugins; report != nil {
@@ -320,6 +322,7 @@ func (s *BillingSession) applySpeedSubscriptionSupplementLocked(amount int, suff
 		return false, nil
 	}
 	if err := model.EnqueueSpeedBilling(context.Background(), event); err != nil {
+		markRelayBillingUnknown(s.relayInfo, "speed_enqueue_failed")
 		return false, err
 	}
 	if s.subscriptionSupplements == nil {
@@ -427,7 +430,7 @@ func refundSpeedMidjourneyQuota(ctx context.Context, task *model.Midjourney, rea
 		other.SetAdmin("accounting_state", "queued")
 		other.SetPublic("task_id", persisted.MjId)
 		other.SetPublic("reason", reason)
-		model.RecordTaskBillingLog(model.RecordTaskBillingLogParams{UserId: original.UserID, LogType: model.LogTypeRefund,
+		model.RecordTaskBillingLog(model.RecordTaskBillingLogParams{BillingMode: common.BillingModeSpeedFirst, UserId: original.UserID, LogType: model.LogTypeRefund,
 			ChannelId: original.ChannelID, ModelName: original.ModelName, Quota: original.Quota, TokenId: original.TokenID,
 			Group: original.Group, Other: other, OperationID: event.EventID, RequestID: original.RequestID})
 	}

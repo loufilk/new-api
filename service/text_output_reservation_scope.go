@@ -65,7 +65,7 @@ type textOutputReservationIngressDecision struct {
 // a configuration change is not a reason to reinterpret this request later.
 // Repeating the same pin is idempotent.
 func PinTextOutputReservationIngress(c *gin.Context, format types.RelayFormat) (mode string, scoped bool, err error) {
-	if common.SpeedBillingEnabled() {
+	if common.GinRequestBillingMode(c).IsSpeed() {
 		return "off", false, nil
 	}
 	binding, err := bindTextOutputReservationIngress(c, format)
@@ -122,7 +122,7 @@ func PinTextOutputReservationIngress(c *gin.Context, format types.RelayFormat) (
 // lineage marker, but an unrelated context does not.
 // An error is a rejection (including a missing pin), not a legacy fallback.
 func PinnedTextOutputReservationIngress(c *gin.Context, format types.RelayFormat, expectedOwnerID, expectedTokenID int) (mode string, scoped bool, err error) {
-	if common.SpeedBillingEnabled() {
+	if common.GinRequestBillingMode(c).IsSpeed() {
 		return "off", false, nil
 	}
 	binding, err := bindTextOutputReservationIngress(c, format)

@@ -35,6 +35,7 @@ import { getSpeedBillingStatus } from './api'
 import { SpeedBillingConfiguration } from './configuration'
 import { SpeedBillingDeadLetters } from './dead-letters'
 import { SpeedBillingMetrics } from './metrics'
+import { BillingModeControl } from './mode-control'
 
 export function SpeedBillingPanel() {
   const user = useAuthStore((state) => state.auth.user)
@@ -69,14 +70,10 @@ function SpeedBillingMonitor(props: { userId: number }) {
   const data = query.data
   return (
     <div className='min-w-0 space-y-5 pb-4'>
+      <BillingModeControl userId={props.userId} />
       <div className='bg-card flex flex-wrap items-start justify-between gap-4 rounded-xl border p-4'>
         <div className='min-w-0 space-y-2'>
           <div className='flex flex-wrap items-center gap-2'>
-            <Badge variant={data.accounting.enabled ? 'secondary' : 'outline'}>
-              {data.accounting.enabled
-                ? t('Speed-first mode')
-                : t('Strict mode')}
-            </Badge>
             <Badge
               className='h-auto max-w-full whitespace-normal'
               variant='outline'

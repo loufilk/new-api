@@ -1,0 +1,329 @@
+{
+  "base_commit": "5ed0a9cb278fd3646105f25d4203d5617630cf59",
+  "candidate_version": "v1.0.0-rc.51.chuanapi.im.24",
+  "validation_date_utc": "2026-12-08",
+  "versions": {
+    "go": "1.27.4",
+    "bun": "1.4.4",
+    "postgresql": "18.6",
+    "redis": "8.8.0"
+  },
+  "checks": [
+    {
+      "job": "root-2writer",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-json",
+        "-run",
+        "^Test(BillingHotSwitchStartsLogWriter|SpeedLogPostgres)",
+        "./model"
+      ],
+      "env": {
+        "TEST_MODEL_POSTGRES_DSN": "postgres://qa@127.0.0.1:56561/hot_switch_root?sslmode=disable",
+        "GOGC": "50",
+        "GOMAXPROCS": "2"
+      },
+      "returncode": 0,
+      "seconds": 27.755,
+      "log": "root-2writer.log",
+      "test_results": [
+        {
+          "action": "pass",
+          "test": "TestSpeedLogPostgresQueueDoesNotWaitForSinkAndDrains"
+        },
+        {
+          "action": "pass",
+          "test": "TestBillingHotSwitchStartsLogWriterBeforeFirstSpeedRequest"
+        },
+        {
+          "action": "pass",
+          "test": "TestSpeedLogPostgresBulkFailureIsAccountedAndDoesNotRetry"
+        }
+      ]
+    },
+    {
+      "job": "root-3lifecycle",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-json",
+        "-run",
+        "^Test.*(ServingProcess|ProcessLaunch|Speed.*Drain|Speed.*Role|RuntimeLocalDrain|Runtime.*Shutdown)",
+        "."
+      ],
+      "env": {
+        "GOGC": "50",
+        "GOMAXPROCS": "2"
+      },
+      "returncode": 0,
+      "seconds": 33.399,
+      "log": "root-3lifecycle.log",
+      "test_results": [
+        {
+          "action": "pass",
+          "test": "TestStandaloneProcessLaunchRequiresExplicitManagedProfile"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyDefaultPreservesLegacyRoles/master"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyDefaultPreservesLegacyRoles/slave"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyDefaultPreservesLegacyRoles"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyRejectsUnsupportedOrMistypedRole/gateway"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyRejectsUnsupportedOrMistypedRole/admin"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyRejectsUnsupportedOrMistypedRole/worker"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyRejectsUnsupportedOrMistypedRole/Combined"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyRejectsUnsupportedOrMistypedRole/_combined_"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyRejectsUnsupportedOrMistypedRole/masetr"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyRejectsUnsupportedOrMistypedRole/sensitive-placeholder"
+        },
+        {
+          "action": "pass",
+          "test": "TestServingProcessPolicyRejectsUnsupportedOrMistypedRole"
+        },
+        {
+          "action": "pass",
+          "test": "TestSpeedProcessRolesUseIndependentWorkerOwnership"
+        }
+      ]
+    },
+    {
+      "job": "root-5ingress-nested",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-json",
+        "-run",
+        "^TestBillingMode(Ingress|NestedPanic)",
+        "./middleware"
+      ],
+      "env": {
+        "GOGC": "50",
+        "GOMAXPROCS": "2"
+      },
+      "returncode": 0,
+      "seconds": 13.63,
+      "log": "root-5ingress-nested.log",
+      "test_results": [
+        {
+          "action": "pass",
+          "test": "TestBillingModeIngressIgnoresClientSelectionAndPinsBeforeHandlers"
+        },
+        {
+          "action": "pass",
+          "test": "TestBillingModeIngressRejectsUnpreparedGateBeforeHandler"
+        },
+        {
+          "action": "pass",
+          "test": "TestBillingModeNestedPanicMarksOuterOwnerBeforeRecovery"
+        }
+      ]
+    },
+    {
+      "job": "z11-root-final-typescript",
+      "argv": [
+        "python3",
+        "-c",
+        "import subprocess,sys,time,resource,json; t=time.monotonic(); r=subprocess.run(sys.argv[1:]); print(json.dumps({\"exit_code\":r.returncode,\"duration_seconds\":round(time.monotonic()-t,3),\"peak_rss_kib\":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss}),flush=True); sys.exit(r.returncode if r.returncode>=0 else 128-r.returncode)",
+        "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+        "check",
+        "-b",
+        "--force",
+        "--singleThreaded",
+        "--builders",
+        "1",
+        "--extendedDiagnostics"
+      ],
+      "env": {
+        "GOMAXPROCS": "1",
+        "GOGC": "20",
+        "GOMEMLIMIT": "768MiB",
+        "PATH": "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64:/usr/local/bin:/usr/bin:/bin"
+      },
+      "returncode": 0,
+      "seconds": 67.019,
+      "log": "z11-root-final-typescript.log"
+    },
+    {
+      "job": "z12-root-frontend-build",
+      "argv": [
+        "python3",
+        "-c",
+        "import subprocess,sys,time,resource,json; t=time.monotonic(); r=subprocess.run(sys.argv[1:]); print(json.dumps({\"exit_code\":r.returncode,\"duration_seconds\":round(time.monotonic()-t,3),\"peak_rss_kib\":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss}),flush=True); sys.exit(r.returncode if r.returncode>=0 else 128-r.returncode)",
+        "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+        "run",
+        "build"
+      ],
+      "env": {
+        "PATH": "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64:/usr/local/bin:/usr/bin:/bin",
+        "RAYON_NUM_THREADS": "2",
+        "NODE_OPTIONS": "--max-old-space-size=1400"
+      },
+      "returncode": 0,
+      "seconds": 15.49,
+      "log": "z12-root-frontend-build.log"
+    },
+    {
+      "job": "z22-root-summary-regression",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-ldflags=-s -w",
+        "-count=1",
+        "-run",
+        "^TestBillingModeAccountPostgresBusyRequestsAndStrictRecoveryKeepOriginalMode$",
+        "./model"
+      ],
+      "env": {
+        "GOMAXPROCS": "2",
+        "GOGC": "30",
+        "GOMEMLIMIT": "768MiB"
+      },
+      "returncode": 0,
+      "seconds": 46.409,
+      "log": "z22-root-summary-regression.log"
+    },
+    {
+      "job": "z23-root-backend-final",
+      "argv": [
+        "python3",
+        "-c",
+        "import subprocess,sys,time,resource,json; t=time.monotonic(); r=subprocess.run(sys.argv[1:]); print(json.dumps({\"exit_code\":r.returncode,\"duration_seconds\":round(time.monotonic()-t,3),\"peak_rss_kib\":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss}),flush=True); sys.exit(r.returncode if r.returncode>=0 else 128-r.returncode)",
+        "go",
+        "build",
+        "-p",
+        "1",
+        "-ldflags",
+        "-s -w -X github.com/QuantumNous/new-api/common.Version=v1.0.0-rc.51.chuanapi.im.24",
+        "-o",
+        "/workspace/scratch/328e9eb62cbf/runtime/hot-switch-20261208/new-api-hot-switch",
+        "."
+      ],
+      "env": {
+        "GOMAXPROCS": "2",
+        "GOGC": "30",
+        "GOMEMLIMIT": "768MiB"
+      },
+      "returncode": 0,
+      "seconds": 60.861,
+      "log": "z23-root-backend-final.log"
+    },
+    {
+      "job": "z24-root-application-final",
+      "argv": [
+        "python3",
+        "/workspace/scratch/328e9eb62cbf/new-api/ops/qa/billing-hot-switch/verify_application.py",
+        "--fixture-root",
+        "/workspace/scratch/328e9eb62cbf/runtime/hot-switch-20261208"
+      ],
+      "env": {
+        "GOMAXPROCS": "2",
+        "GOGC": "30",
+        "GOMEMLIMIT": "768MiB"
+      },
+      "returncode": 0,
+      "seconds": 15.72,
+      "log": "z24-root-application-final.log"
+    }
+  ],
+  "initial_fixture_fix": "root-1ingress: common configuration cases passed; middleware unprepared-gate case required i18n.Init. Correct fixture initialized before the later successful root-5ingress-nested run.",
+  "earlier_resource_attempts": "The frontend typecheck was previously killed while competing for workspace resources. z11 ran after inactive build-cache cleanup and passed. z10 did not start because /usr/bin/time is unavailable; z11 uses Python resource reporting.",
+  "final_build_source": {
+    "source_files": 4928,
+    "source_sha256": "55f686e3cf4191dacac7fb2713b6dc29cd26f245105e3a5b773b088133b7abd2",
+    "unchanged_from_before_build": true,
+    "scope": "all tracked/untracked repository files excluding ops/qa and ops/upgrade; gitignore respected"
+  },
+  "binary": {
+    "sha256": "e8d24cb71e83c3d5b62e93fde9e398f2f70fcf4ad83860fbd7758165429ca1ac",
+    "size_bytes": 163148039,
+    "version": "v1.0.0-rc.51.chuanapi.im.24"
+  },
+  "frontend_production_assets": {
+    "files": 2028,
+    "sha256": "ec17c51c9eb6eb4cd0bc75047cecb64160e2867c3d7cc0d1b8d297c7151417dc"
+  },
+  "application": {
+    "passed": true,
+    "checks": [
+      "managed_migration_fresh_separate_pg_log_database",
+      "managed_migration_repeat_separate_pg_log_database",
+      "full_application_health_and_readiness",
+      "mode_status_rejects_anonymous_request",
+      "root_mode_update_and_node_ack_without_process_restart",
+      "real_http_revision_conflict",
+      "reverse_mode_update_without_process_restart",
+      "same_binary_restart_restores_control_revision",
+      "mode_status_has_no_orm_mapping_errors",
+      "installed_gate_cannot_be_disabled_on_restart"
+    ],
+    "count": 10,
+    "fixture": "owned_loopback_postgresql_18.6_redis_8.8.0",
+    "log_database": "independent_postgresql",
+    "binary": "new-api-hot-switch"
+  },
+  "final_summary_mapping_fix": {
+    "reason": "The first full application run exposed GORM diagnostics when scanning a DTO containing map/slice fields. Marked Reasons and Accounts as gorm ignored; JSON contract unchanged.",
+    "source_file": "model/billing_mode_accounts.go",
+    "source_sha256": "a8ec6ae099a43d5997d8031797f41edb7f40df8f4020166c051946a8ad7c0294",
+    "verification": [
+      "z22-root-summary-regression",
+      "z24-root-application-final"
+    ],
+    "original_application_checks_passed": 9,
+    "final_application_checks_passed": 10
+  },
+  "gofmt": {
+    "checked_go_files": 69,
+    "unformatted_files": 0
+  },
+  "diff_check": {
+    "returncode": 0
+  }
+}

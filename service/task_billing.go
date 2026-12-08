@@ -35,6 +35,13 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 }
 
 func taskConsumptionLogParams(c *gin.Context, info *relaycommon.RelayInfo, task *model.Task) model.RecordConsumeLogParams {
+	mode := relayBillingMode(c, info)
+	if task.PrivateData.FinancialVersion != 0 {
+		mode = common.BillingModeStrict
+		if task.HasSpeedBilling() {
+			mode = common.BillingModeSpeedFirst
+		}
+	}
 	tokenName := c.GetString("token_name")
 	logContent := []*common.Message{common.NewMessage("Action {{action}}", map[string]any{"action": info.Action})}
 	// 支持任务仅按次计费
@@ -95,14 +102,15 @@ func taskConsumptionLogParams(c *gin.Context, info *relaycommon.RelayInfo, task 
 	}
 	appendRequestPluginRecord(info, other)
 	return model.RecordConsumeLogParams{
-		ChannelId: info.ChannelId,
-		ModelName: info.GetBillingModelName(),
-		TokenName: tokenName,
-		Quota:     info.PriceData.Quota,
-		Content:   logContent,
-		TokenId:   info.TokenId,
-		Group:     info.UsingGroup,
-		Other:     other,
+		BillingMode: mode,
+		ChannelId:   info.ChannelId,
+		ModelName:   info.GetBillingModelName(),
+		TokenName:   tokenName,
+		Quota:       info.PriceData.Quota,
+		Content:     logContent,
+		TokenId:     info.TokenId,
+		Group:       info.UsingGroup,
+		Other:       other,
 	}
 }
 
@@ -389,7 +397,7 @@ func applyTaskQuota(ctx context.Context, task *model.Task, actualQuota int, refu
 			for _, clamp := range clamps {
 				attachQuotaSaturationToOther(other, clamp)
 			}
-			params := model.RecordTaskBillingLogParams{UserId: persisted.UserId, LogType: logType, ChannelId: persisted.ChannelId, ModelName: taskModelName(persisted), Quota: logQuota, TokenId: persisted.PrivateData.TokenId, Group: persisted.Group, Other: other, NodeName: persisted.PrivateData.NodeName, OperationID: operationID}
+			params := model.RecordTaskBillingLogParams{BillingMode: common.BillingModeStrict, UserId: persisted.UserId, LogType: logType, ChannelId: persisted.ChannelId, ModelName: taskModelName(persisted), Quota: logQuota, TokenId: persisted.PrivateData.TokenId, Group: persisted.Group, Other: other, NodeName: persisted.PrivateData.NodeName, OperationID: operationID}
 			if reason != nil {
 				params.Content = []*common.Message{reason}
 			}

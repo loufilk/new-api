@@ -7,6 +7,7 @@ import (
 
 	"github.com/QuantumNous/new-api/chuanapi"
 	"github.com/QuantumNous/new-api/extension"
+	"github.com/QuantumNous/new-api/modules/canvaslink"
 	"github.com/QuantumNous/new-api/modules/imagegen"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/pkg/lifecycle"
@@ -25,6 +26,7 @@ func standaloneRouterFixture(t *testing.T, role extension.ProcessRole) *gin.Engi
 	reg := extension.NewRegistry()
 	require.NoError(t, chuanapi.Register(reg))
 	require.NoError(t, imagegen.Register(reg, lifecycle.NewGroup()))
+	require.NoError(t, canvaslink.Register(reg))
 	require.NoError(t, reg.Freeze())
 	engine := gin.New()
 	require.NoError(t, setProcessRouterWithRegistry(engine, WebAssets{Disabled: true}, role, reg))
@@ -45,6 +47,10 @@ func TestStandaloneProcessesMountTheirActualRouteFamilies(t *testing.T) {
 			assert.Equal(t, role == extension.ProcessGateway, routes["POST /v1/images/tasks/generations"])
 			assert.Equal(t, role == extension.ProcessAdmin, routes["POST /api/user/login"])
 			assert.Equal(t, role == extension.ProcessAdmin, routes["GET /api/support/tickets"])
+			assert.Equal(t, role == extension.ProcessAdmin, routes["GET /api/user/auth/canvas-link/config"])
+			assert.Equal(t, role == extension.ProcessAdmin, routes["POST /api/canvas-link/exchange"])
+			assert.Equal(t, role == extension.ProcessAdmin, routes["GET /api/billing/speed/mode"])
+			assert.Equal(t, role == extension.ProcessAdmin, routes["PUT /api/billing/speed/mode"])
 			if role == extension.ProcessWorker {
 				assert.Len(t, routes, 4)
 			}

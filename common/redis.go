@@ -37,7 +37,7 @@ func InitRedisClient() (err error) {
 		FatalLog(LogText("failed to parse Redis connection string: %s", err.Error()))
 	}
 	defaultPoolSize := 10
-	if SpeedBillingEnabled() {
+	if SpeedBillingRuntimeEnabled() {
 		defaultPoolSize = 128
 		// Fail-open holds and the queue fallback must not wait behind the
 		// client's multi-second retry defaults when Redis is unavailable.
@@ -62,7 +62,7 @@ func InitRedisClient() (err error) {
 
 	_, err = RDB.Ping(ctx).Result()
 	if err != nil {
-		if SpeedBillingEnabled() {
+		if SpeedBillingEnabled() && !BillingHotSwitchEnabled() {
 			SysError(LogText("Redis temporarily unavailable; speed billing will use its database fallback: %s", err.Error()))
 			return nil
 		}

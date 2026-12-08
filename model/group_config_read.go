@@ -57,7 +57,7 @@ func BeginGroupConfigRead(ctx context.Context) (*GroupConfigRead, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if common.SpeedBillingEnabled() {
+	if common.RequestSpeedBillingEnabled(ctx) {
 		// Speed mode admits against the already applied immutable snapshot.
 		// Pub/Sub and the existing three-second node revision poll refresh it;
 		// policy reads no longer perform a primary round trip per phase.
@@ -138,7 +138,7 @@ func lockRequestGroupConfigRead(c *gin.Context) (*GroupConfigRead, error) {
 		return nil, ErrGroupConfigChanged
 	}
 	groupConfigRuntimeMutex.RLock()
-	guard := &GroupConfigRead{Version: version, ctx: c.Request.Context(), locked: true, local: common.SpeedBillingEnabled()}
+	guard := &GroupConfigRead{Version: version, ctx: c.Request.Context(), locked: true, local: common.RequestSpeedBillingEnabled(c.Request.Context())}
 	if version != groupConfigAppliedVersion.Load() || groupConfigRuntimeInvalid.Load() || !groupConfigVersionInitialized.Load() {
 		guard.Close()
 		return nil, ErrGroupConfigChanged

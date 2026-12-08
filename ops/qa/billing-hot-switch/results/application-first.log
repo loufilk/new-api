@@ -1,0 +1,61 @@
+[SYS] 2026/12/08 - 15:58:51 | system is not initialized and no root user exists
+[SYS] 2026/12/08 - 15:58:51 | SYNC_FREQUENCY not set, use default value 60
+[SYS] 2026/12/08 - 15:58:51 | Redis is enabled
+[SYS] 2026/12/08 - 15:58:51 | i18n initialized with languages: zh-CN, zh-TW, en
+[SYS] 2026/12/08 - 15:58:51 | Loaded 0 custom OAuth providers
+[SYS] 2026/12/08 - 15:58:51 | New API v1.0.0-rc.51.chuanapi.im.24 started
+[SYS] 2026/12/08 - 15:58:51 | serving process role=combined profile= capabilities=gateway-http,control-http,local-lifecycle-and-drain,shared-durable-workers,legacy-master-duties
+[SYS] 2026/12/08 - 15:58:51 | memory cache enabled
+[SYS] 2026/12/08 - 15:58:51 | sync frequency: 60 seconds
+[SYS] 2026/12/08 - 15:58:51 | channels synced from database
+2026/12/08 15:58:51 WARNING: TRUSTED_PROXIES is unset or blank; trusting loopback, RFC 1918, and IPv6 ULA proxy addresses for compatibility. Set TRUSTED_PROXIES=none to trust no proxies, or configure explicit proxy IPs/CIDRs to replace these defaults.
+2026/12/08 15:58:51 route ip+net: netlinkrib: operation not permitted
+
+  [33mWarning: Refresh cookie is not secure and refresh/logout Origin validation is disabled. Please set SESSION_COOKIE_SECURE=true in production.[0m
+
+
+  [32mNew API v1.0.0-rc.51.chuanapi.im.24[0m  ready in 329 ms
+
+  ➜  [1mLocal:  [0m http://127.0.0.1:56563/
+
+[GIN] 2026/12/08 - 15:58:51 | web | 202612080658513914602578268d9d6JgbyCsza | 200 |     622.247µs |       127.0.0.1 |     GET /api/readyz
+[GIN] 2026/12/08 - 15:58:51 | web | 202612080658513930457258268d9d6X7A81xEx | 200 |      12.859µs |       127.0.0.1 |     GET /api/healthz
+[GIN] 2026/12/08 - 15:58:51 | api | 202612080658513935334598268d9d6p7R6WO8l | 401 |    2.896794ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:51 | api | 202612080658513972637888268d9d6J3MF9Uwn | 200 |   62.004824ms |       127.0.0.1 |    POST /api/setup
+[GIN] 2026/12/08 - 15:58:51 | api | 202612080658514602721948268d9d6hDyNtfwK | 200 |   58.222058ms |       127.0.0.1 |    POST /api/user/login
+[GIN] 2026/12/08 - 15:58:51 | api | 202612080658515197649708268d9d6BsU80HLm | 200 |    2.518429ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:51 | api | 202612080658515234632658268d9d6Rjw3h2p1 | 200 |    5.874468ms |       127.0.0.1 |     PUT /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:51 | api | 202612080658515300728958268d9d6ok0aoiPg | 200 |    1.498483ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:51 | api | 202612080658517331867238268d9d6c9nSJt2q | 200 |    4.040871ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:51 | api | 202612080658519386315168268d9d6xee76OVG | 200 |    3.105938ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:52 | api | 202612080658521429433528268d9d6QtlPdMLI | 200 |    2.791189ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:52 | api | 202612080658523471821158268d9d6lnKeJGFt | 200 |    3.544364ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:52 | api | 202612080658525521575248268d9d6Vg32i2f9 | 200 |    4.708422ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:52 | api | 202612080658527605292868268d9d6vjutCX9N | 200 |    3.586362ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:53 | api | 202612080658529876203348268d9d6BqCbjDur | 200 |   25.560228ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:53 | api | 202612080658532178493878268d9d633hV6jZX | 200 |    5.901799ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:53 | api | 202612080658534251955158268d9d6Sio65zrd | 200 |    5.391596ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:53 | api | 202612080658536320604878268d9d6YWe4BykN | 200 |    3.345334ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:53 | api | 202612080658538373659808268d9d6ucs83BWp | 200 |    2.762381ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:54 | api | 202612080658540418844498268d9d6i50DvbQX | 200 |    4.086915ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:54 | api | 202612080658542471525568268d9d6Xj6YxPbh | 200 |    4.338204ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:54 | api | 202612080658544529428698268d9d6HPRR2tY1 | 200 |     4.22908ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:54 | api | 202612080658544584705608268d9d6710iyy8G | 409 |     9.00007ms |       127.0.0.1 |     PUT /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:54 | api | 202612080658544710411498268d9d60XvxoDq0 | 200 |    7.421017ms |       127.0.0.1 |     PUT /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:54 | api | 202612080658544793752618268d9d6FdU5HOXH | 200 |    2.411742ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:54 | api | 202612080658546829060428268d9d6jV6PXsOu | 200 |    2.831265ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:54 | api | 202612080658548872370128268d9d647osFACH | 200 |    3.738396ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:55 | api | 202612080658551098931898268d9d6TbzSlEmq | 200 |   59.549708ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:55 | api | 202612080658553753137168268d9d6A7auY47X | 200 |    2.992503ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:55 | api | 202612080658555799110838268d9d69FKsVSUQ | 200 |    4.139915ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:55 | api | 202612080658557852763728268d9d6PQuNe9Sx | 200 |     3.53888ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:55 | api | 202612080658559903041878268d9d6b7uZmCXS | 200 |      2.9745ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:56 | api | 202612080658561946164698268d9d6gEbwkizg | 200 |    2.693567ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:56 | api | 202612080658563985161718268d9d6rjnZR9aN | 200 |    2.743863ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:56 | api | 202612080658566024971658268d9d6iEfXh91M | 200 |    3.755176ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:56 | api | 202612080658568075516718268d9d689dpzHb8 | 200 |    3.062282ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:57 | api | 202612080658570120068258268d9d6H0695EVp | 200 |    4.191353ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:57 | api | 202612080658572514173518268d9d6ME1HJnQo | 200 |   49.944207ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[GIN] 2026/12/08 - 15:58:57 | api | 202612080658575335788458268d9d6TtEZiISi | 200 |    35.06613ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[SYS] 2026/12/08 - 15:58:57 | received signal: terminated, shutting down...
+[SYS] 2026/12/08 - 15:58:57 | server exited

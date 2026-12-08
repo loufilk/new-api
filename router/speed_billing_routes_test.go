@@ -48,7 +48,7 @@ func TestSpeedBillingRoutesRequireAdminAndExplicitScope(t *testing.T) {
 		require.NoError(t, db.Exec("DROP SCHEMA "+schema+" CASCADE").Error)
 		require.NoError(t, pool.Close())
 	})
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserAccessToken{}, &model.AuditLog{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserAccessToken{}, &model.AuditLog{}, &model.Option{}, &model.SystemInstance{}))
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
 	SetApiRouter(engine)
@@ -62,6 +62,11 @@ func TestSpeedBillingRoutesRequireAdminAndExplicitScope(t *testing.T) {
 		{"admin reader", http.MethodGet, "/api/billing/speed/status", "billing:read", common.RoleAdminUser, http.StatusOK},
 		{"reader cannot replay", http.MethodPost, "/api/billing/speed/dead-letters/1-0/replay", "billing:read", common.RoleAdminUser, http.StatusForbidden},
 		{"member cannot replay", http.MethodPost, "/api/billing/speed/dead-letters/1-0/replay", "billing:write", common.RoleCommonUser, http.StatusForbidden},
+		{"admin cannot read mode control", http.MethodGet, "/api/billing/speed/mode", "billing:read", common.RoleAdminUser, http.StatusForbidden},
+		{"admin cannot change mode", http.MethodPut, "/api/billing/speed/mode", "billing:write", common.RoleAdminUser, http.StatusForbidden},
+		{"root reader can inspect mode", http.MethodGet, "/api/billing/speed/mode", "billing:read", common.RoleRootUser, http.StatusOK},
+		{"root reader cannot change mode", http.MethodPut, "/api/billing/speed/mode", "billing:read", common.RoleRootUser, http.StatusForbidden},
+		{"root writer must supply valid json", http.MethodPut, "/api/billing/speed/mode", "billing:write", common.RoleRootUser, http.StatusBadRequest},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			raw := ""

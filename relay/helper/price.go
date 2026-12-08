@@ -62,6 +62,7 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 // ModelPriceHelperWithQuotaSetting prices the initial request using the same
 // detached quota policy that the relay will use for its text output reserve.
 func ModelPriceHelperWithQuotaSetting(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta, quotaSetting operation_setting.QuotaSetting) (hosttypes.PriceData, error) {
+	info.RequestBillingMode(c)
 	if info != nil {
 		if matched := ResolveBillingModelName(info.GetOriginModelName()); matched != "" && matched != info.OriginModelName {
 			info.BillingModelName = matched
@@ -122,7 +123,7 @@ func ModelPriceHelperWithQuotaSetting(c *gin.Context, info *relaycommon.RelayInf
 		audioRatio = ratio_setting.GetAudioRatio(billingModelName)
 		audioCompletionRatio = ratio_setting.GetAudioCompletionRatio(billingModelName)
 		quotaBeforeGroup = preConsumedTokens * modelRatio
-		if common.SpeedBillingEnabled() {
+		if info.IsSpeedBilling(c) {
 			quotaBeforeGroup += float64(speedBillingOutputEstimate(info)) * completionRatio * modelRatio
 		}
 		quota, err := common.QuotaFromFloatStrict(quotaBeforeGroup * groupRatioInfo.GroupRatio)

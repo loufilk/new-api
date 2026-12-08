@@ -265,7 +265,7 @@ func RefundMidjourneyQuota(ctx context.Context, task *model.Midjourney, reason s
 		other := model.NewLogOther()
 		other.SetPublic("task_id", persisted.MjId)
 		other.SetPublic("reason", reason)
-		params := model.RecordTaskBillingLogParams{UserId: persisted.UserId, LogType: model.LogTypeRefund, ChannelId: persisted.GetBillingChannelId(), ModelName: CovertMjpActionToModelName(persisted.Action), Quota: quota, TokenId: persisted.TokenId, Other: other, OperationID: operationID}
+		params := model.RecordTaskBillingLogParams{BillingMode: common.BillingModeStrict, UserId: persisted.UserId, LogType: model.LogTypeRefund, ChannelId: persisted.GetBillingChannelId(), ModelName: CovertMjpActionToModelName(persisted.Action), Quota: quota, TokenId: persisted.TokenId, Other: other, OperationID: operationID}
 		logged, err := model.RecordTaskBillingLogTx(tx, params)
 		if err != nil {
 			return err

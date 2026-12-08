@@ -108,6 +108,37 @@ func TestSpeedLogPostgresQueueDoesNotWaitForSinkAndDrains(t *testing.T) {
 	require.Equal(t, after.Dropped+1, SpeedLogMetrics().Dropped)
 }
 
+func TestBillingHotSwitchStartsLogWriterBeforeFirstSpeedRequest(t *testing.T) {
+	db := setupSpeedLogPostgres(t)
+	cfg := common.SpeedBillingConfigSnapshot()
+	cfg.Enabled, cfg.HotSwitchEnabled = false, true
+	require.NoError(t, common.SetSpeedBillingConfig(cfg))
+	t.Setenv("SPEED_LOG_QUEUE_CAPACITY", "8")
+	t.Setenv("SPEED_LOG_BATCH_SIZE", "8")
+	t.Setenv("SPEED_LOG_FLUSH_MS", "5000")
+	before := SpeedLogMetrics()
+	stop, err := StartSpeedLogWriter(context.Background())
+	require.NoError(t, err)
+	require.NotNil(t, stop)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		require.NoError(t, stop(ctx))
+	})
+	require.NoError(t, createLogWithBillingMode(&Log{UserId: 3, Type: LogTypeConsume,
+		CreatedAt: 100, RequestId: "hot-switch-first-speed-log"}, common.BillingModeSpeedFirst))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	require.NoError(t, stop(ctx))
+	after := SpeedLogMetrics()
+	require.Equal(t, before.Written+1, after.Written)
+	require.Equal(t, before.Dropped, after.Dropped)
+	var count int64
+	require.NoError(t, db.Model(&Log{}).Where("request_id = ?", "hot-switch-first-speed-log").Count(&count).Error)
+	require.EqualValues(t, 1, count)
+	require.False(t, common.SpeedBillingEnabled(), "writing a pinned speed log must not change the startup baseline")
+}
+
 func TestSpeedLogPostgresBulkFailureIsAccountedAndDoesNotRetry(t *testing.T) {
 	db := setupSpeedLogPostgres(t)
 	t.Setenv("SPEED_LOG_QUEUE_CAPACITY", "16")

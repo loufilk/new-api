@@ -641,6 +641,71 @@ func TestResponsesWSMessageSizeLimit(t *testing.T) {
 	assert.False(t, admitted.Load())
 }
 
+func TestResponsesWSPanicKeepsOriginalBillingAdmission(t *testing.T) {
+	client, server, cleanup := newTestWebSocketPair(t)
+	defer cleanup()
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodGet, "/v1/responses", nil)
+	ctx, err := common.PinRequestBillingMode(c.Request.Context(), common.RequestBillingModeSnapshot{Mode: common.BillingModeSpeedFirst, Generation: 19})
+	require.NoError(t, err)
+	marked := make(chan string, 1)
+	ctx = common.WithRequestBillingUnknownMarker(ctx, func(markCtx context.Context, reason string) error {
+		if err := markCtx.Err(); err != nil {
+			return err
+		}
+		marked <- reason
+		return nil
+	})
+	c.Request = c.Request.WithContext(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ResponsesWebSocketHelper(c, server, func(*http.Request, string, func(*gin.Context) *types.NewAPIError) *types.NewAPIError {
+			panic("synthetic request worker panic")
+		})
+	}()
+	require.NoError(t, client.WriteMessage(websocket.TextMessage, []byte(`{"type":"response.create","model":"gpt-5.1","input":"hi"}`)))
+	require.NoError(t, client.SetReadDeadline(time.Now().Add(5*time.Second)))
+	_, payload, err := client.ReadMessage()
+	require.NoError(t, err)
+	var response responsesWSErrorEvent
+	require.NoError(t, common.Unmarshal(payload, &response))
+	assert.Equal(t, "error", response.Type)
+	_, _, err = client.ReadMessage()
+	assert.True(t, websocket.IsCloseError(err, websocket.CloseInternalServerErr))
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("request worker did not join after its recovered panic")
+	}
+	select {
+	case reason := <-marked:
+		assert.Equal(t, "request_panicked", reason)
+	default:
+		t.Fatal("recovering a worker panic must preserve the original account admission")
+	}
+}
+
+func TestResponsesWSCallPanicKeepsOriginalBillingAdmission(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	marked := false
+	c.Request = c.Request.WithContext(common.WithRequestBillingUnknownMarker(c.Request.Context(), func(context.Context, string) error {
+		marked = true
+		return nil
+	}))
+	state := &responsesWSCallState{}
+	// A missing session triggers the inner call's recovery after its defer is
+	// installed. That recovery returns an error, so no outer panic handler can
+	// preserve the lease on its behalf.
+	var session *responsesWSSession
+	apiErr := session.runCall(c, state, responsesWSCreateRequest{Request: dto.OpenAIResponsesRequest{Model: "gpt-5.1"}})
+	require.NotNil(t, apiErr)
+	assert.Equal(t, types.ErrorCodeBadResponse, apiErr.GetErrorCode())
+	assert.Equal(t, websocket.CloseInternalServerErr, state.closeCode)
+	assert.True(t, marked)
+}
+
 func TestResponsesWSShutdownInterruptsBusyWriter(t *testing.T) {
 	client, server, cleanupClient := newTestWebSocketPair(t)
 	defer cleanupClient()

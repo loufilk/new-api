@@ -1,0 +1,22 @@
+{
+  "command": [
+    "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+    "check",
+    "-b",
+    "--force",
+    "--singleThreaded",
+    "--builders",
+    "1",
+    "--extendedDiagnostics"
+  ],
+  "env": {
+    "GOMAXPROCS": "1",
+    "GOGC": "30",
+    "GOMEMLIMIT": "1024MiB"
+  },
+  "exit_code": -9,
+  "duration_seconds": 91.515,
+  "peak_rss_kib": 1338712,
+  "source_changes_during_check": [],
+  "source_file_count": 2146
+}

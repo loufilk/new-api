@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -101,6 +102,8 @@ type OutputReservationState struct {
 
 type RelayInfo struct {
 	OutputReservation *OutputReservationState
+	billingMode       *common.RequestBillingModeSnapshot
+	billingContext    context.Context
 
 	TokenId                    int
 	TokenKey                   string
@@ -294,6 +297,35 @@ type RelayInfo struct {
 	*ResponsesUsageInfo
 	*ChannelMeta
 	*TaskRelayInfo
+}
+
+// RequestBillingMode takes one value copy before quoting and keeps it through
+// channel retries, streaming completion and asynchronous billing handoff.
+func (info *RelayInfo) RequestBillingMode(c *gin.Context) common.RequestBillingModeSnapshot {
+	if info == nil {
+		return common.GinRequestBillingMode(c)
+	}
+	if info.billingMode == nil {
+		snapshot := common.GinRequestBillingMode(c)
+		info.billingMode = &snapshot
+		if c != nil && c.Request != nil {
+			info.billingContext = c.Request.Context()
+		}
+	}
+	return *info.billingMode
+}
+
+func (info *RelayInfo) IsSpeedBilling(c *gin.Context) bool {
+	return info.RequestBillingMode(c).IsSpeed()
+}
+
+// BillingRequestContext retains the original admission owner for completion
+// paths that no longer have the HTTP handler's Gin context.
+func (info *RelayInfo) BillingRequestContext() context.Context {
+	if info == nil || info.billingContext == nil {
+		return context.Background()
+	}
+	return info.billingContext
 }
 
 // UpdateImageCount replaces the billable quantity without changing the frozen
@@ -732,6 +764,7 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 		},
 	}
 
+	info.RequestBillingMode(c)
 	if info.RelayMode == relayconstant.RelayModeUnknown {
 		info.RelayMode = c.GetInt("relay_mode")
 	}

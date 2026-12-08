@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "verification_date": "2026-12-08",
+  "user_timezone": "Asia/Shanghai",
+  "scope": "Account billing-mode handoff protocol and directly affected settlement queue contracts",
+  "fixture": {
+    "kind": "owned disposable loopback PostgreSQL and Redis, shared process namespace job supervisor",
+    "postgresql": "18.6",
+    "redis": "8.8.0",
+    "database": "speed_model",
+    "redis_database": 2,
+    "version_evidence": [
+      "18.6",
+      "on",
+      "on",
+      "on",
+      "Redis server v=8.8.0 sha=00000000:1 malloc=libc bits=64 build=b7c2e5a3a4ad3d8"
+    ]
+  },
+  "final_run": {
+    "job": "inventory-gate-3",
+    "argv": [
+      "go",
+      "test",
+      "-p",
+      "1",
+      "-tags",
+      "api_only",
+      "-ldflags=-s -w",
+      "-count=1",
+      "-run",
+      "^TestBillingModeAccountPostgres",
+      "./model"
+    ],
+    "working_directory": "/workspace/scratch/328e9eb62cbf/new-api",
+    "returncode": 0,
+    "wall_seconds": 26.154,
+    "go_test_output": "ok  \tgithub.com/QuantumNous/new-api/model\t9.193s",
+    "selected_test_count": 9,
+    "selected_tests": [
+      "TestBillingModeAccountPostgresBusyRequestsAndStrictRecoveryKeepOriginalMode",
+      "TestBillingModeAccountPostgresSpeedQueueResponsibilitySurvivesHTTPRelease",
+      "TestBillingModeAccountPostgresUnknownAndMissingRedisNeverBecomeEmpty",
+      "TestBillingModeAccountPostgresWarmAdmissionChecksRedisProcessIdentity",
+      "TestBillingModeAccountPostgresInterruptedPublicationAndStaleWorker",
+      "TestBillingModeAccountPostgresTaskAndMidjourneyObligationsBlockSwitch",
+      "TestBillingModeAccountPostgresConcurrentGatewaysAndControllers",
+      "TestBillingModeAccountPostgresPreparedRollbackRecoversWithoutClusterReadiness",
+      "TestBillingModeAccountPostgresMigrationFreshUpgradeAndIdempotence"
+    ]
+  },
+  "preceding_resource_failure": {
+    "job": "inventory-gate-2",
+    "returncode": 1,
+    "wall_seconds": 18.365,
+    "stage": "link",
+    "tests_executed": false,
+    "diagnostic": "mapping output file failed: no space left on device",
+    "resolution": "Re-ran the identical selected tests with -ldflags=-s -w to omit debug symbols. Source code and assertions were unchanged between gate-2 and gate-3."
+  },
+  "coverage": [
+    "Busy accounts continue accepting requests in their original immutable mode and generation until all HTTP owners finish.",
+    "Strict PG refund/finalization responsibility prevents cutover after HTTP release; successful recovery permits a single next generation.",
+    "Accepted speed queue events remain registered after HTTP release until a confirmed PG receipt exists.",
+    "A lost committed-event Redis cleanup reply converges from a bounded PG receipt/payload SHA256 check even after the stream delivery is removed.",
+    "Unknown request outcomes remain sticky even when the Redis annotation fails; lost Redis hashes are never recreated from an existing PG enrollment.",
+    "Every warm admission compares Redis INFO run_id inside Lua; a restored old hash cannot authorize a different Redis process.",
+    "PG-committed/Redis-unpublished transitions recover their exact original generation; stale local control revisions cannot reverse an account.",
+    "Tasks and Midjourney require financial terminal evidence, including both original and correction/refund speed receipts.",
+    "Two gateways and two controllers share actual Redis/PG barriers: one outstanding old lease prevents cutover, a request arriving during prepare waits and succeeds, generation increments once, repeated settlement charges once.",
+    "Redis prepare followed by PG rollback and a stale registered worker recovers the original admission mode without waiting for cluster qualification; qualification is still required for the new mode.",
+    "Fresh migration and upgrade of representative released financial tables both pass schema readiness and second-run idempotence without deleting existing liabilities or account ownership.",
+    "Management summary keeps a captured control revision and projects the current target/reason for accounts not yet visited by the controller.",
+    "Hot-switch consumer readiness is acknowledged only after real XGROUP and XREADGROUP succeed; a first pending delivery is retained and settled once."
+  ],
+  "source_sha256": {
+    "model/billing_mode_accounts.go": "4362bdac6c65f72136fe01a2c79ccdf5570e4761fca7e592ba478885a7ac8032",
+    "model/billing_mode_gate_redis.go": "f36b0db3e13f06460ceeb5e97eaf65b28c9aef686eedca82c209b2682f5f8db6",
+    "model/billing_mode_switch.go": "6dba40e13cc660097bbcf597107e150c142e9e7b7b4cad482a79dd9dff2be6ed",
+    "model/billing_mode_accounts_postgres_test.go": "798a36f15f63a1ad785dfd9fe1a50b95b29d0afa2cb49f8c306a64ca867ea370",
+    "model/speed_billing_queue.go": "e766ffd825bc3271400fc4a04c9539eec997364a0c10b1a378ad443ac6f3d83f",
+    "model/speed_billing_settle.go": "654896561ae1b0cdf98f68b738c81758a1e9c5375cb28b07995005a0e21d4833",
+    "model/billing_mode_control.go": "8e731bcf3b541ba3d733dd8a5658e12bbd730c9b7774d0bb333fb2147e24cb7b",
+    "common/request_billing_mode.go": "f0e546f0d384d2a72546190c7433a6762148534cf48c848169a02659747358c7",
+    "common/speed_billing.go": "e891bf3a18cf3952a37e8097cd0167745344d1cba26c8e895c95c363c7983fc1",
+    "go.mod": "4fc1ec2a13cf242c2d0ceee849624f1af7f18a098d4359cf494a0043ebfd2c20",
+    "go.sum": "abc577998b6dee458ad9c55ee4bb5ca2681bb1e79639572b26d9e23633c4caea",
+    "model/speed_billing_startup_postgres_test.go": "4ab14972ea2ee38c3153a084008ff99b589519232511b3ad20ae886335e30f6d"
+  },
+  "source_capture_note": "The nine gate protocol tests passed in inventory-gate-3. Their source hashes are preserved in gate_protocol_source_sha256. The later synchronous consumer-readiness fix and new startup test were verified in inventory-consumer-startup-1; source_sha256 records the current source after that passing run. The gate protocol implementation/test files remained unchanged.",
+  "operational_boundaries": [
+    "First installation requires compatible strict startup, shared Redis, empty legacy speed stream/dead-letter/PEL and temporary holds, plus explicit retirement of old untracked writers.",
+    "After installation, disabling the gate is refused. Redis process identity changes or missing account hashes require explicit reconciliation.",
+    "Unknown HTTP ownership and unresolved legacy/funded obligations are preserved; no timeout turns them into zero responsibility.",
+    "The protocol changes an account only at a safe idle boundary; continuously busy accounts may remain on the original mode."
+  ],
+  "gate_protocol_source_sha256": {
+    "model/billing_mode_accounts.go": "4362bdac6c65f72136fe01a2c79ccdf5570e4761fca7e592ba478885a7ac8032",
+    "model/billing_mode_gate_redis.go": "f36b0db3e13f06460ceeb5e97eaf65b28c9aef686eedca82c209b2682f5f8db6",
+    "model/billing_mode_switch.go": "6dba40e13cc660097bbcf597107e150c142e9e7b7b4cad482a79dd9dff2be6ed",
+    "model/billing_mode_accounts_postgres_test.go": "798a36f15f63a1ad785dfd9fe1a50b95b29d0afa2cb49f8c306a64ca867ea370",
+    "model/speed_billing_queue.go": "1b4ad0ee058c059d264e200b37a10e318f4f3a9e56dc1c52663e894ce41dd882",
+    "model/speed_billing_settle.go": "654896561ae1b0cdf98f68b738c81758a1e9c5375cb28b07995005a0e21d4833",
+    "model/billing_mode_control.go": "8e731bcf3b541ba3d733dd8a5658e12bbd730c9b7774d0bb333fb2147e24cb7b",
+    "common/request_billing_mode.go": "f0e546f0d384d2a72546190c7433a6762148534cf48c848169a02659747358c7",
+    "common/speed_billing.go": "e891bf3a18cf3952a37e8097cd0167745344d1cba26c8e895c95c363c7983fc1",
+    "go.mod": "4fc1ec2a13cf242c2d0ceee849624f1af7f18a098d4359cf494a0043ebfd2c20",
+    "go.sum": "abc577998b6dee458ad9c55ee4bb5ca2681bb1e79639572b26d9e23633c4caea"
+  },
+  "consumer_startup_verification": {
+    "job": "inventory-consumer-startup-1",
+    "status": "passed",
+    "argv": [
+      "go",
+      "test",
+      "-p",
+      "1",
+      "-tags",
+      "api_only",
+      "-ldflags=-s -w",
+      "-count=1",
+      "-run",
+      "^(TestSpeedBillingHotSwitchStartup|TestSpeedBillingRedisPendingRecoveryAndDrain)",
+      "./model"
+    ],
+    "returncode": 0,
+    "wall_seconds": 28.843,
+    "go_test_output": "ok  \tgithub.com/QuantumNous/new-api/model\t8.102s",
+    "selected_test_count": 3,
+    "selected_tests": [
+      "TestSpeedBillingHotSwitchStartupRejectsMissingConsumerPermissions",
+      "TestSpeedBillingHotSwitchStartupRetainsFirstPendingRead",
+      "TestSpeedBillingRedisPendingRecoveryAndDrain"
+    ],
+    "coverage": [
+      "A real Redis test user can run the gate Lua/INFO commands but is denied XGROUP; consumer startup returns an error and never reports a running consumer.",
+      "A real Redis test user can run the gate Lua/INFO commands but is denied XREADGROUP; consumer startup returns an error and never reports a running consumer.",
+      "Restoring those exact Redis permissions permits a clean startup retry, including an empty first read.",
+      "The synchronous readiness read retains an existing own-PEL message; normal dispatch commits one PG charge and ACKs the stream delivery.",
+      "The pre-existing non-hot-switch pending recovery and strict-mode drain regression remains passing."
+    ],
+    "implementation_scope": "Only hot-switch consumer startup performs bounded real XGROUP/XREADGROUP before worker goroutines and readiness; production code does not run ACL-management commands."
+  },
+  "source_changes_after_gate_protocol_run": [
+    "model/speed_billing_queue.go"
+  ]
+}

@@ -1,0 +1,53 @@
+$ tsc -b --force --singleThreaded --builders "1" --extendedDiagnostics
+Files:                    9457
+Lines:                 1077477
+Identifiers:           1274298
+Symbols:               3373178
+Types:                  979848
+Instantiations:        3506844
+Memory used:          1987079K
+Memory allocs:        15049648
+Config time:            0.009s
+BuildInfo read time:    0.000s
+Parse time:             7.743s
+Bind time:              2.173s
+Check time:            45.592s
+Emit time:              0.482s
+Changes compute time:   0.000s
+Total time:            56.054s
+Files:                     729
+Lines:                  156793
+Identifiers:            154107
+Symbols:                111384
+Types:                    2807
+Instantiations:           2172
+Memory used:           464670K
+Memory allocs:        15188280
+Config time:            0.001s
+BuildInfo read time:    0.000s
+Parse time:             0.215s
+Bind time:              0.027s
+Check time:             0.058s
+Emit time:              0.002s
+Changes compute time:   0.000s
+Total time:            62.893s
+Projects in scope:                     3
+Projects built:                        2
+Timestamps only updates:               0
+Aggregate Files:                   10186
+Aggregate Lines:                 1234270
+Aggregate Identifiers:           1428405
+Aggregate Symbols:               3484562
+Aggregate Types:                  982655
+Aggregate Instantiations:        3509016
+Aggregate Memory used:          2451750K
+Aggregate Memory allocs:        30237928
+Aggregate Config time:            0.010s
+Aggregate BuildInfo read time:    0.000s
+Aggregate Parse time:             7.958s
+Aggregate Bind time:              2.199s
+Aggregate Check time:            45.650s
+Aggregate Emit time:              0.485s
+Aggregate Changes compute time:   0.000s
+Aggregate Total time:            66.843s
+{"exit_code": 0, "duration_seconds": 66.956, "peak_rss_kib": 2242780}

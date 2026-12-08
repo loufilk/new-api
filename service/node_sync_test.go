@@ -39,6 +39,42 @@ func storedSyncTopics(t *testing.T) map[string]int64 {
 	return revisions
 }
 
+func TestBillingModeSyncRequiresExplicitCapabilityFromEveryOnlineNode(t *testing.T) {
+	db := useNodeSync(t)
+	RegisterSyncTopic(model.SyncTopicBillingMode, func(context.Context) error { return nil })
+	model.BumpSyncTopic(model.SyncTopicBillingMode)
+	revision := storedSyncTopics(t)[model.SyncTopicBillingMode]
+	legacy := map[string]any{"sync": map[string]NodeSyncTopicState{
+		model.SyncTopicOptions: {Revision: revision, AppliedAt: common.GetTimestamp()},
+	}}
+	require.NoError(t, model.UpsertSystemInstance("old-gateway", legacy, common.GetTimestamp(), common.GetTimestamp()))
+	current := map[string]any{"sync": map[string]NodeSyncTopicState{
+		model.SyncTopicBillingMode: {Revision: revision, AppliedAt: common.GetTimestamp(), BillingMode: &model.BillingModeNodeAcknowledgment{
+			Capability: model.BillingModeCapability, RuntimeReady: true, ProcessRole: "combined", GatewayIngress: true, SettlementWorker: true,
+			TargetMode: common.BillingModeStrict, ControlRevision: 0,
+		}},
+	}}
+	require.NoError(t, model.UpsertSystemInstance("current-node", current, common.GetTimestamp(), common.GetTimestamp()))
+	status, err := GetNodeSyncStatus()
+	require.NoError(t, err)
+	require.Len(t, status.Nodes, 2)
+	for _, node := range status.Nodes {
+		assert.Equal(t, node.NodeName == "current-node", node.Topics[model.SyncTopicBillingMode].Synced)
+	}
+	finishAppliedSyncTasks()
+	var task model.SystemTask
+	require.NoError(t, db.First(&task, revision).Error)
+	assert.Equal(t, model.SystemTaskStatusPending, task.Status, "missing capability cannot finish the cluster sync task")
+	require.NoError(t, db.Model(&model.SystemInstance{}).Where("node_name = ?", "old-gateway").Update("last_seen_at", common.GetTimestamp()-model.SystemInstanceStaleAfterSeconds-1).Error)
+	finishAppliedSyncTasks()
+	require.NoError(t, db.First(&task, revision).Error)
+	assert.Equal(t, model.SystemTaskStatusPending, task.Status, "an expired heartbeat cannot retire a registered gateway")
+	require.NoError(t, db.Where("node_name = ?", "old-gateway").Delete(&model.SystemInstance{}).Error)
+	finishAppliedSyncTasks()
+	require.NoError(t, db.First(&task, revision).Error)
+	assert.Equal(t, model.SystemTaskStatusSucceeded, task.Status)
+}
+
 // Every bump adds its own pending task, none of them deduplicated against
 // the active ones, so no write is lost.
 func TestBumpSyncTopicAddsAPendingTask(t *testing.T) {

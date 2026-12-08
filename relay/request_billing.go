@@ -169,6 +169,7 @@ func scopedChatBillingDTOIsPlainText(request *dto.GeneralOpenAIRequest) bool {
 // provide the current request body through BodyStorage or BillingRequestInput;
 // channel retries retain the resulting billing session and pricing snapshot.
 func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	info.RequestBillingMode(c)
 	if apiErr := service.ValidateBillingAccountAdmissionRequest(c, info); apiErr != nil {
 		return apiErr
 	}
@@ -214,7 +215,7 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 		if info.RelayFormat == types.RelayFormatOpenAIRealtime {
 			return service.PreConsumeFreeRealtimeBilling(c, info)
 		}
-		if common.SpeedBillingEnabled() {
+		if info.IsSpeedBilling(c) {
 			return service.PreConsumeBilling(c, 0, info)
 		}
 		logger.LogInfo(c, common.LogText("model %s is free, skipping pre-consume", info.OriginModelName))

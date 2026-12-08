@@ -119,6 +119,14 @@ func runApplication(mode string) error {
 	if !common.SpeedBillingEnabled() && os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON") != "" && mode != model.IM21Serve {
 		return errors.New("funded lane serving requires the managed serve schema gate")
 	}
+	if common.BillingHotSwitchEnabled() {
+		if os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON") != "" || os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON") != "" {
+			return errors.New("billing hot switching requires the original funded lane and account admission runtimes to finish their qualified handover first")
+		}
+		if !common.IM21RolloutActive() {
+			return errors.New("billing hot switching requires CORE_IM21_ROLLOUT_MODE=active")
+		}
+	}
 	startTime := time.Now()
 	kitutil.SetLogging(common.SysLog, func(message string) {
 		logger.LogError(nil, message)
@@ -260,22 +268,24 @@ func runApplication(mode string) error {
 	if err != nil {
 		return fmt.Errorf("failed to initialize resources: %w", err)
 	}
-	if common.SpeedBillingEnabled() {
-		app.speedBillingStop, err = model.StartSpeedBilling(context.Background(), processPolicy.sharedWorkers())
-		if err != nil {
+	if common.BillingHotSwitchEnabled() {
+		if err := model.CheckSpeedBillingSchema(context.Background(), model.DB); err != nil {
 			return err
 		}
+	}
+	// Both engines keep their original recovery owners. Changing an account's
+	// target mode never stops an event consumer or starts runtime resources.
+	app.speedBillingStop, err = model.StartSpeedBilling(context.Background(), processPolicy.sharedWorkers())
+	if err != nil {
+		return err
+	}
+	if common.SpeedBillingRuntimeEnabled() {
 		app.speedLogStop, err = model.StartSpeedLogWriter(context.Background())
 		if err != nil {
 			return err
 		}
-	} else {
-		// Persisted speed events keep their accounting owner after new requests
-		// return to strict mode. Start is a no-op when its schema never existed.
-		app.speedBillingStop, err = model.StartSpeedBilling(context.Background(), processPolicy.sharedWorkers())
-		if err != nil {
-			return err
-		}
+	}
+	if !common.SpeedBillingEnabled() {
 		if err := service.ConfigureBillingAccountAdmissionRuntime(os.Getenv("BILLING_ACCOUNT_ADMISSION_CONFIG_JSON")); err != nil {
 			return fmt.Errorf("failed to configure account admission: %w", err)
 		}
@@ -297,6 +307,21 @@ func runApplication(mode string) error {
 		if err := model.CheckBillingProjectionProducerReady(context.Background(), model.DB); err != nil {
 			return err
 		}
+	}
+	modeCtx, modeDone := context.WithTimeout(context.Background(), 15*time.Second)
+	err = model.ConfigureBillingModeGate(modeCtx, common.BillingHotSwitchEnabled())
+	if err == nil && common.BillingHotSwitchEnabled() {
+		err = model.ReloadBillingModeControl(modeCtx)
+	}
+	modeDone()
+	if err != nil {
+		return fmt.Errorf("initialize billing mode handover: %w", err)
+	}
+	model.SetBillingModeRuntimeCapabilities(processPolicy.role,
+		processPolicy.capabilities&capabilityGatewayIngress != 0, processPolicy.billingSettlementWorker())
+	if common.BillingHotSwitchEnabled() {
+		model.SetBillingModeRuntimeReady(true, "")
+		defer model.SetBillingModeRuntimeReady(false, "process_stopped")
 	}
 
 	common.SysLog(common.LogText("New API %s started", common.Version))

@@ -1,0 +1,45 @@
+{
+  "source_sha256": {
+    "web/src/features/system-settings/billing/speed-billing/api.ts": "181aadc3ecc4895b1202786e54f7569a839adca9033bb2222045ed3799d287d1",
+    "web/src/features/system-settings/billing/speed-billing/mode-api.ts": "4e2b1f100c94dfa720a16966a1e9fcc5988f844c2662fe27ec94a661f8f8fb13",
+    "web/src/features/system-settings/billing/speed-billing/configuration.tsx": "9dceffce2a9ef39588d3674f49c74f9f5e94916156d4f45f73210e968272cc35",
+    "web/src/features/system-settings/billing/speed-billing/metrics.tsx": "4530185e195d033278ee7bec44a33db0bd4cb721cc6114aa63b5b0843d5f0a4d",
+    "web/src/features/system-settings/billing/speed-billing/mode-status.tsx": "772914ed33b4476ddef4bb45b806170f185834ff586d88a5fd71b119d7097bea",
+    "web/src/features/system-settings/billing/speed-billing/index.tsx": "86df83c5f43099dda98c8a79cda2595cd749f57b4bfc99c9df22472601aa088e",
+    "web/src/features/system-settings/billing/speed-billing/mode-control.tsx": "f0188f2930f03c66e7831996af6c55622ad2a1c0d2f681fe52d6fb1b4873943b",
+    "web/src/features/system-settings/billing/speed-billing/dead-letters.tsx": "8d2eb00b18f653eea6dfa5d37de95e7f09f2b1ae18214c1c73caec9762b4953a",
+    "web/src/features/system-settings/billing/speed-billing/__tests__/mode-fixture.ts": "cc64989dbdfaa97ed038f018e8110eb08bd5a687a3ed220912940f4e8762bf2e",
+    "web/src/features/system-settings/billing/speed-billing/__tests__/mode-control.test.tsx": "8f29a0bcfa5c8be7505d41c721ee3ab3049735f65ceb273e4971540862ebb90e",
+    "web/src/features/system-settings/billing/speed-billing/__tests__/panel.test.tsx": "5a1cc04545144b891b236fcf0130e9e6256c2f9068e3371dcfadbca8d1f12f64"
+  },
+  "checks": {
+    "tests": {
+      "command": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+        "x",
+        "--no-install",
+        "vitest",
+        "run",
+        "src/features/system-settings/billing/speed-billing/__tests__/mode-control.test.tsx",
+        "src/features/system-settings/billing/speed-billing/__tests__/panel.test.tsx",
+        "--maxWorkers",
+        "1"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 11.086
+    },
+    "typecheck": {
+      "command": [
+        "/workspace/scratch/c59f0c8a99ab/runtime/bun-linux-x64/bun",
+        "check",
+        "-b",
+        "--force",
+        "--pretty",
+        "false"
+      ],
+      "exit_code": -9,
+      "duration_seconds": 35.206
+    }
+  },
+  "source_unchanged_during_checks": true
+}

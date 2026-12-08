@@ -51,6 +51,11 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 		if err := event.normalize(); err != nil {
 			return result, err
 		}
+		// Direct PG fallback and recovered deliveries participate in the same
+		// account barrier as a normal enqueue. Existing members are idempotent.
+		if err := trackBillingModeSpeedEvent(ctx, event); err != nil {
+			return result, err
+		}
 		groups[event.UserID] = append(groups[event.UserID], event)
 	}
 	users := make([]int, 0, len(groups))
@@ -94,6 +99,7 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 		// Duplicate deliveries also release an old hold left behind by a
 		// successful commit whose Redis reply was lost.
 		releaseSpeedBillingCommittedHolds(userID, batch)
+		releaseBillingModeCommittedEvents(userID, batch)
 	}
 	// Channel totals are a derived statistic. Their failure must never retry
 	// the acknowledged wallet transaction or keep the user's hold alive.

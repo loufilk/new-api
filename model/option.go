@@ -418,6 +418,9 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == BillingModeControlOptionKey {
+		return common.NewMessage("Billing mode must be changed through its dedicated control.")
+	}
 	// Only the serialized rename transaction owns these internal records. A
 	// generic option upsert must never publish arbitrary aliases or reset the
 	// revision that fences concurrent validation, in either rollout mode.

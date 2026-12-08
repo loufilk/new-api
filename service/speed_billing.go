@@ -44,6 +44,26 @@ func IsSpeedBillingSession(info *relaycommon.RelayInfo) bool {
 	return ok && s != nil && s.speed != nil
 }
 
+// A session already owns its accounting implementation. Before a session is
+// created, free and rejected requests use the same mode captured for quoting.
+func relayBillingMode(c *gin.Context, info *relaycommon.RelayInfo) string {
+	if info != nil {
+		if session, ok := info.Billing.(*BillingSession); ok && session != nil {
+			if session.speed != nil {
+				return common.BillingModeSpeedFirst
+			}
+			return common.BillingModeStrict
+		}
+	}
+	return info.RequestBillingMode(c).Mode
+}
+
+func markRelayBillingUnknown(info *relaycommon.RelayInfo, reason string) {
+	if err := common.MarkRequestBillingUnknown(info.BillingRequestContext(), reason); err != nil {
+		common.SysError("request billing admission remains uncertain")
+	}
+}
+
 type speedBillingFundingChoice struct {
 	source       string
 	balance      int
@@ -96,6 +116,7 @@ func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota i
 	if info == nil || info.UserId <= 0 || info.RequestId == "" || quota < 0 || quota > common.MaxQuota {
 		return nil, speedBillingClientError(errors.New("invalid speed billing request"))
 	}
+	info.RequestBillingMode(c)
 	bonusEligible := WalletBonusEligible(info)
 	choices := []speedBillingFundingChoice{{source: BillingSourceWallet, balance: common.MaxQuota}}
 	if !info.PriceData.FreeModel {
@@ -206,6 +227,7 @@ func (s *BillingSession) settleSpeedBillingLocked(actual int) error {
 	}
 	if err := model.EnqueueSpeedBilling(context.Background(), event); err != nil {
 		s.speed.enqueueFailed = true
+		markRelayBillingUnknown(s.relayInfo, "speed_enqueue_failed")
 		return err
 	}
 	s.speed.enqueueFailed = false

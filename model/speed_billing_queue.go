@@ -36,7 +36,7 @@ var activeSpeedBilling atomic.Pointer[speedBillingRuntime]
 // also accepts requests. Consumers share one Redis group and retain a stable
 // host identity across restarts so their own PEL is drained first.
 func StartSpeedBilling(parent context.Context, consume bool) (func(context.Context) error, error) {
-	if !common.SpeedBillingEnabled() && (DB == nil || !DB.Migrator().HasTable(&SpeedBillingReceipt{})) {
+	if !common.SpeedBillingRuntimeEnabled() && (DB == nil || !DB.Migrator().HasTable(&SpeedBillingReceipt{})) {
 		return func(context.Context) error { return nil }, nil
 	}
 	if DB == nil || !DB.Migrator().HasTable(&SpeedBillingReceipt{}) || !DB.Migrator().HasTable(&SpeedBillingUsageBucket{}) {
@@ -48,6 +48,40 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 	if !activeSpeedBilling.CompareAndSwap(nil, r) {
 		cancel()
 		return nil, errors.New("speed billing runtime is already running")
+	}
+	var firstRead []redis.XStream
+	if consume && cfg.HotSwitchEnabled {
+		var readyErr error
+		if !common.RedisEnabled || common.RDB == nil {
+			readyErr = errors.New("shared Redis is required")
+		} else {
+			// A node must prove its real consumer commands work before its
+			// composition root can acknowledge the hot-switch capability. This
+			// uses no ACL-management permission and does not discard PEL work.
+			readyCtx, readyCancel := context.WithTimeout(readerCtx, min(5*time.Second, max(time.Second, 2*cfg.RedisTimeout)))
+			readyErr = common.RDB.XGroupCreateMkStream(readyCtx, cfg.Stream, cfg.Group, "0").Err()
+			if readyErr == nil || strings.Contains(readyErr.Error(), "BUSYGROUP") {
+				firstRead, readyErr = common.RDB.XReadGroup(readyCtx, &redis.XReadGroupArgs{
+					Group: cfg.Group, Consumer: cfg.Consumer, Streams: []string{cfg.Stream, "0"},
+					Count: int64(cfg.BatchSize), Block: -1,
+				}).Result()
+				if errors.Is(readyErr, redis.Nil) {
+					readyErr = nil
+				}
+			}
+			readyCancel()
+		}
+		if readyErr != nil {
+			// No worker goroutine has started. Unpublish this failed runtime so
+			// a qualified retry can start, without claiming consumer readiness.
+			r.gate.Lock()
+			r.stopping.Store(true)
+			cancel()
+			activeSpeedBilling.CompareAndSwap(r, nil)
+			close(r.done)
+			r.gate.Unlock()
+			return nil, fmt.Errorf("speed billing Redis consumer is not ready: %w", readyErr)
+		}
 	}
 	if consume {
 		for range cfg.Workers {
@@ -63,7 +97,7 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 		go func() { defer r.wg.Done(); r.runRetention(readerCtx) }()
 		go func() {
 			if common.RedisEnabled && common.RDB != nil {
-				r.readStream(readerCtx)
+				r.readStream(readerCtx, firstRead)
 			} else {
 				<-readerCtx.Done()
 			}
@@ -108,6 +142,9 @@ func (r *speedBillingRuntime) stop(ctx context.Context) error {
 // With Redis disabled, a bounded in-process queue is used by combined nodes.
 func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	if err := event.normalize(); err != nil {
+		return err
+	}
+	if err := trackBillingModeSpeedEvent(ctx, event); err != nil {
 		return err
 	}
 	r := activeSpeedBilling.Load()
@@ -165,8 +202,19 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	return nil
 }
 
-func (r *speedBillingRuntime) readStream(ctx context.Context) {
+func (r *speedBillingRuntime) readStream(ctx context.Context, firstRead []redis.XStream) {
 	mode := "0"
+	read := 0
+	for _, stream := range firstRead {
+		read += len(stream.Messages)
+		if len(stream.Messages) > 0 {
+			mode = stream.Messages[len(stream.Messages)-1].ID
+		}
+		r.dispatch(ctx, stream.Messages)
+	}
+	if r.config.HotSwitchEnabled && read == 0 {
+		mode = ">"
+	}
 	claimCursor := "0-0"
 	nextClaim := time.Now().Add(r.config.ClaimInterval)
 	nextMetrics := time.Time{}

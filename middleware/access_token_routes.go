@@ -124,6 +124,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/verify":                    accessTokenAnyRule,
 
 	"GET /api/billing/speed/status":                   accessTokenScopeRule("billing:read"),
+	"GET /api/billing/speed/mode":                     accessTokenScopeRule("billing:read"),
+	"PUT /api/billing/speed/mode":                     accessTokenScopeRule("billing:write"),
 	"GET /api/billing/speed/dead-letters":             accessTokenScopeRule("billing:read"),
 	"POST /api/billing/speed/dead-letters/:id/replay": accessTokenScopeRule("billing:write"),
 

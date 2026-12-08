@@ -15,6 +15,7 @@ func TestStandaloneProcessLaunchRequiresExplicitManagedProfile(t *testing.T) {
 			assert.True(t, policy.standalone())
 			assert.Equal(t, role == "worker", policy.sharedWorkers())
 			assert.Equal(t, role == "worker", policy.masterWorkers())
+			assert.Equal(t, role == "worker", policy.billingSettlementWorker())
 			assert.Equal(t, role == "gateway", policy.capabilities&capabilityGatewayIngress != 0)
 			assert.Equal(t, role == "admin", policy.capabilities&capabilityControlIngress != 0)
 		}

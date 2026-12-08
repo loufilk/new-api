@@ -749,6 +749,11 @@ func relayTokenAuth(resolve func(*gin.Context) (*model.Token, error)) func(c *gi
 			return
 		}
 		c.Set(model.GroupConfigVersionContextKey, groupRead.Version)
+		finishBillingMode, admitted := enterRequestBillingMode(c)
+		if !admitted {
+			return
+		}
+		defer finishBillingMode()
 		if interceptAuthenticatedUserCall(c) {
 			return
 		}

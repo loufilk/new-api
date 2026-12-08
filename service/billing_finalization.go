@@ -314,6 +314,7 @@ func (s *BillingSession) refundDurableLocked() {
 	// No money is changed on an unconfirmed admission. A committed v2 intent
 	// remains recoverable by its exact owner key, even if this ACK was lost.
 	s.settlementUncertain = true
+	markRelayBillingUnknown(s.relayInfo, "refund_admission_failed")
 	code, class := model.BillingRefundErrorCode(err)
 	common.SysError(fmt.Sprintf("billing refund admission unresolved: request_id=%s code=%s class=%s", receipt.RequestID, code, class))
 }

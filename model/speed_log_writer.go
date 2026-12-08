@@ -67,7 +67,7 @@ var activeSpeedLogWriter atomic.Pointer[speedLogWriter]
 // writer. Its returned stop function closes admission and drains accepted rows.
 // Log storage never becomes a synchronous dependency of a relay settlement.
 func StartSpeedLogWriter(parent context.Context) (func(context.Context) error, error) {
-	if !common.SpeedBillingEnabled() {
+	if !common.SpeedBillingRuntimeEnabled() {
 		return nil, nil
 	}
 	if parent == nil || parent.Err() != nil || LOG_DB == nil {

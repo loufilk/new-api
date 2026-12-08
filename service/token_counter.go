@@ -50,7 +50,7 @@ func EstimateRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *rela
 	if !constant.CountToken {
 		return 0, nil
 	}
-	if common.SpeedBillingEnabled() && !common.GetEnvOrDefaultBool("SPEED_BILLING_EXACT_TOKEN_ESTIMATE", false) && meta != nil {
+	if info.IsSpeedBilling(c) && !common.GetEnvOrDefaultBool("SPEED_BILLING_EXACT_TOKEN_ESTIMATE", false) && meta != nil {
 		// Count ASCII in groups of four and other Unicode code points once.
 		// Avoid loading remote media or invoking a model tokenizer before send.
 		ascii, other := 0, 0

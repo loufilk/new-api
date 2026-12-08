@@ -6,15 +6,61 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestBillingModeAdmissionAllowsTargetCancellationWithBlockedAccounts(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		accounts model.BillingModeGateSummary
+		allowed  bool
+	}{
+		{"running account keeps old mode", model.BillingModeGateSummary{Waiting: 1, Reason: "accounts_waiting_for_existing_work"}, true},
+		{"unknown account does not veto other accounts or cancellation", model.BillingModeGateSummary{Waiting: 1, Blocked: 1, Reason: "account_reconciliation_required"}, true},
+		{"uninitialized shared admission cannot accept a new target", model.BillingModeGateSummary{Reason: "admission_gate_not_ready"}, false},
+		{"lost shared state requires reconciliation", model.BillingModeGateSummary{Reason: "redis_continuity_unavailable"}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.allowed, billingModeAdmissionAvailable(test.accounts))
+		})
+	}
+}
+
+func TestBillingModeUpdateRejectsInvalidRequestsBeforeMutation(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.PUT("/mode", UpdateBillingMode)
+	for _, test := range []struct {
+		name, contentType, body, fetchSite string
+		status                             int
+	}{
+		{"form input", "application/x-www-form-urlencoded", "target_mode=speed_first&expected_revision=0", "", http.StatusUnsupportedMediaType},
+		{"cross-site", "application/json", `{"target_mode":"speed_first","expected_revision":0}`, "cross-site", http.StatusForbidden},
+		{"missing revision", "application/json", `{"target_mode":"speed_first"}`, "", http.StatusBadRequest},
+		{"invalid mode", "application/json", `{"target_mode":"other","expected_revision":0}`, "", http.StatusBadRequest},
+		{"negative revision", "application/json", `{"target_mode":"strict","expected_revision":-1}`, "", http.StatusBadRequest},
+		{"unknown authority field", "application/json", `{"target_mode":"speed_first","expected_revision":0,"runtime_ready":true}`, "", http.StatusBadRequest},
+		{"multiple bodies", "application/json", `{"target_mode":"speed_first","expected_revision":0}{}`, "", http.StatusBadRequest},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPut, "/mode", strings.NewReader(test.body))
+			request.Header.Set("Content-Type", test.contentType)
+			request.Header.Set("Sec-Fetch-Site", test.fetchSite)
+			response := httptest.NewRecorder()
+			engine.ServeHTTP(response, request)
+			assert.Equal(t, test.status, response.Code)
+		})
+	}
+}
 
 // A read-only admin instance must observe the live stream even though it has
 // never run a worker. Missing/unreachable queues must stay unknown, not zero.

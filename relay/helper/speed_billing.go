@@ -9,7 +9,7 @@ import (
 // This is an affordability estimate, not a worst-case monetary bound. It never
 // rewrites the client's output cap. Upstream usage determines the final bill.
 func speedBillingOutputEstimate(info *relaycommon.RelayInfo) int {
-	if !common.SpeedBillingEnabled() || info == nil {
+	if info == nil || !info.IsSpeedBilling(nil) {
 		return 0
 	}
 	var limit *uint

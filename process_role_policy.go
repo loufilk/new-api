@@ -123,6 +123,10 @@ func (p servingProcessPolicy) masterWorkers() bool {
 	return p.capabilities&capabilityLegacyMasterDuties != 0
 }
 
+func (p servingProcessPolicy) billingSettlementWorker() bool {
+	return p.sharedWorkers() && p.masterWorkers()
+}
+
 func (p servingProcessPolicy) description() string {
 	names := make([]string, 0, 5)
 	for _, item := range [...]struct {

@@ -25,7 +25,7 @@ func ReserveMidjourneyBilling(c *gin.Context, info *relaycommon.RelayInfo, quota
 	if info == nil || info.Billing != nil || quota < 0 || quota > common.MaxQuota || !info.IsPlayground && (info.TokenId <= 0 || info.TokenKey == "") {
 		return errors.New("invalid Midjourney reservation identity")
 	}
-	if common.SpeedBillingEnabled() {
+	if info.IsSpeedBilling(c) {
 		session, err := newSpeedBillingSession(c, info, quota, true)
 		if err != nil {
 			return err
@@ -53,7 +53,12 @@ func ReserveMidjourneyBilling(c *gin.Context, info *relaycommon.RelayInfo, quota
 	return nil
 }
 
-func PersistMidjourneyBilling(info *relaycommon.RelayInfo, task *model.Midjourney) (bool, error) {
+func PersistMidjourneyBilling(info *relaycommon.RelayInfo, task *model.Midjourney) (applied bool, handoffErr error) {
+	defer func() {
+		if handoffErr != nil {
+			markRelayBillingUnknown(info, "midjourney_handoff_failed")
+		}
+	}()
 	if info == nil {
 		return false, errors.New("missing Midjourney billing identity")
 	}
@@ -75,7 +80,7 @@ func PersistMidjourneyBilling(info *relaycommon.RelayInfo, task *model.Midjourne
 	session.taskOwned = true
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	applied, err := model.CommitMidjourneyBilling(ctx, receipt, task)
+	applied, err = model.CommitMidjourneyBilling(ctx, receipt, task)
 	if err != nil {
 		code, class := model.BillingRefundErrorCode(err)
 		logger.LogError(context.Background(), fmt.Sprintf("event=midjourney_handoff_unconfirmed request_id=%q code=%s class=%s action=manual_reconciliation", receipt.RequestID, code, class))

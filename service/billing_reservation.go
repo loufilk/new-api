@@ -422,6 +422,7 @@ func (s *BillingSession) refundFailedInitialReservation(receipt model.BillingFin
 	if code == "owner_missing" {
 		return
 	}
+	markRelayBillingUnknown(s.relayInfo, "initial_refund_admission_failed")
 	logInitialReservationRefundFailure(receipt.RequestID, "refund_admission", err)
 	ctx, cancel = context.WithTimeout(context.Background(), time.Second)
 	defer cancel()

@@ -1,0 +1,24 @@
+[SYS] 2026/12/08 - 15:58:58 | system is already initialized at: 2026-12-08 15:58:51 +0900 JST
+[SYS] 2026/12/08 - 15:58:58 | SYNC_FREQUENCY not set, use default value 60
+[SYS] 2026/12/08 - 15:58:58 | Redis is enabled
+[SYS] 2026/12/08 - 15:58:58 | i18n initialized with languages: zh-CN, zh-TW, en
+[SYS] 2026/12/08 - 15:58:58 | Loaded 0 custom OAuth providers
+[SYS] 2026/12/08 - 15:58:58 | New API v1.0.0-rc.51.chuanapi.im.24 started
+[SYS] 2026/12/08 - 15:58:58 | serving process role=combined profile= capabilities=gateway-http,control-http,local-lifecycle-and-drain,shared-durable-workers,legacy-master-duties
+[SYS] 2026/12/08 - 15:58:58 | memory cache enabled
+[SYS] 2026/12/08 - 15:58:58 | sync frequency: 60 seconds
+[SYS] 2026/12/08 - 15:58:58 | channels synced from database
+2026/12/08 15:58:58 WARNING: TRUSTED_PROXIES is unset or blank; trusting loopback, RFC 1918, and IPv6 ULA proxy addresses for compatibility. Set TRUSTED_PROXIES=none to trust no proxies, or configure explicit proxy IPs/CIDRs to replace these defaults.
+2026/12/08 15:58:58 route ip+net: netlinkrib: operation not permitted
+
+  [33mWarning: Refresh cookie is not secure and refresh/logout Origin validation is disabled. Please set SESSION_COOKIE_SECURE=true in production.[0m
+
+
+  [32mNew API v1.0.0-rc.51.chuanapi.im.24[0m  ready in 236 ms
+
+  ➜  [1mLocal:  [0m http://127.0.0.1:56563/
+
+[GIN] 2026/12/08 - 15:58:58 | web | 202612080658581413755958268d9d6NnWTGi6l | 200 |     596.138µs |       127.0.0.1 |     GET /api/readyz
+[GIN] 2026/12/08 - 15:58:58 | api | 202612080658581426986088268d9d6RnDatAo3 | 200 |    3.584909ms |       127.0.0.1 |     GET /api/billing/speed/mode
+[SYS] 2026/12/08 - 15:58:58 | received signal: terminated, shutting down...
+[SYS] 2026/12/08 - 15:58:58 | server exited

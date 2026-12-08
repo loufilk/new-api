@@ -40,6 +40,7 @@ import {
 
 import { SpeedBillingPanel } from '..'
 import type { SpeedBillingDeadLetter, SpeedBillingStatus } from '../api'
+import { disabledBillingModeFixture } from './mode-fixture'
 
 const clients: QueryClient[] = []
 const statusFixture: SpeedBillingStatus = {
@@ -151,6 +152,9 @@ function renderPanel(
   })
   clients.push(client)
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/billing/speed/mode') {
+      return { data: { success: true, data: disabledBillingModeFixture } }
+    }
     if (url === '/api/billing/speed/status') {
       return {
         data: {

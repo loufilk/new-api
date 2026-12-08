@@ -18,7 +18,7 @@ start, and finish those owners before closing shared pools. The existing
 projection/exporter commands continue using their own durable consumer claims;
 this profile does not silently enable additional ClickHouse consumers.
 
-Only `imagegen` and `chuanapi` extensions are in this core build manifest. Every
+The `imagegen`, `chuanapi` and `canvaslink` extensions are in this core build manifest. Every
 route and lifecycle contribution must declare its process owner. An unknown
 extension, missing owner, or worker-owned business HTTP surface rejects startup.
 Schema and data migration descriptors execute only in the separate migrator.

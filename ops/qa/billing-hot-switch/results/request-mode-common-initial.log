@@ -1,0 +1,6 @@
+ok      github.com/QuantumNous/new-api/common   0.010s
+ok      github.com/QuantumNous/new-api/relay/common     0.008s
+# github.com/QuantumNous/new-api/service
+service/task_billing_commit.go:9:2: "github.com/QuantumNous/new-api/common" imported and not used
+FAIL    github.com/QuantumNous/new-api/relay/helper [build failed]
+FAIL

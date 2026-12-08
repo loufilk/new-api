@@ -1,0 +1,6 @@
+[SYS] 2026/12/08 - 15:58:58 | system is already initialized at: 2026-12-08 15:58:51 +0900 JST
+[SYS] 2026/12/08 - 15:58:58 | SYNC_FREQUENCY not set, use default value 60
+[SYS] 2026/12/08 - 15:58:58 | Redis is enabled
+[SYS] 2026/12/08 - 15:58:58 | i18n initialized with languages: zh-CN, zh-TW, en
+[SYS] 2026/12/08 - 15:58:58 | Loaded 0 custom OAuth providers
+[FATAL] 2026/12/08 - 15:58:58 | [initialize billing mode handover: billing mode admission is unavailable: installed_gate_cannot_be_bypassed]

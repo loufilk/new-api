@@ -103,6 +103,9 @@ var refundFixtureTopology = map[string][]string{
 	"TestStreamFailureWithoutUsageRefundsReservationOnce": {
 		"",
 	},
+	"TestBillingModeLegacyRefundKeepsOriginalAdmissionOwner": {
+		"",
+	},
 	"TestBillingFinalizationSessionDatabaseMatrix": {
 		"",
 		"production_finalization",

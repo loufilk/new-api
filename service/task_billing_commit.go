@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/moneyport"
@@ -27,6 +26,7 @@ func PersistTaskBillingAndLog(c *gin.Context, info *relaycommon.RelayInfo, task 
 	if c == nil || info == nil || task == nil {
 		return errors.New("missing task billing handoff")
 	}
+	info.RequestBillingMode(c)
 	if _, ok := info.Billing.(*BillingSession); info.Billing != nil && !ok {
 		return errors.New("task funding does not support an atomic handoff")
 	}
@@ -45,7 +45,7 @@ func persistTaskBilling(info *relaycommon.RelayInfo, task *model.Task, log *task
 		if task.Quota != 0 {
 			return errors.New("charged task has no billing session")
 		}
-		if common.SpeedBillingEnabled() {
+		if info.IsSpeedBilling(nil) {
 			return persistFreeSpeedTaskBilling(info, task, log, omits...)
 		}
 		// Free submissions still use the unique request owner: an uncertain
@@ -144,7 +144,12 @@ func persistTaskBilling(info *relaycommon.RelayInfo, task *model.Task, log *task
 // whose task handoff failed after its delivery. It preserves a committed task's
 // owner after a lost ACK; otherwise funds, usage and main-DB log settle together
 // without inventing a task row. An incomplete stream must never call this.
-func SettleDeliveredTaskBilling(c *gin.Context, info *relaycommon.RelayInfo, task *model.Task, omits ...string) error {
+func SettleDeliveredTaskBilling(c *gin.Context, info *relaycommon.RelayInfo, task *model.Task, omits ...string) (settleErr error) {
+	defer func() {
+		if settleErr != nil {
+			markRelayBillingUnknown(info, "delivered_task_settlement_failed")
+		}
+	}()
 	if c == nil || info == nil || task == nil || info.TaskRelayInfo == nil || info.ChannelMeta == nil || !c.Writer.Written() ||
 		(task.Status != model.TaskStatusSuccess && task.Status != model.TaskStatusFailure) ||
 		task.UserId != info.UserId || task.ChannelId != info.ChannelId || task.TaskID != info.PublicTaskID ||
@@ -252,9 +257,13 @@ func PreserveUnknownBillingDelivery(info *relaycommon.RelayInfo) {
 	}
 	s, ok := info.Billing.(*BillingSession)
 	if !ok {
+		markRelayBillingUnknown(info, "upstream_delivery_unknown")
 		return
 	}
 	s.mu.Lock()
+	if !s.settled && !s.refunded && !s.taskOwned {
+		markRelayBillingUnknown(info, "upstream_delivery_unknown")
+	}
 	if s.speed != nil {
 		if s.settled || s.refunded || s.taskOwned {
 			s.mu.Unlock()

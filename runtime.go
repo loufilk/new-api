@@ -124,6 +124,15 @@ func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balance
 	}
 	if policy.sharedWorkers() {
 		startExtensionRuntimeWorkers(app.workers)
+		if common.BillingHotSwitchEnabled() {
+			app.workers.Go("billing-mode-handover", func(schedule, work context.Context) {
+				lifecycle.Periodic(schedule, work, func() time.Duration { return time.Second }, false, func(ctx context.Context) {
+					if err := model.AdvanceBillingModeAccounts(ctx, 128); err != nil {
+						common.SysError("billing mode handover deferred: " + common.MaskSensitiveLogInfo(err.Error()))
+					}
+				})
+			})
+		}
 	}
 	controller.StartProcessRuntimeWorkers(app.workers, balanceInterval, !policy.standalone())
 	service.StartProcessRuntimeWorkers(app.workers, policy.sharedWorkers(), policy.masterWorkers())
@@ -167,6 +176,9 @@ func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balance
 // within the hard bounds. It does not prove untracked legacy writers stopped.
 // If false, the caller must not explicitly close shared pools under live work.
 func (app *applicationRuntime) Shutdown(server *http.Server) bool {
+	if common.BillingHotSwitchEnabled() {
+		model.SetBillingModeRuntimeReady(false, "process_draining")
+	}
 	if app.writerObservation != nil && !app.writerObservation.beginShutdown() {
 		return false
 	}

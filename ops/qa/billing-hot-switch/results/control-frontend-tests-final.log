@@ -1,0 +1,12 @@
+
+ RUN  v5.1.1 /workspace/scratch/328e9eb62cbf/new-api/web
+
+
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+   Start at  15:26:06
+   Duration  10.47s (import 48%, tests 21%, environment 17%, transform 8%, setup 5%)
+
+     Import  181 modules were evaluated 301 times · 4.85s total, 48% of tracked time
+             ~1.93s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation

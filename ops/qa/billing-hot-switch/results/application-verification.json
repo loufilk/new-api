@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "checks": [
+    "managed_migration_fresh_separate_pg_log_database",
+    "managed_migration_repeat_separate_pg_log_database",
+    "full_application_health_and_readiness",
+    "mode_status_rejects_anonymous_request",
+    "root_mode_update_and_node_ack_without_process_restart",
+    "real_http_revision_conflict",
+    "reverse_mode_update_without_process_restart",
+    "same_binary_restart_restores_control_revision",
+    "mode_status_has_no_orm_mapping_errors",
+    "installed_gate_cannot_be_disabled_on_restart"
+  ],
+  "count": 10,
+  "fixture": "owned_loopback_postgresql_18.6_redis_8.8.0",
+  "log_database": "independent_postgresql",
+  "binary": "new-api-hot-switch"
+}

@@ -22,7 +22,7 @@ func setProcessRouterWithRegistry(engine *gin.Engine, assets WebAssets, role ext
 		return errors.New("router: invalid standalone process composition")
 	}
 	// This is the reviewed core build manifest, including schema-only modules.
-	if err := registry.ValidateStandaloneManifest([]string{"imagegen", "chuanapi"}); err != nil {
+	if err := registry.ValidateStandaloneManifest([]string{"imagegen", "chuanapi", "canvaslink"}); err != nil {
 		return err
 	}
 	if role == extension.ProcessWorker {

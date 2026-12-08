@@ -1,0 +1,2 @@
+$ tsc -b --force --pretty false
+error: script "check" was terminated by signal SIGKILL (Forced quit)

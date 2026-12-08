@@ -1,0 +1,22 @@
+=== RUN   TestResponsesWSMessageSizeLimit
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:   export GIN_MODE=release
+ - using code:  gin.SetMode(gin.ReleaseMode)
+
+--- PASS: TestResponsesWSMessageSizeLimit (0.01s)
+=== RUN   TestResponsesWSPanicKeepsOriginalBillingAdmission
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:   export GIN_MODE=release
+ - using code:  gin.SetMode(gin.ReleaseMode)
+
+--- PASS: TestResponsesWSPanicKeepsOriginalBillingAdmission (0.00s)
+=== RUN   TestResponsesWSCallPanicKeepsOriginalBillingAdmission
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:   export GIN_MODE=release
+ - using code:  gin.SetMode(gin.ReleaseMode)
+
+--- PASS: TestResponsesWSCallPanicKeepsOriginalBillingAdmission (0.00s)
+=== RUN   TestResponsesWSShutdownInterruptsBusyWriter
+--- PASS: TestResponsesWSShutdownInterruptsBusyWriter (0.00s)
+PASS
+ok      github.com/QuantumNous/new-api/relay    0.105s

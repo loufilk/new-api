@@ -22,6 +22,11 @@ const ContextKeyUserCallWebSocket = "user_call_interception_websocket"
 // Register it after UserAuth/SessionAuth and before any distribution or billing.
 func UserCallInterception() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		finishBillingMode, admitted := enterRequestBillingMode(c)
+		if !admitted {
+			return
+		}
+		defer finishBillingMode()
 		if interceptAuthenticatedUserCall(c) {
 			return
 		}

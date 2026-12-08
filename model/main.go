@@ -433,6 +433,14 @@ func migrateMainSchema(strict bool) error {
 	if err != nil {
 		return err
 	}
+	if common.BillingHotSwitchEnabled() {
+		if err := MigrateSpeedBilling(DB); err != nil {
+			return err
+		}
+		if err := MigrateBillingModeAccounts(DB); err != nil {
+			return err
+		}
+	}
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
 	}

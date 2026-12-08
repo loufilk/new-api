@@ -1,0 +1,6 @@
+COMMAND ['go', 'test', '-p', '1', '-tags', 'api_only', '-ldflags=-s -w', '-count=1', '-timeout=180s', '-run', '^Test(ServingProcessPolicyDefaultPreservesLegacyRoles|StandaloneProcessLaunchRequiresExplicitManagedProfile)$', 'process_role_policy.go', 'process_role_policy_test.go', 'process_role_launch_test.go']
+ok      command-line-arguments  0.017s
+RETURN 0
+COMMAND ['go', 'test', '-p', '1', '-tags', 'api_only', '-ldflags=-s -w', '-count=1', '-run', '^TestStandalone(ProcessesMountTheirActualRouteFamilies|AdminRejectsPaidDispatchBeforeAnyHandler|GatewayNeverFallsThroughControlPathsToPlugins)$', '-timeout=180s', './router']
+ok      github.com/QuantumNous/new-api/router   0.108s
+RETURN 0

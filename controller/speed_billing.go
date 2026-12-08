@@ -2,6 +2,8 @@ package controller
 
 import (
 	"context"
+	"errors"
+	"mime"
 	"net/http"
 	"os"
 	"strconv"
@@ -14,6 +16,121 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
+
+type billingModeStatus struct {
+	model.BillingModeControl
+	Enabled    bool                                `json:"enabled"`
+	State      string                              `json:"state"`
+	Ready      bool                                `json:"ready"`
+	CanSwitch  bool                                `json:"can_switch"`
+	NodesReady bool                                `json:"nodes_ready"`
+	Reason     string                              `json:"reason,omitempty"`
+	Local      model.BillingModeNodeAcknowledgment `json:"local"`
+	Nodes      []model.BillingModeNodeStatus       `json:"nodes"`
+	Accounts   *model.BillingModeGateSummary       `json:"accounts"`
+}
+
+func billingModeAdmissionAvailable(accounts model.BillingModeGateSummary) bool {
+	switch accounts.Reason {
+	case "", "accounts_waiting_for_existing_work", "account_reconciliation_required":
+		return true
+	default:
+		return false
+	}
+}
+
+func GetBillingModeStatus(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+	defer cancel()
+	control, err := model.GetBillingModeControl(ctx)
+	if err != nil {
+		common.ApiErrorStatus(c, http.StatusServiceUnavailable, common.NewMessage("Billing mode status is temporarily unavailable."))
+		return
+	}
+	nodes, nodesReady, err := model.GetBillingModeNodes(ctx, control)
+	if err != nil {
+		common.ApiErrorStatus(c, http.StatusServiceUnavailable, common.NewMessage("Billing mode status is temporarily unavailable."))
+		return
+	}
+	status := billingModeStatus{BillingModeControl: control, Enabled: common.BillingHotSwitchEnabled(), State: "pending",
+		Nodes: nodes, NodesReady: nodesReady, Local: model.BillingModeRuntimeStatus()}
+	status.CanSwitch = status.Enabled && status.Local.RuntimeReady && nodesReady &&
+		status.Local.ControlRevision == control.Revision && status.Local.TargetMode == control.TargetMode
+	if !status.Enabled {
+		status.State, status.Reason = "disabled", "Billing mode switching is not enabled on this node."
+	} else if !status.Local.RuntimeReady {
+		status.State, status.Reason = "blocked", "Billing mode switching is not ready on this node."
+	}
+	for _, node := range nodes {
+		if status.Enabled && (!node.Online || !node.Capable || !node.RuntimeReady) {
+			status.State, status.Reason = "blocked", "Billing mode switching requires ready gateways and workers on every active node."
+		}
+	}
+	if status.Enabled {
+		accounts, err := model.BillingModeGateStatusForControl(ctx, control)
+		if err != nil {
+			status.State, status.Reason, status.CanSwitch = "blocked", "Account transition status is temporarily unavailable.", false
+		} else {
+			status.Accounts = &accounts
+			if !billingModeAdmissionAvailable(accounts) {
+				status.State, status.Reason, status.CanSwitch = "blocked", "Account transition status is temporarily unavailable.", false
+			} else if accounts.Blocked > 0 {
+				status.State, status.Reason = "blocked", "Some accounts need attention before their billing mode can change."
+			} else if status.CanSwitch && accounts.Ready {
+				status.State, status.Ready = "ready", true
+			}
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": status})
+}
+
+func UpdateBillingMode(c *gin.Context) {
+	mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		common.ApiErrorStatus(c, http.StatusUnsupportedMediaType, common.NewMessage("A JSON request is required"))
+		return
+	}
+	if c.GetHeader("Sec-Fetch-Site") == "cross-site" {
+		common.ApiErrorStatus(c, http.StatusForbidden, common.NewMessage("request origin is not allowed"))
+		return
+	}
+	var request struct {
+		TargetMode       string `json:"target_mode"`
+		ExpectedRevision *int64 `json:"expected_revision"`
+	}
+	if common.DecodeJsonStrict(http.MaxBytesReader(c.Writer, c.Request.Body, 2048), &request) != nil ||
+		request.ExpectedRevision == nil || *request.ExpectedRevision < 0 || *request.ExpectedRevision > common.MaxWalletQuota ||
+		(request.TargetMode != common.BillingModeStrict && request.TargetMode != common.BillingModeSpeedFirst) {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid billing mode configuration."))
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+	if common.BillingHotSwitchEnabled() {
+		accounts, err := model.BillingModeGateStatus(ctx)
+		if err != nil || !billingModeAdmissionAvailable(accounts) {
+			common.ApiErrorStatus(c, http.StatusServiceUnavailable, common.NewMessage("Account transition status is temporarily unavailable."))
+			return
+		}
+	}
+	control, err := model.UpdateBillingModeControl(ctx, request.TargetMode, *request.ExpectedRevision, c.GetInt("id"))
+	if err != nil {
+		status, message := http.StatusServiceUnavailable, "Billing mode status is temporarily unavailable."
+		switch {
+		case errors.Is(err, model.ErrBillingModeRevisionConflict):
+			status, message = http.StatusConflict, model.ErrBillingModeRevisionConflict.Error()
+		case errors.Is(err, model.ErrBillingModeClusterNotReady):
+			status, message = http.StatusConflict, model.ErrBillingModeClusterNotReady.Error()
+		case errors.Is(err, model.ErrBillingModeUnavailable):
+			message = model.ErrBillingModeUnavailable.Error()
+		case errors.Is(err, model.ErrBillingModeControlInvalid):
+			status, message = http.StatusBadRequest, model.ErrBillingModeControlInvalid.Error()
+		}
+		common.ApiErrorStatus(c, status, common.NewMessage(message))
+		return
+	}
+	common.ApiSuccessT(c, "Billing mode change requested.", control)
+}
 
 // These routes use the existing administrator authentication and audit chain.
 // Counters describe this process. Queue observations are read independently so

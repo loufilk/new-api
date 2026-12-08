@@ -35,10 +35,11 @@ const (
 // whose sync task id is at most Revision. Errors lists the items of the topic
 // the node failed to load, by key.
 type NodeSyncTopicState struct {
-	Revision  int64             `json:"revision"`
-	AppliedAt int64             `json:"applied_at"`
-	Error     string            `json:"error,omitempty"`
-	Errors    map[string]string `json:"errors,omitempty"`
+	Revision    int64                                `json:"revision"`
+	AppliedAt   int64                                `json:"applied_at"`
+	Error       string                               `json:"error,omitempty"`
+	Errors      map[string]string                    `json:"errors,omitempty"`
+	BillingMode *model.BillingModeNodeAcknowledgment `json:"billing_mode,omitempty"`
 }
 
 type nodeSyncRegistry struct {
@@ -92,6 +93,10 @@ func NodeSyncStates() map[string]NodeSyncTopicState {
 	states := make(map[string]NodeSyncTopicState, len(nodeSync.states))
 	for topic, state := range nodeSync.states {
 		state.Errors = maps.Clone(state.Errors)
+		if topic == model.SyncTopicBillingMode {
+			ack := model.BillingModeRuntimeStatus()
+			state.BillingMode = &ack
+		}
 		states[topic] = state
 	}
 	return states
@@ -125,7 +130,11 @@ func SyncTopicLoadFailed(topic string, err error) {
 // RunNodeSync records startup revisions and reloads changes on this node. The
 // gateway lifecycle stops scheduling and joins this worker before closing DBs.
 func RunNodeSync(schedule, work context.Context) {
+	RegisterSyncTopic(model.SyncTopicBillingMode, model.ReloadBillingModeControl)
 	applyStartupSyncRevisions()
+	if work.Err() == nil {
+		reportSystemInstanceWithLog()
+	}
 	lifecycle.Periodic(schedule, work, func() time.Duration { return nodeSyncInterval }, false, func(ctx context.Context) {
 		if syncNodeTopics(ctx) && ctx.Err() == nil {
 			reportSystemInstanceWithLog()
@@ -331,7 +340,10 @@ func GetNodeSyncStatus() (NodeSyncStatus, error) {
 		for _, topic := range status.Topics {
 			state, kept := applied[index][topic.Topic]
 			synced := kept && state.AppliedAt != 0 && state.Revision >= topic.Revision
-			if !kept {
+			if topic.Topic == model.SyncTopicBillingMode {
+				synced = synced && node.Online && state.Error == "" && state.BillingMode != nil &&
+					state.BillingMode.Capability == model.BillingModeCapability && state.BillingMode.RuntimeReady
+			} else if !kept {
 				// A node that reports other topics does not keep this one; a
 				// node without any sync state predates node sync.
 				synced = len(applied[index]) > 0
@@ -378,13 +390,11 @@ func finishAppliedSyncTasks() {
 		return
 	}
 	now := common.GetTimestamp()
-	online := make([]*model.SystemInstance, 0, len(instances))
+	registered := make([]*model.SystemInstance, 0, len(instances))
 	applied := make([]map[string]NodeSyncTopicState, 0, len(instances))
 	for _, instance := range instances {
-		if now-instance.LastSeenAt <= model.SystemInstanceStaleAfterSeconds {
-			online = append(online, instance)
-			applied = append(applied, systemInstanceSyncStates(instance))
-		}
+		registered = append(registered, instance)
+		applied = append(applied, systemInstanceSyncStates(instance))
 	}
 	for _, taskType := range taskTypes {
 		task := newest[taskType]
@@ -394,14 +404,23 @@ func finishAppliedSyncTasks() {
 		topic, _ := model.SyncTaskTopic(taskType)
 		var revisions []int64
 		var failures []string
-		for index, instance := range online {
+		for index, instance := range registered {
+			online := now-instance.LastSeenAt <= model.SystemInstanceStaleAfterSeconds
+			if !online && topic != model.SyncTopicBillingMode {
+				continue
+			}
 			state, kept := applied[index][topic]
-			if !kept {
+			if !kept && topic != model.SyncTopicBillingMode {
 				continue
 			}
 			revision := state.Revision
 			if state.AppliedAt == 0 {
 				revision = 0
+			}
+			if topic == model.SyncTopicBillingMode && (!online || !kept || state.Error != "" || state.BillingMode == nil ||
+				state.BillingMode.Capability != model.BillingModeCapability || !state.BillingMode.RuntimeReady) {
+				revision = 0
+				failures = append(failures, instance.NodeName+": billing mode capability is not ready")
 			}
 			revisions = append(revisions, revision)
 			if state.Error != "" && revision < task.ID {

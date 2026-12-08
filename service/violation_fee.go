@@ -98,15 +98,18 @@ func ChargeViolationFeeIfNeeded(ctx *gin.Context, relayInfo *relaycommon.RelayIn
 		return false
 	}
 
-	speed := common.SpeedBillingEnabled() || IsSpeedBillingSession(relayInfo)
+	mode := relayBillingMode(ctx, relayInfo)
+	speed := mode == common.BillingModeSpeedFirst
 	if speed {
 		if err := enqueueSpeedViolationFee(relayInfo, feeQuota); err != nil {
+			markRelayBillingUnknown(relayInfo, "violation_fee_failed")
 			logger.LogError(ctx, common.LogText("failed to charge violation fee: %s", err.Error()))
 			return false
 		}
 	} else {
 		result, err := postConsumeQuotaWithWalletCommitPurpose(relayInfo, feeQuota, 0, true, "", "violation_fee", nil)
 		if err != nil {
+			markRelayBillingUnknown(relayInfo, "violation_fee_failed")
 			logger.LogError(ctx, common.LogText("failed to charge violation fee: %s", err.Error()))
 			return false
 		}
@@ -139,6 +142,7 @@ func ChargeViolationFeeIfNeeded(ctx *gin.Context, relayInfo *relaycommon.RelayIn
 
 	attachQuotaSaturation(ctx, relayInfo, other)
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
+		BillingMode:    mode,
 		ChannelId:      relayInfo.ChannelId,
 		ModelName:      relayInfo.OriginModelName,
 		TokenName:      tokenName,

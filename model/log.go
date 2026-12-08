@@ -100,8 +100,12 @@ func ensureLogRequestId(log *Log) {
 }
 
 func createLog(log *Log) error {
+	return createLogWithBillingMode(log, common.RequestBillingMode(nil).Mode)
+}
+
+func createLogWithBillingMode(log *Log, mode string) error {
 	ensureLogRequestId(log)
-	if common.SpeedBillingEnabled() {
+	if mode == common.BillingModeSpeedFirst {
 		enqueueSpeedLog(log)
 		return nil
 	}
@@ -309,10 +313,11 @@ func RecordTopupLog(userId int, content *common.Message, callerIp string, paymen
 
 func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string, tokenName string, content string, tokenId int, useTimeSeconds int,
 	isStream bool, group string, other *LogOther) {
+	mode := common.GinRequestBillingMode(c).Mode
 	if common.IsPrivateKeyDiagnosticLog(c) {
 		content = "Key diagnostic relay request failed"
 	}
-	if !common.SpeedBillingEnabled() || common.DebugEnabled {
+	if mode != common.BillingModeSpeedFirst || common.DebugEnabled {
 		logger.LogInfo(c, common.LogText("record error log: userId=%d, channelId=%d, modelName=%s, tokenName=%s, content=%s", userId, channelId, modelName, tokenName, common.LocalLogPreview(content)))
 	}
 	username := c.GetString("username")
@@ -347,13 +352,16 @@ func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string,
 		UpstreamRequestId: common.RedactPrivateKeyDiagnosticSecrets(c, upstreamRequestId),
 		Other:             otherStr,
 	}
-	err := createLog(log)
+	err := createLogWithBillingMode(log, mode)
 	if err != nil {
 		logger.LogError(c, common.LogText("failed to record log: %s", err.Error()))
 	}
 }
 
 type RecordConsumeLogParams struct {
+	// BillingMode follows the request's original session. Empty callers use
+	// the request context, never the default at the time a stream completes.
+	BillingMode      string            `json:"-"`
 	ChannelId        int               `json:"channel_id"`
 	PromptTokens     int               `json:"prompt_tokens"`
 	CompletionTokens int               `json:"completion_tokens"`
@@ -392,7 +400,11 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 	if !common.LogConsumeEnabled {
 		return
 	}
-	if !common.SpeedBillingEnabled() || common.DebugEnabled {
+	mode := params.BillingMode
+	if mode != common.BillingModeStrict && mode != common.BillingModeSpeedFirst {
+		mode = common.GinRequestBillingMode(c).Mode
+	}
+	if mode != common.BillingModeSpeedFirst || common.DebugEnabled {
 		logger.LogInfo(c, common.LogText("record consume log: userId=%d, params=%s", userId, common.GetJsonString(params)))
 	}
 	username := c.GetString("username")
@@ -400,6 +412,10 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
 	createdAt := common.GetTimestamp()
 	other := params.Other
+	if other == nil {
+		other = NewLogOther()
+	}
+	other.SetAdmin("accounting_mode", mode)
 	content := common.RedactPrivateKeyDiagnosticSecrets(c, other.setContent(params.Content))
 	otherStr := common.RedactPrivateKeyDiagnosticSecrets(c, other.JSONString())
 	// 判断是否需要记录 IP
@@ -430,11 +446,11 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 		UpstreamRequestId: common.RedactPrivateKeyDiagnosticSecrets(c, upstreamRequestId),
 		Other:             otherStr,
 	}
-	err := createLog(log)
+	err := createLogWithBillingMode(log, mode)
 	if err != nil {
 		logger.LogError(c, common.LogText("failed to record log: %s", err.Error()))
 	}
-	if logType == LogTypeConsume && common.DataExportEnabled && !common.SpeedBillingEnabled() {
+	if logType == LogTypeConsume && common.DataExportEnabled && mode == common.BillingModeStrict {
 		var cacheReadTokens, cacheCreationTokens int
 		if other != nil {
 			cacheReadTokens, _ = other.public["cache_tokens"].(int)
@@ -463,7 +479,7 @@ func recordUsageLog(c *gin.Context, userId int, params RecordConsumeLogParams, l
 // that snapshot in speed mode, avoiding another Redis/PG read just for logging.
 // Missing or differently owned contexts default to not recording an IP.
 func shouldRecordRequestLogIP(c *gin.Context, userID int) bool {
-	if common.SpeedBillingEnabled() {
+	if common.GinRequestBillingMode(c).IsSpeed() {
 		if c == nil || c.GetInt("id") != userID {
 			return false
 		}
@@ -475,6 +491,10 @@ func shouldRecordRequestLogIP(c *gin.Context, userID int) bool {
 }
 
 type RecordTaskBillingLogParams struct {
+	// BillingMode is copied from the persisted task's financial identity.
+	// Legacy callers without a mode retain strict accounting unless their
+	// original speed operation ID identifies the asynchronous producer.
+	BillingMode       string
 	Username          string
 	TokenName         string
 	RequestID         string
@@ -500,12 +520,19 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 	if params.LogType == LogTypeConsume && !common.LogConsumeEnabled {
 		return
 	}
+	mode := params.BillingMode
+	if mode != common.BillingModeStrict && mode != common.BillingModeSpeedFirst {
+		mode = common.BillingModeStrict
+		if strings.HasPrefix(params.OperationID, "speed:") {
+			mode = common.BillingModeSpeedFirst
+		}
+	}
 	username := params.Username
-	if username == "" && !common.SpeedBillingEnabled() {
+	if username == "" && mode == common.BillingModeStrict {
 		username, _ = GetUsernameById(params.UserId, false)
 	}
 	tokenName := params.TokenName
-	if tokenName == "" && params.TokenId > 0 && !common.SpeedBillingEnabled() {
+	if tokenName == "" && params.TokenId > 0 && mode == common.BillingModeStrict {
 		if token, err := GetTokenById(params.TokenId); err == nil {
 			tokenName = token.Name
 		}
@@ -515,6 +542,7 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 	if other == nil {
 		other = NewLogOther()
 	}
+	other.SetAdmin("accounting_mode", mode)
 	if params.OperationID != "" {
 		other.SetAdmin("financial_operation_id", params.OperationID)
 	}
@@ -538,11 +566,11 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 		log.RequestId = BillingTokenFingerprint(params.OperationID)
 	}
 	log.UpstreamRequestId, log.Ip = params.UpstreamRequestID, params.IP
-	err := createLog(log)
+	err := createLogWithBillingMode(log, mode)
 	if err != nil {
 		common.SysLog(common.LogText("failed to record task billing log: %s", err.Error()))
 	}
-	if params.LogType == LogTypeConsume && common.DataExportEnabled && !common.SpeedBillingEnabled() && !strings.HasPrefix(params.OperationID, "speed:") {
+	if params.LogType == LogTypeConsume && common.DataExportEnabled && mode == common.BillingModeStrict {
 		nodeName := params.NodeName
 		if nodeName == "" {
 			nodeName = common.NodeName

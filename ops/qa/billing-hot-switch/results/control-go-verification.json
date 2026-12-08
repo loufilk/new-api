@@ -1,0 +1,209 @@
+{
+  "recorded_at": "2026-12-08T14:33:28.988651+08:00",
+  "scope": "billing-mode durable control, node capability/ACK, administrator API and UI contracts",
+  "checks": [
+    {
+      "job": "dashboard-1model",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-run",
+        "^TestBillingModeControl",
+        "-timeout=180s",
+        "./model"
+      ],
+      "returncode": 0,
+      "seconds": 87.365,
+      "log": "control-1model.log",
+      "resource_environment": {},
+      "database": "isolated PostgreSQL 18.6 on loopback; synthetic QA databases",
+      "result": "passed"
+    },
+    {
+      "job": "dashboard-2sync",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-run",
+        "^TestBillingModeSyncRequiresExplicitCapabilityFromEveryOnlineNode$",
+        "-timeout=180s",
+        "./service"
+      ],
+      "returncode": 0,
+      "seconds": 31.422,
+      "log": "control-2sync.log",
+      "resource_environment": {},
+      "database": "isolated PostgreSQL 18.6 on loopback; synthetic QA databases",
+      "result": "passed"
+    },
+    {
+      "job": "dashboard-3controller",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-run",
+        "^TestBillingModeUpdateRejectsInvalidRequestsBeforeMutation$",
+        "-timeout=180s",
+        "./controller"
+      ],
+      "returncode": 1,
+      "seconds": 70.503,
+      "log": "control-3controller.log",
+      "resource_environment": {},
+      "database": "isolated PostgreSQL 18.6 on loopback; synthetic QA databases",
+      "result": "OpenAI SDK v3 compiler killed by resource limit before controller test execution"
+    },
+    {
+      "job": "dashboard-4routes",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-run",
+        "^Test(SpeedBillingRoutesRequireAdminAndExplicitScope|AccessTokenRouteRulesCoverEveryDashboardRoute)$",
+        "-timeout=180s",
+        "./router"
+      ],
+      "returncode": 0,
+      "seconds": 39.567,
+      "log": "control-4routes.log",
+      "resource_environment": {},
+      "database": "isolated PostgreSQL 18.6 on loopback; synthetic QA databases",
+      "result": "passed"
+    },
+    {
+      "job": "dashboard-5model-stale",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-run",
+        "^TestBillingModeControlPostgresMissingCapabilityAndMissingWorkerBlockChanges$",
+        "-timeout=180s",
+        "./model"
+      ],
+      "returncode": 0,
+      "seconds": 9.037,
+      "log": "control-5model-stale.log",
+      "resource_environment": {},
+      "database": "isolated PostgreSQL 18.6 on loopback; synthetic QA databases",
+      "result": "passed"
+    },
+    {
+      "job": "dashboard-6sync-stale",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-run",
+        "^TestBillingModeSyncRequiresExplicitCapabilityFromEveryOnlineNode$",
+        "-timeout=180s",
+        "./service"
+      ],
+      "returncode": 0,
+      "seconds": 8.404,
+      "log": "control-6sync-stale.log",
+      "resource_environment": {},
+      "database": "isolated PostgreSQL 18.6 on loopback; synthetic QA databases",
+      "result": "passed"
+    },
+    {
+      "job": "dashboard-7controller",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-run",
+        "^TestBillingMode(UpdateRejectsInvalidRequestsBeforeMutation|AdmissionAllowsTargetCancellationWithBlockedAccounts)$",
+        "-timeout=180s",
+        "./controller"
+      ],
+      "returncode": 1,
+      "seconds": 43.326,
+      "log": "control-7controller.log",
+      "resource_environment": {},
+      "database": "isolated PostgreSQL 18.6 on loopback; synthetic QA databases",
+      "result": "OpenAI SDK v3 compiler killed by resource limit before controller test execution"
+    },
+    {
+      "job": "dashboard-8handler-files",
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-count=1",
+        "-run",
+        "^TestBillingMode(UpdateRejectsInvalidRequestsBeforeMutation|AdmissionAllowsTargetCancellationWithBlockedAccounts)$",
+        "-timeout=180s",
+        "controller/speed_billing.go",
+        "controller/speed_billing_test.go"
+      ],
+      "returncode": 0,
+      "seconds": 29.071,
+      "log": "control-8handler-files.log",
+      "resource_environment": {
+        "GOMAXPROCS": "2",
+        "GOGC": "50"
+      },
+      "database": "isolated PostgreSQL 18.6 on loopback; synthetic QA databases",
+      "result": "passed"
+    }
+  ],
+  "controller_scope": "Original controller/speed_billing.go and controller/speed_billing_test.go passed in file-list mode. Two controller package attempts failed in unrelated OpenAI SDK compilation; no claim of full controller-package success.",
+  "source_hashes_at_report": {
+    "model/billing_mode_control.go": "8e731bcf3b541ba3d733dd8a5658e12bbd730c9b7774d0bb333fb2147e24cb7b",
+    "model/billing_mode_control_test.go": "41f9f742fe8553ebb857e4a6493699efd51690e291f6d05f16dffb3fd47f4875",
+    "controller/speed_billing.go": "ab6cf81f3a911e6cba0915069c73568248e59ffb1d089d3881e37647afb9dee2",
+    "controller/speed_billing_test.go": "79f515377ca13875c3bea286331956ca832cced7692355197a5bbc78a1a622c2",
+    "router/api-router.go": "cbe99c769c66101331b8f3a463161428b3f80dfd0e85102fadd84954728ea05b",
+    "router/speed_billing_routes_test.go": "6c99b2e3bcaf25b84e7871d6a00c3b5de484042befdf1abe9280f505af736fa7",
+    "middleware/access_token_routes.go": "d6e2e72bdaa6255e56bed9481f09078fede324e24bfd98efb2e7ea09bf253094",
+    "model/option.go": "27df7b695fcc91bcd4b73ba1be89344b9c9dccdb4cbbb122261600b3ff80a634",
+    "service/node_sync.go": "f8b525be58d3e0f0de5d5843d71664af16d66e0b320cd3ab65fb4a05a1795b2b",
+    "service/node_sync_test.go": "048780ab14da6e1dc137fa8341fe19331bdf16f8bc0f17fa937a430e737aee99"
+  },
+  "typescript": "Two prior compiler processes were killed without TS diagnostics. Final full check/build assigned to parent; no additional TS run by dashboard agent.",
+  "frontend_result": "control-frontend-final.json",
+  "source_edits_frozen": true,
+  "final_status_polish": {
+    "controller_change": "GET now calls BillingModeGateStatusForControl(ctx, control); PUT retains BillingModeGateStatus wrapper. This aligns the response target, node ACKs and account summary with one captured control revision.",
+    "controller_sha256": "789d4f320f6c385b90c3dbe3f592255bb38dcc0d3ea82a2df718aa5e80fd4b22",
+    "frontend_change": "Added explicit speed_receipt_identity_mismatch reason and seven translations; original behavior tests were not repeated for this copy-only addition.",
+    "validation": "control-frontend-status-polish.json; lint 0, format 0 (15 TS/TSX/locale files), git diff --check 0, gofmt -l controller/speed_billing.go empty.",
+    "final_compile_owner": "root; no additional full TypeScript check, Go package test or frontend build by dashboard agent after freeze."
+  }
+}

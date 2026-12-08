@@ -73,7 +73,7 @@ func billingAdmissionUnavailable(c *gin.Context) *types.NewAPIError {
 // only bounded native Chat with wallet_only; all other invocation surfaces fail
 // here, including socket/task/subscription/playground and diagnostic routes.
 func PinBillingAccountAdmissionIngress(c *gin.Context) *types.NewAPIError {
-	if common.SpeedBillingEnabled() {
+	if common.GinRequestBillingMode(c).IsSpeed() {
 		return nil
 	}
 	if !model.BillingAccountAdmissionRuntimeEnabled() {
@@ -154,7 +154,7 @@ func PinBillingAccountAdmissionIngress(c *gin.Context) *types.NewAPIError {
 }
 
 func checkedBillingAdmissionIngress(c *gin.Context) (*billingAdmissionIngressPin, *types.NewAPIError) {
-	if common.SpeedBillingEnabled() {
+	if common.GinRequestBillingMode(c).IsSpeed() {
 		return nil, nil
 	}
 	if !model.BillingAccountAdmissionRuntimeEnabled() {

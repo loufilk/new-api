@@ -1,0 +1,115 @@
+{
+  "normalization": "Stored plain-text logs expand actual tab characters to spaces, strip line-end whitespace and extra blank EOF lines. Assertions, messages, statuses and measurements are unchanged. Original stdout remains in the owned fixture. Existing log SHA256 references were updated to the stored representation.",
+  "changed_logs": [
+    {
+      "file": "results/control-6sync-stale.log",
+      "original_stdout_sha256": "cd7bcef7c17305aae42a17791c789d08f619d86f2050c63fa89971ba3d9fe5f3",
+      "stored_log_sha256": "c488637fdacde28734dcaad3cb77796452ba8ba5e6257892dd4d79178c2e4e68"
+    },
+    {
+      "file": "results/request-mode-common-initial.log",
+      "original_stdout_sha256": "5f428cfe004272d95aeb69ac225cadfdf6a632dec29b890288e0696fda024603",
+      "stored_log_sha256": "9da6b8ffeef1bdb9a9fc3747014e20f0085966d278fc7eca9f1c1260d7364ce7"
+    },
+    {
+      "file": "results/control-7controller.log",
+      "original_stdout_sha256": "8ee7b389bfd6957dbe8ad791e3a7a3d71d1608d48ba565fe066b4ed604fa86a7",
+      "stored_log_sha256": "fbda6d707e0c0f32e71081a1872aac691920888a171fff9deb64968593fff44f"
+    },
+    {
+      "file": "results/application-migrate-fresh.log",
+      "original_stdout_sha256": "cd06f8383c5c449c95fe14f3f885a46fc200d96196a0c45c4b966bcf7d03903b",
+      "stored_log_sha256": "6dd49bab478920a220f869825f50096a3db50e5a2334c7d9c6b1844ff0f96023"
+    },
+    {
+      "file": "results/control-8handler-files.log",
+      "original_stdout_sha256": "8e3d4f7282c03d297a320cedea68a4e89a81e57c20328c7d9b722ae4a62558b4",
+      "stored_log_sha256": "d778fea67d39a36f9efd32d0d4acd292c0bbcc7b76cd9e9b05d6ee61644683aa"
+    },
+    {
+      "file": "results/control-startup-routes-first.log",
+      "original_stdout_sha256": "a1008854cf30778663bc0f2856874386ab9d89d7231c2979ee19fa7bea819787",
+      "stored_log_sha256": "88ccd09ea0f18b712764c24b77b00ad7ae07374f99574d620ea7b6212c6d5931"
+    },
+    {
+      "file": "results/application-first.log",
+      "original_stdout_sha256": "764b98e7b257370e1e7e7a944c2b7f58029361762265845bf3a07105b7eb9999",
+      "stored_log_sha256": "ff0673270b9143b2621163fd4b3b394a540543478509d74b31059c72661b9932"
+    },
+    {
+      "file": "results/control-startup-final.log",
+      "original_stdout_sha256": "d78f9bbe043c43a6514662644ff25b4444c7ccc9beb00d1e5499341fda8d7289",
+      "stored_log_sha256": "fbabd4f899f1d38df1507d0656d7aefa04567a1b05e83b0791ca0adacbce4492"
+    },
+    {
+      "file": "results/control-1model.log",
+      "original_stdout_sha256": "e07ef216dfcefe2a43adfcf1b683dbb1b3640891fc801aa8e5621bb680398d9d",
+      "stored_log_sha256": "05567267197611219ca0e0a9b8c6685a12be2458da22be4462eb6fed533ffe3f"
+    },
+    {
+      "file": "results/control-4routes.log",
+      "original_stdout_sha256": "cd0dd7f69100b633ebf1d43be254067c7be96d552cc1e2fef2097d249f9909f3",
+      "stored_log_sha256": "51f03b41d164a52466ae93ccb6fb2e5733541f2fffb2755857510852b05249dc"
+    },
+    {
+      "file": "results/control-5model-stale.log",
+      "original_stdout_sha256": "b4ae61ab7c463996352bc45b2b541df1877320c6a64344d67ec829a3af821178",
+      "stored_log_sha256": "9f36b261ba389880f75a295863e508963474e1014b3a166400ca64d8f7423026"
+    },
+    {
+      "file": "results/application-migrate-repeat.log",
+      "original_stdout_sha256": "a5fd1d779a94384e29c1a15cfb08483ff7ebd10f6d15a41a9d0c1c733048577e",
+      "stored_log_sha256": "1b6bd64df383fb0203b9ee81445db4b78abcd8ed53957e200b2213d01ebd923b"
+    },
+    {
+      "file": "results/control-frontend-tests.log",
+      "original_stdout_sha256": "0d2c3375fe9b7264fa9cb38f91440f07030fe21e75a70fe2d07bb3dde97a4c18",
+      "stored_log_sha256": "be64188ea0bb6722c7c29a68a555d0bdc94e359970c8d8929e145afc91ba0be5"
+    },
+    {
+      "file": "results/control-3controller.log",
+      "original_stdout_sha256": "8ee7b389bfd6957dbe8ad791e3a7a3d71d1608d48ba565fe066b4ed604fa86a7",
+      "stored_log_sha256": "fbda6d707e0c0f32e71081a1872aac691920888a171fff9deb64968593fff44f"
+    },
+    {
+      "file": "results/control-2sync.log",
+      "original_stdout_sha256": "8b177fadd3c12dde54c9afc970ac90d409f737a3eac5c58b9545c0c6dd3a39cd",
+      "stored_log_sha256": "f106dc6e284536933f68c2a089a29af3bb57141981e7c85aa6005187c51d1020"
+    },
+    {
+      "file": "results/request-mode-helper-final.log",
+      "original_stdout_sha256": "6654998043e748c866744c97f75d50d263405a118f80e614fde86d7f4d7df597",
+      "stored_log_sha256": "88275119ff8ba57c7eff5e408f189229ba3c663e294e23d6cad076bdd543b0e4"
+    },
+    {
+      "file": "results/application-restart.log",
+      "original_stdout_sha256": "e62e95dc6f39199999d5ca934df884fe7a0d10816fd4bc7f3cf1b8bd392997cb",
+      "stored_log_sha256": "cdbb267502b19215ae87f4c2160dfa0b6d43785f43b2918eb36aed6de2d5e110"
+    },
+    {
+      "file": "results/application-disable-refusal.log",
+      "original_stdout_sha256": "4c3d2f1187797ac79ba2759e65cc2a775963da893139040375b854c4f4c3235a",
+      "stored_log_sha256": "10b9a3cd6c66c7a714612c24bbdfcd75401dda193bf977c43d34a085b1470e48"
+    },
+    {
+      "file": "results/z12-root-frontend-build.log",
+      "original_stdout_sha256": "0550f106c8d5fb341f8dca907cc8d41b695cb849adcd46489c798edf65d043c0",
+      "stored_log_sha256": "bf053ec4d9d7684750712fa646eb0c0cb4fa0e540ea53059f206c0fb011e3a5e"
+    },
+    {
+      "file": "results/z22-root-summary-regression.log",
+      "original_stdout_sha256": "e0d27dc86a364691560684112b7bfb2c5fb6c1e08baf36c81dabc25eccb1e23e",
+      "stored_log_sha256": "48e8767981d97e5504b0e93cac30e0194b147e2caae7bcf474b70d7454bfbf99"
+    },
+    {
+      "file": "results/control-frontend-tests-final.log",
+      "original_stdout_sha256": "cb41eb528380a9115ead7f1b883aff1c39207bc20dcd02d1ede8eb64188fe5ac",
+      "stored_log_sha256": "7c257140de22eff8ffa3252f99e829186ea64670bb7db61d164bd6d8db27a011"
+    },
+    {
+      "file": "results/request-mode-websocket-final.log",
+      "original_stdout_sha256": "d168d2fdaf13411bda062fe9cdd13d1b8806aad5503f8670cd0485ad7ddb145d",
+      "stored_log_sha256": "d22891684704ac520527540957435760e2a8f70de08461e3f5f41547a852aad6"
+    }
+  ]
+}

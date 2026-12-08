@@ -204,7 +204,7 @@ func PreConsumeFreeRealtimeBilling(c *gin.Context, info *relaycommon.RelayInfo) 
 	if info.Billing != nil {
 		return nil
 	}
-	if common.SpeedBillingEnabled() {
+	if info.IsSpeedBilling(c) {
 		s, apiErr := newSpeedBillingSession(c, info, 0, true)
 		if apiErr != nil {
 			return apiErr

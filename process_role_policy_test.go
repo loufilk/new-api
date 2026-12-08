@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestServingProcessPolicyDefaultPreservesLegacyRoles(t *testing.T) {
@@ -30,6 +32,7 @@ func TestServingProcessPolicyDefaultPreservesLegacyRoles(t *testing.T) {
 			if strings.Contains(implicit.description(), "legacy-master-duties") != tt.master {
 				t.Fatalf("wrong master classification: %q", implicit.description())
 			}
+			assert.Equal(t, tt.master, implicit.billingSettlementWorker(), "only a combined master can acknowledge both settlement engines")
 		})
 	}
 }

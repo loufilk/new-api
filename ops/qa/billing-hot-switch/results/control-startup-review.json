@@ -1,0 +1,60 @@
+{
+  "scope": "Actual standalone build manifest and complete strict/speed settlement-worker capability",
+  "fixes": [
+    "Router standalone manifest now allows the three extensions registered by real startup: imagegen, chuanapi, canvaslink.",
+    "Existing router fixture registers real canvaslink; route-family assertions cover Canvas and mode API on admin only, with gateway and worker boundaries retained.",
+    "main.go uses policy.billingSettlementWorker(): sharedWorkers() && masterWorkers(). A combined slave cannot satisfy the cluster settlement-worker requirement."
+  ],
+  "checks": [
+    {
+      "job": "dashboard-9",
+      "result": {
+        "returncode": 1,
+        "seconds": 10.23,
+        "log": "/workspace/scratch/328e9eb62cbf/runtime/hot-switch-20261208/dashboard-9.log"
+      },
+      "argv": [
+        "go",
+        "test",
+        "-p",
+        "1",
+        "-tags",
+        "api_only",
+        "-ldflags=-s -w",
+        "-count=1",
+        "-run",
+        "^TestStandalone(ProcessesMountTheirActualRouteFamilies|AdminRejectsPaidDispatchBeforeAnyHandler|GatewayNeverFallsThroughControlPathsToPlugins)$",
+        "-timeout=180s",
+        "./router"
+      ],
+      "log": "control-startup-routes-first.log"
+    },
+    {
+      "job": "dashboard-9-final",
+      "result": {
+        "returncode": 0,
+        "seconds": 11.746,
+        "log": "/workspace/scratch/328e9eb62cbf/runtime/hot-switch-20261208/dashboard-9-final.log"
+      },
+      "argv": [
+        "python3",
+        "-c",
+        "import subprocess,sys\ncommands=[['go', 'test', '-p', '1', '-tags', 'api_only', '-ldflags=-s -w', '-count=1', '-timeout=180s', '-run', '^Test(ServingProcessPolicyDefaultPreservesLegacyRoles|StandaloneProcessLaunchRequiresExplicitManagedProfile)$', 'process_role_policy.go', 'process_role_policy_test.go', 'process_role_launch_test.go'], ['go', 'test', '-p', '1', '-tags', 'api_only', '-ldflags=-s -w', '-count=1', '-run', '^TestStandalone(ProcessesMountTheirActualRouteFamilies|AdminRejectsPaidDispatchBeforeAnyHandler|GatewayNeverFallsThroughControlPathsToPlugins)$', '-timeout=180s', './router']]\nfailures=[]\nfor command in commands:\n print(\"COMMAND\",repr(command),flush=True)\n result=subprocess.run(command)\n failures.append(result.returncode)\n print(\"RETURN\",result.returncode,flush=True)\nsys.exit(1 if any(failures) else 0)\n"
+      ],
+      "log": "control-startup-final.log"
+    }
+  ],
+  "initial_failure": "The first new Canvas config assertion omitted its /api/user/auth browser-session prefix. Corrected against the actual host scope; the final unchanged behavior tests passed.",
+  "final_result": "Both focused commands returned 0. No full package/root test suite or compiler/build invocation added by this agent.",
+  "source_sha256": {
+    "router/process_roles.go": "f60225a8e8817960ace04fb08b156ee92bab4eb335810e279a55aafc9f941e1c",
+    "router/process_roles_test.go": "1f06e46afcf2b836c6f55efd3e405b8396c20c5ca04c04c8fc990ed7fd80404e",
+    "process_role_policy.go": "dd854be375023875df7363c70cbd29ae1ad93fe6aef6fa5fdbe8d0b2c1508c0c",
+    "process_role_policy_test.go": "8ce37d696c01e1f6413579d9e109f07195374828eb31831ad2fc93a1d401e5aa",
+    "process_role_launch_test.go": "4df5816efce9d15df6ef859f5702ad1697ff8eb0adbc3d0fcd10cd19ce2e7c90"
+  },
+  "review_handoff": [
+    "Parent corrected managed migrate/serve + release ID instructions and GET RootAuth wording.",
+    "Parent owns explicit Redis consumer readiness before runtime ACK, final backend build, TypeScript and frontend build."
+  ]
+}

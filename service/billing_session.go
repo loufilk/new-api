@@ -74,9 +74,15 @@ type transactionalSettlementFunding interface {
 
 // Settle preserves the original actual-minus-preconsume arithmetic. Built-in
 // wallets and subscriptions share atomic source/token terminal settlement.
-func (s *BillingSession) Settle(actualQuota int) error {
+func (s *BillingSession) Settle(actualQuota int) (settleErr error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer func() {
+		unknown := settleErr != nil && !s.settled && !s.refunded && !s.taskOwned
+		s.mu.Unlock()
+		if unknown {
+			markRelayBillingUnknown(s.relayInfo, "settlement_failed")
+		}
+	}()
 	if s.speed != nil {
 		return s.settleSpeedBillingLocked(actualQuota)
 	}
@@ -212,6 +218,7 @@ func (s *BillingSession) Refund(c *gin.Context) {
 		// exactly once; failure/unknown ACK preserves the held evidence for review.
 		s.realtime.final = true
 		if err := s.settleDurableLocked(s.realtime.actual); err != nil {
+			markRelayBillingUnknown(s.relayInfo, "settlement_failed")
 			common.SysError("partial realtime settlement remains unresolved")
 		}
 		s.mu.Unlock()
@@ -250,6 +257,9 @@ func (s *BillingSession) Refund(c *gin.Context) {
 	subscriptionId := s.relayInfo.SubscriptionId
 	funding := s.funding
 
+	// Extension sources without a durable refund intent cannot prove that an
+	// asynchronous callback finished before this HTTP request releases its lease.
+	markRelayBillingUnknown(s.relayInfo, "legacy_refund_async")
 	submitLegacyRefund(func(enqueueCache func(func() error), markUnknown func()) {
 		// 1) 退还资金来源
 		if err := funding.Refund(); err != nil {
@@ -669,7 +679,7 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 	if relayInfo == nil {
 		return nil, types.NewError(fmt.Errorf("relayInfo is nil"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 	}
-	if common.SpeedBillingEnabled() {
+	if relayInfo.IsSpeedBilling(c) {
 		return newSpeedBillingSession(c, relayInfo, preConsumedQuota, false)
 	}
 	pin, admissionErr := checkedBillingAdmissionIngress(c)
