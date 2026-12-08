@@ -16,7 +16,9 @@ func speedBillingOutputEstimate(info *relaycommon.RelayInfo) int {
 	switch request := info.Request.(type) {
 	case *dto.GeneralOpenAIRequest:
 		limit = request.MaxCompletionTokens
-		if limit == nil {
+		// Match the compatible-provider GetMaxTokens fallback while preserving
+		// both original DTO fields for forwarding.
+		if limit == nil || *limit == 0 && request.MaxTokens != nil {
 			limit = request.MaxTokens
 		}
 	case *dto.OpenAIResponsesRequest:
@@ -28,8 +30,9 @@ func speedBillingOutputEstimate(info *relaycommon.RelayInfo) int {
 	default:
 		return 0
 	}
+	estimate := common.SpeedBillingConfigSnapshot().OutputEstimateTokens
 	if limit == nil {
-		return 4096
+		return estimate
 	}
-	return int(min(*limit, uint(4096)))
+	return int(min(*limit, uint(estimate)))
 }

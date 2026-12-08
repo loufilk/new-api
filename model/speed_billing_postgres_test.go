@@ -199,6 +199,35 @@ func TestSpeedBillingPostgresRollbackAndOriginalAccountRefund(t *testing.T) {
 	assert.Equal(t, 130, user.Quota)
 }
 
+func TestSpeedBillingPostgresDoesNotReuseExpiredOrRevokedBonus(t *testing.T) {
+	for _, revoked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("revoked_%t", revoked), func(t *testing.T) {
+			f := newSpeedBillingPostgresFixture(t, 100, 100, 0)
+			lot := BonusSourceLot{UserID: f.user.Id, SourceKey: fmt.Sprintf("inactive-speed-%d", f.user.Id),
+				Kind: "campaign", GrantQuota: 100, RefundTerms: "restore_original_expiry"}
+			if !revoked {
+				lot.ExpiresAt = time.Now().Add(-time.Hour).Unix()
+			}
+			require.NoError(t, DB.Create(&lot).Error)
+			state := BonusSourceState{LotID: lot.ID, UserID: f.user.Id, Available: 100, RevocationActive: revoked}
+			require.NoError(t, DB.Create(&state).Error)
+			// Imported states may exist before their account cutover marker. A
+			// missing marker must not reactivate an expired/revoked source.
+			event := f.event("inactive-bonus", 50)
+			event.BonusEligible = true
+			_, err := SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{event})
+			require.NoError(t, err)
+			var user User
+			require.NoError(t, DB.First(&user, f.user.Id).Error)
+			require.Equal(t, 50, user.QuotaPaid)
+			require.Equal(t, 100, user.QuotaBonus)
+			require.NoError(t, DB.First(&state, lot.ID).Error)
+			require.Equal(t, 100, state.Available)
+			require.Zero(t, state.Outstanding)
+		})
+	}
+}
+
 func TestSpeedBillingPostgresSubscriptionPeriod(t *testing.T) {
 	f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
 	sub := UserSubscription{UserId: f.user.Id, AmountTotal: 100, QuotaPeriod: 3, Status: "active", EndTime: time.Now().Add(time.Hour).Unix()}

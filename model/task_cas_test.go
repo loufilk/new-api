@@ -275,13 +275,13 @@ func TestUnfinishedTaskQueriesDatabaseMatrix(t *testing.T) {
 			assert.False(t, HasUnfinishedSyncTasks())
 
 			const cutoff int64 = 1_800_000_000
-			for _, status := range []TaskStatus{TaskStatusNotStart, TaskStatusSubmitted, TaskStatusQueued, TaskStatusInProgress, TaskStatusSuccess, TaskStatusFailure} {
+			for _, status := range []TaskStatus{TaskStatusNotStart, TaskStatusSubmitted, TaskStatusQueued, TaskStatusInProgress, TaskStatusSuccess, TaskStatusFailure, TaskStatusUnknown, "", "UNRECOGNIZED"} {
 				for _, progress := range []string{"99%", "100%"} {
 					t.Run(string(status)+"/"+progress, func(t *testing.T) {
 						task := &Task{TaskID: "query_candidate", Status: status, Progress: progress, SubmitTime: cutoff - 1}
 						insertTask(t, task)
 						t.Cleanup(func() { assert.NoError(t, db.Delete(task).Error) })
-						unfinished := status != TaskStatusSuccess && status != TaskStatusFailure
+						unfinished := status == TaskStatusNotStart || status == TaskStatusSubmitted || status == TaskStatusQueued || status == TaskStatusInProgress
 						assert.Equal(t, unfinished, HasUnfinishedSyncTasks())
 						if unfinished {
 							require.Len(t, GetAllUnFinishSyncTasks(1), 1)
@@ -292,6 +292,13 @@ func TestUnfinishedTaskQueriesDatabaseMatrix(t *testing.T) {
 							assert.Empty(t, GetAllUnFinishSyncTasks(1))
 							assert.Empty(t, GetTimedOutUnfinishedTasks(cutoff, 1))
 						}
+						require.NoError(t, db.Model(task).Update("settlement_pending", nil).Error)
+						assert.Equal(t, unfinished, HasUnfinishedSyncTasks(), "legacy NULL pending flag retains eligibility")
+						require.NoError(t, db.Model(task).Update("settlement_pending", true).Error)
+						assert.False(t, HasUnfinishedSyncTasks(), "financial recovery owns pending tasks")
+						assert.Empty(t, GetAllUnFinishSyncTasks(1))
+						assert.Empty(t, GetTimedOutUnfinishedTasks(cutoff, 1))
+						require.NoError(t, db.Model(task).Update("settlement_pending", false).Error)
 						require.NoError(t, db.Model(task).Update("submit_time", cutoff).Error)
 						assert.Empty(t, GetTimedOutUnfinishedTasks(cutoff, 1), "the timeout cutoff is exclusive")
 						assert.Equal(t, unfinished, HasUnfinishedSyncTasks())

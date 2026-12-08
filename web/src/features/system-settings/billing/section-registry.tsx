@@ -26,9 +26,10 @@ import { RatioSettingsCard } from '../models/ratio-settings-card'
 import type { BillingSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 import { GroupCatalogSettings } from './group-catalog-settings'
-import { PublicModelLineSettings } from './public-model-line-settings'
 import { GroupMarketActivityPreview } from './group-market-activity-preview'
 import { GroupPricingWorkspace } from './group-pricing-workspace'
+import { PublicModelLineSettings } from './public-model-line-settings'
+import { SpeedBillingPanel } from './speed-billing'
 
 const getModelDefaults = (settings: BillingSettings) => ({
   ModelPrice: settings.ModelPrice,
@@ -58,6 +59,11 @@ const getGroupDefaults = (settings: BillingSettings) => ({
 })
 
 const BILLING_SECTIONS = [
+  {
+    id: 'speed',
+    titleKey: 'Speed billing status',
+    build: (_settings: BillingSettings) => <SpeedBillingPanel />,
+  },
   {
     id: 'quota',
     titleKey: 'Quota Settings',
@@ -135,7 +141,9 @@ const BILLING_SECTIONS = [
         )}
         renderCatalog={(panel) => (
           <>
-            {panel === 'groups' && <PublicModelLineSettings groupRatios={settings.GroupRatio} />}
+            {panel === 'groups' && (
+              <PublicModelLineSettings groupRatios={settings.GroupRatio} />
+            )}
             <GroupCatalogSettings
               groupRatios={settings.GroupRatio}
               panel={panel}

@@ -5,7 +5,7 @@
 ## 请求与结算
 
 1. 通过现有 Key 身份、有效期、IP 和权限认证后，从短缓存取得钱包/订阅余额。普通配置使用本节点已应用版本；通知和三秒巡检更新配置。个人价格和专属分组缓存一秒。
-2. 以文本近似 token 数和至多 4096 个预计输出 token 估算费用。这个数只用于请求准入，不改写用户给上游的输出上限。设置 `SPEED_BILLING_EXACT_TOKEN_ESTIMATE=true` 可恢复原输入估算器。
+2. 以文本近似 token 数和至多 128k（131,072）个预计输出 token 估算费用。设置 `SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS` 可调整这个上限；请求明确给出较低输出上限时按较低值估算。这个数只用于请求准入，不改写用户给上游的输出上限。输出估价只做数值计价，不生成或遍历 128k 个 token，增加的是冻结额度而不是相应倍数的计算量；低余额账户和同账户高并发更容易触发可用余额不足。设置 `SPEED_BILLING_EXACT_TOKEN_ESTIMATE=true` 可恢复原输入估算器。
 3. Redis Lua 原子增加账户及 Key 的在途冻结额。请求 ID 固定，增加预估只补增量；活跃请求不逐项扫描。冻结额不足会拒绝，Redis 故障则按已有正余额视图继续请求并累计 `hold_fail_open`。
 4. 请求结束按实际费用形成固定事件 ID，写入 Redis Stream 后返回。XADD 失败执行一次有界数据库直接结算；两种方式均失败时记录请求 ID、金额及 `lost` 指标。
 5. Worker 按用户聚合微批，默认每 100ms 或达到 256 条提交。一个用户的批次在同一事务中写入唯一事件凭证、逐请求资金流水、一次钱包更新、Key 用量和 UTC 15 分钟统计桶；渠道总用量在提交后合并更新。付费余额允许为负。
@@ -23,7 +23,11 @@
 
 ## 部署配置
 
-现有 combined 启动支持新模式。分角色示例见 `soleapi-speed-first.compose.yml`：gateway 只承接模型流量，admin 承接控制台，worker 承接异步结算和已有后台任务。Worker 首先启动完成迁移，然后启动其他两种角色。每个 worker 必须使用唯一且重启后稳定的 `SPEED_BILLING_CONSUMER`。
+现有 combined 启动支持新模式。分角色示例见 `soleapi-speed-first.compose.yml`：独立 migrate 作业先完成主库、日志库、速度表和内置权限初始化，然后 worker 承接异步结算和已有后台任务，gateway 承接模型流量，admin 承接控制台。所有服务进程显式使用 `CORE_IM21_MIGRATION_MODE=serve`，只读检查速度表结构，不执行 AutoMigrate；扩容 gateway/admin 不需要数据库 DDL 权限。迁移作业可通过 `SQL_MIGRATION_DSN`、`LOG_SQL_MIGRATION_DSN` 使用专用迁移凭证，运行连接继续使用 `SQL_DSN`、`LOG_SQL_DSN`。
+
+首次部署或更换镜像时先运行 `docker compose --env-file .env -f ops/upgrade/soleapi-speed-first.compose.yml run --rm migrate`，成功后再更新三种服务。新库首次管理员初始化从 admin 的初始设置页面完成。每个 worker 必须使用唯一且重启后稳定的 `SPEED_BILLING_CONSUMER`。`core-v1` 保留给 `BILLING_MODE=strict`；速度模式分角色使用 `speed-v1`。
+
+未设置 managed mode 的 combined/master 保留自动迁移以兼容现有单进程启动。生产切换、旧分片资金排空、模式回退和上游差异说明见 `soleapi-speed-review-20261208.md`。
 
 示例主库连接预算为 gateway 32、admin 12、worker 32，共 76；独立日志池每进程 8，共 24。主库与日志库共用 PG 实例时合计上限为 100，再为维护和其他服务预留连接。新增实例需要同步重算总预算。
 
@@ -47,6 +51,7 @@ Stream 默认近似上限 100,000 条。这个上限在持续 10k RPM 时约覆�
 | `SPEED_BILLING_FLUSH_INTERVAL` | 100ms | 微批最大等待 |
 | `SPEED_BILLING_STREAM_MAX_LEN` | 100000 | Redis 队列近似长度上限 |
 | `SPEED_BILLING_BALANCE_CACHE_TTL` | 5s | 跨节点余额视图最大普通缓存时间 |
+| `SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS` | 131072 | 输出费用估价上限；不修改实际发送上游的输出上限 |
 | `SPEED_BILLING_HOLD_TTL` | 30m | 异常未释放冻结的到期时间 |
 | `SPEED_BILLING_REDIS_TIMEOUT` | 100ms | 冻结/入队超时 |
 | `SPEED_BILLING_DB_TIMEOUT` | 5s | 后台批次及直接回退超时 |
@@ -61,6 +66,8 @@ Stream 默认近似上限 100,000 条。这个上限在持续 10k RPM 时约覆�
 - `POST /api/billing/speed/dead-letters/:id/replay`：将指定死信重新入队，保留原事件 ID，由 Worker 的唯一凭证防止重复扣费。
 
 `BILLING_MODE=strict` 只改变新请求的计费入口。数据库已有速度凭证表时，兼容版本仍启动速度队列消费者；持久化任务继续按自身 v3 快照补差。已有负付费余额可以分次充值归零。关闭进程时，先排空 HTTP/任务生产者，再关闭结算入队和展示日志队列。
+
+ClickHouse 通过独立 `LOG_SQL_DSN` 连接，compose 不自动创建或证明已有 ClickHouse 实例。主库继续保存权威账务和统计桶。控制台「系统设置 → 计费与支付 → 速度计费」显示队列、连接池、日志队列和存储状态；它是应用运维面板。SoleAPI 设计中的 CH 时延分位、多维运营分析和历史重建属于后续分析能力。
 
 ## 验收
 

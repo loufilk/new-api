@@ -66,6 +66,8 @@ bash ops/qa/soleapi-speed-first/run.sh all \
 
 `load.sh` 复用 `../core-upgrade/harness.py` 的独立到达时钟、首次请求、无重试、模拟上游 ID 记录。默认是热账户 10,000 RPM、普通账户 60 RPM、60 秒、每十笔一条两秒流。配置通过 `SPEED_RPM`、`SPEED_CONTROL_RPM`、`SPEED_SECONDS`、`SPEED_STREAM_SECONDS` 和 `SPEED_LONG_EVERY` 调整。
 
+输出估价对照使用 `SPEED_REQUEST_MAX_OUTPUT_TOKENS=131072`，让客户端发送较高上限；分别以 `SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS=4096` 与 `131072` 启动同一个网关二进制。模拟上游仍返回 16 个实际输出 token，且原始 mock 记录保存收到的 `max_tokens`，可以核对上游参数未被估价改写。旧默认请求上限为 16，不能用于判断 4096 与 128k 估价的差异；原有历史证据保持原值。
+
 在同一会话中用测试模式的网关初始化 fixture schema，再用 `go build -buildvcs=true -tags core_upgrade_qa ./ops/qa/core-upgrade` 生成的 seed 创建合成用户、Key、价格和 loopback 渠道。seed 仅接受 `postgres://qa@127.0.0.1:56561/coreupgrade?sslmode=disable`，网关和 mock 端口分别是 56563、56564。所有 Key 均写入本机权限为 0600 的私有 fixture JSON；不提交这个文件。
 
 ```bash

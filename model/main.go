@@ -191,6 +191,13 @@ func OpenPrimaryForMaintenance(readOnly bool) (*gorm.DB, error) {
 }
 
 func InitDB() (err error) {
+	return initDB(common.IsMasterNode, false)
+}
+
+// readOnlyStartup separates opening a serving pool from schema and policy
+// initialization. It does not make the pool itself read-only: workers still
+// need their normal DML privileges after startup.
+func initDB(migrate, readOnlyStartup bool) (err error) {
 	db, dbType, err := chooseDB("SQL_DSN", false)
 	if err == nil {
 		common.SetMainDatabaseType(dbType)
@@ -226,7 +233,10 @@ func InitDB() (err error) {
 		pool.Apply(sqlDB)
 		common.SysLog(fmt.Sprintf("SQL pool log=%t max_open=%d max_idle=%d lifetime=%s idle_time=%s", false, pool.MaxOpen, pool.MaxIdle, pool.Lifetime, pool.IdleTime))
 
-		if !common.IsMasterNode {
+		if !migrate {
+			if readOnlyStartup {
+				return loadLegacyAccessTokenRetireAt(DB)
+			}
 			// Only the master node migrates. A node that cannot read the deadline
 			// keeps rejecting legacy access tokens instead of refusing to start.
 			if err := EnsureLegacyAccessTokenRetireAt(common.GetTimestamp()); err != nil {
@@ -247,11 +257,15 @@ func InitDB() (err error) {
 }
 
 func InitLogDB() (err error) {
+	return initLogDB(common.IsMasterNode)
+}
+
+func initLogDB(migrate bool) (err error) {
 	if os.Getenv("LOG_SQL_DSN") == "" {
 		LOG_DB = DB
 		common.SetLogDatabaseType(common.MainDatabaseType())
 		initCol()
-		if common.IsMasterNode {
+		if migrate {
 			return MigrateAuditLogs()
 		}
 		return
@@ -282,7 +296,7 @@ func InitLogDB() (err error) {
 		pool.Apply(sqlDB)
 		common.SysLog(fmt.Sprintf("SQL pool log=%t max_open=%d max_idle=%d lifetime=%s idle_time=%s", true, pool.MaxOpen, pool.MaxIdle, pool.Lifetime, pool.IdleTime))
 
-		if !common.IsMasterNode {
+		if !migrate {
 			return nil
 		}
 		common.SysLog(common.LogText("database migration started"))

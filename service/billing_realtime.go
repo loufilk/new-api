@@ -74,15 +74,31 @@ func (s *BillingSession) reserveObservedRealtime(usage *dto.RealtimeUsage, segme
 			return model.ErrBillingFinalized
 		}
 		r := s.realtimeStateLocked()
-		next := r.usage.Clone()
-		if err := dto.AddRealtimeUsage(&next, usage); err != nil {
+		if r.final {
+			return errors.New("realtime usage already frozen")
+		}
+		if r.pending == nil {
+			next := r.usage.Clone()
+			if err := dto.AddRealtimeUsage(&next, usage); err != nil {
+				return err
+			}
+			r.usage, r.observed = next, true
+			r.actual, _ = realtimeActualQuota(s.relayInfo, &r.usage)
+			if r.free {
+				r.actual = 0
+			}
+			copy := usage.Clone()
+			r.pending = &copy
+		} else if !reflect.DeepEqual(*r.pending, *usage) {
+			return errors.New("different realtime segment while prior reservation is unresolved")
+		}
+		setSpeedBillingEventUsage(&s.speed.event, r.usage.AsUsage())
+		if err := s.reserveSpeedBillingLocked(max(s.preConsumedQuota, r.actual)); err != nil {
 			return err
 		}
-		r.usage, r.observed = next, true
-		r.actual, _ = realtimeActualQuota(s.relayInfo, &r.usage)
-		s.speed.event.PromptTokens, s.speed.event.CompletionTokens = r.usage.InputTokens, r.usage.OutputTokens
+		r.pending = nil
 		s.relayInfo.WssPostConsumeSequence++
-		return s.reserveSpeedBillingLocked(max(s.preConsumedQuota, r.actual))
+		return nil
 	}
 	if !s.durableTerminalSource() {
 		return errors.New("realtime requires atomic request billing")

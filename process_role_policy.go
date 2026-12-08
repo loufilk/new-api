@@ -91,8 +91,11 @@ func parseServingProcessLaunch(role, profile string, legacyMaster, managedServe,
 	if profile == speedProcessProfile && !common.SpeedBillingEnabled() {
 		return servingProcessPolicy{}, errors.New("speed-v1 requires BILLING_MODE=speed_first")
 	}
+	if profile == coreProcessProfile && common.SpeedBillingEnabled() {
+		return servingProcessPolicy{}, errors.New("core-v1 requires BILLING_MODE=strict; use speed-v1 for speed billing")
+	}
 	if desktop || profile == coreProcessProfile && !managedServe {
-		return servingProcessPolicy{}, errors.New(processProfileEnv + ": core-v1 requires managed serve and no desktop startup proof")
+		return servingProcessPolicy{}, errors.New(processProfileEnv + ": standalone profiles require no desktop startup proof; core-v1 also requires managed serve")
 	}
 	policy := servingProcessPolicy{role: role, profile: profile, capabilities: capabilityProcessLifecycle}
 	switch extension.ProcessRole(role) {
@@ -103,7 +106,7 @@ func parseServingProcessLaunch(role, profile string, legacyMaster, managedServe,
 	case extension.ProcessWorker:
 		policy.capabilities |= capabilitySharedDurableWorkers | capabilityLegacyMasterDuties
 	default:
-		return servingProcessPolicy{}, errors.New(processRoleEnv + ": core-v1 requires gateway, admin or worker")
+		return servingProcessPolicy{}, errors.New(processRoleEnv + ": standalone profiles require gateway, admin or worker")
 	}
 	return policy, nil
 }

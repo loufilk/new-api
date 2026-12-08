@@ -174,34 +174,66 @@ func markSpeedTaskSubmissionLog(log *taskSubmissionLog, event model.SpeedBilling
 
 func applySpeedTaskQuota(ctx context.Context, task *model.Task, actualQuota int, refund bool, reason *common.Message, clamps []*common.QuotaClamp) (bool, error) {
 	var persisted model.Task
-	if err := model.DB.WithContext(ctx).Where("id = ? AND user_id = ?", task.ID, task.UserId).First(&persisted).Error; err != nil {
+	// Freeze the winning terminal amount before publishing either event. This
+	// locks only the task row, never the hot account or the external queue. The
+	// existing pending scan can resume a crash between this intent and enqueue.
+	if err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		stored, err := model.LoadTaskFinancialTx(tx, task.ID, task.UserId)
+		if err != nil {
+			return err
+		}
+		if !stored.HasSpeedBilling() || stored.TaskID != task.TaskID {
+			return errors.New("speed task financial identity changed")
+		}
+		original := stored.PrivateData.SpeedBilling.Event
+		if original.UserID != stored.UserId || original.Quota < 0 || original.Quota > common.MaxQuota {
+			return errors.New("invalid stored speed task event")
+		}
+		if stored.PrivateData.FinancialOperationID != "" {
+			persisted = *stored
+			return nil
+		}
+		intent := stored.PrivateData.FinancialIntent
+		if intent == nil {
+			kind := "settle"
+			if refund {
+				kind = "refund"
+			}
+			intent = &model.TaskFinancialIntent{Kind: kind, PreviousQuota: stored.Quota, ActualQuota: actualQuota,
+				OperationID: speedTaskOperationID(original, "terminal"), Reason: reason}
+			if len(clamps) > 0 {
+				intent.Clamp = clamps[0]
+			}
+		} else {
+			actualQuota, refund = intent.ActualQuota, intent.Kind == "refund"
+			if intent.Reason != nil {
+				reason = intent.Reason
+			}
+			if intent.Clamp != nil {
+				clamps = append(clamps, intent.Clamp)
+			}
+		}
+		if (intent.Kind != "settle" && intent.Kind != "refund") || intent.PreviousQuota != stored.Quota ||
+			actualQuota < 0 || actualQuota > common.MaxQuota || refund && actualQuota != 0 || refund && stored.Status == model.TaskStatusSuccess {
+			return errors.New("invalid speed task terminal amount")
+		}
+		if stored.PrivateData.FinancialIntent == nil || !stored.SettlementPending {
+			stored.PrivateData.FinancialIntent = intent
+			stored.SettlementPending, stored.SettlementAttemptedAt = true, time.Now().Unix()
+			if err := tx.Model(stored).Select("private_data", "settlement_pending", "settlement_attempted_at").Updates(stored).Error; err != nil {
+				return err
+			}
+		}
+		persisted = *stored
+		return nil
+	}); err != nil {
 		return false, err
-	}
-	if !persisted.HasSpeedBilling() || persisted.TaskID != task.TaskID {
-		return false, errors.New("speed task financial identity changed")
-	}
-	original := persisted.PrivateData.SpeedBilling.Event
-	if original.UserID != persisted.UserId || original.Quota < 0 || original.Quota > common.MaxQuota {
-		return false, errors.New("invalid stored speed task event")
 	}
 	if persisted.PrivateData.FinancialOperationID != "" {
 		*task = persisted
 		return false, nil
 	}
-	// A terminal observation already chose the amount. A stale poll cannot
-	// choose another refund or reprice using current account configuration.
-	if intent := persisted.PrivateData.FinancialIntent; intent != nil {
-		actualQuota, refund = intent.ActualQuota, intent.Kind == "refund"
-		if intent.Reason != nil {
-			reason = intent.Reason
-		}
-		if intent.Clamp != nil {
-			clamps = append(clamps, intent.Clamp)
-		}
-	}
-	if actualQuota < 0 || actualQuota > common.MaxQuota || refund && actualQuota != 0 || refund && persisted.Status == model.TaskStatusSuccess {
-		return false, errors.New("invalid speed task terminal amount")
-	}
+	original := persisted.PrivateData.SpeedBilling.Event
 	// Submission enqueue and row persistence are deliberately separate. Stable
 	// event IDs make this recovery replay harmless after an acknowledged send.
 	if err := model.EnqueueSpeedBilling(ctx, original); err != nil {
@@ -212,17 +244,42 @@ func applySpeedTaskQuota(ctx context.Context, task *model.Task, actualQuota int,
 	if err := model.EnqueueSpeedBilling(ctx, event); err != nil {
 		return false, err
 	}
-	previousQuota := persisted.Quota
-	persisted.Quota = actualQuota
-	persisted.PrivateData.FinancialOperationID = event.EventID
-	persisted.PrivateData.FinancialActualQuota = actualQuota
-	persisted.PrivateData.FinancialIntent = nil
-	persisted.PrivateData.FinancialReviewReason = ""
-	persisted.SettlementPending = false
-	if err := persisted.UpdateBillingStateTx(model.DB.WithContext(ctx), previousQuota); err != nil {
+	applied := false
+	if err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		stored, err := model.LoadTaskFinancialTx(tx, task.ID, task.UserId)
+		if err != nil {
+			return err
+		}
+		if !stored.HasSpeedBilling() || stored.TaskID != persisted.TaskID || stored.PrivateData.SpeedBilling.Event.EventID != original.EventID {
+			return errors.New("speed task financial identity changed")
+		}
+		if stored.PrivateData.FinancialOperationID != "" {
+			persisted = *stored
+			return nil
+		}
+		intent := stored.PrivateData.FinancialIntent
+		if intent == nil || intent.ActualQuota != actualQuota || intent.PreviousQuota != stored.Quota {
+			return errors.New("speed task terminal decision changed")
+		}
+		previousQuota := stored.Quota
+		stored.Quota = actualQuota
+		stored.PrivateData.FinancialOperationID = event.EventID
+		stored.PrivateData.FinancialActualQuota = actualQuota
+		stored.PrivateData.FinancialIntent = nil
+		stored.PrivateData.FinancialReviewReason = ""
+		stored.SettlementPending = false
+		if err := stored.UpdateBillingStateTx(tx, previousQuota); err != nil {
+			return err
+		}
+		persisted, applied = *stored, true
+		return nil
+	}); err != nil {
 		return false, err
 	}
 	*task = persisted
+	if !applied {
+		return false, nil
+	}
 	if delta != 0 {
 		logType, logQuota := model.LogTypeConsume, delta
 		if delta < 0 {
@@ -326,7 +383,9 @@ func refundSpeedMidjourneyQuota(ctx context.Context, task *model.Midjourney, rea
 		logger.LogWarn(ctx, "speed Midjourney refund lookup failed: "+err.Error())
 		return false
 	}
-	if !persisted.HasSpeedBilling() || persisted.MjId != task.MjId || persisted.Status == "SUCCESS" || persisted.RequiresFinancialReview() {
+	// Only the terminal FAILURE winner may refund. Queuing a refund while the
+	// row is still IN_PROGRESS would race a successful callback before the CAS.
+	if !persisted.HasSpeedBilling() || persisted.MjId != task.MjId || persisted.Status != "FAILURE" || persisted.RequiresFinancialReview() {
 		return false
 	}
 	if persisted.Quota == 0 {
@@ -345,10 +404,19 @@ func refundSpeedMidjourneyQuota(ctx context.Context, task *model.Midjourney, rea
 		return false
 	}
 	result := model.DB.WithContext(ctx).Model(&model.Midjourney{}).
-		Where("id = ? AND quota = ? AND status <> ?", persisted.Id, persisted.Quota, "SUCCESS").Update("quota", 0)
+		Where("id = ? AND quota = ? AND status = ?", persisted.Id, persisted.Quota, "FAILURE").Update("quota", 0)
 	if result.Error != nil {
 		logger.LogWarn(ctx, "speed Midjourney refund marker update failed: "+result.Error.Error())
 		return false
+	}
+	if result.RowsAffected == 0 {
+		var current model.Midjourney
+		if err := model.DB.WithContext(ctx).Where("id = ? AND user_id = ?", persisted.Id, persisted.UserId).First(&current).Error; err != nil ||
+			!current.HasSpeedBilling() || current.SpeedBilling.Event.EventID != original.EventID || current.Quota != 0 || current.Status != "FAILURE" {
+			return false
+		}
+		*task = current
+		return true
 	}
 	persisted.Quota = 0
 	*task = persisted

@@ -44,14 +44,60 @@ func IsSpeedBillingSession(info *relaycommon.RelayInfo) bool {
 	return ok && s != nil && s.speed != nil
 }
 
+type speedBillingFundingChoice struct {
+	source       string
+	balance      int
+	subscription *model.SpeedBillingSubscription
+}
+
+// Keep the existing funding preference and overflow policy while allowing a
+// depleted first subscription (including Redis holds) to yield to the next.
+func speedBillingFundingChoices(account model.SpeedBillingAccount, pref string, bonusEligible bool, quota int, now int64) []speedBillingFundingChoice {
+	balance := account.Paid + account.Reward
+	if bonusEligible {
+		balance += account.Bonus
+	}
+	wallet := speedBillingFundingChoice{source: BillingSourceWallet, balance: balance}
+	if pref == "wallet_only" {
+		return []speedBillingFundingChoice{wallet}
+	}
+	subscriptions := make([]speedBillingFundingChoice, 0, len(account.Subscriptions)+1)
+	allowOverflow := true
+	for _, candidate := range account.Subscriptions {
+		if candidate.EndTime <= now {
+			continue
+		}
+		allowOverflow = allowOverflow && candidate.AllowWalletOverflow
+		remaining := int64(common.MaxQuota)
+		if candidate.AmountTotal > 0 {
+			remaining = candidate.AmountTotal - candidate.AmountUsed
+		}
+		if remaining < int64(max(1, quota)) {
+			continue
+		}
+		subscription := candidate
+		subscriptions = append(subscriptions, speedBillingFundingChoice{source: BillingSourceSubscription,
+			balance: int(min(int64(common.MaxWalletQuota), remaining)), subscription: &subscription})
+	}
+	switch pref {
+	case "subscription_only":
+		return subscriptions
+	case "wallet_first":
+		return append([]speedBillingFundingChoice{wallet}, subscriptions...)
+	default:
+		if allowOverflow {
+			subscriptions = append(subscriptions, wallet)
+		}
+		return subscriptions
+	}
+}
+
 func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota int, walletOnly bool) (*BillingSession, *types.NewAPIError) {
 	if info == nil || info.UserId <= 0 || info.RequestId == "" || quota < 0 || quota > common.MaxQuota {
 		return nil, speedBillingClientError(errors.New("invalid speed billing request"))
 	}
-	source := BillingSourceWallet
 	bonusEligible := WalletBonusEligible(info)
-	balance := common.MaxQuota
-	var subscription *model.SpeedBillingSubscription
+	choices := []speedBillingFundingChoice{{source: BillingSourceWallet, balance: common.MaxQuota}}
 	if !info.PriceData.FreeModel {
 		ctx, cancel := context.WithTimeout(context.Background(), common.SpeedBillingConfigSnapshot().DBTimeout)
 		account, err := model.GetSpeedBillingAccount(ctx, info.UserId)
@@ -59,51 +105,14 @@ func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota i
 		if err != nil {
 			return nil, speedBillingClientError(err)
 		}
-		balance = account.Paid + account.Reward
-		if bonusEligible {
-			balance += account.Bonus
-		}
 		pref := common.NormalizeBillingPreference(info.UserSetting.BillingPreference)
 		if walletOnly {
 			pref = "wallet_only"
 		}
-		for _, candidate := range account.Subscriptions {
-			if candidate.EndTime > time.Now().Unix() && (candidate.AmountTotal <= 0 || candidate.AmountUsed < candidate.AmountTotal) {
-				copy := candidate
-				subscription = &copy
-				break
-			}
-		}
-		useSubscription := pref == "subscription_only" || pref == "subscription_first" || pref == "wallet_first" && balance < max(1, quota)
-		if useSubscription && subscription != nil {
-			source = BillingSourceSubscription
-			balance = common.MaxQuota
-			if subscription.AmountTotal > 0 {
-				balance = int(min(int64(common.MaxWalletQuota), subscription.AmountTotal-subscription.AmountUsed))
-			}
-		} else {
-			if pref == "subscription_only" {
-				return nil, speedBillingClientError(model.ErrSpeedBillingInsufficientBalance)
-			}
-			if pref == "subscription_first" && len(account.Subscriptions) > 0 && subscription == nil {
-				overflow := false
-				for _, sub := range account.Subscriptions {
-					overflow = overflow || sub.AllowWalletOverflow
-				}
-				if !overflow {
-					return nil, speedBillingClientError(model.ErrSpeedBillingInsufficientBalance)
-				}
-			}
-			subscription = nil
-		}
-		if balance <= 0 {
-			return nil, speedBillingClientError(model.ErrSpeedBillingInsufficientBalance)
-		}
+		choices = speedBillingFundingChoices(account, pref, bonusEligible, quota, time.Now().Unix())
 	}
-	info.BillingSource = source
-	info.UserQuota = balance
 	event := model.SpeedBillingEvent{EventID: "speed:settle:" + info.RequestId, RequestID: info.RequestId,
-		UserID: info.UserId, TokenID: info.TokenId, FundingSource: source, BonusEligible: bonusEligible,
+		UserID: info.UserId, TokenID: info.TokenId, BonusEligible: bonusEligible,
 		ModelName: info.GetBillingModelName(), Group: info.UsingGroup, NodeName: common.NodeName, CreatedAt: time.Now().Unix()}
 	if info.ChannelMeta != nil {
 		event.ChannelID = info.ChannelId
@@ -111,25 +120,40 @@ func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota i
 	if info.IsPlayground {
 		event.TokenID = 0
 	}
-	if subscription != nil {
-		event.SubscriptionID, event.SubscriptionPeriod = subscription.ID, subscription.Period
-		info.SubscriptionId, info.SubscriptionQuotaPeriod = subscription.ID, subscription.Period
-		info.SubscriptionPlanId = subscription.PlanID
-		info.SubscriptionAmountTotal = subscription.AmountTotal
-		info.SubscriptionAmountUsedAfterPreConsume = subscription.AmountUsed + int64(quota)
-		info.SubscriptionPreConsumed = int64(quota)
-	}
 	tokenBalance := 0
 	if c != nil {
 		tokenBalance = c.GetInt("token_quota")
 	}
-	fast := &speedBillingSession{event: event, balance: balance, tokenBalance: tokenBalance,
-		tokenUnlimited: info.TokenUnlimited || info.IsPlayground}
-	s := &BillingSession{relayInfo: info, funding: &speedFunding{source: source}, speed: fast, lang: i18n.StatedLang(c)}
-	if err := s.reserveSpeedBillingLocked(quota); err != nil {
-		return nil, speedBillingClientError(err)
+	for _, choice := range choices {
+		if choice.balance <= 0 {
+			continue
+		}
+		event.FundingSource, event.SubscriptionID, event.SubscriptionPeriod = choice.source, 0, 0
+		if choice.subscription != nil {
+			event.SubscriptionID, event.SubscriptionPeriod = choice.subscription.ID, choice.subscription.Period
+		}
+		fast := &speedBillingSession{event: event, balance: choice.balance, tokenBalance: tokenBalance,
+			tokenUnlimited: info.TokenUnlimited || info.IsPlayground}
+		s := &BillingSession{relayInfo: info, funding: &speedFunding{source: choice.source}, speed: fast, lang: i18n.StatedLang(c)}
+		if err := s.reserveSpeedBillingLocked(quota); err != nil {
+			if errors.Is(err, model.ErrSpeedBillingInsufficientBalance) {
+				continue
+			}
+			return nil, speedBillingClientError(err)
+		}
+		info.BillingSource, info.UserQuota = choice.source, choice.balance
+		info.SubscriptionId, info.SubscriptionQuotaPeriod, info.SubscriptionPlanId = 0, 0, 0
+		info.SubscriptionAmountTotal, info.SubscriptionAmountUsedAfterPreConsume, info.SubscriptionPreConsumed = 0, 0, 0
+		if subscription := choice.subscription; subscription != nil {
+			info.SubscriptionId, info.SubscriptionQuotaPeriod = subscription.ID, subscription.Period
+			info.SubscriptionPlanId = subscription.PlanID
+			info.SubscriptionAmountTotal = subscription.AmountTotal
+			info.SubscriptionAmountUsedAfterPreConsume = subscription.AmountUsed + int64(quota)
+			info.SubscriptionPreConsumed = int64(quota)
+		}
+		return s, nil
 	}
-	return s, nil
+	return nil, speedBillingClientError(model.ErrSpeedBillingInsufficientBalance)
 }
 
 func speedBillingClientError(err error) *types.NewAPIError {
@@ -220,9 +244,15 @@ func captureSpeedBillingUsage(info *relaycommon.RelayInfo, usage *dto.Usage) {
 	}
 	s := info.Billing.(*BillingSession)
 	s.mu.Lock()
-	s.speed.event.PromptTokens = max(0, usage.PromptTokens)
-	s.speed.event.CompletionTokens = max(0, usage.CompletionTokens)
-	s.speed.event.CacheReadTokens = int64(max(0, usage.PromptTokensDetails.CachedTokens))
-	s.speed.event.CacheCreationTokens = int64(max(0, usage.PromptTokensDetails.CacheCreationTokensTotal()))
+	setSpeedBillingEventUsage(&s.speed.event, usage)
 	s.mu.Unlock()
+}
+
+func setSpeedBillingEventUsage(event *model.SpeedBillingEvent, usage *dto.Usage) {
+	// Billing already saturates the amount. An oversized provider statistic
+	// must not invalidate that otherwise valid charge before enqueueing it.
+	event.PromptTokens = min(max(0, usage.PromptTokens), common.MaxQuota)
+	event.CompletionTokens = min(max(0, usage.CompletionTokens), common.MaxQuota)
+	event.CacheReadTokens = int64(min(max(0, usage.PromptTokensDetails.CachedTokens), common.MaxQuota))
+	event.CacheCreationTokens = int64(min(max(0, usage.PromptTokensDetails.CacheCreationTokensTotal()), common.MaxQuota))
 }

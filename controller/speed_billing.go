@@ -3,7 +3,9 @@ package controller
 import (
 	"context"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -14,16 +16,44 @@ import (
 )
 
 // These routes use the existing administrator authentication and audit chain.
-// Counters describe this process; queue length is sampled by the worker.
+// Counters describe this process. Queue observations are read independently so
+// admin-only nodes do not present their uninitialized worker counters as zero.
 func GetSpeedBillingStatus(c *gin.Context) {
 	cfg := common.SpeedBillingConfigSnapshot()
+	queue := gin.H{"available": false, "sampled_at": time.Now().Unix(), "stream_length": nil, "pending": nil, "dead_letters": nil}
+	if !common.RedisEnabled || common.RDB == nil {
+		queue["error"] = "redis_disabled"
+	} else {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 500*time.Millisecond)
+		defer cancel()
+		pipe := common.RDB.Pipeline()
+		length := pipe.XLen(ctx, cfg.Stream)
+		pending := pipe.XPending(ctx, cfg.Stream, cfg.Group)
+		dead := pipe.XLen(ctx, cfg.Stream+":dead")
+		_, err := pipe.Exec(ctx)
+		if err == nil {
+			queue["available"] = true
+			queue["stream_length"] = length.Val()
+			queue["pending"] = pending.Val().Count
+			queue["dead_letters"] = dead.Val()
+		} else if pending.Err() != nil && strings.HasPrefix(pending.Err().Error(), "NOGROUP") && length.Err() == nil && dead.Err() == nil {
+			queue["error"] = "consumer_group_missing"
+		} else {
+			queue["error"] = "redis_queue_unavailable"
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
 		"node_name": common.NodeName, "sampled_at": time.Now().Unix(),
 		"accounting": model.SpeedBillingStatus(), "display_logs": model.SpeedLogMetrics(),
 		"tasks": service.SpeedTaskBillingStatus(),
+		"queue": queue,
+		"storage": gin.H{"main_database_type": common.MainDatabaseType(), "log_database_type": common.LogDatabaseType(),
+			"log_database_separate": model.LOG_DB != nil && model.LOG_DB != model.DB,
+			"redis_enabled":         common.RedisEnabled, "shadow_projection_enabled": os.Getenv("BILLING_SHADOW_PROJECTION_ENABLED") == "true"},
 		"configuration": gin.H{"workers": cfg.Workers, "batch_size": cfg.BatchSize,
 			"flush_interval_ms": cfg.FlushInterval.Milliseconds(), "stream_max_length": cfg.StreamMaxLen,
-			"balance_cache_ms": cfg.BalanceCacheTTL.Milliseconds(), "hold_ttl_seconds": cfg.HoldTTL.Seconds()},
+			"balance_cache_ms": cfg.BalanceCacheTTL.Milliseconds(), "hold_ttl_seconds": cfg.HoldTTL.Seconds(),
+			"output_estimate_tokens": cfg.OutputEstimateTokens},
 		"main_pool": speedBillingPoolStatus(model.DB), "log_pool": speedBillingPoolStatus(model.LOG_DB),
 	}})
 }

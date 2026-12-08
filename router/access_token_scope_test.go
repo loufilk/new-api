@@ -170,6 +170,10 @@ func TestAccessTokenRouteRulesCoverEveryDashboardRoute(t *testing.T) {
 		assert.Equal(t, service.AccessTokenScopeOf(permission), rule.Scope(), key)
 	}
 	for key, scope := range map[string]string{
+		"GET /api/user/public-model-line":                 "profile:read",
+		"GET /api/user/topup/history":                     "wallet:read",
+		"GET /api/option/public-model-lines":              "option:read",
+		"PUT /api/option/public-model-lines":              "option:write",
 		"GET /api/billing/speed/status":                   "billing:read",
 		"GET /api/billing/speed/dead-letters":             "billing:read",
 		"POST /api/billing/speed/dead-letters/:id/replay": "billing:write",

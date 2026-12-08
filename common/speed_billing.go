@@ -13,25 +13,26 @@ import (
 // model. Configuration is installed once at startup; package users and old
 // regression fixtures remain on the strict path until explicitly configured.
 type SpeedBillingConfig struct {
-	Enabled            bool
-	Stream             string
-	Group              string
-	Consumer           string
-	Workers            int
-	BatchSize          int
-	LocalBuffer        int
-	StreamMaxLen       int64
-	MaxRetries         int
-	FlushInterval      time.Duration
-	RedisTimeout       time.Duration
-	DBTimeout          time.Duration
-	HoldTTL            time.Duration
-	BalanceCacheTTL    time.Duration
-	ClaimInterval      time.Duration
-	ClaimMinIdle       time.Duration
-	RetentionInterval  time.Duration
-	RetentionBatchSize int
-	RetentionBatches   int
+	Enabled              bool
+	Stream               string
+	Group                string
+	Consumer             string
+	Workers              int
+	BatchSize            int
+	LocalBuffer          int
+	StreamMaxLen         int64
+	MaxRetries           int
+	FlushInterval        time.Duration
+	RedisTimeout         time.Duration
+	DBTimeout            time.Duration
+	HoldTTL              time.Duration
+	BalanceCacheTTL      time.Duration
+	ClaimInterval        time.Duration
+	ClaimMinIdle         time.Duration
+	RetentionInterval    time.Duration
+	RetentionBatchSize   int
+	RetentionBatches     int
+	OutputEstimateTokens int
 }
 
 var speedBillingConfig atomic.Pointer[SpeedBillingConfig]
@@ -46,7 +47,8 @@ func DefaultSpeedBillingConfig() SpeedBillingConfig {
 		StreamMaxLen: 100000, MaxRetries: 5, FlushInterval: 100 * time.Millisecond,
 		RedisTimeout: 100 * time.Millisecond, DBTimeout: 5 * time.Second, HoldTTL: 30 * time.Minute,
 		BalanceCacheTTL: 5 * time.Second, ClaimInterval: time.Minute, ClaimMinIdle: 5 * time.Minute,
-		RetentionInterval: time.Hour, RetentionBatchSize: 1000, RetentionBatches: 16}
+		RetentionInterval: time.Hour, RetentionBatchSize: 1000, RetentionBatches: 16,
+		OutputEstimateTokens: 128 * 1024}
 }
 
 func ConfigureSpeedBillingFromEnv() error {
@@ -65,7 +67,8 @@ func ConfigureSpeedBillingFromEnv() error {
 	}
 	for name, dst := range map[string]*int{"SPEED_BILLING_WORKERS": &cfg.Workers, "SPEED_BILLING_BATCH_SIZE": &cfg.BatchSize,
 		"SPEED_BILLING_LOCAL_BUFFER": &cfg.LocalBuffer, "SPEED_BILLING_MAX_RETRIES": &cfg.MaxRetries,
-		"SPEED_BILLING_RETENTION_BATCH_SIZE": &cfg.RetentionBatchSize, "SPEED_BILLING_RETENTION_BATCHES": &cfg.RetentionBatches} {
+		"SPEED_BILLING_RETENTION_BATCH_SIZE": &cfg.RetentionBatchSize, "SPEED_BILLING_RETENTION_BATCHES": &cfg.RetentionBatches,
+		"SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS": &cfg.OutputEstimateTokens} {
 		if raw := os.Getenv(name); raw != "" {
 			n, err := strconv.Atoi(raw)
 			if err != nil {
@@ -98,11 +101,14 @@ func ConfigureSpeedBillingFromEnv() error {
 }
 
 func SetSpeedBillingConfig(cfg SpeedBillingConfig) error {
-	if cfg.Enabled && (cfg.Stream == "" || cfg.Group == "" || cfg.Consumer == "" || cfg.Workers < 1 || cfg.Workers > 64 ||
+	// Strict mode may still start a consumer for persisted speed events. Keep
+	// recovery configuration valid independently of the new-request mode.
+	if cfg.Stream == "" || cfg.Group == "" || cfg.Consumer == "" || cfg.Workers < 1 || cfg.Workers > 64 ||
 		cfg.BatchSize < 1 || cfg.BatchSize > 2000 || cfg.LocalBuffer < cfg.BatchSize || cfg.StreamMaxLen < 1 ||
 		cfg.MaxRetries < 1 || cfg.MaxRetries > 100 || cfg.FlushInterval < time.Millisecond || cfg.FlushInterval > time.Second ||
-		cfg.RedisTimeout <= 0 || cfg.DBTimeout <= 0 || cfg.HoldTTL <= 0 || cfg.BalanceCacheTTL <= 0 || cfg.ClaimInterval <= 0 || cfg.ClaimMinIdle <= 0 ||
-		cfg.RetentionInterval < time.Minute || cfg.RetentionBatchSize < 1 || cfg.RetentionBatchSize > 5000 || cfg.RetentionBatches < 1 || cfg.RetentionBatches > 100) {
+		cfg.RedisTimeout <= 0 || cfg.DBTimeout <= 0 || cfg.HoldTTL < time.Millisecond || cfg.BalanceCacheTTL <= 0 || cfg.ClaimInterval <= 0 || cfg.ClaimMinIdle <= 0 ||
+		cfg.RetentionInterval < time.Minute || cfg.RetentionBatchSize < 1 || cfg.RetentionBatchSize > 5000 || cfg.RetentionBatches < 1 || cfg.RetentionBatches > 100 ||
+		cfg.OutputEstimateTokens < 1 || cfg.OutputEstimateTokens > MaxRequestTokens {
 		return fmt.Errorf("invalid speed billing configuration")
 	}
 	speedBillingConfig.Store(&cfg)

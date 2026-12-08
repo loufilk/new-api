@@ -20,6 +20,8 @@ func TestSpeedProcessRolesUseIndependentWorkerOwnership(t *testing.T) {
 		require.Equal(t, role == "worker", p.masterWorkers())
 		require.Equal(t, role == "gateway", p.capabilities&capabilityGatewayIngress != 0)
 		require.Equal(t, role == "admin", p.capabilities&capabilityControlIngress != 0)
+		_, err = parseServingProcessLaunch(role, coreProcessProfile, false, true, false)
+		require.ErrorContains(t, err, "core-v1 requires BILLING_MODE=strict")
 	}
 	cfg.Enabled = false
 	require.NoError(t, common.SetSpeedBillingConfig(cfg))

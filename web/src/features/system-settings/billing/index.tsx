@@ -16,13 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SettingsPage } from '../components/settings-page'
+import { useParams } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+
+import { SettingsPage, SettingsPageFrame } from '../components/settings-page'
 import type { BillingSettings } from '../types'
 import {
   BILLING_DEFAULT_SECTION,
   getBillingSectionContent,
   getBillingSectionMeta,
 } from './section-registry.tsx'
+import { SpeedBillingPanel } from './speed-billing'
 
 const defaultBillingSettings: BillingSettings = {
   QuotaForNewUser: 0,
@@ -116,6 +120,17 @@ const defaultBillingSettings: BillingSettings = {
 }
 
 export function BillingSettings() {
+  const { t } = useTranslation()
+  const { section } = useParams({
+    from: '/_authenticated/system-settings/billing/$section',
+  })
+  if (section === 'speed') {
+    return (
+      <SettingsPageFrame title={t('Speed billing status')}>
+        <SpeedBillingPanel />
+      </SettingsPageFrame>
+    )
+  }
   return (
     <SettingsPage
       routePath='/_authenticated/system-settings/billing/$section'

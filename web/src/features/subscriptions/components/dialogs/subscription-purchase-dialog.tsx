@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Crown, CalendarClock, Package } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -66,15 +66,16 @@ export function SubscriptionPurchaseDialog(props: Props) {
   const { t } = useTranslation()
   const { currency } = useSystemConfig()
   const [paying, setPaying] = useState(false)
-  const [selectedEpayMethod, setSelectedEpayMethod] = useState('')
-
-  useEffect(() => {
-    if (props.open && props.epayMethods && props.epayMethods.length > 0) {
-      setSelectedEpayMethod(props.epayMethods[0].type)
-    } else if (!props.open) {
-      setSelectedEpayMethod('')
-    }
-  }, [props.open, props.epayMethods])
+  const [epayMethod, setEpayMethod] = useState('')
+  const selectedEpayMethod = props.epayMethods?.some(
+    (method) => method.type === epayMethod
+  )
+    ? epayMethod
+    : (props.epayMethods?.[0]?.type ?? '')
+  const handleOpenChange = (open: boolean) => {
+    if (!open) setEpayMethod('')
+    props.onOpenChange(open)
+  }
 
   const plan = props.plan?.plan
   if (!plan) return null
@@ -96,7 +97,8 @@ export function SubscriptionPurchaseDialog(props: Props) {
     0,
     Math.ceil(Number(plan.price_amount || 0) * quotaPerUnit)
   )
-  const userQuota = Math.max(0, Number(props.userQuota || 0))
+  const parsedUserQuota = Number(props.userQuota ?? 0)
+  const userQuota = Number.isFinite(parsedUserQuota) ? parsedUserQuota : 0
   const allowBalancePay = plan.allow_balance_pay !== false
   const insufficientBalance = userQuota < balanceCost
   const limitReached =
@@ -110,7 +112,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
       if (res.message === 'success' && res.data?.pay_link) {
         window.open(res.data.pay_link, '_blank')
         toast.success(t('Payment page opened'))
-        props.onOpenChange(false)
+        handleOpenChange(false)
       } else {
         handleServerError(res, t('Payment request failed'))
       }
@@ -128,7 +130,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
       if (res.message === 'success' && res.data?.checkout_url) {
         window.open(res.data.checkout_url, '_blank')
         toast.success(t('Payment page opened'))
-        props.onOpenChange(false)
+        handleOpenChange(false)
       } else {
         handleServerError(res, t('Payment request failed'))
       }
@@ -191,7 +193,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
         form.submit()
         document.body.removeChild(form)
         toast.success(t('Payment initiated'))
-        props.onOpenChange(false)
+        handleOpenChange(false)
       } else {
         handleServerError(res, t('Payment request failed'))
       }
@@ -213,7 +215,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
       if (res.success) {
         toast.success(t('Subscription purchased successfully'))
         void props.onPurchaseSuccess?.()
-        props.onOpenChange(false)
+        handleOpenChange(false)
       } else {
         handleServerError(res, t('Payment request failed'))
       }
@@ -227,7 +229,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
   return (
     <Dialog
       open={props.open}
-      onOpenChange={props.onOpenChange}
+      onOpenChange={handleOpenChange}
       title={
         <>
           <Crown className='h-5 w-5' />
@@ -306,7 +308,9 @@ export function SubscriptionPurchaseDialog(props: Props) {
           </div>
           <div className='flex items-center justify-between gap-2 text-xs'>
             <span className='text-muted-foreground'>{t('Available')}</span>
-            <span>{formatQuota(userQuota)}</span>
+            <span className={userQuota < 0 ? 'text-destructive' : undefined}>
+              {formatQuota(userQuota)}
+            </span>
           </div>
           {!allowBalancePay ? (
             <Alert variant='destructive'>
@@ -379,7 +383,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
                     label: m.name || m.type,
                   }))}
                   value={selectedEpayMethod}
-                  onValueChange={(v) => v !== null && setSelectedEpayMethod(v)}
+                  onValueChange={(v) => v !== null && setEpayMethod(v)}
                   disabled={limitReached}
                   className='flex-1'
                 />

@@ -112,6 +112,9 @@ func runApplication(mode string) error {
 	if err := common.ConfigureSpeedBillingFromEnv(); err != nil {
 		return err
 	}
+	if common.SpeedBillingEnabled() && len(os.Args) > 1 && os.Args[1] == "funded-lane" {
+		return errors.New("funded-lane maintenance requires BILLING_MODE=strict and its original compatible runtime configuration")
+	}
 	if !common.SpeedBillingEnabled() && os.Getenv("BILLING_FUNDED_LANE_CONFIG_JSON") != "" && mode != model.IM21Serve {
 		return errors.New("funded lane serving requires the managed serve schema gate")
 	}
@@ -221,14 +224,26 @@ func runApplication(mode string) error {
 			return nil
 		}
 	}
-	if common.SpeedBillingEnabled() && mode == model.IM21Migrate {
-		if err := model.InitDB(); err != nil {
+	if common.SpeedBillingEnabled() {
+		if mode == model.IM21Migrate && !common.IsMasterNode {
+			return errors.New("speed schema migrator requires NODE_TYPE=master")
+		}
+		migrate := mode != model.IM21Serve && common.IsMasterNode
+		if err := model.InitSpeedDatabases(migrate); err != nil {
 			return err
 		}
-		if err := model.InitLogDB(); err != nil {
-			return err
+		if migrate {
+			// Fresh split deployments need the same built-in policies as the
+			// combined bootstrap. Runtime roles only load these prepared rows.
+			if err := authz.Init(model.DB); err != nil {
+				return fmt.Errorf("initialize speed authorization policies: %w", err)
+			}
+			model.BumpSyncTopic(model.SyncTopicAuthz)
 		}
-		return model.MigrateSpeedBilling(model.DB)
+		if mode == model.IM21Migrate {
+			common.SysLog("speed main and log schema migration completed")
+			return nil
+		}
 	}
 	if processPolicy.standalone() && processPolicy.role == string(extension.ProcessWorker) && !common.SpeedBillingEnabled() {
 		ownerCtx, finish := context.WithTimeout(context.Background(), 5*time.Second)
@@ -240,14 +255,11 @@ func runApplication(mode string) error {
 		workerOwnerFailures = workerOwner.failures
 		workerOwner.monitor(app)
 	}
-	err = initServingResourcesForProcess(mode == model.IM21Serve && !common.SpeedBillingEnabled(), processPolicy.standalone())
+	err = initServingResourcesForProcess(mode == model.IM21Serve || common.SpeedBillingEnabled(), processPolicy.standalone())
 	if err != nil {
 		return fmt.Errorf("failed to initialize resources: %w", err)
 	}
 	if common.SpeedBillingEnabled() {
-		if err := model.MigrateSpeedBilling(model.DB); err != nil {
-			return fmt.Errorf("initialize speed billing schema: %w", err)
-		}
 		app.speedBillingStop, err = model.StartSpeedBilling(context.Background(), processPolicy.sharedWorkers())
 		if err != nil {
 			return err
@@ -621,7 +633,7 @@ func initServingResourcesForProcess(managed, standalone bool) error {
 	}
 	// Before the loads below: a write made while they run is reloaded later.
 	service.ReadStartupSyncRevisions()
-	if standalone {
+	if standalone || managed && common.SpeedBillingEnabled() {
 		err = authz.InitFromDatabase(model.DB)
 	} else {
 		err = authz.Init(model.DB)
@@ -630,7 +642,7 @@ func initServingResourcesForProcess(managed, standalone bool) error {
 		common.FatalLog(common.LogText("failed to initialize authorization: %s", err.Error()))
 		return err
 	}
-	if common.IsMasterNode && !standalone {
+	if common.IsMasterNode && !standalone && !common.SpeedBillingEnabled() {
 		// The master rewrote the built-in role policies.
 		model.BumpSyncTopic(model.SyncTopicAuthz)
 	}

@@ -16,7 +16,8 @@ case "$MODE" in
     exec python3 "$HARNESS" load --fixture "$FIXTURE_JSON" --output "$OUTPUT/client.jsonl" \
       --rpm "${SPEED_RPM:-10000}" --control-rpm "${SPEED_CONTROL_RPM:-60}" \
       --seconds "${SPEED_SECONDS:-60}" --stream-seconds "${SPEED_STREAM_SECONDS:-2}" \
-      --long-every "${SPEED_LONG_EVERY:-10}" --max-inflight "${SPEED_MAX_INFLIGHT:-4096}" --max-schedule-lag-ms "${SPEED_MAX_SCHEDULE_LAG_MS:-500}"
+      --long-every "${SPEED_LONG_EVERY:-10}" --max-inflight "${SPEED_MAX_INFLIGHT:-4096}" --max-schedule-lag-ms "${SPEED_MAX_SCHEDULE_LAG_MS:-500}" \
+      --max-output-tokens "${SPEED_REQUEST_MAX_OUTPUT_TOKENS:-16}"
     ;;
   *) printf '%s\n' 'Usage: load.sh mock OUTPUT | load OUTPUT FIXTURE_JSON' >&2; exit 2 ;;
 esac

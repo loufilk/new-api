@@ -198,9 +198,7 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 					if err := tx.Create(&BonusSourceState{LotID: lot.ID, UserID: userID, Available: out.user.QuotaBonus}).Error; err != nil {
 						return out, err
 					}
-				}
-				if err := tx.Model(&BonusSourceState{}).Select("lot_id", "available", "outstanding").Where("user_id = ? AND available > 0", userID).Scan(&lots).Error; err != nil {
-					return out, err
+					lots = append(lots, speedBillingBonusLot{LotID: lot.ID, Available: out.user.QuotaBonus})
 				}
 			}
 		}

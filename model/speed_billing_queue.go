@@ -419,7 +419,7 @@ func ListSpeedBillingDeadLetters(ctx context.Context, limit int) ([]SpeedBilling
 	}
 	out := make([]SpeedBillingDeadLetter, 0, len(messages))
 	for _, message := range messages {
-		row := SpeedBillingDeadLetter{ID: message.ID, Attempts: fmt.Sprint(message.Values["attempts"]), Error: fmt.Sprint(message.Values["error"])}
+		row := SpeedBillingDeadLetter{ID: message.ID, Attempts: fmt.Sprint(message.Values["attempts"]), Error: common.MaskSensitiveLogInfo(fmt.Sprint(message.Values["error"]))}
 		if payload, ok := message.Values["event"].(string); ok {
 			_ = common.UnmarshalJsonStr(payload, &row.Event)
 		}

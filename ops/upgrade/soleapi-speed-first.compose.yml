@@ -1,9 +1,10 @@
-# Three application roles sharing an existing PG and Redis deployment.
+# One explicit migrator and three serving roles sharing PG and Redis.
 # Supply the branch's built image and explicit connection strings in .env.
 # docker compose --env-file .env -f ops/upgrade/soleapi-speed-first.compose.yml up -d
 x-speed-environment: &speed-environment
   BILLING_MODE: speed_first
   NEWAPI_PROCESS_PROFILE: speed-v1
+  CORE_IM21_MIGRATION_MODE: serve
   SQL_DSN: ${SQL_DSN:?SQL_DSN is required}
   LOG_SQL_DSN: ${LOG_SQL_DSN:-}
   REDIS_CONN_STRING: ${REDIS_CONN_STRING:?REDIS_CONN_STRING is required}
@@ -27,6 +28,7 @@ x-speed-environment: &speed-environment
   SPEED_BILLING_STREAM_MAX_LEN: ${SPEED_BILLING_STREAM_MAX_LEN:-100000}
   SPEED_BILLING_REDIS_TIMEOUT: 100ms
   SPEED_BILLING_DB_TIMEOUT: 5s
+  SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS: ${SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS:-131072}
   SPEED_LOG_BATCH_SIZE: 512
   SPEED_LOG_FLUSH_MS: 100
   SHUTDOWN_TIMEOUT_SECONDS: 120
@@ -44,6 +46,19 @@ x-speed-app: &speed-app
       max-file: "5"
 
 services:
+  migrate:
+    <<: *speed-app
+    restart: "no"
+    environment:
+      <<: *speed-environment
+      NEWAPI_PROCESS_PROFILE: ""
+      NEWAPI_PROCESS_ROLE: combined
+      CORE_IM21_MIGRATION_MODE: migrate
+      NODE_TYPE: master
+      SQL_DSN: ${SQL_MIGRATION_DSN:-${SQL_DSN}}
+      LOG_SQL_DSN: ${LOG_SQL_MIGRATION_DSN:-${LOG_SQL_DSN:-}}
+      SQL_MAX_OPEN_CONNS: 4
+
   worker:
     <<: *speed-app
     hostname: speed-worker-1
@@ -56,6 +71,9 @@ services:
       SPEED_BILLING_CONSUMER: settle-speed-worker-1
     ports:
       - "127.0.0.1:${SPEED_WORKER_PORT:-3002}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/readyz"]
       interval: 10s
