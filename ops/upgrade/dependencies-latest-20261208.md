@@ -90,8 +90,9 @@ python3 ops/qa/dependencies-latest-20261208/verify_upgrade.py \
   --fixture-root "$DEPENDENCY_FIXTURE_ROOT" \
   --baseline "$BASELINE_APP_BINARY" \
   --candidate "$CANDIDATE_APP_BINARY" \
-  --baseline-pg-bin /workspace/scratch/newapi-toolchains/postgresql-18.6/bin \
-  --candidate-pg-bin /workspace/scratch/newapi-toolchains/postgresql-19.0/bin
+  --baseline-pg-bin "$BASELINE_PG_BIN" \
+  --candidate-pg-bin "$CANDIDATE_PG_BIN" \
+  --redis-db 8
 ```
 
 该命令由持有上述隔离实例的监督进程执行；默认端口是 18.6 `56571`、19.0
@@ -163,7 +164,15 @@ TLS 握手问题，故这些合同需在真实目标服务端重新执行，参�
 
 同一工作流另设 Ubuntu 原生任务，对 `tools/fingerprint-service` 执行完整
 `go test ./...`，并显式要求三个 Unix socket 协议/权限/替换清理合同通过。
-该任务使用本地合成数据和临时 socket，不依赖部署环境或生产凭据。
+随后从相同源码构建独立服务，通过实际 Unix socket 执行主程序的 SDK 身份、
+就绪和分析合同；关键测试跳过也会失败。该任务使用本地合成数据和临时
+socket，不依赖部署环境或生产凭据。
+
+全应用演练支持显式传入 `--binary`，配合 `--check-frontend` 验证实际返回的
+首页和入口脚本。结果记录 PostgreSQL / Redis 版本、应用二进制 SHA256 和
+前端入口脚本 SHA256。主版本迁移脚本另记录两组 PostgreSQL 客户端工具的
+实际版本。两个脚本均支持 `--redis-db`，用于区分同一隔离 Redis 进程中的
+演练命名空间，继续要求独占 fixture 标记和回环地址。
 
 ### 原生隔离工具的官方来源
 
@@ -180,3 +189,15 @@ OpenSSL、zstd、无 ICU/readline 的隔离构建；Redis 使用 TLS、libc allo
 不构建未被应用使用的可选模块。构建依赖仅解压到独立目录，未修改系统软件包。
 各源包 SHA256 和实际二进制版本记入
 [原生工具来源记录](../qa/dependencies-latest-20261208/native-toolchain-sources.json)。
+
+## 6. 模型指纹服务必须成对更新
+
+主程序与独立服务共同固定官方 `github.com/Ikaleio/dubias/sdk/go v0.2.2`，
+SDK 身份为 `f5eab0c409da9a8253b311f84d742cb5b993cd48`。就绪与分析响应都执行
+精确身份校验。更新此分支时一并构建和分发 `tools/fingerprint-service`；
+新旧 SDK 身份不一致时，模型指纹功能会拒绝调用。
+
+来源和保留的许可证见
+[UPSTREAM.md](../../tools/fingerprint-service/UPSTREAM.md)。客户端回归从服务
+源码读取实际 SDK 身份，再经过正常就绪与分析接口验证，防止两个独立 Go
+模块升级后失配。

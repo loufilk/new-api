@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Code, Table, Plus, Trash2 } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { JsonCodeEditor } from '@/components/json-code-editor'
@@ -50,8 +50,8 @@ function parseJsonRows(json: string): EditorRow[] {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return []
     }
-    return Object.entries(parsed).map(([key, val], index) => ({
-      id: `${Date.now()}-${index}`,
+    return Object.entries(parsed).map(([key, val]) => ({
+      id: `json:${key}`,
       key,
       value: typeof val === 'object' ? JSON.stringify(val) : String(val),
     }))
@@ -82,19 +82,19 @@ export function JsonEditor({
   const [mode, setMode] = useState<'visual' | 'json'>('visual')
   const [rows, setRows] = useState<EditorRow[]>(() => parseJsonRows(value))
   const [jsonValue, setJsonValue] = useState(value)
+  const [previousValue, setPreviousValue] = useState(value)
+
+  if (value !== previousValue) {
+    setPreviousValue(value)
+    if (value !== jsonValue) {
+      setJsonValue(value)
+      setRows(parseJsonRows(value))
+    }
+  }
 
   const parseJsonToRows = (json: string) => {
     setRows(parseJsonRows(json))
   }
-
-  // Parse JSON to rows when value changes externally
-  useEffect(() => {
-    if (value !== jsonValue) {
-      setJsonValue(value)
-      parseJsonToRows(value)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value])
 
   const convertRowsToJson = (updatedRows: EditorRow[]): string => {
     if (updatedRows.length === 0) {

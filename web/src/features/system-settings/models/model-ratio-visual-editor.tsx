@@ -124,6 +124,31 @@ export type ModelRatioVisualEditorHandle = {
 
 const STORAGE_KEY = 'model-ratio-column-visibility'
 
+function editablePricingData(model: ModelRow): ModelRatioData {
+  const editableModel = model.draft ?? model.saved ?? model
+  let editBillingMode: PricingMode = 'per-token'
+  if (editableModel.billingMode === 'tiered_expr') {
+    editBillingMode = 'tiered_expr'
+  } else if (editableModel.price && editableModel.price !== '') {
+    editBillingMode = 'per-request'
+  }
+  return {
+    name: editableModel.name,
+    price: editableModel.price,
+    ratio: editableModel.ratio,
+    cacheRatio: editableModel.cacheRatio,
+    createCacheRatio: editableModel.createCacheRatio,
+    completionRatio: editableModel.completionRatio,
+    imageRatio: editableModel.imageRatio,
+    audioRatio: editableModel.audioRatio,
+    audioCompletionRatio: editableModel.audioCompletionRatio,
+    billingMode: editBillingMode,
+    billingExpr: editableModel.billingExpr,
+    pluginBillingExpr: editableModel.pluginBillingExpr,
+    requestRuleExpr: editableModel.requestRuleExpr,
+  }
+}
+
 const ModelRatioVisualEditorComponent = forwardRef<
   ModelRatioVisualEditorHandle,
   ModelRatioVisualEditorProps
@@ -164,9 +189,12 @@ const ModelRatioVisualEditorComponent = forwardRef<
   const { t } = useTranslation()
   const { models: pricingModels } = usePricingData()
   const isMobile = useMediaQuery('(max-width: 767px)')
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [editData, setEditData] = useState<ModelRatioData | null>(null)
+  const [editorState, setEditorState] = useState<{
+    sheetOpen: boolean
+    editorOpen: boolean
+    editData: ModelRatioData | null
+  }>({ sheetOpen: false, editorOpen: false, editData: null })
+  const { sheetOpen, editorOpen, editData } = editorState
   const [panelDirty, setPanelDirty] = useState(false)
   const pricingConfig = useModelPricing(
     editData?.name ? [editData.name] : [],
@@ -180,13 +208,6 @@ const ModelRatioVisualEditorComponent = forwardRef<
   const [toolbarVersion, setToolbarVersion] = useState(0)
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const editorPanelRef = useRef<ModelPricingEditorPanelHandle>(null)
-  // Read through a ref so the table column definitions (and therefore every
-  // rendered cell) do not need to be rebuilt each time a row is opened for
-  // editing; rebuilding them remounts cells and drops the user's text selection.
-  const editingModelNameRef = useRef<string | null>(null)
-  useEffect(() => {
-    editingModelNameRef.current = editData?.name ?? null
-  }, [editData])
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 20,
@@ -411,38 +432,17 @@ const ModelRatioVisualEditorComponent = forwardRef<
     (model: ModelRow) => {
       // A pending deletion has no draft to edit; it offers undo instead.
       if (model.isDraftDeleted) return
-      const editableModel = model.draft ?? model.saved ?? model
-      let editBillingMode: PricingMode = 'per-token'
-      if (editableModel.billingMode === 'tiered_expr') {
-        editBillingMode = 'tiered_expr'
-      } else if (editableModel.price && editableModel.price !== '') {
-        editBillingMode = 'per-request'
-      }
-      setEditData({
-        name: editableModel.name,
-        price: editableModel.price,
-        ratio: editableModel.ratio,
-        cacheRatio: editableModel.cacheRatio,
-        createCacheRatio: editableModel.createCacheRatio,
-        completionRatio: editableModel.completionRatio,
-        imageRatio: editableModel.imageRatio,
-        audioRatio: editableModel.audioRatio,
-        audioCompletionRatio: editableModel.audioCompletionRatio,
-        billingMode: editBillingMode,
-        billingExpr: editableModel.billingExpr,
-        pluginBillingExpr: editableModel.pluginBillingExpr,
-        requestRuleExpr: editableModel.requestRuleExpr,
-      })
-      setEditorOpen(true)
-      if (isMobile) setSheetOpen(true)
+      setEditorState((previous) => ({
+        editData: editablePricingData(model),
+        editorOpen: true,
+        sheetOpen: isMobile ? true : previous.sheetOpen,
+      }))
     },
     [isMobile]
   )
 
   const closeEditor = useCallback(() => {
-    setEditData(null)
-    setEditorOpen(false)
-    setSheetOpen(false)
+    setEditorState({ editData: null, editorOpen: false, sheetOpen: false })
   }, [])
 
   // The panel does not report when it closes, so only an open one counts.
@@ -452,9 +452,11 @@ const ModelRatioVisualEditorComponent = forwardRef<
   }, [editorShown, panelDirty, onEditorDirtyChange])
 
   const handleAdd = useCallback(() => {
-    setEditData(null)
-    setEditorOpen(true)
-    if (isMobile) setSheetOpen(true)
+    setEditorState((previous) => ({
+      editData: null,
+      editorOpen: true,
+      sheetOpen: isMobile ? true : previous.sheetOpen,
+    }))
   }, [isMobile])
 
   const handleGlobalFilterChange = useCallback<OnChangeFn<string>>(
@@ -462,14 +464,12 @@ const ModelRatioVisualEditorComponent = forwardRef<
       setGlobalFilter((previous) => {
         const next = typeof updater === 'function' ? updater(previous) : updater
         if (next !== previous) {
-          setEditData(null)
-          setEditorOpen(false)
-          setSheetOpen(false)
+          closeEditor()
         }
         return next
       })
     },
-    []
+    [closeEditor]
   )
 
   const handleDelete = useCallback(
@@ -559,10 +559,13 @@ const ModelRatioVisualEditorComponent = forwardRef<
         JSON.stringify(billingExprMap, null, 2)
       )
 
-      if (editingModelNameRef.current === name) closeEditor()
+      setEditorState((previous) =>
+        previous.editData?.name === name
+          ? { editData: null, editorOpen: false, sheetOpen: false }
+          : previous
+      )
     },
     [
-      closeEditor,
       modelPrice,
       modelRatio,
       cacheRatio,
@@ -605,12 +608,20 @@ const ModelRatioVisualEditorComponent = forwardRef<
         }
         onChange(key, JSON.stringify(draft, null, 2))
       }
-      if (editingModelNameRef.current !== name) return
       const saved = pricingRows(savedOptions).find((row) => row.name === name)
-      if (saved) handleEdit(buildModelRow(name, saved, saved))
-      else closeEditor()
+      setEditorState((previous) => {
+        if (previous.editData?.name !== name) return previous
+        if (!saved) {
+          return { editData: null, editorOpen: false, sheetOpen: false }
+        }
+        return {
+          editData: editablePricingData(buildModelRow(name, saved, saved)),
+          editorOpen: true,
+          sheetOpen: isMobile ? true : previous.sheetOpen,
+        }
+      })
     },
-    [draftOptions, savedOptions, onChange, handleEdit, closeEditor]
+    [draftOptions, savedOptions, onChange, isMobile]
   )
 
   const columns = useMemo(
@@ -687,7 +698,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       const committed = await editorPanelRef.current.commitDraft()
       if (!committed) return
       sourceData = committed
-      setEditData(committed)
+      setEditorState((previous) => ({ ...previous, editData: committed }))
     }
 
     const targetNames = table
@@ -721,7 +732,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         const data = await editorPanelRef.current.commitDraft()
         if (!data) return false
         persistPricingData(data)
-        setEditData(data)
+        setEditorState((previous) => ({ ...previous, editData: data }))
         return true
       },
       closeEditor,
@@ -960,7 +971,9 @@ const ModelRatioVisualEditorComponent = forwardRef<
         <ModelPricingSheet
           ref={editorPanelRef}
           open={sheetOpen}
-          onOpenChange={setSheetOpen}
+          onOpenChange={(open) =>
+            setEditorState((previous) => ({ ...previous, sheetOpen: open }))
+          }
           editData={editData}
           scrollHeader={scrollHeader}
           onDirtyChange={setPanelDirty}

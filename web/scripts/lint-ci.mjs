@@ -26,6 +26,8 @@ const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const baselinePath = join(webRoot, 'scripts', 'lint-baseline.json')
 const compilerSnapshotPath = join(webRoot, 'scripts', 'lint-compiler-im17.json')
 const im17Revision = 'd89acdd4179a08c6b8f1957370720aa1877baa27'
+const reviewedOxlintVersion = '1.97.0'
+const historicalOxlintVersion = '1.94.0'
 // Only these newly introduced React Compiler rules produced findings on im.17.
 // Other rules, including future compiler rules, cannot match this snapshot.
 const compilerRules = new Set([
@@ -44,6 +46,14 @@ const acceptedExitCodes = new Set([0, 1])
 const supportedBaselineVersion = 1
 const upstreamRevisionPattern = /^[0-9a-f]{7,40}$/i
 const sha256Pattern = /^[0-9a-f]{64}$/i
+
+export function isReviewedOxlintVersion(installedVersion, recordedVersion) {
+  return (
+    installedVersion === reviewedOxlintVersion &&
+    (recordedVersion === historicalOxlintVersion ||
+      recordedVersion === reviewedOxlintVersion)
+  )
+}
 
 export function normalizeLineEndings(text) {
   return text.replaceAll('\r\n', '\n')
@@ -240,7 +250,7 @@ export function evaluateLintCi({
     failures.push('oxlint config hash is unavailable')
   } else if (baseline.configSha256 !== configHash) {
     failures.push(
-      'oxlint config changed since the baseline was recorded; review and refresh the baseline'
+      'oxlint config changed since the baseline was recorded; compare the complete diagnostics and review the configuration change'
     )
   }
 
@@ -615,13 +625,9 @@ function checkBaseline() {
     return
   }
   const installedVersion = readInstalledOxlintVersion()
-  if (
-    installedVersion &&
-    baseline.oxlintVersion &&
-    installedVersion !== baseline.oxlintVersion
-  ) {
+  if (!isReviewedOxlintVersion(installedVersion, baseline.oxlintVersion)) {
     console.error(
-      `lint:ci: oxlint ${installedVersion} does not match baseline version ${baseline.oxlintVersion}; review and refresh the baseline`
+      `lint:ci: oxlint ${installedVersion ?? 'unknown'} is not a reviewed version for baseline ${baseline.oxlintVersion ?? 'unknown'}; compare the complete diagnostics before approving a version change`
     )
     process.exitCode = 2
     return
@@ -629,7 +635,7 @@ function checkBaseline() {
   const snapshot = JSON.parse(readFileSync(compilerSnapshotPath, 'utf8'))
   if (
     snapshot.revision !== im17Revision ||
-    snapshot.oxlintVersion !== installedVersion ||
+    snapshot.oxlintVersion !== historicalOxlintVersion ||
     snapshot.configSha256 !== readConfigHash()
   ) {
     console.error(

@@ -26,6 +26,7 @@ import {
   buildBaselineEntries,
   evaluateLintCi,
   hashContent,
+  isReviewedOxlintVersion,
   isSafeBaselinePath,
   matchCompilerDebt,
   normalizeDiagnosticPath,
@@ -647,5 +648,30 @@ describe('checked-in baseline', () => {
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/)
       expect(Array.isArray(entry.diagnostics)).toBe(true)
     }
+  })
+})
+
+describe('reviewed Oxlint upgrade', () => {
+  test('accepts only the reviewed installed version with historical or current metadata', () => {
+    expect(isReviewedOxlintVersion('1.97.0', '1.94.0')).toBe(true)
+    expect(isReviewedOxlintVersion('1.97.0', '1.97.0')).toBe(true)
+  })
+
+  test('rejects unknown versions, downgrades and missing version metadata', () => {
+    expect(isReviewedOxlintVersion('1.98.0', '1.94.0')).toBe(false)
+    expect(isReviewedOxlintVersion('1.94.0', '1.94.0')).toBe(false)
+    expect(isReviewedOxlintVersion('1.97.0', '1.95.0')).toBe(false)
+    expect(isReviewedOxlintVersion(null, '1.94.0')).toBe(false)
+    expect(isReviewedOxlintVersion('1.97.0', null)).toBe(false)
+  })
+
+  test('preserves the immutable im.17 diagnostic snapshot after the reviewed upgrade', () => {
+    const snapshot = readFileSync(
+      join(scriptsDir, '..', 'lint-compiler-im17.json'),
+      'utf8'
+    )
+    expect(hashContent(snapshot)).toBe(
+      'fed20cfa9e6d81819fff5f972c7dcf91e2cec49824ec46ce7262f968c120ee31'
+    )
   })
 })

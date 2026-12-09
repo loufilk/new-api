@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -274,4 +274,123 @@ test('long model names remain fully labeled and selectable in a container-respon
   expect(screen.getByText(model)).toBeVisible()
   await user.click(checkbox)
   expect(onChange).toHaveBeenCalledWith([model])
+})
+
+function pendingModelList() {
+  let resolve: (models: string[]) => void = () => {
+    throw new Error('Request not initialized')
+  }
+  let reject: (error: Error) => void = () => {
+    throw new Error('Request not initialized')
+  }
+  const promise = new Promise<string[]>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
+test('changing the upstream fetcher ignores a previous response and saves only the current selection', async () => {
+  const first = pendingModelList()
+  const next = pendingModelList()
+  const firstFetcher = vi.fn(() => first.promise)
+  const nextFetcher = vi.fn(() => next.promise)
+  const select = vi.fn()
+  const close = vi.fn()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const dialog = (fetcher: () => Promise<string[]>) => (
+    <QueryClientProvider client={client}>
+      <ChannelsProvider>
+        <FetchModelsDialog
+          open
+          onOpenChange={close}
+          customFetcher={fetcher}
+          onModelsSelected={select}
+          existingModelsOverride={[]}
+        />
+      </ChannelsProvider>
+    </QueryClientProvider>
+  )
+  const user = userEvent.setup()
+  const view = render(dialog(firstFetcher))
+  await waitFor(() => expect(firstFetcher).toHaveBeenCalledTimes(1))
+  view.rerender(dialog(nextFetcher))
+  await waitFor(() => expect(nextFetcher).toHaveBeenCalledTimes(1))
+  await act(async () => {
+    next.resolve(['current-upstream'])
+  })
+  expect(
+    await screen.findByRole('checkbox', { name: 'current-upstream' })
+  ).toBeVisible()
+  await act(async () => {
+    first.resolve(['obsolete-upstream'])
+  })
+  expect(
+    screen.queryByRole('checkbox', { name: 'obsolete-upstream' })
+  ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('checkbox', { name: 'current-upstream' }))
+  await user.click(screen.getByRole('button', { name: 'Save Models' }))
+  expect(select).toHaveBeenCalledWith(['current-upstream'])
+  view.unmount()
+  client.clear()
+})
+
+test('reopening the same upstream dialog starts a fresh request and ignores an old failure', async () => {
+  const first = pendingModelList()
+  const next = pendingModelList()
+  const fetcher = vi
+    .fn()
+    .mockImplementationOnce(() => first.promise)
+    .mockImplementationOnce(() => next.promise)
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  function ReopenUpstream() {
+    const [open, setOpen] = useState(true)
+    return (
+      <>
+        <button type='button' onClick={() => setOpen(true)}>
+          Open upstream
+        </button>
+        <FetchModelsDialog
+          open={open}
+          onOpenChange={setOpen}
+          customFetcher={fetcher}
+          onModelsSelected={() => {}}
+          existingModelsOverride={[]}
+        />
+      </>
+    )
+  }
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelsProvider>
+        <ReopenUpstream />
+      </ChannelsProvider>
+    </QueryClientProvider>
+  )
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1))
+  await user.keyboard('{Escape}')
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
+  await user.click(screen.getByRole('button', { name: 'Open upstream' }))
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+  await act(async () => {
+    first.reject(new Error('Previous request failed'))
+  })
+  expect(
+    screen.queryByRole('button', { name: 'Save Models' })
+  ).not.toBeInTheDocument()
+  expect(screen.queryByText('No models fetched yet.')).not.toBeInTheDocument()
+  await act(async () => {
+    next.resolve(['fresh-upstream'])
+  })
+  expect(
+    await screen.findByRole('checkbox', { name: 'fresh-upstream' })
+  ).toBeVisible()
+  client.clear()
 })

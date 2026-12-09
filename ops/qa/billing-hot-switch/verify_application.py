@@ -1,25 +1,38 @@
 import argparse
+import hashlib
 import http.cookiejar
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+
+
+class RejectFixtureRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 parser = argparse.ArgumentParser(description='Verify billing hot switching on the explicitly owned loopback fixture.')
 parser.add_argument('--fixture-root', type=Path, required=True)
+parser.add_argument('--binary', type=Path)
 parser.add_argument('--postgres-port', type=int, default=56561)
 parser.add_argument('--redis-port', type=int, default=56562)
+parser.add_argument('--redis-db', type=int, default=5)
 parser.add_argument('--http-port', type=int, default=56563)
+parser.add_argument('--check-frontend', action='store_true')
 args = parser.parse_args()
 assert all(1024 <= port <= 65535 for port in (args.postgres_port, args.redis_port, args.http_port))
+assert 0 <= args.redis_db <= 15
 ROOT = args.fixture_root.resolve()
 assert (ROOT / 'fixture-owner').read_text().strip() == 'soleapi-speed-first-loopback-v1'
-BINARY = ROOT / 'new-api-hot-switch'
+BINARY = (args.binary or ROOT / 'new-api-hot-switch').resolve()
+assert BINARY.is_file() and os.access(BINARY, os.X_OK)
 REPO = Path(__file__).resolve().parents[3]
 run_suffix = secrets.token_hex(4)
 DATABASES = ('hot_switch_application_' + run_suffix, 'hot_switch_application_logs_' + run_suffix)
@@ -36,7 +49,7 @@ env.update({
     'NODE_NAME': 'qa-hot-switch-application',
     'SQL_DSN': f'postgres://qa@127.0.0.1:{args.postgres_port}/' + DATABASES[0] + '?sslmode=disable',
     'LOG_SQL_DSN': f'postgres://qa@127.0.0.1:{args.postgres_port}/' + DATABASES[1] + '?sslmode=disable',
-    'REDIS_CONN_STRING': f'redis://127.0.0.1:{args.redis_port}/5',
+    'REDIS_CONN_STRING': f'redis://127.0.0.1:{args.redis_port}/{args.redis_db}',
     'HTTP_BIND_ADDRESS': '127.0.0.1',
     'PORT': str(args.http_port),
     'SESSION_SECRET': secrets.token_hex(32),
@@ -51,8 +64,9 @@ for key in ('BILLING_FUNDED_LANE_CONFIG_JSON', 'BILLING_ACCOUNT_ADMISSION_CONFIG
 checks = []
 running = None
 handles = []
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), urllib.request.ProxyHandler({}), RejectFixtureRedirects())
 token = None
+frontend_assets = []
 
 
 def request(method, path, payload=None, authenticated=False):
@@ -130,6 +144,25 @@ try:
         assert result.returncode == 0, 'managed migration failed: ' + attempt
         checks.append('managed_migration_' + attempt + '_separate_pg_log_database')
     original_pid = start_server('first')
+    if args.check_frontend:
+        with opener.open(BASE + '/', timeout=5) as response:
+            assert response.status == 200 and 'text/html' in response.headers.get_content_type()
+            html = response.read().decode()
+        script_sources = re.findall(r'<script\b[^>]*\bsrc=["\']([^"\']+)["\']', html, re.IGNORECASE)
+        local_scripts = []
+        for source in script_sources:
+            url = urllib.parse.urljoin(BASE + '/', source)
+            if urllib.parse.urlsplit(url)[:2] == urllib.parse.urlsplit(BASE)[:2]:
+                local_scripts.append(url)
+        assert local_scripts, 'full binary did not serve a frontend entry script'
+        for url in dict.fromkeys(local_scripts):
+            with opener.open(url, timeout=5) as response:
+                content = response.read()
+                assert response.status == 200 and 'javascript' in response.headers.get_content_type()
+                assert content, 'frontend entry script was empty'
+            frontend_assets.append({'path': urllib.parse.urlsplit(url).path,
+                'bytes': len(content), 'sha256': hashlib.sha256(content).hexdigest()})
+        checks.append('embedded_frontend_html_and_entry_scripts')
     status, body = request('GET', '/api/healthz')
     assert status == 200 and body['success']
     checks.append('full_application_health_and_readiness')
@@ -173,7 +206,9 @@ try:
     checks.append('installed_gate_cannot_be_disabled_on_restart')
     summary = {'passed': True, 'checks': checks, 'count': len(checks), 'fixture': 'owned_loopback',
         'postgres_version': postgres_version, 'redis_version': redis_version,
-        'log_database': 'independent_postgresql', 'binary': BINARY.name}
+        'log_database': 'independent_postgresql', 'binary': BINARY.name,
+        'binary_sha256': hashlib.sha256(BINARY.read_bytes()).hexdigest(),
+        'redis_db': args.redis_db, 'frontend_assets': frontend_assets}
     (ROOT / 'application-verification.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps(summary), flush=True)
 finally:

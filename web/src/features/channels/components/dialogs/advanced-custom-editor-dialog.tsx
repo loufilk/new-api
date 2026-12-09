@@ -34,7 +34,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -351,27 +351,37 @@ export function AdvancedCustomEditorDialog({
     [templateKey]
   )
 
-  // Synchronize the draft only when the dialog opens or the source value changes.
-  // Route keys are disposable UI identity and do not belong in the saved config.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!open) return
-    const parsed =
-      parseAdvancedCustomConfig(value) || createAdvancedCustomConfig()
-    const normalized = normalizeAdvancedCustomConfig(parsed)
-    setConfig(normalized)
-    setRouteKeys(createRouteKeys(normalized.advanced_routes?.length || 0))
-    setJsonText(stringifyAdvancedCustomConfig(normalized))
-    setJsonError('')
-    setActiveTab('forwarding')
-    setTemplateConfirmOpen(false)
-    const firstForwardingPath = (normalized.advanced_routes || [])
-      .map((route) => getRouteIncomingPath(route))
-      .find((path) => !isAdvancedCustomManagementPath(path))
-    setExpandedRouteGroups(
-      firstForwardingPath ? new Set([firstForwardingPath]) : new Set()
-    )
-  }, [open, value])
+  // Route keys identify the current editing session, not the saved config.
+  const [draftSource, setDraftSource] = useState({
+    open: false,
+    value,
+    revision: 0,
+  })
+  if (draftSource.open !== open || draftSource.value !== value) {
+    const revision = draftSource.revision + 1
+    setDraftSource({ open, value, revision })
+    if (open) {
+      const parsed =
+        parseAdvancedCustomConfig(value) || createAdvancedCustomConfig()
+      const normalized = normalizeAdvancedCustomConfig(parsed)
+      setConfig(normalized)
+      setRouteKeys(
+        (normalized.advanced_routes || []).map(
+          (_, index) => `advanced-custom-route-session-${revision}-${index}`
+        )
+      )
+      setJsonText(stringifyAdvancedCustomConfig(normalized))
+      setJsonError('')
+      setActiveTab('forwarding')
+      setTemplateConfirmOpen(false)
+      const firstForwardingPath = (normalized.advanced_routes || [])
+        .map((route) => getRouteIncomingPath(route))
+        .find((path) => !isAdvancedCustomManagementPath(path))
+      setExpandedRouteGroups(
+        firstForwardingPath ? new Set([firstForwardingPath]) : new Set()
+      )
+    }
+  }
 
   const createRouteKey = () => {
     routeKeyCounterRef.current += 1

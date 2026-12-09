@@ -40,6 +40,7 @@ export function sanitizeFooterHtml(content: string): string {
     ADD_ATTR: (name, tag) => name === 'target' && tag === 'a',
     RETURN_DOM_FRAGMENT: true,
   })
+  if (!fragment) return ''
   fragment.querySelectorAll('[target]').forEach((link) => {
     if (
       link.localName !== 'a' ||

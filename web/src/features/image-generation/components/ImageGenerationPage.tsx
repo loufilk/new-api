@@ -73,8 +73,9 @@ function ImageGenerationWorkspace() {
     if (
       owner !== getImageHistoryOwnerId() ||
       !writePendingImageTask(owner, id, task)
-    )
+    ) {
       return false
+    }
     setPending(task ?? readPendingImageTask(owner))
     return true
   }
@@ -92,23 +93,25 @@ function ImageGenerationWorkspace() {
 
   const capability = getModelCapability(data.model)
 
-  useEffect(() => {
-    if (!data.model) return
-    const resolved = resolveSettingsForModel(data.model, {
-      size,
-      quality,
-      style,
-      count,
-    })
-    if (resolved.size !== size) setSize(resolved.size)
-    if (resolved.quality !== quality) setQuality(resolved.quality)
-    if (resolved.style !== style) setStyle(resolved.style)
-    if (resolved.count !== count) setCount(resolved.count)
-    if (!getModelCapability(data.model).resolutions?.includes(resolution)) {
-      setResolution('1k')
+  const [settingsModel, setSettingsModel] = useState<string | null>(null)
+  if (settingsModel !== data.model) {
+    setSettingsModel(data.model)
+    if (data.model) {
+      const resolved = resolveSettingsForModel(data.model, {
+        size,
+        quality,
+        style,
+        count,
+      })
+      if (resolved.size !== size) setSize(resolved.size)
+      if (resolved.quality !== quality) setQuality(resolved.quality)
+      if (resolved.style !== style) setStyle(resolved.style)
+      if (resolved.count !== count) setCount(resolved.count)
+      if (!getModelCapability(data.model).resolutions?.includes(resolution)) {
+        setResolution('1k')
+      }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.model])
+  }
 
   const references = useReferenceImages(
     data.model,

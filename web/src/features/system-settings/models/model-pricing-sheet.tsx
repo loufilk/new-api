@@ -30,7 +30,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { sideDrawerContentClassName } from '@/components/drawer-layout'
@@ -93,8 +93,6 @@ import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import {
-  EMPTY_LANE_ENABLED,
-  EMPTY_LANE_PRICES,
   buildPreviewRows,
   createInitialLaneState,
   createModelPricingSchema,
@@ -174,6 +172,7 @@ export const ModelPricingSheet = forwardRef<
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <ModelPricingEditorPanel
+          key={open ? 'open' : 'closed'}
           ref={ref}
           editData={editData}
           usageSchema={usageSchema}
@@ -192,7 +191,19 @@ export const ModelPricingSheet = forwardRef<
 export const ModelPricingEditorPanel = forwardRef<
   ModelPricingEditorPanelHandle,
   ModelPricingEditorPanelProps
->(function ModelPricingEditorPanel(
+>(function ModelPricingEditorPanel(props, ref) {
+  const [session, setSession] = useState({ data: props.editData, revision: 0 })
+  if (session.data !== props.editData) {
+    setSession({ data: props.editData, revision: session.revision + 1 })
+  }
+
+  return <ModelPricingEditorForm key={session.revision} {...props} ref={ref} />
+})
+
+const ModelPricingEditorForm = forwardRef<
+  ModelPricingEditorPanelHandle,
+  ModelPricingEditorPanelProps
+>(function ModelPricingEditorForm(
   {
     editData,
     className,
@@ -219,33 +230,6 @@ export const ModelPricingEditorPanel = forwardRef<
     preference === 'site' && isValidPricingCurrency(siteCurrency)
       ? siteCurrency
       : USD_PRICING_CURRENCY
-  const [pricingMode, setPricingMode] = useState<PricingMode>('tiered_expr')
-  const [promptPrice, setPromptPrice] = useState('')
-  const [lanePrices, setLanePrices] = useState<Record<LaneKey, string>>({
-    ...EMPTY_LANE_PRICES,
-  })
-  const [laneEnabled, setLaneEnabled] = useState<Record<LaneKey, boolean>>({
-    ...EMPTY_LANE_ENABLED,
-  })
-  const [billingExpr, setBillingExpr] = useState(DEFAULT_TOKEN_BILLING_EXPR)
-  const [conversionReason, setConversionReason] = useState('')
-  const [wasConverted, setWasConverted] = useState(false)
-  const conversionGeneration = useRef(0)
-  const [conversionPreview, setConversionPreview] =
-    useState<PricingConversionPreview | null>(null)
-  const conversion = useMutation({
-    mutationFn: previewModelPricingConversion,
-    meta: { errorToast: false },
-  })
-  const [requestRuleExpr, setRequestRuleExpr] = useState('')
-  const [pluginExpressions, setPluginExpressions] = useState<
-    Record<string, string>
-  >({})
-  const [editorReloadToken, setEditorReloadToken] = useState(0)
-  const [ordinaryPricingModel, setOrdinaryPricingModel] = useState<
-    string | null
-  >(null)
-  const autoSwitchedForRef = useRef<string | null>(null)
   const isEditMode = !!editData
   const hasLegacyPricing =
     editData &&
@@ -266,23 +250,52 @@ export const ModelPricingEditorPanel = forwardRef<
   const initialBillingExpr =
     editData?.billingExpr ||
     (initialPricingMode === 'tiered_expr' ? DEFAULT_TOKEN_BILLING_EXPR : '')
+  const initialLaneState = createInitialLaneState(editData)
+  const [pricingMode, setPricingMode] = useState(initialPricingMode)
+  const [promptPrice, setPromptPrice] = useState(initialLaneState.promptPrice)
+  const [lanePrices, setLanePrices] = useState(initialLaneState.prices)
+  const [laneEnabled, setLaneEnabled] = useState(initialLaneState.enabled)
+  const [billingExpr, setBillingExpr] = useState(initialBillingExpr)
+  const [conversionReason, setConversionReason] = useState('')
+  const [wasConverted, setWasConverted] = useState(false)
+  const conversionGeneration = useRef(0)
+  const [conversionPreview, setConversionPreview] =
+    useState<PricingConversionPreview | null>(null)
+  const conversion = useMutation({
+    mutationFn: previewModelPricingConversion,
+    meta: { errorToast: false },
+  })
+  const [requestRuleExpr, setRequestRuleExpr] = useState(
+    editData?.requestRuleExpr || ''
+  )
+  const [pluginExpressions, setPluginExpressions] = useState<
+    Record<string, string>
+  >(editData?.pluginBillingExpr ?? {})
+  const [editorReloadToken, setEditorReloadToken] = useState(0)
+  const [ordinaryPricingModel, setOrdinaryPricingModel] = useState<
+    string | null
+  >(null)
+  const [autoSwitchedFor, setAutoSwitchedFor] = useState<string | null>(null)
   const { models: pricingModels } = usePricingData()
 
   const form = useForm<ModelPricingFormValues>({
     resolver: zodResolver(createModelPricingSchema(t)),
     defaultValues: {
-      name: '',
-      price: '',
-      ratio: '',
-      cacheRatio: '',
-      createCacheRatio: '',
-      completionRatio: '',
-      imageRatio: '',
-      audioRatio: '',
-      audioCompletionRatio: '',
+      name: editData?.name || '',
+      price: editData?.price || '',
+      ratio: editData?.ratio || '',
+      cacheRatio: editData?.cacheRatio || '',
+      createCacheRatio: editData?.createCacheRatio || '',
+      completionRatio: editData?.completionRatio || '',
+      imageRatio: editData?.imageRatio || '',
+      audioRatio: editData?.audioRatio || '',
+      audioCompletionRatio: editData?.audioCompletionRatio || '',
     },
   })
-  const watchedValues = form.watch()
+  const watchedValues = useWatch({
+    control: form.control,
+    compute: (values) => values,
+  })
   let previewRequest = ''
   if (pricingMode === 'per-token' && watchedValues.name.trim()) {
     try {
@@ -357,66 +370,25 @@ export const ModelPricingEditorPanel = forwardRef<
       ? defaultTaskBillingExpr
       : billingExpr
 
-  useEffect(() => {
-    conversionGeneration.current += 1
-    setConversionReason('')
-    setPluginExpressions(editData?.pluginBillingExpr ?? {})
-    setOrdinaryPricingModel(null)
-    setWasConverted(false)
-    setConversionPreview(null)
-    const nextLaneState = createInitialLaneState(editData)
+  useEffect(
+    () => () => {
+      conversionGeneration.current += 1
+    },
+    []
+  )
 
-    if (editData) {
-      form.reset({
-        name: editData.name,
-        price: editData.price || '',
-        ratio: editData.ratio || '',
-        cacheRatio: editData.cacheRatio || '',
-        createCacheRatio: editData.createCacheRatio || '',
-        completionRatio: editData.completionRatio || '',
-        imageRatio: editData.imageRatio || '',
-        audioRatio: editData.audioRatio || '',
-        audioCompletionRatio: editData.audioCompletionRatio || '',
-      })
-      setPricingMode(initialPricingMode)
-      setBillingExpr(initialBillingExpr)
-      setRequestRuleExpr(editData.requestRuleExpr || '')
-    } else {
-      form.reset({
-        name: '',
-        price: '',
-        ratio: '',
-        cacheRatio: '',
-        createCacheRatio: '',
-        completionRatio: '',
-        imageRatio: '',
-        audioRatio: '',
-        audioCompletionRatio: '',
-      })
-      setPricingMode('tiered_expr')
-      setBillingExpr(DEFAULT_TOKEN_BILLING_EXPR)
-      setRequestRuleExpr('')
-    }
-
-    setPromptPrice(nextLaneState.promptPrice)
-    setLanePrices(nextLaneState.prices)
-    setLaneEnabled(nextLaneState.enabled)
-    setEditorReloadToken((token) => token + 1)
-    autoSwitchedForRef.current = null
-  }, [editData, form, initialPricingMode, initialBillingExpr])
-
-  useEffect(() => {
-    if (!editData) return
-    if (editData.billingMode === 'tiered_expr') return
-    if (editData.price || editData.ratio) return
-
-    const schema = taskUsageSchema
-    if (!schema || Object.keys(schema).length === 0) return
-    if (autoSwitchedForRef.current === editData.name) return
-
+  if (
+    editData &&
+    editData.billingMode !== 'tiered_expr' &&
+    !editData.price &&
+    !editData.ratio &&
+    taskUsageSchema &&
+    Object.keys(taskUsageSchema).length > 0 &&
+    autoSwitchedFor !== editData.name
+  ) {
     setPricingMode('tiered_expr')
-    autoSwitchedForRef.current = editData.name
-  }, [editData, taskUsageSchema])
+    setAutoSwitchedFor(editData.name)
+  }
 
   useEffect(() => {
     onDirtyChange?.(

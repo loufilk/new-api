@@ -20,6 +20,11 @@ import urllib.error
 import urllib.request
 
 
+class RejectFixtureRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fixture-root', type=Path, required=True)
@@ -30,12 +35,14 @@ def main():
     parser.add_argument('--baseline-port', type=int, default=56571)
     parser.add_argument('--candidate-port', type=int, default=56561)
     parser.add_argument('--redis-port', type=int, default=56562)
+    parser.add_argument('--redis-db', type=int, default=8)
     parser.add_argument('--http-port', type=int, default=56564)
     args = parser.parse_args()
     root = args.fixture_root.resolve()
     assert (root / 'fixture-owner').read_text().strip() == 'soleapi-speed-first-loopback-v1'
     assert all(1024 <= p <= 65535 for p in (args.baseline_port, args.candidate_port, args.redis_port, args.http_port))
     assert args.baseline_port != args.candidate_port
+    assert 0 <= args.redis_db <= 15
     repo = Path(__file__).resolve().parents[3]
     out = root / 'upgrade'
     out.mkdir(exist_ok=True)
@@ -52,8 +59,8 @@ def main():
         NODE_TYPE='master', NODE_NAME='qa-dependency-upgrade', SESSION_SECRET=secrets.token_hex(32),
         CRYPTO_SECRET=secrets.token_hex(32), DEFAULT_LANGUAGE='en', GIN_MODE='release', GOMAXPROCS='2',
         HTTP_BIND_ADDRESS='127.0.0.1', PORT=str(args.http_port), SHUTDOWN_TIMEOUT_SECONDS='20',
-        REDIS_CONN_STRING=f'redis://127.0.0.1:{args.redis_port}/8')
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), urllib.request.ProxyHandler({}))
+        REDIS_CONN_STRING=f'redis://127.0.0.1:{args.redis_port}/{args.redis_db}')
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), urllib.request.ProxyHandler({}), RejectFixtureRedirects())
     token = None
     running = None
     handles = []
@@ -137,6 +144,11 @@ def main():
         versions = {'baseline': sql(args.baseline_port, 'postgres', 'SHOW server_version'),
             'candidate': sql(args.candidate_port, 'postgres', 'SHOW server_version')}
         assert versions == {'baseline': '18.6', 'candidate': '19.0'}, versions
+        client_versions = {
+            label: {tool: subprocess.check_output([str(directory / tool), '--version'], text=True).strip()
+                for tool in ('psql', 'pg_dump', 'pg_restore')}
+            for label, directory in (('baseline', args.baseline_pg_bin), ('candidate', args.candidate_pg_bin))
+        }
         for port in (args.baseline_port, args.candidate_port):
             for database in databases:
                 subprocess.run([str(args.candidate_pg_bin / 'createdb'), '-h', '127.0.0.1', '-p', str(port), '-U', 'qa', database], check=True)
@@ -195,6 +207,7 @@ def main():
         summary = {'passed': True, 'checks': checks, 'count': len(checks), 'postgres_versions': versions,
             'baseline_sha': '4560bf01ced6ed4499736e7abefe51f6317070d1',
             'binary_sha256': {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in {'baseline': args.baseline, 'candidate': args.candidate}.items()},
+            'postgres_client_versions': client_versions, 'redis_db': args.redis_db,
             'redis_process_retained': True, 'fixture': 'owned_loopback_synthetic_data', 'log_database': 'independent_postgresql'}
         (out / 'upgrade-verification.json').write_text(json.dumps(summary, indent=2) + '\n')
         print(json.dumps(summary), flush=True)

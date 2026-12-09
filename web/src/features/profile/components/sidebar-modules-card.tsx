@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { LayoutDashboard } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -34,7 +35,9 @@ import { Switch } from '@/components/ui/switch'
 import { parseSidebarModulesAdmin } from '@/features/system-settings/maintenance/config'
 import { useStatus } from '@/hooks/use-status'
 import { api } from '@/lib/api'
+import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { handleServerError } from '@/lib/handle-server-error'
+import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 type SidebarModuleConfig = {
@@ -55,9 +58,34 @@ export function SidebarModulesCard() {
   const { t } = useTranslation()
   const { status } = useStatus()
   const [loading, setLoading] = useState(false)
-  const [config, setConfig] = useState<SidebarModulesConfig>({})
-  const currentUser = useAuthStore((s) => s.auth.user)
-  const setUser = useAuthStore((s) => s.auth.setUser)
+  const { user: currentUser, setUser } = useAuthStore((s) => s.auth)
+  const userId = currentUser?.id ?? null
+  const ownerEpoch = getAuthSessionEpoch()
+  const [draft, setDraft] = useState<{
+    userId: number | null
+    ownerEpoch: number
+    config: SidebarModulesConfig | null
+  }>({ userId, ownerEpoch, config: null })
+  if (draft.userId !== userId || draft.ownerEpoch !== ownerEpoch) {
+    setDraft({ userId, ownerEpoch, config: null })
+    setLoading(false)
+  }
+  const configQuery = useQuery({
+    queryKey: ['profile', 'sidebar-modules', userId, ownerEpoch],
+    queryFn: async (): Promise<SidebarModulesConfig> => {
+      const res = requireServerSuccess((await api.get('/api/user/self')).data)
+      const raw = res.data?.sidebar_modules
+      if (!raw) return {}
+      return typeof raw === 'string' ? JSON.parse(raw) : raw
+    },
+    retry: false,
+    enabled: userId !== null,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    meta: { errorToast: false },
+  })
+  const config = draft.config ?? configQuery.data ?? {}
+  const canEdit = userId !== null && configQuery.data !== undefined && !loading
 
   const sectionDefs: SectionDef[] = [
     {
@@ -153,30 +181,18 @@ export function SidebarModulesCard() {
       })
     : []
 
-  const loadConfig = useCallback(async () => {
-    try {
-      const res = await api.get('/api/user/self')
-      if (res.data.success && res.data.data?.sidebar_modules) {
-        const raw = res.data.data.sidebar_modules
-        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
-        setConfig(parsed)
-      } else {
-        setConfig({})
-      }
-    } catch {
-      /* ignore */
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    loadConfig()
-  }, [loadConfig])
-
   const toggleSection = (sectionKey: string, val: boolean) => {
-    setConfig((prev) => ({
-      ...prev,
-      [sectionKey]: { ...prev[sectionKey], enabled: val },
+    if (!canEdit) return
+    setDraft((previous) => ({
+      userId,
+      ownerEpoch,
+      config: {
+        ...(previous.config ?? config),
+        [sectionKey]: {
+          ...(previous.config ?? config)[sectionKey],
+          enabled: val,
+        },
+      },
     }))
   }
 
@@ -185,37 +201,54 @@ export function SidebarModulesCard() {
     moduleKey: string,
     val: boolean
   ) => {
-    setConfig((prev) => ({
-      ...prev,
-      [sectionKey]: { ...prev[sectionKey], [moduleKey]: val },
+    if (!canEdit) return
+    setDraft((previous) => ({
+      userId,
+      ownerEpoch,
+      config: {
+        ...(previous.config ?? config),
+        [sectionKey]: {
+          ...(previous.config ?? config)[sectionKey],
+          [moduleKey]: val,
+        },
+      },
     }))
   }
 
   const handleSave = async () => {
+    const ownsResult = () =>
+      getAuthSessionEpoch() === ownerEpoch &&
+      useAuthStore.getState().auth.user?.id === userId
+    if (!canEdit || !ownsResult()) return
     setLoading(true)
     try {
       const serialized = JSON.stringify(config)
       const res = await api.put('/api/user/self', {
         sidebar_modules: serialized,
       })
+      if (!ownsResult()) return
       if (res.data.success) {
         // Sync to auth-store so useSidebarConfig re-runs and the sidebar
         // updates immediately without needing a page refresh.
-        if (currentUser) {
-          setUser({ ...currentUser, sidebar_modules: serialized })
+        const latestUser = useAuthStore.getState().auth.user
+        if (latestUser?.id === userId) {
+          setUser({ ...latestUser, sidebar_modules: serialized })
         }
         toast.success(t('Saved successfully'))
       } else {
         handleServerError(res.data, t('Save failed'))
       }
     } catch (error) {
-      handleServerError(error, t('Save failed, please retry'))
+      if (ownsResult()) {
+        handleServerError(error, t('Save failed, please retry'))
+      }
     } finally {
-      setLoading(false)
+      if (ownsResult()) setLoading(false)
     }
   }
 
   const handleReset = () => {
+    if (!canEdit) return
     const defaults: SidebarModulesConfig = {}
     for (const sec of visibleSectionDefs) {
       defaults[sec.key] = { enabled: true }
@@ -229,7 +262,7 @@ export function SidebarModulesCard() {
         chat: legacyChat,
       }
     }
-    setConfig(defaults)
+    setDraft({ userId, ownerEpoch, config: defaults })
     toast.success(t('Reset to default configuration'))
   }
 
@@ -268,8 +301,10 @@ export function SidebarModulesCard() {
                   </p>
                 </div>
                 <Switch
+                  aria-label={section.title}
                   checked={sectionEnabled}
                   onCheckedChange={(v) => toggleSection(section.key, v)}
+                  disabled={!canEdit}
                 />
               </div>
               <div className='mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1'>
@@ -289,11 +324,12 @@ export function SidebarModulesCard() {
                       </p>
                     </div>
                     <Switch
+                      aria-label={mod.title}
                       checked={config[section.key]?.[mod.key] !== false}
                       onCheckedChange={(v) =>
                         toggleModule(section.key, mod.key, v)
                       }
-                      disabled={!sectionEnabled}
+                      disabled={!canEdit || !sectionEnabled}
                     />
                   </div>
                 ))}
@@ -303,10 +339,19 @@ export function SidebarModulesCard() {
         })}
 
         <div className='flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end'>
-          <Button variant='outline' onClick={handleReset}>
+          {configQuery.isError && (
+            <Button
+              variant='outline'
+              disabled={configQuery.isFetching}
+              onClick={() => void configQuery.refetch()}
+            >
+              {t('Retry')}
+            </Button>
+          )}
+          <Button variant='outline' onClick={handleReset} disabled={!canEdit}>
             {t('Reset to Default')}
           </Button>
-          <Button onClick={handleSave} disabled={loading}>
+          <Button onClick={handleSave} disabled={!canEdit}>
             {loading ? t('Saving...') : t('Save Changes')}
           </Button>
         </div>

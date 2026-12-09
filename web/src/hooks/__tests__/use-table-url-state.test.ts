@@ -79,3 +79,28 @@ describe('table url state array boundaries', () => {
     expect(patch.status).toBeUndefined()
   })
 })
+
+test('URL navigation replaces filter drafts while inline configuration rerenders preserve them', () => {
+  const initialSearch = { status: ['active'] }
+  const navigate = vi.fn()
+  const { result, rerender } = renderHook(
+    ({ search }) =>
+      useTableUrlState({
+        search,
+        navigate,
+        columnFilters: [{ columnId: 'status', searchKey: 'status' }],
+      }),
+    { initialProps: { search: initialSearch } }
+  )
+  act(() => {
+    result.current.onColumnFiltersChange([{ id: 'status', value: ['draft'] }])
+  })
+  rerender({ search: initialSearch })
+  expect(result.current.columnFilters).toEqual([
+    { id: 'status', value: ['draft'] },
+  ])
+  rerender({ search: { status: ['navigated'] } })
+  expect(result.current.columnFilters).toEqual([
+    { id: 'status', value: ['navigated'] },
+  ])
+})
