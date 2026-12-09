@@ -342,6 +342,28 @@ func TestScheduledChannelLockedStatus(t *testing.T) {
 			require.NoError(t, err)
 			assert.Nil(t, selected)
 
+			t.Run("failed ability update does not publish an enable", func(t *testing.T) {
+				const name = "test:scheduled-ability-write-failure"
+				failure := errors.New("synthetic ability update failure")
+				require.NoError(t, DB.Callback().Update().Before("gorm:update").Register(name, func(tx *gorm.DB) {
+					if _, ok := tx.Statement.Model.(*Ability); ok {
+						tx.AddError(failure)
+					}
+				}))
+				defer DB.Callback().Update().Remove(name)
+				_, err := UpdateScheduledChannelLocked(t.Context(), channel.Id, func(stored *Channel) error {
+					SetScheduledChannelKeyStatus(stored, 0, common.ChannelStatusEnabled, "")
+					return nil
+				})
+				require.ErrorIs(t, err, failure)
+				stored, err := GetChannelById(channel.Id, false)
+				require.NoError(t, err)
+				assert.Equal(t, common.ChannelStatusAutoDisabled, stored.Status)
+				selected, err := GetRandomSatisfiedChannel("default", channel.Models, 0, nil)
+				require.NoError(t, err)
+				assert.Nil(t, selected)
+			})
+
 			stored, err := UpdateScheduledChannelLocked(context.Background(), channel.Id, func(stored *Channel) error {
 				stored.Key = "new"
 				require.True(t, SetScheduledChannelKeyStatus(stored, 0, common.ChannelStatusEnabled, ""))

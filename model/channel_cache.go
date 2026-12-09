@@ -30,12 +30,19 @@ var channelSyncLock sync.RWMutex
 // Serialize refreshes, but never hold the cache read/write lock during SQL IO.
 var channelRefreshLock sync.Mutex
 
-// Keyed only by complete, published ID slices. Filtered subsets are request-local.
+// Anchor entries to published ID slices; never key them by request paths or plugin names.
 // Invalidation and publication happen under channelSyncLock; concurrent readers may warm a table.
-var channelRouteTables sync.Map // map[*int]*cachedChannelRoutes
+var channelRouteTables sync.Map // map[channelRouteCacheKey]*cachedChannelRoutes
+
+type channelRouteCacheKey struct {
+	first  *int
+	subset bool
+}
+
 type cachedChannelRoutes struct {
 	channelRouteTable
 	ordinary bool
+	members  []int // immutable filtered IDs; nil for the complete list
 }
 
 var channelCacheRevision uint64 // protected by channelSyncLock
@@ -116,37 +123,52 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 			}
 		}
 	}
-	var abilities []*Ability
-	if err := DB.WithContext(ctx).Find(&abilities).Error; err != nil {
+	// A live route needs both the channel configuration and a published, enabled
+	// ability. Read just the relation keys/status; priority and weight come from channels.
+	var links []struct {
+		Group, Model string
+		ChannelId    int
+		Enabled      bool
+	}
+	if err := DB.WithContext(ctx).Model(&Ability{}).Select("group", "model", "channel_id", "enabled").Find(&links).Error; err != nil {
 		return fmt.Errorf("load channel abilities: %w", err)
 	}
-	groups := make(map[string]bool)
-	for _, ability := range abilities {
-		groups[ability.Group] = true
-	}
 	newGroup2model2channels := make(map[string]map[string][]int)
-	for group := range groups {
-		newGroup2model2channels[group] = make(map[string][]int)
+	for _, link := range links {
+		if _, ok := newGroup2model2channels[link.Group]; !ok {
+			newGroup2model2channels[link.Group] = make(map[string][]int)
+		}
 	}
+	type configuredScope struct {
+		groups map[string]bool
+		models map[string]bool
+	}
+	scopes := make(map[int]configuredScope)
 	for _, channel := range channels {
 		if channel.Status != common.ChannelStatusEnabled {
-			continue // skip disabled channels
-		}
-		models := channel.GetModels()
-		if len(models) == 0 {
 			continue
 		}
-		groups := strings.SplitSeq(string(channel.Group), ",")
-		for group := range groups {
-			if _, ok := newGroup2model2channels[group]; !ok {
+		names := channel.GetModels()
+		if len(names) == 0 {
+			continue
+		}
+		scope := configuredScope{groups: make(map[string]bool), models: make(map[string]bool, len(names))}
+		for group := range strings.SplitSeq(string(channel.Group), ",") {
+			if newGroup2model2channels[group] == nil {
 				return fmt.Errorf("channel %d references a group absent from abilities", channel.Id)
 			}
-			for _, model := range models {
-				if _, ok := newGroup2model2channels[group][model]; !ok {
-					newGroup2model2channels[group][model] = make([]int, 0)
-				}
-				newGroup2model2channels[group][model] = append(newGroup2model2channels[group][model], channel.Id)
-			}
+			scope.groups[group] = true
+		}
+		for _, name := range names {
+			scope.models[name] = true
+		}
+		scopes[channel.Id] = scope
+	}
+	for _, link := range links {
+		scope := scopes[link.ChannelId]
+		if link.Enabled && scope.groups[link.Group] && scope.models[link.Model] {
+			routes := newGroup2model2channels[link.Group]
+			routes[link.Model] = append(routes[link.Model], link.ChannelId)
 		}
 	}
 
@@ -249,22 +271,30 @@ func RunChannelCacheSync(ctx context.Context, frequency int) {
 	}
 }
 
-// The full-list table is applicable only when every candidate survived. An
-// ordinary group can answer ordinary relay filters as a group; mixed or custom
-// channels and all other filters always evaluate the current request.
+// Keep one full and at most one subset table per published list. Requests with
+// dynamic constraints re-run every filter. A subset can reuse the weight table
+// only if the surviving IDs match exactly (including order and multiplicity).
 func cachedRouteCandidates(ids []int, model string, filters []dto.ChannelFilter) ([]int, *cachedChannelRoutes) {
-	var plan *cachedChannelRoutes
+	var full *cachedChannelRoutes
 	if len(ids) > 1 {
-		if value, ok := channelRouteTables.Load(&ids[0]); ok {
-			plan = value.(*cachedChannelRoutes)
-			if len(filters) == 0 || plan.ordinary && !slices.ContainsFunc(filters, func(f dto.ChannelFilter) bool { return !ordinaryRelayFilter(f) }) {
-				return ids, plan
+		if v, ok := channelRouteTables.Load(channelRouteCacheKey{first: &ids[0]}); ok {
+			full = v.(*cachedChannelRoutes)
+			if len(filters) == 0 || full.ordinary && !slices.ContainsFunc(filters, func(f dto.ChannelFilter) bool { return !ordinaryRelayFilter(f) }) {
+				return ids, full
 			}
 		}
 	}
 	kept, _ := filterCandidateIDs(ids, model, filters)
 	if len(kept) == len(ids) {
-		return kept, plan
+		return kept, full
+	}
+	if len(kept) > 1 {
+		if v, ok := channelRouteTables.Load(channelRouteCacheKey{first: &ids[0], subset: true}); ok {
+			subset := v.(*cachedChannelRoutes)
+			if slices.Equal(kept, subset.members) {
+				return kept, subset
+			}
+		}
 	}
 	return kept, nil
 }
@@ -321,9 +351,12 @@ func GetRandomSatisfiedChannel(
 		routes = append(routes, channelRoute{id: id, priority: ch.GetPriority(), weight: routeWeight{lo: uint64(lo.FromPtr(ch.Weight))}})
 	}
 	table := compileChannelRoutes(routes, 0)
-	if len(channels) == len(ids) {
-		channelRouteTables.Store(&ids[0], &cachedChannelRoutes{channelRouteTable: table, ordinary: ordinary})
+	key := channelRouteCacheKey{first: &ids[0], subset: len(channels) != len(ids)}
+	entry := &cachedChannelRoutes{channelRouteTable: table, ordinary: ordinary}
+	if key.subset {
+		entry.members = channels
 	}
+	channelRouteTables.Store(key, entry)
 	return channelsIDM[table.pick(retry)], nil
 }
 

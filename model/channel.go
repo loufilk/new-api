@@ -1092,82 +1092,61 @@ func DisableChannelByTag(tag string) error {
 }
 
 func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *string, group *string, priority *int64, weight *uint, paramOverride *string, headerOverride *string) error {
-	updateData := Channel{}
-	shouldReCreateAbilities := false
-	updatedTag := tag
+	updateData := Channel{
+		ModelMapping: modelMapping, Priority: priority, Weight: weight,
+		ParamOverride: paramOverride, HeaderOverride: headerOverride,
+	}
 	if newTag != nil && *newTag != tag {
 		updateData.Tag = newTag
-		updatedTag = *newTag
-	}
-	if modelMapping != nil {
-		updateData.ModelMapping = modelMapping
 	}
 	if models != nil && *models != "" {
-		shouldReCreateAbilities = true
 		updateData.Models = *models
 	}
 	if group != nil && *group != "" {
-		shouldReCreateAbilities = true
 		updateData.Group = ChannelGroupList(*group)
 	}
-	if priority != nil {
-		updateData.Priority = priority
-	}
-	if weight != nil {
-		updateData.Weight = weight
-	}
-	if paramOverride != nil {
-		updateData.ParamOverride = paramOverride
-	}
-	if headerOverride != nil {
-		updateData.HeaderOverride = headerOverride
-	}
 
-	if group != nil && *group != "" {
-		err := DB.Transaction(func(tx *gorm.DB) error {
-			if err := lockGroupNamespace(tx); err != nil {
-				return err
-			}
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		if err := lockGroupNamespace(tx); err != nil {
+			return err
+		}
+		if group != nil && *group != "" {
 			if err := validateJoinedGroupsForWriteTx(tx, *group); err != nil {
 				return err
 			}
-			if err := tx.Model(&Channel{}).Where("tag = ?", tag).Updates(updateData).Error; err != nil {
+		}
+		// Freeze the original membership before renaming. Rows already using
+		// the destination tag must keep their own published capabilities.
+		var ids []int
+		if err := lockForUpdate(tx).Model(&Channel{}).Where("tag = ?", tag).Order("id").Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		for chunk := range slices.Chunk(ids, 50) {
+			if err := tx.Model(&Channel{}).Where("id IN ?", chunk).Updates(updateData).Error; err != nil {
 				return err
 			}
-			var channels []*Channel
-			if err := tx.Where("tag = ?", updatedTag).Find(&channels).Error; err != nil {
+			if updateData.Models == "" && updateData.Group == "" {
+				if err := updateAbilityFields(tx.Where("channel_id IN ?", chunk), newTag, priority, weight); err != nil {
+					return err
+				}
+				continue
+			}
+			var channels []Channel
+			if err := tx.Select("id", "models", "group", "status", "priority", "weight", "tag").Where("id IN ?", chunk).Find(&channels).Error; err != nil {
 				return err
 			}
-			for _, channel := range channels {
-				if err := channel.UpdateAbilities(tx); err != nil {
+			for i := range channels {
+				if err := channels[i].UpdateAbilities(tx); err != nil {
 					return err
 				}
 			}
-			return nil
-		})
-		if err == nil {
-			BumpSyncTopic(SyncTopicChannels)
 		}
-		return err
+		return nil
+	})
+	if err == nil {
+		BumpSyncTopic(SyncTopicChannels)
 	}
-
-	if err := DB.Model(&Channel{}).Where("tag = ?", tag).Updates(updateData).Error; err != nil {
-		return err
-	}
-	defer BumpSyncTopic(SyncTopicChannels)
-	if shouldReCreateAbilities {
-		channels, err := GetChannelsByTag(updatedTag, false, false)
-		if err == nil {
-			for _, channel := range channels {
-				err = channel.UpdateAbilities(nil)
-				if err != nil {
-					common.SysLog(common.LogText("failed to update abilities: channel_id=%d, tag=%s, error=%v", channel.Id, channel.GetTag(), err))
-				}
-			}
-		}
-		return err
-	}
-	return UpdateAbilityByTag(tag, newTag, priority, weight)
+	return err
 }
 
 func UpdateChannelUsedQuota(id int, quota int) {

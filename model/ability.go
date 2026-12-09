@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -214,6 +215,9 @@ func GetChannel(
 		channel.Id = compileChannelRoutes(routes, 10).pick(retry)
 	}
 	err = DB.First(&channel, "id = ?", channel.Id).Error
+	if err == nil && channel.Status != common.ChannelStatusEnabled {
+		return nil, nil
+	}
 	return &channel, err
 }
 
@@ -251,6 +255,9 @@ func filterAbilitiesByConstraints(abilities []Ability, modelName string, filters
 	filtered := make([]Ability, 0, len(abilities))
 	for _, ability := range abilities {
 		channel := channelsByID[ability.ChannelId]
+		if channel == nil || channel.Status != common.ChannelStatusEnabled {
+			continue
+		}
 		if ok, _ := ChannelSatisfiesFilters(channel, modelName, filters); ok {
 			filtered = append(filtered, ability)
 		}
@@ -268,138 +275,65 @@ func identityFilterRequiresKey(filters []dto.ChannelFilter) bool {
 }
 
 func (channel *Channel) AddAbilities(tx *gorm.DB) error {
-	if tx == nil {
-		return DB.Transaction(func(inner *gorm.DB) error {
-			return channel.AddAbilities(inner)
-		})
-	}
-	if err := lockGroupNamespace(tx); err != nil {
-		return err
-	}
-	if err := validateJoinedGroupsForWriteTx(tx, string(channel.Group)); err != nil {
-		return err
-	}
-	models_ := strings.Split(channel.Models, ",")
-	groups_ := strings.Split(string(channel.Group), ",")
-	abilitySet := make(map[string]struct{})
-	abilities := make([]Ability, 0, len(models_))
-	for _, model := range models_ {
-		for _, group := range groups_ {
-			key := group + "|" + model
-			if _, exists := abilitySet[key]; exists {
-				continue
-			}
-			abilitySet[key] = struct{}{}
-			ability := Ability{
-				Group:     group,
-				Model:     model,
-				ChannelId: channel.Id,
-				Enabled:   channel.Status == common.ChannelStatusEnabled,
-				Priority:  channel.Priority,
-				Weight:    uint(channel.GetWeight()),
-				Tag:       channel.Tag,
-			}
-			abilities = append(abilities, ability)
-		}
-	}
-	if len(abilities) == 0 {
-		return nil
-	}
-	for _, chunk := range lo.Chunk(abilities, 50) {
-		err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&chunk).Error
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return channel.writeAbilities(tx, false)
 }
 
 func (channel *Channel) DeleteAbilities() error {
 	return DB.Where("channel_id = ?", channel.Id).Delete(&Ability{}).Error
 }
 
-// UpdateAbilities updates abilities of this channel.
-// Make sure the channel is completed before calling this function.
+// UpdateAbilities replaces this channel's published group/model combinations.
 func (channel *Channel) UpdateAbilities(tx *gorm.DB) error {
-	isNewTx := false
-	// 如果没有传入事务，创建新的事务
-	if tx == nil {
-		tx = DB.Begin()
-		if tx.Error != nil {
-			return tx.Error
-		}
-		isNewTx = true
-		defer func() {
-			if r := recover(); r != nil {
-				tx.Rollback()
-			}
-		}()
-	}
+	return channel.writeAbilities(tx, true)
+}
 
+func (channel *Channel) writeAbilities(tx *gorm.DB, replace bool) error {
+	if tx == nil {
+		return DB.Transaction(func(inner *gorm.DB) error { return channel.writeAbilities(inner, replace) })
+	}
 	if err := lockGroupNamespace(tx); err != nil {
-		if isNewTx {
-			tx.Rollback()
-		}
 		return err
 	}
 	if err := validateJoinedGroupsForWriteTx(tx, string(channel.Group)); err != nil {
-		if isNewTx {
-			tx.Rollback()
-		}
 		return err
 	}
 
-	// First delete all abilities of this channel
-	err := tx.Where("channel_id = ?", channel.Id).Delete(&Ability{}).Error
-	if err != nil {
-		if isNewTx {
-			tx.Rollback()
+	var models []string
+	if replace {
+		if err := tx.Where("channel_id = ?", channel.Id).Delete(&Ability{}).Error; err != nil {
+			return err
 		}
+		models = channel.GetModels()
+	} else {
+		// Legacy additive imports preserve empty fields at the ends.
+		models = strings.Split(channel.Models, ",")
+	}
+	return channel.insertAbilityRows(tx, models)
+}
+
+func (channel *Channel) insertAbilityRows(tx *gorm.DB, models []string) error {
+	groups := lo.Uniq(strings.Split(string(channel.Group), ","))
+	var batch []Ability
+	flush := func() error {
+		err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&batch).Error
+		batch = batch[:0]
 		return err
 	}
-
-	// Then add new abilities
-	models_ := channel.GetModels()
-	groups_ := strings.Split(string(channel.Group), ",")
-	abilitySet := make(map[string]struct{})
-	abilities := make([]Ability, 0, len(models_))
-	for _, model := range models_ {
-		for _, group := range groups_ {
-			key := group + "|" + model
-			if _, exists := abilitySet[key]; exists {
-				continue
-			}
-			abilitySet[key] = struct{}{}
-			ability := Ability{
-				Group:     group,
-				Model:     model,
-				ChannelId: channel.Id,
-				Enabled:   channel.Status == common.ChannelStatusEnabled,
-				Priority:  channel.Priority,
-				Weight:    uint(channel.GetWeight()),
-				Tag:       channel.Tag,
-			}
-			abilities = append(abilities, ability)
-		}
-	}
-
-	if len(abilities) > 0 {
-		for _, chunk := range lo.Chunk(abilities, 50) {
-			err = tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&chunk).Error
-			if err != nil {
-				if isNewTx {
-					tx.Rollback()
+	for _, model := range lo.Uniq(models) {
+		for _, group := range groups {
+			batch = append(batch, Ability{Group: group, Model: model, ChannelId: channel.Id,
+				Enabled: channel.Status == common.ChannelStatusEnabled, Priority: channel.Priority,
+				Weight: lo.FromPtr(channel.Weight), Tag: channel.Tag})
+			if len(batch) == 50 {
+				if err := flush(); err != nil {
+					return err
 				}
-				return err
 			}
 		}
 	}
-
-	// 如果是新创建的事务，需要提交
-	if isNewTx {
-		return tx.Commit().Error
+	if len(batch) > 0 {
+		return flush()
 	}
-
 	return nil
 }
 
@@ -412,74 +346,76 @@ func UpdateAbilityStatusByTag(tag string, status bool) error {
 }
 
 func UpdateAbilityByTag(tag string, newTag *string, priority *int64, weight *uint) error {
-	ability := Ability{}
-	if newTag != nil {
-		ability.Tag = newTag
+	return updateAbilityFields(DB.Where("tag = ?", tag), newTag, priority, weight)
+}
+
+func updateAbilityFields(scope *gorm.DB, tag *string, priority *int64, weight *uint) error {
+	fields := map[string]any{}
+	if tag != nil {
+		fields["tag"] = *tag
 	}
 	if priority != nil {
-		ability.Priority = priority
+		fields["priority"] = *priority
 	}
 	if weight != nil {
-		ability.Weight = *weight
+		fields["weight"] = *weight
 	}
-	return DB.Model(&Ability{}).Where("tag = ?", tag).Updates(ability).Error
+	if len(fields) == 0 {
+		return nil
+	}
+	return scope.Model(&Ability{}).Updates(fields).Error
 }
 
 var fixLock = sync.Mutex{}
 
 func FixAbility() (int, int, error) {
-	lock := fixLock.TryLock()
-	if !lock {
+	if !fixLock.TryLock() {
 		return 0, 0, common.NewMessage("A repair task is already running. Please try again later")
 	}
 	defer fixLock.Unlock()
 
-	// truncate abilities table
-	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
-		err := DB.Exec("DELETE FROM abilities").Error
-		if err != nil {
-			common.SysLog(common.LogText("Delete abilities failed: %s", err.Error()))
-			return 0, 0, err
-		}
-	} else {
-		err := DB.Exec("TRUNCATE TABLE abilities").Error
-		if err != nil {
-			common.SysLog(common.LogText("Truncate abilities failed: %s", err.Error()))
-			return 0, 0, err
-		}
-	}
-	var channels []*Channel
-	// Find all channels
-	err := DB.Model(&Channel{}).Find(&channels).Error
-	if err != nil {
+	var ids []int
+	if err := DB.Model(&Channel{}).Order("id").Pluck("id", &ids).Error; err != nil {
 		return 0, 0, err
 	}
-	if len(channels) == 0 {
-		return 0, 0, nil
+	orphaned := DB.Where("channel_id NOT IN (?)", DB.Model(&Channel{}).Select("id")).Delete(&Ability{})
+	if orphaned.Error != nil {
+		return 0, 0, orphaned.Error
 	}
-	successCount := 0
-	failCount := 0
-	for _, chunk := range lo.Chunk(channels, 50) {
-		ids := lo.Map(chunk, func(c *Channel, _ int) int { return c.Id })
-		// Delete all abilities of this channel
-		err = DB.Where("channel_id IN ?", ids).Delete(&Ability{}).Error
-		if err != nil {
-			common.SysLog(common.LogText("Delete abilities failed: %s", err.Error()))
-			failCount += len(chunk)
-			continue
-		}
-		// Then add new abilities
-		for _, channel := range chunk {
-			err = channel.AddAbilities(nil)
-			if err != nil {
-				common.SysLog(common.LogText("Add abilities for channel %d failed: %s", channel.Id, err.Error()))
-				failCount++
-			} else {
-				successCount++
+	var succeeded, failed int
+	for _, id := range ids {
+		found := false
+		err := DB.Transaction(func(tx *gorm.DB) error {
+			// Match the namespace-then-row lock order of channel edits and read the current configuration.
+			if err := lockGroupNamespace(tx); err != nil {
+				return err
 			}
+			var ch Channel
+			if err := lockForUpdate(tx).Select("id", "group", "models", "status", "priority", "weight", "tag").First(&ch, id).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return nil
+				}
+				return err
+			}
+			found = true
+			if err := validateJoinedGroupsForWriteTx(tx, string(ch.Group)); err != nil {
+				return err
+			}
+			if err := tx.Where("channel_id = ?", id).Delete(&Ability{}).Error; err != nil {
+				return err
+			}
+			return ch.insertAbilityRows(tx, strings.Split(ch.Models, ","))
+		})
+		if err != nil {
+			common.SysLog(common.LogText("Add abilities for channel %d failed: %s", id, err.Error()))
+			failed++
+		} else if found {
+			succeeded++
 		}
 	}
 	InitChannelCache()
-	BumpSyncTopic(SyncTopicChannels)
-	return successCount, failCount, nil
+	if succeeded > 0 || orphaned.RowsAffected > 0 {
+		BumpSyncTopic(SyncTopicChannels)
+	}
+	return succeeded, failed, nil
 }

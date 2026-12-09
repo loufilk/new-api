@@ -123,7 +123,12 @@ func TestCachedWeightsBeyondSignedRange(t *testing.T) {
 	assert.Contains(t, []int{1, 2}, got.Id)
 }
 
-func BenchmarkCachedWeightedRoute(b *testing.B) {
+func BenchmarkCachedWeightedRoute(b *testing.B) { benchmarkWeightedRoute(b, false, false) }
+func BenchmarkPinnedWeightedRoute(b *testing.B) { benchmarkWeightedRoute(b, true, false) }
+
+func BenchmarkRebuildWeightedRoute(b *testing.B) { benchmarkWeightedRoute(b, false, true) }
+
+func benchmarkWeightedRoute(b *testing.B, pinned, invalidate bool) {
 	routeBenchmarkCache(b)
 	for _, n := range []int{2, 8, 64, 512} {
 		ids := make([]int, n)
@@ -131,15 +136,31 @@ func BenchmarkCachedWeightedRoute(b *testing.B) {
 			id := i + 1
 			priority, weight := int64(i%4), uint(i%7)
 			channelsIDM[id] = &Channel{Id: id, Priority: &priority, Weight: &weight, Type: constant.ChannelTypeOpenAI}
+			if pinned && i%2 == 1 {
+				channelsIDM[id].Type = constant.ChannelTypeCohere
+			}
 			ids[i] = id
 		}
 		group2model2channels["default"]["router-test"] = ids
 		filters := []dto.ChannelFilter{{Kind: dto.FilterRequestPath, RequestPath: "/v1/chat/completions"}, {Kind: dto.FilterTaskPluginIdentity, RequestPath: "/v1/chat/completions"}}
+		if pinned {
+			filters[1].TaskPluginKey = "test"
+			filters[1].TaskPluginChannelTypes = []int{constant.ChannelTypeOpenAI}
+		}
 		for _, retry := range []int{0, 2} {
 			b.Run(fmt.Sprintf("channels_%d/retry_%d", n, retry), func(b *testing.B) {
 				b.ReportAllocs()
 				expected := int64(max(0, min(n, 4)-1-retry))
+				if pinned {
+					expected = 0
+					if n > 2 && retry == 0 {
+						expected = 2
+					}
+				}
 				for b.Loop() {
+					if invalidate {
+						channelRouteTables.Clear()
+					}
 					selected, err := GetRandomSatisfiedChannel("default", "router-test", retry, filters)
 					if err != nil || selected == nil || selected.GetPriority() != expected {
 						b.Fatal("unexpected priority", err)
@@ -206,6 +227,29 @@ func TestCachedRouteTablesFollowFiltersAndUpdates(t *testing.T) {
 	pick(0, nil, 2)
 }
 
+func TestEqualSizeFilteredRouteSetsStaySeparate(t *testing.T) {
+	routeBenchmarkCache(t)
+	ids := []int{1, 2, 3, 4}
+	group2model2channels["default"]["router-test"] = ids
+	for i, id := range ids {
+		typ := constant.ChannelTypeOpenAI
+		if i >= 2 {
+			typ = constant.ChannelTypeKling
+		}
+		priority := int64(i)
+		channelsIDM[id] = &Channel{Id: id, Type: typ, Priority: &priority}
+	}
+	for _, typ := range []int{constant.ChannelTypeOpenAI, constant.ChannelTypeKling, constant.ChannelTypeKling, constant.ChannelTypeOpenAI} {
+		got, err := GetRandomSatisfiedChannel("default", "router-test", 0, identityFilters("pinned", []int{typ}))
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		want := 2
+		if typ == constant.ChannelTypeKling {
+			want = 4
+		}
+		assert.Equal(t, want, got.Id)
+	}
+}
 func TestWarmRouteTableRechecksWebSocketAndWeightChanges(t *testing.T) {
 	routeBenchmarkCache(t)
 	one := uint(1)
