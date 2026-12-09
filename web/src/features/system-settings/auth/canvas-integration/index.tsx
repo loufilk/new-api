@@ -48,7 +48,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { canvasLinkConfigKey } from '@/features/canvas-link/hooks/use-canvas-site-url'
 import { toIntlLocale } from '@/i18n/languages'
@@ -60,9 +59,8 @@ import { useAuthStore } from '@/stores/auth-store'
 import { SettingsCard } from '../../components/settings-card'
 import {
   SettingsFormGrid,
-  SettingsSwitchContent,
   SettingsSwitchField,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../../components/settings-form-layout'
 import { SettingsPageFormActions } from '../../components/settings-page-context'
 import { useResetForm } from '../../hooks/use-reset-form'
@@ -295,24 +293,14 @@ function CanvasIntegrationForm(props: {
                   control={form.control}
                   name='enabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>
-                          {t('Allow new Canvas authorizations')}
-                        </FormLabel>
-                        <FormDescription>
-                          {t(
-                            'Turning this off stops new account links. Existing Canvas API keys remain active until revoked in API Keys.'
-                          )}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Allow new Canvas authorizations')}
+                    >
+                      {t(
+                        'Turning this off stops new account links. Existing Canvas API keys remain active until revoked in API Keys.'
+                      )}
+                    </SettingsFormSwitch>
                   )}
                 />
                 <FormField

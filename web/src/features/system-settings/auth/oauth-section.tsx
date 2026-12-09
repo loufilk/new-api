@@ -37,7 +37,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -45,8 +44,7 @@ import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -492,20 +490,12 @@ export function OAuthSection(props: OAuthSectionProps) {
                   control={form.control}
                   name='GoogleOAuthEnabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Enable Google OAuth')}</FormLabel>
-                        <FormDescription>
-                          {t('Allow users to sign in with Google')}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Enable Google OAuth')}
+                    >
+                      {t('Allow users to sign in with Google')}
+                    </SettingsFormSwitch>
                   )}
                 />
                 <FormField
@@ -573,20 +563,12 @@ export function OAuthSection(props: OAuthSectionProps) {
                   control={form.control}
                   name='GitHubOAuthEnabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Enable GitHub OAuth')}</FormLabel>
-                        <FormDescription>
-                          {t('Allow users to sign in with GitHub')}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Enable GitHub OAuth')}
+                    >
+                      {t('Allow users to sign in with GitHub')}
+                    </SettingsFormSwitch>
                   )}
                 />
 
@@ -664,20 +646,12 @@ export function OAuthSection(props: OAuthSectionProps) {
                   control={form.control}
                   name='discord.enabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Enable Discord OAuth')}</FormLabel>
-                        <FormDescription>
-                          {t('Allow users to sign in with Discord')}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Enable Discord OAuth')}
+                    >
+                      {t('Allow users to sign in with Discord')}
+                    </SettingsFormSwitch>
                   )}
                 />
 
@@ -766,20 +740,9 @@ export function OAuthSection(props: OAuthSectionProps) {
                   control={form.control}
                   name='oidc.enabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Enable OIDC')}</FormLabel>
-                        <FormDescription>
-                          {t('Allow users to sign in with OpenID Connect')}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch field={field} label={t('Enable OIDC')}>
+                      {t('Allow users to sign in with OpenID Connect')}
+                    </SettingsFormSwitch>
                   )}
                 />
 
@@ -986,20 +949,12 @@ export function OAuthSection(props: OAuthSectionProps) {
                   control={form.control}
                   name='TelegramOAuthEnabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Enable Telegram OAuth')}</FormLabel>
-                        <FormDescription>
-                          {t('Allow users to sign in with Telegram')}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Enable Telegram OAuth')}
+                    >
+                      {t('Allow users to sign in with Telegram')}
+                    </SettingsFormSwitch>
                   )}
                 />
 
@@ -1086,20 +1041,12 @@ export function OAuthSection(props: OAuthSectionProps) {
                   control={form.control}
                   name='LinuxDOOAuthEnabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Enable LinuxDO OAuth')}</FormLabel>
-                        <FormDescription>
-                          {t('Allow users to sign in with LinuxDO')}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Enable LinuxDO OAuth')}
+                    >
+                      {t('Allow users to sign in with LinuxDO')}
+                    </SettingsFormSwitch>
                   )}
                 />
 
@@ -1185,20 +1132,12 @@ export function OAuthSection(props: OAuthSectionProps) {
                   control={form.control}
                   name='WeChatAuthEnabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Enable WeChat Auth')}</FormLabel>
-                        <FormDescription>
-                          {t('Allow users to sign in with WeChat')}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Enable WeChat Auth')}
+                    >
+                      {t('Allow users to sign in with WeChat')}
+                    </SettingsFormSwitch>
                   )}
                 />
 

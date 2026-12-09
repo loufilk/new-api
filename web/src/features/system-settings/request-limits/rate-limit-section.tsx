@@ -35,12 +35,10 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -127,22 +125,14 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
             control={form.control}
             name='ModelRequestRateLimitEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Enable rate limiting')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'This controls model request rate limiting. Web/API route throttling is configured by environment variables and may still return 429.'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Enable rate limiting')}
+              >
+                {t(
+                  'This controls model request rate limiting. Web/API route throttling is configured by environment variables and may still return 429.'
+                )}
+              </SettingsFormSwitch>
             )}
           />
 

@@ -34,7 +34,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Switch } from '@/components/ui/switch'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { parseQuotaFromDollars, quotaUnitsToDollars } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -43,8 +42,7 @@ import {
   SettingsControlChildren,
   SettingsControlGroup,
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -468,24 +466,14 @@ export function EmailSettingsSection({
                   control={form.control}
                   name='SMTPInsecureSkipVerify'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>
-                          {t('Skip SMTP TLS certificate verification')}
-                        </FormLabel>
-                        <FormDescription>
-                          {t(
-                            'Allow self-signed or hostname-mismatched SMTP certificates'
-                          )}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Skip SMTP TLS certificate verification')}
+                    >
+                      {t(
+                        'Allow self-signed or hostname-mismatched SMTP certificates'
+                      )}
+                    </SettingsFormSwitch>
                   )}
                 />
 
@@ -493,22 +481,12 @@ export function EmailSettingsSection({
                   control={form.control}
                   name='SMTPForceAuthLogin'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Force AUTH LOGIN')}</FormLabel>
-                        <FormDescription>
-                          {t(
-                            'Force SMTP authentication using AUTH LOGIN method'
-                          )}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Force AUTH LOGIN')}
+                    >
+                      {t('Force SMTP authentication using AUTH LOGIN method')}
+                    </SettingsFormSwitch>
                   )}
                 />
               </div>
@@ -588,22 +566,14 @@ export function EmailSettingsSection({
               control={form.control}
               name='QuotaRemindEnabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Low balance reminder')}</FormLabel>
-                    <FormDescription>
-                      {t(
-                        'Remind users through their chosen notification method when their balance drops below the threshold'
-                      )}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
+                <SettingsFormSwitch
+                  field={field}
+                  label={t('Low balance reminder')}
+                >
+                  {t(
+                    'Remind users through their chosen notification method when their balance drops below the threshold'
+                  )}
+                </SettingsFormSwitch>
               )}
             />
 

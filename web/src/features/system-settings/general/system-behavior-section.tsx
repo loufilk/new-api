@@ -21,19 +21,11 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormLabel,
-} from '@/components/ui/form'
-import { Switch } from '@/components/ui/switch'
+import { Form, FormField } from '@/components/ui/form'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -87,20 +79,12 @@ export function SystemBehaviorSection({
             control={form.control}
             name='DefaultCollapseSidebar'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Default Collapse Sidebar')}</FormLabel>
-                  <FormDescription>
-                    {t('Sidebar collapsed by default for new users')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Default Collapse Sidebar')}
+              >
+                {t('Sidebar collapsed by default for new users')}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -108,20 +92,9 @@ export function SystemBehaviorSection({
             control={form.control}
             name='DemoSiteEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Demo Site Mode')}</FormLabel>
-                  <FormDescription>
-                    {t('Enable demo mode with limited functionality')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch field={field} label={t('Demo Site Mode')}>
+                {t('Enable demo mode with limited functionality')}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -129,20 +102,9 @@ export function SystemBehaviorSection({
             control={form.control}
             name='SelfUseModeEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Self-Use Mode')}</FormLabel>
-                  <FormDescription>
-                    {t('Optimize system for self-hosted single-user usage')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch field={field} label={t('Self-Use Mode')}>
+                {t('Optimize system for self-hosted single-user usage')}
+              </SettingsFormSwitch>
             )}
           />
         </SettingsForm>

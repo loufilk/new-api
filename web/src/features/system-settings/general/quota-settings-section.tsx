@@ -44,6 +44,7 @@ import {
   SettingsSwitchItem,
   SettingsFormGrid,
   SettingsFormGridItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -193,22 +194,11 @@ export function QuotaSettingsSection({
               control={form.control}
               name='AffiliateRewardEnabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Referral Rewards')}</FormLabel>
-                    <FormDescription>
-                      {t(
-                        'Reward inviters when referred users complete their first three online balance top-ups'
-                      )}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
+                <SettingsFormSwitch field={field} label={t('Referral Rewards')}>
+                  {t(
+                    'Reward inviters when referred users complete their first three online balance top-ups'
+                  )}
+                </SettingsFormSwitch>
               )}
             />
 

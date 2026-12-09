@@ -34,13 +34,11 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
   SettingsControlGroup,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -214,22 +212,14 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
               control={form.control}
               name='claude.thinking_adapter_enabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Thinking Suffix Adapter')}</FormLabel>
-                    <FormDescription>
-                      {t(
-                        'Adapt `-thinking`, `-nothinking`, and effort suffixes such as `-high` to Anthropic native thinking behavior while keeping billing predictable. When off, model names are sent upstream unchanged.'
-                      )}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
+                <SettingsFormSwitch
+                  field={field}
+                  label={t('Thinking Suffix Adapter')}
+                >
+                  {t(
+                    'Adapt `-thinking`, `-nothinking`, and effort suffixes such as `-high` to Anthropic native thinking behavior while keeping billing predictable. When off, model names are sent upstream unchanged.'
+                  )}
+                </SettingsFormSwitch>
               )}
             />
 

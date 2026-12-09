@@ -42,6 +42,7 @@ import {
   SettingsControlChildren,
   SettingsSwitchContent,
   SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -139,22 +140,9 @@ export function RequestChecksSection({
               control={form.control}
               name='CheckSensitiveEnabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Enable filtering')}</FormLabel>
-                    <FormDescription>
-                      {t(
-                        'Blocks messages when sensitive keywords are detected.'
-                      )}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
+                <SettingsFormSwitch field={field} label={t('Enable filtering')}>
+                  {t('Blocks messages when sensitive keywords are detected.')}
+                </SettingsFormSwitch>
               )}
             />
 

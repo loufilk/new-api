@@ -31,13 +31,11 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -118,20 +116,9 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             control={form.control}
             name='PasswordLoginEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Password Login')}</FormLabel>
-                  <FormDescription>
-                    {t('Allow users to log in with password')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch field={field} label={t('Password Login')}>
+                {t('Allow users to log in with password')}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -139,20 +126,12 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             control={form.control}
             name='RegisterEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Registration Enabled')}</FormLabel>
-                  <FormDescription>
-                    {t('Allow new users to register')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Registration Enabled')}
+              >
+                {t('Allow new users to register')}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -160,20 +139,12 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             control={form.control}
             name='PasswordRegisterEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Password Registration')}</FormLabel>
-                  <FormDescription>
-                    {t('Allow registration with password')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Password Registration')}
+              >
+                {t('Allow registration with password')}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -181,20 +152,9 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             control={form.control}
             name='EmailVerificationEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Email Verification')}</FormLabel>
-                  <FormDescription>
-                    {t('Require email verification for new accounts')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch field={field} label={t('Email Verification')}>
+                {t('Require email verification for new accounts')}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -202,20 +162,12 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             control={form.control}
             name='EmailDomainRestrictionEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Email Domain Restriction')}</FormLabel>
-                  <FormDescription>
-                    {t('Only allow specific email domains')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Email Domain Restriction')}
+              >
+                {t('Only allow specific email domains')}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -223,20 +175,12 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             control={form.control}
             name='EmailAliasRestrictionEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Email Alias Restriction')}</FormLabel>
-                  <FormDescription>
-                    {t('Block email aliases (e.g., user+alias@domain.com)')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Email Alias Restriction')}
+              >
+                {t('Block email aliases (e.g., user+alias@domain.com)')}
+              </SettingsFormSwitch>
             )}
           />
 

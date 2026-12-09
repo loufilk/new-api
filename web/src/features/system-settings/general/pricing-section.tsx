@@ -39,15 +39,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { DEFAULT_CURRENCY_CONFIG } from '@/stores/system-config-store'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -324,24 +322,16 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                 control={form.control}
                 name='DisplayInCurrencyEnabled'
                 render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Display in Currency')}</FormLabel>
-                      <FormDescription>
-                        {displayType === 'TOKENS'
-                          ? t(
-                              'Tokens-only mode will show raw quota values regardless of this toggle.'
-                            )
-                          : t('Show prices in currency instead of quota.')}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
+                  <SettingsFormSwitch
+                    field={field}
+                    label={t('Display in Currency')}
+                  >
+                    {displayType === 'TOKENS'
+                      ? t(
+                          'Tokens-only mode will show raw quota values regardless of this toggle.'
+                        )
+                      : t('Show prices in currency instead of quota.')}
+                  </SettingsFormSwitch>
                 )}
               />
             )}
@@ -350,20 +340,12 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
               control={form.control}
               name='DisplayTokenStatEnabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Display Token Statistics')}</FormLabel>
-                    <FormDescription>
-                      {t('Show token usage statistics in the UI')}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
+                <SettingsFormSwitch
+                  field={field}
+                  label={t('Display Token Statistics')}
+                >
+                  {t('Show token usage statistics in the UI')}
+                </SettingsFormSwitch>
               )}
             />
           </SettingsForm>

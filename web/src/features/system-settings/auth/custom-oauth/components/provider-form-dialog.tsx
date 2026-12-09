@@ -45,12 +45,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../../../components/settings-form-layout'
 import { buildOAuthCallbackUrl } from '../../oauth-callback-url'
 import {
@@ -264,20 +262,9 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
               control={form.control}
               name='enabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Enabled')}</FormLabel>
-                    <FormDescription>
-                      {t('Allow users to sign in with this provider')}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
+                <SettingsFormSwitch field={field} label={t('Enabled')}>
+                  {t('Allow users to sign in with this provider')}
+                </SettingsFormSwitch>
               )}
             />
 

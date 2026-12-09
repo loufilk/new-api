@@ -41,13 +41,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -217,20 +215,12 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
             control={form.control}
             name='fetch_setting.enable_ssrf_protection'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Enable SSRF Protection')}</FormLabel>
-                  <FormDescription>
-                    {t('Prevent server-side request forgery attacks')}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Enable SSRF Protection')}
+              >
+                {t('Prevent server-side request forgery attacks')}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -238,22 +228,11 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
             control={form.control}
             name='fetch_setting.allow_private_ip'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Allow Private IPs')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Allow requests to private IP ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch field={field} label={t('Allow Private IPs')}>
+                {t(
+                  'Allow requests to private IP ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)'
+                )}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -411,24 +390,14 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
             control={form.control}
             name='fetch_setting.apply_ip_filter_for_domain'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>
-                    {t('Apply IP Filter to Resolved Domains')}
-                  </FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Check resolved IPs against IP filters even when accessing by domain'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Apply IP Filter to Resolved Domains')}
+              >
+                {t(
+                  'Check resolved IPs against IP filters even when accessing by domain'
+                )}
+              </SettingsFormSwitch>
             )}
           />
         </SettingsForm>

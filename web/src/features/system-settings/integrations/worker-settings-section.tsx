@@ -31,12 +31,10 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -170,22 +168,12 @@ export function WorkerSettingsSection({
             control={form.control}
             name='WorkerAllowHttpImageRequestEnabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Allow HTTP image requests')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Enable when proxying workers that fetch images over HTTP.'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Allow HTTP image requests')}
+              >
+                {t('Enable when proxying workers that fetch images over HTTP.')}
+              </SettingsFormSwitch>
             )}
           />
         </SettingsForm>

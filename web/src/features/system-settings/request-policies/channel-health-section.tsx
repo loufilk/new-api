@@ -42,7 +42,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import type { TranslateText } from '@/i18n/translate'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -53,8 +52,7 @@ import {
   SettingsControlGroup,
   SettingsForm,
   SettingsFormGrid,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -341,22 +339,12 @@ export function ChannelHealthSection({
                   control={form.control}
                   name='monitor_setting.auto_test_channel_enabled'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Scheduled channel tests')}</FormLabel>
-                        <FormDescription>
-                          {t(
-                            'Run background checks using the selected test mode'
-                          )}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch
+                      field={field}
+                      label={t('Scheduled channel tests')}
+                    >
+                      {t('Run background checks using the selected test mode')}
+                    </SettingsFormSwitch>
                   )}
                 />
 
@@ -477,22 +465,14 @@ export function ChannelHealthSection({
                 control={form.control}
                 name='AutomaticEnableChannelEnabled'
                 render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Re-enable on success')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Successful scheduled or bulk checks can restore automatically disabled channels. Manually disabled channels stay disabled.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
+                  <SettingsFormSwitch
+                    field={field}
+                    label={t('Re-enable on success')}
+                  >
+                    {t(
+                      'Successful scheduled or bulk checks can restore automatically disabled channels. Manually disabled channels stay disabled.'
+                    )}
+                  </SettingsFormSwitch>
                 )}
               />
             </SettingsFormGrid>
@@ -507,22 +487,14 @@ export function ChannelHealthSection({
                 control={form.control}
                 name='AutomaticDisableChannelEnabled'
                 render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Disable on failure')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Apply disable rules to upstream request errors and scheduled or bulk health checks'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
+                  <SettingsFormSwitch
+                    field={field}
+                    label={t('Disable on failure')}
+                  >
+                    {t(
+                      'Apply disable rules to upstream request errors and scheduled or bulk health checks'
+                    )}
+                  </SettingsFormSwitch>
                 )}
               />
 

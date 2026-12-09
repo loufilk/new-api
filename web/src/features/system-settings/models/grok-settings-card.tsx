@@ -33,12 +33,10 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -149,30 +147,22 @@ export function GrokSettingsCard(props: Props) {
             control={form.control}
             name='grok.violation_deduction_enabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Enable violation deduction')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'When enabled, violation requests will incur additional charges.'
-                    )}{' '}
-                    <a
-                      href={XAI_VIOLATION_FEE_DOC_URL}
-                      target='_blank'
-                      rel='noreferrer'
-                      className='underline'
-                    >
-                      {t('Official documentation')}
-                    </a>
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Enable violation deduction')}
+              >
+                {t(
+                  'When enabled, violation requests will incur additional charges.'
+                )}{' '}
+                <a
+                  href={XAI_VIOLATION_FEE_DOC_URL}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='underline'
+                >
+                  {t('Official documentation')}
+                </a>
+              </SettingsFormSwitch>
             )}
           />
 

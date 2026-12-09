@@ -65,13 +65,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { Switch } from '@/components/ui/switch'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageActionsPortal } from '../components/settings-page-context'
 import type { GroupRenameMapping } from '../types'
@@ -543,24 +541,14 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                     control={form.control}
                     name='DefaultUseAutoGroup'
                     render={({ field }) => (
-                      <SettingsSwitchItem>
-                        <SettingsSwitchContent>
-                          <FormLabel>
-                            {t('Use Auto for registration-generated keys')}
-                          </FormLabel>
-                          <FormDescription>
-                            {t(
-                              'Applies only to keys created automatically during registration. Users must select a group when creating a key manually.'
-                            )}
-                          </FormDescription>
-                        </SettingsSwitchContent>
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                      </SettingsSwitchItem>
+                      <SettingsFormSwitch
+                        field={field}
+                        label={t('Use Auto for registration-generated keys')}
+                      >
+                        {t(
+                          'Applies only to keys created automatically during registration. Users must select a group when creating a key manually.'
+                        )}
+                      </SettingsFormSwitch>
                     )}
                   />
                 )
@@ -768,24 +756,14 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                 control={form.control}
                 name='DefaultUseAutoGroup'
                 render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>
-                        {t('Use Auto for registration-generated keys')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Applies only to keys created automatically during registration. Users must select a group when creating a key manually.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
+                  <SettingsFormSwitch
+                    field={field}
+                    label={t('Use Auto for registration-generated keys')}
+                  >
+                    {t(
+                      'Applies only to keys created automatically during registration. Users must select a group when creating a key manually.'
+                    )}
+                  </SettingsFormSwitch>
                 )}
               />
             )}

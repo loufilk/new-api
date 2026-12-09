@@ -52,14 +52,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { confirmPaymentCompliance } from '@/features/system-settings/api'
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '@/features/system-settings/components/settings-form-layout'
 import { SettingsPageFormActions } from '@/features/system-settings/components/settings-page-context'
 import { SettingsSection } from '@/features/system-settings/components/settings-section'
@@ -1585,20 +1583,12 @@ export function PaymentSettingsSection({
                     control={form.control}
                     name='StripePromotionCodesEnabled'
                     render={({ field }) => (
-                      <SettingsSwitchItem>
-                        <SettingsSwitchContent>
-                          <FormLabel>{t('Promotion codes')}</FormLabel>
-                          <FormDescription>
-                            {t('Allow users to enter promo codes')}
-                          </FormDescription>
-                        </SettingsSwitchContent>
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                      </SettingsSwitchItem>
+                      <SettingsFormSwitch
+                        field={field}
+                        label={t('Promotion codes')}
+                      >
+                        {t('Allow users to enter promo codes')}
+                      </SettingsFormSwitch>
                     )}
                   />
                 </div>
@@ -1687,20 +1677,9 @@ export function PaymentSettingsSection({
                   control={form.control}
                   name='CreemTestMode'
                   render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Test Mode')}</FormLabel>
-                        <FormDescription>
-                          {t('Enable test mode for Creem payments')}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
+                    <SettingsFormSwitch field={field} label={t('Test Mode')}>
+                      {t('Enable test mode for Creem payments')}
+                    </SettingsFormSwitch>
                   )}
                 />
 

@@ -18,7 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ComponentProps, ReactNode } from 'react'
 
-import { FormItem } from '@/components/ui/form'
+import {
+  FormControl,
+  FormDescription,
+  FormItem,
+  FormLabel,
+} from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
@@ -142,6 +147,29 @@ export function SettingsSwitchField({
         disabled={disabled}
       />
     </SettingsSwitchRow>
+  )
+}
+
+/** A switch inside FormField uses the same generated label and description IDs as other form controls. */
+export function SettingsFormSwitch({
+  field,
+  label,
+  children,
+}: {
+  field: { value: boolean | undefined; onChange: (checked: boolean) => void }
+  label: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <SettingsSwitchItem>
+      <SettingsSwitchContent>
+        <FormLabel>{label}</FormLabel>
+        <FormDescription>{children}</FormDescription>
+      </SettingsSwitchContent>
+      <FormControl>
+        <Switch checked={field.value} onCheckedChange={field.onChange} />
+      </FormControl>
+    </SettingsSwitchItem>
   )
 }
 

@@ -46,7 +46,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { getServerMessage } from '@/lib/server-error-message'
 import { statusQueryOptions } from '@/lib/status-query'
@@ -55,8 +54,7 @@ import { cn } from '@/lib/utils'
 import {
   SettingsControlGroup,
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -343,22 +341,11 @@ export function PasskeySection(props: PasskeySectionProps) {
             control={form.control}
             name='passkey.enabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Enable Passkey')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Allow users to register and sign in with Passkey (WebAuthn)'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch field={field} label={t('Enable Passkey')}>
+                {t(
+                  'Allow users to register and sign in with Passkey (WebAuthn)'
+                )}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -711,22 +698,14 @@ export function PasskeySection(props: PasskeySectionProps) {
             control={form.control}
             name='passkey.allow_insecure_origin'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Allow Insecure Origins')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Permit Passkey registration on non-HTTPS origins (only recommended for development)'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Allow Insecure Origins')}
+              >
+                {t(
+                  'Permit Passkey registration on non-HTTPS origins (only recommended for development)'
+                )}
+              </SettingsFormSwitch>
             )}
           />
 

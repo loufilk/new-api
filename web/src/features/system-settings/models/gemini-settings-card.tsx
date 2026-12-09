@@ -34,13 +34,11 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
   SettingsControlGroup,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -282,24 +280,16 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
               control={form.control}
               name='gemini.thinking_adapter_enabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Thinking Suffix Adapter')}</FormLabel>
-                    <FormDescription>
-                      {t('Supports `-thinking`, `-thinking-')}
-                      {'{{budget}}'}
-                      {t(
-                        '`, `-nothinking`, and effort suffixes such as `-high` while routing to the correct Gemini variant. When off, model names are sent upstream unchanged.'
-                      )}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
+                <SettingsFormSwitch
+                  field={field}
+                  label={t('Thinking Suffix Adapter')}
+                >
+                  {t('Supports `-thinking`, `-thinking-')}
+                  {'{{budget}}'}
+                  {t(
+                    '`, `-nothinking`, and effort suffixes such as `-high` while routing to the correct Gemini variant. When off, model names are sent upstream unchanged.'
+                  )}
+                </SettingsFormSwitch>
               )}
             />
 
@@ -339,24 +329,14 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
             control={form.control}
             name='gemini.function_call_thought_signature_enabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>
-                    {t('Enable FunctionCall thoughtSignature Fill')}
-                  </FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Fill thoughtSignature only for Gemini/Vertex channels using the OpenAI format'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Enable FunctionCall thoughtSignature Fill')}
+              >
+                {t(
+                  'Fill thoughtSignature only for Gemini/Vertex channels using the OpenAI format'
+                )}
+              </SettingsFormSwitch>
             )}
           />
 
@@ -364,22 +344,14 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
             control={form.control}
             name='gemini.remove_function_response_id_enabled'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Remove functionResponse.id field')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Vertex AI does not support functionResponse.id. Enable this to remove the field automatically.'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
+              <SettingsFormSwitch
+                field={field}
+                label={t('Remove functionResponse.id field')}
+              >
+                {t(
+                  'Vertex AI does not support functionResponse.id. Enable this to remove the field automatically.'
+                )}
+              </SettingsFormSwitch>
             )}
           />
         </SettingsForm>
