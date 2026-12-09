@@ -35,6 +35,27 @@ func TestBillingModeIngressIgnoresClientSelectionAndPinsBeforeHandlers(t *testin
 	require.Equal(t, pinned, common.GinRequestBillingMode(c), "later startup/default changes must not move an admitted invocation")
 }
 
+func TestBillingModeIngressGlobalSpeedAdmitsFirstRequest(t *testing.T) {
+	old := common.SpeedBillingConfigSnapshot()
+	t.Cleanup(func() { require.NoError(t, common.SetSpeedBillingConfig(old)) })
+	t.Setenv("BILLING_MODE", "speed_first")
+	t.Setenv("BILLING_HOT_SWITCH_ENABLED", "false")
+	require.NoError(t, common.ConfigureSpeedBillingFromEnv())
+
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses?billing_mode=strict", strings.NewReader(`{"billing_mode":"strict"}`))
+	c.Request.Header.Set("X-Billing-Mode", "strict")
+	c.Set("id", 5672)
+	finish, admitted := enterRequestBillingMode(c)
+	require.True(t, admitted, "a first request must not need an enrolled account or a prepared handover gate")
+	require.NotNil(t, finish)
+	defer finish()
+	pinned, ok := common.LoadRequestBillingMode(c.Request.Context())
+	require.True(t, ok)
+	require.Equal(t, common.RequestBillingModeSnapshot{Mode: common.BillingModeSpeedFirst}, pinned)
+	require.False(t, c.IsAborted())
+}
+
 func TestBillingModeIngressRejectsUnpreparedGateBeforeHandler(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	old := common.SpeedBillingConfigSnapshot()

@@ -75,6 +75,30 @@ export function BillingModeControl(props: { userId: number }) {
   if (!query.isFetchedAfterMount || !query.data) {
     return <LoadingState message={t('Loading billing mode...')} />
   }
+  if (!query.data.enabled && query.data.target_mode === 'speed_first') {
+    return (
+      <Card aria-live='polite'>
+        <CardHeader>
+          <CardTitle>{t('Global speed-first mode')}</CardTitle>
+          <CardDescription>
+            {t(
+              'All accounts use speed-first billing for new requests, including the first request from a new account.'
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            type='button'
+            variant='outline'
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            {t('Refresh mode status')}
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
   return (
     <BillingModeForm
       key={`${query.data.revision}:${query.data.target_mode}`}

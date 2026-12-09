@@ -3,6 +3,7 @@
 # docker compose --env-file .env -f ops/upgrade/soleapi-speed-first.compose.yml up -d
 x-speed-environment: &speed-environment
   BILLING_MODE: speed_first
+  BILLING_HOT_SWITCH_ENABLED: "false"
   NEWAPI_PROCESS_PROFILE: speed-v1
   CORE_IM21_MIGRATION_MODE: serve
   SQL_DSN: ${SQL_DSN:?SQL_DSN is required}

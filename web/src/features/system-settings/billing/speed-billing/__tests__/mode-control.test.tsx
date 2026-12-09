@@ -225,6 +225,37 @@ test('a deployment without hot-switch capability remains readable and disables m
   ).toBeVisible()
 })
 
+test('fixed speed-first billing shows all-account coverage instead of historical transition controls and clears the status after a failed refresh', async () => {
+  const { response, user } = renderControl({
+    ...disabledBillingModeFixture,
+    target_mode: 'speed_first',
+    accounts: billingModeFixture.accounts,
+    nodes: billingModeFixture.nodes,
+  })
+  expect(await screen.findByText('Global speed-first mode')).toBeVisible()
+  expect(
+    screen.getByText(
+      'All accounts use speed-first billing for new requests, including the first request from a new account.'
+    )
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Strict mode' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Change billing mode' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByText('Billing mode switching unavailable')
+  ).not.toBeInTheDocument()
+  expect(screen.queryByText('gateway-east')).not.toBeInTheDocument()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+  response.success = false
+  await user.click(screen.getByRole('button', { name: 'Refresh mode status' }))
+  expect(await screen.findByText('Failed to load billing mode')).toBeVisible()
+  expect(screen.queryByText('Global speed-first mode')).not.toBeInTheDocument()
+})
+
 test('an account needing reconciliation keeps its displayed mode while the administrator can change the target for other accounts', async () => {
   const status: BillingModeStatus = {
     ...billingModeFixture,

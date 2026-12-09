@@ -2,7 +2,16 @@
 
 基线：`1332f2450b21f01a6db94a83e7d1e7bb05980778`。本分支默认 `BILLING_MODE=speed_first`，目标是将转发延迟与逐请求 PostgreSQL 资金事务分离。实际模型计价表达式、个人倍率和上游用量计价继续沿用现有代码。
 
-需要不停机从后台切换计费模式时，使用新增的[按账户热切换流程](billing-hot-switch.md)。兼容节点先以 strict 启动并准备双模式能力，后台逐账户交接；以下固定 speed 部署和 Redis 故障降级描述保留其原运行合同。
+im.26 支持全局固定速度优先：显式配置 `BILLING_MODE=speed_first` 和 `BILLING_HOT_SWITCH_ENABLED=false`，所有账户的新请求直接使用速度优先，包括尚未登记的新账户首个请求。历史按账户状态和后台保存的 strict 目标不会阻挡或覆盖这个固定模式。
+
+## 从 im.24/25 直接切换
+
+1. 停止旧版本的 HTTP 入口和任务生产者，完成进程退出后再启动固定速度模式。保留现有 PostgreSQL、Redis、Stream、消费组、稳定的 `SPEED_BILLING_CONSUMER`、密钥及数据卷；停止旧节点以实际进程退出为准。
+2. 更新为 im.26，显式设置 `BILLING_MODE=speed_first`、`BILLING_HOT_SWITCH_ENABLED=false`。现有 combined 部署继续使用 combined；分角色部署使用 `NEWAPI_PROCESS_PROFILE=speed-v1`，gateway、admin 和 worker 应用同一配置。按下文部署配置执行迁移并启动服务。
+3. 保留历史账户门闩、Redis 成员、结算凭证和平台承担旧账的审计记录。直接切换不执行历史补扣或结案命令；已有速度队列 pending 事件及持久化任务继续按原凭证恢复和去重结算。
+4. 核验版本、就绪状态以及后台显示的「全局速度优先」。新请求入口不再登记或扫描账户迁移状态，历史 strict 数量不再代表新请求的运行模式。
+
+需要恢复按账户动态切换时，使用[按账户热切换流程](billing-hot-switch.md)完成交接。固定 strict 启动仍保留已有交接门闩的保护条件。
 
 ## 请求与结算
 

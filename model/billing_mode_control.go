@@ -72,6 +72,9 @@ func defaultBillingModeControl() BillingModeControl {
 }
 
 func BillingModeControlSnapshot() BillingModeControl {
+	if common.SpeedBillingEnabled() && !common.BillingHotSwitchEnabled() {
+		return defaultBillingModeControl()
+	}
 	if state := billingModeControl.Load(); state != nil {
 		return *state
 	}
@@ -79,7 +82,13 @@ func BillingModeControlSnapshot() BillingModeControl {
 }
 
 func GetBillingModeControl(ctx context.Context) (BillingModeControl, error) {
-	if DB == nil || ctx == nil || ctx.Err() != nil {
+	if ctx == nil || ctx.Err() != nil {
+		return BillingModeControl{}, ErrBillingModeUnavailable
+	}
+	if common.SpeedBillingEnabled() && !common.BillingHotSwitchEnabled() {
+		return defaultBillingModeControl(), nil
+	}
+	if DB == nil {
 		return BillingModeControl{}, ErrBillingModeUnavailable
 	}
 	return readBillingModeControl(DB.WithContext(ctx))
@@ -104,6 +113,14 @@ func readBillingModeControl(db *gorm.DB) (BillingModeControl, error) {
 }
 
 func ReloadBillingModeControl(ctx context.Context) error {
+	if common.SpeedBillingEnabled() && !common.BillingHotSwitchEnabled() {
+		// Stored revisions belong to the retired account handover. Keep them
+		// as history without allowing a notification to change fixed speed.
+		if ctx == nil || ctx.Err() != nil {
+			return ErrBillingModeUnavailable
+		}
+		return nil
+	}
 	next, err := GetBillingModeControl(ctx)
 	if err != nil {
 		return err

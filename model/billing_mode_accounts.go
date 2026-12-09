@@ -190,15 +190,23 @@ func CheckBillingModeAccountsSchema(ctx context.Context, db *gorm.DB) error {
 	return nil
 }
 
-// ConfigureBillingModeGate performs no DDL. Once installed, this protocol must
-// remain enabled on every compatible ingress, even when all new traffic is
-// strict. An older binary still requires the deployment's explicit retirement
-// barrier; a heartbeat timeout cannot establish that it stopped writing.
+// ConfigureBillingModeGate performs no DDL. A fixed speed deployment retires
+// account handover for new requests while retaining every historical gate row
+// and Redis member. Queued speed events and persisted tasks still settle through
+// their original receipts. The deployment must stop its old ingress before
+// starting this fixed mode; a heartbeat timeout cannot prove that it stopped.
+// Fixed strict mode still requires the installed handover protocol.
 func ConfigureBillingModeGate(ctx context.Context, enabled bool) error {
 	if DB == nil || ctx == nil || ctx.Err() != nil {
 		return ErrBillingModeGateUnavailable
 	}
 	if !enabled {
+		if common.SpeedBillingEnabled() && !common.BillingHotSwitchEnabled() {
+			// No account enrollment, transition, or liability scan belongs on
+			// the global speed path. Historical records remain unchanged.
+			activeBillingModeGate.Store(nil)
+			return nil
+		}
 		for _, value := range []any{&BillingModeRedisFence{}, &BillingModeAccount{}, &BillingModeRetiredGeneration{}, &BillingHistoricalResolution{}} {
 			if !DB.Migrator().HasTable(value) {
 				continue

@@ -1,0 +1,185 @@
+{
+  "version": "v1.0.0-rc.51.chuanapi.im.26",
+  "source_base": "d57fa99076ea60b3f0e1a528d36488ac36dfc8cb",
+  "configuration": {
+    "BILLING_MODE": "speed_first",
+    "BILLING_HOT_SWITCH_ENABLED": "false"
+  },
+  "restored_at_utc": "2026-12-09T00:04:01.665650+00:00",
+  "restoration": {
+    "reason": "The scratch execution environment was reset before the GitHub push completed.",
+    "method": "Source and regression patches were replayed from retained patch transcripts. The deployment note was restored from the retained implementation summary.",
+    "original_local_commit": "25447b38fe7f7334fa97b10e5608683b6b911cb0",
+    "original_validated_source_tree": "8c78fd9771578238d5dbadef670b59805698ef71",
+    "matched_original_blob_prefixes": {
+      "model/billing_mode_accounts.go": "1fb5f569",
+      "model/billing_mode_control.go": "9af4d3c6",
+      "middleware/billing_mode_test.go": "470f49a9",
+      "web/src/features/system-settings/billing/speed-billing/mode-control.tsx": "2f77fc4b",
+      "web/src/features/system-settings/billing/speed-billing/__tests__/mode-control.test.tsx": "4bd7240e"
+    },
+    "current_checks": [
+      "gofmt on the four changed Go files",
+      "git diff --check",
+      "seven locale JSON files parse",
+      "matched the retained original blob identities"
+    ],
+    "original_raw_logs_recovered": false,
+    "tests_repeated_after_restoration": false
+  },
+  "prior_verification": {
+    "recorded_at_utc": "2026-12-08T17:07:27.427330+00:00",
+    "go": "1.27.4",
+    "postgresql": "18.6",
+    "redis": "8.8.0",
+    "bun": "1.4.4",
+    "backend": {
+      "top_level_passed": 50,
+      "leaf_passed": 78,
+      "failed": 0,
+      "skipped": 0,
+      "suites": [
+        {
+          "name": "request-config",
+          "package": "./common",
+          "top_level_passed": 3,
+          "leaf_passed": 8,
+          "pattern": "^(TestBillingHotSwitch.*|TestSpeedBillingConfiguration.*|TestRequestBillingMode.*)$"
+        },
+        {
+          "name": "request-ingress",
+          "package": "./middleware",
+          "top_level_passed": 4,
+          "leaf_passed": 4,
+          "pattern": "^TestBillingMode.*$"
+        },
+        {
+          "name": "direct-speed-history-recovery",
+          "package": "./model",
+          "top_level_passed": 27,
+          "leaf_passed": 29,
+          "pattern": "^(TestBillingMode.*|TestBillingHistorical.*|TestSpeedBilling(PostgresBatchAndReplay|RedisPendingRecoveryAndDrain|SchemaReadiness.*))$"
+        },
+        {
+          "name": "task-recovery",
+          "package": "./service",
+          "top_level_passed": 13,
+          "leaf_passed": 25,
+          "pattern": "^Test(BillingMode.*|SpeedTask.*|SpeedMidjourney.*)$"
+        },
+        {
+          "name": "mode-api",
+          "package": "./controller",
+          "top_level_passed": 3,
+          "leaf_passed": 12,
+          "pattern": "^(TestBillingMode.*|TestSpeedBillingStatus.*)$"
+        }
+      ],
+      "command_template": "GOMAXPROCS=1 GOGC=30 GOMEMLIMIT=512MiB go test -p 1 -tags api_only -count=1 -json -timeout=180s -run <pattern> <package>",
+      "controller_retry": "The initial controller compile was killed while another full PGO build was running; the unchanged source passed when retried alone.",
+      "fixtures": "Owned isolated PostgreSQL and Redis; both stopped after verification."
+    },
+    "frontend": {
+      "test_files": 2,
+      "tests_passed": 19,
+      "frozen_install": "passed; manifest and lockfile unchanged",
+      "targeted_lint": "passed",
+      "format": "passed",
+      "production_build": "passed"
+    },
+    "release_build": {
+      "embedded_frontend": true,
+      "pgo": true,
+      "result": "passed",
+      "reported_version": "v1.0.0-rc.51.chuanapi.im.26",
+      "binary_sha256": "e30efcf89dee5ab2d8bd62d04366807f5955f08c71380552bca75649d4853a71",
+      "binary_recovered": false
+    }
+  },
+  "deployment": {
+    "performed": false,
+    "production_execution_channels": "Home and company WebCodex were offline when rechecked on 2026-12-09."
+  },
+  "files": [
+    {
+      "path": "VERSION",
+      "git_blob": "435d2c8197195af7737ab4f53886fe44f723f91c",
+      "sha256": "fa44066f0b1c7e4c62393e9021f055323594809ec025fc3f622f4760417f6ef9"
+    },
+    {
+      "path": "middleware/billing_mode_test.go",
+      "git_blob": "470f49a90bcae1801de9ff78edbf3705ec14044d",
+      "sha256": "0cb8a01b27d0b348937193b40730e21be25e4706e481a8c275c73b09fd0ea6a4"
+    },
+    {
+      "path": "model/billing_mode_accounts.go",
+      "git_blob": "1fb5f5696df4660c0c73fa99c761819d48022e06",
+      "sha256": "dc498af2483c6a9dd1de8a03aa102c7ee4ad43389d263237bf78271f05b6e5b7"
+    },
+    {
+      "path": "model/billing_mode_control.go",
+      "git_blob": "9af4d3c65687610c6d4c93895ab4e8fcff14fe38",
+      "sha256": "750b8e02fafa6f020183d26bc29417dda7fa3f9efde0bf7828b90776784ae6ed"
+    },
+    {
+      "path": "model/billing_mode_direct_speed_postgres_test.go",
+      "git_blob": "5ce4af97566d707965cd3b4f7cc5be8dba0c6771",
+      "sha256": "b9a0f8f9bb58c9d8205a950641bac05cad6845c1787e5303acbafbae9d4b9ba6"
+    },
+    {
+      "path": "ops/upgrade/soleapi-speed-first.compose.yml",
+      "git_blob": "974ba405f2a1ef9df90690057001b94e87aa81ba",
+      "sha256": "5628ca0410c0d23832dda26e18c6b92262107d2d7949f48146a68478ff7ea212"
+    },
+    {
+      "path": "ops/upgrade/soleapi-speed-first.md",
+      "git_blob": "b25dcb90d17ad7f4d6ca628d14860b95b6dcdd66",
+      "sha256": "11effee03de4be347540b6dd426dd933244a32f170b3639d92f8d41f2d038b2e"
+    },
+    {
+      "path": "web/src/features/system-settings/billing/speed-billing/__tests__/mode-control.test.tsx",
+      "git_blob": "4bd7240ee89de7189682d2df602af864ce7710b1",
+      "sha256": "a3279a2ce19b1bf07cab975a23d5e0f2e302a9fc7ab27d573c87bdcc80345e1c"
+    },
+    {
+      "path": "web/src/features/system-settings/billing/speed-billing/mode-control.tsx",
+      "git_blob": "2f77fc4bfa5cb7738cb792ed13bc89fc3752bc7f",
+      "sha256": "eafc2b17f931eb658e9ad245b736a1ff217ae90abb2bfe7904b7eeb112141884"
+    },
+    {
+      "path": "web/src/i18n/locales/en.json",
+      "git_blob": "9994e054f0f2e08f1fbc9f54880c84451f3b7630",
+      "sha256": "7bb092ef800af74793880442bfbca70dd788ce04bcff75cf504ad9d922741243"
+    },
+    {
+      "path": "web/src/i18n/locales/fr.json",
+      "git_blob": "ce310b71a28625444186efc920517255ed7ca768",
+      "sha256": "9eedb2f993bc362d1b620c91c628fdf733b26c857451c3591829b55c0a178860"
+    },
+    {
+      "path": "web/src/i18n/locales/ja.json",
+      "git_blob": "c963b261e2829cebf9cc2e7d7b13a5b247c93e75",
+      "sha256": "f8111923a9f0845c52262910d09f41d398c992eeabc0b087e8085d3d8c77c503"
+    },
+    {
+      "path": "web/src/i18n/locales/ru.json",
+      "git_blob": "d7d9a092e3dd42f458565bce4943ee9e93004f92",
+      "sha256": "5227724c857019783867e5835d5897e3e1cdf08e8038a67ae811156b983be456"
+    },
+    {
+      "path": "web/src/i18n/locales/vi.json",
+      "git_blob": "575724644a954bd074c12fdb0255adf82b367fd6",
+      "sha256": "6b157e5f950200086d2a3d754bc6b8a3808f26923c240828404942af0b9ded66"
+    },
+    {
+      "path": "web/src/i18n/locales/zh-TW.json",
+      "git_blob": "41ca499e3de76da09b68b8db64f93e2c1f471d82",
+      "sha256": "3b7822a1fa6a3f306f520ef7c8fcd51f669ead6579301d989872bd5de9103133"
+    },
+    {
+      "path": "web/src/i18n/locales/zh.json",
+      "git_blob": "9c8f64765a9eb6c8b01eef327568b26124175f7d",
+      "sha256": "4d672b030c1fde5c506bbfbedbd89789adebf1c4648f8002e63cebfd397d9634"
+    }
+  ]
+}
