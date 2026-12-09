@@ -463,3 +463,83 @@ func TestSpeedBillingRedisPendingRecoveryAndDrain(t *testing.T) {
 	assert.Equal(t, 45, user.Quota)
 	assert.Equal(t, 2, user.RequestCount)
 }
+
+func TestSpeedBillingRetriesRecoveredQueueAfterDatabaseTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		alreadyPublished bool
+		staysDown        bool
+	}{
+		{name: "queue recovers"},
+		{name: "original acknowledgement was lost", alreadyPublished: true},
+		{name: "queue remains unavailable", staysDown: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+			speedBillingNativeRedisFixture(t, f)
+			cfg := common.SpeedBillingConfigSnapshot()
+			cfg.DBTimeout = 50 * time.Millisecond
+			require.NoError(t, common.SetSpeedBillingConfig(cfg))
+			stop, err := StartSpeedBilling(t.Context(), false)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, stop(context.Background())) }()
+			event := f.event("recovered-queue", 30)
+			if tc.alreadyPublished {
+				// Redis may store a delivery even when the producer gets no acknowledgement.
+				payload, err := common.Marshal(event)
+				require.NoError(t, err)
+				require.NoError(t, common.RDB.XAdd(t.Context(), &redis.XAddArgs{Stream: cfg.Stream, Values: map[string]any{"event": string(payload)}}).Err())
+			}
+			var writes atomic.Int32
+			common.RDB.AddHook(tokenFenceCommandHook{before: func(_ context.Context, cmd redis.Cmder) error {
+				if cmd.Name() == "xadd" && (writes.Add(1) == 1 || tc.staysDown) {
+					return context.DeadlineExceeded
+				}
+				return nil
+			}})
+			// Reserve the only available connection until direct settlement has returned.
+			pool, err := DB.DB()
+			require.NoError(t, err)
+			oldMax := pool.Stats().MaxOpenConnections
+			pool.SetMaxOpenConns(1)
+			defer pool.SetMaxOpenConns(oldMax)
+			conn, err := pool.Conn(t.Context())
+			require.NoError(t, err)
+			lostBefore := speedBillingCounters.lost.Load()
+			err = EnqueueSpeedBilling(t.Context(), event)
+			require.NoError(t, conn.Close())
+			require.EqualValues(t, 2, writes.Load())
+			if tc.staysDown {
+				require.ErrorIs(t, err, context.DeadlineExceeded)
+				require.Equal(t, lostBefore+1, speedBillingCounters.lost.Load())
+				require.EqualValues(t, 0, common.RDB.XLen(t.Context(), cfg.Stream).Val())
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, lostBefore, speedBillingCounters.lost.Load())
+			entries, err := common.RDB.XRange(t.Context(), cfg.Stream, "-", "+").Result()
+			require.NoError(t, err)
+			want := 1
+			if tc.alreadyPublished {
+				want = 2
+			}
+			require.Len(t, entries, want)
+			for _, entry := range entries {
+				var delivered SpeedBillingEvent
+				require.NoError(t, common.UnmarshalJsonStr(entry.Values["event"].(string), &delivered))
+				require.Equal(t, event.EventID, delivered.EventID)
+				_, err = SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{delivered})
+				require.NoError(t, err)
+			}
+			var receipts int64
+			require.NoError(t, DB.Model(&SpeedBillingReceipt{}).Where("event_id = ?", event.EventID).Count(&receipts).Error)
+			require.EqualValues(t, 1, receipts)
+			var user User
+			require.NoError(t, DB.First(&user, f.user.Id).Error)
+			require.Equal(t, 70, user.Quota)
+			var token Token
+			require.NoError(t, DB.First(&token, f.key.Id).Error)
+			require.Equal(t, 9970, token.RemainQuota)
+		})
+	}
+}

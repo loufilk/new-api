@@ -166,18 +166,24 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	if r.stopping.Load() {
 		return ErrSpeedBillingUnavailable
 	}
-	if common.RedisEnabled && common.RDB != nil {
+	var publish func() bool
+	if client := common.RDB; common.RedisEnabled && client != nil {
 		payload, err := common.Marshal(event)
 		if err != nil {
 			return err
 		}
-		// Usage belongs to the request even after its client disconnected.
-		queueCtx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
-		err = common.RDB.XAdd(queueCtx, &redis.XAddArgs{Stream: r.config.Stream,
-			MaxLen: r.config.StreamMaxLen, Approx: true, Values: map[string]any{"event": string(payload)}}).Err()
-		cancel()
-		if err == nil {
+		publish = func() bool {
+			// Usage belongs to the request even after its client disconnected.
+			queueCtx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
+			defer cancel()
+			err := client.XAdd(queueCtx, &redis.XAddArgs{Stream: r.config.Stream, MaxLen: r.config.StreamMaxLen, Approx: true, Values: map[string]any{"event": string(payload)}}).Err()
+			if err != nil {
+				return false
+			}
 			speedBillingCounters.enqueued.Add(1)
+			return true
+		}
+		if publish() {
 			return nil
 		}
 	} else if r.consume {
@@ -196,6 +202,11 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	defer cancel()
 	_, err := SettleSpeedBillingBatch(directCtx, []SpeedBillingEvent{event})
 	if err != nil {
+		// Redis can recover while the direct transaction is waiting for PostgreSQL.
+		// An ambiguous commit or first XADD is safe to redeliver with the same event ID.
+		if publish != nil && errors.Is(err, context.DeadlineExceeded) && publish() {
+			return nil
+		}
 		RecordSpeedBillingLoss(event, err)
 		return err
 	}
