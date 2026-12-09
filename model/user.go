@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -470,108 +471,79 @@ func GetMaxUserId() int {
 	return user.Id
 }
 
-func GetAllUsers(pageInfo *common.PageInfo, sortOptions ...UserSortOptions) (users []*User, total int64, err error) {
-	// Start transaction
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	// Get total count within transaction
-	err = tx.Unscoped().Model(&User{}).Count(&total).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	// Get paginated users within same transaction
-	order := resolveUserSortOptions(sortOptions)
-	err = order.Apply(tx.Unscoped()).Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Omit("password", "access_token", "setting").Find(&users).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	// Commit transaction
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
-	return users, total, nil
+// UserListFilter narrows the administrator's inventory, including soft-deleted users.
+// A non-nil filter retains the search endpoint's LIKE semantics even for an empty keyword.
+type UserListFilter struct {
+	Keyword, Group string
+	Role, Status   *int
 }
 
-func SearchUsers(keyword string, group string, role *int, status *int, startIdx int, num int, sortOptions ...UserSortOptions) ([]*User, int64, error) {
-	var users []*User
+func GetAllUsers(page *common.PageInfo, sortOptions ...UserSortOptions) ([]*User, int64, error) {
+	if page == nil {
+		return nil, 0, common.NewMessage("Invalid parameters")
+	}
+	return ListUsers(context.Background(), nil, page.GetStartIdx(), page.GetPageSize(), resolveUserSortOptions(sortOptions))
+}
+
+func SearchUsers(keyword, group string, role, status *int, offset, limit int, sortOptions ...UserSortOptions) ([]*User, int64, error) {
+	filter := UserListFilter{Keyword: keyword, Group: group, Role: role, Status: status}
+	return ListUsers(context.Background(), &filter, offset, limit, resolveUserSortOptions(sortOptions))
+}
+
+func (f UserListFilter) apply(q *gorm.DB) *gorm.DB {
+	pattern := "%" + f.Keyword + "%"
+	condition := "username LIKE ? OR email LIKE ? OR display_name LIKE ?"
+	args := []any{pattern, pattern, pattern}
+	if id, err := strconv.Atoi(f.Keyword); err == nil {
+		condition += " OR id = ?"
+		args = append(args, id)
+	}
+	q = q.Where("("+condition+")", args...)
+	if f.Group != "" {
+		q = q.Where(clause.Eq{Column: clause.Column{Name: "group"}, Value: f.Group})
+	}
+	if f.Role != nil {
+		q = q.Where("role = ?", *f.Role)
+	}
+	if f.Status != nil {
+		if *f.Status == -1 {
+			return q.Where("deleted_at IS NOT NULL")
+		}
+		q = q.Where("deleted_at IS NULL AND status = ?", *f.Status)
+	}
+	return q
+}
+
+func ListUsers(ctx context.Context, filter *UserListFilter, offset, limit int, order UserSortOptions) ([]*User, int64, error) {
+	var rows []*User
 	var total int64
-	var err error
-
-	// 开始事务
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		q := tx.Unscoped().Model(&User{})
+		if filter != nil {
+			q = filter.apply(q)
 		}
-	}()
-
-	// 构建基础查询
-	query := tx.Unscoped().Model(&User{})
-
-	// 构建搜索条件
-	likeCondition := "username LIKE ? OR email LIKE ? OR display_name LIKE ?"
-	likeArgs := []interface{}{"%" + keyword + "%", "%" + keyword + "%", "%" + keyword + "%"}
-
-	// 尝试将关键字转换为整数ID
-	keywordInt, err := strconv.Atoi(keyword)
-	if err == nil {
-		// 如果是数字，同时搜索ID和其他字段
-		likeCondition = "id = ? OR " + likeCondition
-		likeArgs = append([]interface{}{keywordInt}, likeArgs...)
-	}
-
-	query = query.Where("("+likeCondition+")", likeArgs...)
-	if group != "" {
-		query = query.Where(commonGroupCol+" = ?", group)
-	}
-	if role != nil {
-		query = query.Where("role = ?", *role)
-	}
-	if status != nil {
-		if *status == -1 {
-			query = query.Where("deleted_at IS NOT NULL")
-		} else {
-			query = query.Where("deleted_at IS NULL").Where("status = ?", *status)
+		if err := order.Apply(q.Session(&gorm.Session{})).Omit("password", "access_token", "setting").Offset(offset).Limit(limit).Find(&rows).Error; err != nil {
+			return err
 		}
-	}
-
-	// 获取总数
-	err = query.Count(&total).Error
+		var err error
+		total, err = exactPageTotal(q, offset, limit, len(rows))
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		tx.Rollback()
 		return nil, 0, err
 	}
+	return rows, total, nil
+}
 
-	// 获取分页数据
-	order := resolveUserSortOptions(sortOptions)
-	err = order.Apply(query.Omit("password", "access_token", "setting")).Limit(num).Offset(startIdx).Find(&users).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
+// The caller reads rows and count under the same snapshot. An empty later page
+// can lie beyond the end, so only a short nonempty or first page proves its total.
+func exactPageTotal(q *gorm.DB, offset, limit, returned int) (int64, error) {
+	if offset >= 0 && returned < limit && (offset == 0 || returned > 0) {
+		return int64(offset) + int64(returned), nil
 	}
-
-	// 提交事务
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
-	return users, total, nil
+	var count int64
+	err := q.Count(&count).Error
+	return count, err
 }
 
 func GetUserById(id int, selectAll bool) (*User, error) {

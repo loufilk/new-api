@@ -296,49 +296,30 @@ func Register(c *gin.Context) {
 	return
 }
 
-func GetAllUsers(c *gin.Context) {
-	pageInfo := common.GetPageQuery(c)
-	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
-	users, total, err := model.GetAllUsers(pageInfo, sortOptions)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(users)
-
-	common.ApiSuccess(c, pageInfo)
-	return
-}
+func GetAllUsers(c *gin.Context) { listUsers(c, nil) }
 
 func SearchUsers(c *gin.Context) {
-	keyword := c.Query("keyword")
-	group := c.Query("group")
-	var role *int
-	if roleStr := c.Query("role"); roleStr != "" {
-		if parsed, err := strconv.Atoi(roleStr); err == nil {
-			role = &parsed
-		}
+	filter := model.UserListFilter{Keyword: c.Query("keyword"), Group: c.Query("group")}
+	if role, err := strconv.Atoi(c.Query("role")); err == nil {
+		filter.Role = &role
 	}
-	var status *int
-	if statusStr := c.Query("status"); statusStr != "" {
-		if parsed, err := strconv.Atoi(statusStr); err == nil {
-			status = &parsed
-		}
+	if status, err := strconv.Atoi(c.Query("status")); err == nil {
+		filter.Status = &status
 	}
-	pageInfo := common.GetPageQuery(c)
-	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
-	users, total, err := model.SearchUsers(keyword, group, role, status, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), sortOptions)
+	listUsers(c, &filter)
+}
+
+func listUsers(c *gin.Context, filter *model.UserListFilter) {
+	page := common.GetPageQuery(c)
+	order := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
+	users, total, err := model.ListUsers(c.Request.Context(), filter, page.GetStartIdx(), page.GetPageSize(), order)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(users)
-	common.ApiSuccess(c, pageInfo)
-	return
+	page.SetTotal(int(total))
+	page.SetItems(users)
+	common.ApiSuccess(c, page)
 }
 
 func canManageTargetRole(myRole int, targetRole int) bool {

@@ -802,3 +802,52 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminUserListAndSearchHTTPPostgres(t *testing.T) {
+	if os.Getenv("TEST_MANAGE_USER_DIALECT") != "postgres" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	db := setupManageUserTestDB(t)
+	for i := 1; i <= 3; i++ {
+		role := common.RoleCommonUser
+		if i == 2 {
+			role = common.RoleAdminUser
+		}
+		require.NoError(t, db.Create(&model.User{Id: i, Username: fmt.Sprintf("account-%d", i), Role: role, Status: common.UserStatusEnabled, AffCode: fmt.Sprintf("fixture%d", i), Password: "test-secret-password", Setting: "test-secret-setting"}).Error)
+	}
+	require.NoError(t, db.Delete(&model.User{Id: 1}).Error)
+	routes := gin.New()
+	routes.GET("/api/user/", GetAllUsers)
+	routes.GET("/api/user/search", SearchUsers)
+	for _, tc := range []struct {
+		path           string
+		total, firstID int
+	}{
+		{"/api/user/?p=2&page_size=1", 3, 2},
+		{"/api/user/search?keyword=2&group=default&role=10", 1, 2},
+		{"/api/user/search?status=-1", 1, 1},
+		{"/api/user/search?status=invalid&sort_by=id&sort_order=asc", 3, 1},
+		{"/api/user/search?group=missing", 0, 0},
+	} {
+		w := httptest.NewRecorder()
+		routes.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		require.Equal(t, 200, w.Code)
+		var resp struct {
+			Success bool
+			Data    struct {
+				Total int
+				Items []model.User
+			}
+		}
+		require.NoError(t, common.Unmarshal(w.Body.Bytes(), &resp))
+		require.True(t, resp.Success)
+		assert.Equal(t, tc.total, resp.Data.Total)
+		if tc.firstID == 0 {
+			require.Empty(t, resp.Data.Items)
+		} else {
+			require.NotEmpty(t, resp.Data.Items)
+			assert.Equal(t, tc.firstID, resp.Data.Items[0].Id)
+		}
+		assert.NotContains(t, w.Body.String(), "test-secret-")
+	}
+}

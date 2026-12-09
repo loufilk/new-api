@@ -529,13 +529,7 @@ func ListTopUps(ctx context.Context, userID *int, keyword *string, page *common.
 		offset, limit := page.GetStartIdx(), page.GetPageSize()
 		err := query.Session(&gorm.Session{}).Order("id desc").Limit(limit).Offset(offset).Find(&rows).Error
 		if err == nil {
-			// A short nonempty page (or an empty first page) proves the total.
-			// An empty later page can lie arbitrarily far beyond the last row.
-			if offset >= 0 && len(rows) < limit && (offset == 0 || len(rows) > 0) {
-				total = int64(offset) + int64(len(rows))
-			} else {
-				err = query.Count(&total).Error
-			}
+			total, err = exactPageTotal(query, offset, limit, len(rows))
 		}
 		if err != nil {
 			if keyword != nil {
