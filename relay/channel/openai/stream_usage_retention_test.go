@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/tokenkit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -232,4 +233,20 @@ func TestChatStreamFrameDecodesChoicesAndUsageIndependently(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLegacyCompletionsStillEstimateTextAcrossChoices(t *testing.T) {
+	body := `data: {"choices":[{"index":0,"text":"one "},{"index":1,"text":"two "}]}` + "\n\n" +
+		`data: {"choices":[{"index":0,"text":"three","finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n"
+	c, writer, info, resp := responsesStreamFixture(t, strings.NewReader(body))
+	info.RelayFormat, info.RelayMode = types.RelayFormatOpenAI, relayconstant.RelayModeCompletions
+	info.SetEstimatePromptTokens(7)
+	usage, apiErr := OaiStreamHandler(c, info, resp)
+	require.Nil(t, apiErr)
+	require.NotNil(t, usage)
+	expected := tokenkit.Estimate(info.UpstreamModelName, "one two three")
+	require.Positive(t, expected)
+	assert.Equal(t, expected, usage.CompletionTokens)
+	assert.Equal(t, 7+expected, usage.TotalTokens)
+	assert.Equal(t, 1, strings.Count(writer.Body.String(), "[DONE]"))
 }

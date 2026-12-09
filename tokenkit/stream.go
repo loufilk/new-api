@@ -17,7 +17,7 @@ const (
 // StreamingEstimate incrementally estimates completion tokens with
 // results identical to Estimate on the concatenated text.
 // Feed each Responses->Chat usage-text chunk (output text, reasoning with its
-// separator, tool arguments then tool name) via WriteString; call Estimate
+// separator, tool arguments then tool name) via WriteString; call Tokens
 // once the stream completes. Incomplete trailing UTF-8 bytes are buffered
 // until the next chunk so byte-split multi-byte runes count exactly once.
 type StreamingEstimate struct {
@@ -25,7 +25,8 @@ type StreamingEstimate struct {
 	count       float64
 	wordType    streamWordType
 	wordRun     int
-	pending     []byte
+	pending     [utf8.UTFMax]byte
+	pendingLen  int
 	hasInput    bool
 }
 
@@ -49,20 +50,12 @@ func (s *StreamingEstimate) WriteString(chunk string) {
 	if s == nil || chunk == "" {
 		return
 	}
-	s.hasInput = true
-	if len(s.pending) > 0 {
-		combined := make([]byte, 0, len(s.pending)+len(chunk))
-		combined = append(combined, s.pending...)
-		combined = append(combined, chunk...)
-		s.pending = s.pending[:0]
-		s.writeBytes(combined)
-		return
-	}
-	if utf8.ValidString(chunk) {
+	if s.pendingLen == 0 && utf8.ValidString(chunk) {
+		s.hasInput = true
 		s.writeValidString(chunk)
 		return
 	}
-	s.writeBytes([]byte(chunk))
+	s.Write([]byte(chunk))
 }
 
 // Write feeds raw bytes, buffering an incomplete trailing rune.
@@ -71,15 +64,33 @@ func (s *StreamingEstimate) Write(p []byte) {
 		return
 	}
 	s.hasInput = true
-	if len(s.pending) > 0 {
-		combined := make([]byte, 0, len(s.pending)+len(p))
-		combined = append(combined, s.pending...)
-		combined = append(combined, p...)
-		s.pending = s.pending[:0]
-		s.writeBytes(combined)
-		return
+	if prior := s.pendingLen; prior > 0 {
+		// Decode only the rune crossing this boundary. Bytes looked at past
+		// its end remain in the input for the loop below.
+		end := prior + copy(s.pending[prior:], p)
+		offset := 0
+		for offset < prior {
+			prefix := s.pending[offset:end]
+			if !utf8.FullRune(prefix) {
+				s.pendingLen = copy(s.pending[:], prefix)
+				return
+			}
+			r, size := utf8.DecodeRune(prefix)
+			s.countRune(r)
+			offset += size
+		}
+		s.pendingLen = 0
+		p = p[offset-prior:]
 	}
-	s.writeBytes(p)
+	for len(p) > 0 {
+		r, size := utf8.DecodeRune(p)
+		if r == utf8.RuneError && size == 1 && !utf8.FullRune(p) {
+			s.pendingLen = copy(s.pending[:], p)
+			return
+		}
+		s.countRune(r)
+		p = p[size:]
+	}
 }
 
 // Tokens snapshots the incremental count identically to Estimate.
@@ -88,10 +99,9 @@ func (s *StreamingEstimate) Tokens() int {
 		return 0
 	}
 	snapshot := *s
-	if len(snapshot.pending) > 0 {
-		for _, r := range string(snapshot.pending) {
-			snapshot.countRune(snapshot.multipliers, r)
-		}
+	// At a snapshot, each byte of an incomplete UTF-8 suffix decodes as RuneError.
+	for range snapshot.pendingLen {
+		snapshot.countRune(utf8.RuneError)
 	}
 	if !snapshot.hasInput {
 		return 0
@@ -100,28 +110,13 @@ func (s *StreamingEstimate) Tokens() int {
 }
 
 func (s *StreamingEstimate) writeValidString(chunk string) {
-	m := s.multipliers
 	for _, r := range chunk {
-		s.countRune(m, r)
+		s.countRune(r)
 	}
 }
 
-func (s *StreamingEstimate) writeBytes(p []byte) {
-	m := s.multipliers
-	for len(p) > 0 {
-		if !utf8.FullRune(p) {
-			rest := make([]byte, len(p))
-			copy(rest, p)
-			s.pending = rest
-			return
-		}
-		r, size := utf8.DecodeRune(p)
-		s.countRune(m, r)
-		p = p[size:]
-	}
-}
-
-func (s *StreamingEstimate) countRune(m weights, r rune) {
+func (s *StreamingEstimate) countRune(r rune) {
+	m := &s.multipliers
 	if unicode.IsSpace(r) {
 		s.wordType = streamWordNone
 		if r == '\n' || r == '\t' {
@@ -131,7 +126,7 @@ func (s *StreamingEstimate) countRune(m weights, r rune) {
 		}
 		return
 	}
-	if isCJK(r) {
+	if r >= utf8.RuneSelf && isCJK(r) {
 		s.wordType = streamWordNone
 		s.count += m.CJK
 		return
@@ -169,7 +164,7 @@ func (s *StreamingEstimate) countRune(m weights, r rune) {
 		return
 	}
 	s.wordType = streamWordNone
-	if isMathSymbol(r) {
+	if r >= utf8.RuneSelf && isMathSymbol(r) {
 		s.count += m.MathSymbol
 	} else if r == '@' {
 		s.count += m.AtSign
