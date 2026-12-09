@@ -48,12 +48,18 @@ func AlphaSearchHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError
 		)
 	}
 
+	return relaySearchRequest(c, info, request, request.RawBody, writeAlphaSearchResponse)
+}
+
+// Keep both search endpoints on the same outbound-plugin, override and HTTP
+// error path. The endpoint owns its successful response and settlement.
+func relaySearchRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.Request, rawBody []byte, writeResponse func(*gin.Context, *relaycommon.RelayInfo, *http.Response) *types.NewAPIError) (newAPIError *types.NewAPIError) {
 	err := helper.ModelMappedHelper(c, info, request)
 	if err != nil {
 		return types.NewError(err, types.ErrorCodeChannelModelMappedError, types.ErrOptionWithSkipRetry())
 	}
 
-	jsonData, err := buildAlphaSearchRequestBody(request.RawBody, info.OriginModelName, info.UpstreamModelName)
+	jsonData, err := buildAlphaSearchRequestBody(rawBody, info.OriginModelName, info.UpstreamModelName)
 	if err != nil {
 		return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 	}
@@ -102,6 +108,10 @@ func AlphaSearchHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError
 		return newAPIError
 	}
 
+	return writeResponse(c, info, httpResp)
+}
+
+func writeAlphaSearchResponse(c *gin.Context, info *relaycommon.RelayInfo, httpResp *http.Response) *types.NewAPIError {
 	if contentType := httpResp.Header.Get("Content-Type"); contentType != "" {
 		c.Writer.Header().Set("Content-Type", contentType)
 	}

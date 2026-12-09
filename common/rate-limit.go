@@ -6,57 +6,40 @@ import (
 	"time"
 )
 
-// rateLimitRequest stores one accepted request in a key's sliding window.
-type rateLimitRequest struct {
-	next      *rateLimitRequest
-	timestamp int64
+// Requests in one second expire together. length counts requests, including
+// those sharing a bucket. Callers append monotonic, second-aligned timestamps.
+type rateLimitBucket struct {
+	second int64
+	count  int
 }
 
-// rateLimitQueue keeps accepted requests ordered from oldest to newest.
 type rateLimitQueue struct {
-	head   *rateLimitRequest
-	tail   *rateLimitRequest
-	length int
+	buckets []rateLimitBucket
+	length  int
 }
 
-// append adds an accepted request without preallocating for the configured limit.
-func (q *rateLimitQueue) append(timestamp int64) {
-	request := &rateLimitRequest{timestamp: timestamp}
-	if q.tail == nil {
-		q.head = request
-		q.tail = request
-	} else {
-		q.tail.next = request
-		q.tail = request
-	}
+func (q *rateLimitQueue) append(second int64) {
 	q.length++
-}
-
-// removeExpired releases every expired request at the front of the queue.
-func (q *rateLimitQueue) removeExpired(now int64, duration int64) {
-	if q.head == nil || now-q.head.timestamp < duration {
+	last := len(q.buckets) - 1
+	if last >= 0 && q.buckets[last].second == second {
+		q.buckets[last].count++
 		return
 	}
-
-	// Requests are time ordered, so an expired tail means the whole queue expired.
-	if now-q.tail.timestamp >= duration {
-		q.clear()
-		return
-	}
-
-	for now-q.head.timestamp >= duration {
-		expired := q.head
-		q.head = expired.next
-		expired.next = nil
-		q.length--
-	}
+	q.buckets = append(q.buckets, rateLimitBucket{second: second, count: 1})
 }
 
-// clear releases the whole request chain when its key expires.
-func (q *rateLimitQueue) clear() {
-	q.head = nil
-	q.tail = nil
-	q.length = 0
+func (q *rateLimitQueue) removeExpired(now, duration int64) {
+	if len(q.buckets) == 0 || now-q.buckets[0].second < duration {
+		return
+	}
+	if now-q.buckets[len(q.buckets)-1].second >= duration {
+		*q = rateLimitQueue{}
+		return
+	}
+	for now-q.buckets[0].second >= duration {
+		q.length -= q.buckets[0].count
+		q.buckets = q.buckets[1:]
+	}
 }
 
 // rateLimitEntry is both a rate-limit bucket and a node in the key-level LRU.
@@ -71,6 +54,7 @@ type rateLimitEntry struct {
 // Reservations are tracked apart from the LRU so an in-flight request survives
 // its key being evicted while it is still running.
 type InMemoryRateLimiter struct {
+	windowOrigin       time.Time
 	store              map[string]*rateLimitEntry
 	lru                *list.List
 	reservations       map[string]int
@@ -87,6 +71,10 @@ func (l *InMemoryRateLimiter) Init(expirationDuration time.Duration) {
 		return
 	}
 
+	// Anchor second boundaries to the wall clock at initialization, then measure
+	// elapsed time monotonically so clock adjustments cannot reorder the queue.
+	now := time.Now()
+	l.windowOrigin = now.Add(-time.Duration(now.Nanosecond()))
 	l.store = make(map[string]*rateLimitEntry)
 	l.lru = list.New()
 	l.reservations = make(map[string]int)
@@ -126,7 +114,7 @@ func (l *InMemoryRateLimiter) deleteExpiredEntries(now time.Time) {
 		delete(l.store, entry.key)
 		l.lru.Remove(oldest)
 		entry.element = nil
-		entry.requests.clear()
+		entry.requests = rateLimitQueue{}
 	}
 }
 
@@ -155,11 +143,12 @@ func (l *InMemoryRateLimiter) Request(key string, maxRequestNum int, duration in
 
 	now := time.Now()
 	entry := l.touchEntry(key, now)
-	entry.requests.removeExpired(now.Unix(), duration)
+	second := int64(now.Sub(l.windowOrigin) / time.Second)
+	entry.requests.removeExpired(second, duration)
 
 	allowed := entry.requests.length < maxRequestNum
 	if allowed {
-		entry.requests.append(now.Unix())
+		entry.requests.append(second)
 	}
 
 	return allowed
@@ -181,7 +170,8 @@ func (l *InMemoryRateLimiter) Reserve(key string, maxRequests int, duration int6
 
 	now := time.Now()
 	entry := l.touchEntry(key, now)
-	entry.requests.removeExpired(now.Unix(), duration)
+	second := int64(now.Sub(l.windowOrigin) / time.Second)
+	entry.requests.removeExpired(second, duration)
 	if entry.requests.length+l.reservations[key] >= maxRequests {
 		return nil
 	}
@@ -205,7 +195,8 @@ func (r *RateLimitReservation) Complete(success bool) {
 		}
 		if success {
 			now := time.Now()
-			l.touchEntry(r.key, now).requests.append(now.Unix())
+			second := int64(now.Sub(l.windowOrigin) / time.Second)
+			l.touchEntry(r.key, now).requests.append(second)
 		}
 	})
 }

@@ -19,8 +19,7 @@ func TestInMemoryRateLimiterAllocatesTimestampsOnDemand(t *testing.T) {
 	entry := limiter.store["client"]
 	require.NotNil(t, entry)
 	assert.Equal(t, 1, entry.requests.length)
-	assert.Same(t, entry.requests.head, entry.requests.tail)
-	assert.Nil(t, entry.requests.head.next)
+	assert.Len(t, entry.requests.buckets, 1)
 
 	limiter.deleteExpiredEntries(time.Now().Add(time.Hour))
 	assert.Contains(t, limiter.store, "client")
@@ -36,8 +35,7 @@ func TestInMemoryRateLimiterEnforcesWindowBoundary(t *testing.T) {
 
 	queue.removeExpired(160, 60)
 	assert.Zero(t, queue.length)
-	assert.Nil(t, queue.head)
-	assert.Nil(t, queue.tail)
+	assert.Empty(t, queue.buckets)
 }
 
 func TestInMemoryRateLimiterRemovesAllExpiredRequestsPerCall(t *testing.T) {
@@ -49,9 +47,8 @@ func TestInMemoryRateLimiterRemovesAllExpiredRequestsPerCall(t *testing.T) {
 
 	queue.removeExpired(110, 10)
 	assert.Equal(t, 1, queue.length)
-	require.NotNil(t, queue.head)
-	assert.EqualValues(t, 110, queue.head.timestamp)
-	assert.Same(t, queue.head, queue.tail)
+	require.Len(t, queue.buckets, 1)
+	assert.EqualValues(t, 110, queue.buckets[0].second)
 }
 
 func TestInMemoryRateLimiterKeepsNonExpiredRequests(t *testing.T) {
@@ -62,8 +59,7 @@ func TestInMemoryRateLimiterKeepsNonExpiredRequests(t *testing.T) {
 
 	queue.removeExpired(109, 10)
 	assert.Equal(t, 3, queue.length)
-	assert.NotNil(t, queue.head)
-	assert.NotNil(t, queue.tail)
+	assert.Len(t, queue.buckets, 1)
 }
 
 func TestInMemoryRateLimiterEvictsOnlyExpiredLRUTail(t *testing.T) {
@@ -88,8 +84,7 @@ func TestInMemoryRateLimiterEvictsOnlyExpiredLRUTail(t *testing.T) {
 	assert.Contains(t, limiter.store, "active")
 	assert.Equal(t, 1, limiter.lru.Len())
 	assert.Nil(t, idleEntry.element)
-	assert.Nil(t, idleEntry.requests.head)
-	assert.Nil(t, idleEntry.requests.tail)
+	assert.Empty(t, idleEntry.requests.buckets)
 	assert.Zero(t, idleEntry.requests.length)
 }
 
@@ -147,4 +142,18 @@ func TestInMemoryRateLimiterConcurrentInitializationAndRequests(t *testing.T) {
 	assert.EqualValues(t, 10, allowed.Load())
 	assert.Len(t, limiter.store, 1)
 	assert.Equal(t, 10, limiter.store["client"].requests.length)
+}
+
+func TestReservationSurvivesIdleEviction(t *testing.T) {
+	var limiter InMemoryRateLimiter
+	limiter.Init(0)
+	limiter.expirationDuration = time.Minute
+	r := limiter.Reserve("client", 1, 60)
+	require.NotNil(t, r)
+	limiter.deleteExpiredEntries(time.Now().Add(time.Hour))
+	require.Nil(t, limiter.Reserve("client", 1, 60))
+	r.Complete(true)
+	r.Complete(false)
+	assert.Nil(t, limiter.Reserve("client", 1, 60))
+	assert.Equal(t, 1, limiter.store["client"].requests.length)
 }

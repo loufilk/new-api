@@ -183,8 +183,18 @@ func positiveUserSessionEnv(name string, fallback int) int {
 	return value
 }
 
+func streamingTimeoutSeconds() int {
+	const fallback = 300
+	seconds := GetEnvOrDefault("STREAMING_TIMEOUT", fallback)
+	if seconds <= 0 || int64(seconds) > math.MaxInt64/int64(time.Second) {
+		log.Printf("STREAMING_TIMEOUT is outside the supported range, using %d seconds", fallback)
+		return fallback
+	}
+	return seconds
+}
+
 func initConstantEnv() {
-	constant.StreamingTimeout = GetEnvOrDefault("STREAMING_TIMEOUT", 300)
+	constant.StreamingTimeout = streamingTimeoutSeconds()
 	constant.DifyDebug = GetEnvOrDefaultBool("DIFY_DEBUG", true)
 	constant.MaxFileDownloadMB = GetEnvOrDefault("MAX_FILE_DOWNLOAD_MB", 64)
 	constant.StreamScannerMaxBufferMB = GetEnvOrDefault("STREAM_SCANNER_MAX_BUFFER_MB", 128)

@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -31,15 +32,24 @@ func fingerprintSiteCatalogue() (fingerprintSettingsCatalogue, error) {
 	if err != nil {
 		return result, err
 	}
-	for _, ability := range abilities {
-		if !slices.Contains(result.ModelsByGroup[ability.Group], ability.Model) {
-			result.ModelsByGroup[ability.Group] = append(result.ModelsByGroup[ability.Group], ability.Model)
-		}
-	}
-	for group := range result.ModelsByGroup {
-		slices.Sort(result.ModelsByGroup[group])
-	}
+	result.addModels(abilities)
 	return result, nil
+}
+
+func (result *fingerprintSettingsCatalogue) addModels(abilities []model.AbilityWithChannel) {
+	byGroup := make(map[string]map[string]struct{}, len(result.Groups))
+	for i := range abilities {
+		ability := &abilities[i]
+		models := byGroup[ability.Group]
+		if models == nil {
+			models = make(map[string]struct{})
+			byGroup[ability.Group] = models
+		}
+		models[ability.Model] = struct{}{}
+	}
+	for group, models := range byGroup {
+		result.ModelsByGroup[group] = slices.Sorted(maps.Keys(models))
+	}
 }
 
 func GetModelFingerprintSettings(c *gin.Context) {
@@ -112,7 +122,7 @@ func UpdateModelFingerprintSettings(c *gin.Context) {
 			return
 		}
 		for _, target := range targets {
-			if !slices.Contains(catalogue.ModelsByGroup[target.Group], target.Model) {
+			if _, ok := slices.BinarySearch(catalogue.ModelsByGroup[target.Group], target.Model); !ok {
 				modelTestError(c, 400, "model_or_group_unavailable")
 				return
 			}
