@@ -1,0 +1,1756 @@
+{
+  "sampling": "Go 1.27.4, windows/amd64, Ryzen 7 6800H, GOMAXPROCS=4, loopback PG 18.6 and Redis 8.8.0",
+  "benchmark_columns": [
+    "ns/op",
+    "bytes/op",
+    "allocs/op"
+  ],
+  "microbench_base": "8a9b22c752d98180a5f9511caefadfae08daf1cb",
+  "http_base": "5d7086e79f7d79aac5a2a312b534f15ee3313050",
+  "http_candidate": "29fee2d2220c3bed6c5857c95aa1e411f93fe990",
+  "benchmarks": {
+    "before": {
+      "BenchmarkCachedWeightedRoute/channels_2/retry_0": [
+        [
+          369.1,
+          72,
+          5
+        ],
+        [
+          342.1,
+          72,
+          5
+        ],
+        [
+          354.2,
+          72,
+          5
+        ],
+        [
+          348.5,
+          72,
+          5
+        ],
+        [
+          356.1,
+          72,
+          5
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_2/retry_2": [
+        [
+          366.1,
+          72,
+          5
+        ],
+        [
+          380.2,
+          72,
+          5
+        ],
+        [
+          364.1,
+          72,
+          5
+        ],
+        [
+          354.2,
+          72,
+          5
+        ],
+        [
+          358.2,
+          72,
+          5
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_8/retry_0": [
+        [
+          804.7,
+          112,
+          6
+        ],
+        [
+          771.7,
+          112,
+          6
+        ],
+        [
+          795.4,
+          112,
+          6
+        ],
+        [
+          782.8,
+          112,
+          6
+        ],
+        [
+          769.4,
+          112,
+          6
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_8/retry_2": [
+        [
+          809.9,
+          112,
+          6
+        ],
+        [
+          784.5,
+          112,
+          6
+        ],
+        [
+          782.1,
+          112,
+          6
+        ],
+        [
+          793.8,
+          112,
+          6
+        ],
+        [
+          784.0,
+          112,
+          6
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_64/retry_0": [
+        [
+          5420.0,
+          288,
+          7
+        ],
+        [
+          5275.0,
+          288,
+          7
+        ],
+        [
+          5281.0,
+          288,
+          7
+        ],
+        [
+          5320.0,
+          288,
+          7
+        ],
+        [
+          5253.0,
+          288,
+          7
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_64/retry_2": [
+        [
+          5263.0,
+          288,
+          7
+        ],
+        [
+          5340.0,
+          288,
+          7
+        ],
+        [
+          5398.0,
+          288,
+          7
+        ],
+        [
+          5401.0,
+          288,
+          7
+        ],
+        [
+          5467.0,
+          288,
+          7
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_512/retry_0": [
+        [
+          45009.0,
+          2208,
+          10
+        ],
+        [
+          42448.0,
+          2208,
+          10
+        ],
+        [
+          41870.0,
+          2208,
+          10
+        ],
+        [
+          40962.0,
+          2208,
+          10
+        ],
+        [
+          43535.0,
+          2208,
+          10
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_512/retry_2": [
+        [
+          41171.0,
+          2208,
+          10
+        ],
+        [
+          42411.0,
+          2208,
+          10
+        ],
+        [
+          42966.0,
+          2208,
+          10
+        ],
+        [
+          41704.0,
+          2208,
+          10
+        ],
+        [
+          42644.0,
+          2208,
+          10
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_2/retry_0": [
+        [
+          146.6,
+          8,
+          1
+        ],
+        [
+          137.0,
+          8,
+          1
+        ],
+        [
+          141.2,
+          8,
+          1
+        ],
+        [
+          140.6,
+          8,
+          1
+        ],
+        [
+          147.6,
+          8,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_2/retry_2": [
+        [
+          145.3,
+          8,
+          1
+        ],
+        [
+          140.7,
+          8,
+          1
+        ],
+        [
+          150.6,
+          8,
+          1
+        ],
+        [
+          139.7,
+          8,
+          1
+        ],
+        [
+          143.8,
+          8,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_8/retry_0": [
+        [
+          668.5,
+          144,
+          6
+        ],
+        [
+          691.1,
+          144,
+          6
+        ],
+        [
+          697.0,
+          144,
+          6
+        ],
+        [
+          687.1,
+          144,
+          6
+        ],
+        [
+          675.5,
+          144,
+          6
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_8/retry_2": [
+        [
+          704.8,
+          144,
+          6
+        ],
+        [
+          677.2,
+          144,
+          6
+        ],
+        [
+          665.8,
+          144,
+          6
+        ],
+        [
+          688.6,
+          144,
+          6
+        ],
+        [
+          673.6,
+          144,
+          6
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_64/retry_0": [
+        [
+          4567.0,
+          768,
+          7
+        ],
+        [
+          4680.0,
+          768,
+          7
+        ],
+        [
+          4467.0,
+          768,
+          7
+        ],
+        [
+          4722.0,
+          768,
+          7
+        ],
+        [
+          4531.0,
+          768,
+          7
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_64/retry_2": [
+        [
+          4532.0,
+          768,
+          7
+        ],
+        [
+          4514.0,
+          768,
+          7
+        ],
+        [
+          4474.0,
+          768,
+          7
+        ],
+        [
+          5037.0,
+          768,
+          7
+        ],
+        [
+          4652.0,
+          768,
+          7
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_512/retry_0": [
+        [
+          35926.0,
+          6272,
+          10
+        ],
+        [
+          36868.0,
+          6272,
+          10
+        ],
+        [
+          37052.0,
+          6272,
+          10
+        ],
+        [
+          39876.0,
+          6272,
+          10
+        ],
+        [
+          36946.0,
+          6272,
+          10
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_512/retry_2": [
+        [
+          36253.0,
+          6272,
+          10
+        ],
+        [
+          35830.0,
+          6272,
+          10
+        ],
+        [
+          37531.0,
+          6272,
+          10
+        ],
+        [
+          35827.0,
+          6272,
+          10
+        ],
+        [
+          36820.0,
+          6272,
+          10
+        ]
+      ]
+    },
+    "after": {
+      "BenchmarkCachedWeightedRoute/channels_2/retry_0": [
+        [
+          65.65,
+          0,
+          0
+        ],
+        [
+          63.98,
+          0,
+          0
+        ],
+        [
+          65.57,
+          0,
+          0
+        ],
+        [
+          65.34,
+          0,
+          0
+        ],
+        [
+          65.28,
+          0,
+          0
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_2/retry_2": [
+        [
+          66.02,
+          0,
+          0
+        ],
+        [
+          69.98,
+          0,
+          0
+        ],
+        [
+          69.86,
+          0,
+          0
+        ],
+        [
+          68.04,
+          0,
+          0
+        ],
+        [
+          66.73,
+          0,
+          0
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_8/retry_0": [
+        [
+          79.01,
+          0,
+          0
+        ],
+        [
+          81.81,
+          0,
+          0
+        ],
+        [
+          83.07,
+          0,
+          0
+        ],
+        [
+          78.8,
+          0,
+          0
+        ],
+        [
+          83.73,
+          0,
+          0
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_8/retry_2": [
+        [
+          81.43,
+          0,
+          0
+        ],
+        [
+          79.97,
+          0,
+          0
+        ],
+        [
+          83.76,
+          0,
+          0
+        ],
+        [
+          82.28,
+          0,
+          0
+        ],
+        [
+          77.98,
+          0,
+          0
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_64/retry_0": [
+        [
+          96.97,
+          0,
+          0
+        ],
+        [
+          98.94,
+          0,
+          0
+        ],
+        [
+          101.2,
+          0,
+          0
+        ],
+        [
+          99.03,
+          0,
+          0
+        ],
+        [
+          96.57,
+          0,
+          0
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_64/retry_2": [
+        [
+          98.3,
+          0,
+          0
+        ],
+        [
+          94.39,
+          0,
+          0
+        ],
+        [
+          95.08,
+          0,
+          0
+        ],
+        [
+          97.18,
+          0,
+          0
+        ],
+        [
+          94.02,
+          0,
+          0
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_512/retry_0": [
+        [
+          114.3,
+          0,
+          0
+        ],
+        [
+          117.2,
+          0,
+          0
+        ],
+        [
+          113.2,
+          0,
+          0
+        ],
+        [
+          118.2,
+          0,
+          0
+        ],
+        [
+          117.9,
+          0,
+          0
+        ]
+      ],
+      "BenchmarkCachedWeightedRoute/channels_512/retry_2": [
+        [
+          115.7,
+          0,
+          0
+        ],
+        [
+          116.0,
+          0,
+          0
+        ],
+        [
+          113.7,
+          0,
+          0
+        ],
+        [
+          114.5,
+          0,
+          0
+        ],
+        [
+          120.0,
+          0,
+          0
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_2/retry_0": [
+        [
+          149.1,
+          8,
+          1
+        ],
+        [
+          155.9,
+          8,
+          1
+        ],
+        [
+          158.8,
+          8,
+          1
+        ],
+        [
+          155.9,
+          8,
+          1
+        ],
+        [
+          148.3,
+          8,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_2/retry_2": [
+        [
+          145.9,
+          8,
+          1
+        ],
+        [
+          155.7,
+          8,
+          1
+        ],
+        [
+          152.7,
+          8,
+          1
+        ],
+        [
+          154.6,
+          8,
+          1
+        ],
+        [
+          147.7,
+          8,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_8/retry_0": [
+        [
+          456.1,
+          64,
+          1
+        ],
+        [
+          476.9,
+          64,
+          1
+        ],
+        [
+          461.4,
+          64,
+          1
+        ],
+        [
+          455.7,
+          64,
+          1
+        ],
+        [
+          472.7,
+          64,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_8/retry_2": [
+        [
+          461.9,
+          64,
+          1
+        ],
+        [
+          484.1,
+          64,
+          1
+        ],
+        [
+          476.2,
+          64,
+          1
+        ],
+        [
+          470.9,
+          64,
+          1
+        ],
+        [
+          461.2,
+          64,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_64/retry_0": [
+        [
+          3250.0,
+          512,
+          1
+        ],
+        [
+          3201.0,
+          512,
+          1
+        ],
+        [
+          3284.0,
+          512,
+          1
+        ],
+        [
+          3393.0,
+          512,
+          1
+        ],
+        [
+          3500.0,
+          512,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_64/retry_2": [
+        [
+          3344.0,
+          512,
+          1
+        ],
+        [
+          3285.0,
+          512,
+          1
+        ],
+        [
+          3239.0,
+          512,
+          1
+        ],
+        [
+          3282.0,
+          512,
+          1
+        ],
+        [
+          3316.0,
+          512,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_512/retry_0": [
+        [
+          26009.0,
+          4096,
+          1
+        ],
+        [
+          26547.0,
+          4096,
+          1
+        ],
+        [
+          27110.0,
+          4096,
+          1
+        ],
+        [
+          26887.0,
+          4096,
+          1
+        ],
+        [
+          26757.0,
+          4096,
+          1
+        ]
+      ],
+      "BenchmarkPinnedWeightedRoute/channels_512/retry_2": [
+        [
+          26226.0,
+          4096,
+          1
+        ],
+        [
+          25915.0,
+          4096,
+          1
+        ],
+        [
+          27411.0,
+          4096,
+          1
+        ],
+        [
+          27499.0,
+          4096,
+          1
+        ],
+        [
+          26155.0,
+          4096,
+          1
+        ]
+      ]
+    },
+    "cold_with_eviction": {
+      "BenchmarkRebuildWeightedRoute/channels_2/retry_0": [
+        [
+          584.1,
+          424,
+          8
+        ],
+        [
+          536.0,
+          424,
+          8
+        ],
+        [
+          554.9,
+          424,
+          8
+        ]
+      ],
+      "BenchmarkRebuildWeightedRoute/channels_2/retry_2": [
+        [
+          534.4,
+          424,
+          8
+        ],
+        [
+          566.8,
+          424,
+          8
+        ],
+        [
+          550.8,
+          424,
+          8
+        ]
+      ],
+      "BenchmarkRebuildWeightedRoute/channels_8/retry_0": [
+        [
+          1101.0,
+          680,
+          9
+        ],
+        [
+          1076.0,
+          680,
+          9
+        ],
+        [
+          1125.0,
+          680,
+          9
+        ]
+      ],
+      "BenchmarkRebuildWeightedRoute/channels_8/retry_2": [
+        [
+          1064.0,
+          680,
+          9
+        ],
+        [
+          1071.0,
+          680,
+          9
+        ],
+        [
+          1065.0,
+          680,
+          9
+        ]
+      ],
+      "BenchmarkRebuildWeightedRoute/channels_64/retry_0": [
+        [
+          7337.0,
+          2472,
+          9
+        ],
+        [
+          7508.0,
+          2472,
+          9
+        ],
+        [
+          7736.0,
+          2472,
+          9
+        ]
+      ],
+      "BenchmarkRebuildWeightedRoute/channels_64/retry_2": [
+        [
+          7281.0,
+          2472,
+          9
+        ],
+        [
+          7281.0,
+          2472,
+          9
+        ],
+        [
+          7581.0,
+          2472,
+          9
+        ]
+      ],
+      "BenchmarkRebuildWeightedRoute/channels_512/retry_0": [
+        [
+          64777.0,
+          16808,
+          9
+        ],
+        [
+          58986.0,
+          16808,
+          9
+        ],
+        [
+          59480.0,
+          16808,
+          9
+        ]
+      ],
+      "BenchmarkRebuildWeightedRoute/channels_512/retry_2": [
+        [
+          57871.0,
+          16808,
+          9
+        ],
+        [
+          59392.0,
+          16808,
+          9
+        ],
+        [
+          59333.0,
+          16808,
+          9
+        ]
+      ]
+    },
+    "refresh_before": {
+      "BenchmarkRefreshPublishedAbilitiesPostgres": [
+        [
+          64655943.0,
+          9552261,
+          353007
+        ],
+        [
+          58287357.0,
+          9545625,
+          352920
+        ],
+        [
+          56465125.0,
+          9543357,
+          352898
+        ],
+        [
+          55046600.0,
+          9554423,
+          352904
+        ],
+        [
+          53793112.0,
+          9549616,
+          352900
+        ]
+      ]
+    },
+    "refresh_after": {
+      "BenchmarkRefreshPublishedAbilitiesPostgres": [
+        [
+          30935171.0,
+          3663699,
+          148110
+        ],
+        [
+          23321600.0,
+          3661526,
+          148042
+        ],
+        [
+          23682359.0,
+          3661361,
+          148039
+        ],
+        [
+          21831536.0,
+          3659654,
+          148040
+        ],
+        [
+          22207550.0,
+          3660043,
+          148039
+        ]
+      ]
+    }
+  },
+  "http": [
+    {
+      "variant": "base",
+      "requests": 20060,
+      "stream_requests": 2000,
+      "first_attempt_success": 20060,
+      "matched_receipts": 20060,
+      "distinct_selected_channels": 109,
+      "wallet_and_key_deductions": [
+        280000,
+        840
+      ],
+      "hot_first_content_ms": {
+        "0.5": 31.553100096061826,
+        "0.95": 33.26090006157756,
+        "0.99": 34.20580015517771
+      },
+      "scheduled_to_complete_ms": {
+        "stream": [
+          2024.35,
+          2028.913
+        ],
+        "nonstream": [
+          44.851,
+          46.95
+        ]
+      },
+      "receipts_by_channel": {
+        "6003": 136,
+        "6011": 242,
+        "6015": 61,
+        "6019": 236,
+        "6023": 120,
+        "6027": 279,
+        "6031": 176,
+        "6039": 200,
+        "6043": 46,
+        "6047": 289,
+        "6051": 122,
+        "6055": 306,
+        "6059": 149,
+        "6067": 227,
+        "6071": 54,
+        "6075": 267,
+        "6079": 106,
+        "6083": 308,
+        "6087": 157,
+        "6095": 211,
+        "6099": 48,
+        "6103": 257,
+        "6107": 104,
+        "6111": 327,
+        "6115": 151,
+        "6123": 225,
+        "6127": 49,
+        "6131": 245,
+        "6135": 121,
+        "6139": 323,
+        "6143": 175,
+        "6151": 211,
+        "6155": 63,
+        "6159": 271,
+        "6163": 116,
+        "6167": 330,
+        "6171": 143,
+        "6179": 182,
+        "6183": 53,
+        "6187": 268,
+        "6191": 111,
+        "6195": 304,
+        "6199": 159,
+        "6207": 214,
+        "6211": 57,
+        "6215": 265,
+        "6219": 110,
+        "6223": 314,
+        "6227": 156,
+        "6235": 210,
+        "6239": 51,
+        "6243": 249,
+        "6247": 108,
+        "6251": 319,
+        "6255": 154,
+        "6263": 208,
+        "6267": 58,
+        "6271": 262,
+        "6275": 129,
+        "6279": 290,
+        "6283": 175,
+        "6291": 203,
+        "6295": 52,
+        "6299": 279,
+        "6303": 114,
+        "6307": 297,
+        "6311": 172,
+        "6319": 209,
+        "6323": 64,
+        "6327": 232,
+        "6331": 116,
+        "6335": 316,
+        "6339": 135,
+        "6347": 215,
+        "6351": 58,
+        "6355": 264,
+        "6359": 125,
+        "6363": 294,
+        "6367": 170,
+        "6375": 185,
+        "6379": 54,
+        "6383": 247,
+        "6387": 99,
+        "6391": 333,
+        "6395": 152,
+        "6403": 241,
+        "6407": 65,
+        "6411": 255,
+        "6415": 111,
+        "6419": 301,
+        "6423": 178,
+        "6431": 193,
+        "6435": 47,
+        "6439": 254,
+        "6443": 93,
+        "6447": 330,
+        "6451": 140,
+        "6459": 208,
+        "6463": 46,
+        "6467": 254,
+        "6471": 120,
+        "6475": 296,
+        "6479": 167,
+        "6487": 208,
+        "6491": 43,
+        "6495": 253,
+        "6499": 113,
+        "6503": 328,
+        "6507": 174
+      },
+      "sha256": {
+        "client.jsonl": "03fbabf7410f372783ab82498791a5e35fe713dd059ccf8b119aa5ef9bdd9c4c",
+        "mock.jsonl": "822060b5e64523b1cc0e0f919534f2af1c7790fb7e7e8cb27125682efca83bba",
+        "route-coverage.json": "01dcfb97e9d485157fe860f57026deb05981d680107ac94b37299a70360608c6",
+        "verified.json": "9299e30d936973d34da5f12295dc139fccc9ad94d44b58a304a3ba108a1c9779"
+      }
+    },
+    {
+      "variant": "weightedfinal",
+      "requests": 20060,
+      "stream_requests": 2000,
+      "first_attempt_success": 20060,
+      "matched_receipts": 20060,
+      "distinct_selected_channels": 109,
+      "wallet_and_key_deductions": [
+        280000,
+        840
+      ],
+      "hot_first_content_ms": {
+        "0.5": 31.6039000172168,
+        "0.95": 33.35370006971061,
+        "0.99": 34.31269992142916
+      },
+      "scheduled_to_complete_ms": {
+        "stream": [
+          2025.671,
+          2029.322
+        ],
+        "nonstream": [
+          44.904,
+          46.928
+        ]
+      },
+      "receipts_by_channel": {
+        "6003": 153,
+        "6011": 203,
+        "6015": 53,
+        "6019": 276,
+        "6023": 111,
+        "6027": 332,
+        "6031": 145,
+        "6039": 232,
+        "6043": 48,
+        "6047": 246,
+        "6051": 105,
+        "6055": 296,
+        "6059": 130,
+        "6067": 229,
+        "6071": 46,
+        "6075": 271,
+        "6079": 103,
+        "6083": 325,
+        "6087": 150,
+        "6095": 226,
+        "6099": 58,
+        "6103": 225,
+        "6107": 108,
+        "6111": 302,
+        "6115": 178,
+        "6123": 177,
+        "6127": 57,
+        "6131": 291,
+        "6135": 100,
+        "6139": 334,
+        "6143": 164,
+        "6151": 173,
+        "6155": 63,
+        "6159": 266,
+        "6163": 104,
+        "6167": 306,
+        "6171": 157,
+        "6179": 216,
+        "6183": 49,
+        "6187": 249,
+        "6191": 102,
+        "6195": 333,
+        "6199": 135,
+        "6207": 222,
+        "6211": 44,
+        "6215": 289,
+        "6219": 108,
+        "6223": 307,
+        "6227": 145,
+        "6235": 217,
+        "6239": 55,
+        "6243": 293,
+        "6247": 84,
+        "6251": 316,
+        "6255": 141,
+        "6263": 196,
+        "6267": 54,
+        "6271": 270,
+        "6275": 118,
+        "6279": 297,
+        "6283": 185,
+        "6291": 207,
+        "6295": 44,
+        "6299": 267,
+        "6303": 101,
+        "6307": 321,
+        "6311": 146,
+        "6319": 207,
+        "6323": 46,
+        "6327": 237,
+        "6331": 107,
+        "6335": 349,
+        "6339": 166,
+        "6347": 209,
+        "6351": 61,
+        "6355": 242,
+        "6359": 105,
+        "6363": 313,
+        "6367": 139,
+        "6375": 223,
+        "6379": 69,
+        "6383": 265,
+        "6387": 99,
+        "6391": 312,
+        "6395": 170,
+        "6403": 230,
+        "6407": 41,
+        "6411": 248,
+        "6415": 116,
+        "6419": 316,
+        "6423": 164,
+        "6431": 227,
+        "6435": 46,
+        "6439": 270,
+        "6443": 123,
+        "6447": 326,
+        "6451": 152,
+        "6459": 205,
+        "6463": 53,
+        "6467": 269,
+        "6471": 107,
+        "6475": 328,
+        "6479": 163,
+        "6487": 197,
+        "6491": 51,
+        "6495": 260,
+        "6499": 107,
+        "6503": 332,
+        "6507": 156
+      },
+      "sha256": {
+        "client.jsonl": "bce1014e20d2f590f9e78eb783dc7542674e770368ea7c2a6914c652b372bf2d",
+        "mock.jsonl": "503dcf5995724dec4c87a8f25eeec24196338be148597dd9be059a2bbbbb8eae",
+        "route-coverage.json": "c0e9efe2e69fbf45d4bb3858e9d6343c8350668f9ff089247b343744e53fc894",
+        "verified.json": "cfcff69b8c2abf449c33d772a2c08004e5fd6a9068a8bbb860c8afe53bed1d3e"
+      }
+    },
+    {
+      "variant": "weightedfinal",
+      "requests": 20060,
+      "stream_requests": 2000,
+      "first_attempt_success": 20060,
+      "matched_receipts": 20060,
+      "distinct_selected_channels": 109,
+      "wallet_and_key_deductions": [
+        280000,
+        840
+      ],
+      "hot_first_content_ms": {
+        "0.5": 31.477200100198388,
+        "0.95": 33.47359993495047,
+        "0.99": 34.67870014719665
+      },
+      "scheduled_to_complete_ms": {
+        "stream": [
+          2025.182,
+          2029.84
+        ],
+        "nonstream": [
+          45.175,
+          47.51
+        ]
+      },
+      "receipts_by_channel": {
+        "6003": 165,
+        "6011": 215,
+        "6015": 72,
+        "6019": 262,
+        "6023": 116,
+        "6027": 315,
+        "6031": 152,
+        "6039": 230,
+        "6043": 58,
+        "6047": 258,
+        "6051": 107,
+        "6055": 322,
+        "6059": 163,
+        "6067": 230,
+        "6071": 58,
+        "6075": 270,
+        "6079": 105,
+        "6083": 296,
+        "6087": 173,
+        "6095": 218,
+        "6099": 41,
+        "6103": 255,
+        "6107": 104,
+        "6111": 336,
+        "6115": 142,
+        "6123": 207,
+        "6127": 45,
+        "6131": 255,
+        "6135": 121,
+        "6139": 332,
+        "6143": 160,
+        "6151": 209,
+        "6155": 52,
+        "6159": 257,
+        "6163": 93,
+        "6167": 315,
+        "6171": 136,
+        "6179": 196,
+        "6183": 55,
+        "6187": 269,
+        "6191": 112,
+        "6195": 336,
+        "6199": 139,
+        "6207": 202,
+        "6211": 52,
+        "6215": 258,
+        "6219": 119,
+        "6223": 307,
+        "6227": 134,
+        "6235": 209,
+        "6239": 50,
+        "6243": 275,
+        "6247": 110,
+        "6251": 319,
+        "6255": 165,
+        "6263": 218,
+        "6267": 41,
+        "6271": 264,
+        "6275": 121,
+        "6279": 332,
+        "6283": 168,
+        "6291": 199,
+        "6295": 56,
+        "6299": 249,
+        "6303": 96,
+        "6307": 314,
+        "6311": 165,
+        "6319": 190,
+        "6323": 46,
+        "6327": 232,
+        "6331": 115,
+        "6335": 321,
+        "6339": 144,
+        "6347": 226,
+        "6351": 49,
+        "6355": 275,
+        "6359": 100,
+        "6363": 304,
+        "6367": 159,
+        "6375": 184,
+        "6379": 63,
+        "6383": 283,
+        "6387": 99,
+        "6391": 268,
+        "6395": 169,
+        "6403": 231,
+        "6407": 58,
+        "6411": 269,
+        "6415": 97,
+        "6419": 354,
+        "6423": 156,
+        "6431": 205,
+        "6435": 53,
+        "6439": 264,
+        "6443": 88,
+        "6447": 297,
+        "6451": 158,
+        "6459": 213,
+        "6463": 51,
+        "6467": 287,
+        "6471": 111,
+        "6475": 333,
+        "6479": 170,
+        "6487": 205,
+        "6491": 53,
+        "6495": 263,
+        "6499": 108,
+        "6503": 297,
+        "6507": 137
+      },
+      "sha256": {
+        "client.jsonl": "4b4a3456c18a8af73edf1ba65c44316a0cb699684b496e625066967fa8fed59c",
+        "mock.jsonl": "ccb925e54ac5fb8748ee2ae422da8052d7b1c3f943a5b7d266a7dbbbaa39262a",
+        "route-coverage.json": "c14b6f34abf1ceab3f7a4641c60a9b2a7198e18a81c611e985226fc692f44c7f",
+        "verified.json": "b9e1bfb5d31853dd4b49745ebad1f6080c39fb7b47a0bd06fde526e1c0eab90c"
+      }
+    },
+    {
+      "variant": "base",
+      "requests": 20060,
+      "stream_requests": 2000,
+      "first_attempt_success": 20060,
+      "matched_receipts": 20060,
+      "distinct_selected_channels": 109,
+      "wallet_and_key_deductions": [
+        280000,
+        840
+      ],
+      "hot_first_content_ms": {
+        "0.5": 31.575199915096164,
+        "0.95": 33.488200046122074,
+        "0.99": 34.7036998718977
+      },
+      "scheduled_to_complete_ms": {
+        "stream": [
+          2024.635,
+          2028.986
+        ],
+        "nonstream": [
+          45.114,
+          47.4
+        ]
+      },
+      "receipts_by_channel": {
+        "6003": 143,
+        "6011": 196,
+        "6015": 43,
+        "6019": 263,
+        "6023": 118,
+        "6027": 287,
+        "6031": 160,
+        "6039": 211,
+        "6043": 48,
+        "6047": 261,
+        "6051": 130,
+        "6055": 303,
+        "6059": 153,
+        "6067": 204,
+        "6071": 66,
+        "6075": 228,
+        "6079": 96,
+        "6083": 316,
+        "6087": 148,
+        "6095": 209,
+        "6099": 41,
+        "6103": 273,
+        "6107": 95,
+        "6111": 309,
+        "6115": 162,
+        "6123": 222,
+        "6127": 54,
+        "6131": 253,
+        "6135": 115,
+        "6139": 312,
+        "6143": 161,
+        "6151": 245,
+        "6155": 52,
+        "6159": 272,
+        "6163": 97,
+        "6167": 328,
+        "6171": 175,
+        "6179": 196,
+        "6183": 41,
+        "6187": 292,
+        "6191": 96,
+        "6195": 300,
+        "6199": 159,
+        "6207": 195,
+        "6211": 49,
+        "6215": 246,
+        "6219": 114,
+        "6223": 313,
+        "6227": 151,
+        "6235": 218,
+        "6239": 52,
+        "6243": 254,
+        "6247": 123,
+        "6251": 347,
+        "6255": 155,
+        "6263": 211,
+        "6267": 47,
+        "6271": 249,
+        "6275": 121,
+        "6279": 311,
+        "6283": 148,
+        "6291": 208,
+        "6295": 49,
+        "6299": 267,
+        "6303": 97,
+        "6307": 318,
+        "6311": 157,
+        "6319": 220,
+        "6323": 59,
+        "6327": 248,
+        "6331": 109,
+        "6335": 296,
+        "6339": 172,
+        "6347": 229,
+        "6351": 59,
+        "6355": 245,
+        "6359": 99,
+        "6363": 310,
+        "6367": 164,
+        "6375": 201,
+        "6379": 43,
+        "6383": 255,
+        "6387": 104,
+        "6391": 324,
+        "6395": 167,
+        "6403": 209,
+        "6407": 50,
+        "6411": 274,
+        "6415": 116,
+        "6419": 301,
+        "6423": 167,
+        "6431": 204,
+        "6435": 60,
+        "6439": 277,
+        "6443": 90,
+        "6447": 323,
+        "6451": 151,
+        "6459": 226,
+        "6463": 50,
+        "6467": 279,
+        "6471": 101,
+        "6475": 298,
+        "6479": 189,
+        "6487": 229,
+        "6491": 51,
+        "6495": 259,
+        "6499": 98,
+        "6503": 351,
+        "6507": 170
+      },
+      "sha256": {
+        "client.jsonl": "106b16c31da4c73b929f556e7c1e39c629ab4b5614ed7e447da873cb42d637c2",
+        "mock.jsonl": "d5f3659c1e884f12b2da3255bd8682667ba1ad65b05e0642561412d5a91ab878",
+        "route-coverage.json": "85164349e306e09795b441ea7288402a7c903b05456fdaa3f1f71b579cdc60dc",
+        "verified.json": "efd011b3c36acacad4b580dd3e21b2db3e09aa397e48f6ecb6712d7895924616"
+      }
+    }
+  ],
+  "next_weight_compatibility": {
+    "sha": "f430ee187829f0bc5ad2716fe36b3bedfd5d7e16",
+    "tested_weights": {
+      "0": "rejected",
+      "1": "accepted",
+      "10000": "accepted",
+      "10001": "rejected"
+    }
+  },
+  "microbench_candidate": "cd91e7bfb294947cf8c2f0647e490acc575e4710",
+  "cold_candidate": "ad6c31d6b1297a2bdb2d4573985aae16da2e8f2d",
+  "refresh_candidate": "29fee2d2220c3bed6c5857c95aa1e411f93fe990",
+  "retry_check": {
+    "base": {
+      "requests": 66,
+      "high_priority_429": 66,
+      "secondary_success": 66,
+      "receipts": 66
+    },
+    "routingrelease": {
+      "requests": 66,
+      "high_priority_429": 66,
+      "secondary_success": 66,
+      "receipts": 66
+    }
+  },
+  "admin_workflow": {
+    "revision": "18f798922b3d9e0215c155813d9376601b92bae2",
+    "tagged": 2,
+    "repaired": {
+      "fails": 0,
+      "success": 512
+    },
+    "zero_weight_records_matched": 2,
+    "verified_requests": 612
+  },
+  "batch_checks": [
+    "TestChannelAbilityWritesPostgres",
+    "TestRepairKeepsRoutesVisibleUntilCommitPostgres",
+    "TestBatchChannelFailuresPostgres",
+    "TestChannelRefreshKeepsPreviousSnapshotOnEitherQueryFailure",
+    "TestChannelRefreshRejectsInconsistentGroupsWithoutReplacingRoutes",
+    "TestChannelRefreshDoesNotOverwriteConcurrentDisable",
+    "TestChannelRefreshRetainsPollingCursorAndBoundsStaleRouting",
+    "TestChannelRefreshCancelledContextDoesNotPublish",
+    "TestScheduledChannelLockedStatus",
+    "TestBatchSetChannelTagDatabaseMatrix",
+    "TestAddChannelPublishesCommittedRoutesPostgres"
+  ],
+  "binaries": {
+    "base": "e3037c7318874ac09a1c6d817aea95793f1091723ccaa329422a8d6a445c0468",
+    "weightedfinal": "be97afe439f84b5c2f886216906c54e093f26980aa4b2aa59ce93a2409bfdf1d",
+    "routehead": "46d0e4e180f30c0bb8c93819d25f5092085b11ec02e86b07ce4e50b8df0527d6"
+  },
+  "final_filter_http_check": {
+    "code": "cd91e7bfb294947cf8c2f0647e490acc575e4710",
+    "requests": 20060,
+    "receipts": 20060,
+    "selected_distinct_channels": 109,
+    "first_hot_ms": {
+      "0.5": 31.58800001256168,
+      "0.95": 33.194399904459715,
+      "0.99": 33.972600009292364
+    },
+    "hashes": {
+      "client.jsonl": "bd0914f7cba2564f8670062d88934f03f78ea66dd026748ad54c1a9d0590ef5e",
+      "mock.jsonl": "fbb740a16388d787ad3893daf51a495bd29e6b8880ddb4654855079f2562e30e",
+      "verified.json": "31696e0fde66a35e744ae181b4a8fd40d1f4858d3b86291c168705038359f882",
+      "route-coverage.json": "fe545b2f8da2b96b4b192b4cec91df53f873ce26b786d94624e1703df4bb2fc2"
+    }
+  },
+  "final_postgres_race_checks": {
+    "passed_top_level": [
+      "TestAddChannelPublishesCommittedRoutesPostgres",
+      "TestBatchChannelFailuresPostgres",
+      "TestBatchSetChannelTagDatabaseMatrix",
+      "TestCachedRouteConcurrentReaders",
+      "TestCachedRouteFollowsPublishedConfig",
+      "TestCachedRouteNegativeRetryUsesFirstTier",
+      "TestCachedRouteTablesFollowFiltersAndUpdates",
+      "TestCachedWeightsBeyondSignedRange",
+      "TestChannelAbilityWritesPostgres",
+      "TestChannelPriorityDatabaseMatrix",
+      "TestChannelRefreshCancelledContextDoesNotPublish",
+      "TestChannelRefreshDoesNotOverwriteConcurrentDisable",
+      "TestChannelRefreshDoesNotRepublishRotatedKey",
+      "TestChannelRefreshKeepsPreviousSnapshotOnEitherQueryFailure",
+      "TestChannelRefreshRejectsInconsistentGroupsWithoutReplacingRoutes",
+      "TestChannelRefreshRetainsPollingCursorAndBoundsStaleRouting",
+      "TestDisablingCachedChannelRemovesEveryOccurrence",
+      "TestEqualSizeFilteredRouteSetsStaySeparate",
+      "TestFilterCandidateIDs",
+      "TestRepairKeepsRoutesVisibleUntilCommitPostgres",
+      "TestRouteTicketIntervals",
+      "TestScheduledChannelLockedMultiKey",
+      "TestScheduledChannelLockedStatus",
+      "TestWarmRouteTableRechecksWebSocketAndWeightChanges"
+    ],
+    "failed": 0,
+    "skipped": 0
+  }
+}
