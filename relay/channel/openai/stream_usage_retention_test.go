@@ -203,3 +203,33 @@ func TestOaiStreamProviderErrorRetainsObservedUsageAndOutput(t *testing.T) {
 		})
 	}
 }
+
+func TestChatStreamFrameDecodesChoicesAndUsageIndependently(t *testing.T) {
+	for _, tc := range []struct {
+		name, data         string
+		chatOK, envelopeOK bool
+	}{
+		{"ordinary", `{"model":"test","choices":[{"delta":{"content":"word"}}],"usage":{"prompt_tokens":12}}`, true, true},
+		{"unsupported content shape with final usage", `{"choices":[{"delta":{"content":{"text":"word"}}}],"usage":{"prompt_tokens":12},"error":{"message":"upstream failure"}}`, false, true},
+		{"malformed error with valid choices", `{"choices":[{"delta":{"content":"word"}}],"error":123}`, true, false},
+		{"invalid JSON", `{"choices":`, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chat, envelope, chatErr, envelopeErr := decodeChatStreamFrame(tc.data)
+			assert.Equal(t, tc.chatOK, chatErr == nil)
+			assert.Equal(t, tc.envelopeOK, envelopeErr == nil)
+			if tc.chatOK {
+				require.Len(t, chat.Choices, 1)
+				assert.Equal(t, "word", chat.Choices[0].Delta.GetContentString())
+			}
+			if tc.envelopeOK {
+				require.NotNil(t, envelope.Usage)
+				assert.Equal(t, 12, envelope.Usage.PromptTokens)
+			}
+			if !tc.chatOK && tc.envelopeOK {
+				require.NotNil(t, envelope.Error)
+				assert.Equal(t, "upstream failure", envelope.Error.Message)
+			}
+		})
+	}
+}

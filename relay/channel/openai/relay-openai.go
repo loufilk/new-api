@@ -235,50 +235,64 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		previousPending := pendingData
 		pendingData = ""
 		deferFrame := info.RelayFormat != types.RelayFormatOpenAI // protocol converters own final-chunk processing
-		if len(data) > 0 {
-			var streamResponse struct {
-				Usage *dto.Usage         `json:"usage"`
-				Error *types.OpenAIError `json:"error"`
-			}
-			if err := common.UnmarshalJsonStr(data, &streamResponse); err == nil {
-				if streamResponse.Usage != nil {
-					// Usage frames are cumulative snapshots, not increments. Retain
-					// them before a write fails or a later frame omits measurement.
-					applyUsagePostProcessing(info, streamResponse.Usage, common.StringToByteSlice(data))
-					usage = dto.MergeUsageNonZero(usage, streamResponse.Usage)
-					if dto.HasOpenAIUsageTokens(usage) {
-						containStreamUsage = true
-						usageFrame = data
-					}
-				}
-				if upstreamError := streamResponse.Error; upstreamError != nil &&
-					(upstreamError.Type != "" || upstreamError.Message != "" || upstreamError.Code != nil) {
-					providerRejected = true
-					common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-					streamFailure = types.WithOpenAIError(*upstreamError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
+		chat, envelope, decodeErr, envelopeErr := decodeChatStreamFrame(data)
+		if envelopeErr == nil {
+			if envelope.Usage != nil {
+				// Usage frames are cumulative snapshots, not increments. Retain
+				// them before a write fails or a later frame omits measurement.
+				applyUsagePostProcessing(info, envelope.Usage, common.StringToByteSlice(data))
+				usage = dto.MergeUsageNonZero(usage, envelope.Usage)
+				if dto.HasOpenAIUsageTokens(usage) {
+					containStreamUsage = true
+					usageFrame = data
 				}
 			}
+			if upstreamError := envelope.Error; upstreamError != nil &&
+				(upstreamError.Type != "" || upstreamError.Message != "" || upstreamError.Code != nil) {
+				providerRejected = true
+				common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+				streamFailure = types.WithOpenAIError(*upstreamError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
+			}
+		}
 
-			lastStreamData = data
-			choiceCount, finish := observeStreamChoices(info, data, seenStreamToolCalls, &streamFunctionCallNames)
-			var frameOutput bool
-			if info.RelayMode == relayconstant.RelayModeChatCompletions {
-				var frameAudio bool
-				frameOutput, frameAudio = inspectChatOutput(data, &responseTextBuilder)
-				wireOutput = wireOutput || frameOutput
-				audioOutput = audioOutput || frameAudio
-			} else if finish && !deferFrame {
-				frameOutput, _ = inspectChatOutput(data, nil)
+		lastStreamData = data
+		var finish bool
+		if decodeErr == nil {
+			finish = observeStreamChoices(info, chat.Choices, seenStreamToolCalls, &streamFunctionCallNames)
+		}
+		var frameOutput bool
+		if info.RelayMode == relayconstant.RelayModeChatCompletions {
+			var frameAudio bool
+			frameOutput, frameAudio = inspectChatOutput(data, &responseTextBuilder)
+			wireOutput = wireOutput || frameOutput
+			audioOutput = audioOutput || frameAudio
+		} else if finish && !deferFrame {
+			frameOutput, _ = inspectChatOutput(data, nil)
+		}
+		if !deferFrame {
+			// Never hold back the only output just because the provider combined
+			// it with its finish_reason. The normal terminal still requires success.
+			deferFrame = (finish && !frameOutput) || (envelope.Usage != nil && (decodeErr != nil || len(chat.Choices) == 0))
+		}
+		var err error
+		switch info.RelayMode {
+		case relayconstant.RelayModeChatCompletions:
+			err = decodeErr
+			if err == nil {
+				info.ObserveResponseModel(chat.Model)
+				err = ProcessStreamResponse(chat, &responseTextBuilder, &toolCount)
 			}
-			if !deferFrame {
-				// Never hold back the only output just because the provider combined
-				// it with its finish_reason. The normal terminal still requires success.
-				deferFrame = (finish && !frameOutput) || (streamResponse.Usage != nil && choiceCount == 0)
+		case relayconstant.RelayModeCompletions:
+			var completion dto.CompletionsStreamResponse
+			if err = common.UnmarshalJsonStr(data, &completion); err == nil {
+				for _, choice := range completion.Choices {
+					responseTextBuilder.WriteString(choice.Text)
+				}
 			}
-			if err := processTokenData(info, data, &responseTextBuilder, &toolCount); err != nil {
-				logger.LogError(c, common.LogText("error processing stream token data: %s", err.Error()))
-				sr.Error(err)
-			}
+		}
+		if err != nil {
+			logger.LogError(c, common.LogText("error processing stream token data: %s", err.Error()))
+			sr.Error(err)
 		}
 		// Preserve wire order if a terminal candidate turns out not to be last.
 		// Accounting above precedes any write that can close the connection.
@@ -402,14 +416,32 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	return usage, nil
 }
 
+type chatStreamEnvelope struct {
+	Usage *dto.Usage         `json:"usage"`
+	Error *types.OpenAIError `json:"error"`
+}
+
+func decodeChatStreamFrame(data string) (dto.ChatCompletionsStreamResponse, chatStreamEnvelope, error, error) {
+	var frame struct {
+		dto.ChatCompletionsStreamResponse
+		Error *types.OpenAIError `json:"error"`
+	}
+	if err := common.UnmarshalJsonStr(data, &frame); err == nil {
+		return frame.ChatCompletionsStreamResponse, chatStreamEnvelope{Usage: frame.Usage, Error: frame.Error}, nil, nil
+	}
+	// A provider's malformed choice must not discard valid usage or a rejection.
+	// Conversely, a malformed error member must not discard a valid choice.
+	var chat dto.ChatCompletionsStreamResponse
+	var envelope chatStreamEnvelope
+	chatErr := common.UnmarshalJsonStr(data, &chat)
+	envelopeErr := common.UnmarshalJsonStr(data, &envelope)
+	return chat, envelope, chatErr, envelopeErr
+}
+
 // observeStreamChoices collects billable function call names and records the
 // finish reason facts used by health sampling from one parsed chunk.
-func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[string]struct{}, names *[]string) (choiceCount int, finish bool) {
-	var streamResponse dto.ChatCompletionsStreamResponse
-	if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
-		return 0, false
-	}
-	for _, choice := range streamResponse.Choices {
+func observeStreamChoices(info *relaycommon.RelayInfo, choices []dto.ChatCompletionsStreamResponseChoice, seen map[string]struct{}, names *[]string) (finish bool) {
+	for _, choice := range choices {
 		if choice.FinishReason != nil && *choice.FinishReason != "" {
 			if *choice.FinishReason == constant.FinishReasonContentFilter {
 				info.PerformanceBusinessRejection = true
@@ -453,7 +485,7 @@ func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[str
 			*names = append(*names, name)
 		}
 	}
-	return len(streamResponse.Choices), finish
+	return finish
 }
 
 func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
