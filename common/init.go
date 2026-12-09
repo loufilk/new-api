@@ -184,7 +184,7 @@ func positiveUserSessionEnv(name string, fallback int) int {
 }
 
 func streamingTimeoutSeconds() int {
-	const fallback = 300
+	const fallback = constant.DefaultStreamingTimeoutSeconds
 	seconds := GetEnvOrDefault("STREAMING_TIMEOUT", fallback)
 	if seconds <= 0 || int64(seconds) > math.MaxInt64/int64(time.Second) {
 		log.Printf("STREAMING_TIMEOUT is outside the supported range, using %d seconds", fallback)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -436,4 +437,13 @@ func TestFirstUpstreamEventTimeRemainsRequestScopedAcrossChannelRetry(t *testing
 	assert.False(t, info.FirstResponseTime.Before(firstEvent))
 	assert.Equal(t, firstEvent, info.FirstUpstreamEventTime)
 	assert.True(t, info.FirstDownstreamContentTime.IsZero(), "upstream output does not prove delivery")
+}
+
+func TestFirstResponseRecordedOnStartClockTick(t *testing.T) {
+	start := time.Unix(127, 0)
+	info := RelayInfo{StartTime: start, FirstResponseTime: start}
+	assert.True(t, info.HasSendResponse(), "zero measured latency is a valid observation")
+	info.FirstResponseTime = start.Add(-time.Second)
+	assert.False(t, info.HasSendResponse(), "pending sentinel")
+	assert.False(t, (&RelayInfo{}).HasSendResponse())
 }

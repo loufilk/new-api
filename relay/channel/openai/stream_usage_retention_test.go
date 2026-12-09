@@ -114,7 +114,7 @@ func TestOaiStreamRetainsDetailOnlyUsageAfterEOF(t *testing.T) {
 		wire string
 		want dto.Usage
 	}{
-		{"cached input", `{"prompt_tokens_details":{"cached_tokens":8,"cache_write_tokens":3}}`, dto.Usage{PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 8, CacheWriteTokens: 3}}},
+		{"cached input", `{"prompt_tokens_details":{"cached_tokens":8,"cache_write_tokens":3}}`, dto.Usage{PromptTokensDetails: dto.InputTokenDetails{CacheReadReported: true, CachedTokens: 8, CacheWriteTokens: 3}}},
 		{"reasoning output", `{"completion_tokens_details":{"reasoning_tokens":2}}`, dto.Usage{CompletionTokenDetails: dto.OutputTokenDetails{ReasoningTokens: 2}}},
 		{"audio output", `{"completion_tokens_details":{"audio_tokens":5}}`, dto.Usage{CompletionTokenDetails: dto.OutputTokenDetails{AudioTokens: 5}}},
 	} {

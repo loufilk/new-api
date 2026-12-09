@@ -5,8 +5,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -101,12 +103,9 @@ func TestStreamScannerHandler_RequestKeepAliveHandoff(t *testing.T) {
 
 func init() {
 	gin.SetMode(gin.TestMode)
-	if constant.StreamingTimeout == 0 {
-		constant.StreamingTimeout = 30
-	}
 }
 
-func setupStreamTest(t *testing.T, body io.Reader) (*gin.Context, *http.Response, *relaycommon.RelayInfo) {
+func setupStreamTest(t testing.TB, body io.Reader) (*gin.Context, *http.Response, *relaycommon.RelayInfo) {
 	t.Helper()
 
 	recorder := httptest.NewRecorder()
@@ -963,4 +962,64 @@ func TestStreamScannerHandler_WithFirstResponsePredicate(t *testing.T) {
 		assert.Equal(t, 2, info.ReceivedResponseCount)
 		assert.False(t, info.FirstUpstreamEventTime.IsZero(), "metadata remains a first upstream event, but not first output")
 	})
+}
+
+// Exercise the full reader/callback handoff, including the terminal frame.
+func BenchmarkStreamScannerHandoff(b *testing.B) {
+	oldWriter := gin.DefaultWriter
+	gin.DefaultWriter = io.Discard
+	b.Cleanup(func() { gin.DefaultWriter = oldWriter })
+	for _, item := range []struct {
+		name   string
+		frames int
+		size   int
+	}{
+		{"short", 1, 96},
+		{"tokens", 128, 96},
+		{"large_event", 1, 256 << 10},
+	} {
+		b.Run(item.name, func(b *testing.B) {
+			data := strings.Repeat("x", item.size)
+			body := strings.Repeat("data: "+data+"\n\n", item.frames) + "data: [DONE]\n\n"
+			b.ReportAllocs()
+			b.SetBytes(int64(len(body)))
+			for b.Loop() {
+				c, resp, info := setupStreamTest(b, strings.NewReader(body))
+				received := 0
+				StreamScannerHandler(c, resp, info, func(chunk string, _ *StreamResult) {
+					if chunk != data {
+						b.Error("unexpected callback payload")
+					}
+					received++
+				})
+				if received != item.frames || info.StreamStatus.EndReason != relaycommon.StreamEndReasonDone {
+					b.Fatal("incomplete stream")
+				}
+			}
+		})
+	}
+}
+
+func TestWebSocketReadLimitsRejectOverflow(t *testing.T) {
+	oldBody, oldScanner := constant.MaxRequestBodyMB, constant.StreamScannerMaxBufferMB
+	t.Cleanup(func() { constant.MaxRequestBodyMB, constant.StreamScannerMaxBufferMB = oldBody, oldScanner })
+	constant.MaxRequestBodyMB, constant.StreamScannerMaxBufferMB = math.MaxInt, math.MaxInt
+	client, upstream := WebSocketReadLimits()
+	if strconv.IntSize == 64 {
+		assert.EqualValues(t, 128<<20, client)
+	} else {
+		assert.EqualValues(t, int64(math.MaxInt32)<<20, client)
+	}
+	assert.EqualValues(t, DefaultMaxScannerBufferSize, upstream)
+}
+
+func TestStreamScannerRetainsPayloadAcrossReads(t *testing.T) {
+	first := strings.Repeat("a", InitialScannerBufferSize-32)
+	next := strings.Repeat("b", 2*InitialScannerBufferSize)
+	body := "data: " + first + "\n: comment\n\ndata: " + next + "\r\n\n\u2003[DONE]\t\n" + "data: beyond terminal\n"
+	c, resp, info := setupStreamTest(t, strings.NewReader(body))
+	var received []string
+	StreamScannerHandler(c, resp, info, func(data string, _ *StreamResult) { received = append(received, data) })
+	assert.Equal(t, []string{first, next}, received)
+	assert.Equal(t, relaycommon.StreamEndReasonDone, info.StreamStatus.EndReason)
 }

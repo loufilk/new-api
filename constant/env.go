@@ -1,6 +1,10 @@
 package constant
 
-var StreamingTimeout int
+import "math"
+
+const DefaultStreamingTimeoutSeconds = 300
+
+var StreamingTimeout = DefaultStreamingTimeoutSeconds
 var DifyDebug bool
 var MaxFileDownloadMB int
 var StreamScannerMaxBufferMB int
@@ -10,6 +14,16 @@ var GetMediaToken bool
 var GetMediaTokenNotStream bool
 var UpdateTask bool
 var MaxRequestBodyMB int
+
+const DefaultStreamReadLimit = 128 << 20
+
+// StreamReadLimitBytes returns a scanner and event size that fits the native int.
+func StreamReadLimitBytes() int {
+	if StreamScannerMaxBufferMB <= 0 || StreamScannerMaxBufferMB > math.MaxInt>>20 {
+		return DefaultStreamReadLimit
+	}
+	return StreamScannerMaxBufferMB << 20
+}
 
 // PluginMemoryLimitMB is the memory the JavaScript of one plugin hook call may
 // keep, in MiB; 0 means no limit.

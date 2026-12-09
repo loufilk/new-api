@@ -316,8 +316,9 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	if streamFailure == nil && info.StreamStatus.EndReason == relaycommon.StreamEndReasonClientGone {
 		streamFailure = service.NewRelayClientGoneError(info.StreamStatus.EndError)
 	}
-	if streamFailure == nil && info.StreamStatus.EndReason != relaycommon.StreamEndReasonDone &&
-		info.StreamStatus.ResponseOutcome() != string(relaycommon.ResponseOutcomeCompleted) {
+	// A choice finish_reason can precede the usage frame or other choices.
+	// Only the stream terminator establishes a clean upstream end.
+	if streamFailure == nil && info.StreamStatus.EndReason != relaycommon.StreamEndReasonDone {
 		status := http.StatusBadGateway
 		if info.StreamStatus.EndReason == relaycommon.StreamEndReasonTimeout {
 			status = http.StatusGatewayTimeout

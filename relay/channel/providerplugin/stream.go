@@ -91,7 +91,7 @@ func (s *streamConverter) streamSource(resp *http.Response) eventSource {
 	body := &activityReader{reader: resp.Body, touch: s.touch}
 	contentType := strings.ToLower(resp.Header.Get("Content-Type"))
 	if strings.HasPrefix(contentType, eventStreamContentType) {
-		return &eventStreamReader{reader: body, limit: streamLineLimit()}
+		return &eventStreamReader{reader: body, limit: constant.StreamReadLimitBytes()}
 	}
 	return &lineSource{reader: bufio.NewReader(body), sse: strings.HasPrefix(contentType, "text/event-stream")}
 }
@@ -398,7 +398,7 @@ func (s *lineSource) next() (event jsplugin.StreamEvent, more bool, err error) {
 // readLine reads one line without its line ending, bounded by the stream
 // buffer limit. It returns io.EOF with the last line.
 func (s *lineSource) readLine() (string, error) {
-	limit := streamLineLimit()
+	limit := constant.StreamReadLimitBytes()
 	var line []byte
 	for {
 		chunk, err := s.reader.ReadSlice('\n')
@@ -415,13 +415,6 @@ func (s *lineSource) readLine() (string, error) {
 		}
 		return text, err
 	}
-}
-
-func streamLineLimit() int {
-	if limit := constant.StreamScannerMaxBufferMB << 20; limit > 0 {
-		return limit
-	}
-	return 128 << 20
 }
 
 // webSocketSource reads the frames of an upstream WebSocket session: a text

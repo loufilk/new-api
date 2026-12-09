@@ -309,7 +309,7 @@ func (a *Adaptor) openWebSocket(c *gin.Context, info *relaycommon.RelayInfo, con
 	// The converter closes the session when the client leaves, the idle
 	// timeout passes or the conversion ends.
 	converter := a.newStreamConverter(c, info, converted.State, session, session)
-	converter.source = &webSocketSource{session: session, touch: converter.touch, limit: streamLineLimit()}
+	converter.source = &webSocketSource{session: session, touch: converter.touch, limit: constant.StreamReadLimitBytes()}
 	for _, message := range request.Messages {
 		if err = writeWebSocketMessage(c, session, message); err != nil {
 			_ = session.Close()

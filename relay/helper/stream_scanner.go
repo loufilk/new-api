@@ -2,12 +2,13 @@ package helper
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -24,8 +25,8 @@ import (
 )
 
 const (
-	InitialScannerBufferSize    = 64 << 10  // 64KB (64*1024)
-	DefaultMaxScannerBufferSize = 128 << 20 // 64MB (64*1024*1024) default SSE buffer size
+	InitialScannerBufferSize    = 64 << 10 // 64KB (64*1024)
+	DefaultMaxScannerBufferSize = constant.DefaultStreamReadLimit
 	DefaultPingInterval         = 10 * time.Second
 	// streamWriteTimeout bounds a write blocked on a client that stopped
 	// reading so the unconditional wg.Wait() in cleanup can always finish.
@@ -36,27 +37,24 @@ const (
 	streamMinClientRate = 8 << 10 // bytes per second
 )
 
-func getScannerBufferSize() int {
-	if constant.StreamScannerMaxBufferMB > 0 {
-		return constant.StreamScannerMaxBufferMB << 20
-	}
-	return DefaultMaxScannerBufferSize
-}
+// Only the fixed initial buffer is pooled. Larger scanner-owned allocations die
+// with the reader. Callback payloads always own their bytes.
+var streamReadBuffers = sync.Pool{New: func() any { return new([InitialScannerBufferSize]byte) }}
 
 // WebSocketReadLimits applies the HTTP body and stream frame ceilings to
 // upgraded connections too, which net/http's request body limit cannot cover.
 func WebSocketReadLimits() (client, upstream int64) {
 	maxMB := constant.MaxRequestBodyMB
-	if maxMB <= 0 {
+	if maxMB <= 0 || int64(maxMB) > math.MaxInt64>>20 {
 		maxMB = 128
 	}
-	return int64(maxMB) << 20, int64(getScannerBufferSize())
+	return int64(maxMB) << 20, int64(constant.StreamReadLimitBytes())
 }
 
 // NewStreamScanner shares relay scanner configuration. Callers buffering bounded
 // task state may additionally cap a line without increasing the configured limit.
 func NewStreamScanner(reader io.Reader, maxBytes ...int) *bufio.Scanner {
-	limit := getScannerBufferSize()
+	limit := constant.StreamReadLimitBytes()
 	if len(maxBytes) > 0 && maxBytes[0] > 0 {
 		limit = min(limit, maxBytes[0])
 	}
@@ -177,7 +175,6 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 
 	var (
 		stopChan      = make(chan bool, 3) // 增加缓冲区避免阻塞
-		scanner       = NewStreamScanner(resp.Body)
 		ticker        = time.NewTicker(streamingTimeout)
 		pingTicker    *time.Ticker
 		writeMutex    sync.Mutex     // Mutex to protect concurrent writes
@@ -229,7 +226,6 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	// Ensure gin.Context is not returned to Gin's pool while any stream goroutine can still use it.
 	defer cleanup()
 
-	scanner.Split(bufio.ScanLines)
 	copyCodexSSEHeaders(c, resp)
 	SetEventStreamHeaders(c)
 
@@ -345,6 +341,15 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			wg.Done()
 		}()
 
+		initial := streamReadBuffers.Get().(*[InitialScannerBufferSize]byte)
+		defer func() {
+			clear(initial[:])
+			streamReadBuffers.Put(initial)
+		}()
+		limit := constant.StreamReadLimitBytes()
+		size := min(len(initial), limit)
+		scanner := bufio.NewScanner(resp.Body)
+		scanner.Buffer(initial[:size:size], limit)
 		for scanner.Scan() {
 			// 检查是否需要停止
 			select {
@@ -356,34 +361,32 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			}
 
 			ticker.Reset(streamingTimeout)
-			data := scanner.Text()
-			logger.LogDebug(c, "stream scanner data: %s", data)
-
-			data, hasDataPrefix := strings.CutPrefix(data, "data:")
-			data = strings.TrimSpace(data)
-			if !hasDataPrefix && data != "[DONE]" {
-				continue
+			line := scanner.Bytes()
+			if common.DebugEnabled {
+				logger.LogDebug(c, "stream scanner data: %s", string(line))
 			}
-			if data == "" {
-				continue
-			}
-			if data != "[DONE]" {
-				info.ObserveFirstUpstreamEvent()
-				if info.IsFirstResponsePending() && (cfg.isFirstResponse == nil || cfg.isFirstResponse(data)) {
-					info.SetFirstResponseTime()
-				}
-				info.ReceivedResponseCount++
-
-				select {
-				case dataChan <- data:
-				case <-ctx.Done():
-					return
-				case <-stopChan:
-					return
-				}
-			} else {
+			payload, hasDataPrefix := bytes.CutPrefix(line, []byte("data:"))
+			payload = bytes.TrimSpace(payload)
+			if bytes.Equal(payload, []byte("[DONE]")) {
 				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonDone, nil)
 				logger.LogDebug(c, "received [DONE], stopping scanner")
+				return
+			}
+			if !hasDataPrefix || len(payload) == 0 {
+				continue
+			}
+			data := string(payload)
+			info.ObserveFirstUpstreamEvent()
+			if info.IsFirstResponsePending() && (cfg.isFirstResponse == nil || cfg.isFirstResponse(data)) {
+				info.SetFirstResponseTime()
+			}
+			info.ReceivedResponseCount++
+
+			select {
+			case dataChan <- data:
+			case <-ctx.Done():
+				return
+			case <-stopChan:
 				return
 			}
 		}

@@ -848,8 +848,8 @@ func stateMember(object map[string]any, subject string) (json.RawMessage, error)
 	if err != nil {
 		return nil, fmt.Errorf("%s state must be JSON: %v", subject, err)
 	}
-	if len(state) > maxConvertedEventBytes() {
-		return nil, fmt.Errorf("%s state exceeds %d bytes", subject, maxConvertedEventBytes())
+	if len(state) > constant.StreamReadLimitBytes() {
+		return nil, fmt.Errorf("%s state exceeds %d bytes", subject, constant.StreamReadLimitBytes())
 	}
 	return state, nil
 }
@@ -1306,8 +1306,8 @@ func (p *LoadedPlugin) CallConvertStreamEvent(ctx context.Context, hookCtx HookC
 	}
 	if err == nil {
 		if value, exists := object["state"]; exists {
-			if state, err = common.Marshal(value); err == nil && len(state) > maxConvertedEventBytes() {
-				err = fmt.Errorf("convertStreamEvent result state exceeds %d bytes", maxConvertedEventBytes())
+			if state, err = common.Marshal(value); err == nil && len(state) > constant.StreamReadLimitBytes() {
+				err = fmt.Errorf("convertStreamEvent result state exceeds %d bytes", constant.StreamReadLimitBytes())
 			}
 		}
 	}
@@ -1387,7 +1387,7 @@ func decodeChunks(value any) ([][]byte, error) {
 		if !isObject || len(object) != 1 || object["bodyBase64"] == nil {
 			return nil, fmt.Errorf("%s[%d] must be {bodyBase64}", subject, index)
 		}
-		chunk, err := base64Body(object["bodyBase64"], fmt.Sprintf("%s[%d].bodyBase64", subject, index), maxConvertedEventBytes()-total)
+		chunk, err := base64Body(object["bodyBase64"], fmt.Sprintf("%s[%d].bodyBase64", subject, index), constant.StreamReadLimitBytes()-total)
 		if err != nil {
 			return nil, err
 		}
@@ -1400,13 +1400,6 @@ func decodeChunks(value any) ([][]byte, error) {
 func maxConvertedBodyBytes() int {
 	if constant.MaxRequestBodyMB > 0 {
 		return constant.MaxRequestBodyMB << 20
-	}
-	return 128 << 20
-}
-
-func maxConvertedEventBytes() int {
-	if constant.StreamScannerMaxBufferMB > 0 {
-		return constant.StreamScannerMaxBufferMB << 20
 	}
 	return 128 << 20
 }
@@ -1516,8 +1509,8 @@ func decodeStreamEvents(text json.RawMessage) ([]StreamEvent, error) {
 			return nil, fmt.Errorf("convertStreamEvent result events[%d].data is required", index)
 		}
 		total += len(event.Data)
-		if total > maxConvertedEventBytes() {
-			return nil, fmt.Errorf("convertStreamEvent result events exceed %d bytes", maxConvertedEventBytes())
+		if total > constant.StreamReadLimitBytes() {
+			return nil, fmt.Errorf("convertStreamEvent result events exceed %d bytes", constant.StreamReadLimitBytes())
 		}
 		events = append(events, event)
 	}
