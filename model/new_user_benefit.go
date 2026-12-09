@@ -363,11 +363,11 @@ func hasSuccessfulNewUserBenefitTopUpTx(tx *gorm.DB, userID int) (bool, error) {
 	// All history, rather than the wallet page's 30-day window. Subscription
 	// display rows, balance purchases and agent cash operations are not wallet
 	// top-ups. Admin-created credit and signup gifts are not online payment.
-	var count int64
-	err := qualifyingTopUpOrderScope(tx.Model(&TopUp{})).Where("top_ups.user_id = ?", userID).
+	var marker int
+	result := qualifyingTopUpOrderScope(tx.Model(&TopUp{}).Select("1")).Where("top_ups.user_id = ?", userID).
 		Where("NOT EXISTS (SELECT 1 FROM balance_ledger WHERE balance_ledger.reason = ? AND balance_ledger.reference_type = ? AND balance_ledger.reference_id = top_ups.trade_no)", LedgerReasonAdminTopup, ReferralReferenceTopUp).
-		Count(&count).Error
-	return count > 0, err
+		Limit(1).Find(&marker)
+	return result.RowsAffected != 0, result.Error
 }
 
 func GetNewUserBenefitState(ctx context.Context, userID int) (*NewUserBenefitState, error) {

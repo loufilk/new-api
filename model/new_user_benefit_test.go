@@ -16,7 +16,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func newUserBenefitFixture(t *testing.T) *NewUserBenefitConfig {
+func newUserBenefitFixture(t testing.TB) *NewUserBenefitConfig {
 	t.Helper()
 	db := newUserBenefitConfigFixture(t)
 	models := append([]any{&User{}, &TopUp{}, &NewUserBenefitOrder{}, &NewUserBenefitReward{}, &NewUserBenefitPaymentIdentity{}, &SubscriptionOrder{}, &PaymentReceipt{},
@@ -645,4 +645,28 @@ func TestTopUpHistorySnapshotDuringRewardUpdatePostgres(t *testing.T) {
 	require.ErrorIs(t, err, ErrNewUserBenefitOrderConflict)
 	assert.Nil(t, rows)
 	assert.Zero(t, total)
+}
+
+// BenchmarkNewUserBenefitPriorPaymentPostgres measures the eligibility history
+// probe with the real payment and ledger exclusions on indexed PostgreSQL tables.
+func BenchmarkNewUserBenefitPriorPaymentPostgres(b *testing.B) {
+	newUserBenefitFixture(b)
+	sizes := []int{0, 1, 100, 10000}
+	for id, n := range sizes {
+		if n > 0 {
+			require.NoError(b, DB.Exec(`INSERT INTO top_ups (user_id, trade_no, amount, money, payment_provider, payment_method, status)
+                SELECT ?, ? || i, 1, 1, 'epay', 'alipay', ? FROM generate_series(1, ?) i`, id+1, fmt.Sprintf("HIST-%d-", id), common.TopUpStatusSuccess, n).Error)
+		}
+	}
+	require.NoError(b, DB.Exec("ANALYZE top_ups").Error)
+	for id, n := range sizes {
+		b.Run(fmt.Sprintf("%d_orders", n), func(b *testing.B) {
+			for b.Loop() {
+				found, err := hasSuccessfulNewUserBenefitTopUpTx(DB, id+1)
+				if err != nil || found != (n > 0) {
+					b.Fatalf("prior payment=%t, error=%v", found, err)
+				}
+			}
+		})
+	}
 }
