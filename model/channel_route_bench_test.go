@@ -64,6 +64,20 @@ func TestCachedRouteNegativeRetryUsesFirstTier(t *testing.T) {
 	}
 }
 
+// Older channel model lists may repeat a name, publishing the ID more than once.
+func TestDisablingCachedChannelRemovesEveryOccurrence(t *testing.T) {
+	routeBenchmarkCache(t)
+	channelsIDM[1] = &Channel{Id: 1, Status: common.ChannelStatusEnabled}
+	channelsIDM[2] = &Channel{Id: 2, Status: common.ChannelStatusEnabled}
+	group2model2channels["default"]["router-test"] = []int{1, 2, 1}
+	group2model2channels["other"] = map[string][]int{"other-model": {1, 1}}
+	CacheUpdateChannelStatus(1, common.ChannelStatusAutoDisabled)
+	selected, err := GetRandomSatisfiedChannel("other", "other-model", 0, nil)
+	require.NoError(t, err)
+	assert.Nil(t, selected)
+	assert.Equal(t, []int{2}, group2model2channels["default"]["router-test"])
+}
+
 func BenchmarkCachedRouteSelection(b *testing.B) {
 	routeBenchmarkCache(b)
 	filters := []dto.ChannelFilter{{Kind: dto.FilterRequestPath, RequestPath: "/v1/responses"}}

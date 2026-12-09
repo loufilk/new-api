@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -385,15 +386,9 @@ func CacheUpdateChannelStatus(id int, status int) {
 	}
 	if status != common.ChannelStatusEnabled {
 		// delete the channel from group2model2channels
-		for group, model2channels := range group2model2channels {
-			for model, channels := range model2channels {
-				for i, channelId := range channels {
-					if channelId == id {
-						// remove the channel from the slice
-						group2model2channels[group][model] = append(channels[:i], channels[i+1:]...)
-						break
-					}
-				}
+		for _, model2channels := range group2model2channels {
+			for model, ids := range model2channels {
+				model2channels[model] = slices.DeleteFunc(ids, func(candidate int) bool { return candidate == id })
 			}
 		}
 	}
