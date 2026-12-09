@@ -17,28 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2, Save } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { BadgeCell } from '@/components/data-table/core/badge-cell'
 import { StaticDataTable } from '@/components/data-table/static/static-data-table'
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
 import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -65,6 +55,8 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { ContentListActions } from './content-list-actions'
+import { useContentSelection } from './use-content-selection'
 import { nextContentRowId, parseContentRows } from './utils'
 
 type ApiInfo = {
@@ -121,13 +113,14 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
     null
   )
   const [isEnabledDraft, setIsEnabledDraft] = useState<boolean | null>(null)
-  const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingApiInfo, setEditingApiInfo] = useState<ApiInfo | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
   const apiInfoList = draftApiInfoList ?? parsedApiInfoList
   const isEnabled = isEnabledDraft ?? enabled
+  const { selected, toggleOne, toggleAll } = useContentSelection(apiInfoList)
+
   const hasChanges = draftApiInfoList !== null
 
   const form = useForm<ApiInfoFormValues>({
@@ -182,7 +175,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   }
 
   const handleBatchDelete = () => {
-    if (selectedIds.length === 0) {
+    if (selected.size === 0) {
       toast.error(t('Please select items to delete'))
       return
     }
@@ -192,18 +185,17 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
 
   const confirmDelete = () => {
     if (deleteTarget === 'single' && editingApiInfo) {
+      toggleOne(editingApiInfo.id, false)
       setDraftApiInfoList(
         apiInfoList.filter((item) => item.id !== editingApiInfo.id)
       )
       toast.success(t('API info deleted. Click "Save Settings" to apply.'))
     } else if (deleteTarget === 'batch') {
-      setDraftApiInfoList(
-        apiInfoList.filter((item) => !selectedIds.includes(item.id))
-      )
-      setSelectedIds([])
+      setDraftApiInfoList(apiInfoList.filter((item) => !selected.has(item.id)))
+      toggleAll(false)
       toast.success(
         t('{{count}} API entries deleted. Click "Save Settings" to apply.', {
-          count: selectedIds.length,
+          count: selected.size,
         })
       )
     }
@@ -241,16 +233,6 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
     }
   }
 
-  const toggleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? apiInfoList.map((item) => item.id) : [])
-  }
-
-  const toggleSelectOne = (id: number, checked: boolean) => {
-    setSelectedIds((prev) =>
-      checked ? [...prev, id] : prev.filter((item) => item !== id)
-    )
-  }
-
   const getColorClass = (color: string) => getBgColorClass(color)
 
   return (
@@ -258,29 +240,15 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
       <div className='space-y-4'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
-            <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
-              {t('Add API')}
-            </Button>
-            <Button
-              onClick={handleBatchDelete}
-              size='sm'
-              variant='destructive'
-              disabled={selectedIds.length === 0}
-            >
-              <Trash2 className='mr-2 h-4 w-4' />
-              {t('Delete (')}
-              {selectedIds.length})
-            </Button>
-            <Button
-              onClick={handleSaveAll}
-              size='sm'
-              variant='secondary'
-              disabled={!hasChanges || updateOption.isPending}
-            >
-              <Save className='mr-2 h-4 w-4' />
-              {updateOption.isPending ? t('Saving...') : t('Save Settings')}
-            </Button>
+            <ContentListActions
+              addLabel={t('Add API')}
+              selectedCount={selected.size}
+              dirty={hasChanges}
+              saving={updateOption.isPending}
+              onAdd={handleAdd}
+              onDelete={handleBatchDelete}
+              onSave={handleSaveAll}
+            />
           </div>
           <SettingsSwitchField
             checked={isEnabled}
@@ -300,18 +268,18 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
               header: (
                 <Checkbox
                   checked={
-                    selectedIds.length === apiInfoList.length &&
+                    selected.size === apiInfoList.length &&
                     apiInfoList.length > 0
                   }
-                  onCheckedChange={toggleSelectAll}
+                  onCheckedChange={toggleAll}
                 />
               ),
               className: 'w-12',
               cell: (apiInfo) => (
                 <Checkbox
-                  checked={selectedIds.includes(apiInfo.id)}
+                  checked={selected.has(apiInfo.id)}
                   onCheckedChange={(checked) =>
-                    toggleSelectOne(apiInfo.id, checked as boolean)
+                    toggleOne(apiInfo.id, checked as boolean)
                   }
                 />
               ),
@@ -505,26 +473,21 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
         </Form>
       </Dialog>
 
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('Are you sure?')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget === 'single'
-                ? t('This API shortcut will be removed from the list.')
-                : t('{{count}} API shortcuts will be removed from the list.', {
-                    count: selectedIds.length,
-                  })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={confirmDelete}>
-              {t('Delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        title={t('Are you sure?')}
+        desc={
+          deleteTarget === 'single'
+            ? t('This API shortcut will be removed from the list.')
+            : t('{{count}} API shortcuts will be removed from the list.', {
+                count: selected.size,
+              })
+        }
+        confirmText={t('Delete')}
+        destructive
+        handleConfirm={confirmDelete}
+      />
     </SettingsSection>
   )
 }

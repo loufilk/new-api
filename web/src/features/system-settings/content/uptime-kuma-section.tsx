@@ -17,26 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StaticDataTable } from '@/components/data-table/static/static-data-table'
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
 import { Dialog } from '@/components/dialog'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -54,6 +44,8 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { ContentListActions } from './content-list-actions'
+import { useContentSelection } from './use-content-selection'
 import { nextContentRowId, parseContentRows } from './utils'
 
 type UptimeKumaGroup = {
@@ -97,11 +89,12 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
   const [groups, setGroups] = useState<UptimeKumaGroup[]>([])
   const [isEnabled, setIsEnabled] = useState(enabled)
   const [hasChanges, setHasChanges] = useState(false)
-  const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingGroup, setEditingGroup] = useState<UptimeKumaGroup | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
+
+  const { selected, toggleOne, toggleAll } = useContentSelection(groups)
 
   const form = useForm<UptimeKumaFormValues>({
     resolver: zodResolver(uptimeKumaSchema),
@@ -160,7 +153,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
   }
 
   const handleBatchDelete = () => {
-    if (selectedIds.length === 0) {
+    if (selected.size === 0) {
       toast.error(t('Please select items to delete'))
       return
     }
@@ -170,16 +163,17 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
 
   const confirmDelete = () => {
     if (deleteTarget === 'single' && editingGroup) {
+      toggleOne(editingGroup.id, false)
       setGroups((prev) => prev.filter((item) => item.id !== editingGroup.id))
       setHasChanges(true)
       toast.success(t('Group deleted. Click "Save Settings" to apply.'))
     } else if (deleteTarget === 'batch') {
-      setGroups((prev) => prev.filter((item) => !selectedIds.includes(item.id)))
-      setSelectedIds([])
+      setGroups((prev) => prev.filter((item) => !selected.has(item.id)))
+      toggleAll(false)
       setHasChanges(true)
       toast.success(
         t('{{count}} groups deleted. Click "Save Settings" to apply.', {
-          count: selectedIds.length,
+          count: selected.size,
         })
       )
     }
@@ -217,44 +211,20 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
     }
   }
 
-  const toggleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? groups.map((item) => item.id) : [])
-  }
-
-  const toggleSelectOne = (id: number, checked: boolean) => {
-    setSelectedIds((prev) =>
-      checked ? [...prev, id] : prev.filter((item) => item !== id)
-    )
-  }
-
   return (
     <SettingsSection title={t('Uptime Kuma')}>
       <div className='space-y-4'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
-            <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
-              {t('Add Group')}
-            </Button>
-            <Button
-              onClick={handleBatchDelete}
-              size='sm'
-              variant='destructive'
-              disabled={selectedIds.length === 0}
-            >
-              <Trash2 className='mr-2 h-4 w-4' />
-              {t('Delete (')}
-              {selectedIds.length})
-            </Button>
-            <Button
-              onClick={handleSaveAll}
-              size='sm'
-              variant='secondary'
-              disabled={!hasChanges || updateOption.isPending}
-            >
-              <Save className='mr-2 h-4 w-4' />
-              {updateOption.isPending ? t('Saving...') : t('Save Settings')}
-            </Button>
+            <ContentListActions
+              addLabel={t('Add Group')}
+              selectedCount={selected.size}
+              dirty={hasChanges}
+              saving={updateOption.isPending}
+              onAdd={handleAdd}
+              onDelete={handleBatchDelete}
+              onSave={handleSaveAll}
+            />
           </div>
           <SettingsSwitchField
             checked={isEnabled}
@@ -275,18 +245,16 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               id: 'select',
               header: (
                 <Checkbox
-                  checked={
-                    selectedIds.length === groups.length && groups.length > 0
-                  }
-                  onCheckedChange={toggleSelectAll}
+                  checked={selected.size === groups.length && groups.length > 0}
+                  onCheckedChange={toggleAll}
                 />
               ),
               className: 'w-12',
               cell: (group) => (
                 <Checkbox
-                  checked={selectedIds.includes(group.id)}
+                  checked={selected.has(group.id)}
                   onCheckedChange={(checked) =>
-                    toggleSelectOne(group.id, checked as boolean)
+                    toggleOne(group.id, checked as boolean)
                   }
                 />
               ),
@@ -422,27 +390,21 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
         </Form>
       </Dialog>
 
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('Are you sure?')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget === 'single'
-                ? t('This Uptime Kuma group will be removed from the list.')
-                : t(
-                    '{{count}} Uptime Kuma groups will be removed from the list.',
-                    { count: selectedIds.length }
-                  )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={confirmDelete}>
-              {t('Delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        title={t('Are you sure?')}
+        desc={
+          deleteTarget === 'single'
+            ? t('This Uptime Kuma group will be removed from the list.')
+            : t('{{count}} Uptime Kuma groups will be removed from the list.', {
+                count: selected.size,
+              })
+        }
+        confirmText={t('Delete')}
+        destructive
+        handleConfirm={confirmDelete}
+      />
     </SettingsSection>
   )
 }

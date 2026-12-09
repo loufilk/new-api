@@ -148,3 +148,38 @@ test('an unfinished optional image URL does not block saving valid announcement 
   const payload = request.mock.calls[0][1] as { value: string }
   expect(JSON.parse(payload.value)[0].content).toBe('Keep this text')
 })
+
+test('deleting a selected announcement does not select a new row that reuses its ID', async () => {
+  const { request, user } = renderSettings(
+    JSON.stringify([
+      {
+        id: 1,
+        content: 'First',
+        publishDate: '2026-11-01T00:00:00Z',
+        type: 'default',
+      },
+      {
+        id: 2,
+        content: 'Remove me',
+        publishDate: '2026-11-02T00:00:00Z',
+        type: 'default',
+      },
+    ])
+  )
+  const row = screen.getByRole('row', { name: /Remove me/ })
+  await user.click(within(row).getByRole('checkbox'))
+  await user.click(within(row).getByRole('button', { name: 'Open menu' }))
+  await user.click(screen.getByRole('menuitem', { name: /Delete/ }))
+  const confirm = await screen.findByRole('alertdialog')
+  await user.click(within(confirm).getByRole('button', { name: 'Delete' }))
+  await user.click(screen.getByRole('button', { name: 'Add Announcement' }))
+  const form = await screen.findByRole('dialog', { name: 'Add Announcement' })
+  fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), {
+    target: { value: 'New entry' },
+  })
+  await user.click(within(form).getByRole('button', { name: 'Add' }))
+  const added = await screen.findByRole('row', { name: /New entry/ })
+  expect(within(added).getByRole('checkbox')).not.toBeChecked()
+  expect(screen.getByRole('button', { name: /Delete.*0/ })).toBeDisabled()
+  expect(request).not.toHaveBeenCalled()
+})

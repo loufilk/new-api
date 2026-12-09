@@ -17,26 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StaticDataTable } from '@/components/data-table/static/static-data-table'
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
 import { Dialog } from '@/components/dialog'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -55,6 +45,8 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { ContentListActions } from './content-list-actions'
+import { useContentSelection } from './use-content-selection'
 import { nextContentRowId, parseContentRows } from './utils'
 
 type FAQ = {
@@ -89,11 +81,12 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
   const [faqList, setFaqList] = useState<FAQ[]>([])
   const [isEnabled, setIsEnabled] = useState(enabled)
   const [hasChanges, setHasChanges] = useState(false)
-  const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingFaq, setEditingFaq] = useState<FAQ | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
+
+  const { selected, toggleOne, toggleAll } = useContentSelection(faqList)
 
   const form = useForm<FAQFormValues>({
     resolver: zodResolver(faqSchema),
@@ -149,7 +142,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
   }
 
   const handleBatchDelete = () => {
-    if (selectedIds.length === 0) {
+    if (selected.size === 0) {
       toast.error(t('Please select items to delete'))
       return
     }
@@ -159,18 +152,17 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
 
   const confirmDelete = () => {
     if (deleteTarget === 'single' && editingFaq) {
+      toggleOne(editingFaq.id, false)
       setFaqList((prev) => prev.filter((item) => item.id !== editingFaq.id))
       setHasChanges(true)
       toast.success(t('FAQ deleted. Click "Save Settings" to apply.'))
     } else if (deleteTarget === 'batch') {
-      setFaqList((prev) =>
-        prev.filter((item) => !selectedIds.includes(item.id))
-      )
-      setSelectedIds([])
+      setFaqList((prev) => prev.filter((item) => !selected.has(item.id)))
+      toggleAll(false)
       setHasChanges(true)
       toast.success(
         t('{{count}} FAQs deleted. Click "Save Settings" to apply.', {
-          count: selectedIds.length,
+          count: selected.size,
         })
       )
     }
@@ -208,44 +200,20 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
     }
   }
 
-  const toggleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? faqList.map((item) => item.id) : [])
-  }
-
-  const toggleSelectOne = (id: number, checked: boolean) => {
-    setSelectedIds((prev) =>
-      checked ? [...prev, id] : prev.filter((item) => item !== id)
-    )
-  }
-
   return (
     <SettingsSection title={t('FAQ')}>
       <div className='space-y-4'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
-            <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
-              {t('Add FAQ')}
-            </Button>
-            <Button
-              onClick={handleBatchDelete}
-              size='sm'
-              variant='destructive'
-              disabled={selectedIds.length === 0}
-            >
-              <Trash2 className='mr-2 h-4 w-4' />
-              {t('Delete (')}
-              {selectedIds.length})
-            </Button>
-            <Button
-              onClick={handleSaveAll}
-              size='sm'
-              variant='secondary'
-              disabled={!hasChanges || updateOption.isPending}
-            >
-              <Save className='mr-2 h-4 w-4' />
-              {updateOption.isPending ? t('Saving...') : t('Save Settings')}
-            </Button>
+            <ContentListActions
+              addLabel={t('Add FAQ')}
+              selectedCount={selected.size}
+              dirty={hasChanges}
+              saving={updateOption.isPending}
+              onAdd={handleAdd}
+              onDelete={handleBatchDelete}
+              onSave={handleSaveAll}
+            />
           </div>
           <SettingsSwitchField
             checked={isEnabled}
@@ -265,17 +233,17 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
               header: (
                 <Checkbox
                   checked={
-                    selectedIds.length === faqList.length && faqList.length > 0
+                    selected.size === faqList.length && faqList.length > 0
                   }
-                  onCheckedChange={toggleSelectAll}
+                  onCheckedChange={toggleAll}
                 />
               ),
               className: 'w-12',
               cell: (faq) => (
                 <Checkbox
-                  checked={selectedIds.includes(faq.id)}
+                  checked={selected.has(faq.id)}
                   onCheckedChange={(checked) =>
-                    toggleSelectOne(faq.id, checked as boolean)
+                    toggleOne(faq.id, checked as boolean)
                   }
                 />
               ),
@@ -383,26 +351,21 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
         </Form>
       </Dialog>
 
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('Are you sure?')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget === 'single'
-                ? t('This FAQ entry will be removed from the list.')
-                : t('{{count}} FAQ entries will be removed from the list.', {
-                    count: selectedIds.length,
-                  })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={confirmDelete}>
-              {t('Delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        title={t('Are you sure?')}
+        desc={
+          deleteTarget === 'single'
+            ? t('This FAQ entry will be removed from the list.')
+            : t('{{count}} FAQ entries will be removed from the list.', {
+                count: selected.size,
+              })
+        }
+        confirmText={t('Delete')}
+        destructive
+        handleConfirm={confirmDelete}
+      />
     </SettingsSection>
   )
 }
