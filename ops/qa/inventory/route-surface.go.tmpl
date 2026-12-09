@@ -1,0 +1,36 @@
+package main
+
+import (
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/QuantumNous/new-api/extension"
+	"github.com/QuantumNous/new-api/pkg/lifecycle"
+	"github.com/QuantumNous/new-api/router"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
+)
+
+// Run once per revision and role in its own test process. The global registry
+// is populated by the same composition function as a real gateway startup.
+func TestInventoryRouteSurface(t *testing.T) {
+	gin.SetMode(gin.ReleaseMode)
+	require.NoError(t, registerStartupExtensions(lifecycle.NewGroup()))
+	engine := gin.New()
+	assets := router.WebAssets{Disabled: true}
+	role := os.Getenv("QA_SURFACE_ROLE")
+	if role == "combined" {
+		require.NoError(t, router.SetRouter(engine, assets))
+	} else {
+		require.NoError(t, router.SetProcessRouter(engine, assets, extension.ProcessRole(role)))
+	}
+	var routes []string
+	for _, r := range engine.Routes() {
+		routes = append(routes, r.Method+" "+r.Path)
+	}
+	slices.Sort(routes)
+	require.NotEmpty(t, routes)
+	require.NoError(t, os.WriteFile(os.Getenv("QA_SURFACE_OUTPUT"), []byte(strings.Join(routes, "\n")+"\n"), 0600))
+}

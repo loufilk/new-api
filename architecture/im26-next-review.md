@@ -32,7 +32,7 @@ Windows amd64，Ryzen 7 6800H，Go 1.27.4，GOMAXPROCS=4，每组运行五次，
 
 稀疏限流场景的分配次数减少，但切片扩容增加了每批累计分配字节。完整网关仍需要用隔离 PG、Redis、模拟上游和真实账务排空验证。仓库已有固定到达率脚本和逐笔核验流程，见 [速度优先验收](../ops/qa/soleapi-speed-first/README.md)。
 
-复测命令：`go test ./common -run '^$' -bench RateLimitQueue -count 5 -benchtime 300ms` 和 `go test ./controller -run '^$' -bench FingerprintCatalogue -count 5 -benchtime 300ms`。基线没有新增基准入口，需将相同测试夹具指向基线原函数体。
+上述历史实现可在提交 `2901b618b` 复测：`go test ./common -run '^$' -bench RateLimitQueue -count 5 -benchtime 300ms` 和 `go test ./controller -run '^$' -bench FingerprintCatalogue -count 5 -benchtime 300ms`。基线没有新增基准入口，需将相同测试夹具指向基线原函数体。
 
 ## 完整网关的隔离对照
 
@@ -72,3 +72,28 @@ Windows amd64，Ryzen 7 6800H，Go 1.27.4，GOMAXPROCS=4，每组运行五次，
 对照 `chuanapi-next@f430ee18` 的 `backend/internal/httpapi/server.go` 和 `backend/internal/gateway/native_request.go`，普通 Responses 直接进入网关，Chat Completions、Messages、图像和 Gemini 路径还依赖 `Gateway.IsRouted()`。im.26 的 `router/relay-router.go` 为不同入口装配不同中间件，其中 Chat Completions 有独立的预留及分发中间件。路径同名只证明存在对应的入口。Next 尚未参加上表的对照。
 
 跨版本比较应先给 Chat Completions 与 Responses 使用同一上游，分别验收授权、无可用渠道、短响应、流式完成与取消、按请求 ID 对账，再扩至 compact、Messages、Gemini 和图像。每组同时记录实发、拒绝和重试，明确网关与上游各自的 429。只有这些契约逐项通过后，才有依据用 Next 的实现替换对应生产模块并计入减行数。
+
+## 模型目录的数据库与 HTTP 对照
+
+在隔离的 PostgreSQL 18.6 和 Redis 8.8.0 上实测生产基线 `5d7086e79` 与候选 `693c55a25`。目录实验覆盖模型读取接口；下面另列模拟推理负载。没有新增数据库索引。自动分组只需判断每个授权组有没有启用的能力和渠道，候选沿已有复合主键查到第一项就停止。单模型详情保留列表的鉴权、计价和分组版本校验，把模型名条件下推到查询；不再加载该组内的其他模型。
+
+**HTTP 对照。** 每次新建独立夹具，使用普通用户登录后的浏览器访问令牌读取 `GET /api/token/auto-groups`，使用同用户的模型 API Key 读取 `GET /v1/models/gpt-4o-mini`。五个可用组各配置相同的模型集合和八个启用渠道，另有一个空组，以及 seed 自带的默认渠道和模型。小目录每组 8 个模型，大目录每组 1,024 个模型。每端点每轮预热 6 次、串行测量 30 次，各版本各测两轮，使用相反执行顺序。两版的响应内容一致，分组响应的起止时间戳随执行时间变化，比较时仅忽略这两个字段。详情另外校验大小写不匹配和未知模型的 404 响应。
+
+| 端点与工作负载 | 基线两轮中位数（ms） | 候选两轮中位数（ms） |
+| --- | ---: | ---: |
+| 自动分组，每组 8 个模型 | 6.94 / 6.89 | 3.72 / 5.18 |
+| 模型详情，每组 8 个模型 | 5.09 / 5.54 | 3.47 / 4.56 |
+| 自动分组，每组 1,024 个模型 | 179.09 / 179.36 | 4.81 / 4.28 |
+| 模型详情，每组 1,024 个模型 | 43.41 / 45.36 | 4.60 / 4.05 |
+
+小目录第一轮候选的 p95 分别为 25.88 和 24.34 ms，均高于基线；第二轮候选分别为 5.61 和 4.87 ms。每轮的 30 个样本足以显示本机波动，尚不足以推断生产尾延迟。大目录自动分组中位数约提升 37–42 倍，模型详情约提升 9–11 倍。该固定目录规模的串行读取结果不能用来推断整站吞吐。
+
+**数据库归因。** 单独使用 4 个有数据的组、1 个空组、每组 1,024 个模型和 8 个渠道，共 32,768 条能力记录。五次基准的中位数，自动分组可用性查询及 Go 结果构建从 128.01 ms 降到 0.54 ms（约 236 倍），分配从 20.4 MB 降到 15.4 KB。完整指纹目录从 128.22 ms 降到 30.92 ms。空组的执行计划由扫描能力表变为查复合主键。另用已禁用渠道、禁用的能力、缺失渠道、重复模型、大小写、Unicode 组合形式、请求取消和事务内撤销检验结果。若复测，请将 `TEST_POSTGRES_DSN` 指向隔离的 18.6 测试实例，再运行 `go test ./model -run '^TestLive(GroupProjections|PublicLineMembershipUsesCurrentVisibility)$' -bench '^BenchmarkLiveGroupProjections$' -count 5 -benchtime 400ms`。[逐次测量与响应摘要](../ops/qa/inventory/im26-results.json)
+
+**兼容范围。** 通过真实启动时的扩展注册和路由组合，逐项比较基线与候选的静态 HTTP 方法和路径。gateway 98、admin 504、worker 4、combined 598 各自完全一致，角色间存在重复。这个检查不覆盖中间件行为、动态插件或 SPA 回退。复测时运行 `python ops/qa/inventory/compare_route_surface.py <基线源码目录> <候选源码目录>`，差异会按角色输出。
+
+**Next 的替换成本。** 用相同脚本统计，`chuanapi-next@f430ee18` 的产品源码为 131,101 行。在该提交的干净临时副本上沿正式路由网关的 `ServeHTTP` 运行，以同一测试 Key 查询目录与刚返回的模型 ID。目录返回 200 并含 `visible`，而 `GET /v1/models/visible` 返回 404 和 `endpoint_not_supported`。im.26 兼容客户端可以依赖模型详情。若以 Next 替换这一模块，需要补齐成功详情、不可见模型的 404、权限撤销后的下一次读取以及数据库读取失败这四种合同，再验收隔离和性能。
+
+**复测 HTTP。** 在每个版本自己的本地测试实例上，沿用 `ops/qa/core-upgrade/seed.go` 创建合成账户、模型与 Key。启动网关前用 psql 对该测试库执行 `-v models_per_group=1024 -f ops/qa/inventory/seed-catalogue.sql`（小目录传 8）。载入配置后运行 `python ops/qa/inventory/probe_http.py <fixture.private.json>`。该探针保留原始耗时样本和响应摘要，不输出认证信息。每次重新建库以免已有模型或账户影响结果。
+
+**聊天负载对照。** 同一批应用代码在分开的 PG 18.6、Redis 8.8.0 实例上，以每分钟 20,000 次热账户请求加 60 次对照账户请求持续一分钟。基线与候选各 20,060 笔均首次成功、上游尝试唯一、账务收据逐笔相符。两版各扣热账户 280,000 单位、对照账户 840 单位，钱包与 Key 扣量一致。热账户首个内容事件 p95 分别为 36.44 与 36.38 ms，p99 为 40.58 与 40.95 ms。此负载中两版均能承载相同的固定吞吐，仅测了一轮，未测容量上限。[原始记录摘要及分位数](../ops/qa/inventory/im26-results.json)
