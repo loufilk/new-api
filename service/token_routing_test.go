@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http/httptest"
 	"os"
 	"strconv"
@@ -236,4 +237,73 @@ func TestTokenRoutingPostgresBusinessRefusalDoesNotImproveHealth(t *testing.T) {
 	stats, err := model.GetTokenRoutingMetrics(context.Background(), "routing-fixture", []string{"route-a"})
 	require.NoError(t, err)
 	require.Empty(t, stats)
+}
+
+// Three better latency ranks and two better price ranks each cost six tenths.
+func TestTokenRoutingPostgresExactAutoRankTie(t *testing.T) {
+	tokenRoutingFixture(t)
+	c := tokenRoutingContext(true, false)
+	groups := []string{"route-b", "route-a", "route-b", "route-c"}
+	candidates := make([]model.RoutingCandidate, len(groups))
+	metrics := make([]model.TokenRoutingMetric, len(groups))
+	for i, g := range groups {
+		candidates[i] = model.RoutingCandidate{Channel: &model.Channel{Id: i + 1}, Group: g}
+		successes := []int64{90, 90, 80, 80}[i]
+		latency := []int64{3, 1, 1, 1}[i]
+		metrics[i] = model.TokenRoutingMetric{ChannelID: i + 1, Group: g, RequestCount: 100, SuccessCount: successes, TotalLatencyMs: latency * successes}
+	}
+	for range candidates {
+		winner, err := rankTokenRoutes(c, candidates, metrics)
+		require.NoError(t, err)
+		require.Equal(t, 1, winner.Channel.Id)
+		candidates = append(candidates[1:], candidates[0])
+	}
+}
+
+func TestTokenRoutingPostgresLargeHealthCounts(t *testing.T) {
+	tokenRoutingFixture(t)
+	c := tokenRoutingContext(true, false)
+	common.SetContextKey(c, constant.ContextKeyTokenRoutingStrategy, "success_rate")
+	candidates := []model.RoutingCandidate{
+		{Channel: &model.Channel{Id: 1}, Group: "route-a"},
+		{Channel: &model.Channel{Id: 2}, Group: "route-a"},
+	}
+	metrics := []model.TokenRoutingMetric{
+		{ChannelID: 1, Group: "route-a", RequestCount: math.MaxInt64, SuccessCount: math.MaxInt64 - 8},
+		{ChannelID: 2, Group: "route-a", RequestCount: 100, SuccessCount: 90},
+	}
+	winner, err := rankTokenRoutes(c, candidates, metrics)
+	require.NoError(t, err)
+	require.Equal(t, 1, winner.Channel.Id)
+}
+
+func BenchmarkSmartTokenRouteRanking(b *testing.B) {
+	for _, size := range []int{8, 512, 4096} {
+		candidates := make([]model.RoutingCandidate, size)
+		stats := make([]model.TokenRoutingMetric, size)
+		for i := range candidates {
+			// Odd multipliers permute the power-of-two fixtures. The winning route
+			// has the best success rate and latency in every configuration.
+			id := (i*197+3)%size + 1
+			latency := (id*43)%size + 2
+			if id == size {
+				latency = 1
+			}
+			candidates[i] = model.RoutingCandidate{Channel: &model.Channel{Id: id}, Group: "default"}
+			stats[i] = model.TokenRoutingMetric{ChannelID: id, Group: "default", RequestCount: int64(size), SuccessCount: int64(id), TotalLatencyMs: int64(id * latency)}
+		}
+		for _, strategy := range []string{"auto", "speed"} {
+			b.Run(strategy+"/"+strconv.Itoa(size), func(b *testing.B) {
+				c := tokenRoutingContext(true, false)
+				common.SetContextKey(c, constant.ContextKeyTokenRoutingStrategy, strategy)
+				b.ReportAllocs()
+				for b.Loop() {
+					route, err := rankTokenRoutes(c, candidates, stats)
+					if err != nil || route.Channel == nil || route.Channel.Id != size {
+						b.Fatal("wrong winner", route, err)
+					}
+				}
+			})
+		}
+	}
 }

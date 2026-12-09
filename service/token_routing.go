@@ -141,8 +141,9 @@ func markTokenRoutingAttempt(c *gin.Context, channelID int) {
 }
 
 type scoredTokenRoute struct {
-	candidate                    model.RoutingCandidate
-	success, price, speed, score float64
+	candidate             model.RoutingCandidate
+	success, price, speed float64
+	score                 int
 }
 
 func selectTokenRoutingChannel(param *RetryParam) (*model.Channel, string, error) {
@@ -228,8 +229,9 @@ func rankTokenRoutes(c *gin.Context, candidates []model.RoutingCandidate, metric
 		channel int
 		group   string
 	}
-	stats := map[routeID]model.TokenRoutingMetric{}
-	for _, m := range metrics {
+	stats := make(map[routeID]*model.TokenRoutingMetric, len(metrics))
+	for i := range metrics {
+		m := &metrics[i]
 		stats[routeID{m.ChannelID, m.Group}] = m
 	}
 	routes := make([]scoredTokenRoute, 0, len(candidates))
@@ -238,14 +240,23 @@ func rankTokenRoutes(c *gin.Context, candidates []model.RoutingCandidate, metric
 	if err != nil {
 		return model.RoutingCandidate{}, err
 	}
+	prices := make(map[string]float64)
+	var missing model.TokenRoutingMetric
 	for _, r := range candidates {
 		m := stats[routeID{r.Channel.Id, r.Group}]
-		success := float64(max(0, m.SuccessCount)+1) / float64(max(0, m.RequestCount)+2)
+		if m == nil {
+			m = &missing
+		}
+		success := (float64(max(0, m.SuccessCount)) + 1) / (float64(max(0, m.RequestCount)) + 2)
 		speed := math.Inf(1)
 		if m.SuccessCount > 0 && m.TotalLatencyMs > 0 {
 			speed = float64(m.TotalLatencyMs) / float64(m.SuccessCount)
 		}
-		price := policy.ResolveGroupRatio(userGroup, r.Group).GroupRatio
+		price, known := prices[r.Group]
+		if !known {
+			price = policy.ResolveGroupRatio(userGroup, r.Group).GroupRatio
+			prices[r.Group] = price
+		}
 		if price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
 			continue
 		}
@@ -254,24 +265,32 @@ func rankTokenRoutes(c *gin.Context, candidates []model.RoutingCandidate, metric
 	if len(routes) == 0 {
 		return model.RoutingCandidate{}, nil
 	}
-	strategy := common.GetContextKeyString(c, constant.ContextKeyTokenRoutingStrategy)
-	// Auto balances ranks rather than adding incomparable units. Values are
-	// advisory 24-hour health, effective group multiplier and success latency.
+	return selectScoredTokenRoute(routes, common.GetContextKeyString(c, constant.ContextKeyTokenRoutingStrategy)), nil
+}
+
+// Auto compares the counts of strictly better peers on three independent axes.
+// Integer tenths preserve exact 50/30/20 ties regardless of input order.
+func addTokenRouteRank(routes []scoredTokenRoute, weight int, value func(scoredTokenRoute) float64) {
+	slices.SortFunc(routes, func(a, b scoredTokenRoute) int { return cmp.Compare(value(a), value(b)) })
+	rank := 0
 	for i := range routes {
-		for _, other := range routes {
-			if other.success > routes[i].success {
-				routes[i].score += 0.5
-			}
-			if other.price < routes[i].price {
-				routes[i].score += 0.3
-			}
-			if other.speed < routes[i].speed {
-				routes[i].score += 0.2
-			}
+		if i > 0 && value(routes[i]) != value(routes[i-1]) {
+			rank = i
 		}
+		routes[i].score += weight * rank
 	}
-	slices.SortStableFunc(routes, func(a, b scoredTokenRoute) int {
-		primary := 0
+}
+
+func selectScoredTokenRoute(routes []scoredTokenRoute, strategy string) model.RoutingCandidate {
+	switch strategy {
+	case "success_rate", "price", "speed":
+	default:
+		addTokenRouteRank(routes, 5, func(r scoredTokenRoute) float64 { return -r.success })
+		addTokenRouteRank(routes, 3, func(r scoredTokenRoute) float64 { return r.price })
+		addTokenRouteRank(routes, 2, func(r scoredTokenRoute) float64 { return r.speed })
+	}
+	compare := func(a, b scoredTokenRoute) int {
+		var primary int
 		switch strategy {
 		case "success_rate":
 			primary = cmp.Compare(b.success, a.success)
@@ -282,32 +301,18 @@ func rankTokenRoutes(c *gin.Context, candidates []model.RoutingCandidate, metric
 		default:
 			primary = cmp.Compare(a.score, b.score)
 		}
-		if primary != 0 {
-			return primary
-		}
-		if d := cmp.Compare(b.success, a.success); d != 0 {
-			return d
-		}
-		if d := cmp.Compare(a.price, b.price); d != 0 {
-			return d
-		}
-		if d := cmp.Compare(a.speed, b.speed); d != 0 {
-			return d
-		}
-		if d := cmp.Compare(a.candidate.Group, b.candidate.Group); d != 0 {
-			return d
-		}
-		return cmp.Compare(a.candidate.Channel.Id, b.candidate.Channel.Id)
-	})
-	// Preserve weighted distribution for true score ties within the winning group.
-	best := routes[0]
-	ties := []model.RoutingCandidate{best.candidate}
-	for _, r := range routes[1:] {
-		if r.candidate.Group == best.candidate.Group && r.score == best.score && r.success == best.success && r.price == best.price && r.speed == best.speed {
+		return cmp.Or(primary, cmp.Compare(b.success, a.success), cmp.Compare(a.price, b.price), cmp.Compare(a.speed, b.speed), cmp.Compare(a.candidate.Group, b.candidate.Group))
+	}
+	best := slices.MinFunc(routes, compare)
+	ties := []model.RoutingCandidate{}
+	for _, r := range routes {
+		if compare(r, best) == 0 {
 			ties = append(ties, r.candidate)
 		}
 	}
-	return weightedTokenRoute(ties), nil
+	// Retain the original order of the weighted draw within the winning group.
+	slices.SortFunc(ties, func(a, b model.RoutingCandidate) int { return cmp.Compare(a.Channel.Id, b.Channel.Id) })
+	return weightedTokenRoute(ties)
 }
 
 func recordTokenRoutingOutcome(c *gin.Context, info *relaycommon.RelayInfo, apiErr *types.NewAPIError) {
