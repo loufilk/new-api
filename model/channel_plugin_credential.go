@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -329,11 +328,7 @@ func UpdateScheduledChannelLocked(ctx context.Context, channelID int, update fun
 						if slices.Contains(ids, channelID) {
 							continue
 						}
-						ids = append(ids, channelID)
-						sort.Slice(ids, func(i, j int) bool {
-							return channelsIDM[ids[i]].GetPriority() > channelsIDM[ids[j]].GetPriority()
-						})
-						group2model2channels[group][model] = ids
+						group2model2channels[group][model] = append(ids, channelID)
 					}
 				}
 			}

@@ -2,10 +2,10 @@ package model
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -123,63 +123,9 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 			}
 		}
 	}
-	// A live route needs both the channel configuration and a published, enabled
-	// ability. Read just the relation keys/status; priority and weight come from channels.
-	var links []struct {
-		Group, Model string
-		ChannelId    int
-		Enabled      bool
-	}
-	if err := DB.WithContext(ctx).Model(&Ability{}).Select("group", "model", "channel_id", "enabled").Find(&links).Error; err != nil {
-		return fmt.Errorf("load channel abilities: %w", err)
-	}
-	newGroup2model2channels := make(map[string]map[string][]int)
-	for _, link := range links {
-		if _, ok := newGroup2model2channels[link.Group]; !ok {
-			newGroup2model2channels[link.Group] = make(map[string][]int)
-		}
-	}
-	type configuredScope struct {
-		groups map[string]bool
-		models map[string]bool
-	}
-	scopes := make(map[int]configuredScope)
-	for _, channel := range channels {
-		if channel.Status != common.ChannelStatusEnabled {
-			continue
-		}
-		names := channel.GetModels()
-		if len(names) == 0 {
-			continue
-		}
-		scope := configuredScope{groups: make(map[string]bool), models: make(map[string]bool, len(names))}
-		for group := range strings.SplitSeq(string(channel.Group), ",") {
-			if newGroup2model2channels[group] == nil {
-				return fmt.Errorf("channel %d references a group absent from abilities", channel.Id)
-			}
-			scope.groups[group] = true
-		}
-		for _, name := range names {
-			scope.models[name] = true
-		}
-		scopes[channel.Id] = scope
-	}
-	for _, link := range links {
-		scope := scopes[link.ChannelId]
-		if link.Enabled && scope.groups[link.Group] && scope.models[link.Model] {
-			routes := newGroup2model2channels[link.Group]
-			routes[link.Model] = append(routes[link.Model], link.ChannelId)
-		}
-	}
-
-	// sort by priority
-	for group, model2channels := range newGroup2model2channels {
-		for model, channels := range model2channels {
-			sort.Slice(channels, func(i, j int) bool {
-				return newChannelId2channel[channels[i]].GetPriority() > newChannelId2channel[channels[j]].GetPriority()
-			})
-			newGroup2model2channels[group][model] = channels
-		}
+	newGroup2model2channels, err := readLiveChannelRoutes(ctx, channels)
+	if err != nil {
+		return err
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -197,7 +143,7 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 			}
 		}
 	}
-	sort.Ints(pollingIDs)
+	slices.Sort(pollingIDs)
 	pollingLocks := make([]*sync.Mutex, 0, len(pollingIDs))
 	for _, id := range pollingIDs {
 		lock := GetChannelPollingLock(id)
@@ -213,16 +159,10 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 		return errors.New("channel state changed during refresh; retry on next reconciliation")
 	}
 	group2model2channels = newGroup2model2channels
-	for i, channel := range newChannelId2channel {
-		if channel.ChannelInfo.IsMultiKey {
-			if channel.ChannelInfo.MultiKeyMode == constant.MultiKeyModePolling {
-				if oldChannel, ok := channelsIDM[i]; ok {
-					// 存在旧的渠道，如果是多key且轮询，保留轮询索引信息
-					if oldChannel.ChannelInfo.IsMultiKey && oldChannel.ChannelInfo.MultiKeyMode == constant.MultiKeyModePolling {
-						channel.ChannelInfo.MultiKeyPollingIndex = oldChannel.ChannelInfo.MultiKeyPollingIndex
-					}
-				}
-			}
+	for _, id := range pollingIDs {
+		old := channelsIDM[id]
+		if old != nil && old.ChannelInfo.IsMultiKey && old.ChannelInfo.MultiKeyMode == constant.MultiKeyModePolling {
+			newChannelId2channel[id].ChannelInfo.MultiKeyPollingIndex = old.ChannelInfo.MultiKeyPollingIndex
 		}
 	}
 	channelsIDM = newChannelId2channel
@@ -242,6 +182,67 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 	rebuildTaskAliasView()
 	common.SysLog("channels synced from database")
 	return nil
+}
+
+// readLiveChannelRoutes streams only capability keys and status. Channel config
+// and persisted capability must agree; neither alone is sufficient for routing.
+func readLiveChannelRoutes(ctx context.Context, channels []*Channel) (map[string]map[string][]int, error) {
+	type configuredScope struct {
+		groups map[string]bool
+		models map[string]bool
+	}
+	scopes := make(map[int]configuredScope)
+	for _, channel := range channels {
+		if channel.Status != common.ChannelStatusEnabled {
+			continue
+		}
+		names := channel.GetModels()
+		if len(names) == 0 {
+			continue
+		}
+		scope := configuredScope{groups: make(map[string]bool), models: make(map[string]bool, len(names))}
+		for group := range strings.SplitSeq(string(channel.Group), ",") {
+			scope.groups[group] = true
+		}
+		for _, name := range names {
+			scope.models[name] = true
+		}
+		scopes[channel.Id] = scope
+	}
+	rows, err := DB.WithContext(ctx).Model(&Ability{}).Select("group", "model", "channel_id", "enabled").Rows()
+	if err != nil {
+		return nil, fmt.Errorf("load channel abilities: %w", err)
+	}
+	defer rows.Close()
+	routes := make(map[string]map[string][]int)
+	var group, name string
+	var id int
+	var enabled sql.NullBool
+	for rows.Next() {
+		if err := rows.Scan(&group, &name, &id, &enabled); err != nil {
+			return nil, fmt.Errorf("read channel ability: %w", err)
+		}
+		byModel := routes[group]
+		if byModel == nil {
+			byModel = make(map[string][]int)
+			routes[group] = byModel
+		}
+		scope := scopes[id]
+		if enabled.Bool && scope.groups[group] && scope.models[name] {
+			byModel[name] = append(byModel[name], id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("load channel abilities: %w", err)
+	}
+	for id, scope := range scopes {
+		for group := range scope.groups {
+			if routes[group] == nil {
+				return nil, fmt.Errorf("channel %d references a group absent from abilities", id)
+			}
+		}
+	}
+	return routes, nil
 }
 
 func SyncChannelCache(frequency int) {

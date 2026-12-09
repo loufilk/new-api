@@ -128,7 +128,11 @@ func TestChannelAbilityWritesPostgres(t *testing.T) {
 			got, err := GetRandomSatisfiedChannel("default", "extra", 0, nil)
 			require.NoError(t, err)
 			assert.Nil(t, got)
+			common.MemoryCacheEnabled = false
+			require.True(t, IsChannelEnabledForGroupModel("default", "fresh", 12))
 			require.NoError(t, conn.Exec(`UPDATE channels SET status=2 WHERE id=12`).Error)
+			assert.False(t, IsChannelEnabledForGroupModel("default", "fresh", 12))
+			common.MemoryCacheEnabled = true
 			got, err = GetChannel("default", "fresh", 0, nil)
 			require.NoError(t, err)
 			assert.Nil(t, got)

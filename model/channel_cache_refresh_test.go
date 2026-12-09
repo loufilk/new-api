@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -17,6 +18,11 @@ import (
 
 func channelRefreshFixture(t *testing.T) *Channel {
 	t.Helper()
+	if os.Getenv("TEST_TASK_DB_DIALECT") == "postgres" {
+		useScheduledChannelDatabase(t)
+		routeBenchmarkCache(t)
+		return seedChannelRefreshFixture(t)
+	}
 	oldDB, oldMemory := DB, common.MemoryCacheEnabled
 	oldMainType, oldLogType := common.MainDatabaseType(), common.LogDatabaseType()
 	oldRoutes, oldChannels, oldConfigs := group2model2channels, channelsIDM, channel2advancedCustomConfig
@@ -44,6 +50,11 @@ func channelRefreshFixture(t *testing.T) *Channel {
 		InvalidatePricingCache()
 		rebuildTaskAliasView()
 	})
+	return seedChannelRefreshFixture(t)
+}
+
+func seedChannelRefreshFixture(t *testing.T) *Channel {
+	t.Helper()
 	channel := &Channel{Id: 945001, Name: "before", Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Group: "default", Models: "test-model", Key: "key-a\nkey-b"}
 	channel.ChannelInfo = ChannelInfo{IsMultiKey: true, MultiKeyMode: constant.MultiKeyModePolling}
 	require.NoError(t, channel.Insert())
@@ -60,12 +71,18 @@ func TestChannelRefreshKeepsPreviousSnapshotOnEitherQueryFailure(t *testing.T) {
 			lastSuccess, oldFailures := ChannelCacheHealth()
 			require.NoError(t, DB.Model(&Channel{}).Where("id = ?", channel.Id).Update("name", "after").Error)
 			const hook = "test:channel-refresh-query-failure"
-			require.NoError(t, DB.Callback().Query().Before("gorm:query").Register(hook, func(tx *gorm.DB) {
-				if tx.Statement.Table == failedTable {
+			callbacks, stage := DB.Callback().Query(), "gorm:query"
+			table := DB.NamingStrategy.TableName("Channel")
+			if failedTable == "abilities" {
+				callbacks, stage = DB.Callback().Row(), "gorm:row"
+				table = DB.NamingStrategy.TableName("Ability")
+			}
+			require.NoError(t, callbacks.Before(stage).Register(hook, func(tx *gorm.DB) {
+				if tx.Statement.Table == table {
 					tx.AddError(errors.New("injected query failure"))
 				}
 			}))
-			t.Cleanup(func() { _ = DB.Callback().Query().Remove(hook) })
+			t.Cleanup(func() { _ = callbacks.Remove(hook) })
 			require.ErrorContains(t, RefreshChannelCache(context.Background()), "injected query failure")
 			cached, err := CacheGetChannel(channel.Id)
 			require.NoError(t, err)
@@ -74,7 +91,7 @@ func TestChannelRefreshKeepsPreviousSnapshotOnEitherQueryFailure(t *testing.T) {
 			afterSuccess, failures := ChannelCacheHealth()
 			assert.Equal(t, lastSuccess, afterSuccess)
 			assert.Equal(t, oldFailures+1, failures)
-			require.NoError(t, DB.Callback().Query().Remove(hook))
+			require.NoError(t, callbacks.Remove(hook))
 			require.NoError(t, RefreshChannelCache(context.Background()))
 			cached, err = CacheGetChannel(channel.Id)
 			require.NoError(t, err)
@@ -96,12 +113,12 @@ func TestChannelRefreshRejectsInconsistentGroupsWithoutReplacingRoutes(t *testin
 func TestChannelRefreshDoesNotOverwriteConcurrentDisable(t *testing.T) {
 	channel := channelRefreshFixture(t)
 	const hook = "test:channel-refresh-disable"
-	require.NoError(t, DB.Callback().Query().After("gorm:query").Register(hook, func(tx *gorm.DB) {
-		if tx.Statement.Table == "abilities" {
+	require.NoError(t, DB.Callback().Row().After("gorm:row").Register(hook, func(tx *gorm.DB) {
+		if tx.Statement.Table == DB.NamingStrategy.TableName("Ability") {
 			CacheUpdateChannelStatus(channel.Id, common.ChannelStatusAutoDisabled)
 		}
 	}))
-	t.Cleanup(func() { _ = DB.Callback().Query().Remove(hook) })
+	t.Cleanup(func() { _ = DB.Callback().Row().Remove(hook) })
 	require.ErrorContains(t, RefreshChannelCache(context.Background()), "state changed")
 	selected, err := GetRandomSatisfiedChannel("default", "test-model", 0, nil)
 	require.NoError(t, err)
