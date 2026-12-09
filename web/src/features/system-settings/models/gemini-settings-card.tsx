@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -44,6 +44,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   formatJsonForTextarea,
@@ -99,62 +100,49 @@ const schema = z.object({
 type GeminiSettingsFormValues = z.output<typeof schema>
 type GeminiSettingsFormInput = z.input<typeof schema>
 
-type FlatGeminiSettings = {
-  'gemini.safety_settings': string
-  'gemini.version_settings': string
-  'gemini.supported_imagine_models': string
-  'gemini.thinking_adapter_enabled': boolean
-  'gemini.thinking_adapter_budget_tokens_percentage': number
-  'gemini.function_call_thought_signature_enabled': boolean
-  'gemini.remove_function_response_id_enabled': boolean
-}
-
 type GeminiSettingsCardProps = {
   defaultValues: GeminiSettingsFormInput
+}
+
+function normalizeOptions(fields: GeminiSettingsFormInput['gemini']) {
+  return {
+    'gemini.safety_settings': normalizeJsonString(fields.safety_settings),
+    'gemini.version_settings': normalizeJsonString(fields.version_settings),
+    'gemini.supported_imagine_models': normalizeJsonString(
+      fields.supported_imagine_models
+    ),
+    'gemini.thinking_adapter_enabled': fields.thinking_adapter_enabled,
+    'gemini.thinking_adapter_budget_tokens_percentage': Number(
+      fields.thinking_adapter_budget_tokens_percentage
+    ),
+    'gemini.function_call_thought_signature_enabled':
+      fields.function_call_thought_signature_enabled ?? true,
+    'gemini.remove_function_response_id_enabled':
+      fields.remove_function_response_id_enabled ?? true,
+  }
 }
 
 export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
-  const normalizedDefaultsRef = useRef<FlatGeminiSettings>({
-    'gemini.safety_settings': normalizeJsonString(
-      defaultValues.gemini.safety_settings
-    ),
-    'gemini.version_settings': normalizeJsonString(
-      defaultValues.gemini.version_settings
-    ),
-    'gemini.supported_imagine_models': normalizeJsonString(
-      defaultValues.gemini.supported_imagine_models
-    ),
-    'gemini.thinking_adapter_enabled':
-      defaultValues.gemini.thinking_adapter_enabled,
-    'gemini.thinking_adapter_budget_tokens_percentage': Number(
-      defaultValues.gemini.thinking_adapter_budget_tokens_percentage
-    ),
-    'gemini.function_call_thought_signature_enabled':
-      defaultValues.gemini.function_call_thought_signature_enabled ?? true,
-    'gemini.remove_function_response_id_enabled':
-      defaultValues.gemini.remove_function_response_id_enabled ?? true,
-  })
-
-  const buildFormDefaults = (
-    values: GeminiSettingsFormInput
-  ): GeminiSettingsFormInput => ({
-    gemini: {
-      safety_settings: formatJsonForTextarea(values.gemini.safety_settings),
-      version_settings: formatJsonForTextarea(values.gemini.version_settings),
-      supported_imagine_models: formatJsonForTextarea(
-        values.gemini.supported_imagine_models
-      ),
-      thinking_adapter_enabled: values.gemini.thinking_adapter_enabled,
-      thinking_adapter_budget_tokens_percentage:
-        values.gemini.thinking_adapter_budget_tokens_percentage,
-      function_call_thought_signature_enabled:
-        values.gemini.function_call_thought_signature_enabled ?? true,
-      remove_function_response_id_enabled:
-        values.gemini.remove_function_response_id_enabled ?? true,
-    },
-  })
+  const fields = defaultValues.gemini
+  const formDefaults = useMemo(
+    () => ({
+      gemini: {
+        ...fields,
+        safety_settings: formatJsonForTextarea(fields.safety_settings),
+        version_settings: formatJsonForTextarea(fields.version_settings),
+        supported_imagine_models: formatJsonForTextarea(
+          fields.supported_imagine_models
+        ),
+        function_call_thought_signature_enabled:
+          fields.function_call_thought_signature_enabled ?? true,
+        remove_function_response_id_enabled:
+          fields.remove_function_response_id_enabled ?? true,
+      },
+    }),
+    [fields]
+  )
 
   const form = useForm<
     GeminiSettingsFormInput,
@@ -162,59 +150,19 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
     GeminiSettingsFormValues
   >({
     resolver: zodResolver(schema),
-    defaultValues: buildFormDefaults(defaultValues),
+    defaultValues: formDefaults,
   })
 
-  useEffect(() => {
-    normalizedDefaultsRef.current = {
-      'gemini.safety_settings': normalizeJsonString(
-        defaultValues.gemini.safety_settings
-      ),
-      'gemini.version_settings': normalizeJsonString(
-        defaultValues.gemini.version_settings
-      ),
-      'gemini.supported_imagine_models': normalizeJsonString(
-        defaultValues.gemini.supported_imagine_models
-      ),
-      'gemini.thinking_adapter_enabled':
-        defaultValues.gemini.thinking_adapter_enabled,
-      'gemini.thinking_adapter_budget_tokens_percentage': Number(
-        defaultValues.gemini.thinking_adapter_budget_tokens_percentage
-      ),
-      'gemini.function_call_thought_signature_enabled':
-        defaultValues.gemini.function_call_thought_signature_enabled ?? true,
-      'gemini.remove_function_response_id_enabled':
-        defaultValues.gemini.remove_function_response_id_enabled ?? true,
-    }
-
-    form.reset(buildFormDefaults(defaultValues))
-  }, [defaultValues, form])
+  useResetForm(form, formDefaults)
 
   const isAdapterEnabled = form.watch('gemini.thinking_adapter_enabled')
 
   const onSubmit = async (values: GeminiSettingsFormValues) => {
-    const normalized: FlatGeminiSettings = {
-      'gemini.safety_settings': normalizeJsonString(
-        values.gemini.safety_settings
-      ),
-      'gemini.version_settings': normalizeJsonString(
-        values.gemini.version_settings
-      ),
-      'gemini.supported_imagine_models': normalizeJsonString(
-        values.gemini.supported_imagine_models
-      ),
-      'gemini.thinking_adapter_enabled': values.gemini.thinking_adapter_enabled,
-      'gemini.thinking_adapter_budget_tokens_percentage':
-        values.gemini.thinking_adapter_budget_tokens_percentage,
-      'gemini.function_call_thought_signature_enabled':
-        values.gemini.function_call_thought_signature_enabled,
-      'gemini.remove_function_response_id_enabled':
-        values.gemini.remove_function_response_id_enabled,
-    }
-
+    const normalized = normalizeOptions(values.gemini)
+    const saved = normalizeOptions(fields)
     const updates = (
-      Object.keys(normalized) as Array<keyof FlatGeminiSettings>
-    ).filter((key) => normalized[key] !== normalizedDefaultsRef.current[key])
+      Object.keys(normalized) as Array<keyof typeof normalized>
+    ).filter((key) => normalized[key] !== saved[key])
 
     if (updates.length === 0) {
       toast.info(t('No changes to save'))

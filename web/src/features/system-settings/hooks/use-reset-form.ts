@@ -25,9 +25,14 @@ import type {
   UseFormReturn,
 } from 'react-hook-form'
 
+type RefreshableForm<T extends FieldValues> = Pick<
+  UseFormReturn<T>,
+  'getFieldState' | 'formState' | 'setValue' | 'resetDefaultValues'
+>
+
 /** Refresh saved defaults without clearing edits, errors or a pending submit. */
 export function syncSettingsFormDefaults<T extends FieldValues>(
-  form: UseFormReturn<T>,
+  form: RefreshableForm<T>,
   values: DefaultValues<T>
 ) {
   const pendingFields: [string, unknown][] = Object.entries(values)
@@ -60,7 +65,7 @@ export function syncSettingsFormDefaults<T extends FieldValues>(
  * serialized snapshot of the defaults.
  */
 export function useResetForm<TFieldValues extends FieldValues>(
-  form: UseFormReturn<TFieldValues>,
+  form: RefreshableForm<TFieldValues>,
   values: DefaultValues<TFieldValues> | undefined
 ) {
   const lastSerializedDefaults = useRef<string | null>(null)

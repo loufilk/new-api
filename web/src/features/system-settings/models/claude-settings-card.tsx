@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useRef } from 'react'
+import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -44,6 +44,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   formatJsonForTextarea,
@@ -82,49 +83,39 @@ const schema = z.object({
 type ClaudeSettingsFormValues = z.output<typeof schema>
 type ClaudeSettingsFormInput = z.input<typeof schema>
 
-type FlatClaudeSettings = {
-  'claude.model_headers_settings': string
-  'claude.default_max_tokens': string
-  'claude.thinking_adapter_enabled': boolean
-  'claude.thinking_adapter_budget_tokens_percentage': number
-}
-
 type ClaudeSettingsCardProps = {
   defaultValues: ClaudeSettingsFormInput
+}
+
+function normalizeOptions(fields: ClaudeSettingsFormInput['claude']) {
+  return {
+    'claude.model_headers_settings': normalizeJsonString(
+      fields.model_headers_settings
+    ),
+    'claude.default_max_tokens': normalizeJsonString(fields.default_max_tokens),
+    'claude.thinking_adapter_enabled': fields.thinking_adapter_enabled,
+    'claude.thinking_adapter_budget_tokens_percentage': Number(
+      fields.thinking_adapter_budget_tokens_percentage
+    ),
+  }
 }
 
 export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
-  const normalizedDefaultsRef = useRef<FlatClaudeSettings>({
-    'claude.model_headers_settings': normalizeJsonString(
-      defaultValues.claude.model_headers_settings
-    ),
-    'claude.default_max_tokens': normalizeJsonString(
-      defaultValues.claude.default_max_tokens
-    ),
-    'claude.thinking_adapter_enabled':
-      defaultValues.claude.thinking_adapter_enabled,
-    'claude.thinking_adapter_budget_tokens_percentage': Number(
-      defaultValues.claude.thinking_adapter_budget_tokens_percentage
-    ),
-  })
-
-  const buildFormDefaults = (
-    values: ClaudeSettingsFormInput
-  ): ClaudeSettingsFormInput => ({
-    claude: {
-      model_headers_settings: formatJsonForTextarea(
-        values.claude.model_headers_settings
-      ),
-      default_max_tokens: formatJsonForTextarea(
-        values.claude.default_max_tokens
-      ),
-      thinking_adapter_enabled: values.claude.thinking_adapter_enabled,
-      thinking_adapter_budget_tokens_percentage:
-        values.claude.thinking_adapter_budget_tokens_percentage,
-    },
-  })
+  const fields = defaultValues.claude
+  const formDefaults = useMemo(
+    () => ({
+      claude: {
+        ...fields,
+        model_headers_settings: formatJsonForTextarea(
+          fields.model_headers_settings
+        ),
+        default_max_tokens: formatJsonForTextarea(fields.default_max_tokens),
+      },
+    }),
+    [fields]
+  )
 
   const form = useForm<
     ClaudeSettingsFormInput,
@@ -132,43 +123,17 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
     ClaudeSettingsFormValues
   >({
     resolver: zodResolver(schema),
-    defaultValues: buildFormDefaults(defaultValues),
+    defaultValues: formDefaults,
   })
 
-  useEffect(() => {
-    normalizedDefaultsRef.current = {
-      'claude.model_headers_settings': normalizeJsonString(
-        defaultValues.claude.model_headers_settings
-      ),
-      'claude.default_max_tokens': normalizeJsonString(
-        defaultValues.claude.default_max_tokens
-      ),
-      'claude.thinking_adapter_enabled':
-        defaultValues.claude.thinking_adapter_enabled,
-      'claude.thinking_adapter_budget_tokens_percentage': Number(
-        defaultValues.claude.thinking_adapter_budget_tokens_percentage
-      ),
-    }
-
-    form.reset(buildFormDefaults(defaultValues))
-  }, [defaultValues, form])
+  useResetForm(form, formDefaults)
 
   const onSubmit = async (values: ClaudeSettingsFormValues) => {
-    const normalized: FlatClaudeSettings = {
-      'claude.model_headers_settings': normalizeJsonString(
-        values.claude.model_headers_settings
-      ),
-      'claude.default_max_tokens': normalizeJsonString(
-        values.claude.default_max_tokens
-      ),
-      'claude.thinking_adapter_enabled': values.claude.thinking_adapter_enabled,
-      'claude.thinking_adapter_budget_tokens_percentage':
-        values.claude.thinking_adapter_budget_tokens_percentage,
-    }
-
+    const normalized = normalizeOptions(values.claude)
+    const saved = normalizeOptions(fields)
     const updates = (
-      Object.keys(normalized) as Array<keyof FlatClaudeSettings>
-    ).filter((key) => normalized[key] !== normalizedDefaultsRef.current[key])
+      Object.keys(normalized) as Array<keyof typeof normalized>
+    ).filter((key) => normalized[key] !== saved[key])
 
     if (updates.length === 0) {
       toast.info(t('No changes to save'))
