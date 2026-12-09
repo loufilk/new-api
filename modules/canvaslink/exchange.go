@@ -24,8 +24,9 @@ type exchangeRequest struct {
 	RedirectURI string `json:"redirect_uri"`
 }
 
-// exchange redeems a code for the member identity and the member's canvas
-// token. The raw key appears only in this server-to-server response.
+// exchange redeems a code for the member identity, the member's canvas token
+// and, when enabled, the member's text token. Raw keys appear only in this
+// server-to-server response.
 func (h *handler) exchange(c *gin.Context) {
 	cfg := requestConfig(c)
 	db := model.DB.WithContext(c.Request.Context())
@@ -82,7 +83,7 @@ func (h *handler) exchange(c *gin.Context) {
 	err := db.Select("id", "username", "display_name", "group", "role", "status", "auth_version").
 		First(&user, "id = ?", record.UserId).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		h.auditExchange(c, record.UserId, "", 0, 0, errUserDisabled)
+		h.auditExchange(c, record.UserId, "", 0, exchangeOutcome{failure: errUserDisabled})
 		respondError(c, errUserDisabled)
 		return
 	}
@@ -92,21 +93,21 @@ func (h *handler) exchange(c *gin.Context) {
 		return
 	}
 	if user.Status != common.UserStatusEnabled || user.Role < common.RoleCommonUser {
-		h.auditExchange(c, user.Id, user.Username, user.Role, 0, errUserDisabled)
+		h.auditExchange(c, user.Id, user.Username, user.Role, exchangeOutcome{failure: errUserDisabled})
 		respondError(c, errUserDisabled)
 		return
 	}
 	// Group admission is enforced again at redemption: a member moved out of
 	// an allowed group after authorizing must not receive a key.
 	if !cfg.groupAllowed(user.Group) {
-		h.auditExchange(c, user.Id, user.Username, user.Role, 0, errNotAllowed)
+		h.auditExchange(c, user.Id, user.Username, user.Role, exchangeOutcome{failure: errNotAllowed})
 		respondError(c, errNotAllowed)
 		return
 	}
 
-	token, created, apiErr := cfg.memberToken(&user, record)
+	token, created, apiErr := cfg.memberToken(&user, record, purposeCanvas)
 	if apiErr != nil {
-		h.auditExchange(c, user.Id, user.Username, user.Role, 0, apiErr)
+		h.auditExchange(c, user.Id, user.Username, user.Role, exchangeOutcome{failure: apiErr})
 		respondError(c, apiErr)
 		return
 	}
@@ -118,9 +119,39 @@ func (h *handler) exchange(c *gin.Context) {
 			Other: model.AuditOther{Op: &model.AuditOperation{Action: "canvas_link.token.create", Params: model.AuditFields{"token_id": token.Id}}},
 		})
 	}
-	h.auditExchange(c, user.Id, user.Username, user.Role, token.Id, nil)
+	outcome := exchangeOutcome{tokenID: token.Id}
 
-	respondSuccess(c, gin.H{
+	// The text token is optional: an unavailable, over-limit or failed text
+	// token leaves the link working with the canvas token alone. A revoked
+	// session or group admission still fails the whole exchange, because no
+	// key has been disclosed yet.
+	var textToken *model.Token
+	if cfg.TextTokenEnabled {
+		var textCreated bool
+		textToken, textCreated, outcome.textFailure = cfg.memberToken(&user, record, purposeText)
+		switch {
+		case outcome.textFailure == errInvalidCode || outcome.textFailure == errNotAllowed:
+			outcome.failure, outcome.textFailure = outcome.textFailure, nil
+			h.auditExchange(c, user.Id, user.Username, user.Role, outcome)
+			respondError(c, outcome.failure)
+			return
+		case outcome.textFailure != nil:
+			common.SysLog(common.LogText("canvas link text token omitted for user %d: %s", user.Id, outcome.textFailure.code))
+		case textCreated:
+			model.RecordAuditLog(c, model.AuditLog{
+				UserId: user.Id, Username: user.Username, ActorRole: user.Role,
+				Category: model.AuditCategorySecurity, Action: "canvas_link.text_token.create", AuthMethod: "canvas_link",
+				Content: "Canvas link text API token created", Status: http.StatusOK, Success: true,
+				Other: model.AuditOther{Op: &model.AuditOperation{Action: "canvas_link.text_token.create", Params: model.AuditFields{"token_id": textToken.Id}}},
+			})
+		}
+		if textToken != nil {
+			outcome.textTokenID = textToken.Id
+		}
+	}
+	h.auditExchange(c, user.Id, user.Username, user.Role, outcome)
+
+	data := gin.H{
 		"user": gin.H{
 			"id":           user.Id,
 			"username":     user.Username,
@@ -133,7 +164,37 @@ func (h *handler) exchange(c *gin.Context) {
 			"name": token.Name,
 			"key":  "sk-" + token.GetFullKey(),
 		},
-	})
+	}
+	if textToken != nil {
+		data["text_token"] = gin.H{
+			"id":     textToken.Id,
+			"name":   textToken.Name,
+			"key":    "sk-" + textToken.GetFullKey(),
+			"models": cfg.textTokenModels(textToken),
+		}
+	}
+	respondSuccess(c, data)
+}
+
+// textTokenModels lists the models the canvas should offer for the text
+// token: the token's own limits, which the member may have edited, or the
+// configured allowlist when the member removed the limits. The list follows
+// the configuration bounds; the key itself may still allow more.
+func (cfg Config) textTokenModels(token *model.Token) []string {
+	source := cfg.TextModels
+	if token.ModelLimitsEnabled {
+		source = token.GetModelLimits()
+	}
+	models := make([]string, 0, min(len(source), maxTextModels))
+	for _, name := range cleanList(source) {
+		if len(models) == maxTextModels {
+			break
+		}
+		if len(name) <= maxTextModelBytes {
+			models = append(models, name)
+		}
+	}
+	return models
 }
 
 // secretMatches compares digests in constant time so neither the content nor
@@ -150,11 +211,31 @@ func (cfg Config) secretMatches(provided string) bool {
 	return matched == 1
 }
 
-// memberToken returns the member's bound canvas token, creating it on first
-// use or after deletion. Creation reads the binding again under the owner
-// lock that every token insert takes, so concurrent first exchanges issue one
-// token; the token and its binding commit together.
-func (cfg Config) memberToken(user *model.User, record Code) (*model.Token, bool, *apiError) {
+// tokenPurpose selects which of the member's bound canvas tokens to use.
+type tokenPurpose string
+
+const (
+	// purposeCanvas is the general canvas token bound in canvas_link_bindings.
+	purposeCanvas tokenPurpose = "canvas"
+	// purposeText is limited to the configured text models and bound in
+	// canvas_link_text_bindings.
+	purposeText tokenPurpose = "text"
+)
+
+// bindingRow returns the binding record for this purpose; a zero row also
+// names the binding table in queries.
+func (purpose tokenPurpose) bindingRow(userID, tokenID int, now int64) any {
+	if purpose == purposeText {
+		return &TextBinding{UserId: userID, TokenId: tokenID, CreatedAt: now, UpdatedAt: now}
+	}
+	return &Binding{UserId: userID, TokenId: tokenID, CreatedAt: now, UpdatedAt: now}
+}
+
+// memberToken returns the member's bound token for a purpose, creating it on
+// first use or after deletion. Creation reads the binding again under the
+// owner lock that every token insert takes, so concurrent first exchanges
+// issue one token; the token and its binding commit together.
+func (cfg Config) memberToken(user *model.User, record Code, purpose tokenPurpose) (*model.Token, bool, *apiError) {
 	if record.AuthVersion <= 0 || record.SessionVersion <= 0 || record.SessionID == "" || user.AuthVersion != record.AuthVersion {
 		return nil, false, errInvalidCode
 	}
@@ -177,6 +258,11 @@ func (cfg Config) memberToken(user *model.User, record Code) (*model.Token, bool
 		Group:               "",
 		SmartRouting:        true, // Follow the member's current selectable groups instead of pinning one.
 	}
+	if purpose == purposeText {
+		token.Name = cfg.TextTokenName
+		token.ModelLimitsEnabled = true
+		token.ModelLimits = strings.Join(cfg.TextModels, ",")
+	}
 	var bound *model.Token
 	err = token.InsertBound(record.AuthVersion, func(tx *gorm.DB) (bool, error) {
 		// The host holds namespace -> owner locks before this callback. Hold
@@ -197,7 +283,7 @@ func (cfg Config) memberToken(user *model.User, record Code) (*model.Token, bool
 			return false, errNotAllowed
 		}
 		var apiErr *apiError
-		bound, apiErr = boundToken(tx, user.Id)
+		bound, apiErr = boundToken(tx, user.Id, purpose)
 		if apiErr != nil {
 			return false, apiErr
 		}
@@ -206,7 +292,7 @@ func (cfg Config) memberToken(user *model.User, record Code) (*model.Token, bool
 		return tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "user_id"}},
 			DoUpdates: clause.AssignmentColumns([]string{"token_id", "updated_at"}),
-		}).Create(&Binding{UserId: user.Id, TokenId: token.Id, CreatedAt: now, UpdatedAt: now}).Error
+		}).Create(purpose.bindingRow(user.Id, token.Id, now)).Error
 	})
 	var apiErr *apiError
 	switch {
@@ -222,19 +308,19 @@ func (cfg Config) memberToken(user *model.User, record Code) (*model.Token, bool
 		return nil, false, errInvalidCode
 	}
 	// A driver error can quote the rejected row; never let it carry the key.
-	common.SysError(common.LogText("canvas link token creation failed for user %d: %s", user.Id, strings.ReplaceAll(err.Error(), key, "[redacted]")))
+	common.SysError(common.LogText("canvas link %s token creation failed for user %d: %s", string(purpose), user.Id, strings.ReplaceAll(err.Error(), key, "[redacted]")))
 	return nil, false, errInternal
 }
 
-// boundToken returns the member's bound token, or nil when there is no
-// binding or its token was deleted. A bound token that is disabled, expired
-// or exhausted is reported, not replaced.
-func boundToken(db *gorm.DB, userID int) (*model.Token, *apiError) {
-	binding := db.Model(&Binding{}).Select("token_id").Where("user_id = ?", userID)
+// boundToken returns the member's bound token for a purpose, or nil when
+// there is no binding or its token was deleted. A bound token that is
+// disabled, expired or exhausted is reported, not replaced.
+func boundToken(db *gorm.DB, userID int, purpose tokenPurpose) (*model.Token, *apiError) {
+	binding := db.Model(purpose.bindingRow(0, 0, 0)).Select("token_id").Where("user_id = ?", userID)
 	var token model.Token
 	found := db.Where("id = (?) AND user_id = ?", binding, userID).Limit(1).Find(&token)
 	if found.Error != nil {
-		common.SysError(common.LogText("canvas link token lookup failed for user %d: %v", userID, found.Error))
+		common.SysError(common.LogText("canvas link %s token lookup failed for user %d: %v", string(purpose), userID, found.Error))
 		return nil, errInternal
 	}
 	if found.RowsAffected == 0 {
@@ -246,17 +332,33 @@ func boundToken(db *gorm.DB, userID int) (*model.Token, *apiError) {
 	return &token, nil
 }
 
+// exchangeOutcome is what an exchange audit event records: the issued token
+// ids, the failure that rejected the exchange, and the reason an optional
+// text token was omitted.
+type exchangeOutcome struct {
+	tokenID     int
+	textTokenID int
+	failure     *apiError
+	textFailure *apiError
+}
+
 // auditExchange records every exchange outcome that has an identified member.
-// Neither the authorization code nor the API key is ever part of the event.
-func (h *handler) auditExchange(c *gin.Context, userID int, username string, role int, tokenID int, failure *apiError) {
+// Neither the authorization code nor an API key is ever part of the event.
+func (h *handler) auditExchange(c *gin.Context, userID int, username string, role int, outcome exchangeOutcome) {
 	params := model.AuditFields{}
 	status, success, content := http.StatusOK, true, "Canvas link exchange succeeded"
-	if tokenID > 0 {
-		params["token_id"] = tokenID
+	if outcome.tokenID > 0 {
+		params["token_id"] = outcome.tokenID
 	}
-	if failure != nil {
-		status, success, content = failure.status, false, "Canvas link exchange rejected"
-		params["failure_code"] = failure.code
+	if outcome.textTokenID > 0 {
+		params["text_token_id"] = outcome.textTokenID
+	}
+	if outcome.textFailure != nil {
+		params["text_failure_code"] = outcome.textFailure.code
+	}
+	if outcome.failure != nil {
+		status, success, content = outcome.failure.status, false, "Canvas link exchange rejected"
+		params["failure_code"] = outcome.failure.code
 	}
 	model.RecordAuditLog(c, model.AuditLog{
 		UserId: userID, Username: username, ActorRole: role,

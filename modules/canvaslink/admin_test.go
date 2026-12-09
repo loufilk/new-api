@@ -207,3 +207,57 @@ func TestConfigCASDoesNotOverwriteConcurrentSecretRotation(t *testing.T) {
 	assert.True(t, cfg.secretMatches(result.Data.Secret))
 	assert.True(t, cfg.secretMatches(testSecret))
 }
+
+func TestAdminTextTokenSettingsPersistAndApplyToExchange(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	initial := decodeConfigView(t, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", ""))
+	assert.True(t, initial.TextTokenEnabled)
+	assert.Equal(t, defaultTextTokenName, initial.TextTokenName)
+	assert.Equal(t, defaultTextModels(), initial.TextModels)
+
+	for _, body := range []string{
+		`{"text_models":[]}`,
+		`{"text_models":["a,b"]}`,
+		`{"text_token_name":"Canvas Studio"}`,
+	} {
+		recorder := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", body)
+		assert.Equal(t, http.StatusBadRequest, recorder.Code, body)
+		assert.Equal(t, "CANVAS_LINK_INVALID_CONFIG", decodeContract(t, recorder).Code, body)
+	}
+
+	saved := decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link",
+		`{"text_token_name":" 画布文本 ","text_models":[" text-a ","text-b","text-a"]}`))
+	assert.True(t, saved.TextTokenEnabled)
+	assert.Equal(t, "画布文本", saved.TextTokenName)
+	assert.Equal(t, []string{"text-a", "text-b"}, saved.TextModels)
+	reloaded := decodeConfigView(t, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", ""))
+	assert.Equal(t, saved.TextModels, reloaded.TextModels)
+	assert.Equal(t, "database", reloaded.ConfigurationSource)
+
+	var audit model.AuditLog
+	require.NoError(t, f.db.Where("action = ?", "canvas_link.config.update").Order("id DESC").First(&audit).Error)
+	assert.Equal(t, true, auditParams(t, audit)["text_token_enabled"])
+	assert.EqualValues(t, 2, auditParams(t, audit)["text_models_count"])
+
+	payload := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
+	require.NotNil(t, payload.Data.TextToken)
+	assert.Equal(t, "画布文本", payload.Data.TextToken.Name)
+	assert.Equal(t, []string{"text-a", "text-b"}, payload.Data.TextToken.Models)
+
+	disabled := decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`))
+	assert.False(t, disabled.TextTokenEnabled)
+	assert.Equal(t, []string{"text-a", "text-b"}, disabled.TextModels, "turning the text token off keeps its allowlist")
+	recorder := f.exchange(testSecret, f.issueCode(), testRedirectURI)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	assert.NotContains(t, recorder.Body.String(), "text_token")
+}
+
+func TestCanvasSchemaRequiresTextBindingTable(t *testing.T) {
+	f := newLinkFixture(t, map[string]string{})
+	require.NoError(t, CheckSchema(t.Context(), f.db))
+	require.NoError(t, f.db.Migrator().DropTable(&TextBinding{}))
+	err := CheckSchema(t.Context(), f.db)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "run CORE_IM21_MIGRATION_MODE=migrate")
+}

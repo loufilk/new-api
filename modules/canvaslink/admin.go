@@ -61,6 +61,9 @@ type configView struct {
 	AuthorizePath        string   `json:"authorize_path"`
 	ExchangePath         string   `json:"exchange_path"`
 	ValidationError      string   `json:"validation_error,omitempty"`
+	TextTokenEnabled     bool     `json:"text_token_enabled"`
+	TextTokenName        string   `json:"text_token_name"`
+	TextModels           []string `json:"text_models"`
 }
 
 func viewConfig(cfg Config, source string, configErr error) configView {
@@ -76,7 +79,8 @@ func viewConfig(cfg Config, source string, configErr error) configView {
 		AllowedGroups: append([]string{}, cfg.AllowedGroups...), TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds,
 		SecretConfigured: len(cfg.secretDigests) > 0, SecretSlots: len(cfg.secretDigests),
 		ConfigurationSource: source, Status: status, MissingFields: missing,
-		SuggestedRedirectURI: cfg.suggestedRedirectURI(), AuthorizePath: "/canvas-link", ExchangePath: "/api/canvas-link/exchange"}
+		SuggestedRedirectURI: cfg.suggestedRedirectURI(), AuthorizePath: "/canvas-link", ExchangePath: "/api/canvas-link/exchange",
+		TextTokenEnabled: cfg.TextTokenEnabled, TextTokenName: cfg.TextTokenName, TextModels: append([]string{}, cfg.TextModels...)}
 	if configErr != nil {
 		view.MissingFields = append(view.MissingFields, "configuration")
 		view.ValidationError = configErr.Error()
@@ -98,6 +102,9 @@ type updateConfigRequest struct {
 	CodeTTLSeconds       *int64    `json:"code_ttl_seconds"`
 	Secret               string    `json:"secret"`
 	RemovePreviousSecret bool      `json:"remove_previous_secret"`
+	TextTokenEnabled     *bool     `json:"text_token_enabled"`
+	TextTokenName        *string   `json:"text_token_name"`
+	TextModels           *[]string `json:"text_models"`
 }
 
 // configForWrite reads the latest primary option, avoiding stale replica
@@ -152,6 +159,15 @@ func (h *handler) putConfig(c *gin.Context) {
 	}
 	if req.CodeTTLSeconds != nil {
 		cfg.CodeTTLSeconds = *req.CodeTTLSeconds
+	}
+	if req.TextTokenEnabled != nil {
+		cfg.TextTokenEnabled = *req.TextTokenEnabled
+	}
+	if req.TextTokenName != nil {
+		cfg.TextTokenName = *req.TextTokenName
+	}
+	if req.TextModels != nil {
+		cfg.TextModels = *req.TextModels
 	}
 	if secret := strings.TrimSpace(req.Secret); secret != "" {
 		if err := validateSecret(secret); err != nil {
@@ -243,6 +259,7 @@ func (h *handler) auditConfig(c *gin.Context, action string, cfg Config) {
 		Content: "Canvas link configuration updated",
 		Other: model.AuditOther{Op: &model.AuditOperation{Action: action, Params: model.AuditFields{
 			"enabled": cfg.Enabled, "site_url": cfg.SiteURL, "secret_slots": len(cfg.secretDigests),
+			"text_token_enabled": cfg.TextTokenEnabled, "text_models_count": len(cfg.TextModels),
 		}}},
 	})
 }

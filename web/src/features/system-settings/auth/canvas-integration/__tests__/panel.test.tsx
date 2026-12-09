@@ -50,6 +50,9 @@ const initial: CanvasIntegrationConfig = {
   suggested_redirect_uri: 'https://canvas.example.com/api/auth/callback',
   authorize_path: '/canvas-link',
   exchange_path: '/api/canvas-link/exchange',
+  text_token_enabled: true,
+  text_token_name: '万川画布·文本',
+  text_models: ['claude-opus-5-5', 'gpt-6.2-sol'],
 }
 const clients: QueryClient[] = []
 
@@ -194,4 +197,83 @@ test('saved secret input stays empty and disabling explains existing API key beh
     expect.any(Object)
   )
   expect(get.mock.calls.every(([url]) => url !== '/api/option')).toBe(true)
+})
+
+test('text key settings load saved values and save a cleaned model list', async () => {
+  const put = vi.spyOn(api, 'put').mockImplementation(async (_url, values) => ({
+    data: {
+      success: true,
+      data: { ...initial, ...(values as CanvasIntegrationUpdate) },
+    },
+  }))
+  const { user } = renderPanel()
+  const models = await screen.findByLabelText('Text models')
+  expect(models).toHaveValue('claude-opus-5-5\ngpt-6.2-sol')
+  expect(screen.getByLabelText('Text API key name')).toHaveValue(
+    '万川画布·文本'
+  )
+  expect(
+    screen.getByRole('switch', { name: 'Also create a text API key' })
+  ).toBeChecked()
+
+  await user.clear(models)
+  await user.type(
+    models,
+    ' deepseek-v4-pro \n\ngemini-4-argon\ndeepseek-v4-pro'
+  )
+  await user.click(screen.getByRole('button', { name: /Save/ }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(put).toHaveBeenCalledWith(
+    '/api/option/canvas-link',
+    expect.objectContaining({
+      text_token_enabled: true,
+      text_token_name: '万川画布·文本',
+      text_models: ['deepseek-v4-pro', 'gemini-4-argon'],
+    }),
+    expect.any(Object)
+  )
+})
+
+test.each([
+  ['an empty list while enabled', '', 'Enter at least one text model.'],
+  [
+    'a model name with a comma',
+    'a,b',
+    'Enter up to 50 model names without commas, each up to 128 characters.',
+  ],
+])(
+  'text key settings reject %s without saving',
+  async (_name, value, message) => {
+    const put = vi.spyOn(api, 'put')
+    const { user } = renderPanel()
+    const models = await screen.findByLabelText('Text models')
+    await user.clear(models)
+    if (value) await user.type(models, value)
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    expect(await screen.findByText(message)).toBeVisible()
+    expect(models).toHaveAttribute('aria-invalid', 'true')
+    expect(put).not.toHaveBeenCalled()
+  }
+)
+
+test('turning the text key off allows an empty model list', async () => {
+  const put = vi.spyOn(api, 'put').mockImplementation(async (_url, values) => ({
+    data: {
+      success: true,
+      data: { ...initial, ...(values as CanvasIntegrationUpdate) },
+    },
+  }))
+  const { user } = renderPanel()
+  const models = await screen.findByLabelText('Text models')
+  await user.click(
+    screen.getByRole('switch', { name: 'Also create a text API key' })
+  )
+  await user.clear(models)
+  await user.click(screen.getByRole('button', { name: /Save/ }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(put).toHaveBeenCalledWith(
+    '/api/option/canvas-link',
+    expect.objectContaining({ text_token_enabled: false, text_models: [] }),
+    expect.any(Object)
+  )
 })
