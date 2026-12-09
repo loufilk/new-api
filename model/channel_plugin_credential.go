@@ -212,6 +212,9 @@ func CacheUpdateChannelKey(id int, key string) {
 	updated.Keys = nil
 	updated.Keys = updated.GetKeys()
 	channelsIDM[id] = &updated
+	// A refresh may already have read the previous row. Weight tables contain
+	// IDs only and keep resolving the channel from the current snapshot.
+	channelCacheRevision++
 }
 
 // channelRelayConfig returns the relay routes of a task plugin channel's

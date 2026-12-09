@@ -125,6 +125,38 @@ func TestChannelRefreshDoesNotOverwriteConcurrentDisable(t *testing.T) {
 	assert.Nil(t, selected, "a snapshot read before disable must not resurrect the channel")
 }
 
+func TestChannelRefreshDoesNotRepublishRotatedKey(t *testing.T) {
+	ch := channelRefreshFixture(t)
+	const hook = "test:rotate-between-channel-and-ability-reads"
+	const replacement = "rotated-local-fixture"
+	fired := false
+	callbacks := DB.Callback().Row()
+	require.NoError(t, callbacks.Before("gorm:row").Register(hook, func(tx *gorm.DB) {
+		if fired || tx.Statement.Table != DB.NamingStrategy.TableName("Ability") {
+			return
+		}
+		fired = true
+		// The refresh already read the channel. Publish a newer committed key
+		// before allowing that refresh to complete its candidate snapshot.
+		err := DB.Model(&Channel{}).Where("id=?", ch.Id).UpdateColumn("key", replacement).Error
+		if err != nil {
+			tx.AddError(err)
+			return
+		}
+		CacheUpdateChannelKey(ch.Id, replacement)
+	}))
+	defer callbacks.Remove(hook)
+	require.ErrorContains(t, RefreshChannelCache(t.Context()), "channel state changed")
+	require.True(t, fired)
+	cached, err := CacheGetChannel(ch.Id)
+	require.NoError(t, err)
+	assert.Equal(t, replacement, cached.Key)
+	require.NoError(t, RefreshChannelCache(t.Context()))
+	cached, err = CacheGetChannel(ch.Id)
+	require.NoError(t, err)
+	assert.Equal(t, replacement, cached.Key)
+}
+
 func TestChannelRefreshRetainsPollingCursorAndBoundsStaleRouting(t *testing.T) {
 	channel := channelRefreshFixture(t)
 	cached, err := CacheGetChannel(channel.Id)
