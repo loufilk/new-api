@@ -89,6 +89,7 @@ export function ContentListEditor<T extends { id: number }>(props: Props<T>) {
         </div>
         <SettingsSwitchField
           checked={props.enabled}
+          disabled={props.saving}
           onCheckedChange={props.onToggle}
           label={t('Enabled')}
           className='py-0'

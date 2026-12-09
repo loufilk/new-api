@@ -193,6 +193,29 @@ test('deleting a selected announcement does not select a new row that reuses its
   expect(request).not.toHaveBeenCalled()
 })
 
+test('refreshing an announcement closes an edit for the previous row with the same ID', async () => {
+  const data = (content: string) =>
+    JSON.stringify([
+      { id: 1, content, type: 'default', publishDate: '2026-11-01T00:00:00Z' },
+    ])
+  const { user, refresh, request } = renderSettings(
+    data('Original announcement')
+  )
+  const row = screen.getByRole('row', { name: /Original announcement/ })
+  await user.click(within(row).getByRole('button', { name: 'Edit' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Content' }), {
+    target: { value: 'Unsaved edit' },
+  })
+  refresh(data('Replacement announcement'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(
+    screen.getByRole('row', { name: /Replacement announcement/ })
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Save Settings' })).toBeDisabled()
+  expect(request).not.toHaveBeenCalled()
+})
+
 test('a refreshed row cannot be removed by an earlier confirmation', async () => {
   const data = (content: string) =>
     JSON.stringify([
@@ -253,6 +276,31 @@ test('cancelling batch deletion leaves the selected announcements editable', asy
   expect(
     JSON.parse((request.mock.calls[0][1] as { value: string }).value)
   ).toEqual([entries[0]])
+})
+
+test('API addresses show later server-side visibility changes after a local toggle', async () => {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  })
+  const request = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const view = (enabled: boolean) => (
+    <QueryClientProvider client={client}>
+      <ApiInfoSection enabled={enabled} data='[]' />
+    </QueryClientProvider>
+  )
+  const rendered = render(view(true))
+  const toggle = screen.getByRole('switch')
+  await userEvent.setup().click(toggle)
+  await waitFor(() => expect(toggle).not.toBeChecked())
+  expect(request).toHaveBeenCalledWith('/api/option/', {
+    key: 'console_setting.api_info_enabled',
+    value: false,
+  })
+  rendered.rerender(view(false))
+  rendered.rerender(view(true))
+  expect(toggle).toBeChecked()
 })
 
 test.each([

@@ -39,10 +39,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSection } from '../components/settings-section'
-import { useUpdateOption } from '../hooks/use-update-option'
 import { ContentListEditor } from './content-list-editor'
-import { useContentDraft, useContentRows } from './use-content-draft'
-import { nextContentRowId } from './utils'
+import {
+  useContentVisibility,
+  useContentRowEditor,
+  useContentRows,
+} from './use-content-draft'
 
 type FAQ = {
   id: number
@@ -72,13 +74,14 @@ const FAQ_FORM_ID = 'faq-form'
 
 export function FAQSection({ enabled, data }: FAQSectionProps) {
   const { t } = useTranslation()
-  const updateOption = useUpdateOption()
+  const { updateOption, isEnabled, toggleEnabled } = useContentVisibility(
+    enabled,
+    'console_setting.faq_enabled'
+  )
   const [faqList, setFaqList] = useContentRows<FAQ>(data)
-  const [isEnabled, setIsEnabled] = useContentDraft(enabled)
   const [hasChanges, setHasChanges] = useState(false)
-  const [showDialog, setShowDialog] = useState(false)
-  const [editingFaq, setEditingFaq] = useState<FAQ | null>(null)
 
+  const editor = useContentRowEditor<FAQFormValues>(faqList, setFaqList)
   const form = useForm<FAQFormValues>({
     resolver: zodResolver(faqSchema),
     defaultValues: {
@@ -87,52 +90,30 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
     },
   })
 
-  const handleToggleEnabled = async (checked: boolean) => {
-    try {
-      await updateOption.mutateAsync({
-        key: 'console_setting.faq_enabled',
-        value: checked,
-      })
-      setIsEnabled(checked)
-      toast.success(t('Setting saved'))
-    } catch (error) {
-      handleServerError(error, t('Failed to update setting'))
-    }
-  }
-
   const handleAdd = () => {
-    setEditingFaq(null)
+    editor.begin(null)
     form.reset({
       question: '',
       answer: '',
     })
-    setShowDialog(true)
   }
 
   const handleEdit = (faq: FAQ) => {
-    setEditingFaq(faq)
+    editor.begin(faq)
     form.reset({
       question: faq.question,
       answer: faq.answer,
     })
-    setShowDialog(true)
   }
 
   const handleSubmitForm = (values: FAQFormValues) => {
-    if (editingFaq) {
-      setFaqList((prev) =>
-        prev.map((item) =>
-          item.id === editingFaq.id ? { ...item, ...values } : item
-        )
-      )
-      toast.success(t('FAQ updated. Click "Save Settings" to apply.'))
-    } else {
-      const newId = nextContentRowId(faqList)
-      setFaqList((prev) => [...prev, { id: newId, ...values }])
-      toast.success(t('FAQ added. Click "Save Settings" to apply.'))
-    }
+    if (!editor.apply(values)) return
     setHasChanges(true)
-    setShowDialog(false)
+    toast.success(
+      editor.row
+        ? t('FAQ updated. Click "Save Settings" to apply.')
+        : t('FAQ added. Click "Save Settings" to apply.')
+    )
   }
 
   const handleSaveAll = async () => {
@@ -155,7 +136,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
         addLabel={t('Add FAQ')}
         emptyContent={t('No FAQ entries yet. Click "Add FAQ" to create one.')}
         enabled={isEnabled}
-        onToggle={handleToggleEnabled}
+        onToggle={toggleEnabled}
         dirty={hasChanges}
         saving={updateOption.isPending}
         onAdd={handleAdd}
@@ -196,24 +177,20 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
       />
 
       <Dialog
-        open={showDialog}
-        onOpenChange={setShowDialog}
-        title={editingFaq ? t('Edit FAQ') : t('Add FAQ')}
+        open={editor.active}
+        onOpenChange={editor.onOpenChange}
+        title={editor.row ? t('Edit FAQ') : t('Add FAQ')}
         description={t('Create or update frequently asked questions for users')}
         contentClassName='max-w-2xl'
         contentHeight='auto'
         bodyClassName='space-y-4'
         footer={
           <>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => setShowDialog(false)}
-            >
+            <Button type='button' variant='outline' onClick={editor.close}>
               {t('Cancel')}
             </Button>
             <Button type='submit' form={FAQ_FORM_ID}>
-              {editingFaq ? t('Update') : t('Add')}
+              {editor.row ? t('Update') : t('Add')}
             </Button>
           </>
         }

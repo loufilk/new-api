@@ -53,10 +53,12 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { AnnouncementEditorTools } from '../components/announcement-editor-tools'
 import { SettingsSection } from '../components/settings-section'
-import { useUpdateOption } from '../hooks/use-update-option'
 import { ContentListEditor } from './content-list-editor'
-import { useContentDraft, useContentRows } from './use-content-draft'
-import { nextContentRowId } from './utils'
+import {
+  useContentVisibility,
+  useContentRowEditor,
+  useContentRows,
+} from './use-content-draft'
 
 type Announcement = {
   id: number
@@ -133,14 +135,17 @@ export function AnnouncementsSection({
 }: AnnouncementsSectionProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const updateOption = useUpdateOption()
+  const { updateOption, isEnabled, toggleEnabled } = useContentVisibility(
+    enabled,
+    'console_setting.announcements_enabled'
+  )
   const [announcements, setAnnouncements] = useContentRows<Announcement>(data)
-  const [isEnabled, setIsEnabled] = useContentDraft(enabled)
   const [hasChanges, setHasChanges] = useState(false)
-  const [showDialog, setShowDialog] = useState(false)
-  const [editingAnnouncement, setEditingAnnouncement] =
-    useState<Announcement | null>(null)
 
+  const editor = useContentRowEditor<AnnouncementFormValues>(
+    announcements,
+    setAnnouncements
+  )
   const form = useForm<AnnouncementFormValues>({
     resolver: zodResolver(announcementSchema),
     defaultValues: {
@@ -151,56 +156,34 @@ export function AnnouncementsSection({
     },
   })
 
-  const handleToggleEnabled = async (checked: boolean) => {
-    try {
-      await updateOption.mutateAsync({
-        key: 'console_setting.announcements_enabled',
-        value: checked,
-      })
-      setIsEnabled(checked)
-      toast.success(t('Setting saved'))
-    } catch (error) {
-      handleServerError(error, t('Failed to update setting'))
-    }
-  }
-
   const handleAdd = () => {
-    setEditingAnnouncement(null)
+    editor.begin(null)
     form.reset({
       content: '',
       publishDate: new Date().toISOString(),
       type: 'default',
       extra: '',
     })
-    setShowDialog(true)
   }
 
   const handleEdit = (announcement: Announcement) => {
-    setEditingAnnouncement(announcement)
+    editor.begin(announcement)
     form.reset({
       content: announcement.content,
       publishDate: announcement.publishDate,
       type: announcement.type,
       extra: announcement.extra || '',
     })
-    setShowDialog(true)
   }
 
   const handleSubmitForm = (values: AnnouncementFormValues) => {
-    if (editingAnnouncement) {
-      setAnnouncements((prev) =>
-        prev.map((item) =>
-          item.id === editingAnnouncement.id ? { ...item, ...values } : item
-        )
-      )
-      toast.success(t('Announcement updated. Click "Save Settings" to apply.'))
-    } else {
-      const newId = nextContentRowId(announcements)
-      setAnnouncements((prev) => [...prev, { id: newId, ...values }])
-      toast.success(t('Announcement added. Click "Save Settings" to apply.'))
-    }
+    if (!editor.apply(values)) return
     setHasChanges(true)
-    setShowDialog(false)
+    toast.success(
+      editor.row
+        ? t('Announcement updated. Click "Save Settings" to apply.')
+        : t('Announcement added. Click "Save Settings" to apply.')
+    )
   }
 
   const handleSaveAll = async () => {
@@ -239,7 +222,7 @@ export function AnnouncementsSection({
           'No announcements yet. Click "Add Announcement" to create one.'
         )}
         enabled={isEnabled}
-        onToggle={handleToggleEnabled}
+        onToggle={toggleEnabled}
         dirty={hasChanges}
         saving={updateOption.isPending}
         onAdd={handleAdd}
@@ -318,11 +301,9 @@ export function AnnouncementsSection({
       />
 
       <Dialog
-        open={showDialog}
-        onOpenChange={setShowDialog}
-        title={
-          editingAnnouncement ? t('Edit Announcement') : t('Add Announcement')
-        }
+        open={editor.active}
+        onOpenChange={editor.onOpenChange}
+        title={editor.row ? t('Edit Announcement') : t('Add Announcement')}
         description={t(
           'Create or update system announcements for the dashboard'
         )}
@@ -331,15 +312,11 @@ export function AnnouncementsSection({
         bodyClassName='space-y-4'
         footer={
           <>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => setShowDialog(false)}
-            >
+            <Button type='button' variant='outline' onClick={editor.close}>
               {t('Cancel')}
             </Button>
             <Button type='submit' form={ANNOUNCEMENT_FORM_ID}>
-              {editingAnnouncement ? t('Update') : t('Add')}
+              {editor.row ? t('Update') : t('Add')}
             </Button>
           </>
         }

@@ -49,9 +49,9 @@ import { getBgColorClass } from '@/lib/colors'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSection } from '../components/settings-section'
-import { useUpdateOption } from '../hooks/use-update-option'
 import { ContentListEditor } from './content-list-editor'
-import { nextContentRowId, parseContentRows } from './utils'
+import { useContentRowEditor, useContentVisibility } from './use-content-draft'
+import { parseContentRows } from './utils'
 
 type ApiInfo = {
   id: number
@@ -97,7 +97,10 @@ const colorOptions = [
 
 export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   const { t } = useTranslation()
-  const updateOption = useUpdateOption()
+  const { updateOption, isEnabled, toggleEnabled } = useContentVisibility(
+    enabled,
+    'console_setting.api_info_enabled'
+  )
   const apiInfoSchema = createApiInfoSchema(t)
   const parsedApiInfoList = useMemo(
     () => parseContentRows<ApiInfo>(data),
@@ -106,14 +109,14 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   const [draftApiInfoList, setDraftApiInfoList] = useState<ApiInfo[] | null>(
     null
   )
-  const [isEnabledDraft, setIsEnabledDraft] = useState<boolean | null>(null)
-  const [showDialog, setShowDialog] = useState(false)
-  const [editingApiInfo, setEditingApiInfo] = useState<ApiInfo | null>(null)
   const apiInfoList = draftApiInfoList ?? parsedApiInfoList
-  const isEnabled = isEnabledDraft ?? enabled
 
   const hasChanges = draftApiInfoList !== null
 
+  const editor = useContentRowEditor<ApiInfoFormValues>(
+    apiInfoList,
+    setDraftApiInfoList
+  )
   const form = useForm<ApiInfoFormValues>({
     resolver: zodResolver(apiInfoSchema),
     defaultValues: {
@@ -124,55 +127,33 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
     },
   })
 
-  const handleToggleEnabled = async (checked: boolean) => {
-    try {
-      await updateOption.mutateAsync({
-        key: 'console_setting.api_info_enabled',
-        value: checked,
-      })
-      setIsEnabledDraft(checked)
-      toast.success(t('Setting saved'))
-    } catch (error) {
-      handleServerError(error, t('Failed to update setting'))
-    }
-  }
-
   const handleAdd = () => {
-    setEditingApiInfo(null)
+    editor.begin(null)
     form.reset({
       url: '',
       route: '',
       description: '',
       color: 'blue',
     })
-    setShowDialog(true)
   }
 
   const handleEdit = (apiInfo: ApiInfo) => {
-    setEditingApiInfo(apiInfo)
+    editor.begin(apiInfo)
     form.reset({
       url: apiInfo.url,
       route: apiInfo.route,
       description: apiInfo.description,
       color: apiInfo.color,
     })
-    setShowDialog(true)
   }
 
   const handleSubmitForm = (values: ApiInfoFormValues) => {
-    if (editingApiInfo) {
-      setDraftApiInfoList(
-        apiInfoList.map((item) =>
-          item.id === editingApiInfo.id ? { ...item, ...values } : item
-        )
-      )
-      toast.success(t('API info updated. Click "Save Settings" to apply.'))
-    } else {
-      const newId = nextContentRowId(apiInfoList)
-      setDraftApiInfoList([...apiInfoList, { id: newId, ...values }])
-      toast.success(t('API info added. Click "Save Settings" to apply.'))
-    }
-    setShowDialog(false)
+    if (!editor.apply(values)) return
+    toast.success(
+      editor.row
+        ? t('API info updated. Click "Save Settings" to apply.')
+        : t('API info added. Click "Save Settings" to apply.')
+    )
   }
 
   const handleSaveAll = async () => {
@@ -198,7 +179,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
         addLabel={t('Add API')}
         emptyContent={t('No API Domains yet. Click "Add API" to create one.')}
         enabled={isEnabled}
-        onToggle={handleToggleEnabled}
+        onToggle={toggleEnabled}
         dirty={hasChanges}
         saving={updateOption.isPending}
         onAdd={handleAdd}
@@ -274,23 +255,19 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
       />
 
       <Dialog
-        open={showDialog}
-        onOpenChange={setShowDialog}
-        title={editingApiInfo ? t('Edit API Shortcut') : t('Add API Shortcut')}
+        open={editor.active}
+        onOpenChange={editor.onOpenChange}
+        title={editor.row ? t('Edit API Shortcut') : t('Add API Shortcut')}
         description={t('Configure API documentation links for the dashboard')}
         contentHeight='auto'
         bodyClassName='space-y-4'
         footer={
           <>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => setShowDialog(false)}
-            >
+            <Button type='button' variant='outline' onClick={editor.close}>
               {t('Cancel')}
             </Button>
             <Button type='submit' form={API_INFO_FORM_ID}>
-              {editingApiInfo ? t('Update') : t('Add')}
+              {editor.row ? t('Update') : t('Add')}
             </Button>
           </>
         }

@@ -38,10 +38,12 @@ import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSection } from '../components/settings-section'
-import { useUpdateOption } from '../hooks/use-update-option'
 import { ContentListEditor } from './content-list-editor'
-import { useContentDraft, useContentRows } from './use-content-draft'
-import { nextContentRowId } from './utils'
+import {
+  useContentVisibility,
+  useContentRowEditor,
+  useContentRows,
+} from './use-content-draft'
 
 type UptimeKumaGroup = {
   id: number
@@ -79,14 +81,15 @@ const UPTIME_KUMA_FORM_ID = 'uptime-kuma-form'
 
 export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
   const { t } = useTranslation()
-  const updateOption = useUpdateOption()
+  const { updateOption, isEnabled, toggleEnabled } = useContentVisibility(
+    enabled,
+    'console_setting.uptime_kuma_enabled'
+  )
   const uptimeKumaSchema = createUptimeKumaSchema(t)
   const [groups, setGroups] = useContentRows<UptimeKumaGroup>(data)
-  const [isEnabled, setIsEnabled] = useContentDraft(enabled)
   const [hasChanges, setHasChanges] = useState(false)
-  const [showDialog, setShowDialog] = useState(false)
-  const [editingGroup, setEditingGroup] = useState<UptimeKumaGroup | null>(null)
 
+  const editor = useContentRowEditor<UptimeKumaFormValues>(groups, setGroups)
   const form = useForm<UptimeKumaFormValues>({
     resolver: zodResolver(uptimeKumaSchema),
     defaultValues: {
@@ -96,54 +99,32 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
     },
   })
 
-  const handleToggleEnabled = async (checked: boolean) => {
-    try {
-      await updateOption.mutateAsync({
-        key: 'console_setting.uptime_kuma_enabled',
-        value: checked,
-      })
-      setIsEnabled(checked)
-      toast.success(t('Setting saved'))
-    } catch (error) {
-      handleServerError(error, t('Failed to update setting'))
-    }
-  }
-
   const handleAdd = () => {
-    setEditingGroup(null)
+    editor.begin(null)
     form.reset({
       categoryName: '',
       url: '',
       slug: '',
     })
-    setShowDialog(true)
   }
 
   const handleEdit = (group: UptimeKumaGroup) => {
-    setEditingGroup(group)
+    editor.begin(group)
     form.reset({
       categoryName: group.categoryName,
       url: group.url,
       slug: group.slug,
     })
-    setShowDialog(true)
   }
 
   const handleSubmitForm = (values: UptimeKumaFormValues) => {
-    if (editingGroup) {
-      setGroups((prev) =>
-        prev.map((item) =>
-          item.id === editingGroup.id ? { ...item, ...values } : item
-        )
-      )
-      toast.success(t('Group updated. Click "Save Settings" to apply.'))
-    } else {
-      const newId = nextContentRowId(groups)
-      setGroups((prev) => [...prev, { id: newId, ...values }])
-      toast.success(t('Group added. Click "Save Settings" to apply.'))
-    }
+    if (!editor.apply(values)) return
     setHasChanges(true)
-    setShowDialog(false)
+    toast.success(
+      editor.row
+        ? t('Group updated. Click "Save Settings" to apply.')
+        : t('Group added. Click "Save Settings" to apply.')
+    )
   }
 
   const handleSaveAll = async () => {
@@ -168,7 +149,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
           'No Uptime Kuma groups yet. Click "Add Group" to create one.'
         )}
         enabled={isEnabled}
-        onToggle={handleToggleEnabled}
+        onToggle={toggleEnabled}
         dirty={hasChanges}
         saving={updateOption.isPending}
         onAdd={handleAdd}
@@ -215,12 +196,10 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
       />
 
       <Dialog
-        open={showDialog}
-        onOpenChange={setShowDialog}
+        open={editor.active}
+        onOpenChange={editor.onOpenChange}
         title={
-          editingGroup
-            ? t('Edit Uptime Kuma Group')
-            : t('Add Uptime Kuma Group')
+          editor.row ? t('Edit Uptime Kuma Group') : t('Add Uptime Kuma Group')
         }
         description={t(
           'Configure monitoring status page groups for the dashboard'
@@ -229,15 +208,11 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
         bodyClassName='space-y-4'
         footer={
           <>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => setShowDialog(false)}
-            >
+            <Button type='button' variant='outline' onClick={editor.close}>
               {t('Cancel')}
             </Button>
             <Button type='submit' form={UPTIME_KUMA_FORM_ID}>
-              {editingGroup ? t('Update') : t('Add')}
+              {editor.row ? t('Update') : t('Add')}
             </Button>
           </>
         }

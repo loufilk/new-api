@@ -17,9 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { useContentRows } from '../use-content-draft'
+import { useContentRowEditor, useContentRows } from '../use-content-draft'
 import { nextContentRowId, parseContentRows } from '../utils'
 
 describe('content editor row identity', () => {
@@ -67,4 +67,27 @@ it('retains local row edits until the stored option changes', () => {
   expect(view.result.current[0][0].value).toBe('draft')
   view.rerender({ data: JSON.stringify([{ id: 1, value: 'updated' }]) })
   expect(view.result.current[0][0].value).toBe('updated')
+})
+
+it('ignores late validation for a closed dialog and retains new rows added during validation', () => {
+  const row = { id: 2, value: 'original', extra: 'historical' }
+  const replace = vi.fn()
+  const view = renderHook(
+    ({ rows }) => useContentRowEditor<{ value: string }>(rows, replace),
+    { initialProps: { rows: [row] } }
+  )
+  act(() => view.result.current.begin(row))
+  const late = view.result.current.apply
+  act(() => view.result.current.close())
+  act(() => view.result.current.begin(row))
+  expect(late({ value: 'late' })).toBe(false)
+  expect(replace).not.toHaveBeenCalled()
+  const submit = view.result.current.apply
+  const newRow = { ...row, id: 3 }
+  view.rerender({ rows: [row, newRow] })
+  act(() => expect(submit({ value: 'updated' })).toBe(true))
+  expect(replace).toHaveBeenLastCalledWith([
+    { ...row, value: 'updated' },
+    newRow,
+  ])
 })

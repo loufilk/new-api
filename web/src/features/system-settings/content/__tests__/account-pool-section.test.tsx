@@ -95,7 +95,9 @@ test('root explicitly saves the accessible default-off switch without changing u
       value: true,
     })
   )
-  expect(await screen.findByText('Setting updated successfully')).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByText('Setting updated successfully')).toBeVisible()
+  )
   expect(client.getQueryData(['status'])).toMatchObject({
     account_pool_enabled: true,
   })
@@ -194,7 +196,9 @@ test('a pending save disables both the switch and save action against repeated c
   await user.click(save)
   expect(put).toHaveBeenCalledTimes(1)
   resolve({ data: { success: true } })
-  expect(await screen.findByText('Setting updated successfully')).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByText('Setting updated successfully')).toBeVisible()
+  )
 })
 
 test('an unreachable current flag never exposes a cached editable setting', async () => {
@@ -240,6 +244,8 @@ test('saving disabled state removes already open diagnostic node details', async
   expect(await screen.findByText('42')).toBeVisible()
   await user.click(screen.getByRole('switch'))
   await user.click(screen.getByRole('button', { name: 'Save Changes' }))
-  expect(await screen.findByText('Setting updated successfully')).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByText('Setting updated successfully')).toBeVisible()
+  )
   await waitFor(() => expect(screen.queryByText('42')).not.toBeInTheDocument())
 })
