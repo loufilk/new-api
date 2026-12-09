@@ -2,6 +2,9 @@ package model
 
 import (
 	"context"
+	"database/sql"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -10,7 +13,6 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/pkg/privacy"
 	"github.com/QuantumNous/new-api/relaykit/dto"
-	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
 
@@ -646,13 +648,34 @@ func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
 	return tx, nil
 }
 
-func logPageTotal(tx *gorm.DB, skipTotal bool) (int64, error) {
-	if skipTotal {
-		return -1, nil
+// readLogPage keeps counted PostgreSQL pages in one snapshot. SkipTotal and
+// ClickHouse need no transaction; the former is always a single bounded read.
+func readLogPage(query *gorm.DB, filter LogFilter, order string, offset, limit int) ([]*Log, int64, error) {
+	query = query.Model(&Log{})
+	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
+		order = clickHouseLogOrder("logs.")
+	}
+	query = query.Order(order)
+	var logs []*Log
+	if filter.SkipTotal {
+		if err := query.Limit(limit).Offset(offset).Find(&logs).Error; err != nil {
+			return nil, 0, err
+		}
+		return logs, -1, nil
+	}
+	if !common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
+		return readPage[Log](query, offset, limit)
 	}
 	var total int64
-	err := tx.Session(&gorm.Session{}).Model(&Log{}).Count(&total).Error
-	return total, err
+	err := query.Transaction(func(tx *gorm.DB) error {
+		var err error
+		logs, total, err = readPage[Log](tx, offset, limit)
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, 0, err
+	}
+	return logs, total, nil
 }
 
 func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
@@ -677,62 +700,39 @@ func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (l
 	if err != nil {
 		return nil, 0, err
 	}
-	total, err = logPageTotal(tx, filter.SkipTotal)
+	logs, total, err = readLogPage(tx, filter, "logs.created_at desc, logs.id desc", startIdx, num)
 	if err != nil {
 		return nil, 0, err
 	}
-	order := "logs.created_at desc, logs.id desc"
-	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
-		order = clickHouseLogOrder("logs.")
-	}
-	err = tx.Order(order).Limit(num).Offset(startIdx).Find(&logs).Error
-	if err != nil {
-		return nil, 0, err
-	}
+
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
 		assignDisplayLogIds(logs, startIdx)
 	}
 
-	channelIds := types.NewSet[int]()
-	for _, log := range logs {
-		if log.ChannelId != 0 {
-			channelIds.Add(log.ChannelId)
+	names := make(map[int]string)
+	for _, entry := range logs {
+		if entry.ChannelId != 0 {
+			names[entry.ChannelId] = ""
 		}
 	}
-
-	if channelIds.Len() > 0 {
-		var channels []struct {
-			Id   int    `gorm:"column:id"`
-			Name string `gorm:"column:name"`
-		}
+	if len(names) > 0 {
 		if common.MemoryCacheEnabled {
-			// Cache get channel
-			for _, channelId := range channelIds.Items() {
+			for id := range names {
 				if err := ctx.Err(); err != nil {
 					return nil, 0, err
 				}
-				if cacheChannel, err := CacheGetChannel(channelId); err == nil {
-					channels = append(channels, struct {
-						Id   int    `gorm:"column:id"`
-						Name string `gorm:"column:name"`
-					}{
-						Id:   channelId,
-						Name: cacheChannel.Name,
-					})
+				if ch, err := CacheGetChannel(id); err == nil {
+					names[id] = ch.Name
 				}
 			}
 		} else {
-			// Bulk query channels from DB
-			if err = DB.WithContext(ctx).Table("channels").Select("id, name").Where("id IN ?", channelIds.Items()).Find(&channels).Error; err != nil {
+			names, err = readLogChannelNames(DB.WithContext(ctx).Where("id IN ?", slices.Collect(maps.Keys(names))))
+			if err != nil {
 				return logs, total, err
 			}
 		}
-		channelMap := make(map[int]string, len(channels))
-		for _, channel := range channels {
-			channelMap[channel.Id] = channel.Name
-		}
-		for i := range logs {
-			logs[i].ChannelName = channelMap[logs[i].ChannelId]
+		for _, entry := range logs {
+			entry.ChannelName = names[entry.ChannelId]
 		}
 	}
 
@@ -740,27 +740,41 @@ func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (l
 }
 
 func GetUserLogs(userId int, filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
-	tx, err := filter.apply(LOG_DB.Where("logs.user_id = ?", userId))
+	return GetUserLogsWithContext(context.Background(), userId, filter, startIdx, num)
+}
+
+func GetUserLogsWithContext(ctx context.Context, userId int, filter LogFilter, startIdx, num int) ([]*Log, int64, error) {
+	tx, err := filter.apply(LOG_DB.WithContext(ctx).Where("logs.user_id = ?", userId))
 	if err != nil {
 		return nil, 0, err
 	}
-	total, err = logPageTotal(tx, filter.SkipTotal)
-	if err != nil {
-		common.SysError(common.LogText("failed to count user logs: %s", err.Error()))
-		return nil, 0, common.NewMessage("Failed to query logs")
+	logs, total, err := readLogPage(tx, filter, "logs.id desc", startIdx, num)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, 0, ctxErr
 	}
-	order := "logs.id desc"
-	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
-		order = clickHouseLogOrder("logs.")
-	}
-	err = tx.Order(order).Limit(num).Offset(startIdx).Find(&logs).Error
 	if err != nil {
 		common.SysError(common.LogText("failed to search user logs: %s", err.Error()))
 		return nil, 0, common.NewMessage("Failed to query logs")
 	}
-
 	formatUserLogs(logs, startIdx)
 	return logs, total, err
+}
+
+// Read only the names requested by the page or export.
+func readLogChannelNames(db *gorm.DB) (map[int]string, error) {
+	query := db.Table("channels").Select("id, name")
+	var channels []struct {
+		Id   int
+		Name string
+	}
+	if err := query.Find(&channels).Error; err != nil {
+		return nil, err
+	}
+	names := make(map[int]string, len(channels))
+	for _, ch := range channels {
+		names[ch.Id] = ch.Name
+	}
+	return names, nil
 }
 
 // StreamAllLogs calls fn with each log matching filter, newest first, as an
@@ -775,15 +789,32 @@ func StreamAllLogs(ctx context.Context, filter LogFilter, role int, fn func(*Log
 	if role >= common.RoleRootUser {
 		visibility = logOtherVisibilityRoot
 	}
-	channelNames := make(map[int]string)
+	cached := common.MemoryCacheEnabled
+	names := make(map[int]string)
+	if !cached {
+		// Resolve names before taking a log cursor: both databases may share
+		// the same pool and the cursor may hold its only available connection.
+		metadata := DB.WithContext(ctx)
+		if common.UsingLogDatabase(common.DatabaseTypePostgreSQL) && metadata.Statement.ConnPool == tx.Statement.ConnPool {
+			// Resolve only channels used by this export when both tables are in
+			// the same database. Clone the scope so the log cursor keeps its projection.
+			referenced := tx.Session(&gorm.Session{}).Model(&Log{}).Select("logs.channel_id").Where("logs.channel_id <> 0")
+			metadata = metadata.Where("id IN (?)", referenced)
+		}
+		names, err = readLogChannelNames(metadata)
+		if err != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// Names are optional export metadata; unresolved IDs keep the empty name.
+	}
 	return streamLogs(tx, "logs.created_at desc, logs.id desc", func(log *Log) error {
 		if log.ChannelId != 0 {
-			name, ok := channelNames[log.ChannelId]
-			if !ok {
-				if channel, err := CacheGetChannel(log.ChannelId); err == nil {
-					name = channel.Name
+			name, ok := names[log.ChannelId]
+			if cached && !ok {
+				if ch, err := CacheGetChannel(log.ChannelId); err == nil {
+					name = ch.Name
 				}
-				channelNames[log.ChannelId] = name
+				names[log.ChannelId] = name
 			}
 			log.ChannelName = name
 		}

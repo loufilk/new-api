@@ -69,9 +69,9 @@ func TestAdminLogQueryBranchesUseCallerContext(t *testing.T) {
 		})
 	}
 	list := quotaReportSourceBody(t, "model/log.go", "getAllLogs")
-	counts := quotaReportSourceCalls(t, list, "logPageTotal")
+	counts := quotaReportSourceCalls(t, list, "readLogPage")
 	require.Len(t, counts, 1)
-	require.Len(t, counts[0].Args, 2)
+	require.Len(t, counts[0].Args, 5)
 	assert.Equal(t, "tx", quotaReportSourceExpr(t, counts[0].Args[0]), "count must share the context-bearing page query")
 	stat := quotaReportSourceBody(t, "model/log.go", "SumUsedQuotaWithContext")
 	aggregates := quotaReportSourceCalls(t, stat, "SumUsedQuotaAt")
