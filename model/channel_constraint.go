@@ -104,9 +104,6 @@ func ordinaryRelayFilter(filter dto.ChannelFilter) bool {
 }
 
 func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilter, filters []dto.ChannelFilter, cachedConfig *kitdto.AdvancedCustomConfig) bool {
-	if ordinaryRelayFilter(filter) && acceptsOrdinaryRelay(ch.Type) {
-		return true
-	}
 	advancedConfig := func() *kitdto.AdvancedCustomConfig {
 		if cachedConfig != nil {
 			return cachedConfig
@@ -115,7 +112,7 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 	}
 	switch filter.Kind {
 	case dto.FilterRequestPath:
-		if filter.RequestPath == "" {
+		if filter.RequestPath == "" || acceptsOrdinaryRelay(ch.Type) {
 			return true
 		}
 		if ch.Type == constant.ChannelTypeCodex {

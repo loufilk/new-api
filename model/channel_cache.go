@@ -276,24 +276,21 @@ func RunChannelCacheSync(ctx context.Context, frequency int) {
 // dynamic constraints re-run every filter. A subset can reuse the weight table
 // only if the surviving IDs match exactly (including order and multiplicity).
 func cachedRouteCandidates(ids []int, model string, filters []dto.ChannelFilter) ([]int, *cachedChannelRoutes) {
-	var full *cachedChannelRoutes
-	if len(ids) > 1 {
+	if len(ids) > 1 && !slices.ContainsFunc(filters, func(f dto.ChannelFilter) bool { return !ordinaryRelayFilter(f) }) {
 		if v, ok := channelRouteTables.Load(channelRouteCacheKey{first: &ids[0]}); ok {
-			full = v.(*cachedChannelRoutes)
-			if len(filters) == 0 || full.ordinary && !slices.ContainsFunc(filters, func(f dto.ChannelFilter) bool { return !ordinaryRelayFilter(f) }) {
+			full := v.(*cachedChannelRoutes)
+			if len(filters) == 0 || full.ordinary {
 				return ids, full
 			}
 		}
 	}
 	kept, _ := filterCandidateIDs(ids, model, filters)
-	if len(kept) == len(ids) {
-		return kept, full
-	}
 	if len(kept) > 1 {
-		if v, ok := channelRouteTables.Load(channelRouteCacheKey{first: &ids[0], subset: true}); ok {
-			subset := v.(*cachedChannelRoutes)
-			if slices.Equal(kept, subset.members) {
-				return kept, subset
+		key := channelRouteCacheKey{first: &ids[0], subset: len(kept) != len(ids)}
+		if v, ok := channelRouteTables.Load(key); ok {
+			cached := v.(*cachedChannelRoutes)
+			if !key.subset || slices.Equal(kept, cached.members) {
+				return kept, cached
 			}
 		}
 	}
