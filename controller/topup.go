@@ -637,28 +637,28 @@ func RequestAmount(c *gin.Context) {
 }
 
 func GetUserTopUps(c *gin.Context) {
-	userId := c.GetInt("id")
-	pageInfo := common.GetPageQuery(c)
-	keyword := c.Query("keyword")
+	userID := c.GetInt("id")
+	listTopUps(c, &userID)
+}
 
-	var (
-		topups []*model.TopUp
-		total  int64
-		err    error
-	)
-	if keyword != "" {
-		topups, total, err = model.SearchUserTopUps(userId, keyword, pageInfo)
-	} else {
-		topups, total, err = model.GetUserTopUps(userId, pageInfo)
+func GetAllTopUps(c *gin.Context) {
+	listTopUps(c, nil)
+}
+
+func listTopUps(c *gin.Context, userID *int) {
+	page := common.GetPageQuery(c)
+	var search *string
+	if keyword := c.Query("keyword"); keyword != "" {
+		search = &keyword
 	}
+	rows, total, err := model.ListTopUps(c.Request.Context(), userID, search, page)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(topups)
-	common.ApiSuccess(c, pageInfo)
+	page.SetTotal(int(total))
+	page.SetItems(rows)
+	common.ApiSuccess(c, page)
 }
 
 func GetRechargeHistory(c *gin.Context) {
@@ -681,31 +681,6 @@ func GetRechargeHistory(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, history)
-}
-
-// GetAllTopUps 管理员获取全平台充值记录
-func GetAllTopUps(c *gin.Context) {
-	pageInfo := common.GetPageQuery(c)
-	keyword := c.Query("keyword")
-
-	var (
-		topups []*model.TopUp
-		total  int64
-		err    error
-	)
-	if keyword != "" {
-		topups, total, err = model.SearchAllTopUps(keyword, pageInfo)
-	} else {
-		topups, total, err = model.GetAllTopUps(pageInfo)
-	}
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(topups)
-	common.ApiSuccess(c, pageInfo)
 }
 
 type AdminCompleteTopupRequest struct {

@@ -120,3 +120,45 @@ func TestRechargeHistoryFiltersOnlyOwnersOrders(t *testing.T) {
 	require.NoError(t, db.First(&stored, "id = ?", "USDT_002").Error)
 	require.Equal(t, model.USDTPending, stored.Status)
 }
+
+func TestTopUpListHTTPScopesPostgres(t *testing.T) {
+	db := setupNewUserBenefitControllerPostgres(t)
+	for i, userID := range []int{7, 9, 7} {
+		row := model.TopUp{UserId: userID, TradeNo: fmt.Sprintf("TX-%d", i), CreateTime: time.Now().Unix()}
+		require.NoError(t, db.Create(&row).Error)
+	}
+	mux := gin.New()
+	mux.Use(func(c *gin.Context) { c.Set("id", 7); c.Next() })
+	mux.GET("/self/topup", GetUserTopUps)
+	mux.GET("/topup", GetAllTopUps)
+	for _, tc := range []struct {
+		url   string
+		total int
+		order string
+	}{
+		{"/self/topup?p=2&page_size=1", 2, "TX-0"},
+		{"/topup?p=2&page_size=1", 3, "TX-1"},
+		{"/self/topup?keyword=TX-1", 0, ""},
+		{"/topup?keyword=TX-1", 1, "TX-1"},
+	} {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.url, nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		var body struct {
+			Success bool
+			Data    struct {
+				Total int
+				Items []model.TopUp
+			}
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		require.True(t, body.Success)
+		require.Equal(t, tc.total, body.Data.Total)
+		if tc.order == "" {
+			require.Empty(t, body.Data.Items)
+		} else {
+			require.Len(t, body.Data.Items, 1)
+			require.Equal(t, tc.order, body.Data.Items[0].TradeNo)
+		}
+	}
+}

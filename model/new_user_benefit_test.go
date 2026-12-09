@@ -539,3 +539,110 @@ func TestNewUserBenefitUpgradePreservesOrdinaryTopUpsAndWalletPostgres(t *testin
 	assert.Zero(t, benefitTableCount(t, &NewUserBenefitOrder{}))
 	assert.EqualValues(t, 1, benefitTableCount(t, &PaymentReceipt{}))
 }
+
+func TestTopUpHistoryScopesAndPageTotalsPostgres(t *testing.T) {
+	db := newUserBenefitConfigFixture(t)
+	require.NoError(t, db.AutoMigrate(&TopUp{}))
+	now := common.GetTimestamp()
+	for _, row := range []TopUp{
+		{UserId: 7, TradeNo: "PAY_old", CreateTime: now - topUpQueryWindowSeconds - 60},
+		{UserId: 7, TradeNo: "PAY_!1", CreateTime: now},
+		{UserId: 8, TradeNo: "PAY_!2", CreateTime: now},
+		{UserId: 0, TradeNo: "PAY_zero", CreateTime: now},
+		{UserId: 7, TradeNo: "PAY_other", CreateTime: now},
+	} {
+		require.NoError(t, db.Create(&row).Error)
+	}
+	id, zero := 7, 0
+	exact, pattern, bad := "PAY_!1", "PAY_!%", "%%"
+	for _, tc := range []struct {
+		name       string
+		owner      *int
+		search     *string
+		page, size int
+		want       []string
+		total      int64
+	}{
+		{"owner", &id, nil, 1, 1, []string{"PAY_other"}, 2},
+		{"short_last", &id, nil, 1, 3, []string{"PAY_other", "PAY_!1"}, 2},
+		{"past_last", &id, nil, 5, 2, nil, 2},
+		{"user_zero", &zero, nil, 1, 10, []string{"PAY_zero"}, 1},
+		{"admin_history", nil, nil, 3, 2, []string{"PAY_old"}, 5},
+		{"literal", nil, &exact, 1, 10, []string{"PAY_!1"}, 1},
+		{"wildcard", &id, &pattern, 1, 10, []string{"PAY_!1"}, 1},
+		{"empty_first", &zero, &pattern, 1, 10, nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows, total, err := ListTopUps(t.Context(), tc.owner, tc.search, &common.PageInfo{Page: tc.page, PageSize: tc.size})
+			require.NoError(t, err)
+			assert.Equal(t, tc.total, total)
+			require.Len(t, rows, len(tc.want))
+			for i, row := range rows {
+				assert.Equal(t, tc.want[i], row.TradeNo)
+			}
+		})
+	}
+	page := &common.PageInfo{Page: 1, PageSize: 2}
+	rows, total, err := ListTopUps(t.Context(), nil, &bad, page)
+	require.Error(t, err)
+	assert.Nil(t, rows)
+	assert.Zero(t, total)
+	require.NoError(t, db.Exec("INSERT INTO top_ups (trade_no, user_id, create_time) SELECT 'BULK-' || i, 7, ? FROM generate_series(1,10001) AS i", now).Error)
+	rows, total, err = SearchUserTopUps(id, "BULK-%", page)
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	assert.EqualValues(t, 10001, total)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	rows, total, err = ListTopUps(ctx, nil, nil, page)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Nil(t, rows)
+	assert.Zero(t, total)
+}
+
+func TestTopUpHistorySnapshotDuringRewardUpdatePostgres(t *testing.T) {
+	config := newUserBenefitFixture(t)
+	next := *config
+	next.PaymentIdentityCheckEnabled = true
+	config, err := UpdateNewUserBenefitConfig(t.Context(), config.Version, 7, next)
+	require.NoError(t, err)
+	for _, id := range []int{1, 2} {
+		order := paymentIdentityBenefitOrder(t, config, id)
+		_, err := RechargeEpay(order.TradeNo, "alipay", "0.10", "", newUserBenefitTestFacts(order))
+		require.NoError(t, err)
+	}
+	// Commit on a separate connection after the page is read, before count and rewards.
+	inject := true
+	rewardReads := 0
+	cb := DB.Callback().Query()
+	require.NoError(t, cb.After("gorm:query").Register("test:topup_snapshot", func(tx *gorm.DB) {
+		if tx.Statement.Table == "new_user_benefit_rewards" {
+			rewardReads++
+		}
+		if tx.Statement.Table != "top_ups" || !inject {
+			return
+		}
+		inject = false
+		dbErr := DB.Transaction(func(writer *gorm.DB) error {
+			if err := writer.Create(&TopUp{UserId: 3, TradeNo: "NEW"}).Error; err != nil {
+				return err
+			}
+			return writer.Exec("DELETE FROM new_user_benefit_rewards WHERE user_id = ?", 1).Error
+		})
+		require.NoError(t, dbErr)
+	}))
+	t.Cleanup(func() { require.NoError(t, cb.Remove("test:topup_snapshot")) })
+	rows, total, err := GetAllTopUps(&common.PageInfo{Page: 1, PageSize: 2})
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, total)
+	require.Len(t, rows, 2)
+	for _, row := range rows {
+		assert.Equal(t, NewUserBenefitRewardPending, row.NewUserBenefitRewardStatus)
+		assert.Equal(t, 5000, row.NewUserBenefitCreditedQuota)
+	}
+	assert.Equal(t, 1, rewardReads)
+	rows, total, err = GetAllTopUps(&common.PageInfo{Page: 1, PageSize: 10})
+	require.ErrorIs(t, err, ErrNewUserBenefitOrderConflict)
+	assert.Nil(t, rows)
+	assert.Zero(t, total)
+}

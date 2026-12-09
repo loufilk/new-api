@@ -42,7 +42,7 @@ type NewUserBenefitPaymentIdentity struct {
 func (*NewUserBenefitPaymentIdentity) BeforeUpdate(*gorm.DB) error { return ErrLedgerImmutable }
 func (*NewUserBenefitPaymentIdentity) BeforeDelete(*gorm.DB) error { return ErrLedgerImmutable }
 
-func hydrateNewUserBenefitRewardTx(tx *gorm.DB, order *NewUserBenefitOrder, topUp *TopUp) error {
+func applyNewUserBenefitReward(order *NewUserBenefitOrder, topUp *TopUp, reward *NewUserBenefitReward) error {
 	if order.RiskPolicyVersion == 0 {
 		order.RequireVerifiedEmail, order.RequireTurnstile, order.NetworkLimitEnabled = true, true, true
 	}
@@ -53,11 +53,7 @@ func hydrateNewUserBenefitRewardTx(tx *gorm.DB, order *NewUserBenefitOrder, topU
 		order.RewardStatus = NewUserBenefitRewardGranted
 		return nil
 	}
-	var reward NewUserBenefitReward
-	if err := tx.First(&reward, order.UserID).Error; err != nil {
-		return ErrNewUserBenefitOrderConflict
-	}
-	if reward.TradeNo != order.TradeNo {
+	if reward == nil || reward.UserID != order.UserID || reward.TradeNo != order.TradeNo {
 		return ErrNewUserBenefitOrderConflict
 	}
 	order.RewardStatus, order.RewardReason, order.GrantedAt = reward.Status, reward.Reason, reward.GrantedAt

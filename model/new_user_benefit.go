@@ -282,7 +282,13 @@ func getNewUserBenefitOrderTx(tx *gorm.DB, userID int) (*NewUserBenefitOrder, er
 	if err := validateNewUserBenefitOrder(&order, &topUp); err != nil {
 		return nil, err
 	}
-	if err := hydrateNewUserBenefitRewardTx(tx, &order, &topUp); err != nil {
+	var reward NewUserBenefitReward
+	if topUp.Status == common.TopUpStatusSuccess && order.PaymentIdentityCheckEnabled {
+		if err := tx.First(&reward, order.UserID).Error; err != nil {
+			return nil, ErrNewUserBenefitOrderConflict
+		}
+	}
+	if err := applyNewUserBenefitReward(&order, &topUp, &reward); err != nil {
 		return nil, err
 	}
 	return &order, nil
@@ -309,6 +315,23 @@ func hydrateNewUserBenefitTopUpsTx(tx *gorm.DB, topUps []*TopUp) error {
 	for i := range orders {
 		byTrade[orders[i].TradeNo] = &orders[i]
 	}
+	var rewardUsers []int
+	for _, topUp := range topUps {
+		order := byTrade[topUp.TradeNo]
+		if topUp.NewUserBenefit && topUp.Status == common.TopUpStatusSuccess && order != nil && order.PaymentIdentityCheckEnabled {
+			rewardUsers = append(rewardUsers, order.UserID)
+		}
+	}
+	rewardsByUser := make(map[int]*NewUserBenefitReward, len(rewardUsers))
+	if len(rewardUsers) > 0 {
+		var rewards []NewUserBenefitReward
+		if err := tx.Where("user_id IN ?", rewardUsers).Find(&rewards).Error; err != nil {
+			return ErrNewUserBenefitOrderConflict
+		}
+		for i := range rewards {
+			rewardsByUser[rewards[i].UserID] = &rewards[i]
+		}
+	}
 	for _, topUp := range topUps {
 		if !topUp.NewUserBenefit {
 			continue
@@ -317,7 +340,7 @@ func hydrateNewUserBenefitTopUpsTx(tx *gorm.DB, topUps []*TopUp) error {
 		if err := validateNewUserBenefitOrder(order, topUp); err != nil {
 			return err
 		}
-		if err := hydrateNewUserBenefitRewardTx(tx, order, topUp); err != nil {
+		if err := applyNewUserBenefitReward(order, topUp, rewardsByUser[order.UserID]); err != nil {
 			return err
 		}
 		topUp.NewUserBenefitRewardStatus, topUp.NewUserBenefitRewardReason = order.RewardStatus, order.RewardReason

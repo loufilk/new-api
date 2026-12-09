@@ -1,6 +1,8 @@
 package model
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strconv"
@@ -487,169 +489,67 @@ func topUpQueryCutoff() int64 {
 	return common.GetTimestamp() - topUpQueryWindowSeconds
 }
 
-func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
-	// Start transaction
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
+func GetUserTopUps(userID int, page *common.PageInfo) ([]*TopUp, int64, error) {
+	return ListTopUps(context.Background(), &userID, nil, page)
+}
+
+func GetAllTopUps(page *common.PageInfo) ([]*TopUp, int64, error) {
+	return ListTopUps(context.Background(), nil, nil, page)
+}
+
+func SearchUserTopUps(userID int, keyword string, page *common.PageInfo) ([]*TopUp, int64, error) {
+	return ListTopUps(context.Background(), &userID, &keyword, page)
+}
+
+func SearchAllTopUps(keyword string, page *common.PageInfo) ([]*TopUp, int64, error) {
+	return ListTopUps(context.Background(), nil, &keyword, page)
+}
+
+// ListTopUps returns an exact total and hydrates benefit fields from the same snapshot.
+// A nil userID selects the administrator view. Every supplied ID has a 30-day window.
+func ListTopUps(ctx context.Context, userID *int, keyword *string, page *common.PageInfo) ([]*TopUp, int64, error) {
+	if page == nil {
+		return nil, 0, common.NewMessage("Invalid parameters")
 	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
+	var rows []*TopUp
+	var total int64
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		query := tx.Model(&TopUp{})
+		if userID != nil {
+			query = query.Where("user_id = ? AND create_time >= ?", *userID, topUpQueryCutoff())
 		}
-	}()
+		if keyword != nil && *keyword != "" {
+			pattern, err := sanitizeLikePattern(*keyword)
+			if err != nil {
+				return err
+			}
+			query = query.Where("trade_no LIKE ? ESCAPE '!'", pattern)
+		}
 
-	cutoff := topUpQueryCutoff()
-
-	// Get total count within transaction
-	err = tx.Model(&TopUp{}).Where("user_id = ? AND create_time >= ?", userId, cutoff).Count(&total).Error
+		offset, limit := page.GetStartIdx(), page.GetPageSize()
+		err := query.Session(&gorm.Session{}).Order("id desc").Limit(limit).Offset(offset).Find(&rows).Error
+		if err == nil {
+			// A short nonempty page (or an empty first page) proves the total.
+			// An empty later page can lie arbitrarily far beyond the last row.
+			if offset >= 0 && len(rows) < limit && (offset == 0 || len(rows) > 0) {
+				total = int64(offset) + int64(len(rows))
+			} else {
+				err = query.Count(&total).Error
+			}
+		}
+		if err != nil {
+			if keyword != nil {
+				common.SysError(common.LogText("failed to search topups: %s", err.Error()))
+				return common.NewMessage("Failed to search top-up records")
+			}
+			return err
+		}
+		return hydrateNewUserBenefitTopUpsTx(tx, rows)
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		tx.Rollback()
 		return nil, 0, err
 	}
-
-	// Get paginated topups within same transaction
-	err = tx.Where("user_id = ? AND create_time >= ?", userId, cutoff).Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	// Commit transaction
-	if err = hydrateNewUserBenefitTopUpsTx(tx, topups); err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
-	return topups, total, nil
-}
-
-// GetAllTopUps 获取全平台的充值记录（管理员使用，不限制时间窗口）
-func GetAllTopUps(pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	if err = tx.Model(&TopUp{}).Count(&total).Error; err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	if err = tx.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error; err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-	if err = hydrateNewUserBenefitTopUpsTx(tx, topups); err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
-	return topups, total, nil
-}
-
-// searchTopUpCountHardLimit 搜索充值记录时 COUNT 的安全上限，
-// 防止对超大表执行无界 COUNT 触发 DoS。
-const searchTopUpCountHardLimit = 10000
-
-// SearchUserTopUps 按订单号搜索某用户的充值记录
-func SearchUserTopUps(userId int, keyword string, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	query := tx.Model(&TopUp{}).Where("user_id = ? AND create_time >= ?", userId, topUpQueryCutoff())
-	if keyword != "" {
-		pattern, perr := sanitizeLikePattern(keyword)
-		if perr != nil {
-			tx.Rollback()
-			return nil, 0, perr
-		}
-		query = query.Where("trade_no LIKE ? ESCAPE '!'", pattern)
-	}
-
-	if err = query.Limit(searchTopUpCountHardLimit).Count(&total).Error; err != nil {
-		tx.Rollback()
-		common.SysError(common.LogText("failed to count search topups: %s", err.Error()))
-		return nil, 0, common.NewMessage("Failed to search top-up records")
-	}
-
-	if err = query.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error; err != nil {
-		tx.Rollback()
-		common.SysError(common.LogText("failed to search topups: %s", err.Error()))
-		return nil, 0, common.NewMessage("Failed to search top-up records")
-	}
-	if err = hydrateNewUserBenefitTopUpsTx(tx, topups); err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-	return topups, total, nil
-}
-
-// SearchAllTopUps 按订单号搜索全平台充值记录（管理员使用，不限制时间窗口）
-func SearchAllTopUps(keyword string, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	query := tx.Model(&TopUp{})
-	if keyword != "" {
-		pattern, perr := sanitizeLikePattern(keyword)
-		if perr != nil {
-			tx.Rollback()
-			return nil, 0, perr
-		}
-		query = query.Where("trade_no LIKE ? ESCAPE '!'", pattern)
-	}
-
-	if err = query.Limit(searchTopUpCountHardLimit).Count(&total).Error; err != nil {
-		tx.Rollback()
-		common.SysError(common.LogText("failed to count search topups: %s", err.Error()))
-		return nil, 0, common.NewMessage("Failed to search top-up records")
-	}
-
-	if err = query.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error; err != nil {
-		tx.Rollback()
-		common.SysError(common.LogText("failed to search topups: %s", err.Error()))
-		return nil, 0, common.NewMessage("Failed to search top-up records")
-	}
-	if err = hydrateNewUserBenefitTopUpsTx(tx, topups); err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-	return topups, total, nil
+	return rows, total, nil
 }
 
 // ManualCompleteTopUp 管理员手动完成订单并给用户充值
