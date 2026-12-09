@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -103,4 +104,43 @@ func TestLegacyUpstreamDiagnosticsAreOnlyVisibleToAdministrators(t *testing.T) {
 	root := formatLogOtherJSON(legacy, logOtherVisibilityRoot)
 	assert.Contains(t, root, `"root_info":{"secret":"root-only"}`)
 	assert.JSONEq(t, `{"request_path":"/v1/responses","cache_tokens":9007199254740993}`, formatLogOtherJSON(root, logOtherVisibilityUser))
+}
+
+func BenchmarkLogMetadataProjection(b *testing.B) {
+	// 256 diagnostics are already in their stored scope. Formatting a log for
+	// an administrator should not need to reparse the contents of that scope.
+	data := `{"cache_tokens":9007199254740993,"admin_info":{"steps":[` + strings.Repeat(`{"name":"parse","ok":true},`, 255) + `{"name":"end","ok":true}]}}`
+	for _, tc := range []struct {
+		name  string
+		value string
+		role  logOtherVisibility
+	}{
+		{"modern_admin", data, logOtherVisibilityAdmin}, {"legacy_admin", strings.Replace(data, "{", `{"channel_id":3,"request_policy":"fixture",`, 1), logOtherVisibilityAdmin},
+		{"modern_user", data, logOtherVisibilityUser}, {"short_admin", `{"cache_tokens":10}`, logOtherVisibilityAdmin},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+
+			b.ReportAllocs()
+			for b.Loop() {
+				if got := formatLogOtherJSON(tc.value, tc.role); got == "" {
+					b.Fatal("projection changed")
+				}
+			}
+		})
+	}
+}
+
+func TestLogMetadataPreservesScopeAndUntouchedBytes(t *testing.T) {
+	const modern = `{ "cache_tokens" : 9007199254740993, "admin_info" : {"trace":[1,2]} }`
+	assert.Equal(t, modern, formatLogOtherJSON(modern, logOtherVisibilityAdmin))
+	assert.Equal(t, modern, formatLogOtherJSON(modern, logOtherVisibilityRoot))
+	assert.Equal(t, `{"cache_tokens":9007199254740993}`, formatLogOtherJSON(modern, logOtherVisibilityUser))
+	// Moving a single legacy member to a new scope preserves the top-level
+	// map length but must still produce the normalized representation.
+	const legacy = `{"request_policy":{"id":9007199254740993}}`
+	assert.Equal(t, `{"admin_info":{"request_policy":{"id":9007199254740993}}}`, formatLogOtherJSON(legacy, logOtherVisibilityAdmin))
+	const broken = `{"admin_info":`
+	assert.Equal(t, "{}", formatLogOtherJSON(broken, logOtherVisibilityUser))
+	assert.Equal(t, "{}", formatLogOtherJSON(broken, logOtherVisibilityAdmin))
+	assert.Equal(t, broken, formatLogOtherJSON(broken, logOtherVisibilityRoot))
 }

@@ -218,25 +218,25 @@ func (o *LogOther) MarshalJSON() ([]byte, error) {
 }
 
 func normalizeLegacyAdminInfo(values map[string]json.RawMessage) bool {
-	adminInfo := make(map[string]json.RawMessage)
-	if rawAdminInfo, exists := values[logOtherAdminInfoKey]; exists {
-		_ = common.Unmarshal(rawAdminInfo, &adminInfo)
-	}
-	if adminInfo == nil {
-		adminInfo = make(map[string]json.RawMessage)
-	}
-	changed := false
+	var adminInfo map[string]json.RawMessage
 	for _, key := range legacyAdminLogOtherKeys {
 		value, exists := values[key]
 		if !exists {
 			continue
 		}
+		if adminInfo == nil {
+			if raw, exists := values[logOtherAdminInfoKey]; exists {
+				_ = common.Unmarshal(raw, &adminInfo)
+			}
+			if adminInfo == nil {
+				adminInfo = make(map[string]json.RawMessage)
+			}
+		}
 		if _, scoped := adminInfo[key]; !scoped {
 			adminInfo[key] = value
 		}
-		changed = true
 	}
-	if !changed {
+	if adminInfo == nil {
 		return false
 	}
 	encodedAdminInfo, err := common.Marshal(adminInfo)
@@ -266,44 +266,31 @@ func formatLogOtherJSON(value string, visibility logOtherVisibility) string {
 		return "{}"
 	}
 
-	changed := false
+	size := len(values)
+	normalized := false
 	if visibility == logOtherVisibilityUser {
-		for _, key := range []string{logOtherAdminInfoKey, logOtherRootInfoKey, logOtherAuditInfoKey} {
-			if _, exists := values[key]; exists {
-				delete(values, key)
-				changed = true
-			}
-		}
+		delete(values, logOtherAdminInfoKey)
+		delete(values, logOtherRootInfoKey)
+		delete(values, logOtherAuditInfoKey)
 		for _, key := range legacySensitiveLogOtherKeys {
-			if _, exists := values[key]; exists {
-				delete(values, key)
-				changed = true
-			}
+			delete(values, key)
 		}
 		for _, key := range legacyAdminLogOtherKeys {
-			if _, exists := values[key]; exists {
-				delete(values, key)
-				changed = true
-			}
+			delete(values, key)
 		}
-		if rawCode, exists := values["error_code"]; exists {
+		if raw, exists := values["error_code"]; exists {
 			var code string
-			if common.Unmarshal(rawCode, &code) != nil || !privacy.IsSafeErrorCode(code) {
+			if common.Unmarshal(raw, &code) != nil || !privacy.IsSafeErrorCode(code) {
 				delete(values, "error_code")
-				changed = true
 			}
 		}
 	} else {
-		changed = normalizeLegacyAdminInfo(values)
+		normalized = normalizeLegacyAdminInfo(values)
 		if visibility == logOtherVisibilityAdmin {
-			if _, exists := values[logOtherRootInfoKey]; exists {
-				delete(values, logOtherRootInfoKey)
-				changed = true
-			}
+			delete(values, logOtherRootInfoKey)
 		}
 	}
-
-	if !changed {
+	if !normalized && size == len(values) {
 		return value
 	}
 	formatted, err := common.Marshal(values)
