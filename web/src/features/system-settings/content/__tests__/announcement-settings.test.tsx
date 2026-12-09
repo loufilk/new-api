@@ -31,6 +31,9 @@ import { expect, test, vi } from 'vitest'
 import { api } from '@/lib/api'
 
 import { AnnouncementsSection } from '../announcements-section'
+import { ApiInfoSection } from '../api-info-section'
+import { FAQSection } from '../faq-section'
+import { UptimeKumaSection } from '../uptime-kuma-section'
 
 function renderSettings(data = '[]') {
   const client = new QueryClient({
@@ -39,13 +42,19 @@ function renderSettings(data = '[]') {
   const request = vi
     .spyOn(api, 'put')
     .mockResolvedValue({ data: { success: true } })
-  render(
+  const view = (value: string) => (
     <QueryClientProvider client={client}>
-      <AnnouncementsSection enabled data={data} />
+      <AnnouncementsSection enabled data={value} />
       <Toaster />
     </QueryClientProvider>
   )
-  return { client, request, user: userEvent.setup() }
+  const rendered = render(view(data))
+  return {
+    client,
+    request,
+    user: userEvent.setup(),
+    refresh: (value: string) => rendered.rerender(view(value)),
+  }
 }
 
 test('administrator adds a long multi-image announcement, previews it and explicitly saves the original Markdown', async () => {
@@ -183,3 +192,131 @@ test('deleting a selected announcement does not select a new row that reuses its
   expect(screen.getByRole('button', { name: /Delete.*0/ })).toBeDisabled()
   expect(request).not.toHaveBeenCalled()
 })
+
+test('a refreshed row cannot be removed by an earlier confirmation', async () => {
+  const data = (content: string) =>
+    JSON.stringify([
+      { id: 1, content, publishDate: '2026-11-01T00:00:00Z', type: 'default' },
+    ])
+  const { user, refresh, request } = renderSettings(data('Old announcement'))
+  const row = screen.getByRole('row', { name: /Old announcement/ })
+  await user.click(within(row).getByRole('button', { name: 'Open menu' }))
+  await user.click(await screen.findByRole('menuitem', { name: /Delete/ }))
+  expect(await screen.findByRole('alertdialog')).toBeVisible()
+  refresh(data('Replacement announcement'))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(
+    screen.getByRole('row', { name: /Replacement announcement/ })
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Save Settings' })).toBeDisabled()
+  expect(request).not.toHaveBeenCalled()
+})
+
+test('cancelling batch deletion leaves the selected announcements editable', async () => {
+  const entries = ['keep', 'remove A', 'remove B'].map((content, i) => ({
+    id: i + 1,
+    content,
+    publishDate: '2026-11-01T00:00:00Z',
+    type: 'default',
+  }))
+  const { user, request } = renderSettings(JSON.stringify(entries))
+  for (const name of ['remove A', 'remove B']) {
+    await user.click(
+      within(screen.getByRole('row', { name: new RegExp(name) })).getByRole(
+        'checkbox'
+      )
+    )
+  }
+  const bulk = screen.getByRole('button', { name: /Delete.*2/ })
+  await user.click(bulk)
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: 'Cancel',
+    })
+  )
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(bulk).toBeEnabled()
+  await user.click(bulk)
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: 'Delete',
+    })
+  )
+  await waitFor(() =>
+    expect(screen.queryByRole('row', { name: /remove A/ })).toBeNull()
+  )
+  expect(screen.queryByRole('row', { name: /remove B/ })).toBeNull()
+  expect(screen.getByRole('row', { name: /keep/ })).toBeVisible()
+  expect(request).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
+  expect(
+    JSON.parse((request.mock.calls[0][1] as { value: string }).value)
+  ).toEqual([entries[0]])
+})
+
+test.each([
+  {
+    name: 'FAQ',
+    Component: FAQSection,
+    key: 'console_setting.faq',
+    row: { question: 'Q', answer: 'A' },
+  },
+  {
+    name: 'API',
+    Component: ApiInfoSection,
+    key: 'console_setting.api_info',
+    row: {
+      url: 'https://example.test',
+      description: 'fixture',
+      route: '/v1',
+      color: 'blue',
+    },
+  },
+  {
+    name: 'Uptime Kuma',
+    Component: UptimeKumaSection,
+    key: 'console_setting.uptime_kuma_groups',
+    row: { categoryName: 'fixture', slug: 'test', url: 'https://example.test' },
+  },
+])(
+  '$name saves the same selected-row deletion to its own option',
+  async ({ Component, key, row }) => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    })
+    const request = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const data = JSON.stringify([
+      { id: 15, ...row },
+      { id: 23, ...row },
+    ])
+    render(
+      <QueryClientProvider client={client}>
+        <Component enabled data={data} />
+      </QueryClientProvider>
+    )
+    const user = userEvent.setup()
+    const [, first] = screen.getAllByRole('row')
+    await user.click(within(first).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /Delete.*1/ }))
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      })
+    )
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2))
+    expect(request).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/api/option/', {
+        key,
+        value: JSON.stringify([{ id: 23, ...row }]),
+      })
+    )
+  }
+)

@@ -23,14 +23,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { BadgeCell } from '@/components/data-table/core/badge-cell'
-import { StaticDataTable } from '@/components/data-table/static/static-data-table'
-import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
 import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Form,
   FormControl,
@@ -52,11 +48,9 @@ import {
 import { getBgColorClass } from '@/lib/colors'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
-import { ContentListActions } from './content-list-actions'
-import { useContentSelection } from './use-content-selection'
+import { ContentListEditor } from './content-list-editor'
 import { nextContentRowId, parseContentRows } from './utils'
 
 type ApiInfo = {
@@ -114,12 +108,9 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   )
   const [isEnabledDraft, setIsEnabledDraft] = useState<boolean | null>(null)
   const [showDialog, setShowDialog] = useState(false)
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingApiInfo, setEditingApiInfo] = useState<ApiInfo | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
   const apiInfoList = draftApiInfoList ?? parsedApiInfoList
   const isEnabled = isEnabledDraft ?? enabled
-  const { selected, toggleOne, toggleAll } = useContentSelection(apiInfoList)
 
   const hasChanges = draftApiInfoList !== null
 
@@ -168,41 +159,6 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
     setShowDialog(true)
   }
 
-  const handleDelete = (apiInfo: ApiInfo) => {
-    setEditingApiInfo(apiInfo)
-    setDeleteTarget('single')
-    setShowDeleteDialog(true)
-  }
-
-  const handleBatchDelete = () => {
-    if (selected.size === 0) {
-      toast.error(t('Please select items to delete'))
-      return
-    }
-    setDeleteTarget('batch')
-    setShowDeleteDialog(true)
-  }
-
-  const confirmDelete = () => {
-    if (deleteTarget === 'single' && editingApiInfo) {
-      toggleOne(editingApiInfo.id, false)
-      setDraftApiInfoList(
-        apiInfoList.filter((item) => item.id !== editingApiInfo.id)
-      )
-      toast.success(t('API info deleted. Click "Save Settings" to apply.'))
-    } else if (deleteTarget === 'batch') {
-      setDraftApiInfoList(apiInfoList.filter((item) => !selected.has(item.id)))
-      toggleAll(false)
-      toast.success(
-        t('{{count}} API entries deleted. Click "Save Settings" to apply.', {
-          count: selected.size,
-        })
-      )
-    }
-    setShowDeleteDialog(false)
-    setEditingApiInfo(null)
-  }
-
   const handleSubmitForm = (values: ApiInfoFormValues) => {
     if (editingApiInfo) {
       setDraftApiInfoList(
@@ -237,114 +193,85 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
 
   return (
     <SettingsSection title={t('API Addresses')}>
-      <div className='space-y-4'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <ContentListActions
-              addLabel={t('Add API')}
-              selectedCount={selected.size}
-              dirty={hasChanges}
-              saving={updateOption.isPending}
-              onAdd={handleAdd}
-              onDelete={handleBatchDelete}
-              onSave={handleSaveAll}
-            />
-          </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
-            className='py-0'
-          />
-        </div>
-
-        <StaticDataTable
-          data={apiInfoList}
-          getRowKey={(apiInfo) => apiInfo.id}
-          emptyContent={t('No API Domains yet. Click "Add API" to create one.')}
-          columns={[
-            {
-              id: 'select',
-              header: (
-                <Checkbox
-                  checked={
-                    selected.size === apiInfoList.length &&
-                    apiInfoList.length > 0
+      <ContentListEditor
+        rows={apiInfoList}
+        addLabel={t('Add API')}
+        emptyContent={t('No API Domains yet. Click "Add API" to create one.')}
+        enabled={isEnabled}
+        onToggle={handleToggleEnabled}
+        dirty={hasChanges}
+        saving={updateOption.isPending}
+        onAdd={handleAdd}
+        onEdit={handleEdit}
+        onSave={handleSaveAll}
+        onRemove={(remaining, single, count) => {
+          setDraftApiInfoList(remaining)
+          toast.success(
+            single
+              ? t('API info deleted. Click "Save Settings" to apply.')
+              : t(
+                  '{{count}} API entries deleted. Click "Save Settings" to apply.',
+                  {
+                    count,
                   }
-                  onCheckedChange={toggleAll}
+                )
+          )
+        }}
+        describeRemoval={(single, count) =>
+          single
+            ? t('This API shortcut will be removed from the list.')
+            : t('{{count}} API shortcuts will be removed from the list.', {
+                count,
+              })
+        }
+        columns={[
+          {
+            id: 'url',
+            header: t('URL'),
+            cellClassName: 'max-w-xs truncate font-mono text-sm',
+            cell: (apiInfo) => (
+              <BadgeCell>
+                <StatusBadge
+                  label={apiInfo.url}
+                  variant='neutral'
+                  copyable={false}
                 />
-              ),
-              className: 'w-12',
-              cell: (apiInfo) => (
-                <Checkbox
-                  checked={selected.has(apiInfo.id)}
-                  onCheckedChange={(checked) =>
-                    toggleOne(apiInfo.id, checked as boolean)
-                  }
+              </BadgeCell>
+            ),
+          },
+          {
+            id: 'route',
+            header: t('Route'),
+            cell: (apiInfo) => (
+              <BadgeCell>
+                <StatusBadge
+                  label={apiInfo.route}
+                  variant='neutral'
+                  copyable={false}
                 />
-              ),
-            },
-            {
-              id: 'url',
-              header: t('URL'),
-              cellClassName: 'max-w-xs truncate font-mono text-sm',
-              cell: (apiInfo) => (
-                <BadgeCell>
-                  <StatusBadge
-                    label={apiInfo.url}
-                    variant='neutral'
-                    copyable={false}
-                  />
-                </BadgeCell>
-              ),
-            },
-            {
-              id: 'route',
-              header: t('Route'),
-              cell: (apiInfo) => (
-                <BadgeCell>
-                  <StatusBadge
-                    label={apiInfo.route}
-                    variant='neutral'
-                    copyable={false}
-                  />
-                </BadgeCell>
-              ),
-            },
-            {
-              id: 'description',
-              header: t('Description'),
-              cellClassName: 'max-w-xs truncate',
-              cell: (apiInfo) => apiInfo.description,
-            },
-            {
-              id: 'color',
-              header: t('Color'),
-              cell: (apiInfo) => (
-                <div className='flex items-center gap-2'>
-                  <div
-                    className={`h-4 w-4 rounded-full ${getColorClass(apiInfo.color)}`}
-                  />
-                  <span className='text-sm capitalize'>{apiInfo.color}</span>
-                </div>
-              ),
-            },
-            {
-              id: 'actions',
-              header: t('Actions'),
-              cell: (apiInfo) => (
-                <StaticRowActions
-                  editLabel={t('Edit')}
-                  deleteLabel={t('Delete')}
-                  menuLabel={t('Open menu')}
-                  onEdit={() => handleEdit(apiInfo)}
-                  onDelete={() => handleDelete(apiInfo)}
+              </BadgeCell>
+            ),
+          },
+          {
+            id: 'description',
+            header: t('Description'),
+            cellClassName: 'max-w-xs truncate',
+            cell: (apiInfo) => apiInfo.description,
+          },
+          {
+            id: 'color',
+            header: t('Color'),
+            cell: (apiInfo) => (
+              <div className='flex items-center gap-2'>
+                <div
+                  className={`h-4 w-4 rounded-full ${getColorClass(apiInfo.color)}`}
                 />
-              ),
-            },
-          ]}
-        />
-      </div>
+                <span className='text-sm capitalize'>{apiInfo.color}</span>
+              </div>
+            ),
+          },
+        ]}
+      />
 
       <Dialog
         open={showDialog}
@@ -472,22 +399,6 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
           </form>
         </Form>
       </Dialog>
-
-      <ConfirmDialog
-        open={showDeleteDialog}
-        onOpenChange={setShowDeleteDialog}
-        title={t('Are you sure?')}
-        desc={
-          deleteTarget === 'single'
-            ? t('This API shortcut will be removed from the list.')
-            : t('{{count}} API shortcuts will be removed from the list.', {
-                count: selected.size,
-              })
-        }
-        confirmText={t('Delete')}
-        destructive
-        handleConfirm={confirmDelete}
-      />
     </SettingsSection>
   )
 }

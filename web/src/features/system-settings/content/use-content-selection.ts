@@ -18,7 +18,19 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMemo, useState } from 'react'
 
-export function useContentSelection(rows: readonly { id: number }[]) {
+export function useContentSelection<T extends { id: number }>(
+  rows: T[],
+  remove: (remaining: T[], single: boolean, count: number) => void
+) {
+  const [pending, setPending] = useState<{
+    source: T[]
+    ids: ReadonlySet<number>
+    single: boolean
+  } | null>(null)
+  // A refresh can reuse a numeric ID for different content. Ask for a new
+  // confirmation whenever the list being edited has changed.
+  if (pending && pending.source !== rows) setPending(null)
+
   const [ids, setIds] = useState<ReadonlySet<number>>(() => new Set())
   const selected = useMemo(
     () => new Set(rows.filter((row) => ids.has(row.id)).map((row) => row.id)),
@@ -39,5 +51,34 @@ export function useContentSelection(rows: readonly { id: number }[]) {
   function toggleAll(checked: boolean) {
     setIds(new Set(checked ? rows.map((row) => row.id) : []))
   }
-  return { selected, toggleOne, toggleAll }
+  function requestDelete(row?: T) {
+    const targets = row ? new Set([row.id]) : selected
+    if (targets.size) {
+      setPending({ source: rows, ids: targets, single: row !== undefined })
+    }
+  }
+  const dialog = {
+    open: pending !== null && pending.source === rows,
+    onOpenChange(open: boolean) {
+      if (!open) setPending(null)
+    },
+    handleConfirm() {
+      if (!pending || pending.source !== rows) return
+      remove(
+        rows.filter((row) => !pending.ids.has(row.id)),
+        pending.single,
+        pending.ids.size
+      )
+      setPending(null)
+    },
+  }
+  return {
+    selected,
+    toggleOne,
+    toggleAll,
+    requestDelete,
+    dialog,
+    deletingOne: pending?.single,
+    deleteCount: pending?.ids.size ?? 0,
+  }
 }

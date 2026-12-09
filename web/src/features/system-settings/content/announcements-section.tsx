@@ -23,14 +23,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { StaticDataTable } from '@/components/data-table/static/static-data-table'
-import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
 import { DateTimePicker } from '@/components/datetime-picker'
 import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Form,
   FormControl,
@@ -56,12 +52,10 @@ import { formatTimestampRelative } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { AnnouncementEditorTools } from '../components/announcement-editor-tools'
-import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
-import { ContentListActions } from './content-list-actions'
+import { ContentListEditor } from './content-list-editor'
 import { useContentDraft, useContentRows } from './use-content-draft'
-import { useContentSelection } from './use-content-selection'
 import { nextContentRowId } from './utils'
 
 type Announcement = {
@@ -144,12 +138,8 @@ export function AnnouncementsSection({
   const [isEnabled, setIsEnabled] = useContentDraft(enabled)
   const [hasChanges, setHasChanges] = useState(false)
   const [showDialog, setShowDialog] = useState(false)
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingAnnouncement, setEditingAnnouncement] =
     useState<Announcement | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
-
-  const { selected, toggleOne, toggleAll } = useContentSelection(announcements)
 
   const form = useForm<AnnouncementFormValues>({
     resolver: zodResolver(announcementSchema),
@@ -194,43 +184,6 @@ export function AnnouncementsSection({
       extra: announcement.extra || '',
     })
     setShowDialog(true)
-  }
-
-  const handleDelete = (announcement: Announcement) => {
-    setEditingAnnouncement(announcement)
-    setDeleteTarget('single')
-    setShowDeleteDialog(true)
-  }
-
-  const handleBatchDelete = () => {
-    if (selected.size === 0) {
-      toast.error(t('Please select items to delete'))
-      return
-    }
-    setDeleteTarget('batch')
-    setShowDeleteDialog(true)
-  }
-
-  const confirmDelete = () => {
-    if (deleteTarget === 'single' && editingAnnouncement) {
-      toggleOne(editingAnnouncement.id, false)
-      setAnnouncements((prev) =>
-        prev.filter((item) => item.id !== editingAnnouncement.id)
-      )
-      setHasChanges(true)
-      toast.success(t('Announcement deleted. Click "Save Settings" to apply.'))
-    } else if (deleteTarget === 'batch') {
-      setAnnouncements((prev) => prev.filter((item) => !selected.has(item.id)))
-      toggleAll(false)
-      setHasChanges(true)
-      toast.success(
-        t('{{count}} announcements deleted. Click "Save Settings" to apply.', {
-          count: selected.size,
-        })
-      )
-    }
-    setShowDeleteDialog(false)
-    setEditingAnnouncement(null)
   }
 
   const handleSubmitForm = (values: AnnouncementFormValues) => {
@@ -278,120 +231,91 @@ export function AnnouncementsSection({
 
   return (
     <SettingsSection title={t('Announcements')}>
-      <div className='space-y-4'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <ContentListActions
-              addLabel={t('Add Announcement')}
-              selectedCount={selected.size}
-              dirty={hasChanges}
-              saving={updateOption.isPending}
-              onAdd={handleAdd}
-              onDelete={handleBatchDelete}
-              onSave={handleSaveAll}
-            />
-          </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
-            className='py-0'
-          />
-        </div>
-
-        <StaticDataTable
-          data={sortedAnnouncements}
-          getRowKey={(announcement) => announcement.id}
-          emptyContent={t(
-            'No announcements yet. Click "Add Announcement" to create one.'
-          )}
-          columns={[
-            {
-              id: 'select',
-              header: (
-                <Checkbox
-                  checked={
-                    selected.size === announcements.length &&
-                    announcements.length > 0
-                  }
-                  onCheckedChange={toggleAll}
-                />
-              ),
-              className: 'w-12',
-              cell: (announcement) => (
-                <Checkbox
-                  checked={selected.has(announcement.id)}
-                  onCheckedChange={(checked) =>
-                    toggleOne(announcement.id, checked as boolean)
-                  }
-                />
-              ),
-            },
-            {
-              id: 'content',
-              header: t('Content'),
-              cellClassName: 'max-w-xs truncate',
-              cell: (announcement) => announcement.content,
-            },
-            {
-              id: 'publish-date',
-              header: t('Publish Date'),
-              cell: (announcement) => (
-                <div className='flex flex-col gap-1'>
-                  <span className='text-sm font-medium'>
-                    {formatTimestampRelative(
-                      new Date(announcement.publishDate).getTime(),
-                      'milliseconds',
-                      locale
-                    )}
-                  </span>
-                  <span className='text-muted-foreground text-xs'>
-                    {dayjs(announcement.publishDate).format(
-                      'YYYY-MM-DD HH:mm:ss'
-                    )}
-                  </span>
-                </div>
-              ),
-            },
-            {
-              id: 'type',
-              header: t('Type'),
-              cell: (announcement) => (
-                <StatusBadge
-                  label={
-                    typeOptions.find((opt) => opt.value === announcement.type)
-                      ?.label
-                  }
-                  variant={
-                    typeOptions.find((opt) => opt.value === announcement.type)
-                      ?.badgeVariant ?? 'neutral'
-                  }
-                  copyable={false}
-                />
-              ),
-            },
-            {
-              id: 'extra',
-              header: t('Extra'),
-              cellClassName: 'text-muted-foreground max-w-xs truncate',
-              cell: (announcement) => announcement.extra || '-',
-            },
-            {
-              id: 'actions',
-              header: t('Actions'),
-              cell: (announcement) => (
-                <StaticRowActions
-                  editLabel={t('Edit')}
-                  deleteLabel={t('Delete')}
-                  menuLabel={t('Open menu')}
-                  onEdit={() => handleEdit(announcement)}
-                  onDelete={() => handleDelete(announcement)}
-                />
-              ),
-            },
-          ]}
-        />
-      </div>
+      <ContentListEditor
+        rows={announcements}
+        displayRows={sortedAnnouncements}
+        addLabel={t('Add Announcement')}
+        emptyContent={t(
+          'No announcements yet. Click "Add Announcement" to create one.'
+        )}
+        enabled={isEnabled}
+        onToggle={handleToggleEnabled}
+        dirty={hasChanges}
+        saving={updateOption.isPending}
+        onAdd={handleAdd}
+        onEdit={handleEdit}
+        onSave={handleSaveAll}
+        onRemove={(remaining, single, count) => {
+          setAnnouncements(remaining)
+          setHasChanges(true)
+          toast.success(
+            single
+              ? t('Announcement deleted. Click "Save Settings" to apply.')
+              : t(
+                  '{{count}} announcements deleted. Click "Save Settings" to apply.',
+                  { count }
+                )
+          )
+        }}
+        describeRemoval={(single, count) =>
+          single
+            ? t('This announcement will be removed from the list.')
+            : t('{{count}} announcements will be removed from the list.', {
+                count,
+              })
+        }
+        columns={[
+          {
+            id: 'content',
+            header: t('Content'),
+            cellClassName: 'max-w-xs truncate',
+            cell: (announcement) => announcement.content,
+          },
+          {
+            id: 'publish-date',
+            header: t('Publish Date'),
+            cell: (announcement) => (
+              <div className='flex flex-col gap-1'>
+                <span className='text-sm font-medium'>
+                  {formatTimestampRelative(
+                    new Date(announcement.publishDate).getTime(),
+                    'milliseconds',
+                    locale
+                  )}
+                </span>
+                <span className='text-muted-foreground text-xs'>
+                  {dayjs(announcement.publishDate).format(
+                    'YYYY-MM-DD HH:mm:ss'
+                  )}
+                </span>
+              </div>
+            ),
+          },
+          {
+            id: 'type',
+            header: t('Type'),
+            cell: (announcement) => (
+              <StatusBadge
+                label={
+                  typeOptions.find((opt) => opt.value === announcement.type)
+                    ?.label
+                }
+                variant={
+                  typeOptions.find((opt) => opt.value === announcement.type)
+                    ?.badgeVariant ?? 'neutral'
+                }
+                copyable={false}
+              />
+            ),
+          },
+          {
+            id: 'extra',
+            header: t('Extra'),
+            cellClassName: 'text-muted-foreground max-w-xs truncate',
+            cell: (announcement) => announcement.extra || '-',
+          },
+        ]}
+      />
 
       <Dialog
         open={showDialog}
@@ -550,22 +474,6 @@ export function AnnouncementsSection({
           </form>
         </Form>
       </Dialog>
-
-      <ConfirmDialog
-        open={showDeleteDialog}
-        onOpenChange={setShowDeleteDialog}
-        title={t('Are you sure?')}
-        desc={
-          deleteTarget === 'single'
-            ? t('This announcement will be removed from the list.')
-            : t('{{count}} announcements will be removed from the list.', {
-                count: selected.size,
-              })
-        }
-        confirmText={t('Delete')}
-        destructive
-        handleConfirm={confirmDelete}
-      />
     </SettingsSection>
   )
 }
