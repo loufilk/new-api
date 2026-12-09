@@ -306,12 +306,10 @@ func UpdateScheduledChannelLocked(ctx context.Context, channelID int, update fun
 			updated.Keys = updated.GetKeys()
 			channelsIDM[channelID] = &updated
 		}
-		channelSyncLock.Unlock()
-		CacheUpdateChannelStatus(channelID, channel.Status)
+		setCachedChannelStatusLocked(channelID, channel.Status)
 		if channel.Status == common.ChannelStatusEnabled {
 			// The existing cache status path removes disabled channels. Restore
 			// this scheduled result to selection immediately when it enables one.
-			channelSyncLock.Lock()
 			if cached, ok := channelsIDM[channelID]; ok {
 				if group2model2channels == nil {
 					group2model2channels = make(map[string]map[string][]int)
@@ -333,8 +331,8 @@ func UpdateScheduledChannelLocked(ctx context.Context, channelID int, update fun
 					}
 				}
 			}
-			channelSyncLock.Unlock()
 		}
+		channelSyncLock.Unlock()
 	}
 	if statusChanged {
 		if err := UpdateAbilityStatus(channelID, channel.Status == common.ChannelStatusEnabled); err != nil {

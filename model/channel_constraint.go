@@ -92,7 +92,21 @@ func candidatePassesKindFilters(ch *Channel, exists bool, modelName string, kind
 	return true
 }
 
+// These channel types accept ordinary relay paths without consulting per-channel
+// settings, protocol routes, or the plugin registry. A pinned plugin identity
+// or WebSocket request still needs its specific checks.
+func acceptsOrdinaryRelay(channelType int) bool {
+	return channelType != constant.ChannelTypeCodex && channelType != constant.ChannelTypeTaskPlugin && !constant.IsAdvancedCustomChannel(channelType)
+}
+
+func ordinaryRelayFilter(filter dto.ChannelFilter) bool {
+	return filter.Kind == dto.FilterRequestPath || filter.Kind == dto.FilterTaskPluginIdentity && filter.TaskPluginKey == ""
+}
+
 func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilter, filters []dto.ChannelFilter, cachedConfig *kitdto.AdvancedCustomConfig) bool {
+	if ordinaryRelayFilter(filter) && acceptsOrdinaryRelay(ch.Type) {
+		return true
+	}
 	advancedConfig := func() *kitdto.AdvancedCustomConfig {
 		if cachedConfig != nil {
 			return cachedConfig

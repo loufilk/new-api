@@ -117,6 +117,24 @@ func TestChannelPriorityDatabaseMatrix(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, first)
 			assert.Equal(t, channels[0].Id, first.Id, "negative retry uses the highest priority tier")
+			if dialect == "postgres" {
+				// Exercise the full unsigned sum even with individually representable stored weights.
+				require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+					for _, ch := range channels {
+						if err := tx.Create(&Ability{Group: "overflow", Model: "test", ChannelId: ch.Id, Priority: &high, Weight: ^uint(0) >> 1, Enabled: true}).Error; err != nil {
+							return err
+						}
+					}
+					return nil
+				}))
+				for range 8 {
+					got, err := GetChannel("overflow", "test", 0, nil)
+					require.NoError(t, err)
+					require.NotNil(t, got)
+					assert.Contains(t, []int{channels[0].Id, channels[1].Id, channels[2].Id, channels[3].Id}, got.Id)
+				}
+				require.NoError(t, db.Where(commonGroupCol+" = ?", "overflow").Delete(&Ability{}).Error)
+			}
 			initial, err := GetChannelPriorityOrder()
 			require.NoError(t, err)
 			move := ChannelPriorityMove{Revision: initial.Revision, ID: channels[3].Id, TargetID: channels[1].Id, Position: "before", Preview: true}

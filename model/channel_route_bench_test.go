@@ -2,6 +2,8 @@ package model
 
 import (
 	"fmt"
+	"math"
+	"sync"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -14,6 +16,8 @@ import (
 
 func routeBenchmarkCache(t testing.TB) {
 	t.Helper()
+	channelRouteTables.Clear()
+	t.Cleanup(channelRouteTables.Clear)
 	oldRoutes, oldChannels, oldConfigs := group2model2channels, channelsIDM, channel2advancedCustomConfig
 	oldMemory, oldRefresh, oldRevision := common.MemoryCacheEnabled, channelCacheLastRefresh.Load(), channelCacheRevision
 	common.MemoryCacheEnabled = true
@@ -105,4 +109,151 @@ func BenchmarkCachedRouteSelection(b *testing.B) {
 			}
 		})
 	}
+}
+
+func TestCachedWeightsBeyondSignedRange(t *testing.T) {
+	routeBenchmarkCache(t)
+	largest := ^uint(0) >> 1
+	channelsIDM[1] = &Channel{Id: 1, Weight: &largest}
+	channelsIDM[2] = &Channel{Id: 2, Weight: &largest}
+	group2model2channels["default"]["router-test"] = []int{1, 2}
+	got, err := GetRandomSatisfiedChannel("default", "router-test", 0, nil)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Contains(t, []int{1, 2}, got.Id)
+}
+
+func BenchmarkCachedWeightedRoute(b *testing.B) {
+	routeBenchmarkCache(b)
+	for _, n := range []int{2, 8, 64, 512} {
+		ids := make([]int, n)
+		for i := range ids {
+			id := i + 1
+			priority, weight := int64(i%4), uint(i%7)
+			channelsIDM[id] = &Channel{Id: id, Priority: &priority, Weight: &weight, Type: constant.ChannelTypeOpenAI}
+			ids[i] = id
+		}
+		group2model2channels["default"]["router-test"] = ids
+		filters := []dto.ChannelFilter{{Kind: dto.FilterRequestPath, RequestPath: "/v1/chat/completions"}, {Kind: dto.FilterTaskPluginIdentity, RequestPath: "/v1/chat/completions"}}
+		for _, retry := range []int{0, 2} {
+			b.Run(fmt.Sprintf("channels_%d/retry_%d", n, retry), func(b *testing.B) {
+				b.ReportAllocs()
+				expected := int64(max(0, min(n, 4)-1-retry))
+				for b.Loop() {
+					selected, err := GetRandomSatisfiedChannel("default", "router-test", retry, filters)
+					if err != nil || selected == nil || selected.GetPriority() != expected {
+						b.Fatal("unexpected priority", err)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestRouteTicketIntervals(t *testing.T) {
+	tier := compileChannelRoutes([]channelRoute{
+		{id: 1, weight: routeWeight{lo: 0}}, {id: 2, weight: routeWeight{lo: 2}}, {id: 3, weight: routeWeight{lo: 3}},
+	}, 0)
+	for ticket, want := range []int{2, 2, 3, 3, 3} {
+		assert.Equal(t, want, routeForTicket(tier.routes, routeWeight{lo: uint64(ticket)}))
+	}
+	// Database mode adds ten tickets per route, including zero-weight routes.
+	wide := compileChannelRoutes([]channelRoute{{id: 1}, {id: 2, weight: routeWeight{lo: math.MaxUint64}}, {id: 3}}, 10)
+	for _, v := range []struct {
+		ticket routeWeight
+		want   int
+	}{
+		{routeWeight{lo: 0}, 1}, {routeWeight{lo: 9}, 1}, {routeWeight{lo: 10}, 2},
+		{routeWeight{lo: math.MaxUint64}, 2}, {routeWeight{hi: 1, lo: 18}, 2},
+		{routeWeight{hi: 1, lo: 19}, 3}, {routeWeight{hi: 1, lo: 28}, 3},
+	} {
+		assert.Equal(t, v.want, routeForTicket(wide.routes, v.ticket), "%+v", v.ticket)
+	}
+	for range 32 {
+		ticket := wide.routes[2].weight.draw()
+		assert.True(t, ticket.less(wide.routes[2].weight))
+	}
+}
+
+func TestCachedRouteTablesFollowFiltersAndUpdates(t *testing.T) {
+	routeBenchmarkCache(t)
+	low, mid, high := int64(-4), int64(2), int64(9)
+	for i, p := range []*int64{&mid, &low, &high} {
+		channelsIDM[i+1] = &Channel{Id: i + 1, Type: constant.ChannelTypeOpenAI, Priority: p}
+	}
+	channelsIDM[3].Type = constant.ChannelTypeKling
+	group2model2channels["default"]["router-test"] = []int{1, 3, 2}
+	pick := func(retry int, filters []dto.ChannelFilter, want int) {
+		t.Helper()
+		got, err := GetRandomSatisfiedChannel("default", "router-test", retry, filters)
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		assert.Equal(t, want, got.Id)
+	}
+	partial := identityFilters("only-openai", []int{constant.ChannelTypeOpenAI})
+	pick(0, partial, 1)
+	pick(0, nil, 3)
+	pick(0, partial, 1)
+	pick(1, partial, 2)
+	pick(1, nil, 1)
+	updated := *channelsIDM[1]
+	updated.Priority = &high
+	CacheUpdateChannel(&updated)
+	pick(1, nil, 2)
+	CacheUpdateChannelStatus(3, common.ChannelStatusAutoDisabled)
+	pick(0, nil, 1)
+	CacheUpdateChannelStatus(1, common.ChannelStatusAutoDisabled)
+	pick(0, nil, 2)
+}
+
+func TestWarmRouteTableRechecksWebSocketAndWeightChanges(t *testing.T) {
+	routeBenchmarkCache(t)
+	one := uint(1)
+	channelsIDM[1] = &Channel{Id: 1, Type: constant.ChannelTypeOpenAI}
+	channelsIDM[2] = &Channel{Id: 2, Type: constant.ChannelTypeOpenAI, Weight: &one}
+	group2model2channels["default"]["router-test"] = []int{1, 2}
+	ordinary := []dto.ChannelFilter{{Kind: dto.FilterRequestPath, RequestPath: "/v1/chat/completions"}, {Kind: dto.FilterTaskPluginIdentity}}
+	for range 2 {
+		got, err := GetRandomSatisfiedChannel("default", "router-test", 0, ordinary)
+		require.NoError(t, err)
+		require.Same(t, channelsIDM[2], got)
+	}
+	ws := []dto.ChannelFilter{{Kind: dto.FilterResponsesWebSocket}}
+	got, err := GetRandomSatisfiedChannel("default", "router-test", 0, ws)
+	require.NoError(t, err)
+	require.Nil(t, got)
+	first, second := *channelsIDM[1], *channelsIDM[2]
+	first.Weight = &one
+	second.Weight = nil
+	CacheUpdateChannel(&first)
+	CacheUpdateChannel(&second)
+	got, err = GetRandomSatisfiedChannel("default", "router-test", 0, ordinary)
+	require.NoError(t, err)
+	require.Same(t, &first, got)
+}
+
+func TestCachedRouteConcurrentReaders(t *testing.T) {
+	routeBenchmarkCache(t)
+	one := uint(1)
+	channelsIDM[1] = &Channel{Id: 1}
+	channelsIDM[2] = &Channel{Id: 2, Weight: &one}
+	group2model2channels["default"]["router-test"] = []int{1, 2}
+	start := make(chan struct{})
+	var readers sync.WaitGroup
+	for range 8 {
+		readers.Add(1)
+		go func() {
+			defer readers.Done()
+			<-start
+			for range 16 {
+				got, err := GetRandomSatisfiedChannel("default", "router-test", 0, nil)
+				if err != nil || got != channelsIDM[2] {
+					t.Errorf("unexpected cached choice: %v", err)
+					return
+				}
+			}
+		}()
+	}
+	close(start)
+	readers.Wait()
 }
