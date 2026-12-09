@@ -1,0 +1,398 @@
+{
+  "before": "77917e3f19e6f70429cc86d63f7cbd17283435ed",
+  "decoder": "ac45db56de361bb75a2e106eaf690afa97a418e2",
+  "tokenkit": "25d2dbe740896096b25b4110830483882c9375c6",
+  "benchmarks": {
+    "decode_before": {
+      "text": [
+        {
+          "ns_op": 747759,
+          "bytes_op": 196324,
+          "allocs_op": 2293
+        },
+        {
+          "ns_op": 689433,
+          "bytes_op": 196848,
+          "allocs_op": 2291
+        },
+        {
+          "ns_op": 702418,
+          "bytes_op": 195416,
+          "allocs_op": 2291
+        },
+        {
+          "ns_op": 700443,
+          "bytes_op": 195954,
+          "allocs_op": 2291
+        },
+        {
+          "ns_op": 697306,
+          "bytes_op": 195785,
+          "allocs_op": 2291
+        }
+      ],
+      "tool_arguments": [
+        {
+          "ns_op": 861789,
+          "bytes_op": 279532,
+          "allocs_op": 2546
+        },
+        {
+          "ns_op": 865174,
+          "bytes_op": 278010,
+          "allocs_op": 2546
+        },
+        {
+          "ns_op": 867931,
+          "bytes_op": 279070,
+          "allocs_op": 2546
+        },
+        {
+          "ns_op": 864221,
+          "bytes_op": 277323,
+          "allocs_op": 2546
+        },
+        {
+          "ns_op": 882587,
+          "bytes_op": 277872,
+          "allocs_op": 2546
+        }
+      ]
+    },
+    "decode_after": {
+      "text": [
+        {
+          "ns_op": 561436,
+          "bytes_op": 165840,
+          "allocs_op": 1774
+        },
+        {
+          "ns_op": 557556,
+          "bytes_op": 165150,
+          "allocs_op": 1774
+        },
+        {
+          "ns_op": 555695,
+          "bytes_op": 166146,
+          "allocs_op": 1774
+        },
+        {
+          "ns_op": 561451,
+          "bytes_op": 166386,
+          "allocs_op": 1774
+        },
+        {
+          "ns_op": 555574,
+          "bytes_op": 165674,
+          "allocs_op": 1774
+        }
+      ],
+      "tool_arguments": [
+        {
+          "ns_op": 711083,
+          "bytes_op": 234048,
+          "allocs_op": 1902
+        },
+        {
+          "ns_op": 691253,
+          "bytes_op": 234574,
+          "allocs_op": 1902
+        },
+        {
+          "ns_op": 697498,
+          "bytes_op": 235352,
+          "allocs_op": 1902
+        },
+        {
+          "ns_op": 702932,
+          "bytes_op": 233999,
+          "allocs_op": 1902
+        },
+        {
+          "ns_op": 700250,
+          "bytes_op": 234260,
+          "allocs_op": 1902
+        }
+      ]
+    },
+    "estimate_before": {
+      "aligned/string": [
+        {
+          "ns_op": 847476,
+          "bytes_op": 144,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 819333,
+          "bytes_op": 144,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 823065,
+          "bytes_op": 144,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 815874,
+          "bytes_op": 144,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 895813,
+          "bytes_op": 144,
+          "allocs_op": 1
+        }
+      ],
+      "aligned/bytes": [
+        {
+          "ns_op": 913837,
+          "bytes_op": 144,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 881201,
+          "bytes_op": 144,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 881550,
+          "bytes_op": 144,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 880222,
+          "bytes_op": 144,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 859045,
+          "bytes_op": 144,
+          "allocs_op": 1
+        }
+      ],
+      "split/string": [
+        {
+          "ns_op": 888955,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        },
+        {
+          "ns_op": 881973,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        },
+        {
+          "ns_op": 1022887,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        },
+        {
+          "ns_op": 936383,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        },
+        {
+          "ns_op": 912812,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        }
+      ],
+      "split/bytes": [
+        {
+          "ns_op": 908615,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        },
+        {
+          "ns_op": 894629,
+          "bytes_op": 82067,
+          "allocs_op": 3
+        },
+        {
+          "ns_op": 869022,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        },
+        {
+          "ns_op": 885612,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        },
+        {
+          "ns_op": 892072,
+          "bytes_op": 82066,
+          "allocs_op": 3
+        }
+      ]
+    },
+    "estimate_after": {
+      "aligned/string": [
+        {
+          "ns_op": 535368,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 513038,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 528234,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 519195,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 565693,
+          "bytes_op": 128,
+          "allocs_op": 1
+        }
+      ],
+      "aligned/bytes": [
+        {
+          "ns_op": 663760,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 584751,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 582652,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 615237,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 596919,
+          "bytes_op": 128,
+          "allocs_op": 1
+        }
+      ],
+      "split/string": [
+        {
+          "ns_op": 600398,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 585722,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 605714,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 600642,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 620024,
+          "bytes_op": 128,
+          "allocs_op": 1
+        }
+      ],
+      "split/bytes": [
+        {
+          "ns_op": 601689,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 616645,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 607333,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 658828,
+          "bytes_op": 128,
+          "allocs_op": 1
+        },
+        {
+          "ns_op": 588317,
+          "bytes_op": 128,
+          "allocs_op": 1
+        }
+      ]
+    }
+  },
+  "http_runs": [
+    {
+      "variant": "stream",
+      "hot_first_content_p95_ms": 33.797,
+      "hot_scheduled_to_completion_p95_ms": 53.358,
+      "matching_receipts": 330,
+      "content_frames": 38700,
+      "wallet_rows": [
+        "5301|300|300|4200|4200|4200",
+        "5302|30|30|420|420|420"
+      ],
+      "client_sha256": "be7f0a595bf236ef5007004f836445830bd25e8254902f27e9f7b31452d86d08",
+      "mock_sha256": "aeef2dcf6edaba104c1f4ad5e249cfd7ad994bd5d6ad2502ad7b30aa8379f5b7"
+    },
+    {
+      "variant": "decoded",
+      "hot_first_content_p95_ms": 33.679,
+      "hot_scheduled_to_completion_p95_ms": 53.14,
+      "matching_receipts": 330,
+      "content_frames": 38700,
+      "wallet_rows": [
+        "5301|300|300|4200|4200|4200",
+        "5302|30|30|420|420|420"
+      ],
+      "client_sha256": "3f33910042df2ab1119cff2ad8d1eb41c10e36248b2a76dd636e17ad0dfb7ad1",
+      "mock_sha256": "20e400b3a1e29a2e2175ff24182e1b41a4540c1312a6c89567e955d9b4afc5ad"
+    },
+    {
+      "variant": "decoded",
+      "hot_first_content_p95_ms": 47.144,
+      "hot_scheduled_to_completion_p95_ms": 60.354,
+      "matching_receipts": 330,
+      "content_frames": 38700,
+      "wallet_rows": [
+        "5301|300|300|4200|4200|4200",
+        "5302|30|30|420|420|420"
+      ],
+      "client_sha256": "a1b613fc2be0007df8fbaaf91003147d545519270c3adae3a9bdd366010f7d99",
+      "mock_sha256": "9153cf28bac6ae155ba7ec83c9ccadfdba58f1bbc77a9fad8fe3422ce96dc387"
+    },
+    {
+      "variant": "stream",
+      "hot_first_content_p95_ms": 33.828,
+      "hot_scheduled_to_completion_p95_ms": 52.973,
+      "matching_receipts": 330,
+      "content_frames": 38700,
+      "wallet_rows": [
+        "5301|300|300|4200|4200|4200",
+        "5302|30|30|420|420|420"
+      ],
+      "client_sha256": "5f1ad73bc5bc48e3e7416d74babd3a3f64282c6bdb55923373bc5ef1bb6cd35c",
+      "mock_sha256": "3e852471f7178f51afb8f6e662d95f58b8edd8321f1840f4b9970db1575fa45c"
+    }
+  ],
+  "tokenkit_snapshot_comparison": {
+    "observations": 158441,
+    "sha256": "211de305a3543811d98bf6ed072884a1b16efc0c2214d88d22028503c8e21a48",
+    "baseline": "5d7086e79"
+  }
+}
