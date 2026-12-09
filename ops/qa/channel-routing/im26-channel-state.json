@@ -1,0 +1,680 @@
+{
+  "production_baseline": "5d7086e79f7d79aac5a2a312b534f15ee3313050",
+  "previous_branch": "cf08ff73f3a00b739c51016958f5f0878d69caa0",
+  "first_scoped_cache": "0a88650e6eeffc8ccd1bb06d92f7a2248af83d39",
+  "candidate": "6341af6526111281c9958b39c3af6d131b025fc5",
+  "environment": {
+    "os": "Windows amd64",
+    "processor": "AMD Ryzen 7 6800H",
+    "go": "1.27.4",
+    "postgresql": "18.6",
+    "redis": "8.8.0"
+  },
+  "http_binary_sha256": {
+    "im26": "e3037c7318874ac09a1c6d817aea95793f1091723ccaa329422a8d6a445c0468",
+    "candidate": "d2e100cf483f3fa475cba9cf633d0e2835df29cda919918925747cd29744d84e"
+  },
+  "failed_ability_write_http": {
+    "im26": {
+      "variant": "base",
+      "probe_status": 200,
+      "mock_rejection_status": 401,
+      "after_failed_update": "3|t",
+      "next_request_status": 503,
+      "matched_receipts": 1
+    },
+    "candidate": {
+      "variant": "adaptivescope",
+      "probe_status": 200,
+      "mock_rejection_status": 401,
+      "after_failed_update": "1|t",
+      "next_request_status": 200,
+      "matched_receipts": 2
+    }
+  },
+  "cache_benchmarks": {
+    "order": [
+      "previous_branch",
+      "first_scoped_cache",
+      "candidate",
+      "candidate",
+      "first_scoped_cache",
+      "previous_branch"
+    ],
+    "columns": [
+      "ns/op",
+      "B/op",
+      "allocs/op"
+    ],
+    "iterations_per_sample": 5,
+    "samples": {
+      "RefreshPublishedAbilitiesPostgres": {
+        "previous_branch": [
+          [
+            25456540,
+            3686256,
+            148325
+          ],
+          [
+            21647700,
+            3682089,
+            148206
+          ],
+          [
+            27545320,
+            3688401,
+            148321
+          ],
+          [
+            23303780,
+            3669819,
+            148199
+          ]
+        ],
+        "first_scoped_cache": [
+          [
+            24468600,
+            3533358,
+            148313
+          ],
+          [
+            21162620,
+            3529204,
+            148196
+          ],
+          [
+            23977460,
+            3533316,
+            148315
+          ],
+          [
+            21297060,
+            3535432,
+            148200
+          ]
+        ],
+        "candidate": [
+          [
+            24682740,
+            3539156,
+            148313
+          ],
+          [
+            24444780,
+            3524848,
+            148193
+          ],
+          [
+            27542780,
+            3531920,
+            148310
+          ],
+          [
+            21796820,
+            3534907,
+            148192
+          ]
+        ]
+      },
+      "DisableRoutesPostgres/routes-64": {
+        "previous_branch": [
+          [
+            210920,
+            10243,
+            64
+          ],
+          [
+            162340,
+            10240,
+            64
+          ],
+          [
+            162600,
+            10243,
+            64
+          ],
+          [
+            228440,
+            10240,
+            64
+          ]
+        ],
+        "first_scoped_cache": [
+          [
+            28920,
+            24579,
+            64
+          ],
+          [
+            27400,
+            24576,
+            64
+          ],
+          [
+            24520,
+            24576,
+            64
+          ],
+          [
+            31120,
+            24579,
+            64
+          ]
+        ],
+        "candidate": [
+          [
+            26700,
+            24579,
+            64
+          ],
+          [
+            30900,
+            24579,
+            64
+          ],
+          [
+            37600,
+            24576,
+            64
+          ],
+          [
+            26500,
+            24582,
+            64
+          ]
+        ]
+      },
+      "DisableRoutesPostgres/routes-4096": {
+        "previous_branch": [
+          [
+            9226520,
+            10240,
+            64
+          ],
+          [
+            9430740,
+            10240,
+            64
+          ],
+          [
+            9301680,
+            10240,
+            64
+          ],
+          [
+            10909780,
+            10240,
+            64
+          ]
+        ],
+        "first_scoped_cache": [
+          [
+            50860,
+            24576,
+            64
+          ],
+          [
+            94200,
+            24576,
+            64
+          ],
+          [
+            39740,
+            24576,
+            64
+          ],
+          [
+            45980,
+            24576,
+            64
+          ]
+        ],
+        "candidate": [
+          [
+            79300,
+            24576,
+            64
+          ],
+          [
+            63020,
+            24579,
+            64
+          ],
+          [
+            47760,
+            24576,
+            64
+          ],
+          [
+            59020,
+            24576,
+            64
+          ]
+        ]
+      },
+      "DisableSparsePublishedRoutesPostgres": {
+        "previous_branch": [
+          [
+            79800,
+            160,
+            1
+          ],
+          [
+            77500,
+            163,
+            1
+          ],
+          [
+            88800,
+            160,
+            1
+          ],
+          [
+            88720,
+            160,
+            1
+          ]
+        ],
+        "first_scoped_cache": [
+          [
+            29967240,
+            387,
+            1
+          ],
+          [
+            28488300,
+            384,
+            1
+          ],
+          [
+            29068720,
+            384,
+            1
+          ],
+          [
+            31509580,
+            384,
+            1
+          ]
+        ],
+        "candidate": [
+          [
+            79780,
+            387,
+            1
+          ],
+          [
+            107040,
+            384,
+            1
+          ],
+          [
+            121620,
+            390,
+            1
+          ],
+          [
+            141760,
+            390,
+            1
+          ]
+        ]
+      }
+    }
+  },
+  "race_regressions": {
+    "model": [
+      "TestChannelRefreshKeepsPreviousSnapshotOnEitherQueryFailure",
+      "TestChannelRefreshRejectsInconsistentGroupsWithoutReplacingRoutes",
+      "TestChannelRefreshDoesNotOverwriteConcurrentDisable",
+      "TestChannelRefreshDoesNotRepublishRotatedKey",
+      "TestChannelRefreshRetainsPollingCursorAndBoundsStaleRouting",
+      "TestChannelRefreshCancelledContextDoesNotPublish",
+      "TestScheduledChannelLockedStatus",
+      "TestScheduledChannelLockedMultiKey",
+      "TestScheduledChannelLockedCancellation",
+      "TestCredentialStatusRollbackPostgres",
+      "TestCachedRouteFollowsPublishedConfig",
+      "TestCachedRouteNegativeRetryUsesFirstTier",
+      "TestDisablingCachedChannelRemovesEveryOccurrence",
+      "TestCachedRouteTablesFollowFiltersAndUpdates",
+      "TestCachedRouteConcurrentReaders",
+      "TestUpdateChannelStatusPersistsMultiKeyState",
+      "TestChannelOtherInfoWritesKeepConcurrentChanges",
+      "TestAutoDisableKeepsManualDisable",
+      "TestUpdateChannelStatusBumpsChannelsOnlyForChangesByHand",
+      "TestAutoDisableOfAScheduledPluginKeyBumpsChannelsOnFollowers",
+      "TestTaggedChannelStatusRollbackPostgres",
+      "TestRequestStatusPublishesOnlyCommittedRoutes",
+      "TestRequestStatusIgnoresLateKeyResult"
+    ],
+    "service": [
+      "TestTokenRoutingPostgresSmartPollingRotatesAcrossRequests",
+      "TestTokenRoutingPostgresSkipsDrainedMultiKeyChannel"
+    ],
+    "controller": [
+      "TestMultiKeyEnableRestoresOnlyExhaustedChannels"
+    ]
+  },
+  "web": {
+    "settings_content_files": 9,
+    "settings_content_tests": 81,
+    "typecheck": true,
+    "rsbuild": true
+  },
+  "next": {
+    "commit": "f430ee187829f0bc5ad2716fe36b3bedfd5d7e16",
+    "catalog_tests": [
+      "TestRuntimeReplayConcurrencyWindowAndRetention",
+      "TestRuntimeCircuitWindowResetExpiryAndLateSamples",
+      "TestRuntimeCircuitUsesCompletionOrderAndWholeFailureWindow",
+      "TestRuntimeCredentialCooldownAndConfiguredDisablePrecedeHealth",
+      "TestRuntimeObservationsDriveStrategiesWithoutEditingCatalog",
+      "TestRuntimeUpdateDoesNotInvalidateAuthorizedSelection",
+      "TestRuntimeFailureDoesNotFallBackToStaleEligibility",
+      "TestRuntimeRejectsUnboundedAndNonOperationalInputs"
+    ]
+  },
+  "load": {
+    "order": [
+      "im26",
+      "candidate",
+      "candidate",
+      "im26"
+    ],
+    "planned_requests_per_run": 40060,
+    "arrival_seconds": 60,
+    "hot_rpm": 40000,
+    "control_rpm": 60,
+    "synthetic_keys": 4096,
+    "upstream_delay_ms": 20,
+    "stream_seconds": 2,
+    "stream_fraction_hot": 0.1,
+    "runs": [
+      {
+        "variant": "im26",
+        "success": 40060,
+        "receipts_matched": 40060,
+        "outcomes": {
+          "success": 40060
+        },
+        "drain_seconds": 2.043174299877137,
+        "active_after_drain": 0,
+        "wallet_and_receipts": "5301|40000|40000|560000|560000|560000\n5302|60|60|840|840|840",
+        "groups": {
+          "hot_short": {
+            "planned": 36000,
+            "outcomes": {
+              "success": 36000
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 33.466,
+              "p95": 51.216,
+              "p99": 73.373
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 33.476,
+              "p95": 51.223,
+              "p99": 73.385
+            }
+          },
+          "hot_stream": {
+            "planned": 4000,
+            "outcomes": {
+              "success": 4000
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 34.005,
+              "p95": 51.952,
+              "p99": 73.023
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 2016.155,
+              "p95": 2038.227,
+              "p99": 2082.956
+            }
+          },
+          "control": {
+            "planned": 60,
+            "outcomes": {
+              "success": 60
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 33.552,
+              "p95": 53.786,
+              "p99": 59.244
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 33.563,
+              "p95": 53.793,
+              "p99": 59.252
+            }
+          }
+        },
+        "rejections": {},
+        "failed_requests_received_by_mock": 0,
+        "diagnostic_log_line_counts": {
+          "failed_options_reload_with_deadline": 0,
+          "metric_write_deadline": 115,
+          "metric_db_connection_refused": 0
+        }
+      },
+      {
+        "variant": "candidate",
+        "success": 39549,
+        "receipts_matched": 39549,
+        "outcomes": {
+          "success": 39549,
+          "gateway_reject": 511
+        },
+        "drain_seconds": 2.370238399831578,
+        "active_after_drain": 0,
+        "wallet_and_receipts": "5301|39489|39489|552846|552846|552846\n5302|60|60|840|840|840",
+        "groups": {
+          "hot_short": {
+            "planned": 36000,
+            "outcomes": {
+              "success": 35540,
+              "gateway_reject": 460
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 31.186,
+              "p95": 45.678,
+              "p99": 70.257
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 31.196,
+              "p95": 45.692,
+              "p99": 70.267
+            }
+          },
+          "hot_stream": {
+            "planned": 4000,
+            "outcomes": {
+              "success": 3949,
+              "gateway_reject": 51
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 31.464,
+              "p95": 47.003,
+              "p99": 62.344
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 2013.612,
+              "p95": 2032.193,
+              "p99": 2113.231
+            }
+          },
+          "control": {
+            "planned": 60,
+            "outcomes": {
+              "success": 60
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 31.779,
+              "p95": 44.04,
+              "p99": 56.566
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 31.794,
+              "p95": 44.049,
+              "p99": 56.58
+            }
+          }
+        },
+        "rejections": {
+          "user_call_interception_unavailable": 1,
+          "group_config_changed": 509,
+          "None": 1
+        },
+        "failed_requests_received_by_mock": 0,
+        "diagnostic_log_line_counts": {
+          "failed_options_reload_with_deadline": 2,
+          "metric_write_deadline": 571,
+          "metric_db_connection_refused": 160
+        }
+      },
+      {
+        "variant": "candidate",
+        "success": 40060,
+        "receipts_matched": 40060,
+        "outcomes": {
+          "success": 40060
+        },
+        "drain_seconds": 2.0458349001128227,
+        "active_after_drain": 0,
+        "wallet_and_receipts": "5301|40000|40000|560000|560000|560000\n5302|60|60|840|840|840",
+        "groups": {
+          "hot_short": {
+            "planned": 36000,
+            "outcomes": {
+              "success": 36000
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 31.296,
+              "p95": 45.493,
+              "p99": 52.109
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 31.305,
+              "p95": 45.505,
+              "p99": 52.116
+            }
+          },
+          "hot_stream": {
+            "planned": 4000,
+            "outcomes": {
+              "success": 4000
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 31.757,
+              "p95": 47.435,
+              "p99": 53.579
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 2013.695,
+              "p95": 2030.134,
+              "p99": 2049.216
+            }
+          },
+          "control": {
+            "planned": 60,
+            "outcomes": {
+              "success": 60
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 32.227,
+              "p95": 48.906,
+              "p99": 91.271
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 32.235,
+              "p95": 48.916,
+              "p99": 91.283
+            }
+          }
+        },
+        "rejections": {},
+        "failed_requests_received_by_mock": 0,
+        "diagnostic_log_line_counts": {
+          "failed_options_reload_with_deadline": 0,
+          "metric_write_deadline": 83,
+          "metric_db_connection_refused": 0
+        }
+      },
+      {
+        "variant": "im26",
+        "success": 40060,
+        "receipts_matched": 40060,
+        "outcomes": {
+          "success": 40060
+        },
+        "drain_seconds": 2.044357999926433,
+        "active_after_drain": 0,
+        "wallet_and_receipts": "5301|40000|40000|560000|560000|560000\n5302|60|60|840|840|840",
+        "groups": {
+          "hot_short": {
+            "planned": 36000,
+            "outcomes": {
+              "success": 36000
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 30.861,
+              "p95": 44.806,
+              "p99": 48.552
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 30.87,
+              "p95": 44.816,
+              "p99": 48.56
+            }
+          },
+          "hot_stream": {
+            "planned": 4000,
+            "outcomes": {
+              "success": 4000
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 31.282,
+              "p95": 46.55,
+              "p99": 50.106
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 2013.2,
+              "p95": 2028.688,
+              "p99": 2042.898
+            }
+          },
+          "control": {
+            "planned": 60,
+            "outcomes": {
+              "success": 60
+            },
+            "scheduled_to_first_content_ms": {
+              "p50": 30.477,
+              "p95": 42.231,
+              "p99": 47.725
+            },
+            "scheduled_to_completion_ms": {
+              "p50": 30.486,
+              "p95": 42.239,
+              "p99": 47.743
+            }
+          }
+        },
+        "rejections": {},
+        "failed_requests_received_by_mock": 0,
+        "diagnostic_log_line_counts": {
+          "failed_options_reload_with_deadline": 0,
+          "metric_write_deadline": 97,
+          "metric_db_connection_refused": 0
+        }
+      }
+    ]
+  },
+  "product_source_lines": {
+    "im26": 620199,
+    "previous_branch": 617807,
+    "candidate": 617798
+  }
+}
