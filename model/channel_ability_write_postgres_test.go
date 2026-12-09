@@ -284,3 +284,37 @@ func TestBatchChannelFailuresPostgres(t *testing.T) {
 	require.NoError(t, DB.Model(&Ability{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
+
+// One operation disables 64 distinct cached channels in a published snapshot.
+// Refresh/setup and the independent membership check are outside the timer.
+func BenchmarkDisableRoutesPostgres(b *testing.B) {
+	db := withLiveGroupFixture(b)
+	routeBenchmarkCache(b)
+	aliases, writer := taskAliasViewPtr.Load(), gin.DefaultWriter
+	gin.DefaultWriter = io.Discard
+	b.Cleanup(func() { taskAliasViewPtr.Store(aliases); gin.DefaultWriter = writer })
+	require.NoError(b, db.Exec(`ALTER TABLE channels ADD COLUMN "group" text, ADD COLUMN models text, ADD COLUMN model_mapping text`).Error)
+	for _, count := range []int{64, 4096} {
+		b.Run(fmt.Sprintf("routes-%d", count), func(b *testing.B) {
+			b.StopTimer()
+			require.NoError(b, db.Exec("TRUNCATE channels, abilities").Error)
+			require.NoError(b, db.Exec(`INSERT INTO channels (id,type,status,"group",models) SELECT n,1,1,'g','model-'||n FROM generate_series(1,?) n`, count).Error)
+			require.NoError(b, db.Exec(`INSERT INTO abilities ("group",model,channel_id,enabled) SELECT 'g',models,id,true FROM channels`).Error)
+			for i := 0; i < b.N; i++ {
+				b.StopTimer()
+				require.NoError(b, RefreshChannelCache(b.Context()))
+				b.StartTimer()
+				for id := 1; id <= 64; id++ {
+					CacheUpdateChannelStatus(id, common.ChannelStatusAutoDisabled)
+				}
+				b.StopTimer()
+				for id := 1; id <= count; id++ {
+					ids := group2model2channels["g"][fmt.Sprintf("model-%d", id)]
+					if (id <= 64 && len(ids) != 0) || (id > 64 && (len(ids) != 1 || ids[0] != id)) {
+						b.Fatal("wrong route membership", id)
+					}
+				}
+			}
+		})
+	}
+}

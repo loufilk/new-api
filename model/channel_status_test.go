@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -194,20 +196,51 @@ func TestChannelOtherInfoWritesKeepConcurrentChanges(t *testing.T) {
 		channel := Channel{Name: "status-race", Key: "original-key", Status: common.ChannelStatusEnabled, Models: "original-model", Group: "default", UsedQuota: 100}
 		require.NoError(t, channel.Insert())
 		concurrentInfo := ChannelInfo{MultiKeyMode: constant.MultiKeyModePolling, MultiKeyPollingIndex: 1}
-		writeAfterNextChannelRead(t, channel.Id, func(stored *Channel) map[string]any {
-			info := stored.GetOtherInfo()
-			info[channelBalanceDetailKey] = map[string]any{"amount": 7, "currency": "USD"}
-			stored.SetOtherInfo(info)
-			return map[string]any{
-				"other_info":   stored.OtherInfo,
-				"key":          "rotated-key",
-				"used_quota":   gorm.Expr("used_quota + ?", 250),
-				"models":       "concurrent-model",
-				"channel_info": concurrentInfo,
+		// Start the balance writer after the status transaction reads the row.
+		// On native databases its first optimistic read sees the old metadata;
+		// its conditional write must wait for commit and then retry.
+		var fired atomic.Bool
+		finished := make(chan error, 1)
+		hook := DB.Callback().Query()
+		require.NoError(t, hook.After("gorm:query").Register("test:status-with-balance", func(tx *gorm.DB) {
+			if !strings.HasSuffix(tx.Statement.Table, "channels") || !fired.CompareAndSwap(false, true) {
+				return
 			}
-		})
+			read := make(chan struct{})
+			go func() {
+				var once sync.Once
+				_, err := UpdateChannelOtherInfo(channel.Id, func(stored *Channel) (map[string]any, error) {
+					once.Do(func() { close(read) })
 
+					info := stored.GetOtherInfo()
+					info[channelBalanceDetailKey] = map[string]any{"amount": 7, "currency": "USD"}
+					stored.SetOtherInfo(info)
+					return map[string]any{
+						"key":          "rotated-key",
+						"used_quota":   gorm.Expr("used_quota + ?", 250),
+						"models":       "concurrent-model",
+						"channel_info": concurrentInfo,
+					}, nil
+				})
+				finished <- err
+			}()
+			if !common.UsingMainDatabase(common.DatabaseTypeSQLite) {
+				select {
+				case <-read:
+				case <-time.After(5 * time.Second):
+					tx.AddError(errors.New("balance reader did not reach the row"))
+				}
+			}
+		}))
+		t.Cleanup(func() { _ = hook.Remove("test:status-with-balance") })
 		require.True(t, UpdateChannelStatus(channel.Id, "", common.ChannelStatusManuallyDisabled, "manual operation"))
+		require.True(t, fired.Load())
+		select {
+		case err := <-finished:
+			require.NoError(t, err)
+		case <-time.After(10 * time.Second):
+			t.Fatal("balance writer did not finish")
+		}
 
 		var stored Channel
 		require.NoError(t, DB.First(&stored, channel.Id).Error)
@@ -470,4 +503,78 @@ func TestChannelStatusReasonPreservesOtherFields(t *testing.T) {
 	ch.OtherInfo = "null"
 	ch.SetStatusReason("updated")
 	assert.Equal(t, "updated", ch.GetOtherInfo()["status_reason"])
+}
+
+func TestRequestStatusPublishesOnlyCommittedRoutes(t *testing.T) {
+	useScheduledChannelDatabase(t)
+	ch := Channel{Name: "request-status", Key: "k0\nk1", Group: "group", Models: "model,unpublished", Status: common.ChannelStatusEnabled,
+		ChannelInfo: ChannelInfo{IsMultiKey: true, MultiKeySize: 2}}
+	require.NoError(t, ch.Insert())
+	require.NoError(t, DB.Where("channel_id = ? AND model = ?", ch.Id, "unpublished").Delete(&Ability{}).Error)
+	require.NoError(t, RefreshChannelCache(t.Context()))
+	old, err := CacheGetChannel(ch.Id)
+	require.NoError(t, err)
+	disabled := common.ChannelStatusAutoDisabled
+	require.True(t, UpdateChannelStatus(ch.Id, "k0", disabled, "provider unavailable"))
+	current, err := CacheGetChannel(ch.Id)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusEnabled, old.ChannelInfo.KeyStatus(0), "an in-flight request retains its published key state")
+	require.Equal(t, disabled, current.ChannelInfo.KeyStatus(0))
+	revision := channelsRevision(t)
+	callback := DB.Callback().Update()
+	injected := errors.New("synthetic capability write failure")
+	require.NoError(t, callback.Before("gorm:update").Register("test:failed-capability", func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Model.(*Ability); ok {
+			tx.AddError(injected)
+		}
+	}))
+	changed := UpdateChannelStatus(ch.Id, "k1", disabled, "other provider failure")
+	require.NoError(t, callback.Remove("test:failed-capability"))
+	assert.False(t, changed)
+	assert.Equal(t, revision, channelsRevision(t))
+	check := func(want int, index int) {
+		t.Helper()
+		cached, err := CacheGetChannel(ch.Id)
+		require.NoError(t, err)
+		stored, err := GetChannelById(ch.Id, true)
+		require.NoError(t, err)
+		for _, row := range []*Channel{cached, stored} {
+			assert.Equal(t, want, row.Status)
+			assert.Equal(t, want, row.ChannelInfo.KeyStatus(index))
+		}
+		var ability Ability
+		require.NoError(t, DB.Where("channel_id = ?", ch.Id).First(&ability).Error)
+		assert.Equal(t, want == common.ChannelStatusEnabled, ability.Enabled)
+		picked, err := GetRandomSatisfiedChannel("group", "model", 0, nil)
+		require.NoError(t, err)
+		assert.Equal(t, want == common.ChannelStatusEnabled, picked != nil)
+	}
+	check(common.ChannelStatusEnabled, 1)
+	require.True(t, UpdateChannelStatus(ch.Id, "k1", disabled, "retry"))
+	check(disabled, 1)
+	require.True(t, UpdateChannelStatus(ch.Id, "k0", common.ChannelStatusEnabled, ""))
+	check(common.ChannelStatusEnabled, 0)
+	picked, err := GetRandomSatisfiedChannel("group", "unpublished", 0, nil)
+	require.NoError(t, err)
+	assert.Nil(t, picked)
+	require.True(t, UpdateChannelStatus(ch.Id, "k1", common.ChannelStatusEnabled, ""))
+	check(common.ChannelStatusEnabled, 1)
+}
+
+func TestRequestStatusIgnoresLateKeyResult(t *testing.T) {
+	useScheduledChannelDatabase(t)
+	single := Channel{Key: "new", Group: "g", Models: "model", Status: common.ChannelStatusEnabled}
+	require.NoError(t, single.Insert())
+	multi := Channel{Key: "one\ntwo", Group: "g", Models: "model", Status: common.ChannelStatusEnabled, ChannelInfo: ChannelInfo{IsMultiKey: true, MultiKeySize: 2, MultiKeyStatusList: map[int]int{0: common.ChannelStatusManuallyDisabled}}}
+	require.NoError(t, multi.Insert())
+	require.NoError(t, RefreshChannelCache(t.Context()))
+	assert.False(t, UpdateChannelStatus(single.Id, "retired", common.ChannelStatusAutoDisabled, "late result"))
+	assert.False(t, UpdateChannelStatus(multi.Id, "one", common.ChannelStatusAutoDisabled, "late result"))
+	assert.False(t, UpdateChannelStatus(multi.Id, "one", common.ChannelStatusEnabled, "late success"))
+	stored, err := GetChannelById(multi.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusManuallyDisabled, stored.ChannelInfo.KeyStatus(0))
+	singleAfter, err := GetChannelById(single.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusEnabled, singleAfter.Status)
 }

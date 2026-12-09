@@ -18,6 +18,8 @@ func routeBenchmarkCache(t testing.TB) {
 	t.Helper()
 	channelRouteTables.Clear()
 	t.Cleanup(channelRouteTables.Clear)
+	oldIndex := publishedChannelScopes
+	publishedChannelScopes = nil
 	oldRoutes, oldChannels, oldConfigs := group2model2channels, channelsIDM, channel2advancedCustomConfig
 	oldMemory, oldRefresh, oldRevision := common.MemoryCacheEnabled, channelCacheLastRefresh.Load(), channelCacheRevision
 	common.MemoryCacheEnabled = true
@@ -26,6 +28,7 @@ func routeBenchmarkCache(t testing.TB) {
 	channelsIDM = map[int]*Channel{}
 	channel2advancedCustomConfig = nil
 	t.Cleanup(func() {
+		publishedChannelScopes = oldIndex
 		common.MemoryCacheEnabled, group2model2channels, channelsIDM, channel2advancedCustomConfig = oldMemory, oldRoutes, oldChannels, oldConfigs
 		channelCacheLastRefresh.Store(oldRefresh)
 		channelCacheRevision = oldRevision

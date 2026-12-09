@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"slices"
-	"strings"
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
@@ -238,8 +236,18 @@ func channelRelayConfig(ch *Channel) *dto.AdvancedCustomConfig {
 // it must not run JavaScript or perform network I/O. The polling/key locks and
 // database transaction therefore cover only the short persistence step.
 func UpdateScheduledChannelLocked(ctx context.Context, channelID int, update func(channel *Channel) error) (*Channel, error) {
+	ch, changed, err := updateRuntimeChannel(ctx, channelID, update)
+	if changed {
+		BumpSyncTopic(SyncTopicChannels)
+	}
+	return ch, err
+}
+
+// Lock order is the polling cursor, database row, then (after commit) cache.
+// All channel and ability changes become visible together.
+func updateRuntimeChannel(ctx context.Context, channelID int, update func(*Channel) error) (*Channel, bool, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	pollingLock := GetChannelPollingLock(channelID)
 	pollingLock.Lock()
@@ -251,6 +259,7 @@ func UpdateScheduledChannelLocked(ctx context.Context, channelID int, update fun
 	}
 	var channel Channel
 	var fields map[string]any
+	var routes []channelRouteSlot
 	// Failed SQL must not include a credential, including in debug mode.
 	db := DB.WithContext(ctx).Session(&gorm.Session{Logger: logger.Discard})
 	err := db.Transaction(func(tx *gorm.DB) error {
@@ -262,54 +271,26 @@ func UpdateScheduledChannelLocked(ctx context.Context, channelID int, update fun
 		if err != nil {
 			return err
 		}
-		return writeChannelChanges(tx, channelID, fields, nil)
+		if err := writeChannelChanges(tx, channelID, fields, nil); err != nil {
+			return err
+		}
+		if fields["status"] != nil && channel.Status == common.ChannelStatusEnabled && common.MemoryCacheEnabled {
+			// A configured model can lack a published ability. Restore only rows
+			// enabled by this transaction, within the channel's actual scope.
+			if err := tx.Model(&Ability{}).Select([]string{"group", "model"}).Where("channel_id = ? AND enabled = ?", channelID, true).Find(&routes).Error; err != nil {
+				return err
+			}
+			routes = routeScope(&channel).keepPublished(routes)
+		}
+		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	if len(fields) == 0 {
-		return &channel, nil
+	if len(fields) > 0 && common.MemoryCacheEnabled {
+		publishRuntimeChannel(&channel, fields, routes)
 	}
-	defer BumpSyncTopic(SyncTopicChannels)
-	if _, ok := fields["key"]; ok {
-		CacheUpdateChannelKey(channelID, channel.Key)
-	}
-	if common.MemoryCacheEnabled && (fields["status"] != nil || fields["channel_info"] != nil || fields["other_info"] != nil) {
-		channelSyncLock.Lock()
-		if cached, ok := channelsIDM[channelID]; ok {
-			updated := *cached
-			updated.Key, updated.Keys = channel.Key, nil
-			updated.ChannelInfo = channel.ChannelInfo
-			updated.ChannelInfo.MultiKeyPollingIndex = cached.ChannelInfo.MultiKeyPollingIndex
-			updated.OtherInfo = channel.OtherInfo
-			updated.Keys = updated.GetKeys()
-			channelsIDM[channelID] = &updated
-		}
-		setCachedChannelStatusLocked(channelID, channel.Status)
-		if channel.Status == common.ChannelStatusEnabled {
-			// The existing cache status path removes disabled channels. Restore
-			// this scheduled result to selection immediately when it enables one.
-			if cached, ok := channelsIDM[channelID]; ok {
-				if group2model2channels == nil {
-					group2model2channels = make(map[string]map[string][]int)
-				}
-				for group := range strings.SplitSeq(string(cached.Group), ",") {
-					if group2model2channels[group] == nil {
-						group2model2channels[group] = make(map[string][]int)
-					}
-					for _, model := range cached.GetModels() {
-						ids := group2model2channels[group][model]
-						if slices.Contains(ids, channelID) {
-							continue
-						}
-						group2model2channels[group][model] = append(ids, channelID)
-					}
-				}
-			}
-		}
-		channelSyncLock.Unlock()
-	}
-	return &channel, nil
+	return &channel, len(fields) > 0, nil
 }
 
 // SetScheduledChannelKeyStatus applies an automatic status transition to the
@@ -329,10 +310,7 @@ func SetScheduledChannelKeyStatus(channel *Channel, keyIndex, status int, reason
 	}
 	current := channel.Status
 	if channel.ChannelInfo.IsMultiKey {
-		current = common.ChannelStatusEnabled
-		if stored, ok := channel.ChannelInfo.MultiKeyStatusList[keyIndex]; ok {
-			current = stored
-		}
+		current = channel.ChannelInfo.KeyStatus(keyIndex)
 	} else if keyIndex != 0 {
 		return false
 	}
@@ -349,11 +327,7 @@ func SetScheduledChannelKeyStatus(channel *Channel, keyIndex, status int, reason
 		return false
 	}
 	if channel.ChannelInfo.IsMultiKey {
-		handlerMultiKeyUpdate(channel, keys[keyIndex], status, reason)
-		if status == common.ChannelStatusEnabled {
-			delete(channel.ChannelInfo.MultiKeyDisabledReason, keyIndex)
-			delete(channel.ChannelInfo.MultiKeyDisabledTime, keyIndex)
-		}
+		setMultiKeyStatus(channel, keyIndex, len(keys), status, reason)
 	} else {
 		channel.Status = status
 		channel.SetStatusReason(reason)

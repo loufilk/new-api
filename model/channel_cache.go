@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -26,6 +27,37 @@ var channelsIDM map[int]*Channel                     // all channels include dis
 // path-aware selection avoids re-parsing JSON per request. Refreshed on full sync.
 var channel2advancedCustomConfig map[int]*kitdto.AdvancedCustomConfig
 var channelSyncLock sync.RWMutex
+
+type channelRouteSlot struct{ Group, Model string }
+
+// Keep the configured scope of each published channel independently of later
+// edits. Published abilities are a subset of its group/model combinations.
+type channelRouteScope struct{ groups, models string }
+
+var publishedChannelScopes map[int]channelRouteScope
+
+func routeScope(ch *Channel) channelRouteScope { return channelRouteScope{string(ch.Group), ch.Models} }
+
+type channelRouteNames struct{ groups, models map[string]bool }
+
+func (scope channelRouteScope) names() channelRouteNames {
+	groups := make(map[string]bool)
+	for group := range strings.SplitSeq(scope.groups, ",") {
+		groups[group] = true
+	}
+	models := make(map[string]bool, strings.Count(scope.models, ",")+1)
+	if scope.models != "" {
+		for name := range strings.SplitSeq(strings.Trim(scope.models, ","), ",") {
+			models[name] = true
+		}
+	}
+	return channelRouteNames{groups, models}
+}
+
+func (scope channelRouteScope) keepPublished(routes []channelRouteSlot) []channelRouteSlot {
+	names := scope.names()
+	return slices.DeleteFunc(routes, func(r channelRouteSlot) bool { return !names.groups[r.Group] || !names.models[r.Model] })
+}
 
 // Serialize refreshes, but never hold the cache read/write lock during SQL IO.
 var channelRefreshLock sync.Mutex
@@ -131,6 +163,12 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	newScopes := make(map[int]channelRouteScope, len(channels))
+	for _, ch := range channels {
+		if ch.Status == common.ChannelStatusEnabled {
+			newScopes[ch.Id] = routeScope(ch)
+		}
+	}
 	// Key selection locks a channel's polling mutex before channelSyncLock.
 	// Preserve that order and lock IDs in a stable order while carrying the
 	// in-memory cursor forward; no SQL or pricing-cache work occurs under them.
@@ -158,7 +196,7 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 		}
 		return errors.New("channel state changed during refresh; retry on next reconciliation")
 	}
-	group2model2channels = newGroup2model2channels
+	group2model2channels, publishedChannelScopes = newGroup2model2channels, newScopes
 	for _, id := range pollingIDs {
 		old := channelsIDM[id]
 		if old != nil && old.ChannelInfo.IsMultiKey && old.ChannelInfo.MultiKeyMode == constant.MultiKeyModePolling {
@@ -187,27 +225,11 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 // readLiveChannelRoutes streams only capability keys and status. Channel config
 // and persisted capability must agree; neither alone is sufficient for routing.
 func readLiveChannelRoutes(ctx context.Context, channels []*Channel) (map[string]map[string][]int, error) {
-	type configuredScope struct {
-		groups map[string]bool
-		models map[string]bool
-	}
-	scopes := make(map[int]configuredScope)
-	for _, channel := range channels {
-		if channel.Status != common.ChannelStatusEnabled {
-			continue
+	scopes := make(map[int]channelRouteNames)
+	for _, ch := range channels {
+		if ch.Status == common.ChannelStatusEnabled && ch.Models != "" {
+			scopes[ch.Id] = routeScope(ch).names()
 		}
-		names := channel.GetModels()
-		if len(names) == 0 {
-			continue
-		}
-		scope := configuredScope{groups: make(map[string]bool), models: make(map[string]bool, len(names))}
-		for group := range strings.SplitSeq(string(channel.Group), ",") {
-			scope.groups[group] = true
-		}
-		for _, name := range names {
-			scope.models[name] = true
-		}
-		scopes[channel.Id] = scope
 	}
 	rows, err := DB.WithContext(ctx).Model(&Ability{}).Select("group", "model", "channel_id", "enabled").Rows()
 	if err != nil {
@@ -393,23 +415,108 @@ func CacheUpdateChannelStatus(id int, status int) {
 	}
 	channelSyncLock.Lock()
 	defer channelSyncLock.Unlock()
-	setCachedChannelStatusLocked(id, status)
-}
-
-func setCachedChannelStatusLocked(id, status int) {
 	channelCacheRevision++
-	channelRouteTables.Clear()
-	if channel, ok := channelsIDM[id]; ok {
-		channel.Status = status
+	if old := channelsIDM[id]; old != nil {
+		updated := *old
+		updated.Status = status
+		channelsIDM[id] = &updated
 	}
 	if status != common.ChannelStatusEnabled {
-		// delete the channel from group2model2channels
-		for _, model2channels := range group2model2channels {
-			for model, ids := range model2channels {
-				model2channels[model] = slices.DeleteFunc(ids, func(candidate int) bool { return candidate == id })
-			}
+		removeChannelRoutesLocked(id)
+	}
+}
+
+func forgetRouteTables(ids []int) {
+	if len(ids) > 0 {
+		channelRouteTables.Delete(channelRouteCacheKey{first: &ids[0]})
+		channelRouteTables.Delete(channelRouteCacheKey{first: &ids[0], subset: true})
+	}
+}
+
+func removeChannelRoutesLocked(id int) {
+	remove := func(models map[string][]int, name string) {
+		ids := models[name]
+		if slices.Contains(ids, id) {
+			forgetRouteTables(ids)
+			// Delete every occurrence, including duplicates in old snapshots.
+			models[name] = slices.DeleteFunc(ids, func(n int) bool { return n == id })
 		}
 	}
+	if publishedChannelScopes == nil {
+		// Embedded users can seed their own cache before its first DB refresh.
+		for _, models := range group2model2channels {
+			for name := range models {
+				remove(models, name)
+			}
+		}
+		return
+	}
+	scope := publishedChannelScopes[id]
+	delete(publishedChannelScopes, id)
+	if scope.models == "" {
+		return
+	}
+	for group := range strings.SplitSeq(scope.groups, ",") {
+		for name := range strings.SplitSeq(strings.Trim(scope.models, ","), ",") {
+			remove(group2model2channels[group], name)
+		}
+	}
+}
+
+func appendChannelRoutesLocked(id int, scope channelRouteScope, routes []channelRouteSlot) {
+	if len(routes) == 0 {
+		return
+	}
+	if publishedChannelScopes != nil {
+		publishedChannelScopes[id] = scope
+	}
+	if group2model2channels == nil {
+		group2model2channels = make(map[string]map[string][]int)
+	}
+	for _, slot := range routes {
+		models := group2model2channels[slot.Group]
+		if models == nil {
+			models = make(map[string][]int)
+			group2model2channels[slot.Group] = models
+		}
+		ids := models[slot.Model]
+		forgetRouteTables(ids)
+		models[slot.Model] = append(ids, id)
+	}
+}
+
+func publishRuntimeChannel(stored *Channel, fields map[string]any, routes []channelRouteSlot) {
+	channelSyncLock.Lock()
+	defer channelSyncLock.Unlock()
+	channelCacheRevision++ // discard any refresh that read the previous row
+	cached := channelsIDM[stored.Id]
+	if cached == nil {
+		return
+	}
+	updated := *cached
+	if fields["key"] != nil {
+		updated.Key, updated.Keys = stored.Key, nil
+		updated.Keys = updated.GetKeys()
+	}
+	if fields["channel_info"] != nil {
+		updated.ChannelInfo = stored.ChannelInfo
+		updated.ChannelInfo.MultiKeyPollingIndex = cached.ChannelInfo.MultiKeyPollingIndex
+		updated.ChannelInfo.MultiKeyStatusList = maps.Clone(stored.ChannelInfo.MultiKeyStatusList)
+		updated.ChannelInfo.MultiKeyDisabledReason = maps.Clone(stored.ChannelInfo.MultiKeyDisabledReason)
+		updated.ChannelInfo.MultiKeyDisabledTime = maps.Clone(stored.ChannelInfo.MultiKeyDisabledTime)
+	}
+	if fields["other_info"] != nil {
+		updated.OtherInfo = stored.OtherInfo
+	}
+	if fields["status"] != nil {
+		updated.Status = stored.Status
+		if len(routes) > 0 && routeScope(cached) != routeScope(stored) {
+			routes = routeScope(cached).keepPublished(routes)
+		}
+		removeChannelRoutesLocked(stored.Id)
+		appendChannelRoutesLocked(stored.Id, routeScope(&updated), routes)
+	}
+	channelsIDM[stored.Id] = &updated
 }
 
 func CacheUpdateChannel(channel *Channel) {
