@@ -12,6 +12,7 @@ on:
       - 'common/*billing*.go'
       - 'model/*billing*.go'
       - 'service/*billing*.go'
+      - 'pkg/modelfingerprint/**'
       - 'tools/fingerprint-service/**'
       - 'docker-compose.dev.yml'
   workflow_dispatch:
@@ -47,6 +48,9 @@ jobs:
           cache-dependency-path: |
             tools/fingerprint-service/go.sum
             tools/fingerprint-service/third_party/lmfpd/go.sum
+            go.sum
+            relaykit/go.sum
+            tokenkit/go.sum
       - name: Test the complete fingerprint service with native sockets
         shell: bash
         run: |
@@ -59,7 +63,55 @@ jobs:
           go version > "$out/go-version.txt"
           go list -m all > "$out/modules.txt"
           go test -json -count=1 -timeout=10m ./... | tee "$out/tests.jsonl"
-      - name: Require all three Unix socket contracts to pass
+      - name: Test the gateway client against the same-source native service
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          go list -m all > "$OUT/client-modules.txt"
+          (
+            cd tools/fingerprint-service
+            go build -trimpath -o "$OUT/fingerprint-service" .
+          )
+          socket_dir="$(mktemp -d /tmp/newapi-fp.XXXXXX)"
+          service_pid=''
+          cleanup() {
+            if [ -n "$service_pid" ]; then
+              kill "$service_pid" 2>/dev/null || true
+              wait "$service_pid" 2>/dev/null || true
+            fi
+            rm -rf -- "$socket_dir"
+          }
+          trap cleanup EXIT
+          "$OUT/fingerprint-service" \
+            -socket "$socket_dir/fp.sock" \
+            -data-dir "$GITHUB_WORKSPACE/tools/fingerprint-service/data" \
+            > "$OUT/service.log" 2>&1 &
+          service_pid=$!
+          ready=false
+          for attempt in {1..150}; do
+            if ! kill -0 "$service_pid" 2>/dev/null; then
+              cat "$OUT/service.log"
+              exit 1
+            fi
+            if curl --noproxy '*' --silent --show-error --fail --max-time 2 \
+              --unix-socket "$socket_dir/fp.sock" http://fingerprint/v1/ready \
+              > "$OUT/ready.json" 2>/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 0.2
+          done
+          if [ "$ready" != true ]; then
+            cat "$OUT/service.log"
+            printf 'Fingerprint service did not become ready\n' >&2
+            exit 1
+          fi
+          MODEL_FINGERPRINT_INTEGRATION_SOCKET="$socket_dir/fp.sock" \
+            go test -json -p 1 -count=1 -timeout=5m ./pkg/modelfingerprint \
+            | tee "$OUT/client-tests.jsonl"
+      - name: Require daemon and gateway Unix socket contracts to pass
         shell: bash
         run: |
           python3 - <<'PY'
@@ -77,6 +129,14 @@ jobs:
           if missing:
               raise SystemExit('Native Unix socket contracts did not pass: ' + ', '.join(sorted(missing)))
           print('All three native Unix socket contracts passed in the complete service suite')
+          client = [json.loads(line) for line in (Path(os.environ['OUT']) / 'client-tests.jsonl').read_text().splitlines()]
+          client_passed = {e.get('Test') for e in client if e['Action'] == 'pass'}
+          client_required = {'TestClientAndServiceSDKIdentity', 'TestOfficialSidecarIntegration'}
+          client_missing = client_required - client_passed
+          client_skipped = {e['Test'] for e in client if e['Action'] == 'skip' and e.get('Test')}
+          if client_missing or client_skipped:
+              raise SystemExit(f'Gateway/service contracts incomplete: missing={sorted(client_missing)}, skipped={sorted(client_skipped)}')
+          print('Gateway SDK identity and real Unix socket integration passed without skipped client tests')
           PY
       - name: Upload native SDK evidence
         if: always()

@@ -18,10 +18,13 @@ while scoring does not imply that preceding model calls were free and must not
 trigger another paid probe automatically. Existing NewAPI routing, confirmation,
 billing and audit code remains responsible for model calls.
 
-See `tools/fingerprint-service/README.md` for build/run instructions, source and
-data provenance, offline behavior and service tests. The fixed `SDKCommit` value
-identifies compatible scoring core files; the uploaded archive itself contained
-no Git metadata, so its complete Git revision is not independently established.
+See the [service README](../../tools/fingerprint-service/README.md) for build/run
+instructions, offline behavior and service tests, and
+[UPSTREAM.md](../../tools/fingerprint-service/UPSTREAM.md) for source and data
+provenance. The client and service pin the official
+`github.com/Ikaleio/dubias/sdk/go v0.2.2` snapshot at
+`f5eab0c409da9a8253b311f84d742cb5b993cd48`. Upgrade the gateway and independent
+service together: readiness and scoring both require an exact SDK identity match.
 
 ## Offline regression samples
 
