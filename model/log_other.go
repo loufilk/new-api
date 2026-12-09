@@ -76,13 +76,17 @@ func isReservedLogOtherKey(key string) bool {
 // It rejects role-scoped and legacy-sensitive keys so new writers cannot recreate
 // the historical channel/reject-reason leak.
 func (o *LogOther) SetPublic(key string, value any) bool {
-	if o == nil || key == "" || isReservedLogOtherKey(key) {
+	return o != nil && !isReservedLogOtherKey(key) && setLogField(&o.public, key, value)
+}
+
+func setLogField(fields *map[string]any, key string, value any) bool {
+	if key == "" {
 		return false
 	}
-	if o.public == nil {
-		o.public = make(map[string]any)
+	if *fields == nil {
+		*fields = make(map[string]any)
 	}
-	o.public[key] = value
+	(*fields)[key] = value
 	return true
 }
 
@@ -108,14 +112,7 @@ func (o *LogOther) setContent(parts []*common.Message) string {
 }
 
 func (o *LogOther) SetAdmin(key string, value any) bool {
-	if o == nil || key == "" {
-		return false
-	}
-	if o.adminInfo == nil {
-		o.adminInfo = make(map[string]any)
-	}
-	o.adminInfo[key] = value
-	return true
+	return o != nil && setLogField(&o.adminInfo, key, value)
 }
 
 func (o *LogOther) MergeAdmin(values map[string]any) {
@@ -125,14 +122,7 @@ func (o *LogOther) MergeAdmin(values map[string]any) {
 }
 
 func (o *LogOther) SetRoot(key string, value any) bool {
-	if o == nil || key == "" {
-		return false
-	}
-	if o.rootInfo == nil {
-		o.rootInfo = make(map[string]any)
-	}
-	o.rootInfo[key] = value
-	return true
+	return o != nil && setLogField(&o.rootInfo, key, value)
 }
 
 func (o *LogOther) MergeRoot(values map[string]any) {
@@ -142,29 +132,13 @@ func (o *LogOther) MergeRoot(values map[string]any) {
 }
 
 func (o *LogOther) SetAudit(key string, value any) bool {
-	if o == nil || key == "" {
-		return false
-	}
-	if o.auditInfo == nil {
-		o.auditInfo = make(map[string]any)
-	}
-	o.auditInfo[key] = value
-	return true
+	return o != nil && setLogField(&o.auditInfo, key, value)
 }
 
 func (o *LogOther) MergeAudit(values map[string]any) {
 	for key, value := range values {
 		o.SetAudit(key, value)
 	}
-}
-
-func copyLogOtherMap(values map[string]any) map[string]any {
-	if len(values) == 0 {
-		return nil
-	}
-	copyValues := make(map[string]any, len(values))
-	maps.Copy(copyValues, values)
-	return copyValues
 }
 
 func (o *LogOther) toMap() map[string]any {
@@ -174,19 +148,21 @@ func (o *LogOther) toMap() map[string]any {
 	}
 
 	maps.Copy(result, o.public)
-	if adminInfo := copyLogOtherMap(o.adminInfo); len(adminInfo) > 0 {
-		result[logOtherAdminInfoKey] = adminInfo
+	if len(o.adminInfo) > 0 {
+		result[logOtherAdminInfoKey] = maps.Clone(o.adminInfo)
 	}
-	if auditInfo := copyLogOtherMap(o.auditInfo); len(auditInfo) > 0 {
-		result[logOtherAuditInfoKey] = auditInfo
+	if len(o.auditInfo) > 0 {
+		result[logOtherAuditInfoKey] = maps.Clone(o.auditInfo)
 	}
-	if rootInfo := copyLogOtherMap(o.rootInfo); len(rootInfo) > 0 {
-		result[logOtherRootInfoKey] = rootInfo
+	if len(o.rootInfo) > 0 {
+		result[logOtherRootInfoKey] = maps.Clone(o.rootInfo)
 	}
 	return result
 }
 
-func (o *LogOther) jsonString() string {
+// JSONString returns the complete stored representation, including all
+// privileged scopes. API projections must use the role-specific formatter.
+func (o *LogOther) JSONString() string {
 	if o == nil {
 		return ""
 	}
@@ -196,12 +172,6 @@ func (o *LogOther) jsonString() string {
 		return ""
 	}
 	return string(data)
-}
-
-// JSONString returns the complete stored representation, including all
-// privileged scopes. API projections must use the role-specific formatter.
-func (o *LogOther) JSONString() string {
-	return o.jsonString()
 }
 
 // Snapshot returns a detached top-level view for tests and read-only

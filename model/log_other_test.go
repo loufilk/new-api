@@ -144,3 +144,24 @@ func TestLogMetadataPreservesScopeAndUntouchedBytes(t *testing.T) {
 	assert.Equal(t, "{}", formatLogOtherJSON(broken, logOtherVisibilityAdmin))
 	assert.Equal(t, broken, formatLogOtherJSON(broken, logOtherVisibilityRoot))
 }
+
+func TestLogOtherSnapshotKeepsScopeMapsDetached(t *testing.T) {
+	other := NewLogOther()
+	other.SetPublic("public", 1)
+	other.SetAdmin("admin", 2)
+	other.SetAudit("audit", 3)
+	other.SetRoot("root", 4)
+	view := other.Snapshot()
+	delete(view, "public")
+	for _, key := range []string{"admin_info", "audit_info", "root_info"} {
+		fields, ok := view[key].(map[string]any)
+		require.True(t, ok)
+		clear(fields)
+	}
+	assert.JSONEq(t, `{"public":1,"admin_info":{"admin":2},"audit_info":{"audit":3},"root_info":{"root":4}}`, other.JSONString())
+	var missing *LogOther
+	assert.False(t, missing.SetPublic("k", 1))
+	assert.False(t, missing.SetAdmin("k", 1))
+	assert.False(t, missing.SetAudit("k", 1))
+	assert.False(t, missing.SetRoot("k", 1))
+}

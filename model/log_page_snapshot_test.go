@@ -2,12 +2,13 @@ package model
 
 import (
 	"context"
+	"testing"
+	"time"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
-	"testing"
-	"time"
 )
 
 func logPagePGFixture(t testing.TB) *gorm.DB {
