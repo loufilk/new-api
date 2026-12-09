@@ -1,0 +1,275 @@
+{
+  "baseline": "693c55a25510e97a4b80c2c4eb4371cfb8615ef4",
+  "candidate": "11d15d04c0b2c4230d5073f8e46ada5a73eb1665",
+  "test_platform": "Windows amd64, Ryzen 7 6800H, Go 1.27.4, GOMAXPROCS=4",
+  "benchmarks": {
+    "before": {
+      "short": [
+        {
+          "ns_op": 27508,
+          "bytes_op": 77461,
+          "allocs_op": 76
+        },
+        {
+          "ns_op": 27231,
+          "bytes_op": 77452,
+          "allocs_op": 76
+        },
+        {
+          "ns_op": 31246,
+          "bytes_op": 77453,
+          "allocs_op": 76
+        },
+        {
+          "ns_op": 30536,
+          "bytes_op": 77453,
+          "allocs_op": 76
+        },
+        {
+          "ns_op": 26145,
+          "bytes_op": 77451,
+          "allocs_op": 76
+        }
+      ],
+      "tokens": [
+        {
+          "ns_op": 131739,
+          "bytes_op": 93765,
+          "allocs_op": 330
+        },
+        {
+          "ns_op": 128389,
+          "bytes_op": 93763,
+          "allocs_op": 330
+        },
+        {
+          "ns_op": 131933,
+          "bytes_op": 93767,
+          "allocs_op": 330
+        },
+        {
+          "ns_op": 156557,
+          "bytes_op": 93763,
+          "allocs_op": 330
+        },
+        {
+          "ns_op": 225216,
+          "bytes_op": 93760,
+          "allocs_op": 330
+        }
+      ],
+      "large_event": [
+        {
+          "ns_op": 440604,
+          "bytes_op": 1265759,
+          "allocs_op": 83
+        },
+        {
+          "ns_op": 408795,
+          "bytes_op": 1265743,
+          "allocs_op": 83
+        },
+        {
+          "ns_op": 421455,
+          "bytes_op": 1265727,
+          "allocs_op": 83
+        },
+        {
+          "ns_op": 419959,
+          "bytes_op": 1265738,
+          "allocs_op": 83
+        },
+        {
+          "ns_op": 411995,
+          "bytes_op": 1265730,
+          "allocs_op": 83
+        }
+      ]
+    },
+    "after": {
+      "short": [
+        {
+          "ns_op": 20138,
+          "bytes_op": 11753,
+          "allocs_op": 71
+        },
+        {
+          "ns_op": 18593,
+          "bytes_op": 11731,
+          "allocs_op": 71
+        },
+        {
+          "ns_op": 18995,
+          "bytes_op": 11781,
+          "allocs_op": 71
+        },
+        {
+          "ns_op": 18485,
+          "bytes_op": 11825,
+          "allocs_op": 71
+        },
+        {
+          "ns_op": 19592,
+          "bytes_op": 11761,
+          "allocs_op": 71
+        }
+      ],
+      "tokens": [
+        {
+          "ns_op": 114420,
+          "bytes_op": 24457,
+          "allocs_op": 198
+        },
+        {
+          "ns_op": 113255,
+          "bytes_op": 24279,
+          "allocs_op": 198
+        },
+        {
+          "ns_op": 115741,
+          "bytes_op": 24297,
+          "allocs_op": 198
+        },
+        {
+          "ns_op": 114387,
+          "bytes_op": 24262,
+          "allocs_op": 198
+        },
+        {
+          "ns_op": 115661,
+          "bytes_op": 24330,
+          "allocs_op": 198
+        }
+      ],
+      "large_event": [
+        {
+          "ns_op": 247798,
+          "bytes_op": 1205296,
+          "allocs_op": 79
+        },
+        {
+          "ns_op": 244730,
+          "bytes_op": 1204667,
+          "allocs_op": 79
+        },
+        {
+          "ns_op": 259692,
+          "bytes_op": 1204889,
+          "allocs_op": 78
+        },
+        {
+          "ns_op": 258354,
+          "bytes_op": 1204733,
+          "allocs_op": 79
+        },
+        {
+          "ns_op": 266961,
+          "bytes_op": 1205419,
+          "allocs_op": 79
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "variant": "inventory",
+      "stream_count": 300,
+      "matched_content_frames": 38700,
+      "receipts": 330,
+      "first_content_ms": {
+        "0.5": 32.72330015897751,
+        "0.95": 33.843900077044964,
+        "0.99": 34.76320020854473
+      },
+      "scheduled_to_completion_ms": {
+        "p50": 46.588,
+        "p95": 53.524,
+        "p99": 54.953
+      },
+      "wallet_receipts": [
+        "5301|300|300|4200|4200|4200",
+        "5302|30|30|420|420|420"
+      ],
+      "raw_sha256": {
+        "client.jsonl": "ce5246cad2b6ba2d8f37761d14619b55aa343a830a6b02b8ed24d93f855426fc",
+        "mock.jsonl": "255d0567dd727880a01472ff909680108d559454ae8aeaf1d10be0bf6ce62f65",
+        "verified.json": "1e370e4df0ad233ab238c38806e9c7ea528390e6808897ce15c2a03f66b1130f"
+      }
+    },
+    {
+      "variant": "stream",
+      "stream_count": 300,
+      "matched_content_frames": 38700,
+      "receipts": 330,
+      "first_content_ms": {
+        "0.5": 32.582700019702315,
+        "0.95": 33.7094001006335,
+        "0.99": 34.507500007748604
+      },
+      "scheduled_to_completion_ms": {
+        "p50": 45.958,
+        "p95": 53.499,
+        "p99": 54.332
+      },
+      "wallet_receipts": [
+        "5301|300|300|4200|4200|4200",
+        "5302|30|30|420|420|420"
+      ],
+      "raw_sha256": {
+        "client.jsonl": "5be27ef53ee24a4497a6c41958215f5ce3b20fd31ab7d6050326a1b0cc745a33",
+        "mock.jsonl": "00093d484f564124c5cdb396a48aa006f863c8403ded25cce607a7333876c27d",
+        "verified.json": "b585d12025463ff5af08bf8920823f7b643543278b77841c08c9fd449edf4aed"
+      }
+    },
+    {
+      "variant": "stream",
+      "stream_count": 300,
+      "matched_content_frames": 38700,
+      "receipts": 330,
+      "first_content_ms": {
+        "0.5": 32.66009991057217,
+        "0.95": 33.82080001756549,
+        "0.99": 34.454100066795945
+      },
+      "scheduled_to_completion_ms": {
+        "p50": 45.905,
+        "p95": 53.157,
+        "p99": 55.04
+      },
+      "wallet_receipts": [
+        "5301|300|300|4200|4200|4200",
+        "5302|30|30|420|420|420"
+      ],
+      "raw_sha256": {
+        "client.jsonl": "e765c0f2ff398d8fdf110db5963822ba99640e3e3fd04fbfdb86c14a0e4665de",
+        "mock.jsonl": "71352a27dc51a7253f1d840abe253e5c0315a275dd98a43e94a141e32ee3dd9a",
+        "verified.json": "a4e07872bc198afd17adf0722249e5f83706a6ecf76ea6a733b2621152d1867a"
+      }
+    },
+    {
+      "variant": "inventory",
+      "stream_count": 300,
+      "matched_content_frames": 38700,
+      "receipts": 330,
+      "first_content_ms": {
+        "0.5": 32.8190999571234,
+        "0.95": 34.03070010244846,
+        "0.99": 35.2354000788182
+      },
+      "scheduled_to_completion_ms": {
+        "p50": 48.23,
+        "p95": 55.461,
+        "p99": 57.714
+      },
+      "wallet_receipts": [
+        "5301|300|300|4200|4200|4200",
+        "5302|30|30|420|420|420"
+      ],
+      "raw_sha256": {
+        "client.jsonl": "ba4dd443a56e22b408540525a163d8a07441a4c272d14af60a864923cc018b6c",
+        "mock.jsonl": "0e37eb6c53346f2b7a2232632b66324cc3ecf9a43c9c914c17fac102872c3bae",
+        "verified.json": "dc18bebe4590536a83af8bd5968ccbbaae5fbf69e9983c6b6417aa24a80afb3b"
+      }
+    }
+  ]
+}

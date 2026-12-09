@@ -23,7 +23,7 @@ def strict_json(raw):
         return value
     return json.loads(raw, object_pairs_hook=unique)
 
-def observe_chat_frame(row, frame, start, field):
+def observe_chat_frame(row, frame, start, field, numbered_chunks=0):
     if not isinstance(frame, dict) or frame.get('error') is not None:
         raise ValueError('invalid or error Chat frame')
     attempt = frame.get('id')
@@ -42,10 +42,16 @@ def observe_chat_frame(row, frame, start, field):
         content = message.get('content') if isinstance(message, dict) else None
         if isinstance(content, str) and content and row.get('first_ms') is None:
             row['first_ms'] = (time.perf_counter()-start)*1000
+        if numbered_chunks and content:
+            index = row.get('content_frames', 0)
+            expected = 'synthetic ' if index == 0 else f' [{index-1:03}]'
+            if index > numbered_chunks or content != expected:
+                raise ValueError('unexpected numbered content frame')
+            row['content_frames'] = index + 1
         finished |= choice.get('finish_reason') == 'stop'
     return finished
 
-async def read_chat_stream(res, row, start):
+async def read_chat_stream(res, row, start, numbered_chunks=0):
     data, size, finished, done, is_error = [], 0, False, False, False
     async for wire in res.content:
         line = wire.rstrip(b'\r\n')
@@ -59,7 +65,7 @@ async def read_chat_stream(res, row, start):
                 if payload == b'[DONE]':
                     done = True
                 else:
-                    finished |= observe_chat_frame(row, strict_json(payload), start, 'delta')
+                    finished |= observe_chat_frame(row, strict_json(payload), start, 'delta', numbered_chunks)
             data, size, is_error = [], 0, False
         elif line.startswith(b'data:'):
             part = line[5:].removeprefix(b' ')
@@ -69,6 +75,8 @@ async def read_chat_stream(res, row, start):
             data.append(part)
         elif line.startswith(b'event:'):
             is_error |= line[6:].strip() == b'error'
+    if numbered_chunks and row.get('content_frames') != numbered_chunks + 1:
+        return False
     return done and not data and not is_error and finished and row.get('first_ms') is not None
 
 async def read_bounded_body(res, limit):
@@ -99,10 +107,14 @@ async def mock(args):
             async def chunk(payload):await res.write(('data: '+json.dumps(payload)+'\n\n').encode())
             await chunk({**common,'choices':[{'index':0,'delta':{'content':'synthetic '},'finish_reason':None}]})
             row['first_ms']=(time.perf_counter()-t)*1000
-            finish=t+(args.stream_seconds if ':long:' in marker else 0)
-            while time.perf_counter()<finish:
-                await asyncio.sleep(min(1,finish-time.perf_counter()))
-                await chunk({**common,'choices':[{'index':0,'delta':{'content':'.'},'finish_reason':None}]})
+            if args.numbered_chunks:
+                for index in range(args.numbered_chunks):
+                    await chunk({**common,'choices':[{'index':0,'delta':{'content':f' [{index:03}]'},'finish_reason':None}]})
+            else:
+                finish=t+(args.stream_seconds if ':long:' in marker else 0)
+                while time.perf_counter()<finish:
+                    await asyncio.sleep(min(1,finish-time.perf_counter()))
+                    await chunk({**common,'choices':[{'index':0,'delta':{'content':'.'},'finish_reason':None}]})
             await chunk({**common,'choices':[{'index':0,'delta':{},'finish_reason':'stop'}],'usage':{'prompt_tokens':128,'completion_tokens':16,'total_tokens':144}})
             await res.write(b'data: [DONE]\n\n');await res.write_eof();row['terminal']=True
             return res
@@ -150,7 +162,7 @@ async def load(args):
                     else:
                         try:
                             if long:
-                                row['terminal']=await read_chat_stream(res,row,t)
+                                row['terminal']=await read_chat_stream(res,row,t,args.numbered_chunks)
                             else:
                                 frame=strict_json(await read_bounded_body(res,65536))
                                 row['terminal']=observe_chat_frame(row,frame,t,'message') and row.get('first_ms') is not None
@@ -180,7 +192,11 @@ async def load(args):
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('mode',choices=['mock','load']);p.add_argument('--output',required=True);p.add_argument('--fixture');p.add_argument('--stop-file');p.add_argument('--load-clock')
     for name,default in [('rpm',3000),('control-rpm',60),('seconds',1800),('stream-seconds',120),('long-every',10),('delay-ms',20),('max-inflight',2500),('max-schedule-lag-ms',500),('max-output-tokens',16)]:p.add_argument('--'+name,type=int,default=default)
+    p.add_argument('--numbered-chunks', type=int, default=0,
+                   help='emit and verify this many numbered content frames instead of holding streams open')
     args=p.parse_args()
+    if not 0 <= args.numbered_chunks <= 1024:
+        p.error('numbered chunk count must be between 0 and 1024')
     if not 0<=args.stream_seconds<=3600 or args.long_every<1 or args.max_inflight<1 or args.max_schedule_lag_ms<1 or not 0<=args.delay_ms<=10000 or not 0<args.seconds<=14400 or not 16<=args.max_output_tokens<=1048576:
         p.error('invalid timing or capacity for isolated driver')
     asyncio.run(mock(args) if args.mode=='mock' else load(args))

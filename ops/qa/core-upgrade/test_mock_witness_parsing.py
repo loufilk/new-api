@@ -65,6 +65,20 @@ class MockWitnessParsingTest(unittest.IsolatedAsyncioTestCase):
                     await read_chat_stream(fake_response(start + rest), row, time.perf_counter())
                 self.assertEqual(row['upstream_attempt_id'], ORIGINAL)
 
+    async def test_numbered_frames_require_exact_content_order_and_count(self):
+        def content(text):
+            item = frame(ORIGINAL)
+            item['choices'][0]['delta']['content'] = text
+            return event(item)
+        start = content('synthetic ')
+        end = event(frame(ORIGINAL, finish=True)) + event(b'[DONE]')
+        for parts, ok in [([' [000]', ' [001]'], True), ([' [000]'], False)]:
+            wire = start + b''.join(content(p) for p in parts) + end
+            self.assertEqual(ok, await read_chat_stream(fake_response(wire), {}, time.perf_counter(), 2))
+        for wrong in (' [001]', 'modified'):
+            with self.assertRaises(ValueError):
+                await read_chat_stream(fake_response(start + content(wrong) + end), {}, time.perf_counter(), 2)
+
     def test_buffered_witness_is_exact_native_id(self):
         row = {'fixture_id': MARKER}
         self.assertTrue(observe_chat_frame(row, frame(ORIGINAL, finish=True, streaming=False), time.perf_counter(), 'message'))
