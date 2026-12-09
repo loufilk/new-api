@@ -2,6 +2,7 @@ package channel
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 
@@ -32,6 +33,48 @@ type Adaptor interface {
 	GetChannelName() string
 	ConvertClaudeRequest(c *gin.Context, info *relaycommon.RelayInfo, request *dto.ClaudeRequest) (any, error)
 	ConvertGeminiRequest(c *gin.Context, info *relaycommon.RelayInfo, request *dto.GeminiChatRequest) (any, error)
+}
+
+// AdaptorDefaults supplies the shared conversion fallbacks. Providers override
+// individual formats. The legacy rerank fallback intentionally returns (nil, nil).
+type AdaptorDefaults struct{}
+
+func (*AdaptorDefaults) Init(info *relaycommon.RelayInfo) {
+
+}
+
+func (*AdaptorDefaults) ConvertGeminiRequest(*gin.Context, *relaycommon.RelayInfo, *dto.GeminiChatRequest) (any, error) {
+	return nil, errors.New("not implemented")
+}
+
+func (*AdaptorDefaults) ConvertAudioRequest(*gin.Context, *relaycommon.RelayInfo, dto.AudioRequest) (io.Reader, error) {
+	return nil, errors.New("not implemented")
+}
+
+func (*AdaptorDefaults) ConvertRerankRequest(*gin.Context, int, dto.RerankRequest) (any, error) {
+	return nil, nil
+}
+
+func (*AdaptorDefaults) ConvertImageRequest(*gin.Context, *relaycommon.RelayInfo, dto.ImageRequest) (any, error) {
+	return nil, errors.New("not implemented")
+}
+
+func (*AdaptorDefaults) ConvertOpenAIResponsesRequest(*gin.Context, *relaycommon.RelayInfo, dto.OpenAIResponsesRequest) (any, error) {
+	return nil, errors.New("not implemented")
+}
+
+func (*AdaptorDefaults) ConvertEmbeddingRequest(*gin.Context, *relaycommon.RelayInfo, dto.EmbeddingRequest) (any, error) {
+	return nil, errors.New("not implemented")
+}
+
+// BearerRequestHeader is embedded by providers using the common content headers
+// and a bearer credential. Other authentication schemes keep their own method.
+type BearerRequestHeader struct{}
+
+func (*BearerRequestHeader) SetupRequestHeader(c *gin.Context, req *http.Header, info *relaycommon.RelayInfo) error {
+	SetupApiRequestHeader(info, c, req)
+	req.Set("Authorization", "Bearer "+info.ApiKey)
+	return nil
 }
 
 // ResponsesRequestFinalizer applies provider-specific rules to the effective
