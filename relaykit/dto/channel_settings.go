@@ -418,16 +418,18 @@ func isAdvancedCustomGeminiIncomingPath(incomingPath string) bool {
 }
 
 func matchAdvancedCustomRouteModel(models []string, model string) bool {
-	normalizedModels := normalizeAdvancedCustomRouteModels(models)
-	if len(normalizedModels) == 0 {
-		return true
-	}
-	for _, allowedModel := range normalizedModels {
-		if matchAdvancedCustomRouteModelRule(allowedModel, model) {
+	hasRule := false
+	for _, rule := range models {
+		rule = strings.TrimSpace(rule)
+		if rule == "" {
+			continue
+		}
+		hasRule = true
+		if matchAdvancedCustomRouteModelRule(rule, model) {
 			return true
 		}
 	}
-	return false
+	return !hasRule
 }
 
 // advancedCustomModelRegexCache caches compiled route model patterns. Route model
@@ -473,20 +475,19 @@ func matchAdvancedCustomIncomingPath(configuredPath string, requestPath string) 
 }
 
 func matchAdvancedCustomIncomingPathTemplate(configuredPath string, requestPath string) bool {
-	if !strings.Contains(configuredPath, advancedCustomModelPlaceholder) {
+	prefix, suffix, template := strings.Cut(configuredPath, advancedCustomModelPlaceholder)
+	if !template {
 		return configuredPath == requestPath
 	}
-
-	parts := strings.Split(configuredPath, advancedCustomModelPlaceholder)
-	if len(parts) != 2 {
+	if strings.Contains(suffix, advancedCustomModelPlaceholder) {
 		return false
 	}
-	if !strings.HasPrefix(requestPath, parts[0]) || !strings.HasSuffix(requestPath, parts[1]) {
+	model, ok := strings.CutPrefix(requestPath, prefix)
+	if !ok {
 		return false
 	}
-
-	model := strings.TrimSuffix(strings.TrimPrefix(requestPath, parts[0]), parts[1])
-	return model != "" && !strings.Contains(model, "/")
+	model, ok = strings.CutSuffix(model, suffix)
+	return ok && model != "" && !strings.Contains(model, "/")
 }
 
 func IsAdvancedCustomConverterAllowed(converter string) bool {

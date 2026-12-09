@@ -293,7 +293,7 @@ func GetRandomSatisfiedChannel(
 	if retry >= len(uniquePriorities) {
 		retry = len(uniquePriorities) - 1
 	}
-	targetPriority := int64(sortedUniquePriorities[retry])
+	targetPriority := int64(sortedUniquePriorities[max(0, retry)])
 
 	// get the priority for the given retry number
 	var sumWeight = 0

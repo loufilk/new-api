@@ -770,3 +770,11 @@ func TestAdvancedCustomPlaygroundExplicitAliasTakesPrecedence(t *testing.T) {
 		})
 	}
 }
+
+func TestCustomRouteTemplateRequiresDisjointPrefixAndSuffix(t *testing.T) {
+	config := &AdvancedCustomConfig{Routes: []AdvancedCustomRoute{{IncomingPath: "/abc{model}cde", Models: []string{" ", ""}}}}
+	_, matched := config.MatchPathForModel("/abcde", "any")
+	assert.False(t, matched)
+	_, matched = config.MatchPathForModel("/abcXcde", "any")
+	assert.True(t, matched)
+}

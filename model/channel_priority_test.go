@@ -85,13 +85,13 @@ func TestChannelPriorityDatabaseMatrix(t *testing.T) {
 			common.SetMainDatabaseType(common.DatabaseType(dialect))
 			initCol()
 			t.Cleanup(func() {
-				require.NoError(t, db.Migrator().DropTable(&Ability{}, &Channel{}, &Option{}))
+				require.NoError(t, db.Migrator().DropTable(&Ability{}, &Channel{}, &Option{}, &SystemSyncTopic{}, &SystemTask{}))
 				DB = previousDB
 				common.SetMainDatabaseType(previousType)
 				initCol()
 				require.NoError(t, sqlDB.Close())
 			})
-			require.NoError(t, db.AutoMigrate(&Channel{}, &Ability{}, &Option{}))
+			require.NoError(t, db.AutoMigrate(&Channel{}, &Ability{}, &Option{}, &SystemSyncTopic{}, &SystemTask{}))
 			var version string
 			query := "SELECT version()"
 			if dialect == "sqlite" {
@@ -113,6 +113,10 @@ func TestChannelPriorityDatabaseMatrix(t *testing.T) {
 					require.NoError(t, db.Create(&Ability{Group: group, Model: "test", ChannelId: channel.Id, Priority: channel.Priority, Weight: uint(*channel.Weight), Enabled: true}).Error)
 				}
 			}
+			first, err := GetChannel("default", "test", -1, nil)
+			require.NoError(t, err)
+			require.NotNil(t, first)
+			assert.Equal(t, channels[0].Id, first.Id, "negative retry uses the highest priority tier")
 			initial, err := GetChannelPriorityOrder()
 			require.NoError(t, err)
 			move := ChannelPriorityMove{Revision: initial.Revision, ID: channels[3].Id, TargetID: channels[1].Id, Position: "before", Preview: true}

@@ -7,6 +7,7 @@ import (
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
+	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 )
 
@@ -29,7 +30,7 @@ func ChannelSatisfiesFilters(ch *Channel, modelName string, filters []dto.Channe
 			if filter.Kind != kind {
 				continue
 			}
-			if !channelMatchesFilter(ch, modelName, filter, filters) {
+			if !channelMatchesFilter(ch, modelName, filter, filters, nil) {
 				return false, kind
 			}
 		}
@@ -47,51 +48,57 @@ func filterCandidateIDs(ids []int, modelName string, filters []dto.ChannelFilter
 	}
 	kept = ids
 	for _, kind := range filterEvalOrder {
-		kindFilters := filtersByKind(filters, kind)
-		if len(kindFilters) == 0 {
+		if !slices.ContainsFunc(filters, func(f dto.ChannelFilter) bool { return f.Kind == kind }) {
 			continue
 		}
-		next := make([]int, 0, len(kept))
-		for _, id := range kept {
+		// An all-pass filter can keep using the read-only cache slice.
+		var survivors []int
+		for i, id := range kept {
 			channel, exists := channelsIDM[id]
-			if candidatePassesKindFilters(channel, exists, modelName, kind, kindFilters, filters) {
-				next = append(next, id)
+			if candidatePassesKindFilters(channel, exists, modelName, kind, filters) {
+				if survivors != nil {
+					survivors = append(survivors, id)
+				}
+			} else if survivors == nil {
+				survivors = make([]int, i, len(kept)-1)
+				copy(survivors, kept[:i])
 			}
 		}
-		if len(kept) > 0 && len(next) == 0 {
-			return next, kind
+		if survivors != nil {
+			if len(survivors) == 0 {
+				return survivors, kind
+			}
+			kept = survivors
 		}
-		kept = next
 	}
 	return kept, ""
 }
 
-func filtersByKind(filters []dto.ChannelFilter, kind dto.ChannelFilterKind) []dto.ChannelFilter {
-	var matched []dto.ChannelFilter
-	for _, filter := range filters {
-		if filter.Kind == kind {
-			matched = append(matched, filter)
-		}
-	}
-	return matched
-}
-
-func candidatePassesKindFilters(ch *Channel, exists bool, modelName string, kind dto.ChannelFilterKind, kindFilters, filters []dto.ChannelFilter) bool {
+func candidatePassesKindFilters(ch *Channel, exists bool, modelName string, kind dto.ChannelFilterKind, filters []dto.ChannelFilter) bool {
 	if kind == dto.FilterRequestPath && !exists {
 		return true
 	}
 	if !exists || ch == nil {
 		return false
 	}
-	for _, filter := range kindFilters {
-		if !channelMatchesFilter(ch, modelName, filter, filters) {
+	for _, filter := range filters {
+		if filter.Kind != kind {
+			continue
+		}
+		if !channelMatchesFilter(ch, modelName, filter, filters, channel2advancedCustomConfig[ch.Id]) {
 			return false
 		}
 	}
 	return true
 }
 
-func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilter, filters []dto.ChannelFilter) bool {
+func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilter, filters []dto.ChannelFilter, cachedConfig *kitdto.AdvancedCustomConfig) bool {
+	advancedConfig := func() *kitdto.AdvancedCustomConfig {
+		if cachedConfig != nil {
+			return cachedConfig
+		}
+		return ch.GetOtherSettings().AdvancedCustom
+	}
 	switch filter.Kind {
 	case dto.FilterRequestPath:
 		if filter.RequestPath == "" {
@@ -119,7 +126,7 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		if !constant.IsAdvancedCustomChannel(ch.Type) {
 			return true
 		}
-		config := ch.GetOtherSettings().AdvancedCustom
+		config := advancedConfig()
 		return config != nil && config.SupportsPathForModel(filter.RequestPath, modelName)
 	case dto.FilterTaskPluginIdentity:
 		if filter.TaskPluginKey == "" {
@@ -155,7 +162,7 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		case constant.ChannelTypeAdvancedCustom:
 			// The session forwards native Responses events without protocol
 			// conversion, so only a converter-free /v1/responses route qualifies.
-			route, ok := ch.GetOtherSettings().AdvancedCustom.MatchPathForModel("/v1/responses", modelName)
+			route, ok := advancedConfig().MatchPathForModel("/v1/responses", modelName)
 			return ok && route.IsNative()
 		case constant.ChannelTypeTaskPlugin:
 			// The same rule on the relay routes of the channel's plugin.
