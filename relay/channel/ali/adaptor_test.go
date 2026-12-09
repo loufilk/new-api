@@ -481,9 +481,11 @@ func TestMultimodalEmbeddingResponse(t *testing.T) {
 			require.Nil(t, apiErr)
 			assert.Equal(t, tt.wantUsage, usage)
 
-			var got dto.EmbeddingResponse
-			require.NoError(t, common.Unmarshal(w.Body.Bytes(), &got))
-			assert.Equal(t, dto.EmbeddingResponse{Object: "list", Data: tt.wantData, Model: tt.model, Usage: *tt.wantUsage}, got)
+			// CacheReadReported is internal presence metadata. The public response
+			// serializes cached_tokens even at zero, so check the actual wire shape.
+			want, err := common.Marshal(dto.EmbeddingResponse{Object: "list", Data: tt.wantData, Model: tt.model, Usage: *tt.wantUsage})
+			require.NoError(t, err)
+			assert.JSONEq(t, string(want), w.Body.String())
 		})
 	}
 }
