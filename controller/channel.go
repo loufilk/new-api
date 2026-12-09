@@ -74,7 +74,7 @@ func closeActiveChannelWebSockets(channelIDs []int) {
 }
 
 func disableMultiKeyChannelIfUnavailable(channel *model.Channel) bool {
-	if channel == nil || !channel.ChannelInfo.IsMultiKey || channel.ChannelInfo.HasEnabledKey(len(channel.GetKeys())) {
+	if channel == nil || !channel.ChannelInfo.IsMultiKey || channel.ChannelInfo.HasEnabledKey(channel.KeyCount()) {
 		return false
 	}
 	if channel.Status != common.ChannelStatusEnabled {
@@ -89,7 +89,7 @@ func restoreMultiKeyChannelIfAvailable(channel *model.Channel) {
 	// Manual key disables and request-driven key failures both record the
 	// all-keys reason; any later manual channel disable replaces it.
 	disabled := channel.Status == common.ChannelStatusManuallyDisabled || channel.Status == common.ChannelStatusAutoDisabled
-	if !disabled || !channel.ChannelInfo.HasEnabledKey(len(channel.GetKeys())) {
+	if !disabled || !channel.ChannelInfo.HasEnabledKey(channel.KeyCount()) {
 		return
 	}
 	if !channel.DisabledByKeyExhaustion() {
@@ -1873,6 +1873,61 @@ type KeyStatus struct {
 	KeyPreview   string `json:"key_preview"` // compatibility field; always empty
 }
 
+// removeManagedKeys runs under the channel's key lock. With no index it
+// removes only automatically disabled keys. Preserve positions of all surviving
+// keys and translate their metadata to the corresponding new indices.
+func removeManagedKeys(channel *model.Channel, index *int) (int, error) {
+	keys := channel.GetKeys()
+	if index != nil {
+		if *index < 0 || *index >= len(keys) {
+			return 0, common.NewMessage("Key index out of range")
+		}
+		if len(keys) == 1 {
+			return 0, common.NewMessage("Cannot delete the last key")
+		}
+	}
+	info := &channel.ChannelInfo
+	statuses := make(map[int]int)
+	reasons := make(map[int]string)
+	times := make(map[int]int64)
+	kept := make([]string, 0, len(keys))
+	for i, key := range keys {
+		status := info.KeyStatus(i)
+		if (index != nil && i == *index) || (index == nil && status == common.ChannelStatusAutoDisabled) {
+			continue
+		}
+		next := len(kept)
+		kept = append(kept, key)
+		if status != common.ChannelStatusEnabled {
+			statuses[next] = status
+		}
+		// Bulk cleanup also removes obsolete disable metadata on enabled keys.
+		if index != nil || status != common.ChannelStatusEnabled {
+			if t, ok := info.MultiKeyDisabledTime[i]; ok {
+				times[next] = t
+			}
+			if r, ok := info.MultiKeyDisabledReason[i]; ok {
+				reasons[next] = r
+			}
+		}
+	}
+	removed := len(keys) - len(kept)
+	if removed == 0 {
+		return 0, common.NewMessage("No auto-disabled keys to delete")
+	}
+	// Array elements can contain newlines or themselves be JSON arrays.
+	// Keep their container so they still occupy exactly one key position.
+	if len(kept) > 0 && strings.HasPrefix(strings.TrimSpace(channel.Key), "[") && json.Valid([]byte(channel.Key)) {
+		channel.Key = "[" + strings.Join(kept, ",") + "]"
+	} else {
+		channel.Key = strings.Join(kept, "\n")
+	}
+	channel.Keys = nil
+	info.MultiKeySize = len(kept)
+	info.MultiKeyStatusList, info.MultiKeyDisabledTime, info.MultiKeyDisabledReason = statuses, times, reasons
+	return removed, nil
+}
+
 // ManageMultiKeys handles multi-key management operations
 func ManageMultiKeys(c *gin.Context) {
 	request := MultiKeyManageRequest{}
@@ -1917,82 +1972,8 @@ func ManageMultiKeys(c *gin.Context) {
 	switch request.Action {
 	case "get_key_status":
 		c.Header("Cache-Control", "no-store")
-		keys := channel.GetKeys()
-
-		// Default pagination parameters
-		page := request.Page
-		pageSize := request.PageSize
-		if page <= 0 {
-			page = 1
-		}
-		if pageSize <= 0 {
-			pageSize = 50 // Default page size
-		}
-
-		// Statistics for all keys (unchanged by filtering)
-		var enabledCount, manualDisabledCount, autoDisabledCount int
-
-		// Build all key status data first
-		var allKeyStatusList []KeyStatus
-		for i := range keys {
-			status := publicChannelKeyStatus(i, channel.ChannelInfo)
-			switch status.Status {
-			case common.ChannelStatusEnabled:
-				enabledCount++
-			case common.ChannelStatusManuallyDisabled:
-				manualDisabledCount++
-			case common.ChannelStatusAutoDisabled:
-				autoDisabledCount++
-			}
-			allKeyStatusList = append(allKeyStatusList, status)
-		}
-
-		// Apply status filter if specified
-		var filteredKeyStatusList []KeyStatus
-		if request.Status != nil {
-			for _, keyStatus := range allKeyStatusList {
-				if keyStatus.Status == *request.Status {
-					filteredKeyStatusList = append(filteredKeyStatusList, keyStatus)
-				}
-			}
-		} else {
-			filteredKeyStatusList = allKeyStatusList
-		}
-
-		// Calculate pagination based on filtered results
-		filteredTotal := len(filteredKeyStatusList)
-		totalPages := (filteredTotal + pageSize - 1) / pageSize
-		if totalPages == 0 {
-			totalPages = 1
-		}
-		if page > totalPages {
-			page = totalPages
-		}
-
-		// Calculate range for current page
-		start := (page - 1) * pageSize
-		end := min(start+pageSize, filteredTotal)
-
-		// Get the page data
-		var pageKeyStatusList []KeyStatus
-		if start < filteredTotal {
-			pageKeyStatusList = filteredKeyStatusList[start:end]
-		}
-
-		c.JSON(http.StatusOK, gin.H{
-			"success": true,
-			"message": "",
-			"data": MultiKeyStatusResponse{
-				Keys:                pageKeyStatusList,
-				Total:               filteredTotal, // Total of filtered results
-				Page:                page,
-				PageSize:            pageSize,
-				TotalPages:          totalPages,
-				EnabledCount:        enabledCount,        // Overall statistics
-				ManualDisabledCount: manualDisabledCount, // Overall statistics
-				AutoDisabledCount:   autoDisabledCount,   // Overall statistics
-			},
-		})
+		page := channelKeyStatusPage(channel, request)
+		c.JSON(http.StatusOK, gin.H{"success": true, "message": "", "data": page})
 		return
 
 	case "disable_key":
@@ -2130,70 +2111,26 @@ func ManageMultiKeys(c *gin.Context) {
 		common.ApiSuccessT(c, "Disabled {{count}} keys", nil, map[string]any{"count": disabledCount})
 		return
 
-	case "delete_key":
-		if request.KeyIndex == nil {
-			common.ApiErrorT(c, "No key index specified to delete")
-			return
+	case "delete_key", "delete_disabled_keys":
+		var index *int
+		if request.Action == "delete_key" {
+			index = request.KeyIndex
+			if index == nil {
+				common.ApiErrorT(c, "No key index specified to delete")
+				return
+			}
 		}
-
-		keyIndex := *request.KeyIndex
-		// The keys change under the channel's key lock, from the stored ones: a
-		// refresh may have replaced a credential since channel was read.
 		var keyBefore string
-		shouldCloseWebSocket := false
+		var removed int
+		var shouldClose bool
 		stored, err := model.UpdateChannelLocked(channel.Id, func(stored *model.Channel) error {
-			if keyIndex < 0 || keyIndex >= stored.ChannelInfo.MultiKeySize {
-				return common.NewMessage("Key index out of range")
-			}
-
 			keyBefore = stored.Key
-			keys := stored.GetKeys()
-			var remainingKeys []string
-			var newStatusList = make(map[int]int)
-			var newDisabledTime = make(map[int]int64)
-			var newDisabledReason = make(map[int]string)
-
-			newIndex := 0
-			for i, key := range keys {
-				// 跳过要删除的密钥
-				if i == keyIndex {
-					continue
-				}
-
-				remainingKeys = append(remainingKeys, key)
-
-				// 保留其他密钥的状态信息，重新索引
-				if stored.ChannelInfo.MultiKeyStatusList != nil {
-					if status, exists := stored.ChannelInfo.MultiKeyStatusList[i]; exists && status != 1 {
-						newStatusList[newIndex] = status
-					}
-				}
-				if stored.ChannelInfo.MultiKeyDisabledTime != nil {
-					if t, exists := stored.ChannelInfo.MultiKeyDisabledTime[i]; exists {
-						newDisabledTime[newIndex] = t
-					}
-				}
-				if stored.ChannelInfo.MultiKeyDisabledReason != nil {
-					if r, exists := stored.ChannelInfo.MultiKeyDisabledReason[i]; exists {
-						newDisabledReason[newIndex] = r
-					}
-				}
-				newIndex++
+			var err error
+			removed, err = removeManagedKeys(stored, index)
+			if err == nil {
+				shouldClose = disableMultiKeyChannelIfUnavailable(stored)
 			}
-
-			if len(remainingKeys) == 0 {
-				return common.NewMessage("Cannot delete the last key")
-			}
-
-			// Update channel with remaining keys
-			stored.Key = strings.Join(remainingKeys, "\n")
-			stored.ChannelInfo.MultiKeySize = len(remainingKeys)
-			stored.ChannelInfo.MultiKeyStatusList = newStatusList
-			stored.ChannelInfo.MultiKeyDisabledTime = newDisabledTime
-			stored.ChannelInfo.MultiKeyDisabledReason = newDisabledReason
-
-			shouldCloseWebSocket = disableMultiKeyChannelIfUnavailable(stored)
-			return nil
+			return err
 		})
 		if err != nil {
 			common.ApiError(c, err)
@@ -2201,81 +2138,14 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 		model.InitChannelCache()
 		service.RevokeRemovedChannelCredentials(stored, keyBefore, stored.Key)
-		if shouldCloseWebSocket {
+		if shouldClose {
 			closeActiveChannelWebSockets([]int{channel.Id})
 		}
-		common.ApiSuccessT(c, "Key deleted", nil)
-		return
-
-	case "delete_disabled_keys":
-		// As delete_key, from the stored keys under the channel's key lock.
-		var keyBefore string
-		var deletedCount int
-		shouldCloseWebSocket := false
-		stored, err := model.UpdateChannelLocked(channel.Id, func(stored *model.Channel) error {
-			keyBefore = stored.Key
-			keys := stored.GetKeys()
-			var remainingKeys []string
-			var newStatusList = make(map[int]int)
-			var newDisabledTime = make(map[int]int64)
-			var newDisabledReason = make(map[int]string)
-
-			newIndex := 0
-			for i, key := range keys {
-				status := 1 // default enabled
-				if stored.ChannelInfo.MultiKeyStatusList != nil {
-					if s, exists := stored.ChannelInfo.MultiKeyStatusList[i]; exists {
-						status = s
-					}
-				}
-
-				// 只删除自动禁用（status == 3）的密钥，保留启用（status == 1）和手动禁用（status == 2）的密钥
-				if status == 3 {
-					deletedCount++
-				} else {
-					remainingKeys = append(remainingKeys, key)
-					// 保留非自动禁用密钥的状态信息，重新索引
-					if status != 1 {
-						newStatusList[newIndex] = status
-						if stored.ChannelInfo.MultiKeyDisabledTime != nil {
-							if t, exists := stored.ChannelInfo.MultiKeyDisabledTime[i]; exists {
-								newDisabledTime[newIndex] = t
-							}
-						}
-						if stored.ChannelInfo.MultiKeyDisabledReason != nil {
-							if r, exists := stored.ChannelInfo.MultiKeyDisabledReason[i]; exists {
-								newDisabledReason[newIndex] = r
-							}
-						}
-					}
-					newIndex++
-				}
-			}
-
-			if deletedCount == 0 {
-				return common.NewMessage("No auto-disabled keys to delete")
-			}
-
-			// Update channel with remaining keys
-			stored.Key = strings.Join(remainingKeys, "\n")
-			stored.ChannelInfo.MultiKeySize = len(remainingKeys)
-			stored.ChannelInfo.MultiKeyStatusList = newStatusList
-			stored.ChannelInfo.MultiKeyDisabledTime = newDisabledTime
-			stored.ChannelInfo.MultiKeyDisabledReason = newDisabledReason
-
-			shouldCloseWebSocket = disableMultiKeyChannelIfUnavailable(stored)
-			return nil
-		})
-		if err != nil {
-			common.ApiError(c, err)
-			return
+		if index != nil {
+			common.ApiSuccessT(c, "Key deleted", nil)
+		} else {
+			common.ApiSuccessT(c, "Deleted {{count}} auto-disabled keys", removed, map[string]any{"count": removed})
 		}
-		model.InitChannelCache()
-		service.RevokeRemovedChannelCredentials(stored, keyBefore, stored.Key)
-		if shouldCloseWebSocket {
-			closeActiveChannelWebSockets([]int{channel.Id})
-		}
-		common.ApiSuccessT(c, "Deleted {{count}} auto-disabled keys", deletedCount, map[string]any{"count": deletedCount})
 		return
 
 	default:

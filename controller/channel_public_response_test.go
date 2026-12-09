@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -122,4 +123,89 @@ func TestPublicChannelKeyStatusOnlyExposesOperationalFields(t *testing.T) {
 	wire, err := common.Marshal(disabled)
 	require.NoError(t, err)
 	assert.Contains(t, string(wire), `"key_preview":""`)
+}
+
+func TestChannelKeyStatusPage(t *testing.T) {
+	ch := model.Channel{Key: "a\nb\nc\nd\ne", ChannelInfo: model.ChannelInfo{
+		MultiKeyStatusList:     map[int]int{-1: 2, 0: 3, 2: 1, 3: 2, 4: 9, 99: 3},
+		MultiKeyDisabledReason: map[int]string{0: "private upstream detail"},
+	}}
+	for _, filter := range []*int{nil, new(1), new(2), new(3), new(9), new(12)} {
+		var expected []KeyStatus
+		for i := range ch.GetKeys() {
+			k := publicChannelKeyStatus(i, ch.ChannelInfo)
+			if filter == nil || k.Status == *filter {
+				expected = append(expected, k)
+			}
+		}
+		for _, size := range []int{1, 2, 50, math.MaxInt} {
+			for _, requested := range []int{-1, 1, 2, 99, math.MaxInt} {
+				out := channelKeyStatusPage(&ch, MultiKeyManageRequest{Page: requested, PageSize: size, Status: filter})
+				pages := 1
+				if len(expected) > 0 {
+					pages = 1 + (len(expected)-1)/size
+				}
+				page := min(max(1, requested), pages)
+				assert.Equal(t, page, out.Page)
+				assert.Equal(t, pages, out.TotalPages)
+				assert.Equal(t, len(expected), out.Total)
+				assert.Equal(t, size, out.PageSize)
+				assert.Equal(t, 2, out.EnabledCount)
+				assert.Equal(t, 1, out.ManualDisabledCount)
+				assert.Equal(t, 1, out.AutoDisabledCount)
+				start := (page - 1) * size
+				assert.Equal(t, expected[start:start+min(size, len(expected)-start)], out.Keys)
+			}
+		}
+	}
+	for _, key := range []string{"", "\n", "\n \na\n", " [1,2] ", "[broken\nb", "[]", "   "} {
+		ch.Key = key
+		assert.Equal(t, len(ch.GetKeys()), ch.KeyCount())
+	}
+	ch.Keys = []string{"a", "b"}
+	ch.Key = "db snapshot"
+	assert.Equal(t, len(ch.GetKeys()), ch.KeyCount())
+	out := channelKeyStatusPage(&model.Channel{}, MultiKeyManageRequest{})
+	assert.Nil(t, out.Keys)
+	assert.Equal(t, 1, out.Page)
+	assert.Equal(t, 1, out.TotalPages)
+	assert.Equal(t, 50, out.PageSize)
+}
+
+func TestRemoveManagedKeys(t *testing.T) {
+	for _, index := range []*int{nil, new(1)} {
+		ch := model.Channel{Key: "live\nremove\nmanual", ChannelInfo: model.ChannelInfo{IsMultiKey: true, MultiKeySize: 3,
+			MultiKeyStatusList: map[int]int{1: 3, 2: 2}, MultiKeyDisabledTime: map[int]int64{0: 42, 1: 43, 2: 44}, MultiKeyDisabledReason: map[int]string{0: "old", 1: "unavailable", 2: "manual"},
+		}}
+		n, err := removeManagedKeys(&ch, index)
+		require.NoError(t, err)
+		assert.Equal(t, 1, n)
+		assert.Equal(t, 2, ch.ChannelInfo.MultiKeySize)
+		assert.Equal(t, []string{"live", "manual"}, ch.GetKeys())
+		assert.Equal(t, map[int]int{1: 2}, ch.ChannelInfo.MultiKeyStatusList)
+		assert.EqualValues(t, 44, ch.ChannelInfo.MultiKeyDisabledTime[1])
+		assert.Equal(t, "manual", ch.ChannelInfo.MultiKeyDisabledReason[1])
+		_, retained := ch.ChannelInfo.MultiKeyDisabledTime[0]
+		assert.Equal(t, index != nil, retained)
+	}
+	nested := model.Channel{Key: "[[1,2],3]"}
+	_, err := removeManagedKeys(&nested, new(1))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"[1,2]"}, nested.GetKeys())
+	ch := model.Channel{Key: "[{\n  \"id\": 1\n},{}]", ChannelInfo: model.ChannelInfo{MultiKeySize: 5}}
+	_, err = removeManagedKeys(&ch, new(4))
+	require.Error(t, err)
+	want := ch.GetKeys()[0]
+	_, err = removeManagedKeys(&ch, new(1))
+	require.NoError(t, err)
+	require.Equal(t, []string{want}, ch.GetKeys())
+	_, err = removeManagedKeys(&ch, new(0))
+	require.Error(t, err)
+	_, err = removeManagedKeys(&ch, nil)
+	require.Error(t, err)
+	ch.ChannelInfo.MultiKeyStatusList = map[int]int{0: common.ChannelStatusAutoDisabled}
+	n, err := removeManagedKeys(&ch, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	assert.Empty(t, ch.GetKeys())
 }

@@ -317,10 +317,7 @@ func scheduledKeyStatus(channel *model.Channel, index int) int {
 	if !channel.ChannelInfo.IsMultiKey {
 		return channel.Status
 	}
-	if status, ok := channel.ChannelInfo.MultiKeyStatusList[index]; ok {
-		return status
-	}
-	return common.ChannelStatusEnabled
+	return channel.ChannelInfo.KeyStatus(index)
 }
 
 func scheduledKeyEligible(channel *model.Channel, plugin *jsplugin.LoadedPlugin, index int, line string) bool {

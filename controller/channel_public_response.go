@@ -227,13 +227,64 @@ func preserveHiddenChannelConfig(oldRaw, newRaw string, fields []string, hidden 
 	return string(encoded), true
 }
 
+func channelKeyStatusPage(ch *model.Channel, request MultiKeyManageRequest) MultiKeyStatusResponse {
+	count := ch.KeyCount()
+	page := MultiKeyStatusResponse{PageSize: request.PageSize, EnabledCount: count}
+	if page.PageSize <= 0 {
+		page.PageSize = 50
+	}
+	for index, status := range ch.ChannelInfo.MultiKeyStatusList {
+		if index < 0 || index >= count || status == common.ChannelStatusEnabled {
+			continue
+		}
+		page.EnabledCount--
+		switch status {
+		case common.ChannelStatusManuallyDisabled:
+			page.ManualDisabledCount++
+		case common.ChannelStatusAutoDisabled:
+			page.AutoDisabledCount++
+		}
+		if request.Status != nil && status == *request.Status {
+			page.Total++
+		}
+	}
+	if request.Status == nil {
+		page.Total = count
+	} else if *request.Status == common.ChannelStatusEnabled {
+		page.Total = page.EnabledCount
+	}
+	page.TotalPages = 1
+	if page.Total > 0 {
+		page.TotalPages = 1 + (page.Total-1)/page.PageSize
+	}
+	page.Page = min(max(1, request.Page), page.TotalPages)
+	skip := (page.Page - 1) * page.PageSize
+	size := min(page.PageSize, page.Total-skip)
+	if size == 0 {
+		return page
+	}
+	page.Keys = make([]KeyStatus, 0, size)
+	start := 0
+	if request.Status == nil || page.Total == count {
+		start, skip = skip, 0
+	}
+	for i := start; i < count && len(page.Keys) < size; i++ {
+		if request.Status != nil && page.Total != count && ch.ChannelInfo.KeyStatus(i) != *request.Status {
+			continue
+		}
+		if skip > 0 {
+			skip--
+			continue
+		}
+		page.Keys = append(page.Keys, publicChannelKeyStatus(i, ch.ChannelInfo))
+	}
+	return page
+}
+
 // The status UI identifies credentials by index only. This projection never
 // receives the credential or anything derived from it.
 func publicChannelKeyStatus(index int, info model.ChannelInfo) KeyStatus {
-	status, found := info.MultiKeyStatusList[index]
-	if !found {
-		status = common.ChannelStatusEnabled
-	}
+	status := info.KeyStatus(index)
 	result := KeyStatus{Index: index, Status: status}
 	if status != common.ChannelStatusEnabled {
 		result.DisabledTime = info.MultiKeyDisabledTime[index]

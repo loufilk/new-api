@@ -229,6 +229,21 @@ func (channel *Channel) GetKeys() []string {
 	return keys
 }
 
+// KeyCount uses the same stored formats as GetKeys. A status page needs only
+// the number of positions in the newline format, not the individual secrets.
+func (channel *Channel) KeyCount() int {
+	if channel.Key == "" {
+		return 0
+	}
+	if len(channel.Keys) > 0 {
+		return len(channel.Keys)
+	}
+	if strings.HasPrefix(strings.TrimSpace(channel.Key), "[") {
+		return len(channel.GetKeys())
+	}
+	return 1 + strings.Count(strings.Trim(channel.Key, "\n"), "\n")
+}
+
 func (channel *Channel) GetNextEnabledKey() (string, int, *types.NewAPIError) {
 	// If not in multi-key mode, return the original key string directly.
 	if !channel.ChannelInfo.IsMultiKey {
@@ -246,81 +261,84 @@ func (channel *Channel) GetNextEnabledKey() (string, int, *types.NewAPIError) {
 	lock.Lock()
 	defer lock.Unlock()
 
-	statusList := channel.ChannelInfo.MultiKeyStatusList
-	// helper to get key status, default to enabled when missing
-	getStatus := func(idx int) int {
-		if statusList == nil {
-			return common.ChannelStatusEnabled
-		}
-		if status, ok := statusList[idx]; ok {
-			return status
-		}
-		return common.ChannelStatusEnabled
+	enabled := func(i int) bool {
+		return strings.TrimSpace(keys[i]) != "" && channel.ChannelInfo.KeyStatus(i) == common.ChannelStatusEnabled
 	}
-
-	// Collect indexes of enabled keys
-	enabledIdx := make([]int, 0, len(keys))
-	for i := range keys {
-		if strings.TrimSpace(keys[i]) != "" && getStatus(i) == common.ChannelStatusEnabled {
-			enabledIdx = append(enabledIdx, i)
-		}
-	}
-	// If no specific status list or none enabled, return an explicit error so caller can
-	// properly handle a channel with no available keys (e.g. mark channel disabled).
-	// Returning the first key here caused requests to keep using an already-disabled key.
-	if len(enabledIdx) == 0 {
+	noKey := func() (string, int, *types.NewAPIError) {
 		return "", 0, types.NewError(errors.New("no enabled keys"), types.ErrorCodeChannelNoAvailableKey)
 	}
-
-	switch channel.ChannelInfo.MultiKeyMode {
-	case constant.MultiKeyModeRandom:
-		// Randomly pick one enabled key
-		selectedIdx := enabledIdx[rand.Intn(len(enabledIdx))]
-		return keys[selectedIdx], selectedIdx, nil
-	case constant.MultiKeyModePolling:
-		// Use channel-specific lock to ensure thread-safe polling
-
-		var channelInfo *ChannelInfo
-		if common.MemoryCacheEnabled {
-			// Smart routing loads its own DB snapshot; it is not the cache entry.
-			// Hold the cache lock through the cursor update, including when a
-			// concurrent refresh/replacement changes the authoritative pointer.
-			channelSyncLock.Lock()
-			defer channelSyncLock.Unlock()
-			cached, err := cachedChannelLocked(channel.Id)
-			if err != nil {
-				return "", 0, types.NewError(err, types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
+	if channel.ChannelInfo.MultiKeyMode == constant.MultiKeyModeRandom {
+		// Rejection sampling is uniform and normally finishes with one probe.
+		// Bound the work on sparse channels, then sample their usable keys uniformly.
+		for range min(8, len(keys)) {
+			i := rand.Intn(len(keys))
+			if enabled(i) {
+				return keys[i], i, nil
 			}
-			channelInfo = &cached.ChannelInfo
-		} else {
-			current, err := CacheGetChannelInfo(channel.Id)
-			if err != nil {
-				return "", 0, types.NewError(err, types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
-			}
-			channelInfo = current
 		}
-		start := channelInfo.MultiKeyPollingIndex
-		if start < 0 || start >= len(keys) {
-			start = 0
-		}
+		selected, seen := 0, 0
 		for i := range keys {
-			idx := (start + i) % len(keys)
-			if strings.TrimSpace(keys[idx]) != "" && getStatus(idx) == common.ChannelStatusEnabled {
-				// update polling index for next call (point to the next position)
-				channelInfo.MultiKeyPollingIndex = (idx + 1) % len(keys)
-				if !common.MemoryCacheEnabled {
-					channel.ChannelInfo.MultiKeyPollingIndex = channelInfo.MultiKeyPollingIndex
-					_ = channel.SaveChannelInfo()
+			if enabled(i) {
+				seen++
+				if seen == 1 || rand.Intn(seen) == 0 {
+					selected = i
 				}
-				return keys[idx], idx, nil
 			}
 		}
-		// Fallback – should not happen, but return first enabled key
-		return keys[enabledIdx[0]], enabledIdx[0], nil
-	default:
-		// Unknown mode, default to first enabled key (or original key string)
-		return keys[enabledIdx[0]], enabledIdx[0], nil
+		if seen == 0 {
+			return noKey()
+		}
+		return keys[selected], selected, nil
 	}
+
+	// Preserve the no-usable-key error even when a polling cursor is absent.
+	first := 0
+	for first < len(keys) && !enabled(first) {
+		first++
+	}
+	if first == len(keys) {
+		return noKey()
+	}
+	if channel.ChannelInfo.MultiKeyMode != constant.MultiKeyModePolling {
+		return keys[first], first, nil
+	}
+
+	var channelInfo *ChannelInfo
+	if common.MemoryCacheEnabled {
+		// Smart routing loads its own DB snapshot; it is not the cache entry.
+		// Hold the cache lock through the cursor update, including when a
+		// concurrent refresh/replacement changes the authoritative pointer.
+		channelSyncLock.Lock()
+		defer channelSyncLock.Unlock()
+		cached, err := cachedChannelLocked(channel.Id)
+		if err != nil {
+			return "", 0, types.NewError(err, types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
+		}
+		channelInfo = &cached.ChannelInfo
+	} else {
+		current, err := CacheGetChannelInfo(channel.Id)
+		if err != nil {
+			return "", 0, types.NewError(err, types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
+		}
+		channelInfo = current
+	}
+	start := channelInfo.MultiKeyPollingIndex
+	if start < 0 || start >= len(keys) {
+		start = 0
+	}
+	for i := range keys {
+		idx := (start + i) % len(keys)
+		if enabled(idx) {
+			// update polling index for next call (point to the next position)
+			channelInfo.MultiKeyPollingIndex = (idx + 1) % len(keys)
+			if !common.MemoryCacheEnabled {
+				channel.ChannelInfo.MultiKeyPollingIndex = channelInfo.MultiKeyPollingIndex
+				_ = channel.SaveChannelInfo()
+			}
+			return keys[idx], idx, nil
+		}
+	}
+	return keys[first], first, nil
 }
 
 func (channel *Channel) SaveChannelInfo() error {
@@ -922,14 +940,21 @@ func handlerMultiKeyUpdate(channel *Channel, usingKey string, status int, reason
 	}
 }
 
+// KeyStatus defaults to enabled for positions without an explicit override.
+func (info *ChannelInfo) KeyStatus(index int) int {
+	if s, ok := info.MultiKeyStatusList[index]; ok {
+		return s
+	}
+	return common.ChannelStatusEnabled
+}
+
 // HasEnabledKey treats a missing key status as enabled, including old channel records.
 func (info *ChannelInfo) HasEnabledKey(count int) bool {
 	if count > len(info.MultiKeyStatusList) {
 		return true
 	}
 	for i := range count {
-		status, ok := info.MultiKeyStatusList[i]
-		if !ok || status == common.ChannelStatusEnabled {
+		if info.KeyStatus(i) == common.ChannelStatusEnabled {
 			return true
 		}
 	}
