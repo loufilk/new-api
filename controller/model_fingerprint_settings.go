@@ -1,8 +1,8 @@
 package controller
 
 import (
+	"context"
 	"errors"
-	"maps"
 	"net/http"
 	"slices"
 
@@ -19,37 +19,17 @@ type fingerprintSettingsCatalogue struct {
 
 // Users select a group and model. Channel priority, weight and availability are
 // resolved by the ordinary request router when a run starts.
-func fingerprintSiteCatalogue() (fingerprintSettingsCatalogue, error) {
-	result := fingerprintSettingsCatalogue{Groups: []string{}, ModelsByGroup: map[string][]string{}}
+func fingerprintSiteCatalogue(ctx context.Context) (fingerprintSettingsCatalogue, error) {
+	result := fingerprintSettingsCatalogue{Groups: []string{}}
 	for group := range ratio_setting.GetGroupRatioCopy() {
 		if group != "auto" && group != "" {
 			result.Groups = append(result.Groups, group)
-			result.ModelsByGroup[group] = []string{}
 		}
 	}
 	slices.Sort(result.Groups)
-	abilities, err := model.GetEnabledAbilitiesWithChannelsForGroups(result.Groups)
-	if err != nil {
-		return result, err
-	}
-	result.addModels(abilities)
-	return result, nil
-}
-
-func (result *fingerprintSettingsCatalogue) addModels(abilities []model.AbilityWithChannel) {
-	byGroup := make(map[string]map[string]struct{}, len(result.Groups))
-	for i := range abilities {
-		ability := &abilities[i]
-		models := byGroup[ability.Group]
-		if models == nil {
-			models = make(map[string]struct{})
-			byGroup[ability.Group] = models
-		}
-		models[ability.Model] = struct{}{}
-	}
-	for group, models := range byGroup {
-		result.ModelsByGroup[group] = slices.Sorted(maps.Keys(models))
-	}
+	models, err := model.LiveModelNamesByGroup(ctx, result.Groups)
+	result.ModelsByGroup = models
+	return result, err
 }
 
 func GetModelFingerprintSettings(c *gin.Context) {
@@ -61,7 +41,7 @@ func GetModelFingerprintSettings(c *gin.Context) {
 		modelTestError(c, 503, "model_test_settings_unavailable")
 		return
 	}
-	catalogue, err := fingerprintSiteCatalogue()
+	catalogue, err := fingerprintSiteCatalogue(c.Request.Context())
 	if err != nil {
 		modelTestError(c, 503, "catalogue_unavailable")
 		return
@@ -116,7 +96,7 @@ func UpdateModelFingerprintSettings(c *gin.Context) {
 	// Disabling a target or the whole feature must remain possible after its
 	// channel or group disappears. Only newly active work requires a live route.
 	if targets := config.EnabledTargets(); len(targets) > 0 {
-		catalogue, err := fingerprintSiteCatalogue()
+		catalogue, err := fingerprintSiteCatalogue(c.Request.Context())
 		if err != nil {
 			modelTestError(c, 503, "catalogue_unavailable")
 			return

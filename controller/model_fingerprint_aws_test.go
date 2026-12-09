@@ -70,7 +70,7 @@ func TestFingerprintSitePostgresAWSUsesSDKResponseAndRealUsage(t *testing.T) {
 				"key": "SYNTHETICFIRST|synthetic-not-a-real-secret|us-east-1\nSYNTHETICSECOND|synthetic-second-secret|us-east-1",
 			}).Error)
 			model.InvalidatePricingCache()
-			catalogue, err := fingerprintSiteCatalogue()
+			catalogue, err := fingerprintSiteCatalogue(t.Context())
 			require.NoError(t, err)
 			assert.Contains(t, catalogue.ModelsByGroup[target.Group], target.Model, "AWS follows the same group/model catalogue")
 			challenges, err := modelFingerprintScorer.challenges()

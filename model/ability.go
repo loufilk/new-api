@@ -1,6 +1,8 @@
 package model
 
 import (
+	"context"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -47,22 +49,97 @@ func GetAllEnableAbilityWithChannels() ([]AbilityWithChannel, error) {
 // enabled and backed by a currently enabled channel. It is intended for
 // pre-flight capability listings, so disabled channels are never advertised.
 func GetEnabledAbilitiesWithChannelsForGroups(groups []string) ([]AbilityWithChannel, error) {
+	return FindLiveModelAbilities(context.Background(), groups, nil)
+}
+
+// FindLiveModelAbilities keeps inventory scope and filtering identical for list
+// and detail reads. A nil model requests the complete inventory.
+func FindLiveModelAbilities(ctx context.Context, groups []string, exactModel *string) ([]AbilityWithChannel, error) {
 	if len(groups) == 0 {
 		return []AbilityWithChannel{}, nil
 	}
-	values := make([]any, 0, len(groups))
-	for _, group := range groups {
-		values = append(values, group)
+	query := liveChannelAbilitiesForGroups(groups).WithContext(ctx)
+	if exactModel != nil {
+		query = query.Where("abilities.model = ?", *exactModel)
 	}
 	var abilities []AbilityWithChannel
-	err := liveChannelAbilities().
-		Select("abilities.*, channels.type as channel_type").
-		Where(clause.IN{
-			Column: clause.Column{Table: "abilities", Name: "group"},
-			Values: values,
-		}).
-		Scan(&abilities).Error
+	err := query.Select("abilities.*, channels.type as channel_type").Scan(&abilities).Error
 	return abilities, err
+}
+
+func liveChannelAbilitiesForGroups(groups []string) *gorm.DB {
+	return liveChannelAbilities().Where(clause.Eq{
+		Column: clause.Column{Table: "abilities", Name: "group"}, Value: groups,
+	})
+}
+
+// LiveModelNamesByGroup returns each live model once, in Go string order.
+// Empty groups have a non-nil list for the JSON catalogue.
+func LiveModelNamesByGroup(ctx context.Context, groups []string) (map[string][]string, error) {
+	result := make(map[string][]string, len(groups))
+	for _, group := range groups {
+		result[group] = []string{}
+	}
+	if len(groups) == 0 {
+		return result, nil
+	}
+	query := liveChannelAbilitiesForGroups(groups).WithContext(ctx)
+	columns := query.Statement.Quote(clause.Column{Table: "abilities", Name: "group"}) + " AS group_name, abilities.model"
+	if query.Dialector.Name() == "postgres" {
+		// Match the original Go deduplication even under a case-insensitive collation.
+		columns = `DISTINCT abilities."group" COLLATE "C" AS group_name, abilities.model COLLATE "C" AS model`
+	}
+	var rows []struct{ GroupName, Model string }
+	if err := query.Select(columns).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if names, requested := result[row.GroupName]; requested {
+			result[row.GroupName] = append(names, row.Model)
+		}
+	}
+	for group, names := range result {
+		slices.Sort(names)
+		result[group] = slices.Compact(names)
+	}
+	return result, nil
+}
+
+// LiveChannelGroups tests availability for the requested group names. A single
+// enabled channel and ability are sufficient, irrespective of model count.
+func LiveChannelGroups(ctx context.Context, groups []string) (map[string]bool, error) {
+	available := make(map[string]bool, len(groups))
+	if len(groups) == 0 {
+		return available, nil
+	}
+	var names []string
+	if DB.Dialector.Name() == "postgres" {
+		values, err := common.Marshal(groups)
+		if err != nil {
+			return nil, err
+		}
+		// Keep the indexable equality and match the exact Go map key if the
+		// column collation considers two different spellings equivalent. Walk the
+		// composite primary key so a missing group can also stop immediately.
+		live := liveChannelAbilities().Select("1").
+			Where(`abilities."group" = requested.name AND abilities."group" COLLATE "C" = requested.name`).
+			Order("abilities.model, abilities.channel_id").Limit(1)
+		err = DB.WithContext(ctx).Raw(`SELECT requested.name FROM json_array_elements_text(?::json) AS requested(name)
+			JOIN LATERAL (?) AS live ON TRUE`, string(values), live).Scan(&names).Error
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		query := liveChannelAbilitiesForGroups(groups).WithContext(ctx)
+		column := query.Statement.Quote(clause.Column{Table: "abilities", Name: "group"})
+		if err := query.Select(column).Scan(&names).Error; err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range names {
+		available[name] = true
+	}
+	return available, nil
 }
 
 func (ability *Ability) BeforeUpdate(tx *gorm.DB) error {

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -107,20 +108,29 @@ func TestPublicModelInventoryPreservesScopePricingAndOrderPostgres(t *testing.T)
 		})
 		return c
 	}
-	manual, err := visibleModelNames(contextFor(false, []string{"b", "a"}))
+	manual, err := visibleModelNames(contextFor(false, []string{"b", "a"}), nil)
 	require.NoError(t, err)
 	require.Len(t, manual, 4)
 	assert.ElementsMatch(t, []string{"b-only", "shared", "alias-model@thinking:on"}, manual[:3])
 	assert.Equal(t, "a-only", manual[3])
-	smart, err := visibleModelNames(contextFor(true, []string{"a"}))
+	smart, err := visibleModelNames(contextFor(true, []string{"a"}), nil)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, manual, smart, "smart uses all authorized groups, not the manual draft")
-	empty, err := visibleModelNames(contextFor(false, []string{}))
+	for _, name := range []string{"shared", "SHARED", "a-only", "b-only", "alias-model@thinking:on", "alias-model", "unpriced-model", "private-model", "missing"} {
+		detail, err := visibleModelNames(contextFor(true, []string{"a"}), &name)
+		require.NoError(t, err)
+		if slices.Contains(smart, name) {
+			assert.Equal(t, []string{name}, detail)
+		} else {
+			assert.Empty(t, detail)
+		}
+	}
+	empty, err := visibleModelNames(contextFor(false, []string{}), nil)
 	require.NoError(t, err)
 	assert.Empty(t, empty)
 	// A group removed from selectable scope must disappear on the next read.
 	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default","a":"A"}`))
-	revoked, err := visibleModelNames(contextFor(true, []string{"b"}))
+	revoked, err := visibleModelNames(contextFor(true, []string{"b"}), nil)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"a-only", "shared"}, revoked)
 }

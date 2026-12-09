@@ -298,44 +298,41 @@ func retireChangedPublicModelLinesTx(tx *gorm.DB, change *marketTransition) erro
 // publication and reads. A pricing snapshot alone can be a minute old.
 func LivePublicLineModelMembership(ctx context.Context, groups []string) (map[string]map[string]bool, error) {
 	result := make(map[string]map[string]bool, len(groups))
-	abilities, err := GetEnabledAbilitiesWithChannelsForGroups(groups)
-	if err != nil || len(abilities) == 0 {
+	byGroup, err := LiveModelNamesByGroup(ctx, groups)
+	if err != nil {
 		return result, err
 	}
 	names := make(map[string]bool)
-	for _, ability := range abilities {
-		names[ability.Model] = true
-	}
-	visible, err := visiblePublicLineModels(ctx, slices.Collect(maps.Keys(names)))
-	if err != nil {
-		return nil, err
-	}
-	for _, ability := range abilities {
-		if !visible[ability.Model] {
-			continue
+	for _, models := range byGroup {
+		for _, name := range models {
+			names[name] = true
 		}
-		if result[ability.Group] == nil {
-			result[ability.Group] = make(map[string]bool)
-		}
-		result[ability.Group][ability.Model] = true
 	}
-	return result, nil
-}
-
-// visiblePublicLineModels freshly checks the Model Square metadata policy
-// before using cached pricing details. A removed or hidden model cannot remain
-// on the dedicated publication endpoint due to an older catalogue snapshot.
-func visiblePublicLineModels(ctx context.Context, names []string) (map[string]bool, error) {
-	var rows []Model
+	if len(names) == 0 {
+		return result, nil
+	}
+	// Recheck catalogue metadata; hidden models must disappear even while a price snapshot is cached.
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	var rows []Model
 	if err := DB.WithContext(bounded).Select("model_name", "name_rule", "status").Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	metadata := resolveModelMetadata(rows, names)
-	result := make(map[string]bool, len(names))
-	for _, name := range names {
-		result[name] = metadata[name] == nil || metadata[name].Status == 1
+	resolved := resolveModelMetadata(rows, slices.Collect(maps.Keys(names)))
+	for group, models := range byGroup {
+		var live map[string]bool
+		for _, name := range models {
+			if meta := resolved[name]; meta != nil && meta.Status != 1 {
+				continue
+			}
+			if live == nil {
+				live = make(map[string]bool)
+			}
+			live[name] = true
+		}
+		if len(live) > 0 {
+			result[group] = live
+		}
 	}
 	return result, nil
 }

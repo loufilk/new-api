@@ -311,14 +311,10 @@ func GetTokenAutoGroups(c *gin.Context) {
 		groupConfigReadFailure(c)
 		return
 	}
-	abilities, err := model.GetEnabledAbilitiesWithChannelsForGroups(selectable)
+	available, err := model.LiveChannelGroups(c.Request.Context(), selectable)
 	if err != nil {
 		common.ApiError(c, err)
 		return
-	}
-	available := make(map[string]bool, len(selectable))
-	for _, ability := range abilities {
-		available[ability.Group] = true
 	}
 	metricsAvailable := perf_metrics_setting.GetSetting().Enabled
 	now := time.Now()

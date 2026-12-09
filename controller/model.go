@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
@@ -31,71 +32,29 @@ import (
 // https://platform.openai.com/docs/api-reference/models/list
 
 var openAIModels []dto.OpenAIModels
-var openAIModelsMap map[string]dto.OpenAIModels
+
+const catalogueCreated = 1626777600
+
+var catalogueCreatedAt = time.Unix(catalogueCreated, 0).UTC().Format(time.RFC3339)
 var channelId2Models map[int][]string
 
 func init() {
-	// https://platform.openai.com/docs/models/model-endpoint-compatibility
+	add := func(owner string, names []string) {
+		for _, name := range names {
+			openAIModels = append(openAIModels, dto.OpenAIModels{Id: name, Object: "model", Created: catalogueCreated, OwnedBy: owner})
+		}
+	}
 	for i := range constant.APITypeDummy {
-		if i == constant.APITypeAIProxyLibrary {
-			continue
-		}
-		adaptor := relay.GetAdaptor(i)
-		channelName := adaptor.GetChannelName()
-		modelNames := adaptor.GetModelList()
-		for _, modelName := range modelNames {
-			openAIModels = append(openAIModels, dto.OpenAIModels{
-				Id:      modelName,
-				Object:  "model",
-				Created: 1626777600,
-				OwnedBy: channelName,
-			})
+		if i != constant.APITypeAIProxyLibrary {
+			adaptor := relay.GetAdaptor(i)
+			add(adaptor.GetChannelName(), adaptor.GetModelList())
 		}
 	}
-	for _, modelName := range ai360.ModelList {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: ai360.ChannelName,
-		})
-	}
-	for _, modelName := range moonshot.ModelList {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: moonshot.ChannelName,
-		})
-	}
-	for _, modelName := range lingyiwanwu.ModelList {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: lingyiwanwu.ChannelName,
-		})
-	}
-	for _, modelName := range minimax.ModelList {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: minimax.ChannelName,
-		})
-	}
-	for modelName, _ := range constant.MidjourneyModel2Action {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: "midjourney",
-		})
-	}
-	openAIModelsMap = make(map[string]dto.OpenAIModels)
-	for _, aiModel := range openAIModels {
-		openAIModelsMap[aiModel.Id] = aiModel
-	}
+	add(ai360.ChannelName, ai360.ModelList)
+	add(moonshot.ChannelName, moonshot.ModelList)
+	add(lingyiwanwu.ChannelName, lingyiwanwu.ModelList)
+	add(minimax.ChannelName, minimax.ModelList)
+	add("midjourney", slices.Collect(maps.Keys(constant.MidjourneyModel2Action)))
 	channelId2Models = make(map[int][]string)
 	for i := 1; i <= constant.ChannelTypeDummy; i++ {
 		apiType, success := common.ChannelType2APIType(i)
@@ -139,13 +98,12 @@ func channelTypePluginModels(channelType int) []string {
 // buildOpenAIModel never uses provider/channel ownership on a public endpoint.
 // The static catalog still serves the authenticated administration UI.
 func buildOpenAIModel(modelName string) dto.OpenAIModels {
-	item, ok := openAIModelsMap[modelName]
-	if !ok {
-		item = dto.OpenAIModels{Id: modelName, Object: "model", Created: 1626777600}
-	}
-	item.OwnedBy = setting.GetPublicModelOwnedBy()
-	item.SupportedEndpointTypes = model.GetModelSupportEndpointTypes(modelName)
-	return item
+	return dto.OpenAIModels{Id: modelName, Object: "model", Created: catalogueCreated,
+		OwnedBy: setting.GetPublicModelOwnedBy(), SupportedEndpointTypes: model.GetModelSupportEndpointTypes(modelName)}
+}
+
+func anthropicModel(name string) dto.AnthropicModel {
+	return dto.AnthropicModel{ID: name, DisplayName: name, CreatedAt: catalogueCreatedAt, Type: "model"}
 }
 
 type modelListGroups struct {
@@ -191,7 +149,7 @@ func getModelListGroups(c *gin.Context) (modelListGroups, error) {
 	return modelListGroups{userGroup: userGroup, tokenGroup: tokenGroup, ownerGroups: ownerGroups}, nil
 }
 
-func visibleModelNames(c *gin.Context) (names []string, resultErr error) {
+func visibleModelNames(c *gin.Context, exactModel *string) (names []string, resultErr error) {
 	guard, err := model.BeginRequestGroupConfigRead(c)
 	if err != nil {
 		return nil, model.ErrGroupConfigChanged
@@ -232,7 +190,7 @@ func visibleModelNames(c *gin.Context) (names []string, resultErr error) {
 	}
 	// Share the live-channel capability predicate used by token model previews.
 	// This is a model inventory, not a promise that every protocol can use it.
-	abilities, err := model.GetEnabledAbilitiesWithChannelsForGroups(ownerGroups)
+	abilities, err := model.FindLiveModelAbilities(c.Request.Context(), ownerGroups, exactModel)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +222,7 @@ func visibleModelNames(c *gin.Context) (names []string, resultErr error) {
 }
 
 func ListModels(c *gin.Context, modelType int) {
-	userModelNames, err := visibleModelNames(c)
+	userModelNames, err := visibleModelNames(c, nil)
 	if errors.Is(err, model.ErrGroupConfigChanged) {
 		groupConfigReadFailure(c)
 		return
@@ -273,21 +231,12 @@ func ListModels(c *gin.Context, modelType int) {
 		c.JSON(http.StatusOK, gin.H{"success": false, "message": "get user group failed"})
 		return
 	}
-	userOpenAiModels := make([]dto.OpenAIModels, 0, len(userModelNames))
-	for _, modelName := range userModelNames {
-		userOpenAiModels = append(userOpenAiModels, buildOpenAIModel(modelName))
-	}
 
 	switch modelType {
 	case constant.ChannelTypeAnthropic:
-		useranthropicModels := make([]dto.AnthropicModel, len(userOpenAiModels))
-		for i, model := range userOpenAiModels {
-			useranthropicModels[i] = dto.AnthropicModel{
-				ID:          model.Id,
-				CreatedAt:   time.Unix(int64(model.Created), 0).UTC().Format(time.RFC3339),
-				DisplayName: model.Id,
-				Type:        "model",
-			}
+		useranthropicModels := make([]dto.AnthropicModel, len(userModelNames))
+		for i, name := range userModelNames {
+			useranthropicModels[i] = anthropicModel(name)
 		}
 		firstID := ""
 		lastID := ""
@@ -302,18 +251,20 @@ func ListModels(c *gin.Context, modelType int) {
 			"last_id":  lastID,
 		})
 	case constant.ChannelTypeGemini:
-		userGeminiModels := make([]dto.GeminiModel, len(userOpenAiModels))
-		for i, model := range userOpenAiModels {
-			userGeminiModels[i] = dto.GeminiModel{
-				Name:        model.Id,
-				DisplayName: model.Id,
-			}
+		userGeminiModels := make([]dto.GeminiModel, len(userModelNames))
+		for i, name := range userModelNames {
+			userGeminiModels[i] = dto.GeminiModel{Name: name, DisplayName: name}
 		}
 		c.JSON(200, gin.H{
 			"models":        userGeminiModels,
 			"nextPageToken": nil,
 		})
 	default:
+		userOpenAiModels := make([]dto.OpenAIModels, 0, len(userModelNames))
+		for _, modelName := range userModelNames {
+			userOpenAiModels = append(userOpenAiModels, buildOpenAIModel(modelName))
+		}
+
 		c.JSON(200, gin.H{
 			"success": true,
 			"data":    userOpenAiModels,
@@ -362,7 +313,7 @@ func EnabledListModels(c *gin.Context) {
 
 func RetrieveModel(c *gin.Context, modelType int) {
 	modelID := c.Param("model")
-	visible, err := visibleModelNames(c)
+	visible, err := visibleModelNames(c, &modelID)
 	if errors.Is(err, model.ErrGroupConfigChanged) {
 		groupConfigReadFailure(c)
 		return
@@ -380,16 +331,12 @@ func RetrieveModel(c *gin.Context, modelType int) {
 		}})
 		return
 	}
-	item := buildOpenAIModel(modelID)
 	switch modelType {
 	case constant.ChannelTypeAnthropic:
-		c.JSON(http.StatusOK, dto.AnthropicModel{
-			ID: item.Id, CreatedAt: time.Unix(int64(item.Created), 0).UTC().Format(time.RFC3339),
-			DisplayName: item.Id, Type: "model",
-		})
+		c.JSON(http.StatusOK, anthropicModel(modelID))
 	case constant.ChannelTypeGemini:
-		c.JSON(http.StatusOK, dto.GeminiModel{Name: item.Id, DisplayName: item.Id})
+		c.JSON(http.StatusOK, dto.GeminiModel{Name: modelID, DisplayName: modelID})
 	default:
-		c.JSON(http.StatusOK, item)
+		c.JSON(http.StatusOK, buildOpenAIModel(modelID))
 	}
 }

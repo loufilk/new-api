@@ -90,11 +90,11 @@ func modelTestError(c *gin.Context, status int, code string) {
 	c.AbortWithStatusJSON(status, gin.H{"success": false, "message": "Model test request could not be completed", "code": code})
 }
 
-func modelTestCatalogue(userID int) (map[string][]string, error) {
+func modelTestCatalogue(ctx context.Context, userID int) (map[string][]string, error) {
 	// The fingerprint catalogue is an allowlist, not the complete relay catalogue.
 	// Apply the administrator's enabled targets before exposing models to users
 	// or admitting manual probes through validateModelTestSelection.
-	config, err := model.GetModelFingerprintSiteConfig(context.Background())
+	config, err := model.GetModelFingerprintSiteConfig(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -116,37 +116,31 @@ func modelTestCatalogue(userID int) (map[string][]string, error) {
 			pricingSet[p.ModelName] = struct{}{}
 		}
 	}
-	result := make(map[string][]string)
 	var allowedGroups []string
 	for group := range groups {
 		if service.IsUserSelectableGroup(user.Group, group) && len(allowedTargets[group]) > 0 {
 			allowedGroups = append(allowedGroups, group)
-			result[group] = []string{}
 		}
 	}
-	abilities, err := model.GetEnabledAbilitiesWithChannelsForGroups(allowedGroups)
+	result, err := model.LiveModelNamesByGroup(ctx, allowedGroups)
 	if err != nil {
 		return nil, err
 	}
-	for _, ability := range abilities {
-		if _, priced := pricingSet[ability.Model]; priced && allowedTargets[ability.Group] != nil && !slices.Contains(result[ability.Group], ability.Model) {
-			if _, enabled := allowedTargets[ability.Group][ability.Model]; !enabled {
-				continue
-			}
-			result[ability.Group] = append(result[ability.Group], ability.Model)
-		}
-	}
-	for group := range result {
-		slices.Sort(result[group])
+	for group, models := range result {
+		result[group] = slices.DeleteFunc(models, func(name string) bool {
+			_, priced := pricingSet[name]
+			_, enabled := allowedTargets[group][name]
+			return !priced || !enabled
+		})
 	}
 	return result, nil
 }
 
-func validateModelTestSelection(userID int, selected modelTestSelection) error {
+func validateModelTestSelection(ctx context.Context, userID int, selected modelTestSelection) error {
 	if len(selected.Model) == 0 || len(selected.Model) > 255 || len(selected.Group) == 0 || len(selected.Group) > 64 || selected.MaxOutputTokens != 0 {
 		return errors.New("invalid_selection")
 	}
-	catalogue, err := modelTestCatalogue(userID)
+	catalogue, err := modelTestCatalogue(ctx, userID)
 	if err != nil {
 		return err
 	}
@@ -283,7 +277,7 @@ func EstimateModelTest(c *gin.Context) {
 	}
 	defer guard.Close()
 
-	if err := validateModelTestSelection(c.GetInt("id"), selected); err != nil {
+	if err := validateModelTestSelection(c.Request.Context(), c.GetInt("id"), selected); err != nil {
 		modelTestError(c, 400, "model_or_group_unavailable")
 		return
 	}
@@ -382,7 +376,7 @@ func PrepareModelTest(c *gin.Context) {
 	}
 	defer guard.Close()
 
-	if err := validateModelTestSelection(userID, request.modelTestSelection); err != nil {
+	if err := validateModelTestSelection(c.Request.Context(), userID, request.modelTestSelection); err != nil {
 		modelTestError(c, 400, "model_or_group_unavailable")
 		return
 	}

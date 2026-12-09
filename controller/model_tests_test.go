@@ -124,7 +124,7 @@ func setupModelTestsDatabase(t *testing.T, dialect, dsn string) (*gorm.DB, int) 
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o-mini":0.15}`))
 	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(oldPrice)) })
 	model.InvalidatePricingCache()
-	catalogue, err := modelTestCatalogue(user.Id)
+	catalogue, err := modelTestCatalogue(t.Context(), user.Id)
 	require.NoError(t, err)
 	require.Contains(t, catalogue["default"], "gpt-4o-mini")
 	return db, user.Id
@@ -411,7 +411,7 @@ func TestModelTestPostgresCanonicalFixedPricingAndUnknownExpressionCost(t *testi
 	estimate := estimateModelTestQuota(userID, selection, challenges)
 	assert.Nil(t, estimate, "token expression costs are unknown without an output bound")
 	selection.MaxOutputTokens = 1024
-	assert.Error(t, validateModelTestSelection(userID, selection))
+	assert.Error(t, validateModelTestSelection(t.Context(), userID, selection))
 }
 
 func TestModelTestPostgresExpiredConfirmationCanOnlyReconcileExistingOwnedRun(t *testing.T) {

@@ -83,7 +83,7 @@ func TestModelTestTargetCatalogueDatabaseMatrix(t *testing.T) {
 		config, err = model.UpdateModelFingerprintSiteConfig(t.Context(), config.Version, userID, *config)
 		require.NoError(t, err)
 		model.InvalidatePricingCache()
-		catalogue, err := modelTestCatalogue(userID)
+		catalogue, err := modelTestCatalogue(t.Context(), userID)
 		require.NoError(t, err)
 		assert.Equal(t, map[string][]string{"default": {"gpt-4o-mini"}}, catalogue)
 		var token model.Token
@@ -126,7 +126,7 @@ func TestModelTestTargetCatalogueDatabaseMatrix(t *testing.T) {
 		config.Enabled = false
 		_, err = model.UpdateModelFingerprintSiteConfig(t.Context(), config.Version, userID, *config)
 		require.NoError(t, err)
-		catalogue, err = modelTestCatalogue(userID)
+		catalogue, err = modelTestCatalogue(t.Context(), userID)
 		require.NoError(t, err)
 		assert.Empty(t, catalogue)
 		// The public window follows the same enabled targets as admission. Saved
