@@ -72,6 +72,7 @@ func TestSearchTokensPostPreservesOwnershipAndCredentialPrivacy(t *testing.T) {
 		{name: "authentication required", method: http.MethodPost, path: "/api/token/search?p=1&size=10", body: map[string]any{"token": owned.Key}, status: http.StatusUnauthorized},
 		{name: "malformed JSON is not echoed", method: http.MethodPost, path: "/api/token/search?p=1&size=10", credential: jwt, malformed: `{"token":"synthetic-malformed-secret",`, status: http.StatusOK},
 		{name: "invalid field type is rejected", method: http.MethodPost, path: "/api/token/search?p=1&size=10", credential: jwt, body: map[string]any{"token": []string{"synthetic-malformed-secret"}}, status: http.StatusOK},
+		{name: "prefix alone cannot match all keys", method: http.MethodPost, path: "/api/token/search", credential: jwt, body: map[string]any{"token": "sk-"}, status: http.StatusOK, success: true, total: 0},
 		{name: "legacy GET name", method: http.MethodGet, path: "/api/token/search?keyword=search-one&p=1&size=10", credential: jwt, status: http.StatusOK, success: true, total: 1, ids: []int{owned.Id}},
 		{name: "legacy GET secret", method: http.MethodGet, path: "/api/token/search?token=" + url.QueryEscape("sk-"+owned.Key) + "&p=1&size=10", credential: jwt, status: http.StatusOK, success: true, total: 1, ids: []int{owned.Id}},
 	} {

@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
@@ -13,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/bytedance/gopkg/util/gopool"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	gormlogger "gorm.io/gorm/logger"
 )
 
@@ -158,8 +160,8 @@ func (token *Token) EffectiveStatus(now int64) int {
 	return common.TokenStatusEnabled
 }
 
-func userTokensQuery(userID int, statuses []int) *gorm.DB {
-	query := DB.Model(&Token{}).Where("user_id = ?", userID)
+func userTokensQuery(db *gorm.DB, userID int, statuses []int) *gorm.DB {
+	query := db.Model(&Token{}).Where("user_id = ?", userID)
 	if len(statuses) > 0 {
 		query = query.Where(`(CASE WHEN status <> ? THEN status
 			WHEN expired_time <> -1 AND expired_time <= ? THEN ?
@@ -173,7 +175,7 @@ func userTokensQuery(userID int, statuses []int) *gorm.DB {
 func GetAllUserTokens(userId int, startIdx int, num int, statuses ...int) ([]*Token, error) {
 	var tokens []*Token
 	var err error
-	err = userTokensQuery(userId, statuses).Order("id desc").Limit(num).Offset(startIdx).Find(&tokens).Error
+	err = userTokensQuery(DB, userId, statuses).Order("id desc").Limit(num).Offset(startIdx).Find(&tokens).Error
 	return tokens, err
 }
 
@@ -223,61 +225,76 @@ func validateLikePattern(input string) error {
 
 const searchHardLimit = 100
 
-func SearchUserTokens(userId int, keyword string, token string, offset int, limit int, statuses ...int) (tokens []*Token, total int64, err error) {
-	// model 层强制截断
+func SearchUserTokens(userID int, keyword, token string, offset, limit int, statuses ...int) ([]*Token, int64, error) {
+	return ReadUserTokenPage(context.Background(), userID, keyword, token, offset, limit, statuses...)
+}
+
+// ReadUserTokenPage applies the owner allowance, effective status, page and
+// exact total to one database snapshot. A supplied key is always an exact match.
+func ReadUserTokenPage(ctx context.Context, userID int, keyword, token string, offset, limit int, statuses ...int) ([]*Token, int64, error) {
 	if limit <= 0 || limit > searchHardLimit {
 		limit = searchHardLimit
 	}
-	if offset < 0 {
-		offset = 0
-	}
-
-	if token != "" {
-		token = strings.TrimPrefix(token, "sk-")
-	}
-
-	// 超量用户（令牌数超过上限）只允许精确搜索，禁止模糊搜索
-	maxTokens := operation_setting.GetMaxUserTokens()
-	hasFuzzy := strings.Contains(keyword, "%")
-	if hasFuzzy {
-		count, err := CountUserTokens(userId)
+	offset = max(0, offset)
+	var tokens []*Token
+	var total int64
+	fuzzy := strings.Contains(keyword, "%")
+	read := func(tx *gorm.DB) error {
+		if fuzzy {
+			// One live token past the allowance is sufficient. Count all statuses for this owner.
+			maxTokens := operation_setting.GetMaxUserTokens()
+			var marker int
+			check := userTokensQuery(tx, userID, nil).Select("1").Offset(max(0, maxTokens)).Limit(1).Find(&marker)
+			if check.Error != nil {
+				return common.NewMessage("Failed to get the token count")
+			}
+			if maxTokens < 0 || check.RowsAffected != 0 {
+				return common.NewMessage("Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard")
+			}
+		}
+		query := userTokensQuery(tx, userID, statuses)
+		if keyword != "" {
+			pattern, err := sanitizeLikePattern(keyword)
+			if err != nil {
+				return err
+			}
+			query = query.Where("name LIKE ? ESCAPE '!'", pattern)
+		}
+		if token != "" {
+			key := strings.TrimPrefix(token, "sk-")
+			if key == "" {
+				tokens = []*Token{}
+				return nil
+			}
+			// The unique key can contribute at most one row. Get the total and
+			// page from that single lookup, including requests beyond the first page.
+			result := query.Where(clause.Eq{Column: clause.Column{Name: "key"}, Value: key}).Limit(1).Find(&tokens)
+			if result.Error != nil {
+				return common.NewMessage("Failed to search tokens")
+			}
+			total = int64(len(tokens))
+			if offset > 0 {
+				tokens = []*Token{}
+			}
+			return nil
+		}
+		var err error
+		tokens, total, err = readPage[Token](query.Order("id desc"), offset, limit)
 		if err != nil {
-			common.SysLog(common.LogText("failed to count user tokens: %s", err.Error()))
-			return nil, 0, common.NewMessage("Failed to get the token count")
+			common.SysError(common.LogText("failed to search tokens: %s", err.Error()))
+			return common.NewMessage("Failed to search tokens")
 		}
-		if int(count) > maxTokens {
-			return nil, 0, common.NewMessage("Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard")
-		}
+		return nil
 	}
-
-	baseQuery := userTokensQuery(userId, statuses)
-
-	// 非空才加 LIKE 条件，空则跳过（不过滤该字段）
-	if keyword != "" {
-		keywordPattern, err := sanitizeLikePattern(keyword)
-		if err != nil {
-			return nil, 0, err
-		}
-		baseQuery = baseQuery.Where("name LIKE ? ESCAPE '!'", keywordPattern)
+	db := DB.WithContext(ctx)
+	var err error
+	if token != "" && !fuzzy {
+		err = read(db)
+	} else {
+		err = db.Transaction(read, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	}
-	if token != "" {
-		// Read access can verify complete supplied credentials but never inspect
-		// secret substrings. Wildcards remain available for non-secret names.
-		baseQuery = baseQuery.Where(commonKeyCol+" = ?", token)
-	}
-
-	// 先查匹配总数（用于分页，受 maxTokens 上限保护，避免全表 COUNT）
-	err = baseQuery.Limit(maxTokens).Count(&total).Error
 	if err != nil {
-		common.SysError(common.LogText("failed to count search tokens: %s", err.Error()))
-		return nil, 0, common.NewMessage("Failed to search tokens")
-	}
-
-	// 再分页查数据
-	err = baseQuery.Order("id desc").Offset(offset).Limit(limit).Find(&tokens).Error
-	if err != nil {
-		common.SysError(common.LogText("failed to search tokens: %s", err.Error()))
-		return nil, 0, common.NewMessage("Failed to search tokens")
+		return nil, 0, err
 	}
 	return tokens, total, nil
 }
@@ -949,7 +966,7 @@ func SettleTokenQuotaDeltaTx(tx *gorm.DB, id, userID int, key string, delta int)
 // CountUserTokens returns total number of tokens for the given user, used for pagination
 func CountUserTokens(userId int, statuses ...int) (int64, error) {
 	var total int64
-	err := userTokensQuery(userId, statuses).Count(&total).Error
+	err := userTokensQuery(DB, userId, statuses).Count(&total).Error
 	return total, err
 }
 

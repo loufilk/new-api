@@ -526,11 +526,8 @@ func ListTopUps(ctx context.Context, userID *int, keyword *string, page *common.
 			query = query.Where("trade_no LIKE ? ESCAPE '!'", pattern)
 		}
 
-		offset, limit := page.GetStartIdx(), page.GetPageSize()
-		err := query.Session(&gorm.Session{}).Order("id desc").Limit(limit).Offset(offset).Find(&rows).Error
-		if err == nil {
-			total, err = exactPageTotal(query, offset, limit, len(rows))
-		}
+		var err error
+		rows, total, err = readPage[TopUp](query.Order("id desc"), page.GetStartIdx(), page.GetPageSize())
 		if err != nil {
 			if keyword != nil {
 				common.SysError(common.LogText("failed to search topups: %s", err.Error()))

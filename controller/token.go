@@ -219,61 +219,38 @@ func tokenListStatuses(c *gin.Context) ([]int, error) {
 	return statuses, nil
 }
 
-func GetAllTokens(c *gin.Context) {
-	userId := c.GetInt("id")
+func GetAllTokens(c *gin.Context) { writeTokenPage(c, false) }
+func SearchTokens(c *gin.Context) { writeTokenPage(c, true) }
+
+func writeTokenPage(c *gin.Context, search bool) {
 	statuses, err := tokenListStatuses(c)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	pageInfo := common.GetPageQuery(c)
-	tokens, err := model.GetAllUserTokens(userId, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), statuses...)
-	if err != nil {
-		common.ApiError(c, err)
-		return
+	var input struct {
+		Keyword string `json:"keyword"`
+		Token   string `json:"token"`
 	}
-	total, err := model.CountUserTokens(userId, statuses...)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
-	common.ApiSuccess(c, pageInfo)
-}
-
-func SearchTokens(c *gin.Context) {
-	userId := c.GetInt("id")
-	statuses, err := tokenListStatuses(c)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	var keyword, token string
-	if c.Request.Method == http.MethodPost {
-		var request struct {
-			Keyword string `json:"keyword"`
-			Token   string `json:"token"`
+	if search {
+		if c.Request.Method == http.MethodPost {
+			if err := c.ShouldBindJSON(&input); err != nil {
+				common.ApiErrorT(c, "Invalid parameters")
+				return
+			}
+		} else {
+			input.Keyword, input.Token = c.Query("keyword"), c.Query("token")
 		}
-		if err := c.ShouldBindJSON(&request); err != nil {
-			common.ApiErrorT(c, "Invalid parameters")
-			return
-		}
-		keyword, token = request.Keyword, request.Token
-	} else {
-		keyword, token = c.Query("keyword"), c.Query("token")
 	}
-
-	pageInfo := common.GetPageQuery(c)
-
-	tokens, total, err := model.SearchUserTokens(userId, keyword, token, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), statuses...)
+	page := common.GetPageQuery(c)
+	tokens, total, err := model.ReadUserTokenPage(c.Request.Context(), c.GetInt("id"), input.Keyword, input.Token, page.GetStartIdx(), page.GetPageSize(), statuses...)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
-	common.ApiSuccess(c, pageInfo)
+	page.SetTotal(int(total))
+	page.SetItems(buildMaskedTokenResponses(tokens))
+	common.ApiSuccess(c, page)
 }
 
 func GetToken(c *gin.Context) {

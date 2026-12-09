@@ -522,28 +522,14 @@ func ListUsers(ctx context.Context, filter *UserListFilter, offset, limit int, o
 		if filter != nil {
 			q = filter.apply(q)
 		}
-		if err := order.Apply(q.Session(&gorm.Session{})).Omit("password", "access_token", "setting").Offset(offset).Limit(limit).Find(&rows).Error; err != nil {
-			return err
-		}
 		var err error
-		total, err = exactPageTotal(q, offset, limit, len(rows))
+		rows, total, err = readPage[User](order.Apply(q).Omit("password", "access_token", "setting"), offset, limit)
 		return err
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, 0, err
 	}
 	return rows, total, nil
-}
-
-// The caller reads rows and count under the same snapshot. An empty later page
-// can lie beyond the end, so only a short nonempty or first page proves its total.
-func exactPageTotal(q *gorm.DB, offset, limit, returned int) (int64, error) {
-	if offset >= 0 && returned < limit && (offset == 0 || returned > 0) {
-		return int64(offset) + int64(returned), nil
-	}
-	var count int64
-	err := q.Count(&count).Error
-	return count, err
 }
 
 func GetUserById(id int, selectAll bool) (*User, error) {
