@@ -31,7 +31,6 @@ import {
   sideDrawerFormClassName,
   sideDrawerHeaderClassName,
 } from '@/components/drawer-layout'
-import { JsonCodeEditor } from '@/components/json-code-editor'
 import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
@@ -72,6 +71,11 @@ import {
   getHardwareTypes,
 } from '../../api'
 import { deploymentsQueryKeys } from '../../lib'
+import { deploymentContainerOptions } from '../../lib/deployments-utils'
+import {
+  DeploymentTextFields,
+  DeploymentEnvironmentField,
+} from './deployment-container-fields'
 
 const BUILTIN_IMAGE = 'ollama/ollama:latest'
 const DEFAULT_TRAFFIC_PORT = 11434
@@ -250,46 +254,9 @@ export function CreateDeploymentDrawer({
 
   const createMutation = useMutation({
     mutationFn: async (values: FormValues) => {
-      const env =
-        values.env_json && values.env_json.trim()
-          ? (JSON.parse(values.env_json) as Record<string, unknown>)
-          : undefined
-      const secretEnv =
-        values.secret_env_json && values.secret_env_json.trim()
-          ? (JSON.parse(values.secret_env_json) as Record<string, unknown>)
-          : undefined
-
-      const envVariables =
-        env && typeof env === 'object' && !Array.isArray(env)
-          ? (Object.fromEntries(
-              Object.entries(env).map(([k, v]) => [k, String(v)])
-            ) as Record<string, string>)
-          : undefined
-
-      const secretEnvVariables =
-        secretEnv && typeof secretEnv === 'object' && !Array.isArray(secretEnv)
-          ? (Object.fromEntries(
-              Object.entries(secretEnv).map(([k, v]) => [k, String(v)])
-            ) as Record<string, string>)
-          : undefined
-
       const gpusPerContainer = Number(values.gpus_per_container)
       const durationHoursVal = Number(values.duration_hours)
       const replicaCountVal = Number(values.replica_count)
-
-      const entrypoint = values.entrypoint
-        ? values.entrypoint
-            .split(' ')
-            .map((x) => x.trim())
-            .filter(Boolean)
-        : undefined
-
-      const args = values.args
-        ? values.args
-            .split(' ')
-            .map((x) => x.trim())
-            .filter(Boolean)
-        : undefined
 
       const location_ids = (values.location_ids || [])
         .map((x) => Number(x))
@@ -310,12 +277,7 @@ export function CreateDeploymentDrawer({
           traffic_port: Number.isFinite(trafficPort)
             ? trafficPort
             : DEFAULT_TRAFFIC_PORT,
-          ...(entrypoint?.length ? { entrypoint } : {}),
-          ...(args?.length ? { args } : {}),
-          ...(envVariables ? { env_variables: envVariables } : {}),
-          ...(secretEnvVariables
-            ? { secret_env_variables: secretEnvVariables }
-            : {}),
+          ...deploymentContainerOptions(values),
         },
         registry_config: {
           image_url: values.image_url,
@@ -663,115 +625,21 @@ export function CreateDeploymentDrawer({
 
               <div className='flex flex-col gap-4'>
                 <div className='grid gap-4 sm:grid-cols-2'>
-                  <FormField
-                    control={form.control}
-                    name='entrypoint'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          {t('Entrypoint (space separated)')}
-                        </FormLabel>
-                        <FormControl>
-                          <Input placeholder='bash -lc' {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name='args'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Args (space separated)')}</FormLabel>
-                        <FormControl>
-                          <Input placeholder='--foo bar' {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <DeploymentTextFields group='process' />
                 </div>
 
-                <FormField
-                  control={form.control}
+                <DeploymentEnvironmentField
                   name='env_json'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Environment variables (JSON)')}</FormLabel>
-                      <FormControl>
-                        <JsonCodeEditor
-                          value={field.value || ''}
-                          onChange={field.onChange}
-                          name={field.name}
-                          onBlur={field.onBlur}
-                          textareaRef={field.ref}
-                          placeholder='{"KEY":"VALUE"}'
-                          heightClassName='h-40 min-h-40 max-h-40'
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                  label={t('Environment variables (JSON)')}
                 />
 
-                <FormField
-                  control={form.control}
+                <DeploymentEnvironmentField
                   name='secret_env_json'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t('Secret environment variables (JSON)')}
-                      </FormLabel>
-                      <FormControl>
-                        <JsonCodeEditor
-                          value={field.value || ''}
-                          onChange={field.onChange}
-                          name={field.name}
-                          onBlur={field.onBlur}
-                          textareaRef={field.ref}
-                          placeholder='{"SECRET":"VALUE"}'
-                          heightClassName='h-40 min-h-40 max-h-40'
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                  label={t('Secret environment variables (JSON)')}
                 />
 
                 <div className='grid gap-4 sm:grid-cols-2'>
-                  <FormField
-                    control={form.control}
-                    name='registry_username'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Registry username')}</FormLabel>
-                        <FormControl>
-                          <Input autoComplete='off' {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name='registry_secret'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Registry secret')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type='password'
-                            autoComplete='off'
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <DeploymentTextFields group='registry' />
                 </div>
               </div>
             </SideDrawerSection>

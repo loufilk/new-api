@@ -26,7 +26,6 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { Dialog } from '@/components/dialog'
-import { JsonCodeEditor } from '@/components/json-code-editor'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -47,6 +46,11 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getDeployment, updateDeployment } from '../../api'
 import { deploymentsQueryKeys } from '../../lib'
+import { deploymentContainerOptions } from '../../lib/deployments-utils'
+import {
+  DeploymentTextFields,
+  DeploymentEnvironmentField,
+} from './deployment-container-fields'
 
 const schema = z.object({
   image_url: z.string().optional(),
@@ -63,20 +67,6 @@ const schema = z.object({
 type Values = z.input<typeof schema>
 
 const UPDATE_CONFIG_FORM_ID = 'update-config-form'
-
-function normalizeJsonObject(input?: string) {
-  if (!input || !input.trim()) return undefined
-  const parsed = JSON.parse(input)
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('JSON must be an object')
-  }
-  return Object.fromEntries(
-    Object.entries(parsed as Record<string, unknown>).map(([k, v]) => [
-      k,
-      String(v),
-    ])
-  ) as Record<string, string>
-}
 
 export function UpdateConfigDialog({
   open,
@@ -168,21 +158,6 @@ export function UpdateConfigDialog({
   const onSubmit = async (values: Values) => {
     if (!deploymentId) return
     try {
-      const env_variables = normalizeJsonObject(values.env_json)
-      const secret_env_variables = normalizeJsonObject(values.secret_env_json)
-      const entrypoint = values.entrypoint
-        ? values.entrypoint
-            .split(' ')
-            .map((x) => x.trim())
-            .filter(Boolean)
-        : undefined
-      const args = values.args
-        ? values.args
-            .split(' ')
-            .map((x) => x.trim())
-            .filter(Boolean)
-        : undefined
-
       const res = await updateDeployment(deploymentId, {
         image_url: values.image_url?.trim() || undefined,
         traffic_port:
@@ -192,10 +167,7 @@ export function UpdateConfigDialog({
         registry_username: values.registry_username?.trim() || undefined,
         registry_secret: values.registry_secret?.trim() || undefined,
         command: values.command?.trim() || undefined,
-        ...(entrypoint?.length ? { entrypoint } : {}),
-        ...(args?.length ? { args } : {}),
-        ...(env_variables ? { env_variables } : {}),
-        ...(secret_env_variables ? { secret_env_variables } : {}),
+        ...deploymentContainerOptions(values),
       })
 
       if (res.success) {
@@ -307,33 +279,7 @@ export function UpdateConfigDialog({
               </div>
 
               <div className='grid gap-3 md:grid-cols-2 md:gap-4'>
-                <FormField
-                  control={form.control}
-                  name='entrypoint'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Entrypoint (space separated)')}</FormLabel>
-                      <FormControl>
-                        <Input placeholder='bash -lc' {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name='args'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Args (space separated)')}</FormLabel>
-                      <FormControl>
-                        <Input placeholder='--foo bar' {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <DeploymentTextFields group='process' />
               </div>
 
               <FormField
@@ -356,36 +302,7 @@ export function UpdateConfigDialog({
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className='mt-3 grid gap-3 md:grid-cols-2 md:gap-4'>
-                    <FormField
-                      control={form.control}
-                      name='registry_username'
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Registry username')}</FormLabel>
-                          <FormControl>
-                            <Input autoComplete='off' {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name='registry_secret'
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Registry secret')}</FormLabel>
-                          <FormControl>
-                            <Input
-                              type='password'
-                              autoComplete='off'
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    <DeploymentTextFields group='registry' />
                   </div>
                 </CollapsibleContent>
               </Collapsible>
@@ -396,47 +313,13 @@ export function UpdateConfigDialog({
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className='mt-3 grid gap-3 md:grid-cols-2 md:gap-4'>
-                    <FormField
-                      control={form.control}
+                    <DeploymentEnvironmentField
                       name='env_json'
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Env (JSON object)')}</FormLabel>
-                          <FormControl>
-                            <JsonCodeEditor
-                              value={field.value || ''}
-                              onChange={field.onChange}
-                              name={field.name}
-                              onBlur={field.onBlur}
-                              textareaRef={field.ref}
-                              placeholder='{"KEY":"VALUE"}'
-                              heightClassName='h-40 min-h-40 max-h-40'
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
+                      label={t('Env (JSON object)')}
                     />
-                    <FormField
-                      control={form.control}
+                    <DeploymentEnvironmentField
                       name='secret_env_json'
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Secret env (JSON object)')}</FormLabel>
-                          <FormControl>
-                            <JsonCodeEditor
-                              value={field.value || ''}
-                              onChange={field.onChange}
-                              name={field.name}
-                              onBlur={field.onBlur}
-                              textareaRef={field.ref}
-                              placeholder='{"SECRET":"VALUE"}'
-                              heightClassName='h-40 min-h-40 max-h-40'
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
+                      label={t('Secret env (JSON object)')}
                     />
                   </div>
                 </CollapsibleContent>
