@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math/rand"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -344,24 +345,47 @@ func (channel *Channel) GetGroups() []string {
 	return groups
 }
 
-func (channel *Channel) GetOtherInfo() map[string]any {
-	otherInfo := make(map[string]any)
-	if channel.OtherInfo != "" {
-		err := common.Unmarshal([]byte(channel.OtherInfo), &otherInfo)
-		if err != nil {
-			common.SysLog(common.LogText("failed to unmarshal other info: channel_id=%d, tag=%s, name=%s, error=%v", channel.Id, channel.GetTag(), channel.Name, err))
+func channelOtherFields[T any](ch *Channel) map[string]T {
+	var fields map[string]T
+	if ch.OtherInfo != "" {
+		if err := common.UnmarshalJsonStr(ch.OtherInfo, &fields); err != nil {
+			common.SysLog(common.LogText("failed to unmarshal other info: channel_id=%d, tag=%s, name=%s, error=%v", ch.Id, ch.GetTag(), ch.Name, err))
 		}
 	}
-	return otherInfo
+	if fields == nil {
+		fields = make(map[string]T)
+	}
+	return fields
 }
 
-func (channel *Channel) SetOtherInfo(otherInfo map[string]any) {
-	otherInfoBytes, err := json.Marshal(otherInfo)
+func (channel *Channel) GetOtherInfo() map[string]any { return channelOtherFields[any](channel) }
+
+func (channel *Channel) SetOtherInfo(fields map[string]any) { channel.setOtherFields(fields) }
+
+// DisabledByKeyExhaustion reports whether the channel was disabled by key exhaustion.
+func (ch *Channel) DisabledByKeyExhaustion() bool {
+	var info struct {
+		Reason string `json:"status_reason"`
+	}
+	return ch.ChannelInfo.IsMultiKey && common.UnmarshalJsonStr(ch.OtherInfo, &info) == nil && info.Reason == ChannelStatusReasonAllKeysDisabled
+}
+
+// SetStatusReason replaces only the status fields, preserving numeric precision
+// in unrelated provider metadata. It also handles a legacy JSON null object.
+func (channel *Channel) SetStatusReason(reason string) {
+	fields := channelOtherFields[json.RawMessage](channel)
+	fields["status_reason"], _ = json.Marshal(reason)
+	fields["status_time"] = json.RawMessage(strconv.FormatInt(common.GetTimestamp(), 10))
+	channel.setOtherFields(fields)
+}
+
+func (channel *Channel) setOtherFields(fields any) {
+	data, err := json.Marshal(fields)
 	if err != nil {
 		common.SysLog(common.LogText("failed to marshal other info: channel_id=%d, tag=%s, name=%s, error=%v", channel.Id, channel.GetTag(), channel.Name, err))
 		return
 	}
-	channel.OtherInfo = string(otherInfoBytes)
+	channel.OtherInfo = string(data)
 }
 
 func (channel *Channel) GetTag() string {
@@ -863,23 +887,14 @@ func handlerMultiKeyUpdate(channel *Channel, usingKey string, status int, reason
 	if len(keys) == 0 {
 		channel.Status = status
 	} else {
-		keyIndex := -1
-		for i, key := range keys {
-			if key == usingKey {
-				keyIndex = i
-				break
-			}
-		}
+		keyIndex := slices.Index(keys, usingKey)
 		if keyIndex < 0 {
 			if usingKey != "" {
 				common.SysLog(common.LogText("failed to update multi-key status: channel_id=%d, using key not found", channel.Id))
 				return
 			}
 			channel.Status = status
-			info := channel.GetOtherInfo()
-			info["status_reason"] = reason
-			info["status_time"] = common.GetTimestamp()
-			channel.SetOtherInfo(info)
+			channel.SetStatusReason(reason)
 			return
 		}
 		if channel.ChannelInfo.MultiKeyStatusList == nil {
@@ -898,24 +913,22 @@ func handlerMultiKeyUpdate(channel *Channel, usingKey string, status int, reason
 			channel.ChannelInfo.MultiKeyDisabledReason[keyIndex] = reason
 			channel.ChannelInfo.MultiKeyDisabledTime[keyIndex] = common.GetTimestamp()
 		}
-		if !hasEnabledMultiKey(keys, channel.ChannelInfo.MultiKeyStatusList) {
+		if !channel.ChannelInfo.HasEnabledKey(len(keys)) {
 			channel.Status = common.ChannelStatusAutoDisabled
-			info := channel.GetOtherInfo()
-			info["status_reason"] = ChannelStatusReasonAllKeysDisabled
-			info["status_time"] = common.GetTimestamp()
-			channel.SetOtherInfo(info)
+			channel.SetStatusReason(ChannelStatusReasonAllKeysDisabled)
 		} else if status == common.ChannelStatusEnabled {
 			channel.Status = common.ChannelStatusEnabled
 		}
 	}
 }
 
-func hasEnabledMultiKey(keys []string, statusList map[int]int) bool {
-	for i := range keys {
-		if statusList == nil {
-			return true
-		}
-		status, ok := statusList[i]
+// HasEnabledKey treats a missing key status as enabled, including old channel records.
+func (info *ChannelInfo) HasEnabledKey(count int) bool {
+	if count > len(info.MultiKeyStatusList) {
+		return true
+	}
+	for i := range count {
+		status, ok := info.MultiKeyStatusList[i]
 		if !ok || status == common.ChannelStatusEnabled {
 			return true
 		}
@@ -1000,9 +1013,9 @@ func UpdateChannelStatus(channelId int, usingKey string, status int, reason stri
 		}
 		// A manual channel operation must replace the exhaustion reason even
 		// when the status value is already manually disabled.
-		overridesKeyExhaustion := channel.ChannelInfo.IsMultiKey && usingKey == "" &&
+		overridesKeyExhaustion := usingKey == "" &&
 			status == common.ChannelStatusManuallyDisabled && reason != ChannelStatusReasonAllKeysDisabled &&
-			channel.GetOtherInfo()["status_reason"] == ChannelStatusReasonAllKeysDisabled
+			channel.DisabledByKeyExhaustion()
 		if channel.Status == status && !overridesKeyExhaustion {
 			return nil, nil
 		}
@@ -1012,10 +1025,7 @@ func UpdateChannelStatus(channelId int, usingKey string, status int, reason stri
 			handlerMultiKeyUpdate(channel, usingKey, status, reason)
 			shouldUpdateAbilities = beforeStatus != channel.Status
 		} else {
-			info := channel.GetOtherInfo()
-			info["status_reason"] = reason
-			info["status_time"] = common.GetTimestamp()
-			channel.SetOtherInfo(info)
+			channel.SetStatusReason(reason)
 			channel.Status = status
 			shouldUpdateAbilities = true
 		}
@@ -1045,36 +1055,49 @@ func channelPluginHasHook(ch *Channel, hook string) bool {
 }
 
 func EnableChannelByTag(tag string) error {
-	err := DB.Model(&Channel{}).Where("tag = ?", tag).Update("status", common.ChannelStatusEnabled).Error
-	if err != nil {
-		return err
-	}
-	defer BumpSyncTopic(SyncTopicChannels)
-	err = UpdateAbilityStatusByTag(tag, true)
+	_, err := SetTaggedChannelsEnabled(tag, true)
 	return err
 }
 
 func DisableChannelByTag(tag string) error {
-	// Explicit tag-level disable also cancels automatic restoration for
-	// channels that were already disabled because all keys were unavailable.
-	var channels []Channel
-	if err := DB.Where("tag = ?", tag).Find(&channels).Error; err != nil {
-		return err
+	_, err := SetTaggedChannelsEnabled(tag, false)
+	return err
+}
+
+// SetTaggedChannelsEnabled returns the committed membership for connection cleanup.
+func SetTaggedChannelsEnabled(tag string, enabled bool) ([]int, error) {
+	status := common.ChannelStatusManuallyDisabled
+	if enabled {
+		status = common.ChannelStatusEnabled
 	}
-	for _, channel := range channels {
-		if channel.ChannelInfo.IsMultiKey && channel.GetOtherInfo()["status_reason"] == ChannelStatusReasonAllKeysDisabled {
-			if !UpdateChannelStatus(channel.Id, "", common.ChannelStatusManuallyDisabled, "manual tag operation") {
-				return fmt.Errorf("failed to disable channel #%d by tag", channel.Id)
+	ids, err := changeTaggedChannels(tag, nil, func(tx *gorm.DB, ids []int) error {
+		if !enabled {
+			// Cancel automatic restoration without altering individual key states
+			// or the polling cursor. These rows are already locked by the tag edit.
+			var channels []Channel
+			if err := tx.Select("id", "channel_info", "other_info").Where("id IN ?", ids).Find(&channels).Error; err != nil {
+				return err
+			}
+			for i := range channels {
+				ch := &channels[i]
+				if !ch.DisabledByKeyExhaustion() {
+					continue
+				}
+				ch.SetStatusReason("manual tag operation")
+				if err := tx.Model(ch).Update("other_info", ch.OtherInfo).Error; err != nil {
+					return err
+				}
 			}
 		}
+		if err := tx.Model(&Channel{}).Where("id IN ?", ids).Update("status", status).Error; err != nil {
+			return err
+		}
+		return tx.Model(&Ability{}).Where("channel_id IN ?", ids).Select("enabled").Update("enabled", enabled).Error
+	})
+	if err == nil {
+		InitChannelCache()
 	}
-	err := DB.Model(&Channel{}).Where("tag = ?", tag).Update("status", common.ChannelStatusManuallyDisabled).Error
-	if err != nil {
-		return err
-	}
-	defer BumpSyncTopic(SyncTopicChannels)
-	err = UpdateAbilityStatusByTag(tag, false)
-	return err
+	return ids, err
 }
 
 func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *string, group *string, priority *int64, weight *uint, paramOverride *string, headerOverride *string) error {
@@ -1092,34 +1115,42 @@ func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *
 		updateData.Group = ChannelGroupList(*group)
 	}
 
-	return commitChannelChange(func(tx *gorm.DB) error {
+	_, err := changeTaggedChannels(tag, group, func(tx *gorm.DB, chunk []int) error {
+		if err := tx.Model(&Channel{}).Where("id IN ?", chunk).Updates(updateData).Error; err != nil {
+			return err
+		}
+		if updateData.Models == "" && updateData.Group == "" {
+			return updateAbilityFields(tx.Where("channel_id IN ?", chunk), newTag, priority, weight)
+		}
+		return rebuildChannelAbilities(tx, chunk)
+	})
+	return err
+}
+
+// Freeze the membership before writing so a rename cannot absorb channels
+// already using the destination tag. All batches share one transaction.
+func changeTaggedChannels(tag string, group *string, update func(*gorm.DB, []int) error) ([]int, error) {
+	var ids []int
+	err := commitChannelChange(func(tx *gorm.DB) error {
 		if group != nil && *group != "" {
 			if err := validateJoinedGroupsForWriteTx(tx, *group); err != nil {
 				return err
 			}
 		}
-		// Freeze the original membership before renaming. Rows already using
-		// the destination tag must keep their own published capabilities.
-		var ids []int
 		if err := lockForUpdate(tx).Model(&Channel{}).Where("tag = ?", tag).Order("id").Pluck("id", &ids).Error; err != nil {
 			return err
 		}
 		for chunk := range slices.Chunk(ids, 50) {
-			if err := tx.Model(&Channel{}).Where("id IN ?", chunk).Updates(updateData).Error; err != nil {
-				return err
-			}
-			if updateData.Models == "" && updateData.Group == "" {
-				if err := updateAbilityFields(tx.Where("channel_id IN ?", chunk), newTag, priority, weight); err != nil {
-					return err
-				}
-				continue
-			}
-			if err := rebuildChannelAbilities(tx, chunk); err != nil {
+			if err := update(tx, chunk); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 func rebuildChannelAbilities(tx *gorm.DB, ids []int) error {

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -399,4 +400,74 @@ func TestAutoDisableOfAScheduledPluginKeyBumpsChannelsOnFollowers(t *testing.T) 
 			assert.Equal(t, tc.bump, before != revision())
 		})
 	}
+}
+
+func TestTaggedChannelStatusRollbackPostgres(t *testing.T) {
+	if os.Getenv("TEST_TASK_DB_DIALECT") != "postgres" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	useScheduledChannelDatabase(t)
+	common.MemoryCacheEnabled = false
+	tag := "test-ops-tag"
+	ch := Channel{Tag: &tag, Group: "default", Models: "sample", Key: "one\ntwo", Status: common.ChannelStatusAutoDisabled,
+		ChannelInfo: ChannelInfo{IsMultiKey: true, MultiKeySize: 2, MultiKeyStatusList: map[int]int{0: common.ChannelStatusAutoDisabled, 1: common.ChannelStatusManuallyDisabled}, MultiKeyPollingIndex: 1},
+		OtherInfo:   `{"status_reason":"All keys are disabled","vendor_counter":9007199254740993}`}
+	require.NoError(t, ch.Insert())
+	ordinary := Channel{Tag: &tag, Group: "default", Models: "sample", Status: common.ChannelStatusEnabled}
+	require.NoError(t, ordinary.Insert())
+	otherTag := "other-tag"
+	outside := Channel{Tag: &otherTag, Group: "default", Models: "sample", Status: common.ChannelStatusEnabled}
+	require.NoError(t, outside.Insert())
+	// An older ability row can disagree with the current channel tag.
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ?", ordinary.Id).Update("tag", otherTag).Error)
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ?", outside.Id).Update("tag", tag).Error)
+	originalRevision := channelsRevision(t)
+	failure := errors.New("injected ability write failure")
+	cb := DB.Callback().Update()
+	require.NoError(t, cb.Before("gorm:update").Register("test:tag-status-failure", func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Model.(*Ability); ok {
+			tx.AddError(failure)
+		}
+	}))
+	err := DisableChannelByTag(tag)
+	require.NoError(t, cb.Remove("test:tag-status-failure"))
+	require.ErrorIs(t, err, failure)
+	stored, err := GetChannelById(ch.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, ch.Status, stored.Status)
+	assert.JSONEq(t, ch.OtherInfo, stored.OtherInfo)
+	storedOther, err := GetChannelById(ordinary.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, ordinary.Status, storedOther.Status)
+	assert.Equal(t, originalRevision, channelsRevision(t))
+	ids, err := SetTaggedChannelsEnabled(tag, false)
+	require.NoError(t, err)
+	assert.Equal(t, []int{ch.Id, ordinary.Id}, ids)
+	var live []int
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id IN ? AND enabled", []int{ch.Id, ordinary.Id, outside.Id}).Order("channel_id").Pluck("channel_id", &live).Error)
+	assert.Equal(t, []int{outside.Id}, live)
+	stored, err = GetChannelById(ch.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusManuallyDisabled, stored.Status)
+	assert.Equal(t, "manual tag operation", stored.GetOtherInfo()["status_reason"])
+	assert.Contains(t, stored.OtherInfo, "9007199254740993")
+	assert.Equal(t, ch.ChannelInfo, stored.ChannelInfo)
+	require.NoError(t, EnableChannelByTag(tag))
+	var abilities []Ability
+	require.NoError(t, DB.Where("channel_id IN ?", []int{ch.Id, ordinary.Id}).Find(&abilities).Error)
+	require.Len(t, abilities, 2)
+	for _, a := range abilities {
+		assert.True(t, a.Enabled)
+	}
+}
+
+func TestChannelStatusReasonPreservesOtherFields(t *testing.T) {
+	ch := &Channel{OtherInfo: `{"amount":9007199254740993,"array":[9223372036854775807],"status_reason":"old"}`}
+	ch.SetStatusReason("manual")
+	assert.Contains(t, ch.OtherInfo, "9007199254740993")
+	assert.Contains(t, ch.OtherInfo, "9223372036854775807")
+	assert.Equal(t, "manual", ch.GetOtherInfo()["status_reason"])
+	ch.OtherInfo = "null"
+	ch.SetStatusReason("updated")
+	assert.Equal(t, "updated", ch.GetOtherInfo()["status_reason"])
 }

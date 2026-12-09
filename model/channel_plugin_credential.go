@@ -385,10 +385,7 @@ func SetScheduledChannelKeyStatus(channel *Channel, keyIndex, status int, reason
 		}
 	} else {
 		channel.Status = status
-		info := channel.GetOtherInfo()
-		info["status_reason"] = reason
-		info["status_time"] = common.GetTimestamp()
-		channel.SetOtherInfo(info)
+		channel.SetStatusReason(reason)
 	}
 	return true
 }

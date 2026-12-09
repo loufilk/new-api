@@ -69,51 +69,19 @@ func parseStatusFilter(statusParam string) int {
 	}
 }
 
-func channelIDsFromChannels(channels []*model.Channel) []int {
-	ids := make([]int, 0, len(channels))
-	for _, channel := range channels {
-		if channel != nil && channel.Id > 0 {
-			ids = append(ids, channel.Id)
-		}
-	}
-	return ids
-}
-
 func closeActiveChannelWebSockets(channelIDs []int) {
 	service.CloseActiveWebSocketsForChannels(channelIDs, service.ChannelDisabledCloseReason)
 }
 
-func hasEnabledMultiKey(channel *model.Channel) bool {
-	if channel == nil || !channel.ChannelInfo.IsMultiKey {
-		return true
-	}
-	keys := channel.GetKeys()
-	if len(keys) == 0 {
-		return false
-	}
-	for i := range keys {
-		if channel.ChannelInfo.MultiKeyStatusList == nil {
-			return true
-		}
-		if status, ok := channel.ChannelInfo.MultiKeyStatusList[i]; !ok || status == common.ChannelStatusEnabled {
-			return true
-		}
-	}
-	return false
-}
-
 func disableMultiKeyChannelIfUnavailable(channel *model.Channel) bool {
-	if channel == nil || !channel.ChannelInfo.IsMultiKey || hasEnabledMultiKey(channel) {
+	if channel == nil || !channel.ChannelInfo.IsMultiKey || channel.ChannelInfo.HasEnabledKey(len(channel.GetKeys())) {
 		return false
 	}
 	if channel.Status != common.ChannelStatusEnabled {
 		return true
 	}
 	channel.Status = common.ChannelStatusManuallyDisabled
-	info := channel.GetOtherInfo()
-	info["status_reason"] = model.ChannelStatusReasonAllKeysDisabled
-	info["status_time"] = common.GetTimestamp()
-	channel.SetOtherInfo(info)
+	channel.SetStatusReason(model.ChannelStatusReasonAllKeysDisabled)
 	return true
 }
 
@@ -121,17 +89,14 @@ func restoreMultiKeyChannelIfAvailable(channel *model.Channel) {
 	// Manual key disables and request-driven key failures both record the
 	// all-keys reason; any later manual channel disable replaces it.
 	disabled := channel.Status == common.ChannelStatusManuallyDisabled || channel.Status == common.ChannelStatusAutoDisabled
-	if !disabled || !hasEnabledMultiKey(channel) {
+	if !disabled || !channel.ChannelInfo.HasEnabledKey(len(channel.GetKeys())) {
 		return
 	}
-	info := channel.GetOtherInfo()
-	if info["status_reason"] != model.ChannelStatusReasonAllKeysDisabled {
+	if !channel.DisabledByKeyExhaustion() {
 		return
 	}
 	channel.Status = common.ChannelStatusEnabled
-	info["status_reason"] = ""
-	info["status_time"] = common.GetTimestamp()
-	channel.SetOtherInfo(info)
+	channel.SetStatusReason("")
 }
 
 // saveManagedKeyStatus runs change on the stored multi-key channel and writes
@@ -1044,57 +1009,29 @@ type ChannelTag struct {
 	HeaderOverride *string `json:"header_override"`
 }
 
-func DisableTagChannels(c *gin.Context) {
-	channelTag := ChannelTag{}
-	err := c.ShouldBindJSON(&channelTag)
-	if err != nil || channelTag.Tag == "" {
-		common.ApiErrorT(c, "Invalid parameters")
-		return
-	}
-	channels, err := model.GetChannelsByTag(channelTag.Tag, false, false)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	ids := channelIDsFromChannels(channels)
-	err = model.DisableChannelByTag(channelTag.Tag)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	model.InitChannelCache()
-	recordManageAudit(c, "channel.tag_disable", map[string]any{
-		"tag": channelTag.Tag,
-	})
-	closeActiveChannelWebSockets(ids)
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-	})
-	return
-}
+func DisableTagChannels(c *gin.Context) { setTaggedChannelsEnabled(c, false) }
+func EnableTagChannels(c *gin.Context)  { setTaggedChannelsEnabled(c, true) }
 
-func EnableTagChannels(c *gin.Context) {
-	channelTag := ChannelTag{}
-	err := c.ShouldBindJSON(&channelTag)
-	if err != nil || channelTag.Tag == "" {
+func setTaggedChannelsEnabled(c *gin.Context, enabled bool) {
+	var input ChannelTag
+	if err := c.ShouldBindJSON(&input); err != nil || input.Tag == "" {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	err = model.EnableChannelByTag(channelTag.Tag)
+	ids, err := model.SetTaggedChannelsEnabled(input.Tag, enabled)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	model.InitChannelCache()
-	recordManageAudit(c, "channel.tag_enable", map[string]any{
-		"tag": channelTag.Tag,
-	})
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-	})
-	return
+	action := "channel.tag_disable"
+	if enabled {
+		action = "channel.tag_enable"
+	}
+	recordManageAudit(c, action, map[string]any{"tag": input.Tag})
+	if !enabled {
+		closeActiveChannelWebSockets(ids)
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
 }
 
 func EditTagChannels(c *gin.Context) {
