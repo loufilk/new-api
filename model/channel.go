@@ -19,7 +19,6 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 
-	"github.com/samber/lo"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	gormlogger "gorm.io/gorm/logger"
@@ -523,78 +522,74 @@ func GetChannelById(id int, selectAll bool) (*Channel, error) {
 	return channel, nil
 }
 
+// Channel and ability changes share the same namespace lock order. Notify
+// other processes only after the database commits all related rows.
+func commitChannelChange(write func(*gorm.DB) error) error {
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		if err := lockGroupNamespace(tx); err != nil {
+			return err
+		}
+		return write(tx)
+	})
+	if err == nil {
+		BumpSyncTopic(SyncTopicChannels)
+	}
+	return err
+}
+
 func BatchInsertChannels(channels []Channel) error {
 	if len(channels) == 0 {
 		return nil
 	}
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return tx.Error
-	}
-	if err := lockGroupNamespace(tx); err != nil {
-		tx.Rollback()
-		return err
-	}
-	for i := range channels {
-		if err := validateJoinedGroupsForWriteTx(tx, string(channels[i].Group)); err != nil {
-			tx.Rollback()
-			return err
-		}
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-			panic(r)
-		}
-	}()
-
-	// Keep each chunk backed by channels so generated IDs reach the caller.
-	for chunk := range slices.Chunk(channels, 50) {
-		if err := tx.Create(&chunk).Error; err != nil {
-			tx.Rollback()
-			return err
-		}
-		for _, channel_ := range chunk {
-			if err := channel_.AddAbilities(tx); err != nil {
-				tx.Rollback()
+	// A failed batch can be retried with the same input. Do not publish IDs or
+	// database defaults from a rolled-back chunk to the caller.
+	pending := slices.Clone(channels)
+	err := commitChannelChange(func(tx *gorm.DB) error {
+		for i := range pending {
+			if err := validateJoinedGroupsForWriteTx(tx, string(pending[i].Group)); err != nil {
 				return err
 			}
 		}
+		for chunk := range slices.Chunk(pending, 50) {
+			if err := tx.Create(&chunk).Error; err != nil {
+				return err
+			}
+			for i := range chunk {
+				if err := chunk[i].AddAbilities(tx); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err == nil {
+		copy(channels, pending)
 	}
-	if err := tx.Commit().Error; err != nil {
-		return err
-	}
-	BumpSyncTopic(SyncTopicChannels)
-	return nil
+	return err
 }
 
 func BatchDeleteChannels(ids []int) (int64, error) {
 	if len(ids) == 0 {
 		return 0, nil
 	}
-	// 使用事务 分批删除channel表和abilities表
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return 0, tx.Error
-	}
-	var deletedCount int64
-	for _, chunk := range lo.Chunk(ids, 200) {
-		result := tx.Where("id in (?)", chunk).Delete(&Channel{})
-		if result.Error != nil {
-			tx.Rollback()
-			return 0, result.Error
+	var count int64
+	err := commitChannelChange(func(tx *gorm.DB) error {
+		for chunk := range slices.Chunk(ids, 200) {
+			result := tx.Where("id IN ?", chunk).Delete(&Channel{})
+			if result.Error != nil {
+				return result.Error
+			}
+			count += result.RowsAffected
+			if err := tx.Where("channel_id IN ?", chunk).Delete(&Ability{}).Error; err != nil {
+				return err
+			}
 		}
-		deletedCount += result.RowsAffected
-		if err := tx.Where("channel_id in (?)", chunk).Delete(&Ability{}).Error; err != nil {
-			tx.Rollback()
-			return 0, err
-		}
-	}
-	if err := tx.Commit().Error; err != nil {
+		return nil
+	})
+	if err != nil {
 		return 0, err
 	}
-	BumpSyncTopic(SyncTopicChannels)
-	return deletedCount, nil
+	return count, nil
 }
 
 func (channel *Channel) GetPriority() int64 {
@@ -637,10 +632,7 @@ func (channel *Channel) GetStatusCodeMapping() string {
 }
 
 func (channel *Channel) Insert() error {
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		if err := lockGroupNamespace(tx); err != nil {
-			return err
-		}
+	return commitChannelChange(func(tx *gorm.DB) error {
 		if err := validateJoinedGroupsForWriteTx(tx, string(channel.Group)); err != nil {
 			return err
 		}
@@ -649,10 +641,6 @@ func (channel *Channel) Insert() error {
 		}
 		return channel.AddAbilities(tx)
 	})
-	if err == nil {
-		BumpSyncTopic(SyncTopicChannels)
-	}
-	return err
 }
 
 // Update keeps the stored credential, including a credential refreshed since
@@ -764,14 +752,12 @@ func (channel *Channel) UpdateBalance(balance float64) {
 }
 
 func (channel *Channel) Delete() error {
-	var err error
-	err = DB.Delete(channel).Error
-	if err != nil {
-		return err
-	}
-	defer BumpSyncTopic(SyncTopicChannels)
-	err = channel.DeleteAbilities()
-	return err
+	return commitChannelChange(func(tx *gorm.DB) error {
+		if err := tx.Delete(channel).Error; err != nil {
+			return err
+		}
+		return tx.Where("channel_id = ?", channel.Id).Delete(&Ability{}).Error
+	})
 }
 
 var channelStatusLock sync.Mutex
@@ -1106,10 +1092,7 @@ func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *
 		updateData.Group = ChannelGroupList(*group)
 	}
 
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		if err := lockGroupNamespace(tx); err != nil {
-			return err
-		}
+	return commitChannelChange(func(tx *gorm.DB) error {
 		if group != nil && *group != "" {
 			if err := validateJoinedGroupsForWriteTx(tx, *group); err != nil {
 				return err
@@ -1131,22 +1114,25 @@ func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *
 				}
 				continue
 			}
-			var channels []Channel
-			if err := tx.Select("id", "models", "group", "status", "priority", "weight", "tag").Where("id IN ?", chunk).Find(&channels).Error; err != nil {
+			if err := rebuildChannelAbilities(tx, chunk); err != nil {
 				return err
-			}
-			for i := range channels {
-				if err := channels[i].UpdateAbilities(tx); err != nil {
-					return err
-				}
 			}
 		}
 		return nil
 	})
-	if err == nil {
-		BumpSyncTopic(SyncTopicChannels)
+}
+
+func rebuildChannelAbilities(tx *gorm.DB, ids []int) error {
+	var channels []Channel
+	if err := tx.Select("id", "models", "group", "status", "priority", "weight", "tag").Where("id IN ?", ids).Find(&channels).Error; err != nil {
+		return err
 	}
-	return err
+	for i := range channels {
+		if err := channels[i].UpdateAbilities(tx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func UpdateChannelUsedQuota(id int, quota int) {
@@ -1365,41 +1351,17 @@ func GetChannelsByIds(ids []int) ([]*Channel, error) {
 }
 
 func BatchSetChannelTag(ids []int, tag *string) error {
-	// 开启事务
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return tx.Error
-	}
-
-	// 更新标签
-	err := tx.Model(&Channel{}).Where("id in (?)", ids).Update("tag", tag).Error
-	if err != nil {
-		tx.Rollback()
-		return err
-	}
-
-	// Read our uncommitted tag changes before rebuilding abilities.
-	var channels []*Channel
-	err = tx.Where("id in (?)", ids).Find(&channels).Error
-	if err != nil {
-		tx.Rollback()
-		return err
-	}
-
-	for _, channel := range channels {
-		err = channel.UpdateAbilities(tx)
-		if err != nil {
-			tx.Rollback()
-			return err
+	return commitChannelChange(func(tx *gorm.DB) error {
+		for chunk := range slices.Chunk(ids, 200) {
+			if err := tx.Model(&Channel{}).Where("id IN ?", chunk).Update("tag", tag).Error; err != nil {
+				return err
+			}
+			if err := rebuildChannelAbilities(tx, chunk); err != nil {
+				return err
+			}
 		}
-	}
-
-	// 提交事务
-	if err = tx.Commit().Error; err != nil {
-		return err
-	}
-	BumpSyncTopic(SyncTopicChannels)
-	return nil
+		return nil
+	})
 }
 
 // CountAllChannels returns total channels in DB

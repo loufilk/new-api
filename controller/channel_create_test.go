@@ -324,8 +324,8 @@ func TestAddChannelPublishesCommittedRoutesPostgres(t *testing.T) {
 	before, err := model.GetLatestSyncRevisions()
 	require.NoError(t, err)
 	const hook = "test:channel-create-cache-query-error"
-	queries := model.DB.Callback().Query()
-	require.NoError(t, queries.Before("gorm:query").Register(hook, func(tx *gorm.DB) {
+	queries := model.DB.Callback().Row()
+	require.NoError(t, queries.Before("gorm:row").Register(hook, func(tx *gorm.DB) {
 		if tx.Statement.Table == "abilities" {
 			tx.AddError(errors.New("fixture interrupted refresh"))
 		}

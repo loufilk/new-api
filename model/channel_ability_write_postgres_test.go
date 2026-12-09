@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -223,4 +224,63 @@ func BenchmarkRefreshPublishedAbilitiesPostgres(b *testing.B) {
 			b.Fatal("snapshot lost a channel")
 		}
 	}
+}
+
+func TestBatchChannelFailuresPostgres(t *testing.T) {
+	if os.Getenv("TEST_TASK_DB_DIALECT") != "postgres" || os.Getenv("TEST_POSTGRES_DSN") == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	useScheduledChannelDatabase(t)
+	channels := make([]Channel, 51)
+	for i := range channels {
+		channels[i] = Channel{Name: fmt.Sprintf("batch-%d", i), Models: "m", Group: "default", Status: common.ChannelStatusEnabled}
+	}
+	failure := errors.New("synthetic batch interruption")
+	const createHook = "test:fail-second-channel-chunk"
+	var batches int
+	require.NoError(t, DB.Callback().Create().Before("gorm:create").Register(createHook, func(tx *gorm.DB) {
+		if tx.Statement.Table == DB.NamingStrategy.TableName("Channel") {
+			batches++
+			if batches == 2 {
+				tx.AddError(failure)
+			}
+		}
+	}))
+	err := BatchInsertChannels(channels)
+	require.NoError(t, DB.Callback().Create().Remove(createHook))
+	require.ErrorIs(t, err, failure)
+	for _, ch := range channels {
+		assert.Zero(t, ch.Id)
+	}
+	var count int64
+	require.NoError(t, DB.Model(&Channel{}).Count(&count).Error)
+	require.Zero(t, count)
+	require.NoError(t, DB.Model(&Ability{}).Count(&count).Error)
+	require.Zero(t, count)
+	require.NoError(t, BatchInsertChannels(channels))
+	ids := make([]int, len(channels))
+	for i, ch := range channels {
+		require.Positive(t, ch.Id)
+		ids[i] = ch.Id
+	}
+	const deleteHook = "test:fail-ability-delete"
+	require.NoError(t, DB.Callback().Delete().Before("gorm:delete").Register(deleteHook, func(tx *gorm.DB) {
+		if tx.Statement.Table == DB.NamingStrategy.TableName("Ability") {
+			tx.AddError(failure)
+		}
+	}))
+	deleted, err := BatchDeleteChannels(ids)
+	assert.ErrorIs(t, err, failure)
+	assert.Zero(t, deleted)
+	assert.ErrorIs(t, channels[0].Delete(), failure)
+	require.NoError(t, DB.Callback().Delete().Remove(deleteHook))
+	require.NoError(t, DB.Model(&Channel{}).Count(&count).Error)
+	assert.EqualValues(t, len(ids), count)
+	require.NoError(t, DB.Model(&Ability{}).Count(&count).Error)
+	assert.EqualValues(t, len(ids), count)
+	deleted, err = BatchDeleteChannels(ids)
+	require.NoError(t, err)
+	assert.EqualValues(t, len(ids), deleted)
+	require.NoError(t, DB.Model(&Ability{}).Count(&count).Error)
+	assert.Zero(t, count)
 }
