@@ -554,3 +554,64 @@ func TestScheduledChannelDatabaseRowLock(t *testing.T) {
 	})
 	require.NoError(t, err)
 }
+
+func TestCredentialStatusRollbackPostgres(t *testing.T) {
+	if os.Getenv("TEST_TASK_DB_DIALECT") != "postgres" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	useScheduledChannelDatabase(t)
+	for _, operation := range []string{"edit", "plugin-login", "scheduled"} {
+		t.Run(operation, func(t *testing.T) {
+			ch := Channel{Type: constant.ChannelTypeTaskPlugin, Key: "original", Status: common.ChannelStatusEnabled, Group: "default", Models: "synthetic"}
+			require.NoError(t, ch.Insert())
+			InitChannelCache()
+			before := channelsRevision(t)
+			edit := func(c *Channel) error {
+				c.Key = "replacement"
+				c.Status = common.ChannelStatusManuallyDisabled
+				c.SetStatusReason("operator")
+				return nil
+			}
+			write := func() error {
+				switch operation {
+				case "edit":
+					_, err := UpdateChannelLocked(ch.Id, edit)
+					return err
+				case "plugin-login":
+					return UpdateTaskPluginChannelLocked(ch.Id, func(c *Channel, _ []*Channel) error { return edit(c) })
+				default:
+					_, err := UpdateScheduledChannelLocked(t.Context(), ch.Id, edit)
+					return err
+				}
+			}
+			failure := errors.New("isolated ability write error")
+			hook := DB.Callback().Update()
+			require.NoError(t, hook.Before("gorm:update").Register("test:credential-status-rollback", func(tx *gorm.DB) {
+				if _, ok := tx.Statement.Model.(*Ability); ok {
+					tx.AddError(failure)
+				}
+			}))
+			err := write()
+			require.NoError(t, hook.Remove("test:credential-status-rollback"))
+			require.ErrorIs(t, err, failure)
+			stored, err := GetChannelById(ch.Id, true)
+			require.NoError(t, err)
+			cached, err := CacheGetChannel(ch.Id)
+			require.NoError(t, err)
+			for _, c := range []*Channel{stored, cached} {
+				assert.Equal(t, ch.Key, c.Key)
+				assert.Equal(t, ch.Status, c.Status)
+				assert.Equal(t, ch.OtherInfo, c.OtherInfo)
+			}
+			assert.Equal(t, before, channelsRevision(t))
+			require.NoError(t, write())
+			stored, err = GetChannelById(ch.Id, true)
+			require.NoError(t, err)
+			assert.Equal(t, "replacement", stored.Key)
+			assert.Equal(t, common.ChannelStatusManuallyDisabled, stored.Status)
+			var ability Ability
+			require.NoError(t, DB.Where("channel_id = ?", ch.Id).First(&ability).Error)
+			assert.False(t, ability.Enabled)
+		})
+	}
+}
