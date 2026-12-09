@@ -1272,6 +1272,12 @@ test('quick options and detailed settings share changes across tabs and save the
   expect(
     screen.getByRole('switch', { name: 'Allow service_tier passthrough' })
   ).toBeVisible()
+  const allowSafety = screen.getByRole('switch', {
+    name: 'Allow safety_identifier passthrough',
+  })
+  expect(allowSafety).not.toBeChecked()
+  await user.click(allowSafety)
+  expect(allowSafety).toBeChecked()
 
   await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
   const modelCheck = screen.getByRole('switch', {
@@ -1313,6 +1319,7 @@ test('quick options and detailed settings share changes across tabs and save the
     responses_websocket_enabled: false,
   })
   expect(JSON.parse(payload.settings)).toMatchObject({
+    allow_safety_identifier: true,
     upstream_model_update_check_enabled: true,
     upstream_model_update_auto_sync_enabled: true,
   })
@@ -2292,6 +2299,12 @@ test('a limited operator sees request-processing and proxy settings disabled and
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await screen.findByDisplayValue('Existing channel')
   await user.click(screen.getByRole('tab', { name: /Request & Response/ }))
+  const allowSafety = screen.getByRole('switch', {
+    name: 'Allow safety_identifier passthrough',
+  })
+  expect(allowSafety).toHaveAttribute('aria-disabled', 'true')
+  await user.click(allowSafety)
+  expect(allowSafety).not.toBeChecked()
   const thinking = screen.getByRole('switch', { name: 'Thinking to Content' })
   expect(thinking).toHaveAttribute('aria-disabled', 'true')
   await user.click(thinking)
@@ -4094,6 +4107,9 @@ test('an unsaved explicit change from Coding Plan cannot discover against the ol
       name: 'https://ark.cn-beijing.volces.com',
     })
   )
+  expect(
+    screen.getByRole('combobox', { name: /^API Base URL/ })
+  ).toHaveTextContent('https://ark.cn-beijing.volces.com')
   expect(
     screen.queryByRole('button', { name: 'Fetch from Upstream' })
   ).not.toBeInTheDocument()

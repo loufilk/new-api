@@ -51,7 +51,11 @@ import {
   useCallback,
   useRef,
 } from 'react'
-import { type SubmitErrorHandler, useForm } from 'react-hook-form'
+import {
+  type FieldPathByValue,
+  type SubmitErrorHandler,
+  useForm,
+} from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -3107,6 +3111,34 @@ export function ChannelMutateDrawer({
     FIELD_PASSTHROUGH_TYPES.has(currentType) &&
     (currentType !== CHANNEL_TYPE_TASK_PLUGIN ||
       boundTaskPlugin?.provider === true)
+  function renderPassthroughSwitch(
+    name: FieldPathByValue<ChannelFormValues, boolean | undefined>,
+    label: string,
+    description: string
+  ) {
+    return (
+      <FormField
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
+            <div className='space-y-0.5'>
+              <FormLabel className='text-sm'>{label}</FormLabel>
+              <FormDescription>{description}</FormDescription>
+            </div>
+            <FormControl>
+              <Switch
+                disabled={sensitiveLocked}
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
+            </FormControl>
+          </FormItem>
+        )}
+      />
+    )
+  }
+
   const fieldPassthroughFields = fieldPassthroughSupported && (
     <div
       role='group'
@@ -3124,217 +3156,65 @@ export function ChannelMutateDrawer({
       />
       <fieldset disabled={sensitiveLocked} className='disabled:opacity-60'>
         <div className='divide-border space-y-0 divide-y border-y'>
-          <FormField
-            control={form.control}
-            name='allow_service_tier'
-            render={({ field }) => (
-              <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
-                <div className='space-y-0.5'>
-                  <FormLabel className='text-sm'>
-                    {t('Allow service_tier passthrough')}
-                  </FormLabel>
-                  <FormDescription>
-                    {t('Pass through the service_tier field')}
-                  </FormDescription>
-                </div>
-                <FormControl>
-                  <Switch
-                    disabled={sensitiveLocked}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
+          {renderPassthroughSwitch(
+            'allow_service_tier',
+            t('Allow service_tier passthrough'),
+            t('Pass through the service_tier field')
+          )}
 
           {OPENAI_FIELD_PASSTHROUGH_TYPES.has(currentType) && (
             <>
-              <FormField
-                control={form.control}
-                name='disable_store'
-                render={({ field }) => (
-                  <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
-                    <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
-                        {t('Disable store passthrough')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t('When enabled, the store field will be blocked')}
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        disabled={sensitiveLocked}
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
+              {renderPassthroughSwitch(
+                'disable_store',
+                t('Disable store passthrough'),
+                t('When enabled, the store field will be blocked')
+              )}
 
-              <FormField
-                control={form.control}
-                name='allow_safety_identifier'
-                render={({ field }) => (
-                  <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
-                    <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
-                        {t('Allow safety_identifier passthrough')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t('Pass through the safety_identifier field')}
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        disabled={sensitiveLocked}
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
+              {renderPassthroughSwitch(
+                'allow_safety_identifier',
+                t('Allow safety_identifier passthrough'),
+                t('Pass through the safety_identifier field')
+              )}
 
-              <FormField
-                control={form.control}
-                name='allow_include_obfuscation'
-                render={({ field }) => (
-                  <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
-                    <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
-                        {t('Allow include usage obfuscation passthrough')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Pass through the include field for usage obfuscation'
-                        )}
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        disabled={sensitiveLocked}
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
+              {renderPassthroughSwitch(
+                'allow_include_obfuscation',
+                t('Allow include usage obfuscation passthrough'),
+                t('Pass through the include field for usage obfuscation')
+              )}
 
-              <FormField
-                control={form.control}
-                name='allow_inference_geo'
-                render={({ field }) => (
-                  <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
-                    <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
-                        {t('Allow inference geography passthrough')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Pass through the inference_geo field for geographic routing'
-                        )}
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        disabled={sensitiveLocked}
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
+              {renderPassthroughSwitch(
+                'allow_inference_geo',
+                t('Allow inference geography passthrough'),
+                t('Pass through the inference_geo field for geographic routing')
+              )}
             </>
           )}
 
           {CLAUDE_FIELD_PASSTHROUGH_TYPES.has(currentType) && (
             <>
-              {currentType === 14 && (
-                <FormField
-                  control={form.control}
-                  name='allow_inference_geo'
-                  render={({ field }) => (
-                    <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
-                      <div className='space-y-0.5'>
-                        <FormLabel className='text-sm'>
-                          {t('Allow inference_geo passthrough')}
-                        </FormLabel>
-                        <FormDescription>
-                          {t(
-                            'Pass through the inference_geo field for Claude data residency region control'
-                          )}
-                        </FormDescription>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          disabled={sensitiveLocked}
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              )}
-
-              <FormField
-                control={form.control}
-                name='allow_speed'
-                render={({ field }) => (
-                  <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
-                    <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
-                        {t('Allow speed passthrough')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Pass through the speed field for Claude inference speed mode control'
-                        )}
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        disabled={sensitiveLocked}
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
+              {currentType === 14 &&
+                renderPassthroughSwitch(
+                  'allow_inference_geo',
+                  t('Allow inference_geo passthrough'),
+                  t(
+                    'Pass through the inference_geo field for Claude data residency region control'
+                  )
                 )}
-              />
 
-              {currentType === 14 && (
-                <FormField
-                  control={form.control}
-                  name='claude_beta_query'
-                  render={({ field }) => (
-                    <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
-                      <div className='space-y-0.5'>
-                        <FormLabel className='text-sm'>
-                          {t('Allow Claude beta query passthrough')}
-                        </FormLabel>
-                        <FormDescription>
-                          {t(
-                            'Pass through the anthropic-beta header for beta features'
-                          )}
-                        </FormDescription>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          disabled={sensitiveLocked}
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
+              {renderPassthroughSwitch(
+                'allow_speed',
+                t('Allow speed passthrough'),
+                t(
+                  'Pass through the speed field for Claude inference speed mode control'
+                )
               )}
+
+              {currentType === 14 &&
+                renderPassthroughSwitch(
+                  'claude_beta_query',
+                  t('Allow Claude beta query passthrough'),
+                  t('Pass through the anthropic-beta header for beta features')
+                )}
             </>
           )}
         </div>
@@ -4370,14 +4250,17 @@ export function ChannelMutateDrawer({
                           : []),
                         {
                           value: 'https://ark.cn-beijing.volces.com',
-                          label: t('https://ark.cn-beijing.volces.com'),
+                          label: 'https://ark.cn-beijing.volces.com',
                         },
                         {
                           value: 'https://ark.ap-southeast.bytepluses.com',
-                          label: t('https://ark.ap-southeast.bytepluses.com'),
+                          label: 'https://ark.ap-southeast.bytepluses.com',
                         },
                       ]}
-                      onValueChange={field.onChange}
+                      onValueChange={(value) => {
+                        // Removing the legacy option can notify Select with null during reconciliation.
+                        if (value !== null) field.onChange(value)
+                      }}
                       value={field.value || 'https://ark.cn-beijing.volces.com'}
                     >
                       <FormControl>
@@ -4393,10 +4276,10 @@ export function ChannelMutateDrawer({
                             </SelectItem>
                           )}
                           <SelectItem value='https://ark.cn-beijing.volces.com'>
-                            {t('https://ark.cn-beijing.volces.com')}
+                            https://ark.cn-beijing.volces.com
                           </SelectItem>
                           <SelectItem value='https://ark.ap-southeast.bytepluses.com'>
-                            {t('https://ark.ap-southeast.bytepluses.com')}
+                            https://ark.ap-southeast.bytepluses.com
                           </SelectItem>
                         </SelectGroup>
                       </SelectContent>
