@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Gauge, HeartPulse, Timer } from 'lucide-react'
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
@@ -37,17 +36,21 @@ import { cn } from '@/lib/utils'
 const TOP_MODEL_LIMIT = 6
 
 export function PerformanceOverview() {
+  return <DashboardPerformance inline />
+}
+
+export function PerformanceHealthPanel() {
+  return <DashboardPerformance />
+}
+
+function DashboardPerformance({ inline = false }: { inline?: boolean }) {
   const { t } = useTranslation()
   const metricsQuery = usePerformanceSummary()
 
-  const models = useMemo(
-    () => metricsQuery.data?.models ?? [],
-    [metricsQuery.data]
-  )
+  const topModels = metricsQuery.data?.models?.slice(0, TOP_MODEL_LIMIT) ?? []
   const summary = metricsQuery.data?.summary
-  const topModels = useMemo(() => models.slice(0, TOP_MODEL_LIMIT), [models])
   const loading = metricsQuery.isLoading
-  const hasData = models.length > 0
+  const hasData = topModels.length > 0
 
   if (metricsQuery.panelError) {
     return (
@@ -61,89 +64,163 @@ export function PerformanceOverview() {
     )
   }
 
-  if (!loading && !hasData) {
+  const uptime = summary?.success_rate ?? Number.NaN
+  const metrics = [
+    {
+      icon: HeartPulse,
+      tone: 'success',
+      label: t('Success rate'),
+      value: formatUptimePct(uptime),
+      valueClassName: getSuccessRateTextClass(uptime),
+    },
+    {
+      icon: Timer,
+      tone: 'warning',
+      label: t('Average latency'),
+      value: formatLatency(summary?.avg_latency_ms ?? 0),
+    },
+    {
+      icon: Gauge,
+      tone: 'info',
+      label: t('Throughput'),
+      value: formatThroughput(summary?.avg_tps ?? 0),
+    },
+  ] as const
+  if (inline) {
+    if (!loading && !hasData) {
+      return (
+        <div className='text-muted-foreground overflow-hidden rounded-lg border px-4 py-3 text-center text-xs'>
+          {t('No performance data available')}
+        </div>
+      )
+    }
+
     return (
-      <div className='text-muted-foreground overflow-hidden rounded-lg border px-4 py-3 text-center text-xs'>
-        {t('No performance data available')}
+      <div className='overflow-hidden rounded-lg border'>
+        <div className='flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-2.5 sm:px-5 sm:py-3'>
+          {/* Title */}
+          <div className='flex items-center gap-1.5'>
+            <IconBadge tone='success' size='xs'>
+              <HeartPulse />
+            </IconBadge>
+            <span className='text-xs font-semibold whitespace-nowrap'>
+              {t('Performance health')}
+            </span>
+          </div>
+
+          {/* Separator */}
+          <div className='bg-border hidden h-4 w-px sm:block' />
+
+          {/* 3 KPI inline metrics */}
+          {loading ? (
+            <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
+              {['success', 'latency', 'throughput'].map((key) => (
+                <div key={key} className='flex items-center gap-1.5'>
+                  <Skeleton className='h-3 w-14' />
+                  <Skeleton className='h-4 w-16' />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
+              {metrics.map((metric) => (
+                <InlineMetric key={metric.tone} {...metric} />
+              ))}
+            </div>
+          )}
+
+          {/* Separator */}
+          <div className='bg-border hidden h-4 w-px lg:block' />
+
+          {/* Top models inline badges */}
+          {!loading && hasData && (
+            <div className='flex flex-wrap items-center gap-1.5'>
+              {topModels.map((model) => (
+                <ModelBadge key={model.model_name} model={model} />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     )
   }
-
   return (
-    <div className='overflow-hidden rounded-lg border'>
-      <div className='flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-2.5 sm:px-5 sm:py-3'>
-        {/* Title */}
-        <div className='flex items-center gap-1.5'>
-          <IconBadge tone='success' size='xs'>
-            <HeartPulse />
-          </IconBadge>
-          <span className='text-xs font-semibold whitespace-nowrap'>
-            {t('Performance health')}
-          </span>
+    <section className='bg-card h-full overflow-hidden rounded-2xl border shadow-xs'>
+      <div className='flex items-center gap-2 border-b px-4 py-3 sm:px-5'>
+        <IconBadge tone='success' size='sm'>
+          <HeartPulse />
+        </IconBadge>
+        <h3 className='text-sm font-semibold'>{t('Performance health')}</h3>
+        <span className='text-muted-foreground ml-auto text-xs'>
+          {t('Performance metrics for the last 24 hours')}
+        </span>
+      </div>
+
+      <div className='space-y-3 p-4 sm:p-5'>
+        <div className='grid grid-cols-3 gap-2'>
+          {metrics.map((metric) => (
+            <MetricCell key={metric.tone} {...metric} loading={loading} />
+          ))}
         </div>
 
-        {/* Separator */}
-        <div className='bg-border hidden h-4 w-px sm:block' />
-
-        {/* 3 KPI inline metrics */}
         {loading ? (
-          <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
+          <div className='space-y-1'>
             {['success', 'latency', 'throughput'].map((key) => (
-              <div key={key} className='flex items-center gap-1.5'>
-                <Skeleton className='h-3 w-14' />
-                <Skeleton className='h-4 w-16' />
-              </div>
+              <Skeleton key={key} className='h-5 w-full rounded' />
             ))}
           </div>
         ) : (
-          <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
-            <InlineMetric
-              icon={HeartPulse}
-              label={t('Success rate')}
-              value={formatUptimePct(summary?.success_rate ?? Number.NaN)}
-              valueClassName={getSuccessRateTextClass(
-                summary?.success_rate ?? Number.NaN
-              )}
-              tone='success'
-            />
-            <InlineMetric
-              icon={Timer}
-              label={t('Average latency')}
-              value={formatLatency(summary?.avg_latency_ms ?? 0)}
-              tone='warning'
-            />
-            <InlineMetric
-              icon={Gauge}
-              label={t('Throughput')}
-              value={formatThroughput(summary?.avg_tps ?? 0)}
-              tone='info'
-            />
-          </div>
-        )}
-
-        {/* Separator */}
-        <div className='bg-border hidden h-4 w-px lg:block' />
-
-        {/* Top models inline badges */}
-        {!loading && hasData && (
-          <div className='flex flex-wrap items-center gap-1.5'>
-            {topModels.map((model) => (
-              <ModelBadge key={model.model_name} model={model} />
-            ))}
-          </div>
+          hasData && (
+            <div>
+              <span className='text-muted-foreground mb-1 block text-[11px] font-medium'>
+                {t('Top models by traffic')}
+              </span>
+              <div className='grid grid-cols-1 gap-x-4 sm:grid-cols-2'>
+                {topModels.map((model) => (
+                  <div
+                    key={model.model_name}
+                    className='flex items-center justify-between gap-2 rounded px-1.5 py-1'
+                  >
+                    <span className='min-w-0 flex-1 truncate font-mono text-[11px]'>
+                      {model.model_name}
+                    </span>
+                    <span className='inline-flex shrink-0 items-center gap-1'>
+                      <span
+                        className={cn(
+                          'size-1.5 rounded-full',
+                          getSuccessRateDotClass(model.success_rate)
+                        )}
+                        aria-hidden='true'
+                      />
+                      <span
+                        className={cn(
+                          'font-mono text-[11px] font-semibold tabular-nums',
+                          getSuccessRateTextClass(model.success_rate)
+                        )}
+                      >
+                        {formatUptimePct(model.success_rate)}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
         )}
       </div>
-    </div>
+    </section>
   )
 }
 
-function InlineMetric(props: {
+type MetricProps = {
   icon: React.ComponentType<{ className?: string }>
   label: string
   value: string
   valueClassName?: string
   tone: IconBadgeTone
-}) {
+}
+
+function InlineMetric(props: MetricProps) {
   const Icon = props.icon
 
   return (
@@ -188,5 +265,31 @@ function ModelBadge(props: { model: PerfModelSummary }) {
         {formatUptimePct(model.success_rate)}
       </span>
     </span>
+  )
+}
+
+function MetricCell(props: MetricProps & { loading: boolean }) {
+  const Icon = props.icon
+  return (
+    <div className='bg-muted/40 rounded-xl px-3 py-2.5'>
+      <div className='text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium'>
+        <IconBadge tone={props.tone} size='xs'>
+          <Icon />
+        </IconBadge>
+        <span className='truncate'>{props.label}</span>
+      </div>
+      {props.loading ? (
+        <Skeleton className='mt-1.5 h-5 w-16' />
+      ) : (
+        <div
+          className={cn(
+            'mt-1.5 font-mono text-sm font-semibold tabular-nums',
+            props.valueClassName
+          )}
+        >
+          {props.value}
+        </div>
+      )}
+    </div>
   )
 }
