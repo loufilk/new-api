@@ -1,0 +1,261 @@
+{
+  "baseline": "5d7086e79",
+  "routing_candidate": "0828eb3d0",
+  "platform": "windows/amd64",
+  "pg": "18.6",
+  "redis": "8.8.0",
+  "go": "1.27.4",
+  "hot_rpm": 10000,
+  "control_rpm": 60,
+  "plateau_seconds": 60,
+  "runs": [
+    {
+      "variant": "work",
+      "raw_sha256": {
+        "client.jsonl": "295faeb444744f5c6ce9db134ceb6870a3960ed88cf3c5b90a2896e2e618a5d0",
+        "mock.jsonl": "a8686a62a29213c910bf2b759d9e038ec3dea1bddc825f1ac549b3eb17ee8c2a",
+        "client.summary.json": "760823b0e66b71daa448a994e2a8d84753f159367096507ac0d82ffed88abcd7"
+      },
+      "summary": {
+        "hot": {
+          "requests": 10000,
+          "outcomes": {
+            "success": 10000
+          },
+          "first_ms": {
+            "0.5": 31.821399927139282,
+            "0.95": 46.14170012064278,
+            "0.99": 63.65419994108379
+          },
+          "first_minus_mock_ms": {
+            "0.5": 6.45969994366169,
+            "0.95": 19.01759998872876,
+            "0.99": 41.82450007647276
+          },
+          "schedule_lag_ms": {
+            "0.5": 4.862700123339891,
+            "0.95": 12.964500114321709,
+            "0.99": 14.533400069922209
+          },
+          "matched_upstream_requests": 10000,
+          "rejections": {}
+        },
+        "control": {
+          "requests": 60,
+          "outcomes": {
+            "success": 60
+          },
+          "first_ms": {
+            "0.5": 31.871700193732977,
+            "0.95": 39.724300149828196,
+            "0.99": 55.98750011995435
+          },
+          "first_minus_mock_ms": {
+            "0.5": 6.696600001305342,
+            "0.95": 18.079200061038136,
+            "0.99": 27.684899978339672
+          },
+          "schedule_lag_ms": {
+            "0.5": 6.398300174623728,
+            "0.95": 12.845100136473775,
+            "0.99": 14.565600082278252
+          },
+          "matched_upstream_requests": 60,
+          "rejections": {}
+        },
+        "mock_attempts": 10060,
+        "repeated_mock_ids": 0
+      },
+      "receipts_matched": 10060,
+      "success": 10060,
+      "scheduled": 10060,
+      "wallet_and_receipts": "5301|10000|10000|140000|140000|140000\n5302|60|60|840|840|840"
+    },
+    {
+      "variant": "base",
+      "raw_sha256": {
+        "client.jsonl": "18688640c01138267db0164d794392d4277862964ff9ea01f2556764645615d1",
+        "mock.jsonl": "9549d5216c849a5e36331c2ffcef137a63b9434a7ba306df83238571a4215f0a",
+        "client.summary.json": "12de88cfa8cbe2f11ae31d6ab2356615b21bd568df374df6e8d6688546c3925a"
+      },
+      "summary": {
+        "hot": {
+          "requests": 10000,
+          "outcomes": {
+            "success": 10000
+          },
+          "first_ms": {
+            "0.5": 31.649000011384487,
+            "0.95": 33.28410000540316,
+            "0.99": 36.616999888792634
+          },
+          "first_minus_mock_ms": {
+            "0.5": 5.6721000000834465,
+            "0.95": 8.286099880933762,
+            "0.99": 12.173199793323874
+          },
+          "schedule_lag_ms": {
+            "0.5": 5.195300094783306,
+            "0.95": 13.061299920082092,
+            "0.99": 14.411699958145618
+          },
+          "matched_upstream_requests": 10000,
+          "rejections": {}
+        },
+        "control": {
+          "requests": 60,
+          "outcomes": {
+            "success": 60
+          },
+          "first_ms": {
+            "0.5": 31.607500044628978,
+            "0.95": 34.450999926775694,
+            "0.99": 52.14959988370538
+          },
+          "first_minus_mock_ms": {
+            "0.5": 6.269600009545684,
+            "0.95": 10.834299959242344,
+            "0.99": 26.124800089746714
+          },
+          "schedule_lag_ms": {
+            "0.5": 6.84940000064671,
+            "0.95": 12.733499985188246,
+            "0.99": 13.873500050976872
+          },
+          "matched_upstream_requests": 60,
+          "rejections": {}
+        },
+        "mock_attempts": 10060,
+        "repeated_mock_ids": 0
+      },
+      "receipts_matched": 10060,
+      "success": 10060,
+      "scheduled": 10060,
+      "wallet_and_receipts": "5301|10000|10000|140000|140000|140000\n5302|60|60|840|840|840"
+    },
+    {
+      "variant": "base",
+      "raw_sha256": {
+        "client.jsonl": "e900ec7fd6a203c9cbbdd44e67735b3d839729de3f2040f35ba34064dfbe81ad",
+        "mock.jsonl": "39075246a79328a7c3e696a07e6ed2f73a7bb0b61899022d0ac1d7ffb01305f8",
+        "client.summary.json": "d81e0919d6c406fc823b87cac7190b640271d79beed1d6d16663c52759b9dd56"
+      },
+      "summary": {
+        "hot": {
+          "requests": 10000,
+          "outcomes": {
+            "success": 10000
+          },
+          "first_ms": {
+            "0.5": 31.694999895989895,
+            "0.95": 33.092600060626864,
+            "0.99": 34.14189978502691
+          },
+          "first_minus_mock_ms": {
+            "0.5": 5.536200013011694,
+            "0.95": 7.739300141111016,
+            "0.99": 9.084200020879507
+          },
+          "schedule_lag_ms": {
+            "0.5": 5.454499972984195,
+            "0.95": 12.898399960249662,
+            "0.99": 14.251400018110871
+          },
+          "matched_upstream_requests": 10000,
+          "rejections": {}
+        },
+        "control": {
+          "requests": 60,
+          "outcomes": {
+            "success": 60
+          },
+          "first_ms": {
+            "0.5": 31.819599913433194,
+            "0.95": 33.43160008080304,
+            "0.99": 54.041099967435
+          },
+          "first_minus_mock_ms": {
+            "0.5": 6.009999895468354,
+            "0.95": 8.963700151070952,
+            "0.99": 26.809300063177943
+          },
+          "schedule_lag_ms": {
+            "0.5": 5.671699997037649,
+            "0.95": 13.64420005120337,
+            "0.99": 13.78220017068088
+          },
+          "matched_upstream_requests": 60,
+          "rejections": {}
+        },
+        "mock_attempts": 10060,
+        "repeated_mock_ids": 0
+      },
+      "receipts_matched": 10060,
+      "success": 10060,
+      "scheduled": 10060,
+      "wallet_and_receipts": "5301|10000|10000|140000|140000|140000\n5302|60|60|840|840|840"
+    },
+    {
+      "variant": "work",
+      "raw_sha256": {
+        "client.jsonl": "93db2c6ecc12420c21928b2292ef15d104ed4b1b453b04c59f47c0aec55e1846",
+        "mock.jsonl": "bad6548c610f173f168fc10fc52204dc8bf626be3b1aaf2e38dc49802ee57396",
+        "client.summary.json": "ee4be5c9f95b01861b45fac14424b94f1b8a969366d64be81e404086f551cfa4"
+      },
+      "summary": {
+        "hot": {
+          "requests": 10000,
+          "outcomes": {
+            "success": 10000
+          },
+          "first_ms": {
+            "0.5": 31.679899897426367,
+            "0.95": 33.17790012806654,
+            "0.99": 34.65800010599196
+          },
+          "first_minus_mock_ms": {
+            "0.5": 6.142799975350499,
+            "0.95": 8.08220007456839,
+            "0.99": 9.745999937877059
+          },
+          "schedule_lag_ms": {
+            "0.5": 5.050400039181113,
+            "0.95": 13.070400105789304,
+            "0.99": 14.565200079232454
+          },
+          "matched_upstream_requests": 10000,
+          "rejections": {}
+        },
+        "control": {
+          "requests": 60,
+          "outcomes": {
+            "success": 60
+          },
+          "first_ms": {
+            "0.5": 31.590700149536133,
+            "0.95": 34.47249997407198,
+            "0.99": 51.06230010278523
+          },
+          "first_minus_mock_ms": {
+            "0.5": 6.660799961537123,
+            "0.95": 10.732100112363696,
+            "0.99": 28.818600112572312
+          },
+          "schedule_lag_ms": {
+            "0.5": 4.4478001073002815,
+            "0.95": 12.542600044980645,
+            "0.99": 15.153600135818124
+          },
+          "matched_upstream_requests": 60,
+          "rejections": {}
+        },
+        "mock_attempts": 10060,
+        "repeated_mock_ids": 0
+      },
+      "receipts_matched": 10060,
+      "success": 10060,
+      "scheduled": 10060,
+      "wallet_and_receipts": "5301|10000|10000|140000|140000|140000\n5302|60|60|840|840|840"
+    }
+  ]
+}
