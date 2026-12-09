@@ -69,7 +69,7 @@ export function CanvasTextKeyFields() {
                 <FormLabel>{t('Also create a text API key')}</FormLabel>
                 <FormDescription>
                   {t(
-                    "Created on the member's next Canvas authorization. Turning this off stops new text keys; issued keys remain active until revoked in API Keys."
+                    "Created on the member's next Canvas authorization. Saving with this off deletes the text keys already issued."
                   )}
                 </FormDescription>
               </SettingsSwitchContent>
@@ -109,7 +109,7 @@ export function CanvasTextKeyFields() {
               </FormControl>
               <FormDescription>
                 {t(
-                  'One model name per line, up to 50. Changes apply to text keys created afterwards; issued keys keep their model limits.'
+                  'One text model per line, up to 50; image, video, audio and embedding models are rejected. Issued keys keep their model limits, and Canvas offers only listed models those limits allow.'
                 )}
               </FormDescription>
               <FormMessage />

@@ -59,25 +59,46 @@ func TestFirstExchangeIssuesTextTokenLimitedToTextModels(t *testing.T) {
 	assert.Equal(t, text.Key, second.Data.TextToken.Key)
 }
 
-func TestTextTokenModelsFollowTheIssuedToken(t *testing.T) {
+func TestTextTokenModelsAreTheAllowlistNarrowedByTheIssuedToken(t *testing.T) {
 	f := newLinkFixture(t, enabledEnv())
 	first := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
 	require.NotNil(t, first.Data.TextToken)
 
-	// An allowlist change applies to keys created afterwards; the issued key
-	// keeps its limits, which the member may edit in API Keys.
-	f.configure(func(cfg *Config) { cfg.TextModels = []string{"new-text-model"} })
+	// A member edit in API Keys can narrow the offered models but never add
+	// one, and an allowlist change cannot offer a model the issued key lacks.
+	f.configure(func(cfg *Config) { cfg.TextModels = []string{"gpt-6.2-sol", "new-text-model", "claude-opus-5-5"} })
 	require.NoError(t, f.db.Model(&model.Token{}).Where("id = ?", first.Data.TextToken.Id).
-		Update("model_limits", "member-choice, gpt-6.2-sol,member-choice").Error)
+		Update("model_limits", "gpt-image-3,claude-opus-5-5,gpt-6.2-sol").Error)
 	edited := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
 	require.NotNil(t, edited.Data.TextToken)
-	assert.Equal(t, []string{"member-choice", "gpt-6.2-sol"}, edited.Data.TextToken.Models)
+	assert.Equal(t, []string{"gpt-6.2-sol", "claude-opus-5-5"}, edited.Data.TextToken.Models)
 
 	require.NoError(t, f.db.Model(&model.Token{}).Where("id = ?", first.Data.TextToken.Id).
 		Update("model_limits_enabled", false).Error)
 	unlimited := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
 	require.NotNil(t, unlimited.Data.TextToken)
-	assert.Equal(t, []string{"new-text-model"}, unlimited.Data.TextToken.Models, "without limits the configured allowlist is offered")
+	assert.Equal(t, []string{"gpt-6.2-sol", "new-text-model", "claude-opus-5-5"}, unlimited.Data.TextToken.Models,
+		"without limits only the configured allowlist is offered")
+}
+
+func TestStoredTextTokenOffWinsOverAStaleNodeSetting(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	first := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
+	require.NotNil(t, first.Data.TextToken)
+	require.Equal(t, http.StatusOK, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`).Code)
+	// Another node has not yet received the saved setting.
+	f.configure(func(cfg *Config) {})
+
+	recorder := f.exchange(testSecret, f.issueCode(), testRedirectURI)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	payload := decodeContract(t, recorder)
+	assert.Equal(t, first.Data.Token.Id, payload.Data.Token.Id)
+	assert.Nil(t, payload.Data.TextToken)
+	assert.Equal(t, "CANVAS_LINK_TEXT_TOKEN_DISABLED", f.exchangeAuditParams()["text_failure_code"])
+	var names []string
+	require.NoError(t, f.db.Model(&model.Token{}).Where("user_id = ?", f.user.Id).Pluck("name", &names).Error)
+	assert.Equal(t, []string{defaultTokenName}, names, "no text token is issued again")
 }
 
 func TestDisabledTextTokenIsOmittedAndLaterCreatedForLinkedMembers(t *testing.T) {

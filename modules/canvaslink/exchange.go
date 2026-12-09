@@ -9,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -177,20 +178,19 @@ func (h *handler) exchange(c *gin.Context) {
 }
 
 // textTokenModels lists the models the canvas should offer for the text
-// token: the token's own limits, which the member may have edited, or the
-// configured allowlist when the member removed the limits. The list follows
-// the configuration bounds; the key itself may still allow more.
+// token: the configured allowlist, narrowed to the token's own limits while
+// they are enabled. A member can edit the token in API Keys, but an edit never
+// adds a model the canvas presents as a text model.
 func (cfg Config) textTokenModels(token *model.Token) []string {
-	source := cfg.TextModels
-	if token.ModelLimitsEnabled {
-		source = token.GetModelLimits()
+	if !token.ModelLimitsEnabled {
+		return append([]string{}, cfg.TextModels...)
 	}
-	models := make([]string, 0, min(len(source), maxTextModels))
-	for _, name := range cleanList(source) {
-		if len(models) == maxTextModels {
-			break
-		}
-		if len(name) <= maxTextModelBytes {
+	// Match the way relay authorization reads the limits, so every offered
+	// model is one the key can call.
+	limits := token.GetModelLimitsMap()
+	models := make([]string, 0, len(cfg.TextModels))
+	for _, name := range cfg.TextModels {
+		if service.TokenModelLimitAllows(limits, name) {
 			models = append(models, name)
 		}
 	}
@@ -281,6 +281,21 @@ func (cfg Config) memberToken(user *model.User, record Code, purpose tokenPurpos
 		}
 		if !cfg.groupAllowed(user.Group) {
 			return false, errNotAllowed
+		}
+		if purpose == purposeText {
+			// A node may still hold the setting from before an admin turned
+			// the text token off, so the stored setting decides. Its save
+			// then deletes every bound text token.
+			var option model.Option
+			found := tx.Where(&model.Option{Key: configOptionKey}).Limit(1).Find(&option)
+			if found.Error != nil {
+				return false, found.Error
+			}
+			if found.RowsAffected == 1 {
+				if stored, err := decodeConfig(option.Value); err != nil || !stored.TextTokenEnabled {
+					return false, errTextTokenOff
+				}
+			}
 		}
 		var apiErr *apiError
 		bound, apiErr = boundToken(tx, user.Id, purpose)

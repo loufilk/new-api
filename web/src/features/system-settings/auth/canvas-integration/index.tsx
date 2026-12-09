@@ -264,7 +264,15 @@ function CanvasIntegrationForm(props: {
       })
       form.reset(canvasFormValues(config))
       updateConfig(config)
-      toast.success(t('Settings saved successfully'))
+      if (config.text_tokens_pending_revocation) {
+        toast.warning(
+          t(
+            'Settings saved, but some issued text API keys could not be deleted yet. Save again to retry.'
+          )
+        )
+      } else {
+        toast.success(t('Settings saved successfully'))
+      }
     } catch (error) {
       toast.error(getServerErrorMessage(error, t('Failed to save settings')))
     } finally {

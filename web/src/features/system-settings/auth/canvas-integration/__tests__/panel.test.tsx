@@ -25,6 +25,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -277,3 +278,38 @@ test('turning the text key off allows an empty model list', async () => {
     expect.any(Object)
   )
 })
+
+test.each([
+  [0, 'success'],
+  [2, 'warning'],
+] as const)(
+  'turning the text key off with %i undeleted text keys reports %s',
+  async (pending, kind) => {
+    const success = vi.spyOn(toast, 'success').mockReturnValue(1)
+    const warning = vi.spyOn(toast, 'warning').mockReturnValue(1)
+    vi.spyOn(api, 'put').mockImplementation(async (_url, values) => ({
+      data: {
+        success: true,
+        data: {
+          ...initial,
+          ...(values as CanvasIntegrationUpdate),
+          text_tokens_pending_revocation: pending || undefined,
+        },
+      },
+    }))
+    const { user } = renderPanel()
+    await screen.findByLabelText('Text models')
+    await user.click(
+      screen.getByRole('switch', { name: 'Also create a text API key' })
+    )
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    const shown = kind === 'warning' ? warning : success
+    await waitFor(() => expect(shown).toHaveBeenCalledTimes(1))
+    expect(kind === 'warning' ? success : warning).not.toHaveBeenCalled()
+    if (kind === 'warning') {
+      expect(warning).toHaveBeenCalledWith(
+        'Settings saved, but some issued text API keys could not be deleted yet. Save again to retry.'
+      )
+    }
+  }
+)

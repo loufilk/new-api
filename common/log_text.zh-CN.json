@@ -366,6 +366,8 @@
   "canvas link %s token creation failed for user %d: %s": "画布关联 %s Key 创建失败，用户 %d：%s",
   "canvas link %s token lookup failed for user %d: %v": "画布关联 %s Key 查询失败，用户 %d：%v",
   "canvas link text token omitted for user %d: %s": "画布关联未返回文本 Key，用户 %d：%s",
+  "canvas link text token %d revocation failed: %v": "画布关联文本 Key %d 删除失败：%v",
+  "canvas link text token revocation lookup failed: %v": "画布关联文本 Key 删除前查询失败：%v",
   "channel #%d failed to update async tasks: %s": "渠道 #%d 更新异步任务失败: %s",
   "channel #%d has %d unfinished tasks": "渠道 #%d 未完成的任务有: %d",
   "channel %d polling index: %d": "渠道 %d 的多密钥轮询位置: %d",
