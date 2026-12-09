@@ -318,3 +318,32 @@ func BenchmarkDisableRoutesPostgres(b *testing.B) {
 		})
 	}
 }
+
+// Both channels declare 512 groups and 2,048 models, but each group has just
+// one published model. Disabling one must preserve the other's 512 routes.
+func BenchmarkDisableSparsePublishedRoutesPostgres(b *testing.B) {
+	db := withLiveGroupFixture(b)
+	routeBenchmarkCache(b)
+	aliases, writer := taskAliasViewPtr.Load(), gin.DefaultWriter
+	gin.DefaultWriter = io.Discard
+	b.Cleanup(func() { taskAliasViewPtr.Store(aliases); gin.DefaultWriter = writer })
+	require.NoError(b, db.Exec(`ALTER TABLE channels ADD COLUMN "group" text, ADD COLUMN models text, ADD COLUMN model_mapping text`).Error)
+	require.NoError(b, db.Exec("DELETE FROM channels WHERE id>2").Error)
+	require.NoError(b, db.Exec(`UPDATE channels SET "group"=(SELECT string_agg('g'||n,',') FROM generate_series(1,512)n), models=(SELECT string_agg('m'||n,',') FROM generate_series(1,2048)n)`).Error)
+	require.NoError(b, db.Exec(`INSERT INTO abilities ("group",model,channel_id,enabled) SELECT 'g'||n,'m'||n,id,true FROM generate_series(1,512)n CROSS JOIN channels`).Error)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		b.StopTimer()
+		require.NoError(b, RefreshChannelCache(b.Context()))
+		b.StartTimer()
+		CacheUpdateChannelStatus(1, common.ChannelStatusAutoDisabled)
+		b.StopTimer()
+		for n := 1; n <= 512; n++ {
+			ids := group2model2channels[fmt.Sprintf("g%d", n)][fmt.Sprintf("m%d", n)]
+			if len(ids) != 1 || ids[0] != 2 {
+				b.Fatal("incorrect remaining route", n, ids)
+			}
+		}
+	}
+}

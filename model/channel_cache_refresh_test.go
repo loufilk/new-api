@@ -23,33 +23,27 @@ func channelRefreshFixture(t *testing.T) *Channel {
 		routeBenchmarkCache(t)
 		return seedChannelRefreshFixture(t)
 	}
-	oldDB, oldMemory := DB, common.MemoryCacheEnabled
+	oldDB := DB
 	oldMainType, oldLogType := common.MainDatabaseType(), common.LogDatabaseType()
-	oldRoutes, oldChannels, oldConfigs := group2model2channels, channelsIDM, channel2advancedCustomConfig
-	oldRevision, oldTime, oldFailures := channelCacheRevision, channelCacheLastRefresh.Load(), channelCacheRefreshFailures.Load()
+	oldFailures := channelCacheRefreshFailures.Load()
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "cache.db")), &gorm.Config{})
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(&Channel{}, &Ability{}))
-	DB, common.MemoryCacheEnabled = db, true
+	DB = db
 	common.SetDatabaseTypes(common.DatabaseTypeSQLite, oldLogType)
 	initCol()
-	channelCacheLastRefresh.Store(0)
 	t.Cleanup(func() {
-		DB, common.MemoryCacheEnabled = oldDB, oldMemory
+		DB = oldDB
 		common.SetDatabaseTypes(oldMainType, oldLogType)
 		initCol()
-		channelSyncLock.Lock()
-		group2model2channels, channelsIDM, channel2advancedCustomConfig = oldRoutes, oldChannels, oldConfigs
-		channelCacheRevision = oldRevision
-		channelSyncLock.Unlock()
-		channelCacheLastRefresh.Store(oldTime)
 		channelCacheRefreshFailures.Store(oldFailures)
 		require.NoError(t, sqlDB.Close())
 		InvalidatePricingCache()
 		rebuildTaskAliasView()
 	})
+	routeBenchmarkCache(t)
 	return seedChannelRefreshFixture(t)
 }
 

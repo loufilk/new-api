@@ -147,8 +147,12 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 	if err := DB.WithContext(ctx).Find(&channels).Error; err != nil {
 		return fmt.Errorf("load channels: %w", err)
 	}
+	newScopes := make(map[int]channelRouteScope, len(channels))
 	for _, channel := range channels {
 		newChannelId2channel[channel.Id] = channel
+		if channel.Status == common.ChannelStatusEnabled {
+			newScopes[channel.Id] = routeScope(channel)
+		}
 		if channel.Type == constant.ChannelTypeAdvancedCustom {
 			if config := channel.GetOtherSettings().AdvancedCustom; config != nil {
 				newChannel2advancedCustomConfig[channel.Id] = config
@@ -162,12 +166,6 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 
 	if err := ctx.Err(); err != nil {
 		return err
-	}
-	newScopes := make(map[int]channelRouteScope, len(channels))
-	for _, ch := range channels {
-		if ch.Status == common.ChannelStatusEnabled {
-			newScopes[ch.Id] = routeScope(ch)
-		}
 	}
 	// Key selection locks a channel's polling mutex before channelSyncLock.
 	// Preserve that order and lock IDs in a stable order while carrying the
@@ -434,20 +432,21 @@ func forgetRouteTables(ids []int) {
 }
 
 func removeChannelRoutesLocked(id int) {
-	remove := func(models map[string][]int, name string) {
-		ids := models[name]
+	remove := func(models map[string][]int, name string, ids []int) {
 		if slices.Contains(ids, id) {
 			forgetRouteTables(ids)
-			// Delete every occurrence, including duplicates in old snapshots.
 			models[name] = slices.DeleteFunc(ids, func(n int) bool { return n == id })
 		}
 	}
+	scan := func(models map[string][]int) {
+		for name, ids := range models {
+			remove(models, name, ids)
+		}
+	}
 	if publishedChannelScopes == nil {
-		// Embedded users can seed their own cache before its first DB refresh.
+		// A caller can seed a cache before its first refresh.
 		for _, models := range group2model2channels {
-			for name := range models {
-				remove(models, name)
-			}
+			scan(models)
 		}
 		return
 	}
@@ -456,9 +455,18 @@ func removeChannelRoutesLocked(id int) {
 	if scope.models == "" {
 		return
 	}
+	names := strings.Trim(scope.models, ",")
+	count := strings.Count(names, ",") + 1
 	for group := range strings.SplitSeq(scope.groups, ",") {
-		for name := range strings.SplitSeq(strings.Trim(scope.models, ","), ",") {
-			remove(group2model2channels[group], name)
+		models := group2model2channels[group]
+		// A configured scope can have millions of combinations and only a
+		// handful of published abilities. Visit the smaller list in each group.
+		if len(models) < count {
+			scan(models)
+			continue
+		}
+		for name := range strings.SplitSeq(names, ",") {
+			remove(models, name, models[name])
 		}
 	}
 }
