@@ -179,6 +179,7 @@ export function OAuthProviders({
           ({ key, label, onClick, icon, disabled: extraDisabled }) => (
             <Button
               key={key}
+              aria-label={label}
               variant='outline'
               type='button'
               disabled={disabled || isLoading || extraDisabled}
