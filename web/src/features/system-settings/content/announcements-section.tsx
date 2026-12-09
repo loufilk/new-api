@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -60,8 +60,9 @@ import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { ContentListActions } from './content-list-actions'
+import { useContentDraft, useContentRows } from './use-content-draft'
 import { useContentSelection } from './use-content-selection'
-import { nextContentRowId, parseContentRows } from './utils'
+import { nextContentRowId } from './utils'
 
 type Announcement = {
   id: number
@@ -139,8 +140,8 @@ export function AnnouncementsSection({
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const updateOption = useUpdateOption()
-  const [announcements, setAnnouncements] = useState<Announcement[]>([])
-  const [isEnabled, setIsEnabled] = useState(enabled)
+  const [announcements, setAnnouncements] = useContentRows<Announcement>(data)
+  const [isEnabled, setIsEnabled] = useContentDraft(enabled)
   const [hasChanges, setHasChanges] = useState(false)
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -154,19 +155,11 @@ export function AnnouncementsSection({
     resolver: zodResolver(announcementSchema),
     defaultValues: {
       content: '',
-      publishDate: new Date().toISOString(),
+      publishDate: '',
       type: 'default',
       extra: '',
     },
   })
-
-  useEffect(() => {
-    setAnnouncements(parseContentRows<Announcement>(data))
-  }, [data])
-
-  useEffect(() => {
-    setIsEnabled(enabled)
-  }, [enabled])
 
   const handleToggleEnabled = async (checked: boolean) => {
     try {

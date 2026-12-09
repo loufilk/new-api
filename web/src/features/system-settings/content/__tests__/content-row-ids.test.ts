@@ -16,8 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { useContentRows } from '../use-content-draft'
 import { nextContentRowId, parseContentRows } from '../utils'
 
 describe('content editor row identity', () => {
@@ -46,7 +48,23 @@ describe('content editor row identity', () => {
   })
 
   it('handles empty, malformed and non-list option data', () => {
-    for (const input of ['', '{', 'null', '{}'])
+    for (const input of ['', '{', 'null', '{}']) {
       expect(parseContentRows(input)).toEqual([])
+    }
   })
+})
+
+it('retains local row edits until the stored option changes', () => {
+  const original = JSON.stringify([{ id: 1, value: 'old' }])
+  const view = renderHook(
+    ({ data }) => useContentRows<{ id: number; value: string }>(data),
+    {
+      initialProps: { data: original },
+    }
+  )
+  act(() => view.result.current[1]([{ id: 1, value: 'draft' }]))
+  view.rerender({ data: original })
+  expect(view.result.current[0][0].value).toBe('draft')
+  view.rerender({ data: JSON.stringify([{ id: 1, value: 'updated' }]) })
+  expect(view.result.current[0][0].value).toBe('updated')
 })
