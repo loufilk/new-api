@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -25,24 +26,128 @@ type TokenRoutingMetric struct {
 	TotalLatencyMs int64
 }
 
+type routeMetricKey struct {
+	db           *gorm.DB
+	channel      int
+	model, group string
+	bucket       int64
+}
+
+type routeMetricSample struct {
+	ctx              context.Context
+	success, latency int64
+}
+
+type routeMetricBatch struct {
+	samples map[*routeMetricSample]struct{}
+	done    chan struct{}
+	cancel  context.CancelFunc
+	err     error
+}
+
+// Presence means one writer owns the bucket; a nil value means nobody is
+// waiting behind it. Unrelated databases, routes and time buckets stay independent.
+var routeMetricWrites = struct {
+	sync.Mutex
+	pending map[routeMetricKey]*routeMetricBatch
+}{pending: make(map[routeMetricKey]*routeMetricBatch)}
+
 func RecordTokenRoutingMetric(ctx context.Context, channelID int, modelName, group string, success bool, latency time.Duration) error {
 	if channelID <= 0 || modelName == "" || group == "" || group == "auto" {
 		return nil
 	}
-	now := time.Now().Unix()
-	row := TokenRoutingMetric{ChannelID: channelID, ModelName: modelName, Group: group, BucketTs: now - now%1800, RequestCount: 1}
-	if success {
-		row.SuccessCount = 1
-		row.TotalLatencyMs = max(0, latency.Milliseconds())
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	// This hook-free aggregate is one atomic upsert. An outer transaction only
-	// adds BEGIN/COMMIT round trips to the request's advisory observation.
-	return DB.WithContext(ctx).Session(&gorm.Session{SkipDefaultTransaction: true}).Clauses(clause.OnConflict{
+	now := time.Now().Unix()
+	key := routeMetricKey{DB, channelID, modelName, group, now - now%1800}
+	var successes, ms int64
+	if success {
+		successes = 1
+		ms = max(0, latency.Milliseconds())
+	}
+	routeMetricWrites.Lock()
+	batch, writing := routeMetricWrites.pending[key]
+	if !writing {
+		routeMetricWrites.pending[key] = nil
+		routeMetricWrites.Unlock()
+		err := key.write(ctx, 1, successes, ms)
+		routeMetricWrites.Lock()
+		if routeMetricWrites.pending[key] == nil {
+			delete(routeMetricWrites.pending, key)
+		} else {
+			go key.drain()
+		}
+		routeMetricWrites.Unlock()
+		return err
+	}
+	if batch == nil {
+		batch = &routeMetricBatch{samples: make(map[*routeMetricSample]struct{}), done: make(chan struct{})}
+		routeMetricWrites.pending[key] = batch
+	}
+	sample := &routeMetricSample{ctx, successes, ms}
+	batch.samples[sample] = struct{}{}
+	routeMetricWrites.Unlock()
+	select {
+	case <-batch.done:
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return batch.err
+	case <-ctx.Done():
+		routeMetricWrites.Lock()
+		delete(batch.samples, sample)
+		if len(batch.samples) == 0 && batch.cancel != nil {
+			batch.cancel()
+		}
+		routeMetricWrites.Unlock()
+		return ctx.Err()
+	}
+}
+
+// A contended bucket drains overlapping observations together. Each caller
+// waits for its own write result. Cancellation before dispatch excludes that
+// sample; once dispatched the shared SQL is cancelled when its last caller leaves.
+func (key routeMetricKey) drain() {
+	for {
+		routeMetricWrites.Lock()
+		batch := routeMetricWrites.pending[key]
+		if batch == nil {
+			delete(routeMetricWrites.pending, key)
+			routeMetricWrites.Unlock()
+			return
+		}
+		routeMetricWrites.pending[key] = nil
+		var ctx context.Context
+		var count, successes, ms int64
+		for sample := range batch.samples {
+			if sample.ctx.Err() != nil {
+				continue
+			}
+			if ctx == nil {
+				ctx, batch.cancel = context.WithCancel(context.WithoutCancel(sample.ctx))
+			}
+			count++
+			successes += sample.success
+			ms += sample.latency
+		}
+		routeMetricWrites.Unlock()
+		if count > 0 {
+			batch.err = key.write(ctx, count, successes, ms)
+			batch.cancel()
+		}
+		close(batch.done)
+	}
+}
+
+func (key routeMetricKey) write(ctx context.Context, count, successes, ms int64) error {
+	row := TokenRoutingMetric{ChannelID: key.channel, ModelName: key.model, Group: key.group, BucketTs: key.bucket, RequestCount: count, SuccessCount: successes, TotalLatencyMs: ms}
+	return key.db.WithContext(ctx).Session(&gorm.Session{SkipDefaultTransaction: true}).Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "channel_id"}, {Name: "model_name"}, {Name: "group"}, {Name: "bucket_ts"}},
 		DoUpdates: clause.Assignments(map[string]any{
-			"request_count":    gorm.Expr("token_routing_metrics.request_count + 1"),
-			"success_count":    gorm.Expr("token_routing_metrics.success_count + ?", row.SuccessCount),
-			"total_latency_ms": gorm.Expr("token_routing_metrics.total_latency_ms + ?", row.TotalLatencyMs),
+			"request_count":    gorm.Expr("token_routing_metrics.request_count + ?", count),
+			"success_count":    gorm.Expr("token_routing_metrics.success_count + ?", successes),
+			"total_latency_ms": gorm.Expr("token_routing_metrics.total_latency_ms + ?", ms),
 		}),
 	}).Create(&row).Error
 }

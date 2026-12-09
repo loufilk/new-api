@@ -2,8 +2,11 @@ package model
 
 import (
 	"context"
+	"fmt"
+	"gorm.io/gorm"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -65,4 +68,60 @@ func TestTokenRoutingMetricPostgresAtomicCountersAndCancellation(t *testing.T) {
 	unchanged, err := GetTokenRoutingMetrics(t.Context(), modelName, []string{group})
 	require.NoError(t, err)
 	assert.Equal(t, rows, unchanged, "cancelled and invalid observations must not alter route health")
+}
+
+// A batch of 256 observations is submitted by the specified number of callers.
+// Check the stored totals after each run, even when SQL executes fewer statements.
+func BenchmarkTokenRoutingMetricPostgres(b *testing.B) {
+	if os.Getenv("TEST_MODEL_POSTGRES_DSN") == "" {
+		b.Skip("requires disposable PostgreSQL")
+	}
+	require.NoError(b, DB.AutoMigrate(&TokenRoutingMetric{}))
+	for _, workers := range []int{1, 32, 128} {
+		b.Run(fmt.Sprint(workers), func(b *testing.B) {
+			const id = 95402
+			db := DB.Session(&gorm.Session{})
+			require.NoError(b, db.Where("channel_id = ?", id).Delete(&TokenRoutingMetric{}).Error)
+			b.Cleanup(func() { require.NoError(b, db.Where("channel_id = ?", id).Delete(&TokenRoutingMetric{}).Error) })
+			var writes atomic.Int64
+			callbacks := db.Callback().Create()
+			const callback = "benchmark:count-metric-inserts"
+			require.NoError(b, callbacks.Before("gorm:create").Register(callback, func(tx *gorm.DB) {
+				if _, ok := tx.Statement.Dest.(*TokenRoutingMetric); ok {
+					writes.Add(1)
+				}
+			}))
+			b.Cleanup(func() { require.NoError(b, callbacks.Remove(callback)) })
+			var count atomic.Int64
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				var group sync.WaitGroup
+				start := make(chan struct{})
+				for w := 0; w < workers; w++ {
+					group.Go(func() {
+						<-start
+						for n := 0; n < 256/workers; n++ {
+							err := RecordTokenRoutingMetric(b.Context(), id, "load-metric", "g", true, 3*time.Millisecond)
+							if err != nil {
+								b.Error(err)
+								return
+							}
+							count.Add(1)
+						}
+					})
+				}
+				close(start)
+				group.Wait()
+			}
+			b.StopTimer()
+			rows, err := GetTokenRoutingMetrics(b.Context(), "load-metric", []string{"g"})
+			require.NoError(b, err)
+			require.Len(b, rows, 1)
+			require.EqualValues(b, b.N*256, count.Load())
+			require.Equal(b, count.Load(), rows[0].RequestCount)
+			require.Equal(b, count.Load(), rows[0].SuccessCount)
+			require.Equal(b, count.Load()*3, rows[0].TotalLatencyMs)
+			b.ReportMetric(float64(writes.Load())/float64(b.N), "upserts/op")
+		})
+	}
 }
