@@ -55,6 +55,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { nextContentRowId, parseContentRows } from './utils'
 
 type FAQ = {
   id: number
@@ -103,19 +104,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
   })
 
   useEffect(() => {
-    try {
-      const parsed = JSON.parse(data || '[]')
-      if (Array.isArray(parsed)) {
-        setFaqList(
-          parsed.map((item, idx) => ({
-            ...item,
-            id: item.id || idx + 1,
-          }))
-        )
-      }
-    } catch {
-      setFaqList([])
-    }
+    setFaqList(parseContentRows<FAQ>(data))
   }, [data])
 
   useEffect(() => {
@@ -198,7 +187,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
       )
       toast.success(t('FAQ updated. Click "Save Settings" to apply.'))
     } else {
-      const newId = Math.max(...faqList.map((item) => item.id), 0) + 1
+      const newId = nextContentRowId(faqList)
       setFaqList((prev) => [...prev, { id: newId, ...values }])
       toast.success(t('FAQ added. Click "Save Settings" to apply.'))
     }

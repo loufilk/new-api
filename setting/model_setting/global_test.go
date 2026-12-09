@@ -42,3 +42,16 @@ func TestShouldPreserveThinkingSuffixExactAndRegex(t *testing.T) {
 	assert.True(t, ShouldPreserveThinkingSuffix("beta@sha256:abc"))
 	assert.False(t, ShouldPreserveThinkingSuffix("alpha@sha256:abc"))
 }
+
+func TestThinkingBlacklistCacheTracksEntryBoundaries(t *testing.T) {
+	settings := GetGlobalSettings()
+	old := settings.ThinkingModelBlacklist
+	t.Cleanup(func() { settings.ThinkingModelBlacklist = old })
+	settings.ThinkingModelBlacklist = []string{"model-a", "model-b"}
+	assert.True(t, ShouldPreserveThinkingSuffix("model-b"))
+	settings.ThinkingModelBlacklist = []string{"model-a\x00model-b"}
+	assert.False(t, ShouldPreserveThinkingSuffix("model-b"))
+	assert.True(t, ShouldPreserveThinkingSuffix("model-a\x00model-b"))
+	settings.ThinkingModelBlacklist[0] = "model-c"
+	assert.True(t, ShouldPreserveThinkingSuffix("model-c"))
+}

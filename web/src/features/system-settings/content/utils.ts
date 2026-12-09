@@ -35,3 +35,43 @@ export function normalizeJsonString(value: string, fallback = '[]') {
     return target.trim()
   }
 }
+
+// IDs are persisted in legacy option JSON and identify rows for edit/delete.
+export function parseContentRows<T extends { id: number }>(data: string): T[] {
+  try {
+    const rows = JSON.parse(data || '[]')
+    if (!Array.isArray(rows)) return []
+
+    const reserved = new Set<number>()
+    for (const row of rows) {
+      if (Number.isSafeInteger(row.id) && row.id > 0) reserved.add(row.id)
+    }
+    const used = new Set<number>()
+    let available = 1
+    return rows.map((row, index) => {
+      let id = row.id
+      if (!reserved.has(id) || used.has(id)) {
+        id = index + 1
+        if (reserved.has(id) || used.has(id)) {
+          while (reserved.has(available) || used.has(available)) available++
+          id = available++
+        }
+      }
+      used.add(id)
+      return { ...row, id }
+    })
+  } catch {
+    return []
+  }
+}
+
+export function nextContentRowId(rows: readonly { id: number }[]) {
+  let maxId = 0
+  for (const row of rows) maxId = Math.max(maxId, row.id)
+  if (maxId < Number.MAX_SAFE_INTEGER) return maxId + 1
+
+  const used = new Set(rows.map((row) => row.id))
+  let id = 1
+  while (used.has(id)) id++
+  return id
+}

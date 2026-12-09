@@ -111,7 +111,7 @@ func GetGlobalSettings() *GlobalSettings {
 const thinkingBlacklistRegexPrefix = "re:"
 
 type thinkingBlacklistCompiled struct {
-	source  string
+	source  []string
 	exact   []string
 	regexes []*regexp.Regexp
 }
@@ -121,16 +121,11 @@ var (
 	thinkingBlacklistCache thinkingBlacklistCompiled
 )
 
-func thinkingBlacklistSourceKey(entries []string) string {
-	return strings.Join(entries, "\x00")
-}
-
 func compiledThinkingBlacklist() ([]string, []*regexp.Regexp) {
 	entries := globalSettings.ThinkingModelBlacklist
-	key := thinkingBlacklistSourceKey(entries)
 
 	thinkingBlacklistMu.RLock()
-	if thinkingBlacklistCache.source == key {
+	if slices.Equal(thinkingBlacklistCache.source, entries) {
 		exact, regexes := thinkingBlacklistCache.exact, thinkingBlacklistCache.regexes
 		thinkingBlacklistMu.RUnlock()
 		return exact, regexes
@@ -139,7 +134,7 @@ func compiledThinkingBlacklist() ([]string, []*regexp.Regexp) {
 
 	thinkingBlacklistMu.Lock()
 	defer thinkingBlacklistMu.Unlock()
-	if thinkingBlacklistCache.source == key {
+	if slices.Equal(thinkingBlacklistCache.source, entries) {
 		return thinkingBlacklistCache.exact, thinkingBlacklistCache.regexes
 	}
 
@@ -166,7 +161,7 @@ func compiledThinkingBlacklist() ([]string, []*regexp.Regexp) {
 		}
 		exact = append(exact, entry)
 	}
-	thinkingBlacklistCache = thinkingBlacklistCompiled{source: key, exact: exact, regexes: regexes}
+	thinkingBlacklistCache = thinkingBlacklistCompiled{source: slices.Clone(entries), exact: exact, regexes: regexes}
 	return exact, regexes
 }
 

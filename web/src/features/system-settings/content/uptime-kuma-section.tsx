@@ -54,6 +54,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { nextContentRowId, parseContentRows } from './utils'
 
 type UptimeKumaGroup = {
   id: number
@@ -112,19 +113,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
   })
 
   useEffect(() => {
-    try {
-      const parsed = JSON.parse(data || '[]')
-      if (Array.isArray(parsed)) {
-        setGroups(
-          parsed.map((item, idx) => ({
-            ...item,
-            id: item.id || idx + 1,
-          }))
-        )
-      }
-    } catch {
-      setGroups([])
-    }
+    setGroups(parseContentRows<UptimeKumaGroup>(data))
   }, [data])
 
   useEffect(() => {
@@ -207,7 +196,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
       )
       toast.success(t('Group updated. Click "Save Settings" to apply.'))
     } else {
-      const newId = Math.max(...groups.map((item) => item.id), 0) + 1
+      const newId = nextContentRowId(groups)
       setGroups((prev) => [...prev, { id: newId, ...values }])
       toast.success(t('Group added. Click "Save Settings" to apply.'))
     }

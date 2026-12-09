@@ -65,6 +65,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { nextContentRowId, parseContentRows } from './utils'
 
 type ApiInfo = {
   id: number
@@ -108,25 +109,14 @@ const colorOptions = [
   { value: 'slate', label: 'Slate' },
 ]
 
-function parseApiInfoList(data: string): ApiInfo[] {
-  try {
-    const parsed = JSON.parse(data || '[]')
-    if (!Array.isArray(parsed)) return []
-
-    return parsed.map((item, idx) => ({
-      ...item,
-      id: item.id || idx + 1,
-    }))
-  } catch {
-    return []
-  }
-}
-
 export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
   const apiInfoSchema = createApiInfoSchema(t)
-  const parsedApiInfoList = useMemo(() => parseApiInfoList(data), [data])
+  const parsedApiInfoList = useMemo(
+    () => parseContentRows<ApiInfo>(data),
+    [data]
+  )
   const [draftApiInfoList, setDraftApiInfoList] = useState<ApiInfo[] | null>(
     null
   )
@@ -230,7 +220,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
       )
       toast.success(t('API info updated. Click "Save Settings" to apply.'))
     } else {
-      const newId = Math.max(...apiInfoList.map((item) => item.id), 0) + 1
+      const newId = nextContentRowId(apiInfoList)
       setDraftApiInfoList([...apiInfoList, { id: newId, ...values }])
       toast.success(t('API info added. Click "Save Settings" to apply.'))
     }
