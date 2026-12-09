@@ -1023,3 +1023,16 @@ func TestStreamScannerRetainsPayloadAcrossReads(t *testing.T) {
 	assert.Equal(t, []string{first, next}, received)
 	assert.Equal(t, relaycommon.StreamEndReasonDone, info.StreamStatus.EndReason)
 }
+
+func TestStreamScannerRejectsOversizedFrameAfterValidContent(t *testing.T) {
+	saved := constant.StreamScannerMaxBufferMB
+	constant.StreamScannerMaxBufferMB = 1
+	t.Cleanup(func() { constant.StreamScannerMaxBufferMB = saved })
+	body := "data: first\n\n" + "data: " + strings.Repeat("x", 1<<20) + "\n\ndata: [DONE]\n\n"
+	c, resp, info := setupStreamTest(t, strings.NewReader(body))
+	var lengths []int
+	StreamScannerHandler(c, resp, info, func(data string, _ *StreamResult) { lengths = append(lengths, len(data)) })
+	require.Equal(t, []int{len("first")}, lengths)
+	assert.Equal(t, relaycommon.StreamEndReasonScannerErr, info.StreamStatus.EndReason)
+	assert.Error(t, info.StreamStatus.EndError)
+}
