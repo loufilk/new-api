@@ -101,6 +101,7 @@ function canvasFormValues(config: CanvasIntegrationConfig) {
       .filter((uri) => uri !== canvasCallbackUrl(config.site_url))
       .join('\n'),
     allowed_groups: config.allowed_groups.join('\n'),
+    canvas_groups: config.canvas_groups.join('\n'),
     secret: '',
     text_token_enabled: config.text_token_enabled,
     text_token_name: config.text_token_name,
@@ -166,6 +167,7 @@ function CanvasIntegrationForm(props: {
               t('Enter one valid callback URL per line.')
             ),
           allowed_groups: z.string(),
+          canvas_groups: z.string(),
           secret: z
             .string()
             .refine(
@@ -257,6 +259,7 @@ function CanvasIntegrationForm(props: {
           ),
         ],
         allowed_groups: splitLines(values.allowed_groups),
+        canvas_groups: splitLines(values.canvas_groups),
         secret: values.secret.trim() || undefined,
         text_token_enabled: values.text_token_enabled,
         text_token_name: values.text_token_name,
@@ -511,6 +514,24 @@ function CanvasIntegrationForm(props: {
                         <FormDescription>
                           {t(
                             'Leave empty to allow all account groups. Otherwise enter one group name per line.'
+                          )}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name='canvas_groups'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Canvas-only groups')}</FormLabel>
+                        <FormControl>
+                          <Textarea {...field} rows={3} />
+                        </FormControl>
+                        <FormDescription>
+                          {t(
+                            'Enter one exclusive group per line. The Canvas site can use models in these groups when it sends requests for linked members. Members with an individual grant can still use that group directly.'
                           )}
                         </FormDescription>
                         <FormMessage />

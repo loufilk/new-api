@@ -41,6 +41,7 @@ const initial: CanvasIntegrationConfig = {
   site_url: 'https://canvas.example.com',
   redirect_uris: ['https://canvas.example.com/api/auth/callback'],
   allowed_groups: [],
+  canvas_groups: ['video'],
   token_name: 'Canvas Studio',
   code_ttl_seconds: 120,
   secret_configured: true,
@@ -94,6 +95,29 @@ test.each([1, 10])(
     expect(screen.queryByLabelText('Shared secret')).not.toBeInTheDocument()
   }
 )
+
+test('canvas-only groups load and submit as an ordered list', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true, data: initial } })
+  const { user } = renderPanel()
+  await user.click(
+    await screen.findByRole('button', { name: 'Advanced settings' })
+  )
+  const groups = screen.getByLabelText('Canvas-only groups')
+  expect(groups).toHaveAccessibleDescription()
+  expect(groups).toHaveValue('video')
+  await user.clear(groups)
+  await user.type(groups, 'film{enter}studio')
+  await user.click(screen.getByRole('button', { name: /Save/ }))
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/api/option/canvas-link',
+      expect.objectContaining({ canvas_groups: ['film', 'studio'] }),
+      expect.any(Object)
+    )
+  )
+})
 
 test('rotation preserves edited addresses and keeps the one-time secret out of shared caches', async () => {
   const secret = 'qa-only-generated-canvas-secret-0123456789'
