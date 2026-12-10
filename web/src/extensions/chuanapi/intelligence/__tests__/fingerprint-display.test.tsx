@@ -539,14 +539,40 @@ test.each([
 ])(
   'report percentages follow $language typography with a safe fallback',
   async ({ language, expected }) => {
+    // Keep this typography fixture complete without masking missing fingerprint strings.
+    const clickHouseDefaults = {
+      ClickHouse: en.translation.ClickHouse,
+      'Status for this node only': en.translation['Status for this node only'],
+      'Usage log storage': en.translation['Usage log storage'],
+      'Connection checks do not verify writes or retention.':
+        en.translation['Connection checks do not verify writes or retention.'],
+      'Log connection status': en.translation['Log connection status'],
+      'Last log connection check': en.translation['Last log connection check'],
+      'Configured retention (days)':
+        en.translation['Configured retention (days)'],
+      'Billing analytics export': en.translation['Billing analytics export'],
+      'PostgreSQL remains the source of truth for billing.':
+        en.translation['PostgreSQL remains the source of truth for billing.'],
+      'PostgreSQL billing event producer':
+        en.translation['PostgreSQL billing event producer'],
+      'Export worker status': en.translation['Export worker status'],
+      'Pending exports': en.translation['Pending exports'],
+      'Last successful export': en.translation['Last successful export'],
+      'Reconciliation status': en.translation['Reconciliation status'],
+      'Last reconciliation check': en.translation['Last reconciliation check'],
+      'Not run': en.translation['Not run'],
+      Reachable: en.translation.Reachable,
+      'Failed to load ClickHouse status':
+        en.translation['Failed to load ClickHouse status'],
+    } satisfies Partial<typeof en.translation>
     const resources: Record<string, typeof en.translation> = {
       en: en.translation,
       zhCN: zh.translation,
       zhTW: zhTW.translation,
-      fr: fr.translation,
-      ru: ru.translation,
-      ja: ja.translation,
-      vi: viLocale.translation,
+      fr: { ...clickHouseDefaults, ...fr.translation },
+      ru: { ...clickHouseDefaults, ...ru.translation },
+      ja: { ...clickHouseDefaults, ...ja.translation },
+      vi: { ...clickHouseDefaults, ...viLocale.translation },
     }
     i18next.addResourceBundle(
       language,
