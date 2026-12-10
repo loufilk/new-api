@@ -1,0 +1,1534 @@
+{
+  "commits": {
+    "base": "5d7086e79f7d79aac5a2a312b534f15ee3313050",
+    "adaptivescope": "6341af6526111281c9958b39c3af6d131b025fc5",
+    "bucketmerge": "7b6e30b7b51e7d152a9b8e26f9ba2725b3e354c1",
+    "rank": "00d535478980e6d674d4f8cf93daa4e3c7323c94",
+    "requeue": "4421124f688e8a36dd00a639cdff8059d0be0cb6"
+  },
+  "binary_sha256": {
+    "base": "e3037c7318874ac09a1c6d817aea95793f1091723ccaa329422a8d6a445c0468",
+    "adaptivescope": "d2e100cf483f3fa475cba9cf633d0e2835df29cda919918925747cd29744d84e",
+    "bucketmerge": "cee724ab6188c63f49c13d465639f9b4c08973fc41faa7180d826dd5c3c0ac01",
+    "rank": "f8a60631782a42b32aa13a286130a3ea77213739c0b064cab50c621f8658c570",
+    "requeue": "fa3ba22eac05727f8c05c10259f508eb82213258aead29a60c6ca581811aff5f"
+  },
+  "machine": {
+    "os": "windows/amd64",
+    "go": "1.27.4",
+    "postgres": "18.6",
+    "redis": "8.8.0",
+    "load_gateway_GOMAXPROCS": 4
+  },
+  "http": {
+    "health_40060": [
+      {
+        "variant": "adaptivescope",
+        "planned": 40060,
+        "outcomes": {
+          "success": 38722,
+          "gateway_reject": 1338
+        },
+        "reject_codes": {
+          "user_call_interception_unavailable": 1337,
+          "": 1
+        },
+        "receipts_matched": 38722,
+        "wallet_and_receipts": "5301|38666|38666|541324|541324|541324\n5302|56|56|784|784|784",
+        "upstream_attempts": 38722,
+        "unique_mock_ids": 38722,
+        "peak_client_active": 1338,
+        "active_at_plateau_end": 156,
+        "drain_seconds": 2.199437700212002,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 34799,
+            "first_content_ms_from_scheduled": {
+              "p50": 33.167,
+              "p95": 54.29,
+              "p99": 103.195
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 33.177,
+              "p95": 54.297,
+              "p99": 103.208
+            }
+          },
+          "hot_stream": {
+            "success": 3867,
+            "first_content_ms_from_scheduled": {
+              "p50": 33.672,
+              "p95": 55.383,
+              "p99": 104.932
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2016.046,
+              "p95": 2049.417,
+              "p99": 2115.102
+            }
+          },
+          "control": {
+            "success": 56,
+            "first_content_ms_from_scheduled": {
+              "p50": 32.077,
+              "p95": 55.416,
+              "p99": 107.743
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 32.088,
+              "p95": 55.427,
+              "p99": 107.757
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "afa3d54bc6af2872883a57c3eb2c4deddf5a729b22208fa15cb0439e23dc180c",
+          "mock.jsonl": "61be35e0b2bcd36a568c78656238a523aaef3906c67f7c5428a26475d1ea61bd"
+        },
+        "health_observations": {
+          "requests": 36803,
+          "successes": 36803,
+          "latency_sum_ms": 8340783
+        }
+      },
+      {
+        "variant": "bucketmerge",
+        "planned": 40060,
+        "outcomes": {
+          "success": 40060
+        },
+        "reject_codes": {},
+        "receipts_matched": 40060,
+        "wallet_and_receipts": "5301|40000|40000|560000|560000|560000\n5302|60|60|840|840|840",
+        "upstream_attempts": 40060,
+        "unique_mock_ids": 40060,
+        "peak_client_active": 185,
+        "active_at_plateau_end": 150,
+        "drain_seconds": 2.04534690012224,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 36000,
+            "first_content_ms_from_scheduled": {
+              "p50": 30.92,
+              "p95": 45.178,
+              "p99": 49.616
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 30.93,
+              "p95": 45.191,
+              "p99": 49.629
+            }
+          },
+          "hot_stream": {
+            "success": 4000,
+            "first_content_ms_from_scheduled": {
+              "p50": 31.369,
+              "p95": 46.793,
+              "p99": 51.833
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2013.529,
+              "p95": 2028.198,
+              "p99": 2038.887
+            }
+          },
+          "control": {
+            "success": 60,
+            "first_content_ms_from_scheduled": {
+              "p50": 31.918,
+              "p95": 41.231,
+              "p99": 50.637
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 31.93,
+              "p95": 41.24,
+              "p99": 50.659
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "8d7bd33ebcb90ac5255bf9aac895e5ee3d012064dada519bae24670ad698fa85",
+          "mock.jsonl": "7970a008212f6cf309a41d3eef07ab0453990f94e6677a5bc408cacfb269d59d"
+        },
+        "health_observations": {
+          "requests": 40060,
+          "successes": 40060,
+          "latency_sum_ms": 8867983
+        }
+      },
+      {
+        "variant": "bucketmerge",
+        "planned": 40060,
+        "outcomes": {
+          "success": 40060
+        },
+        "reject_codes": {},
+        "receipts_matched": 40060,
+        "wallet_and_receipts": "5301|40000|40000|560000|560000|560000\n5302|60|60|840|840|840",
+        "upstream_attempts": 40060,
+        "unique_mock_ids": 40060,
+        "peak_client_active": 198,
+        "active_at_plateau_end": 151,
+        "drain_seconds": 2.039755699923262,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 36000,
+            "first_content_ms_from_scheduled": {
+              "p50": 30.957,
+              "p95": 44.966,
+              "p99": 49.027
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 30.968,
+              "p95": 44.98,
+              "p99": 49.048
+            }
+          },
+          "hot_stream": {
+            "success": 4000,
+            "first_content_ms_from_scheduled": {
+              "p50": 31.439,
+              "p95": 46.722,
+              "p99": 50.486
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2013.552,
+              "p95": 2027.842,
+              "p99": 2039.217
+            }
+          },
+          "control": {
+            "success": 60,
+            "first_content_ms_from_scheduled": {
+              "p50": 32.371,
+              "p95": 40.313,
+              "p99": 50.064
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 32.385,
+              "p95": 40.324,
+              "p99": 50.074
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "d8bcedc36516dd0f847e3c11932d8032929e233add7232e7b5d96bbfd4490883",
+          "mock.jsonl": "d9d36c125f4e76023dd1953d9e581bd9747849c462b1eb7213ef1869c2e6a742"
+        },
+        "health_observations": {
+          "requests": 40060,
+          "successes": 40060,
+          "latency_sum_ms": 8868316
+        }
+      },
+      {
+        "variant": "adaptivescope",
+        "planned": 40060,
+        "outcomes": {
+          "success": 40001,
+          "gateway_reject": 59
+        },
+        "reject_codes": {
+          "user_call_interception_unavailable": 4,
+          "": 46,
+          "do_request_failed": 9
+        },
+        "receipts_matched": 40001,
+        "wallet_and_receipts": "5301|39942|39942|559188|559188|559188\n5302|59|59|826|826|826",
+        "upstream_attempts": 40001,
+        "unique_mock_ids": 40001,
+        "peak_client_active": 528,
+        "active_at_plateau_end": 528,
+        "drain_seconds": 7.740977899869904,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 35946,
+            "first_content_ms_from_scheduled": {
+              "p50": 32.817,
+              "p95": 51.046,
+              "p99": 119.604
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 32.832,
+              "p95": 51.059,
+              "p99": 119.621
+            }
+          },
+          "hot_stream": {
+            "success": 3996,
+            "first_content_ms_from_scheduled": {
+              "p50": 33.579,
+              "p95": 51.675,
+              "p99": 407.622
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2015.789,
+              "p95": 2054.228,
+              "p99": 2428.74
+            }
+          },
+          "control": {
+            "success": 59,
+            "first_content_ms_from_scheduled": {
+              "p50": 33.29,
+              "p95": 58.408,
+              "p99": 84.983
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 33.315,
+              "p95": 58.417,
+              "p99": 84.99
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "f3d0c8009eab978791f600618771ed04b003c742b6a8968108d92da60d12d165",
+          "mock.jsonl": "5581790b2b6ee7ad2e998d990078b8a9fc528437173018e6f076fe43dc9216c6"
+        },
+        "health_observations": {
+          "requests": 38036,
+          "successes": 38029,
+          "latency_sum_ms": 8517476
+        }
+      }
+    ],
+    "smart_1024": [
+      {
+        "variant": "bucketmerge",
+        "planned": 132,
+        "outcomes": {
+          "success": 132
+        },
+        "reject_codes": {},
+        "receipts_matched": 132,
+        "wallet_and_receipts": "5301|120|120|1680|1680|1680\n5302|12|12|168|168|168",
+        "upstream_attempts": 132,
+        "unique_mock_ids": 132,
+        "peak_client_active": 3,
+        "active_at_plateau_end": 1,
+        "drain_seconds": 0.7767779999412596,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 108,
+            "first_content_ms_from_scheduled": {
+              "p50": 54.889,
+              "p95": 62.44,
+              "p99": 68.147
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 54.904,
+              "p95": 62.459,
+              "p99": 68.162
+            }
+          },
+          "hot_stream": {
+            "success": 12,
+            "first_content_ms_from_scheduled": {
+              "p50": 52.309,
+              "p95": 65.62,
+              "p99": 71.511
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2028.471,
+              "p95": 2049.938,
+              "p99": 2058.589
+            }
+          },
+          "control": {
+            "success": 12,
+            "first_content_ms_from_scheduled": {
+              "p50": 52.139,
+              "p95": 65.308,
+              "p99": 71.053
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 52.153,
+              "p95": 65.327,
+              "p99": 71.079
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "4faf55c0edf350d3b59b647148cc5821f41b102db77a52f2486f1d45e1d0e6e7",
+          "mock.jsonl": "881692dce54b032998ed146bfb6447e51a7fd1a117e15c148187774eda24d3b7"
+        },
+        "receipt_route_groups": [
+          "5401|5501|default|120",
+          "5402|5502|default|12"
+        ]
+      },
+      {
+        "variant": "rank",
+        "planned": 132,
+        "outcomes": {
+          "success": 132
+        },
+        "reject_codes": {},
+        "receipts_matched": 132,
+        "wallet_and_receipts": "5301|120|120|1680|1680|1680\n5302|12|12|168|168|168",
+        "upstream_attempts": 132,
+        "unique_mock_ids": 132,
+        "peak_client_active": 3,
+        "active_at_plateau_end": 1,
+        "drain_seconds": 0.7778425000142306,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 108,
+            "first_content_ms_from_scheduled": {
+              "p50": 55.546,
+              "p95": 61.858,
+              "p99": 63.388
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 55.562,
+              "p95": 61.874,
+              "p99": 63.405
+            }
+          },
+          "hot_stream": {
+            "success": 12,
+            "first_content_ms_from_scheduled": {
+              "p50": 53.115,
+              "p95": 67.234,
+              "p99": 73.4
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2028.824,
+              "p95": 2049.154,
+              "p99": 2054.279
+            }
+          },
+          "control": {
+            "success": 12,
+            "first_content_ms_from_scheduled": {
+              "p50": 52.967,
+              "p95": 66.916,
+              "p99": 73.02
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 52.981,
+              "p95": 66.933,
+              "p99": 73.039
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "c18ea14913245b1694d313febd8a44547eebe2f61922b76eac48d9d94f01a7d5",
+          "mock.jsonl": "b1a7756a411e23d6d24621795a69bf8356f4bc3ba42a1bd9bd228a35fbfe6919"
+        },
+        "receipt_route_groups": [
+          "5401|5501|default|120",
+          "5402|5502|default|12"
+        ]
+      },
+      {
+        "variant": "rank",
+        "planned": 132,
+        "outcomes": {
+          "success": 132
+        },
+        "reject_codes": {},
+        "receipts_matched": 132,
+        "wallet_and_receipts": "5301|120|120|1680|1680|1680\n5302|12|12|168|168|168",
+        "upstream_attempts": 132,
+        "unique_mock_ids": 132,
+        "peak_client_active": 3,
+        "active_at_plateau_end": 1,
+        "drain_seconds": 0.7806468000635505,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 108,
+            "first_content_ms_from_scheduled": {
+              "p50": 56.057,
+              "p95": 62.395,
+              "p99": 63.288
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 56.071,
+              "p95": 62.408,
+              "p99": 63.308
+            }
+          },
+          "hot_stream": {
+            "success": 12,
+            "first_content_ms_from_scheduled": {
+              "p50": 56.25,
+              "p95": 69.029,
+              "p99": 69.753
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2033.673,
+              "p95": 2053.393,
+              "p99": 2054.742
+            }
+          },
+          "control": {
+            "success": 12,
+            "first_content_ms_from_scheduled": {
+              "p50": 54.339,
+              "p95": 64.082,
+              "p99": 67.0
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 54.351,
+              "p95": 64.11,
+              "p99": 67.044
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "ccce3166f4140d2ab847ece4f60a79095ec64504cfba45421f8260a5b04ae2be",
+          "mock.jsonl": "0cc5d15b682cd329ed7db8eeff652745f3e8f3d435c0bcd7d5364cb502f61715"
+        },
+        "receipt_route_groups": [
+          "5401|5501|default|120",
+          "5402|5502|default|12"
+        ]
+      },
+      {
+        "variant": "bucketmerge",
+        "planned": 132,
+        "outcomes": {
+          "success": 132
+        },
+        "reject_codes": {},
+        "receipts_matched": 132,
+        "wallet_and_receipts": "5301|120|120|1680|1680|1680\n5302|12|12|168|168|168",
+        "upstream_attempts": 132,
+        "unique_mock_ids": 132,
+        "peak_client_active": 3,
+        "active_at_plateau_end": 1,
+        "drain_seconds": 0.7638224000111222,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 108,
+            "first_content_ms_from_scheduled": {
+              "p50": 56.276,
+              "p95": 61.942,
+              "p99": 63.111
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 56.292,
+              "p95": 61.958,
+              "p99": 63.128
+            }
+          },
+          "hot_stream": {
+            "success": 12,
+            "first_content_ms_from_scheduled": {
+              "p50": 54.691,
+              "p95": 71.423,
+              "p99": 84.349
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2031.135,
+              "p95": 2052.563,
+              "p99": 2061.948
+            }
+          },
+          "control": {
+            "success": 12,
+            "first_content_ms_from_scheduled": {
+              "p50": 54.505,
+              "p95": 71.067,
+              "p99": 83.852
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 54.518,
+              "p95": 71.088,
+              "p99": 83.882
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "1c4b99598b582c7496f547aacaf719d6b6b8c4ffafdf9958b53e9d931b22aab7",
+          "mock.jsonl": "4385d5da4f532e8531d4fd48090aa0f106895ddfbb0aed5a4c785a631992edba"
+        },
+        "receipt_route_groups": [
+          "5401|5501|default|120",
+          "5402|5502|default|12"
+        ]
+      }
+    ],
+    "mixed_60060": [
+      {
+        "variant": "base",
+        "planned": 60060,
+        "outcomes": {
+          "success": 3367,
+          "gateway_reject": 38049,
+          "generator_unsent": 18638,
+          "client_error": 6
+        },
+        "reject_codes": {
+          "do_request_failed": 36,
+          "user_call_interception_unavailable": 22246,
+          "": 10422,
+          "update_data_error": 5345
+        },
+        "receipts_matched": 3367,
+        "wallet_and_receipts": "5301|3361|3361|47054|47054|47054\n5302|6|6|84|84|84",
+        "upstream_attempts": 3367,
+        "unique_mock_ids": 3367,
+        "peak_client_active": 4096,
+        "active_at_plateau_end": 3432,
+        "drain_seconds": 25.55022200010717,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 3003,
+            "first_content_ms_from_scheduled": {
+              "p50": 203.557,
+              "p95": 28036.953,
+              "p99": 46686.951
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 203.565,
+              "p95": 28036.97,
+              "p99": 46686.959
+            }
+          },
+          "hot_stream": {
+            "success": 358,
+            "first_content_ms_from_scheduled": {
+              "p50": 188.476,
+              "p95": 28180.294,
+              "p99": 45736.137
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2281.501,
+              "p95": 30153.847,
+              "p99": 47705.129
+            }
+          },
+          "control": {
+            "success": 6,
+            "first_content_ms_from_scheduled": {
+              "p50": 94.852,
+              "p95": 1290.632,
+              "p99": 1590.894
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 94.863,
+              "p95": 1290.646,
+              "p99": 1590.907
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "169ed549118c9cdc429865594f470fee8e0836ebd3a3730a6e5dbb024e72494e",
+          "mock.jsonl": "87e7961985d975715d0b8c5f754aa5699523e0c2aff5d15fb94c2cbdb9c4d06d"
+        },
+        "http_status_or_no_response_for_unsuccessful": {
+          "500": 10458,
+          "503": 27591,
+          "no_status": 18644
+        },
+        "health_observations": {
+          "requests": 1534,
+          "successes": 1505,
+          "latency_sum_ms": 283950
+        }
+      },
+      {
+        "variant": "rank",
+        "planned": 60060,
+        "outcomes": {
+          "success": 3718,
+          "gateway_reject": 36654,
+          "generator_unsent": 19684,
+          "client_error": 4
+        },
+        "reject_codes": {
+          "do_request_failed": 425,
+          "": 10840,
+          "user_call_interception_unavailable": 21093,
+          "update_data_error": 4296
+        },
+        "receipts_matched": 3443,
+        "wallet_and_receipts": "5301|3439|3439|48146|48146|48146\n5302|4|4|56|56|56",
+        "upstream_attempts": 3718,
+        "unique_mock_ids": 3718,
+        "peak_client_active": 4096,
+        "active_at_plateau_end": 3419,
+        "drain_seconds": 22.46057070000097,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 3337,
+            "first_content_ms_from_scheduled": {
+              "p50": 819.143,
+              "p95": 22276.371,
+              "p99": 37523.263
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 819.149,
+              "p95": 22276.377,
+              "p99": 37523.27
+            }
+          },
+          "hot_stream": {
+            "success": 377,
+            "first_content_ms_from_scheduled": {
+              "p50": 819.686,
+              "p95": 26222.588,
+              "p99": 35876.741
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2909.532,
+              "p95": 28252.308,
+              "p99": 37868.829
+            }
+          },
+          "control": {
+            "success": 4,
+            "first_content_ms_from_scheduled": {
+              "p50": 186.933,
+              "p95": 310.52,
+              "p99": 313.538
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 186.94,
+              "p95": 310.532,
+              "p99": 313.55
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "d6d2b5622baae3c70e1d3c724b8058286dbbdf23ee9b88f994cb329673ab2110",
+          "mock.jsonl": "032ef4c47d67045f9e029a9aeca0c5cfb63990a1e463ce4d360bedec748fa742"
+        },
+        "offline_reconciliation": {
+          "client_success": 3718,
+          "receipts_total": 3443,
+          "exact_receipt_match": 3443,
+          "missing_receipts": 275,
+          "receipts_for_other_outcomes": 0,
+          "identity_or_quota_mismatch": 0,
+          "missing_by_evidence": {
+            "dead": 256,
+            "live": 0,
+            "logged_lost": 19,
+            "no_stream_or_loss_record": 0
+          },
+          "stream_event_counts": {
+            "dead": 256,
+            "live": 0
+          },
+          "wallet_and_receipts": "5301|3439|3439|48146|48146|48146\n5302|4|4|56|56|56",
+          "route_metric_counts": "1334|1139|374716"
+        },
+        "recovery_on_copy": {
+          "copied_from": "capacity60k-rank-c7a197",
+          "original_exact_receipts": 3443,
+          "dead_letters_replayed": 256,
+          "exact_receipts_after": 3699,
+          "still_missing": 19,
+          "wallet_and_receipts_after": "5301|3695|3695|51730|51730|51730\n5302|4|4|56|56|56"
+        },
+        "http_status_or_no_response_for_unsuccessful": {
+          "500": 11265,
+          "503": 25389,
+          "no_status": 19688
+        },
+        "health_observations": {
+          "requests": 1334,
+          "successes": 1139,
+          "latency_sum_ms": 374716
+        }
+      },
+      {
+        "variant": "rank",
+        "planned": 60060,
+        "outcomes": {
+          "success": 2526,
+          "gateway_reject": 40174,
+          "generator_unsent": 17346,
+          "client_error": 14
+        },
+        "reject_codes": {
+          "user_call_interception_unavailable": 23880,
+          "": 11589,
+          "update_data_error": 4527,
+          "do_request_failed": 178
+        },
+        "receipts_matched": 2526,
+        "wallet_and_receipts": "5301|2524|2524|35336|35336|35336\n5302|2|2|28|28|28",
+        "upstream_attempts": 2526,
+        "unique_mock_ids": 2526,
+        "peak_client_active": 4096,
+        "active_at_plateau_end": 4036,
+        "drain_seconds": 30.874925500014797,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 2263,
+            "first_content_ms_from_scheduled": {
+              "p50": 355.804,
+              "p95": 34389.964,
+              "p99": 47927.732
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 355.809,
+              "p95": 34389.97,
+              "p99": 47927.753
+            }
+          },
+          "hot_stream": {
+            "success": 261,
+            "first_content_ms_from_scheduled": {
+              "p50": 208.175,
+              "p95": 32392.151,
+              "p99": 44326.018
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2294.962,
+              "p95": 34402.367,
+              "p99": 46327.356
+            }
+          },
+          "control": {
+            "success": 2,
+            "first_content_ms_from_scheduled": {
+              "p50": 50.723,
+              "p95": 53.723,
+              "p99": 53.99
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 50.742,
+              "p95": 53.747,
+              "p99": 54.015
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "8feb97380999be2ef3c7a52ff78ffe5fb2a0fcb03f174844d1d848e75320d85e",
+          "mock.jsonl": "7c9e811c32ee1e728a347390263ecd26947f9e40c7de1e76e00cc247ed4723ad"
+        },
+        "http_status_or_no_response_for_unsuccessful": {
+          "503": 28407,
+          "500": 11767,
+          "no_status": 17360
+        },
+        "health_observations": {
+          "requests": 1375,
+          "successes": 1197,
+          "latency_sum_ms": 339837
+        }
+      },
+      {
+        "variant": "base",
+        "planned": 60060,
+        "outcomes": {
+          "success": 3767,
+          "gateway_reject": 39107,
+          "generator_unsent": 17180,
+          "client_error": 6
+        },
+        "reject_codes": {
+          "do_request_failed": 267,
+          "user_call_interception_unavailable": 23307,
+          "": 11411,
+          "update_data_error": 4122
+        },
+        "receipts_matched": 3178,
+        "wallet_and_receipts": "5301|3174|3174|44436|44436|44436\n5302|4|4|56|56|56",
+        "upstream_attempts": 3767,
+        "unique_mock_ids": 3767,
+        "peak_client_active": 4096,
+        "active_at_plateau_end": 4092,
+        "drain_seconds": 27.11685509979725,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 3403,
+            "first_content_ms_from_scheduled": {
+              "p50": 456.094,
+              "p95": 25409.219,
+              "p99": 39071.95
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 456.106,
+              "p95": 25409.226,
+              "p99": 39071.956
+            }
+          },
+          "hot_stream": {
+            "success": 360,
+            "first_content_ms_from_scheduled": {
+              "p50": 374.375,
+              "p95": 24955.51,
+              "p99": 36148.26
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2525.977,
+              "p95": 26927.356,
+              "p99": 38152.027
+            }
+          },
+          "control": {
+            "success": 4,
+            "first_content_ms_from_scheduled": {
+              "p50": 52.33,
+              "p95": 147.088,
+              "p99": 160.12
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 52.342,
+              "p95": 147.106,
+              "p99": 160.138
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "254ddb4712188c25753ba758206bc5ccc5b846c6a14f6c3f83e374b403e6a3ac",
+          "mock.jsonl": "14a61468318255eb03fa94790d526d017a15b5bb21b8f5f5d2f945d4d66213cd"
+        },
+        "offline_reconciliation": {
+          "client_success": 3767,
+          "receipts_total": 3178,
+          "exact_receipt_match": 3178,
+          "missing_receipts": 589,
+          "receipts_for_other_outcomes": 0,
+          "identity_or_quota_mismatch": 0,
+          "missing_by_evidence": {
+            "live": 0,
+            "dead": 512,
+            "logged_lost": 77,
+            "no_stream_or_loss_record": 0
+          },
+          "stream_event_counts": {
+            "live": 0,
+            "dead": 512
+          },
+          "wallet_and_receipts": "5301|3174|3174|44436|44436|44436\n5302|4|4|56|56|56",
+          "route_metric_counts": "1230|1226|140265"
+        },
+        "recovery_on_copy": {
+          "copied_from": "capacity60k-base-66985a",
+          "original_exact_receipts": 3178,
+          "dead_letters_replayed": 512,
+          "exact_receipts_after": 3690,
+          "still_missing": 77,
+          "wallet_and_receipts_after": "5301|3686|3686|51604|51604|51604\n5302|4|4|56|56|56"
+        },
+        "http_status_or_no_response_for_unsuccessful": {
+          "500": 11678,
+          "503": 27429,
+          "no_status": 17186
+        },
+        "health_observations": {
+          "requests": 1230,
+          "successes": 1226,
+          "latency_sum_ms": 140265
+        }
+      }
+    ],
+    "mixed_60060_after_retry": [
+      {
+        "variant": "requeue",
+        "planned": 60060,
+        "outcomes": {
+          "success": 3483,
+          "gateway_reject": 38502,
+          "generator_unsent": 18067,
+          "client_error": 8
+        },
+        "reject_codes": {
+          "do_request_failed": 682,
+          "user_call_interception_unavailable": 22869,
+          "": 10686,
+          "update_data_error": 4265
+        },
+        "receipts_matched": 3227,
+        "wallet_and_receipts": "5301|3224|3224|45136|45136|45136\n5302|3|3|42|42|42",
+        "upstream_attempts": 3483,
+        "unique_mock_ids": 3483,
+        "peak_client_active": 4096,
+        "active_at_plateau_end": 4096,
+        "drain_seconds": 24.67666959995404,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 3130,
+            "first_content_ms_from_scheduled": {
+              "p50": 698.194,
+              "p95": 27209.495,
+              "p99": 42541.216
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 698.204,
+              "p95": 27209.501,
+              "p99": 42541.239
+            }
+          },
+          "hot_stream": {
+            "success": 350,
+            "first_content_ms_from_scheduled": {
+              "p50": 731.183,
+              "p95": 27297.028,
+              "p99": 41325.633
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2946.623,
+              "p95": 29257.467,
+              "p99": 43317.543
+            }
+          },
+          "control": {
+            "success": 3,
+            "first_content_ms_from_scheduled": {
+              "p50": 58.899,
+              "p95": 128.086,
+              "p99": 134.236
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 58.919,
+              "p95": 128.103,
+              "p99": 134.253
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "0c7eccccbb3a8834be39ca128f2846607c7fdac136673742977ccd33bbcbef8d",
+          "mock.jsonl": "753683c5323181ef16cbfd3c4287a966d2e3615e8c67164c0399ac4a5e83195d"
+        },
+        "offline_reconciliation": {
+          "client_success": 3483,
+          "receipts_total": 3227,
+          "exact_receipt_match": 3227,
+          "missing_receipts": 256,
+          "receipts_for_other_outcomes": 0,
+          "identity_or_quota_mismatch": 0,
+          "missing_by_evidence": {
+            "live": 0,
+            "dead": 256,
+            "logged_lost": 0,
+            "no_stream_or_loss_record": 0
+          },
+          "stream_event_counts": {
+            "live": 0,
+            "dead": 256
+          },
+          "wallet_and_receipts": "5301|3224|3224|45136|45136|45136\n5302|3|3|42|42|42",
+          "route_metric_counts": "1862|1755|379262"
+        },
+        "recovery_on_copy": {
+          "copied_from": "capacity60k-requeue-4f55eb",
+          "original_exact_receipts": 3227,
+          "dead_letters_replayed": 256,
+          "exact_receipts_after": 3483,
+          "still_missing": 0,
+          "wallet_and_receipts_after": "5301|3480|3480|48720|48720|48720\n5302|3|3|42|42|42"
+        },
+        "http_status_or_no_response_for_unsuccessful": {
+          "500": 11368,
+          "503": 27134,
+          "no_status": 18075
+        },
+        "health_observations": {
+          "requests": 1862,
+          "successes": 1755,
+          "latency_sum_ms": 379262
+        }
+      },
+      {
+        "variant": "requeue",
+        "planned": 60060,
+        "outcomes": {
+          "success": 60060
+        },
+        "reject_codes": {},
+        "receipts_matched": 60060,
+        "wallet_and_receipts": "5301|60000|60000|840000|840000|840000\n5302|60|60|840|840|840",
+        "upstream_attempts": 60060,
+        "unique_mock_ids": 60060,
+        "peak_client_active": 305,
+        "active_at_plateau_end": 229,
+        "drain_seconds": 2.1290050998795778,
+        "client_retries": 0,
+        "groups": {
+          "hot_short": {
+            "success": 54000,
+            "first_content_ms_from_scheduled": {
+              "p50": 37.028,
+              "p95": 47.322,
+              "p99": 73.421
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 37.039,
+              "p95": 47.331,
+              "p99": 73.431
+            }
+          },
+          "hot_stream": {
+            "success": 6000,
+            "first_content_ms_from_scheduled": {
+              "p50": 37.476,
+              "p95": 47.957,
+              "p99": 75.432
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 2020.827,
+              "p95": 2037.036,
+              "p99": 2065.404
+            }
+          },
+          "control": {
+            "success": 60,
+            "first_content_ms_from_scheduled": {
+              "p50": 41.869,
+              "p95": 57.027,
+              "p99": 94.222
+            },
+            "completion_ms_from_scheduled": {
+              "p50": 41.878,
+              "p95": 57.042,
+              "p99": 94.233
+            }
+          }
+        },
+        "sha256": {
+          "client.jsonl": "28fcb8a314b8b708a4e39dbe8736f851c0e0765748780af395f3f372476dbd8f",
+          "mock.jsonl": "223859a1d5f84b025ef45943f554cb6b214ea605508dadee7c5aa6c13314c066"
+        },
+        "http_status_or_no_response_for_unsuccessful": {},
+        "health_observations": {
+          "requests": 60060,
+          "successes": 60060,
+          "latency_sum_ms": 13368353
+        }
+      }
+    ]
+  },
+  "rank_samples_ns_bytes_allocations": {
+    "auto_8": {
+      "before": [
+        [
+          1619,
+          624,
+          11
+        ],
+        [
+          1505,
+          624,
+          11
+        ],
+        [
+          1639,
+          624,
+          11
+        ],
+        [
+          1586,
+          624,
+          11
+        ]
+      ],
+      "after": [
+        [
+          1759,
+          568,
+          4
+        ],
+        [
+          1749,
+          568,
+          4
+        ],
+        [
+          1859,
+          568,
+          4
+        ],
+        [
+          1816,
+          568,
+          4
+        ]
+      ]
+    },
+    "speed_8": {
+      "before": [
+        [
+          1589,
+          624,
+          11
+        ],
+        [
+          1485,
+          624,
+          11
+        ],
+        [
+          1633,
+          624,
+          11
+        ],
+        [
+          1482,
+          624,
+          11
+        ]
+      ],
+      "after": [
+        [
+          1097,
+          568,
+          4
+        ],
+        [
+          1096,
+          568,
+          4
+        ],
+        [
+          1039,
+          568,
+          4
+        ],
+        [
+          1094,
+          568,
+          4
+        ]
+      ]
+    },
+    "auto_512": {
+      "before": [
+        [
+          1566974,
+          262104,
+          530
+        ],
+        [
+          1526077,
+          262104,
+          530
+        ],
+        [
+          1499623,
+          262104,
+          530
+        ],
+        [
+          1566520,
+          262104,
+          530
+        ]
+      ],
+      "after": [
+        [
+          195731,
+          73888,
+          7
+        ],
+        [
+          190017,
+          73888,
+          7
+        ],
+        [
+          186659,
+          73888,
+          7
+        ],
+        [
+          196833,
+          73888,
+          7
+        ]
+      ]
+    },
+    "speed_512": {
+      "before": [
+        [
+          1576905,
+          262104,
+          530
+        ],
+        [
+          1523210,
+          262104,
+          530
+        ],
+        [
+          1469565,
+          262104,
+          530
+        ],
+        [
+          1506768,
+          262104,
+          530
+        ]
+      ],
+      "after": [
+        [
+          64491,
+          73888,
+          7
+        ],
+        [
+          71037,
+          73888,
+          7
+        ],
+        [
+          64961,
+          73888,
+          7
+        ],
+        [
+          63744,
+          73888,
+          7
+        ]
+      ]
+    },
+    "auto_4096": {
+      "before": [
+        [
+          72170600,
+          2093576,
+          4145
+        ],
+        [
+          71667600,
+          2093576,
+          4145
+        ],
+        [
+          70694150,
+          2093576,
+          4145
+        ],
+        [
+          71568550,
+          2093576,
+          4145
+        ]
+      ],
+      "after": [
+        [
+          2131638,
+          557496,
+          21
+        ],
+        [
+          2241805,
+          557497,
+          21
+        ],
+        [
+          2288123,
+          557497,
+          21
+        ],
+        [
+          2404082,
+          557498,
+          21
+        ]
+      ]
+    },
+    "speed_4096": {
+      "before": [
+        [
+          71003800,
+          2093576,
+          4145
+        ],
+        [
+          70429250,
+          2093576,
+          4145
+        ],
+        [
+          71706450,
+          2093576,
+          4145
+        ],
+        [
+          72505250,
+          2093576,
+          4145
+        ]
+      ],
+      "after": [
+        [
+          553863,
+          557496,
+          21
+        ],
+        [
+          544804,
+          557496,
+          21
+        ],
+        [
+          558398,
+          557496,
+          21
+        ],
+        [
+          594340,
+          557496,
+          21
+        ]
+      ]
+    }
+  },
+  "metric_write_samples_ns_upserts_per_256": {
+    "1": {
+      "before": [
+        [
+          84982600,
+          256.0
+        ],
+        [
+          85237620,
+          256.0
+        ],
+        [
+          84215020,
+          256.0
+        ]
+      ],
+      "after": [
+        [
+          82677300,
+          256.0
+        ],
+        [
+          86852280,
+          256.0
+        ],
+        [
+          82982520,
+          256.0
+        ]
+      ]
+    },
+    "32": {
+      "before": [
+        [
+          303294020,
+          256.0
+        ],
+        [
+          328002120,
+          256.0
+        ],
+        [
+          312245920,
+          256.0
+        ]
+      ],
+      "after": [
+        [
+          5103100,
+          16.0
+        ],
+        [
+          5112580,
+          16.0
+        ],
+        [
+          5127540,
+          16.0
+        ]
+      ]
+    },
+    "128": {
+      "before": [
+        [
+          295437680,
+          256.0
+        ],
+        [
+          321844260,
+          256.0
+        ],
+        [
+          301541220,
+          256.0
+        ]
+      ],
+      "after": [
+        [
+          1551860,
+          4.0
+        ],
+        [
+          1420580,
+          4.0
+        ],
+        [
+          1470080,
+          4.0
+        ]
+      ]
+    }
+  },
+  "metric_model_race": {
+    "TestTokenRoutingMetricPostgresOverlappingWrites": 3,
+    "TestTokenRoutingMetricPostgresAtomicCountersAndCancellation": 3
+  },
+  "metric_service_race": {
+    "TestTokenRoutingPostgresMetricsAtomicDeduplicatedAndAdvisory": 3
+  },
+  "smart_service_race": {
+    "TestTokenRoutingPostgresOriginTaskUsesCurrentKeyAndConcreteGroup": 2,
+    "TestTokenRoutingPostgresLegacyZeroBudgetAffinityMovesForward": 2,
+    "TestTokenRoutingPostgresAutoCrossGroupRetryWithZeroLocalRetries": 2,
+    "TestTokenRoutingPostgresAutoRetryRespectsDisabledCrossGroupSwitch": 2,
+    "TestTokenRoutingPostgresAutoRetryStopsAfterFinalGroup": 2,
+    "TestTokenRoutingPostgresSmartPollingRotatesAcrossRequests": 2,
+    "TestTokenRoutingPostgresSkipsDrainedMultiKeyChannel": 2,
+    "TestTokenRoutingPostgresManualOneAttemptPerGroup": 2,
+    "TestTokenRoutingPostgresSingleGroupAndPinnedOriginStop": 2,
+    "TestTokenRoutingPostgresSmartStrategiesAndLiveScope": 2,
+    "TestTokenRoutingPostgresNoReplayAfterOutputCancellationOrHandledError": 2,
+    "TestTokenRoutingPostgresMetricsAtomicDeduplicatedAndAdvisory": 2,
+    "TestTokenRoutingPostgresOnlyOneEligibleGroupPreservesFailure": 2,
+    "TestTokenRoutingPostgresBusinessRefusalDoesNotImproveHealth": 2,
+    "TestTokenRoutingPostgresExactAutoRankTie": 2,
+    "TestTokenRoutingPostgresLargeHealthCounts": 2
+  },
+  "next_catalogue": {
+    "TestCandidateQuotesSelectExactChannelPriceAndRevalidate": 1,
+    "TestPriceRoutingPreservesFreeAndRejectsMixedAssets": 1,
+    "TestBalancedScoresCannotOverflowNearMaxAmount": 1
+  },
+  "settlement_recovery_race": {
+    "TestSpeedBillingPostgresBatchAndReplay": 3,
+    "TestSpeedBillingPostgresRollbackAndOriginalAccountRefund": 3,
+    "TestSpeedBillingRedisPendingRecoveryAndDrain": 3,
+    "TestSpeedBillingRetriesRecoveredQueueAfterDatabaseTimeout": 3
+  },
+  "frontend": {
+    "commit": "f53e406d0be5abd699ccf43064375494a585a27b",
+    "vitest_cases": 208,
+    "typecheck": true,
+    "rsbuild": true,
+    "shared_switch_commit": "3f8ae7f073f593d4dd74248f3216a2af9dc8a4e0",
+    "shared_switch_cases": 362,
+    "shared_switch_rows": 47,
+    "field_components": 21
+  },
+  "product_source_lines": {
+    "im26": 620199,
+    "start_of_iteration": 617798,
+    "candidate": 617385
+  },
+  "next_commit": "f430ee187829f0bc5ad2716fe36b3bedfd5d7e16"
+}
