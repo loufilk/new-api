@@ -277,40 +277,86 @@ func BenchmarkSpeedBillingDirectAtCapacity(b *testing.B) {
 			require.NoError(b, err)
 			defer func() { require.NoError(b, stop(context.Background())) }()
 			require.NoError(b, EnqueueSpeedBilling(b.Context(), f.event("queued", 1)))
-			before := speedBillingCounters.batchCount.Load()
-			b.ReportAllocs()
-			b.ResetTimer()
-			for batch := 0; batch < b.N; batch++ {
-				var group sync.WaitGroup
-				start := make(chan struct{})
-				for w := range workers {
-					group.Go(func() {
-						<-start
-						for i := w; i < 128; i += workers {
-							event := f.event(fmt.Sprintf("direct-%d-%d", batch, i), 1)
-							if err := EnqueueSpeedBilling(b.Context(), event); err != nil {
-								b.Error(err)
-								return
-							}
-						}
-					})
-				}
-				close(start)
-				group.Wait()
-			}
-			b.StopTimer()
-			n := 128 * b.N
-			var count int64
-			require.NoError(b, DB.Model(&SpeedBillingReceipt{}).Where("user_id = ?", f.user.Id).Count(&count).Error)
-			require.EqualValues(b, n, count)
-			var user User
-			require.NoError(b, DB.First(&user, f.user.Id).Error)
-			require.Equal(b, 100000-n, user.Quota)
-			var token Token
-			require.NoError(b, DB.First(&token, f.key.Id).Error)
-			require.Equal(b, 10000-n, token.RemainQuota)
-			b.ReportMetric(float64(speedBillingCounters.batchCount.Load()-before)/float64(b.N), "commits/op")
+			benchmarkSpeedBillingCharges(b, f, workers, false)
 		})
+	}
+}
+
+// Compare caller-visible success to the time the complete set of receipts can
+// be read in a separate SQL query, including versions with a volatile queue.
+func BenchmarkSpeedBillingNoRedisReceipts(b *testing.B) {
+	for _, workers := range []int{1, 128} {
+		b.Run(fmt.Sprint(workers), func(b *testing.B) {
+			f := newSpeedBillingPostgresFixture(b, 100000, 0, 0)
+			cfg := common.SpeedBillingConfigSnapshot()
+			cfg.FlushInterval = 100 * time.Millisecond
+			require.NoError(b, common.SetSpeedBillingConfig(cfg))
+			stop, err := StartSpeedBilling(b.Context(), true)
+			require.NoError(b, err)
+			defer func() { require.NoError(b, stop(context.Background())) }()
+			benchmarkSpeedBillingCharges(b, f, workers, true)
+		})
+	}
+}
+
+func benchmarkSpeedBillingCharges(b *testing.B, f speedBillingFixture, workers int, measureReceiptTime bool) {
+	before := speedBillingCounters.batchCount.Load()
+	var ackTime, receiptTime time.Duration
+	b.ReportAllocs()
+	b.ResetTimer()
+	for batch := 0; batch < b.N; batch++ {
+		started := time.Now()
+		var group sync.WaitGroup
+		start := make(chan struct{})
+		for w := range workers {
+			group.Go(func() {
+				<-start
+				for i := w; i < 128; i += workers {
+					event := f.event(fmt.Sprintf("direct-%d-%d", batch, i), 1)
+					if err := EnqueueSpeedBilling(b.Context(), event); err != nil {
+						b.Error(err)
+						return
+					}
+				}
+			})
+		}
+		close(start)
+		group.Wait()
+		if measureReceiptTime {
+			ackTime += time.Since(started)
+			waitSpeedBillingReceipts(b, f.user.Id, int64((batch+1)*128))
+			receiptTime += time.Since(started)
+		}
+	}
+	b.StopTimer()
+	if measureReceiptTime {
+		b.ReportMetric(float64(ackTime)/float64(time.Millisecond)/float64(b.N), "ack-ms/op")
+		b.ReportMetric(float64(receiptTime)/float64(time.Millisecond)/float64(b.N), "receipt-ms/op")
+	}
+	n := 128 * b.N
+	var count int64
+	require.NoError(b, DB.Model(&SpeedBillingReceipt{}).Where("user_id = ?", f.user.Id).Count(&count).Error)
+	require.EqualValues(b, n, count)
+	var user User
+	require.NoError(b, DB.First(&user, f.user.Id).Error)
+	require.Equal(b, 100000-n, user.Quota)
+	var token Token
+	require.NoError(b, DB.First(&token, f.key.Id).Error)
+	require.Equal(b, 10000-n, token.RemainQuota)
+	b.ReportMetric(float64(speedBillingCounters.batchCount.Load()-before)/float64(b.N), "commits/op")
+}
+
+func waitSpeedBillingReceipts(b *testing.B, userID int, want int64) {
+	b.Helper()
+	ctx, cancel := context.WithTimeout(b.Context(), 6*time.Second)
+	defer cancel()
+	for {
+		var count int64
+		require.NoError(b, DB.WithContext(ctx).Model(&SpeedBillingReceipt{}).Where("user_id = ?", userID).Count(&count).Error)
+		if count == want {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
 	}
 }
 
