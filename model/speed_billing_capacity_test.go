@@ -119,3 +119,146 @@ func TestSpeedBillingDeadLetterCapacityKeepsSourceUntilAccepted(t *testing.T) {
 	require.NoError(t, DB.First(&user, f.user.Id).Error)
 	require.Equal(t, 95, user.Quota)
 }
+
+func deliverSpeedBillingFixture(t testing.TB, cfg common.SpeedBillingConfig, events []SpeedBillingEvent) []speedBillingTicket {
+	t.Helper()
+	ctx := t.Context()
+	pipe := common.RDB.Pipeline()
+	for _, e := range events {
+		blob, err := common.Marshal(e)
+		require.NoError(t, err)
+		pipe.XAdd(ctx, &redis.XAddArgs{Stream: cfg.Stream, Values: map[string]any{"event": blob}})
+	}
+	_, err := pipe.Exec(ctx)
+	require.NoError(t, err)
+	streams, err := common.RDB.XReadGroup(ctx, &redis.XReadGroupArgs{Group: cfg.Group, Consumer: cfg.Consumer, Streams: []string{cfg.Stream, ">"}, Count: int64(len(events)), Block: -1}).Result()
+	require.NoError(t, err)
+	require.Len(t, streams, 1)
+	require.Len(t, streams[0].Messages, len(events))
+	tickets := make([]speedBillingTicket, len(events))
+	for i, msg := range streams[0].Messages {
+		tickets[i] = speedBillingTicket{id: msg.ID, event: events[i]}
+	}
+	return tickets
+}
+
+func TestSpeedBillingRetryBudgetIsPerDelivery(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	cfg := common.SpeedBillingConfigSnapshot()
+	cfg.MaxRetries = 3
+	require.NoError(t, common.RDB.XGroupCreateMkStream(t.Context(), cfg.Stream, cfg.Group, "0").Err())
+	invalid, fresh := f.event("unmatched-refund", -3), f.event("fresh", 7)
+	invalid.Adjustment = true
+	tickets := deliverSpeedBillingFixture(t, cfg, []SpeedBillingEvent{invalid, fresh})
+	require.NoError(t, common.RDB.HSet(t.Context(), cfg.Stream+":retries", tickets[0].id, 2).Err())
+	runtime := speedBillingRuntime{config: cfg}
+	runtime.flush(tickets)
+	letters, err := ListSpeedBillingDeadLetters(t.Context(), 10)
+	require.NoError(t, err)
+	require.Len(t, letters, 1)
+	require.Equal(t, invalid.EventID, letters[0].Event.EventID)
+	require.Equal(t, "3", letters[0].Attempts)
+	var receipt SpeedBillingReceipt
+	require.NoError(t, DB.Where("event_id = ?", fresh.EventID).Take(&receipt).Error)
+	require.Equal(t, 7, receipt.Quota)
+	var user User
+	require.NoError(t, DB.First(&user, f.user.Id).Error)
+	require.Equal(t, 93, user.Quota)
+	require.Zero(t, common.RDB.XPending(t.Context(), cfg.Stream, cfg.Group).Val().Count)
+}
+
+// Time only the terminal worker path. Setup and checks run outside the timer.
+func BenchmarkSpeedBillingRedisWorkerFailure(b *testing.B) {
+	f := newSpeedBillingPostgresFixture(b, 100, 0, 0)
+	speedBillingNativeRedisFixture(b, f)
+	cfg := common.SpeedBillingConfigSnapshot()
+	cfg.DBTimeout = time.Nanosecond
+	cfg.MaxRetries = 1
+	require.NoError(b, common.RDB.XGroupCreateMkStream(b.Context(), cfg.Stream, cfg.Group, "0").Err())
+	runtime := speedBillingRuntime{config: cfg}
+	for _, size := range []int{1, 256} {
+		b.Run(fmt.Sprint(size), func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				b.StopTimer()
+				events := make([]SpeedBillingEvent, size)
+				for n := range size {
+					events[n] = f.event(fmt.Sprintf("delayed-%d-%d", i, n), 1)
+				}
+				tickets := deliverSpeedBillingFixture(b, cfg, events)
+				b.StartTimer()
+				runtime.flush(tickets)
+				b.StopTimer()
+				dead := common.RDB.XRange(b.Context(), cfg.Stream+":dead", "-", "+").Val()
+				require.Len(b, dead, size)
+				for n, record := range dead {
+					require.Equal(b, tickets[n].id, record.Values["source_id"])
+				}
+				require.Zero(b, common.RDB.XPending(b.Context(), cfg.Stream, cfg.Group).Val().Count)
+				require.NoError(b, common.RDB.Del(b.Context(), cfg.Stream+":dead").Err())
+			}
+		})
+	}
+}
+
+func BenchmarkSpeedBillingRedisPublish(b *testing.B) {
+	f := newSpeedBillingPostgresFixture(b, 100, 0, 0)
+	speedBillingNativeRedisFixture(b, f)
+	cfg := common.SpeedBillingConfigSnapshot()
+	payload, err := common.Marshal(f.event("publish", 1))
+	require.NoError(b, err)
+	for _, capped := range []bool{false, true} {
+		b.Run(fmt.Sprintf("bounded_%t", capped), func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				// A publish microbenchmark does not run a payment consumer.
+				for range 128 {
+					var err error
+					if capped {
+						err = appendSpeedBillingRecord.Run(b.Context(), common.RDB, []string{cfg.Stream}, cfg.StreamMaxLen, "event", payload).Err()
+					} else {
+						err = common.RDB.XAdd(b.Context(), &redis.XAddArgs{Stream: cfg.Stream, MaxLen: cfg.StreamMaxLen, Approx: true, Values: map[string]any{"event": payload}}).Err()
+					}
+					if err != nil {
+						b.Fatal(err)
+					}
+				}
+			}
+			b.StopTimer()
+			expected := int64(b.N) * 128
+			require.Equal(b, expected, common.RDB.XLen(b.Context(), cfg.Stream).Val())
+			require.NoError(b, common.RDB.Del(b.Context(), cfg.Stream).Err())
+		})
+	}
+}
+
+func TestSpeedBillingDeadLetterCapacityAcknowledgesOnlyStoredDeliveries(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	cfg := common.SpeedBillingConfigSnapshot()
+	cfg.StreamMaxLen = 2
+	cfg.MaxRetries = 1
+	cfg.DBTimeout = time.Nanosecond
+	ctx := t.Context()
+	require.NoError(t, common.RDB.XGroupCreateMkStream(ctx, cfg.Stream, cfg.Group, "0").Err())
+	// All three came from a queue created before the operator lowered its limit.
+	tickets := deliverSpeedBillingFixture(t, cfg, []SpeedBillingEvent{f.event("a", 1), f.event("b", 2), f.event("c", 3)})
+	runtime := speedBillingRuntime{config: cfg}
+	runtime.flush(tickets)
+	rows, err := common.RDB.XRange(ctx, cfg.Stream+":dead", "-", "+").Result()
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	for i, row := range rows {
+		require.Equal(t, tickets[i].id, row.Values["source_id"])
+	}
+	live, err := common.RDB.XRange(ctx, cfg.Stream, "-", "+").Result()
+	require.NoError(t, err)
+	require.Len(t, live, 1)
+	require.Equal(t, tickets[2].id, live[0].ID)
+	pending, err := common.RDB.XPending(ctx, cfg.Stream, cfg.Group).Result()
+	require.NoError(t, err)
+	require.EqualValues(t, 1, pending.Count)
+	require.Equal(t, tickets[2].id, pending.Lower)
+	require.True(t, common.RDB.HExists(ctx, cfg.Stream+":retries", tickets[2].id).Val())
+}

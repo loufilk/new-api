@@ -26,7 +26,7 @@ type speedBillingFixture struct {
 	channel Channel
 }
 
-func newSpeedBillingPostgresFixture(t *testing.T, paid, bonus, reward int) speedBillingFixture {
+func newSpeedBillingPostgresFixture(t testing.TB, paid, bonus, reward int) speedBillingFixture {
 	t.Helper()
 	if os.Getenv("TEST_MODEL_POSTGRES_DSN") == "" || !common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
 		t.Skip("requires disposable PostgreSQL TEST_MODEL_POSTGRES_DSN")
@@ -308,7 +308,7 @@ func TestSpeedBillingPostgresDetailRetention(t *testing.T) {
 	assert.EqualValues(t, 1, count)
 }
 
-func speedBillingNativeRedisFixture(t *testing.T, f speedBillingFixture) {
+func speedBillingNativeRedisFixture(t testing.TB, f speedBillingFixture) {
 	t.Helper()
 	if os.Getenv("TEST_AUTH_REDIS_DSN") == "" {
 		t.Skip("requires disposable TEST_AUTH_REDIS_DSN")

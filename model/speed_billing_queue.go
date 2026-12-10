@@ -364,48 +364,27 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 		groups[ticket.event.UserID] = append(groups[ticket.event.UserID], ticket)
 	}
 	for _, group := range groups {
-		events := make([]SpeedBillingEvent, 0, len(group))
-		for _, ticket := range group {
-			events = append(events, ticket.event)
-		}
-		var err error
-		for attempt := 1; attempt <= r.config.MaxRetries; attempt++ {
+		pending := group
+		for attempt := 1; len(pending) > 0 && attempt <= r.config.MaxRetries; attempt++ {
+			events := make([]SpeedBillingEvent, 0, len(pending))
+			for _, t := range pending {
+				events = append(events, t.event)
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), r.config.DBTimeout)
-			_, err = SettleSpeedBillingBatch(ctx, events)
+			_, err := SettleSpeedBillingBatch(ctx, events)
 			cancel()
 			if err == nil {
-				r.acknowledge(group)
+				r.acknowledge(pending)
 				break
 			}
 			speedBillingCounters.failures.Add(1)
-			maxAttempts := attempt
-			if common.RedisEnabled && common.RDB != nil {
-				ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
-				pipe := common.RDB.Pipeline()
-				var counts []*redis.IntCmd
-				for _, ticket := range group {
-					if ticket.id != "" {
-						counts = append(counts, pipe.HIncrBy(ctx, r.config.Stream+":retries", ticket.id, 1))
-					}
-				}
-				pipe.Expire(ctx, r.config.Stream+":retries", 7*24*time.Hour)
-				_, pipeErr := pipe.Exec(ctx)
-				cancel()
-				if pipeErr == nil {
-					for _, count := range counts {
-						maxAttempts = max(maxAttempts, int(count.Val()))
-					}
-				}
+			var exhausted []speedBillingFailure
+			pending, exhausted = r.classifyFailedDeliveries(pending, attempt)
+			r.storeDeadLetters(exhausted, err)
+			if len(pending) > 0 {
+				// Retry outside the transaction so the connection is available to other users.
+				speedBillingWait(context.Background(), time.Duration(attempt)*50*time.Millisecond)
 			}
-			if maxAttempts >= r.config.MaxRetries {
-				for _, ticket := range group {
-					r.deadLetter(ticket, err, maxAttempts)
-				}
-				break
-			}
-			// Retry work is bounded and belongs to the background worker. It
-			// does not hold a PostgreSQL connection while waiting.
-			speedBillingWait(context.Background(), time.Duration(attempt)*50*time.Millisecond)
 		}
 		for _, ticket := range group {
 			if ticket.id != "" {
@@ -413,6 +392,46 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 			}
 		}
 	}
+}
+
+type speedBillingFailure struct {
+	ticket   speedBillingTicket
+	attempts int64
+}
+
+// A PostgreSQL rollback affects the whole user's batch. The retry budget
+// belongs to each delivery, including attempts made by an earlier consumer.
+func (r *speedBillingRuntime) classifyFailedDeliveries(tickets []speedBillingTicket, attempt int) ([]speedBillingTicket, []speedBillingFailure) {
+	var counts []*redis.IntCmd
+	if common.RedisEnabled && common.RDB != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
+		defer cancel()
+		counts = make([]*redis.IntCmd, len(tickets))
+		_, _ = common.RDB.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+			key := r.config.Stream + ":retries"
+			for i, t := range tickets {
+				if t.id != "" {
+					counts[i] = pipe.HIncrBy(ctx, key, t.id, 1)
+				}
+			}
+			pipe.Expire(ctx, key, 7*24*time.Hour)
+			return nil
+		})
+	}
+	var pending []speedBillingTicket
+	var exhausted []speedBillingFailure
+	for i, t := range tickets {
+		tries := int64(attempt)
+		if counts != nil && counts[i] != nil && counts[i].Err() == nil {
+			tries = max(tries, counts[i].Val())
+		}
+		if tries >= int64(r.config.MaxRetries) {
+			exhausted = append(exhausted, speedBillingFailure{t, tries})
+		} else {
+			pending = append(pending, t)
+		}
+	}
+	return pending, exhausted
 }
 
 func (r *speedBillingRuntime) acknowledge(tickets []speedBillingTicket) {
@@ -439,23 +458,53 @@ func (r *speedBillingRuntime) acknowledge(tickets []speedBillingTicket) {
 }
 
 func (r *speedBillingRuntime) deadLetter(ticket speedBillingTicket, cause error, attempts int) {
-	if !common.RedisEnabled || common.RDB == nil || ticket.id == "" {
-		RecordSpeedBillingLoss(ticket.event, cause)
+	r.storeDeadLetters([]speedBillingFailure{{ticket, int64(attempts)}}, cause)
+}
+
+func (r *speedBillingRuntime) storeDeadLetters(failures []speedBillingFailure, cause error) {
+	if len(failures) == 0 {
 		return
 	}
-	payload, _ := common.Marshal(ticket.event)
+	if !common.RedisEnabled || common.RDB == nil {
+		for _, f := range failures {
+			RecordSpeedBillingLoss(f.ticket.event, cause)
+		}
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
 	defer cancel()
-	err := appendSpeedBillingRecord.Run(ctx, common.RDB, []string{r.config.Stream + ":dead"}, r.config.StreamMaxLen,
-		"event", payload, "source_id", ticket.id, "attempts", attempts,
-		"error", common.MaskSensitiveLogInfo(cause.Error()), "failed_at", time.Now().Unix()).Err()
-	if err != nil {
-		// The original PEL item remains unacknowledged for the next claim.
-		common.SysError("speed billing dead-letter write failed; original message remains pending")
-		return
+	stream := []string{r.config.Stream + ":dead"}
+	reason, now := common.MaskSensitiveLogInfo(cause.Error()), time.Now().Unix()
+	cmds := make([]*redis.Cmd, len(failures))
+	_, _ = common.RDB.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+		for i, f := range failures {
+			if f.ticket.id == "" {
+				RecordSpeedBillingLoss(f.ticket.event, cause)
+				continue
+			}
+			payload, err := common.Marshal(f.ticket.event)
+			if err != nil {
+				continue
+			}
+			// An uncached EVAL also works on the first pipeline after a Redis restart.
+			cmds[i] = appendSpeedBillingRecord.Eval(ctx, pipe, stream, r.config.StreamMaxLen, "event", payload, "source_id", f.ticket.id, "attempts", f.attempts, "error", reason, "failed_at", now)
+		}
+		return nil
+	})
+	var stored []speedBillingTicket
+	var stillPending int
+	for i, cmd := range cmds {
+		if cmd != nil && cmd.Err() == nil {
+			stored = append(stored, failures[i].ticket)
+		} else if failures[i].ticket.id != "" {
+			stillPending++
+		}
 	}
-	speedBillingCounters.deadLetters.Add(1)
-	r.acknowledge([]speedBillingTicket{ticket})
+	if stillPending > 0 {
+		common.SysError(fmt.Sprintf("speed billing dead-letter write incomplete: %d original deliveries remain pending", stillPending))
+	}
+	speedBillingCounters.deadLetters.Add(int64(len(stored)))
+	r.acknowledge(stored)
 }
 
 func speedBillingWait(ctx context.Context, delay time.Duration) bool {
