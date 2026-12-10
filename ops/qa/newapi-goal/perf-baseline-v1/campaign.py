@@ -21,6 +21,8 @@ import sys
 import time
 import urllib.request
 
+from native_fixture import PROFILES
+
 REPO = Path(__file__).resolve().parents[4]
 LEGACY = REPO / "ops/qa/soleapi-speed-first"
 HARNESS = REPO / "ops/qa/core-upgrade/harness.py"
@@ -84,7 +86,10 @@ def receipts(root, label):
         return list(csv.DictReader(f))
 
 
-def check_evidence(root, rpm, seconds):
+def check_evidence(root, rpm, seconds, protocol="chat"):
+    profile = PROFILES.get(protocol)
+    model = profile["model"] if profile else "gpt-4o-mini"
+    attempt_pattern = re.compile(re.escape(profile["id_prefix"]) + r"[0-9a-f]{32}") if profile else ATTEMPT
     summary = json_file(root, "client.summary.json")
     expected = {"hot": rpm * seconds // 60, "control": seconds}
     planned = sum(expected.values())
@@ -102,14 +107,18 @@ def check_evidence(root, rpm, seconds):
     }
     require(by_marker.keys() == expected_markers, "client arrival identities do not match all planned requests")
     by_request = indexed(clients, "request_id", lambda s: id_ok(s, REQUEST))
-    upstream = indexed(rows(root, "mock.jsonl"), "upstream_attempt_id", lambda s: id_ok(s, ATTEMPT))
-    by_attempt = indexed(clients, "upstream_attempt_id", lambda s: id_ok(s, ATTEMPT))
+    upstream = indexed(rows(root, "mock.jsonl"), "upstream_attempt_id", lambda s: id_ok(s, attempt_pattern))
+    by_attempt = indexed(clients, "upstream_attempt_id", lambda s: id_ok(s, attempt_pattern))
     require(by_attempt.keys() == upstream.keys(), "mock attempts do not bijectively match all client successes")
     require(not receipts(root, "before"), "fixture unexpectedly contained existing accounting receipts")
     end_receipts = receipts(root, "after")
     indexed(end_receipts, "event_id", lambda s: isinstance(s, str) and bool(s))
     by_receipt = indexed(end_receipts, "request_id", lambda s: id_ok(s, REQUEST))
     require(by_request.keys() == by_receipt.keys(), "missing or extra per-request receipts")
+    native_receipts = {}
+    if profile:
+        native_receipts = indexed(json_file(root, "native-receipts.json"), "request_id")
+        require(by_receipt.keys() == native_receipts.keys(), "native receipt evidence IDs differ")
     for client in clients:
         mock = upstream[client["upstream_attempt_id"]]
         receipt = by_receipt[client["request_id"]]
@@ -123,9 +132,17 @@ def check_evidence(root, rpm, seconds):
                 "invalid first-attempt client response")
         require(mock["fixture_id"] == client["fixture_id"] and mock["terminal"] is True
                 and (mock["input"], mock["output"], mock["model"], mock["max_tokens"])
-                == (128, 16, "gpt-4o-mini", 16), "upstream marker or fixed usage mismatch")
+                == (128, 16, model, 16), "upstream marker or fixed usage mismatch")
         require((int(receipt["user_id"]), int(receipt["token_id"]), int(receipt["quota"]), receipt["funding_source"])
                 == (uid, tid, 14, "wallet"), "receipt identity or charge differs from fixed oracle")
+        if profile:
+            evidence = native_receipts[client["request_id"]]
+            require(evidence["event_id"] == receipt["event_id"]
+                    and (evidence["channel_id"], evidence["model_name"], evidence["prompt_tokens"],
+                         evidence["completion_tokens"], evidence["cache_read_tokens"],
+                         evidence["cache_creation_tokens"], evidence["adjustment"])
+                    == (5501, model, 128, 16, 0, 0, False),
+                    "native receipt channel, model or metered usage differs")
     before, after = json_file(root, "before.json"), json_file(root, "after.json")
     for label, start, end, id_key in (
         ("users", before["users"], after["users"], 0), ("tokens", before["tokens"], after["tokens"], 1)
@@ -162,14 +179,14 @@ def check_evidence(root, rpm, seconds):
                     for r, m in pairs
                 ),
             }
-    return {"passed": True, "profile": PHASE, "planned": planned, "matched_receipts": len(by_receipt),
+    return {"passed": True, "profile": PHASE if not profile else protocol + "-measurement-v1", "planned": planned, "matched_receipts": len(by_receipt),
             "charge_per_receipt": 14, "capacity_claim": False, "cohorts": cohorts}
 
 
-def isolate_ports():
+def isolate_ports(extra=()):
     locks = []
     try:
-        for port in PORTS:
+        for port in PORTS + extra:
             sock = socket.socket()
             locks.append(sock)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -212,13 +229,17 @@ def serve(a):
         lock_info = os.fstat(lock.fileno())
         require(stat.S_ISREG(lock_info.st_mode) and lock_info.st_uid == os.getuid(), "unowned campaign lock")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        isolate_ports()
+        profile = PROFILES.get(a.protocol)
+        isolate_ports((profile["port"],) if profile else ())
         a.output.mkdir(mode=0o700)
         run(a, binaries)
 
 
 def run(a, binaries):
     root = a.output
+    profile = PROFILES.get(a.protocol)
+    phase = PHASE if not profile else a.protocol + "-measurement-v1"
+    native = Path(__file__).resolve().with_name("native_fixture.py")
     (root / "home").mkdir(mode=0o700)
     (root / "redis").mkdir(mode=0o700)
     pgdata = root / "pgdata"
@@ -291,12 +312,14 @@ def run(a, binaries):
             return {"exit": process.wait(timeout=5), "killed": True}
 
     snapshot = root / "fixture.private.json"
-    manifest = {"profile": PHASE, "source_sha": a.sha, "binaries": binaries, "rpm": a.rpm, "control_rpm": 60,
+    manifest = {"profile": phase, "source_sha": a.sha, "binaries": binaries, "rpm": a.rpm, "control_rpm": 60,
                 "arrival_seconds": a.seconds, "stream_seconds": 2, "stream_every": 10, "mock_wait_ms": 20,
                 "harness_sha256": {str(p.relative_to(REPO)): digest(p) for p in (
                     Path(__file__).resolve(), HARNESS, HARNESS.with_name("load_clock.py"), LEGACY / "run.sh",
                     LEGACY / "accounting-snapshot.py", LEGACY / "status-snapshot.py"
                 )}}
+    if profile:
+        manifest["harness_sha256"][str(native.relative_to(REPO))] = digest(native)
     save(root, "manifest.json", manifest)
     error = None
     report = None
@@ -343,18 +366,45 @@ def run(a, binaries):
         require(psql("SELECT count(*)=1 AND bool_and(id=5501 AND type=1 AND base_url='http://127.0.0.1:56564' "
                      "AND key='synthetic-mock-no-provider') FROM channels;") == "t",
                 "unexpected channel exists or the sole upstream is not the synthetic loopback channel")
+        if profile:
+            model, ctype, port = profile["model"], profile["channel_type"], profile["port"]
+            psql(
+                "BEGIN; "
+                f"UPDATE channels SET type={ctype}, base_url='http://127.0.0.1:{port}', models='{model}' WHERE id=5501; "
+                f"UPDATE abilities SET model='{model}' WHERE channel_id=5501 AND model='gpt-4o-mini'; "
+                "UPDATE options SET value=jsonb_build_object("
+                f"'{model}', CASE key WHEN 'ModelRatio' THEN '0.075'::jsonb "
+                "WHEN 'CompletionRatio' THEN '4'::jsonb ELSE to_jsonb('ratio'::text) END"
+                ")::text WHERE key IN ('ModelRatio','CompletionRatio','billing_setting.billing_mode'); "
+                "COMMIT;"
+            )
+            require(psql(f"SELECT count(*)=1 AND bool_and(id=5501 AND type={ctype} AND models='{model}' "
+                         f"AND base_url='http://127.0.0.1:{port}' AND key='synthetic-mock-no-provider') FROM channels;")
+                    == "t" and psql(f"SELECT count(*)=1 AND bool_and(model='{model}' AND enabled) "
+                                   "FROM abilities WHERE channel_id=5501;") == "t",
+                    "native channel or ability does not match the loopback fixture")
         gateway = start("gateway-process", "bash", LEGACY / "run.sh", "serve", a.gateway, a.seed, a.pg_bin, root)
         until(gateway, lambda: endpoint(56563, "api/readyz").get("success") is True, "owned gateway")
-        mock = start("mock", sys.executable, HARNESS, "mock", "--output", root / "mock.jsonl",
-                     "--delay-ms", "20", "--stream-seconds", "2")
-        until(mock, lambda: endpoint(56564, "state").get("kind") == "coreqa-mock-v1", "owned mock")
+        if profile:
+            mock = start("mock", sys.executable, native, "mock", "--protocol", a.protocol,
+                         "--output", root / "mock.jsonl")
+            until(mock, lambda: endpoint(profile["port"], "state").get("kind") ==
+                  f"coreqa-native-{a.protocol}-v1", "owned native mock")
+        else:
+            mock = start("mock", sys.executable, HARNESS, "mock", "--output", root / "mock.jsonl",
+                         "--delay-ms", "20", "--stream-seconds", "2")
+            until(mock, lambda: endpoint(56564, "state").get("kind") == "coreqa-mock-v1", "owned mock")
         require(all(v == 0 for v in queue_sample().values()), "queue not empty before arrivals")
         script("status-snapshot.py", "--fixture", snapshot, "--output", root / "status-before.json")
         script("accounting-snapshot.py", "--pg-bin", a.pg_bin, "--output", root / "before.json")
-        client = start("client", sys.executable, HARNESS, "load", "--fixture", snapshot,
-                       "--output", root / "client.jsonl", "--rpm", str(a.rpm), "--control-rpm", "60",
-                       "--seconds", str(a.seconds), "--stream-seconds", "2", "--long-every", "10",
-                       "--max-inflight", "256", "--max-schedule-lag-ms", "500", "--max-output-tokens", "16")
+        if profile:
+            client = start("client", sys.executable, native, "load", "--protocol", a.protocol, "--fixture", snapshot,
+                           "--output", root / "client.jsonl", "--rpm", str(a.rpm), "--seconds", str(a.seconds))
+        else:
+            client = start("client", sys.executable, HARNESS, "load", "--fixture", snapshot,
+                           "--output", root / "client.jsonl", "--rpm", str(a.rpm), "--control-rpm", "60",
+                           "--seconds", str(a.seconds), "--stream-seconds", "2", "--long-every", "10",
+                           "--max-inflight", "256", "--max-schedule-lag-ms", "500", "--max-output-tokens", "16")
         end, next_sample = time.monotonic() + a.seconds + 90, time.monotonic() + 5
         samples = root / "pool-queue-samples.jsonl"
         while client.poll() is None:
@@ -382,7 +432,14 @@ def run(a, binaries):
         final_queue = queue_sample()
         save(root, "redis-final.json", final_queue)
         require(all(v == 0 for v in final_queue.values()), "durable queue is nonempty after drain")
-        report = check_evidence(root, a.rpm, a.seconds)
+        if profile:
+            save(root, "native-receipts.json", json.loads(psql(
+                "SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY event_id), '[]'::jsonb) FROM "
+                "(SELECT request_id,event_id,channel_id,model_name,prompt_tokens,completion_tokens,"
+                "cache_read_tokens,cache_creation_tokens,adjustment FROM speed_billing_receipts "
+                "WHERE user_id IN (5301,5302)) r;"
+            )))
+        report = check_evidence(root, a.rpm, a.seconds, a.protocol)
         for name in ("client.jsonl", "mock.jsonl"):
             original = root / name
             compressed = original.with_suffix(".jsonl.gz")
@@ -392,6 +449,8 @@ def run(a, binaries):
         share_names = ("client.jsonl.gz", "mock.jsonl.gz", "client.summary.json", "manifest.json",
                        "before.json", "after.json", "status-before.json", "status-after.json",
                        "before.receipts.csv.gz", "after.receipts.csv.gz", "redis-final.json", "pool-queue-samples.jsonl")
+        if profile:
+            share_names += ("native-receipts.json",)
         report["evidence_sha256"] = {name: digest(root / name) for name in share_names}
     except (ValueError, OSError, KeyError, IndexError, TypeError, subprocess.SubprocessError, KeyboardInterrupt) as ex:
         error = type(ex).__name__ + (": " + str(ex) if isinstance(ex, ValueError) else "")
@@ -403,10 +462,10 @@ def run(a, binaries):
     if error is None and shutdown.get("gateway-process", {}).get("exit") != 0:
         error = "gateway did not stop cleanly"
     if error is not None:
-        save(root, "result.json", {"passed": False, "profile": PHASE, "error": error})
+        save(root, "result.json", {"passed": False, "profile": phase, "error": error})
         raise ValueError(error)
     save(root, "result.json", report)
-    print(f'{report["matched_receipts"]}/{report["planned"]} matched Chat requests; {root / "result.json"}')
+    print(f'{report["matched_receipts"]}/{report["planned"]} matched {a.protocol} requests; {root / "result.json"}')
 
 
 def main():
@@ -415,6 +474,7 @@ def main():
         parser.add_argument(f"--{name}", required=True, type=Path)
     parser.add_argument("--pg-lib", type=Path)
     parser.add_argument("--sha", required=True)
+    parser.add_argument("--protocol", choices=("chat", *PROFILES), default="chat")
     parser.add_argument("--rpm", type=int, default=600)
     parser.add_argument("--seconds", type=int, default=60)
     a = parser.parse_args()

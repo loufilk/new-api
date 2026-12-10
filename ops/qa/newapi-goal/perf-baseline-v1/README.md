@@ -1,14 +1,15 @@
-# Short isolated Chat gateway baseline
+# Short isolated native gateway baselines
 
-This runner measures **only native Chat Completions** through a combined Linux
-gateway with speed_first billing. At defaults it schedules 600 hot-account and
+This runner selects exactly one native protocol per fresh combined Linux
+speed_first campaign: Chat Completions (default), Responses, or Messages. At defaults it schedules 600 hot-account and
 60 control-account requests over 60 seconds; 10% of hot requests are two-second
 SSE streams, and all other requests are non-streaming. The mock inserts a fixed
 20 ms wait and reports 128 input and 16 output tokens. The fixed price oracle
 charges 14 units to a paid wallet and its matching synthetic API token. No
 redirects, retries, provider credentials, external upstreams or production
-resources are needed. Responses/Messages, mixed traffic, 120-second SSE,
-upgrade/recovery, frontend, and capacity are not covered.
+resources are needed. Mixed traffic, 120-second SSE, upgrade/recovery,
+frontend and capacity are not covered. Responses/Messages must each pass a
+post-checkpoint run before reporting any measurements.
 
 ## Run only after a GitHub checkpoint
 
@@ -53,7 +54,24 @@ descriptors at launch. It aborts if work-disk headroom falls below 1 GiB
 during arrivals. The CLI deliberately caps the workload at 1,200 hot RPM for
 two minutes (2,520 requests total). Do not compile, build a frontend, or run
 another gateway beside it. Retain old evidence; no cleanup of shared or
-historical state is performed. The defaults are a cold-start operational leg,
+historical state is performed.
+
+For native Responses, use `--protocol responses --output "$RUNS/responses-A1"`;
+for native Claude Messages, use `--protocol messages --output "$RUNS/messages-A1"`.
+A minimal pilot per protocol is `--rpm 120 --seconds 30` (90 planned requests,
+6 streams). OpenAI type 1 targets only 127.0.0.1:56565 in Responses mode.
+Anthropic type 14 targets only 127.0.0.1:56566 in Messages mode; only that
+mode seeds claude-sonnet-4-6 and authenticates with the synthetic x-api-key
+and Anthropic version header. The original Chat mock runs on :56564. Each
+campaign retains the established fresh loopback PG, Redis and gateway ports,
+so never run them concurrently. Neither native client parses Chat wire
+format: Responses requires matching response ID/sequence and response.completed;
+Messages requires a text block, final usage and message_stop. A separate
+non-secret native receipt export checks exact request/event IDs, channel,
+model, token usage and lack of adjustment, in addition to the existing 14-unit
+wallet/Key and Redis gates.
+
+The defaults are a cold-start operational leg,
 with readiness checks and no application warm-up; repeat or warm separately
 before reaching comparative conclusions.
 
