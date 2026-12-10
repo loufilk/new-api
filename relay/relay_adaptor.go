@@ -2,6 +2,8 @@ package relay
 
 import (
 	"fmt"
+	"io"
+	"net/http"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/constant"
@@ -46,6 +48,9 @@ import (
 	"github.com/QuantumNous/new-api/relay/channel/xunfei"
 	"github.com/QuantumNous/new-api/relay/channel/zhipu"
 	"github.com/QuantumNous/new-api/relay/channel/zhipu_4v"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 )
 
@@ -131,6 +136,31 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &providerplugin.Adaptor{}
 	}
 	return nil
+}
+
+// dispatchHTTPAttempt performs one adaptor request and the original HTTP status gate.
+// beforeMapping is a snapshot taken by the caller, or nil to read it after dispatch.
+func dispatchHTTPAttempt(c *gin.Context, info *relaycommon.RelayInfo, adaptor channel.Adaptor, body io.Reader, beforeMapping *string) (*http.Response, string, *types.NewAPIError) {
+	resp, err := adaptor.DoRequest(c, info, body)
+	if err != nil {
+		return nil, "", types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
+	}
+	var mapping string
+	if beforeMapping != nil {
+		mapping = *beforeMapping
+	} else {
+		mapping = c.GetString("status_code_mapping")
+	}
+	if resp == nil {
+		return nil, mapping, nil
+	}
+	httpResp := resp.(*http.Response)
+	if httpResp.StatusCode != http.StatusOK {
+		apiErr := service.RelayErrorHandler(c.Request.Context(), httpResp, false)
+		service.ResetStatusCode(apiErr, mapping)
+		return nil, mapping, apiErr
+	}
+	return httpResp, mapping, nil
 }
 
 func GetTaskPlatform(c *gin.Context) constant.TaskPlatform {
