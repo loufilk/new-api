@@ -444,3 +444,20 @@ Next 的网关把上游调用意图先交给 `Billing.Dispatch` 持久化，随�
 回归覆盖重叠和空前后缀、Unicode、重名规则、价格快照刷新、筛选后总数与末页。指定可见状态并传负数页码或页大小时，接口返回 HTTP 400。可向一次性本机 PostgreSQL 设置 `TEST_POSTGRES_DSN` 后运行 `go test ./controller -run '^$' -bench '^BenchmarkModelSquareListHTTPPostgres$' -benchtime=3x`。规则匹配基准为 `go test ./model -run '^TestModelMetadataRuleOrder$' -bench '^BenchmarkModelMetadataResolution$'`。
 
 在隔离的 PostgreSQL 18.7 和 19.0 实例上分别复跑目录管理与规则测试。每个版本的 3 项规则测试和 22 个目录管理测试及子测试均通过。Linux amd64 生产构建通过。
+
+## 小目录与大目录的前后缀规则查找
+
+以包含 Canvas 文本密钥的 `f34bf7774` 为基线。前后缀规则按字节长度分组，同一长度共用一张查找表。匹配到多个长度时取记录中最早的一条。回归覆盖先写长规则再写短规则、同时命中前后缀，以及比所有规则都短的名称。
+
+Go 1.27.5，GOMAXPROCS=5。两个预编译测试程序在同一台机器上交替运行，每个版本四轮，每组 300 ms。下表为每次解析的中位耗时。
+
+| 模型数 | 匹配场景 | 基线（µs） | 候选（µs） |
+| ---: | --- | ---: | ---: |
+| 16 | 全部精确匹配 | 0.90 | 1.01 |
+| 16 | 混合规则 | 5.78 | 5.31 |
+| 16 | 前后缀全部未命中 | 6.70 | 5.20 |
+| 4,096 | 全部精确匹配 | 214.32 | 203.44 |
+| 4,096 | 混合规则 | 745.13 | 608.69 |
+| 4,096 | 前后缀全部未命中 | 979.06 | 678.82 |
+
+六组基准每次分配的字节数和次数均与基线相同。16 个名称全部精确匹配时，候选的中位耗时略高。以上数据仅覆盖内存中的规则解析。复测命令为 `go test ./model -run "^TestModelMetadataRuleOrder$" -bench "^BenchmarkModelMetadataResolution$" -benchtime=300ms -benchmem`。

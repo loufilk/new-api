@@ -95,22 +95,29 @@ func (mi *Model) MatchesName(name string) bool {
 
 // Index prefix or suffix rules by byte length. The stored index preserves record
 // order when a name matches several patterns of different lengths.
-type modelAffixes map[int]map[string]int
+type modelAffixBucket struct {
+	length   int
+	patterns map[string]int
+}
 
-func (rules modelAffixes) add(pattern string, index int) {
-	bucket := rules[len(pattern)]
-	if bucket == nil {
-		bucket = make(map[string]int)
-		rules[len(pattern)] = bucket
+type modelAffixes []modelAffixBucket
+
+func (rules modelAffixes) add(pattern string, index int) modelAffixes {
+	for _, bucket := range rules {
+		if bucket.length == len(pattern) {
+			if _, exists := bucket.patterns[pattern]; !exists {
+				bucket.patterns[pattern] = index
+			}
+			return rules
+		}
 	}
-	if _, exists := bucket[pattern]; !exists {
-		bucket[pattern] = index
-	}
+	return append(rules, modelAffixBucket{length: len(pattern), patterns: map[string]int{pattern: index}})
 }
 
 func (rules modelAffixes) first(name string, suffix bool) int {
 	best := -1
-	for length, bucket := range rules {
+	for _, bucket := range rules {
+		length := bucket.length
 		if length > len(name) {
 			continue
 		}
@@ -118,7 +125,7 @@ func (rules modelAffixes) first(name string, suffix bool) int {
 		if suffix {
 			part = name[len(name)-length:]
 		}
-		if index, ok := bucket[part]; ok && (best == -1 || index < best) {
+		if index, ok := bucket.patterns[part]; ok && (best == -1 || index < best) {
 			best = index
 		}
 	}
@@ -129,7 +136,9 @@ func (rules modelAffixes) first(name string, suffix bool) int {
 // suffix, then contains. The first record in each wildcard class wins.
 func resolveModelMetadata(records []Model, names []string) map[string]*Model {
 	resolved := make(map[string]*Model, min(len(records), len(names)))
-	prefixes, suffixes := make(modelAffixes), make(modelAffixes)
+	// Keep the common single-width bucket for each rule class on the stack.
+	var prefixBuckets, suffixBuckets [1]modelAffixBucket
+	prefixes, suffixes := modelAffixes(prefixBuckets[:0]), modelAffixes(suffixBuckets[:0])
 	var contains []*Model
 	for i := range records {
 		row := &records[i]
@@ -137,9 +146,9 @@ func resolveModelMetadata(records []Model, names []string) map[string]*Model {
 		case NameRuleExact:
 			resolved[row.ModelName] = row
 		case NameRulePrefix:
-			prefixes.add(row.ModelName, i)
+			prefixes = prefixes.add(row.ModelName, i)
 		case NameRuleSuffix:
-			suffixes.add(row.ModelName, i)
+			suffixes = suffixes.add(row.ModelName, i)
 		case NameRuleContains:
 			contains = append(contains, row)
 		}

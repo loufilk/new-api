@@ -37,6 +37,14 @@ func TestModelMetadataRuleOrder(t *testing.T) {
 	}
 	check(records, names, map[string]int{"prefix-end": 5, "unrequested": 6, "prefix-part-end": 2, "part-end": 1, "part-only": 0, "前缀": 11, "后缀": 12})
 	check(records, nil, map[string]int{"prefix-end": 5, "unrequested": 6})
+	check([]Model{
+		{NameRule: NameRuleSuffix, ModelName: "long-end"},
+		{NameRule: NameRulePrefix, ModelName: "long-prefix"},
+		{NameRule: NameRuleSuffix, ModelName: "end"},
+		{NameRule: NameRulePrefix, ModelName: "long"},
+	}, []string{"long-prefix-a", "a-long-end", "long-prefix-long-end", "l", ""}, map[string]int{
+		"long-prefix-a": 1, "a-long-end": 0, "long-prefix-long-end": 1,
+	})
 	check([]Model{{NameRule: NameRuleContains}, {NameRule: NameRuleSuffix}, {NameRule: NameRulePrefix}}, []string{"", "a"}, map[string]int{"": 2, "a": 2})
 }
 
