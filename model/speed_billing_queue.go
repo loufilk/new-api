@@ -137,6 +137,15 @@ func (r *speedBillingRuntime) stop(ctx context.Context) error {
 	}
 }
 
+// Unacknowledged deliveries and unreplayed dead letters still own settlement
+// responsibility. Refuse a new append at capacity without trimming older data.
+var appendSpeedBillingRecord = redis.NewScript(`
+if redis.call('XLEN', KEYS[1]) >= tonumber(ARGV[1]) then
+    return redis.error_reply('ERR speed billing stream at capacity')
+end
+return redis.call('XADD', KEYS[1], '*', unpack(ARGV, 2))
+`)
+
 // EnqueueSpeedBilling never waits for a normal PostgreSQL settlement. Redis
 // failures use one bounded synchronous transaction as the explicit fallback.
 // With Redis disabled, a bounded in-process queue is used by combined nodes.
@@ -176,7 +185,7 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 			// Usage belongs to the request even after its client disconnected.
 			queueCtx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
 			defer cancel()
-			err := client.XAdd(queueCtx, &redis.XAddArgs{Stream: r.config.Stream, MaxLen: r.config.StreamMaxLen, Approx: true, Values: map[string]any{"event": string(payload)}}).Err()
+			err := appendSpeedBillingRecord.Run(queueCtx, client, []string{r.config.Stream}, r.config.StreamMaxLen, "event", payload).Err()
 			if err != nil {
 				return false
 			}
@@ -437,9 +446,9 @@ func (r *speedBillingRuntime) deadLetter(ticket speedBillingTicket, cause error,
 	payload, _ := common.Marshal(ticket.event)
 	ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
 	defer cancel()
-	err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: r.config.Stream + ":dead", MaxLen: r.config.StreamMaxLen, Approx: true,
-		Values: map[string]any{"event": string(payload), "source_id": ticket.id, "attempts": attempts,
-			"error": common.MaskSensitiveLogInfo(cause.Error()), "failed_at": time.Now().Unix()}}).Err()
+	err := appendSpeedBillingRecord.Run(ctx, common.RDB, []string{r.config.Stream + ":dead"}, r.config.StreamMaxLen,
+		"event", payload, "source_id", ticket.id, "attempts", attempts,
+		"error", common.MaskSensitiveLogInfo(cause.Error()), "failed_at", time.Now().Unix()).Err()
 	if err != nil {
 		// The original PEL item remains unacknowledged for the next claim.
 		common.SysError("speed billing dead-letter write failed; original message remains pending")
@@ -510,8 +519,7 @@ func ReplaySpeedBillingDeadLetter(ctx context.Context, id string) error {
 	if err := event.normalize(); err != nil {
 		return err
 	}
-	if err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: cfg.Stream, MaxLen: cfg.StreamMaxLen, Approx: true,
-		Values: map[string]any{"event": payload}}).Err(); err != nil {
+	if err := appendSpeedBillingRecord.Run(ctx, common.RDB, []string{cfg.Stream}, cfg.StreamMaxLen, "event", payload).Err(); err != nil {
 		return err
 	}
 	return common.RDB.XDel(ctx, cfg.Stream+":dead", id).Err()

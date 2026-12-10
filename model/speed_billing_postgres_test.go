@@ -492,7 +492,7 @@ func TestSpeedBillingRetriesRecoveredQueueAfterDatabaseTimeout(t *testing.T) {
 			}
 			var writes atomic.Int32
 			common.RDB.AddHook(tokenFenceCommandHook{before: func(_ context.Context, cmd redis.Cmder) error {
-				if cmd.Name() == "xadd" && (writes.Add(1) == 1 || tc.staysDown) {
+				if cmd.Name() == "evalsha" && cmd.Args()[1] == appendSpeedBillingRecord.Hash() && (writes.Add(1) == 1 || tc.staysDown) {
 					return context.DeadlineExceeded
 				}
 				return nil
