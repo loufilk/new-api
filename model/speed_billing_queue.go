@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,9 @@ type speedBillingTicket struct {
 }
 
 type speedBillingRuntime struct {
+	directMu   sync.Mutex
+	directTail map[int]*speedBillingDirectBatch
+
 	config   common.SpeedBillingConfig
 	consume  bool
 	stopping atomic.Bool
@@ -147,7 +151,7 @@ return redis.call('XADD', KEYS[1], '*', unpack(ARGV, 2))
 `)
 
 // EnqueueSpeedBilling never waits for a normal PostgreSQL settlement. Redis
-// failures use one bounded synchronous transaction as the explicit fallback.
+// failures use synchronous settlement under the configured database timeout.
 // With Redis disabled, a bounded in-process queue is used by combined nodes.
 func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	if err := event.normalize(); err != nil {
@@ -209,7 +213,7 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	speedBillingCounters.fallback.Add(1)
 	directCtx, cancel := context.WithTimeout(context.Background(), r.config.DBTimeout)
 	defer cancel()
-	_, err := SettleSpeedBillingBatch(directCtx, []SpeedBillingEvent{event})
+	err := r.settleDirect(directCtx, event)
 	if err != nil {
 		// Redis can recover while the direct transaction is waiting for PostgreSQL.
 		// An ambiguous commit or first XADD is safe to redeliver with the same event ID.
@@ -220,6 +224,90 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 		return err
 	}
 	return nil
+}
+
+// The account's first direct write starts immediately. Overlapping requests
+// collect into size-limited batches while the preceding transaction runs.
+// Each caller waits for its own database outcome before reporting acceptance.
+type speedBillingDirectBatch struct {
+	events []SpeedBillingEvent
+	sealed bool
+	done   chan struct{}
+	err    error
+}
+
+func (r *speedBillingRuntime) settleDirect(ctx context.Context, event SpeedBillingEvent) error {
+	single := func() error {
+		_, err := SettleSpeedBillingBatch(ctx, []SpeedBillingEvent{event})
+		return err
+	}
+	if r.config.BatchSize < 2 || r.config.HotSwitchEnabled || event.Adjustment || event.FundingSource != "wallet" {
+		return single()
+	}
+	r.directMu.Lock()
+	previous := r.directTail[event.UserID]
+	batch := previous
+	leader := batch == nil || batch.sealed || len(batch.events) >= r.config.BatchSize
+	if leader {
+		batch = &speedBillingDirectBatch{sealed: previous == nil, done: make(chan struct{}), err: ErrSpeedBillingUnavailable}
+		if r.directTail == nil {
+			r.directTail = make(map[int]*speedBillingDirectBatch)
+		}
+		r.directTail[event.UserID] = batch
+	}
+	index := len(batch.events)
+	batch.events = append(batch.events, event)
+	r.directMu.Unlock()
+	if leader {
+		r.commitDirectBatch(ctx, event.UserID, batch, previous)
+	} else {
+		select {
+		case <-batch.done:
+		case <-ctx.Done():
+			r.directMu.Lock()
+			if !batch.sealed {
+				batch.events[index] = SpeedBillingEvent{}
+				r.directMu.Unlock()
+				return ctx.Err()
+			}
+			r.directMu.Unlock()
+			// A write may already have committed. Report its bounded outcome
+			// rather than declaring an event lost while its receipt is being published.
+			<-batch.done
+		}
+	}
+	if batch.err != nil && len(batch.events) > 1 && ctx.Err() == nil && !IsTransientBillingSettlementError(batch.err) {
+		// Another delivery may have failed or the leader's deadline may have
+		// expired. Use this caller's remaining time and the same receipt ID.
+		return single()
+	}
+	return batch.err
+}
+
+func (r *speedBillingRuntime) commitDirectBatch(ctx context.Context, userID int, batch, previous *speedBillingDirectBatch) {
+	defer func() {
+		r.directMu.Lock()
+		if r.directTail[userID] == batch {
+			delete(r.directTail, userID)
+		}
+		close(batch.done)
+		r.directMu.Unlock()
+	}()
+	if previous != nil {
+		select {
+		case <-previous.done:
+		case <-ctx.Done():
+		}
+		r.directMu.Lock()
+		batch.sealed = true
+		r.directMu.Unlock()
+	}
+	if err := ctx.Err(); err != nil {
+		batch.err = err
+		return
+	}
+	batch.events = slices.DeleteFunc(batch.events, func(e SpeedBillingEvent) bool { return e.EventID == "" })
+	_, batch.err = SettleSpeedBillingBatch(ctx, batch.events)
 }
 
 func (r *speedBillingRuntime) readStream(ctx context.Context, firstRead []redis.XStream) {

@@ -262,3 +262,54 @@ func TestSpeedBillingDeadLetterCapacityAcknowledgesOnlyStoredDeliveries(t *testi
 	require.Equal(t, tickets[2].id, pending.Lower)
 	require.True(t, common.RDB.HExists(ctx, cfg.Stream+":retries", tickets[2].id).Val())
 }
+
+// Each operation commits 128 independent charges for one hot account while its
+// Redis stream is full. Verify the database receipts and both balances after timing.
+func BenchmarkSpeedBillingDirectAtCapacity(b *testing.B) {
+	for _, workers := range []int{1, 32, 128} {
+		b.Run(fmt.Sprint(workers), func(b *testing.B) {
+			f := newSpeedBillingPostgresFixture(b, 100000, 0, 0)
+			speedBillingNativeRedisFixture(b, f)
+			cfg := common.SpeedBillingConfigSnapshot()
+			cfg.StreamMaxLen = 1
+			require.NoError(b, common.SetSpeedBillingConfig(cfg))
+			stop, err := StartSpeedBilling(b.Context(), false)
+			require.NoError(b, err)
+			defer func() { require.NoError(b, stop(context.Background())) }()
+			require.NoError(b, EnqueueSpeedBilling(b.Context(), f.event("queued", 1)))
+			before := speedBillingCounters.batchCount.Load()
+			b.ReportAllocs()
+			b.ResetTimer()
+			for batch := 0; batch < b.N; batch++ {
+				var group sync.WaitGroup
+				start := make(chan struct{})
+				for w := range workers {
+					group.Go(func() {
+						<-start
+						for i := w; i < 128; i += workers {
+							event := f.event(fmt.Sprintf("direct-%d-%d", batch, i), 1)
+							if err := EnqueueSpeedBilling(b.Context(), event); err != nil {
+								b.Error(err)
+								return
+							}
+						}
+					})
+				}
+				close(start)
+				group.Wait()
+			}
+			b.StopTimer()
+			n := 128 * b.N
+			var count int64
+			require.NoError(b, DB.Model(&SpeedBillingReceipt{}).Where("user_id = ?", f.user.Id).Count(&count).Error)
+			require.EqualValues(b, n, count)
+			var user User
+			require.NoError(b, DB.First(&user, f.user.Id).Error)
+			require.Equal(b, 100000-n, user.Quota)
+			var token Token
+			require.NoError(b, DB.First(&token, f.key.Id).Error)
+			require.Equal(b, 10000-n, token.RemainQuota)
+			b.ReportMetric(float64(speedBillingCounters.batchCount.Load()-before)/float64(b.N), "commits/op")
+		})
+	}
+}
