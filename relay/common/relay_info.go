@@ -131,6 +131,13 @@ type RelayInfo struct {
 	// restore it from a log, client input, previous attempt or existing receipt.
 	NativeBufferedOpenAIChatUsage bool
 
+	// SpeedBillingInterrupted disables price-estimate fallbacks when the
+	// failure handler forwards partial measurements to normal settlement.
+	SpeedBillingInterrupted bool
+	// BillingOutputObserved records generated output on an interrupted attempt.
+	// It can support per-call pricing, but is never a token measurement.
+	BillingOutputObserved bool
+
 	// BillingModelName is the pricing identity for this request. It is kept
 	// separate from OriginModelName and UpstreamModelName so virtual pricing
 	// aliases never participate in channel selection or upstream routing.
@@ -319,6 +326,21 @@ func (info *RelayInfo) IsSpeedBilling(c *gin.Context) bool {
 	return info.RequestBillingMode(c).IsSpeed()
 }
 
+// InterruptedStreamUsage keeps the upstream counts separate from the normal
+// success estimators. A zero-token receipt can still carry tool or per-call
+// evidence. A prelude alone must not be handed to either pricing path.
+func (info *RelayInfo) InterruptedStreamUsage(measured *dto.Usage, generated bool) *dto.Usage {
+	info.BillingOutputObserved = generated
+	info.dropRequestInferredToolCall()
+	if dto.HasOpenAIUsageTokens(measured) {
+		return measured
+	}
+	if generated || info.HasObservedToolCalls() {
+		return &dto.Usage{}
+	}
+	return nil
+}
+
 // BillingRequestContext retains the original admission owner for completion
 // paths that no longer have the HTTP handler's Gin context.
 func (info *RelayInfo) BillingRequestContext() context.Context {
@@ -378,6 +400,8 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	// LastError, or billing accumulators — those are request-scoped.
 	info.SendResponseCount = 0
 	info.NativeBufferedOpenAIChatUsage = false
+	info.SpeedBillingInterrupted = false
+	info.BillingOutputObserved = false
 	info.ClaudeToChatStreamState = nil
 	info.ChatToGeminiStreamState = nil
 	info.RequestPluginHeaders = nil
@@ -448,10 +472,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	info.VendorToolUsage = nil
 	info.WebSearchBillingKey = ""
 	info.WebFetchBillingKey = ""
-	if info.requestInferredToolKey != "" && info.ResponsesUsageInfo != nil {
-		delete(info.ResponsesUsageInfo.BuiltInTools, info.requestInferredToolKey)
-	}
-	info.requestInferredToolKey = ""
+	info.dropRequestInferredToolCall()
 	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || channelMeta.ChannelSetting.PassThroughBodyEnabled {
 		info.ReasoningEffort = ""
 		info.ReasoningConversion = nil

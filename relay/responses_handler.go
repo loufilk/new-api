@@ -79,6 +79,11 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 	usage, newAPIError := adaptor.DoResponse(c, httpResp, info)
 	if newAPIError != nil {
 		partialUsage, _ := usage.(*dto.Usage)
+		if service.IsSpeedBillingSession(info) {
+			consumeFailedSpeedUsage(c, info, partialUsage)
+			service.ResetStatusCode(newAPIError, statusCodeMappingStr)
+			return newAPIError
+		}
 		if preserveUnmeasuredStreamBilling(c, info, partialUsage) {
 			service.ResetStatusCode(newAPIError, statusCodeMappingStr)
 			return newAPIError
@@ -138,6 +143,19 @@ func prepareResponsesPassThroughBody(c *gin.Context, info *relaycommon.RelayInfo
 // ConsumeResponsesQuota applies the admitted price to HTTP and WebSocket
 // Responses usage. Compact always uses text settlement.
 func ConsumeResponsesQuota(c *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) {
+	if service.IsSpeedBillingSession(info) && info.StreamStatus != nil {
+		status := info.StreamStatus.OutcomeSnapshot()
+		if status.Response == relaycommon.ResponseOutcomeFailed || status.Response == relaycommon.ResponseOutcomeCancelled ||
+			status.Response == relaycommon.ResponseOutcomeUnknown && status.EndReason != relaycommon.StreamEndReasonNone &&
+				(status.ExpectsTerminal || status.EndReason != relaycommon.StreamEndReasonDone) {
+			// WebSocket failures may finish without an HTTP error defer.
+			consumeFailedSpeedUsage(c, info, usage)
+			if !c.GetBool(requestBillingUsageObservedKey) && !c.GetBool(requestBillingDeliveryUnknownKey) {
+				info.Billing.Refund(c)
+			}
+			return
+		}
+	}
 	if preserveUnmeasuredStreamBilling(c, info, usage) {
 		return
 	}
@@ -157,6 +175,10 @@ func ConsumeResponsesQuota(c *gin.Context, info *relaycommon.RelayInfo, usage *d
 			return
 		}
 	}
+	postResponsesUsage(c, info, usage)
+}
+
+func postResponsesUsage(c *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) {
 	if info.RelayMode != relayconstant.RelayModeResponsesCompact && strings.HasPrefix(info.OriginModelName, "gpt-4o-audio") {
 		service.PostAudioConsumeQuota(c, info, usage, nil)
 		return

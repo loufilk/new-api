@@ -71,6 +71,9 @@ func (info *RelayInfo) SetBillableToolCount(name string, count int) {
 		common.SysError(common.LogText("billable tool count ignored: tool=%s count=%d", name, count))
 		return
 	}
+	if info.requestInferredToolKey == name {
+		info.requestInferredToolKey = "" // a provider report supersedes the inference
+	}
 	info.ensureBuiltInTools()
 	if existing, ok := info.ResponsesUsageInfo.BuiltInTools[name]; ok && existing != nil {
 		existing.CallCount = count
@@ -103,6 +106,27 @@ func (info *RelayInfo) RecordRequestInferredToolCall(key string) {
 	info.requestInferredToolKey = key
 }
 
+func (info *RelayInfo) dropRequestInferredToolCall() {
+	if info.requestInferredToolKey != "" && info.ResponsesUsageInfo != nil {
+		delete(info.ResponsesUsageInfo.BuiltInTools, info.requestInferredToolKey)
+	}
+	info.requestInferredToolKey = ""
+}
+
+// HasObservedToolCalls excludes a forced tool inferred solely from the request.
+// A provider rejection can occur before that tool has been invoked.
+func (info *RelayInfo) HasObservedToolCalls() bool {
+	if info == nil || info.ResponsesUsageInfo == nil {
+		return false
+	}
+	for key, tool := range info.ResponsesUsageInfo.BuiltInTools {
+		if tool != nil && tool.CallCount > 0 && key != info.requestInferredToolKey {
+			return true
+		}
+	}
+	return false
+}
+
 func (info *RelayInfo) ensureBuiltInTools() {
 	if info.ResponsesUsageInfo == nil {
 		info.ResponsesUsageInfo = &ResponsesUsageInfo{}
@@ -123,6 +147,9 @@ func resolveWebSearchToolName(tools map[string]*BuildInToolInfo) string {
 }
 
 func (info *RelayInfo) incrementBillableToolCall(name string) {
+	if info.requestInferredToolKey == name {
+		info.dropRequestInferredToolCall()
+	}
 	if existing, ok := info.ResponsesUsageInfo.BuiltInTools[name]; ok && existing != nil {
 		existing.CallCount++
 		return

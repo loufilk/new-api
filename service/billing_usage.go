@@ -2,8 +2,38 @@ package service
 
 import (
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 )
+
+// InterruptedBillingUsage is used after a failed speed request only. Price
+// the same provider snapshot that settlement will use. A total alone cannot
+// be split between input and output rates. Anthropic cache counts, however,
+// are independent of both fields.
+func InterruptedBillingUsage(info *relaycommon.RelayInfo, usage *dto.Usage) *dto.Usage {
+	measured := effectiveBillingUsage(usage)
+	if measured != nil && measured.PromptTokens >= 0 && measured.CompletionTokens >= 0 {
+		claude := usageSemanticFromUsage(info, measured) == dto.BillingUsageSemanticAnthropic
+		if measured.PromptTokens > 0 || measured.CompletionTokens > 0 ||
+			claude && (measured.PromptTokensDetails.CachedTokens > 0 || measured.PromptTokensDetails.CacheCreationTokensTotal() > 0 ||
+				measured.ClaudeCacheCreation5mTokens > 0 || measured.ClaudeCacheCreation1hTokens > 0) {
+			return usage
+		}
+	}
+	// An empty, non-nil usage prevents the success path from estimating the
+	// prompt. A configured fixed price alone does not prove any generation.
+	if info.HasObservedToolCalls() {
+		return &dto.Usage{}
+	}
+	if info.BillingOutputObserved {
+		snap := info.TieredBillingSnapshot
+		if info.PriceData.UsePrice || snap != nil && billingexpr.UsesFixedPricingByHash(snap.ExprString, snap.ExprHash) {
+			return &dto.Usage{}
+		}
+	}
+	return nil
+}
 
 const (
 	usageBillingPathLocal              = "local"

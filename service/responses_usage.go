@@ -91,6 +91,10 @@ func (a *ResponsesUsageAccumulator) FinishBuffered(failed bool, bufferedText str
 	}
 	if failed {
 		a.failed = true
+		if a.info != nil && a.info.IsSpeedBilling(nil) {
+			a.hasOutput = a.hasOutput || bufferedText != ""
+			return a.Finish()
+		}
 		if a.usage.CompletionTokens == 0 && bufferedText != "" && !responsesUsageUnpriced(a.usage) {
 			// A completed output item may arrive without text deltas. Preserve
 			// the larger observed estimate without double-billing its done item
@@ -121,6 +125,12 @@ func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
 	if !a.terminal && a.info != nil && a.info.StreamStatus != nil {
 		end := a.info.StreamStatus.OutcomeSnapshot().EndReason
 		interrupted = end != relaycommon.StreamEndReasonNone // A bare [DONE] is not a Responses terminal event.
+	}
+	if a.info != nil && (a.failed || a.cancelled || interrupted) && a.info.IsSpeedBilling(nil) {
+		// A partial provider measurement is authoritative for its reported
+		// dimensions. Do not estimate the missing ones from text or a hold.
+		a.usage = a.info.InterruptedStreamUsage(a.usage, a.hasOutput)
+		return a.usage
 	}
 	if (a.failed || a.cancelled || interrupted) && !dto.HasOpenAIUsageTokens(a.usage) && !a.hasOutput && !a.tools.HasCalls() {
 		a.usage = nil

@@ -14,13 +14,12 @@ import (
 	"gorm.io/gorm"
 )
 
-var speedTaskUnknownDeliveries atomic.Uint64
+var speedUnknownReleases atomic.Uint64
 
-// SpeedTaskBillingStatus counts delivery decisions that intentionally use an
-// estimate when final upstream usage is unavailable. Queue losses are counted
-// once by EnqueueSpeedBilling, independently of this tolerance counter.
+// Keep the old counter for monitoring clients. Unmeasured releases are not
+// estimated charges, including when Redis cleanup needs a retry.
 func SpeedTaskBillingStatus() map[string]uint64 {
-	return map[string]uint64{"unknown_delivery_estimates": speedTaskUnknownDeliveries.Load()}
+	return map[string]uint64{"unknown_delivery_estimates": 0, "unknown_delivery_releases": speedUnknownReleases.Load()}
 }
 
 func speedTaskOperationID(event model.SpeedBillingEvent, operation string) string {
@@ -341,6 +340,16 @@ func (s *BillingSession) persistSpeedMidjourneyBillingLocked(task *model.Midjour
 	event := speedTaskEvent(s, task.Quota)
 	task.SpeedBilling = &model.SpeedTaskBillingSnapshot{Mode: model.SpeedTaskBillingMode, Event: event}
 	task.TokenId, task.BillingAccounted, task.WalletDebit = event.TokenID, true, nil
+	// PrepareMidjourneyTaskBilling already verified provider acceptance.
+	// A failed insert or lost acknowledgement must keep the accepted quote.
+	defer func() {
+		if !s.taskOwned {
+			if err := s.settleSpeedBillingLocked(event.Quota); err != nil {
+				logger.LogError(context.Background(), fmt.Sprintf("speed Midjourney submit enqueue failed request_id=%s: %v", event.RequestID, err))
+			}
+			s.taskOwned = true
+		}
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), common.SpeedBillingConfigSnapshot().DBTimeout)
 	defer cancel()
 	find := func() (*model.Midjourney, error) {
@@ -370,12 +379,6 @@ func (s *BillingSession) persistSpeedMidjourneyBillingLocked(task *model.Midjour
 			return false, err
 		}
 		*task, applied = *stored, false
-	}
-	if !s.taskOwned {
-		if err := s.settleSpeedBillingLocked(event.Quota); err != nil {
-			logger.LogError(context.Background(), fmt.Sprintf("speed Midjourney submit enqueue failed request_id=%s: %v", event.RequestID, err))
-		}
-		s.taskOwned = true
 	}
 	return applied, nil
 }

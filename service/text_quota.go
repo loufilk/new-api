@@ -369,6 +369,9 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 		summary.Quota = quota
 		noteQuotaClamp(relayInfo, clamp)
 	} else {
+		// On an interrupted, per-request stream the adapter can prove
+		// generation even when no token counts were returned.
+		summary.FixedPriceBilling = relayInfo.BillingOutputObserved
 		quotaCalculateDecimal := dModelPrice.Mul(dQuotaPerUnit).Mul(dGroupRatio)
 		quotaCalculateDecimal = quotaCalculateDecimal.Add(audioInputQuota)
 		quotaCalculateDecimal = relayInfo.PriceData.ApplyOtherRatiosToDecimal(quotaCalculateDecimal)
@@ -431,6 +434,15 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		if tieredOk {
 			tieredBillingApplied = true
 			tieredResult = tieredRes
+			if relayInfo.SpeedBillingInterrupted && tieredRes == nil {
+				// Failed expression evaluation normally reuses the admission
+				// estimate. Only independently verified fees survive here.
+				if summary.ToolCallSurchargeQuota.IsZero() {
+					PreserveUnknownBillingDelivery(relayInfo)
+					return
+				}
+				tieredQuota = 0
+			}
 			summary.Quota = composeTieredTextQuota(relayInfo, summary, tieredQuota, tieredRes)
 			summary.FixedPriceBilling = isFixedPriceSettlement(relayInfo, tieredRes)
 			if summary.FixedPriceBilling {
@@ -457,6 +469,10 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	}
 
 	if !summary.hasBillableUsage() {
+		if relayInfo.SpeedBillingInterrupted {
+			PreserveUnknownBillingDelivery(relayInfo)
+			return
+		}
 		extraContent = append(extraContent, common.NewMessage("Upstream returned no usage, so nothing was charged (possibly an upstream timeout)"))
 		logger.LogError(ctx, common.LogText("total tokens is 0, cannot consume quota, userId %d, channelId %d, tokenId %d, model %s， pre-consumed quota %d", relayInfo.UserId, relayInfo.ChannelId, relayInfo.TokenId, summary.ModelName, relayInfo.FinalPreConsumedQuota))
 	}

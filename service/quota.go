@@ -295,7 +295,12 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	if tieredOk {
 		tieredResult = tieredRes
 	}
-	fixedPriceBilling := tieredOk && isFixedPriceSettlement(relayInfo, tieredRes)
+	if relayInfo.SpeedBillingInterrupted && tieredOk && tieredRes == nil {
+		PreserveUnknownBillingDelivery(relayInfo)
+		return
+	}
+	fixedPriceBilling := tieredOk && isFixedPriceSettlement(relayInfo, tieredRes) ||
+		!tieredOk && relayInfo.PriceData.UsePrice && relayInfo.BillingOutputObserved
 
 	useTimeSeconds := time.Now().Unix() - relayInfo.StartTime.Unix()
 	textInputTokens := usage.PromptTokensDetails.TextTokens

@@ -256,7 +256,11 @@ func RefundFailedRequestBilling(c *gin.Context, info *relaycommon.RelayInfo, api
 	if info.Billing != nil {
 		info.Billing.Refund(c)
 	}
-	service.ChargeViolationFeeIfNeeded(c, info, apiErr)
+	// An unmeasured speed rejection must remain free after the refund, even
+	// when the channel has an optional rejection fee. Keep strict's policy.
+	if !service.IsSpeedBillingSession(info) || c.GetBool(requestBillingUsageObservedKey) {
+		service.ChargeViolationFeeIfNeeded(c, info, apiErr)
+	}
 	return apiErr
 }
 
@@ -293,10 +297,32 @@ func PreserveFailedRequestBilling(c *gin.Context, info *relaycommon.RelayInfo, a
 			preserveUnknownRequestBilling(c, info)
 		}
 	}
-	if c.GetBool(requestBillingDeliveryUnknownKey) {
+	if c.GetBool(requestBillingDeliveryUnknownKey) || (service.IsSpeedBillingSession(info) && c.GetBool(requestBillingUsageObservedKey)) {
 		return types.NewError(apiErr, apiErr.GetErrorCode(), types.ErrOptionWithSkipRetry())
 	}
 	return apiErr
+}
+
+// An adapter can observe usage even when it cannot write the final frame.
+// A failed send without a measurement must never enter the success estimator.
+func consumeFailedSpeedUsage(c *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) {
+	if c.GetBool(requestBillingUsageObservedKey) || c.GetBool(requestBillingDeliveryUnknownKey) {
+		return
+	}
+	measured := service.InterruptedBillingUsage(info, usage)
+	if measured == nil {
+		// Keep explicit rejections retryable until the outer failure defer.
+		// Unknown delivery instead ends retries and releases the speed hold.
+		preserveUnmeasuredStreamBilling(c, info, nil)
+		return
+	}
+	c.Set(requestBillingUsageObservedKey, true)
+	info.SpeedBillingInterrupted = true
+	if info.RelayFormat == types.RelayFormatOpenAIResponses {
+		postResponsesUsage(c, info, measured)
+		return
+	}
+	postPartialTextUsage(c, info, measured)
 }
 
 // consumePartialTextStreamQuota settles observed usage from a failed upstream
@@ -305,6 +331,10 @@ func PreserveFailedRequestBilling(c *gin.Context, info *relaycommon.RelayInfo, a
 func consumePartialTextStreamQuota(c *gin.Context, info *relaycommon.RelayInfo, rawUsage any) {
 	usage, ok := rawUsage.(*dto.Usage)
 	if info == nil {
+		return
+	}
+	if service.IsSpeedBillingSession(info) {
+		consumeFailedSpeedUsage(c, info, usage)
 		return
 	}
 	if preserveUnmeasuredStreamBilling(c, info, usage) || !ok || usage == nil {
@@ -316,6 +346,10 @@ func consumePartialTextStreamQuota(c *gin.Context, info *relaycommon.RelayInfo, 
 		return
 	}
 	c.Set(requestBillingUsageObservedKey, true)
+	postPartialTextUsage(c, info, usage)
+}
+
+func postPartialTextUsage(c *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) {
 	containsAudio := usage.CompletionTokenDetails.AudioTokens > 0 || usage.PromptTokensDetails.AudioTokens > 0
 	hasAudioPrice := ratio_setting.ContainsAudioRatio(info.OriginModelName) || ratio_setting.ContainsAudioCompletionRatio(info.OriginModelName)
 	if info.RelayFormat == types.RelayFormatOpenAI && containsAudio && hasAudioPrice {
@@ -327,7 +361,7 @@ func consumePartialTextStreamQuota(c *gin.Context, info *relaycommon.RelayInfo, 
 
 // preserveUnmeasuredStreamBilling separates an interrupted transport without
 // accounting evidence from an explicit protocol rejection or measured partial
-// response. A durable review owner prevents both a guessed charge and a refund.
+// response. The billing session owns the mode-specific terminal decision.
 func preserveUnmeasuredStreamBilling(c *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) bool {
 	if info == nil || info.StreamStatus == nil {
 		return false
@@ -351,7 +385,7 @@ func preserveUnmeasuredStreamBilling(c *gin.Context, info *relaycommon.RelayInfo
 		preserveUnknownRequestBilling(c, info)
 		return true
 	}
-	if info.ResponsesUsageInfo != nil {
+	if info.ResponsesUsageInfo != nil && !service.IsSpeedBillingSession(info) {
 		for _, tool := range info.ResponsesUsageInfo.BuiltInTools {
 			if tool != nil && tool.CallCount > 0 {
 				return false
@@ -381,6 +415,11 @@ func preserveUnmeasuredStreamBilling(c *gin.Context, info *relaycommon.RelayInfo
 			return false // An explicit provider cancellation, not client delivery loss.
 		}
 	}
+	if status.ExpectsTerminal && status.Response == relaycommon.ResponseOutcomeUnknown &&
+		status.EndReason != relaycommon.StreamEndReasonNone && service.IsSpeedBillingSession(info) {
+		preserveUnknownRequestBilling(c, info)
+		return true
+	}
 	if status.Response != relaycommon.ResponseOutcomeFailed && status.EndReason == relaycommon.StreamEndReasonDone &&
 		!common.GetContextKeyBool(c, constant.ContextKeyResponsesStreamErrorHandled) && !common.GetContextKeyBool(c, constant.ContextKeyStreamErrorHandled) &&
 		!info.StreamStatus.ClientGone() && service.RelayRequestCancellation(c) == nil {
@@ -399,6 +438,9 @@ func preserveUnknownRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) 
 	}
 	c.Set(requestBillingDeliveryUnknownKey, true)
 	service.PreserveUnknownBillingDelivery(info)
+	if service.IsSpeedBillingSession(info) {
+		return // The speed finalizer logs the frozen request ID and decision.
+	}
 	// The service logs any failed durable admission with the frozen request ID.
 	// This diagnostic describes a review requirement, never a successful close.
 	logger.LogError(c, "billing usage unavailable after upstream delivery; manual reconciliation required")

@@ -336,8 +336,12 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	}
 
 	hasGeneratedOutput := wireOutput || responseTextBuilder.Len() > 0 || toolCount > 0
+	// A final downstream write can still fail after preparing an estimated
+	// usage trailer. A bare [DONE] without a finish reason does not confirm
+	// that estimate on the failure path.
+	measured := usage
 	if !containStreamUsage {
-		if !audioOutput && (streamFailure == nil || hasGeneratedOutput) {
+		if !audioOutput && (streamFailure == nil || hasGeneratedOutput && !info.IsSpeedBilling(c)) {
 			usage = service.ResponseText2Usage(c, responseTextBuilder.String(), info.UpstreamModelName, info.GetEstimatePromptTokens())
 			usage.CompletionTokens += toolCount * 7
 			usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
@@ -382,7 +386,9 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		}
 	}
 	if streamFailure != nil {
-		if !containStreamUsage && !hasGeneratedOutput {
+		if info.IsSpeedBilling(c) && info.StreamStatus.ResponseOutcome() != string(relaycommon.ResponseOutcomeCompleted) {
+			usage = info.InterruptedStreamUsage(measured, hasGeneratedOutput)
+		} else if !containStreamUsage && !hasGeneratedOutput {
 			usage = nil
 		}
 		common.SetContextKey(c, constant.ContextKeyStreamErrorHandled, true)

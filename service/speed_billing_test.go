@@ -135,3 +135,39 @@ func TestSpeedRealtimeRetryKeepsObservedUsageOnce(t *testing.T) {
 	require.Equal(t, 40, s.realtime.usage.InputTokens)
 	require.EqualValues(t, 2, info.WssPostConsumeSequence)
 }
+
+func TestInterruptedBillingUsageEvidence(t *testing.T) {
+	info := &relaycommon.RelayInfo{}
+	require.Nil(t, InterruptedBillingUsage(info, &dto.Usage{TotalTokens: 12}))
+	cache := &dto.Usage{PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 12}}
+	require.Nil(t, InterruptedBillingUsage(info, cache))
+	cache.UsageSemantic = dto.BillingUsageSemanticAnthropic
+	require.Same(t, cache, InterruptedBillingUsage(info, cache))
+	info.RecordRequestInferredToolCall("web_search")
+	require.Nil(t, InterruptedBillingUsage(info, nil))
+	info.SetBillableToolCount("web_search", 1)
+	require.Equal(t, &dto.Usage{}, InterruptedBillingUsage(info, nil))
+}
+
+func TestInterruptedBillingUsageNeverFallsBackToUnpricedReservation(t *testing.T) {
+	for _, audio := range []bool{false, true} {
+		c := testGinContext(t)
+		info := &relaycommon.RelayInfo{
+			SpeedBillingInterrupted: true, FinalPreConsumedQuota: 321,
+			TieredBillingSnapshot: makeSnapshot("invalid +-+ expr", 1, 50, 100),
+		}
+		s := &BillingSession{relayInfo: info, preConsumedQuota: 321, speed: &speedBillingSession{
+			event: model.SpeedBillingEvent{RequestID: "failed-expression"},
+		}}
+		info.Billing = s
+		usage := &dto.Usage{PromptTokens: 7, TotalTokens: 7}
+		if audio {
+			PostAudioConsumeQuota(c, info, usage, nil)
+		} else {
+			PostTextConsumeQuota(c, info, usage, nil)
+		}
+		require.True(t, s.refunded)
+		require.False(t, s.settled)
+		require.Zero(t, s.speed.event.Quota)
+	}
+}

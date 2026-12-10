@@ -92,6 +92,9 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	}
 	streamErr := (*types.NewAPIError)(nil)
 	upstreamTerminal := false
+	finalizingTerminal := false
+	speed := info.IsSpeedBilling(c)
+	var measured *dto.Usage
 	defer func() {
 		if apiErr == nil {
 			return
@@ -99,7 +102,9 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		// An upstream [DONE] can precede the final downstream Responses write.
 		// Losing that write must not discard observed usage and refund the whole
 		// request, or start another generation on a fallback account.
-		if usage == nil {
+		if speed && !finalizingTerminal {
+			usage = info.InterruptedStreamUsage(measured, state.HasUsageText())
+		} else if usage == nil {
 			usage = state.Usage()
 			if !dto.HasOpenAIUsageTokens(usage) {
 				usage = nil
@@ -174,6 +179,11 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 
 		var errorResp dto.OpenAITextResponse
 		if err := common.UnmarshalJsonStr(data, &errorResp); err == nil {
+			// Capture cumulative counts before conversion, including an error
+			// frame which the success converter will never receive.
+			if speed && dto.HasOpenAIUsageTokens(&errorResp.Usage) {
+				measured = dto.MergeUsageNonZero(measured, &errorResp.Usage)
+			}
 			if oaiError := errorResp.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 				common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
 				streamErr = types.WithOpenAIError(*oaiError, http.StatusBadGateway)
@@ -252,6 +262,7 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		return nil, streamErr
 	}
 
+	finalizingTerminal = upstreamTerminal
 	usage = state.Usage()
 	if usage == nil || usage.TotalTokens == 0 {
 		usage = service.ResponseText2Usage(c, state.UsageText(), info.UpstreamModelName, info.GetEstimatePromptTokens())

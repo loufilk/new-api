@@ -688,6 +688,25 @@ func TestImageStreamFailureAccountingEvidence(t *testing.T) {
 	}
 }
 
+func TestSpeedInterruptedImageRequiresCompletedOutputForFixedPrice(t *testing.T) {
+	for _, event := range []string{"image_generation.partial_image", "image_generation.completed", "image_edit.completed"} {
+		t.Run(event, func(t *testing.T) {
+			body := fmt.Sprintf("data: {\"type\":%q,\"b64_json\":\"image\"}\n\ndata: {\"type\":\"error\",\"error\":{\"message\":\"failed\"}}\n\n", event)
+			c, info, resp := speedStreamFixture(t, body)
+			info.PriceData.UsePrice = true
+			usage, apiErr := OpenaiImageStreamHandler(c, info, resp)
+			require.NotNil(t, apiErr)
+			evidence := service.InterruptedBillingUsage(info, usage)
+			if strings.HasSuffix(event, ".completed") {
+				require.NotNil(t, evidence)
+				require.Zero(t, evidence.TotalTokens)
+			} else {
+				require.Nil(t, evidence)
+			}
+		})
+	}
+}
+
 func TestImageStreamNullErrorIsNotFailure(t *testing.T) {
 	oldTimeout := constant.StreamingTimeout
 	constant.StreamingTimeout = 30

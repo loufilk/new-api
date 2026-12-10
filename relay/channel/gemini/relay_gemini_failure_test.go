@@ -91,3 +91,21 @@ func TestGeminiStreamFailurePreservesOnlyObservedProviderUsage(t *testing.T) {
 		})
 	}
 }
+
+func TestSpeedGeminiInterruptedOutputIsNotTokenUsage(t *testing.T) {
+	previous := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = previous })
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx, err := common.PinRequestBillingMode(t.Context(), common.RequestBillingModeSnapshot{Mode: common.BillingModeSpeedFirst})
+	require.NoError(t, err)
+	c.Request = httptest.NewRequestWithContext(ctx, http.MethodPost, "/stream", nil)
+	info := &relaycommon.RelayInfo{IsStream: true, DisablePing: true, RelayFormat: types.RelayFormatGemini, ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gemini"}}
+	info.SetEstimatePromptTokens(99)
+	body := `data: {"candidates":[{"content":{"role":"model","parts":[{"text":"partial output"}]}}]}` + "\n\n"
+	usage, apiErr := GeminiTextGenerationStreamHandler(c, info, &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))})
+	require.NotNil(t, apiErr)
+	require.NotNil(t, usage)
+	assert.True(t, info.BillingOutputObserved)
+	assert.Zero(t, usage.TotalTokens)
+}

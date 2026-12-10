@@ -266,7 +266,9 @@ func captureSpeedBillingUsage(info *relaycommon.RelayInfo, usage *dto.Usage) {
 	}
 	s := info.Billing.(*BillingSession)
 	s.mu.Lock()
-	setSpeedBillingEventUsage(&s.speed.event, usage)
+	if !s.settled && !s.refunded && !s.taskOwned {
+		setSpeedBillingEventUsage(&s.speed.event, usage)
+	}
 	s.mu.Unlock()
 }
 

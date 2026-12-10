@@ -324,6 +324,8 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	}
 	terminalSeen := false
 	var failedUsage *dto.Usage
+	speed := info.IsSpeedBilling(c)
+	var measured *dto.Usage
 	tools := relaycommon.NewResponsesToolUsageObserver(info)
 
 	if info.RelayFormat == types.RelayFormatClaude && info.ClaudeConvertInfo == nil {
@@ -428,6 +430,11 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 
 		if streamResp.Response != nil {
 			info.ObserveResponseModel(streamResp.Response.Model)
+			// Some in-progress usage events produce no converted output.
+			// Retain them even if a later event or downstream write fails.
+			if speed && streamResp.Response.Usage != nil {
+				measured = dto.MergeUsageNonZero(measured, relayconvert.UsageFromResponsesUsage(streamResp.Response.Usage))
+			}
 		}
 		service.ObserveResponsesOutcome(info, &streamResp)
 		tools.Observe(&streamResp, []byte(data))
@@ -517,7 +524,9 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	if failedUsage != nil {
 		usage = dto.MergeUsageNonZero(usage, relayconvert.UsageFromResponsesUsage(failedUsage))
 	}
-	if streamErr != nil && !state.HasUsageText() && !dto.HasOpenAIUsageTokens(usage) {
+	if streamErr != nil && speed {
+		usage = info.InterruptedStreamUsage(measured, state.HasUsageText())
+	} else if streamErr != nil && !state.HasUsageText() && !dto.HasOpenAIUsageTokens(usage) {
 		// A role-only prelude does not turn a failed request into prompt usage.
 		// Completed hosted tools remain billable on their own without
 		// manufacturing token counts when the provider reported none.
