@@ -40,7 +40,6 @@ import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -299,6 +298,23 @@ export function PerformanceSection(props: Props) {
 
   const diskEnabled = form.watch('performance_setting.disk_cache_enabled')
   const monitorEnabled = form.watch('performance_setting.monitor_enabled')
+  const monitorThresholds = [
+    [
+      'performance_setting.monitor_cpu_threshold',
+      t('CPU Threshold (%)'),
+      undefined,
+    ],
+    [
+      'performance_setting.monitor_memory_threshold',
+      t('Memory Threshold (%)'),
+      100,
+    ],
+    [
+      'performance_setting.monitor_disk_threshold',
+      t('Disk Threshold (%)'),
+      100,
+    ],
+  ] as const
   const maxCacheSizeRaw = form.watch(
     'performance_setting.disk_cache_max_size_mb'
   )
@@ -377,32 +393,26 @@ export function PerformanceSection(props: Props) {
                 />
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='performance_setting.disk_cache_max_size_mb'
+              label={t('Max Disk Cache Size (MB)')}
+              description={
+                stats?.disk_space_info && stats.disk_space_info.total > 0
+                  ? t('Free: {{free}} / Total: {{total}}', {
+                      free: formatBytes(stats.disk_space_info.free),
+                      total: formatBytes(stats.disk_space_info.total),
+                    })
+                  : undefined
+              }
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Max Disk Cache Size (MB)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={100}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!diskEnabled}
-                    />
-                  </FormControl>
-                  {stats?.disk_space_info &&
-                    stats.disk_space_info.total > 0 && (
-                      <FormDescription>
-                        {t('Free: {{free}} / Total: {{total}}', {
-                          free: formatBytes(stats.disk_space_info.free),
-                          total: formatBytes(stats.disk_space_info.total),
-                        })}
-                      </FormDescription>
-                    )}
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={100}
+                  step={1}
+                  {...safeNumberFieldProps(field)}
+                  disabled={!diskEnabled}
+                />
               )}
             />
           </div>
@@ -473,50 +483,24 @@ export function PerformanceSection(props: Props) {
                 </SettingsSwitchItem>
               )}
             />
-            <SettingsFormField
-              control={form.control}
-              name='performance_setting.monitor_cpu_threshold'
-              label={t('CPU Threshold (%)')}
-              render={({ field }) => (
-                <Input
-                  type='number'
-                  min={0}
-                  step={1}
-                  {...safeNumberFieldProps(field)}
-                  disabled={!monitorEnabled}
-                />
-              )}
-            />
-            <SettingsFormField
-              control={form.control}
-              name='performance_setting.monitor_memory_threshold'
-              label={t('Memory Threshold (%)')}
-              render={({ field }) => (
-                <Input
-                  type='number'
-                  min={0}
-                  max={100}
-                  step={1}
-                  {...safeNumberFieldProps(field)}
-                  disabled={!monitorEnabled}
-                />
-              )}
-            />
-            <SettingsFormField
-              control={form.control}
-              name='performance_setting.monitor_disk_threshold'
-              label={t('Disk Threshold (%)')}
-              render={({ field }) => (
-                <Input
-                  type='number'
-                  min={0}
-                  max={100}
-                  step={1}
-                  {...safeNumberFieldProps(field)}
-                  disabled={!monitorEnabled}
-                />
-              )}
-            />
+            {monitorThresholds.map(([name, label, max]) => (
+              <SettingsFormField
+                key={name}
+                control={form.control}
+                name={name}
+                label={label}
+                render={({ field }) => (
+                  <Input
+                    type='number'
+                    min={0}
+                    max={max}
+                    step={1}
+                    {...safeNumberFieldProps(field)}
+                    disabled={!monitorEnabled}
+                  />
+                )}
+              />
+            ))}
           </div>
         </SettingsForm>
       </Form>

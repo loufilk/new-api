@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -18,7 +19,51 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 )
+
+const (
+	selfLogStatSchemaProbe = iota
+	selfLogStatCombinedLogs
+	selfLogStatRateOnly
+	selfLogStatOther
+	selfLogStatStatementKinds
+)
+
+type selfLogStatStatementCounts [selfLogStatStatementKinds]atomic.Int64
+
+// record classifies only the statement template and the fixed schema marker.
+// No raw SQL or values are retained or included in test output.
+func (counts *selfLogStatStatementCounts) record(tx *gorm.DB) {
+	class := selfLogStatOther
+	if stmt := tx.Statement; stmt != nil {
+		template := strings.ToLower(strings.Join(strings.Fields(stmt.SQL.String()), " "))
+		switch {
+		case strings.HasPrefix(template, "select to_regclass(") &&
+			strings.HasSuffix(template, ") is not null") && len(stmt.Vars) == 1:
+			if table, ok := stmt.Vars[0].(string); ok && table == "speed_billing_usage_buckets" {
+				class = selfLogStatSchemaProbe
+			}
+		case strings.HasPrefix(template, "select historical.quota, recent.rpm, recent.tpm from (") &&
+			strings.Contains(template, ") as historical cross join ("):
+			class = selfLogStatCombinedLogs
+		case strings.HasPrefix(template, "select count(*) rpm, ") && strings.Contains(template, ` from "logs"`):
+			class = selfLogStatRateOnly
+		}
+	}
+	counts[class].Add(1)
+}
+
+// Take only after the requests for this phase have completed.
+func (counts *selfLogStatStatementCounts) take() (int64, string) {
+	schema := counts[selfLogStatSchemaProbe].Swap(0)
+	combined := counts[selfLogStatCombinedLogs].Swap(0)
+	rate := counts[selfLogStatRateOnly].Swap(0)
+	other := counts[selfLogStatOther].Swap(0)
+	return schema + combined + rate + other, fmt.Sprintf(
+		"schema_probe=%d combined_logs=%d rate_only=%d other=%d", schema, combined, rate, other,
+	)
+}
 
 func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	dsn := os.Getenv("AUDIT_POSTGRES_DSN")
@@ -27,6 +72,8 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	}
 	gin.SetMode(gin.TestMode)
 	db, _ := newAuditTestDatabase(t, "postgres", dsn)
+	// Diagnostics below replace raw GORM SQL output for this fixture.
+	db = db.Session(&gorm.Session{Logger: db.Logger.LogMode(gormlogger.Silent)})
 	useLogExportDatabases(t, db, db, common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
 	require.NoError(t, db.AutoMigrate(&model.Log{}))
 	now := time.Now().Unix()
@@ -38,9 +85,10 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	} {
 		require.NoError(t, db.Create(&row).Error)
 	}
-	var statements atomic.Int64
+	var statements selfLogStatStatementCounts
 	const callback = "self_log_stat_http_count"
-	require.NoError(t, db.Callback().Row().Before("gorm:row").Register(callback, func(*gorm.DB) { statements.Add(1) }))
+	// gorm:row builds SQL; the processor clears it after all row callbacks.
+	require.NoError(t, db.Callback().Row().After("gorm:row").Register(callback, statements.record))
 	t.Cleanup(func() { require.NoError(t, db.Callback().Row().Remove(callback)) })
 	query := fmt.Sprintf("start_timestamp=%d&end_timestamp=%d", now-600, now-400)
 	// Caller-visible entry point, two authenticated identities, concurrent cold
@@ -51,6 +99,7 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	}
 	results := make(chan result, 16)
 	var wg sync.WaitGroup
+	started := time.Now()
 	for i := range 16 {
 		wg.Go(func() {
 			id := 701 + i%2
@@ -59,7 +108,10 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 		})
 	}
 	wg.Wait()
+	elapsed := time.Since(started).Round(time.Millisecond)
 	close(results)
+	coldCount, coldSummary := statements.take()
+	t.Logf("self-log-stat cold SQL: %s; elapsed=%s", coldSummary, elapsed)
 	for result := range results {
 		require.Equal(t, http.StatusOK, result.response.Code)
 		var body struct {
@@ -74,9 +126,10 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 		}
 		assert.Equal(t, want, body.Data)
 	}
-	assert.EqualValues(t, 2, statements.Swap(0), "one cold SQL per authenticated user, not per URL")
+	assert.EqualValues(t, 2, coldCount, "one cold SQL per authenticated user, not per URL; %s", coldSummary)
 	assert.Equal(t, http.StatusUnauthorized, usageLogRequest(GetLogsSelfStat, 0, "", query).Code)
-	assert.Zero(t, statements.Swap(0), "unauthorized requests cannot reach cached data or SQL")
+	unauthorizedCount, unauthorizedSummary := statements.take()
+	assert.Zero(t, unauthorizedCount, "unauthorized requests cannot reach cached data or SQL; %s", unauthorizedSummary)
 	// A valid replacement-character filter must not mask PostgreSQL's rejection
 	// of a raw invalid UTF-8 filter through a JSON-normalized cache key.
 	validUTF8 := usageLogRequest(GetLogsSelfStat, 701, "", query+"&token_name=%EF%BF%BD")
@@ -90,12 +143,13 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	wide := fmt.Sprintf("start_timestamp=%d&end_timestamp=%d", now-2*86400, now)
 	ok := callLogHandler(t, GetLogsSelfStat, 701, common.RoleCommonUser, wide)[0]
 	require.Equal(t, true, ok["success"])
-	statements.Store(0)
+	statements.take()
 	settings.MaxRangeDays = 1
 	denied := callLogHandler(t, GetLogsSelfStat, 701, common.RoleCommonUser, wide)[0]
 	assert.Equal(t, false, denied["success"])
 	assert.NotContains(t, denied, "data")
-	assert.Zero(t, statements.Load(), "range-policy validation runs before a warm cache hit")
+	deniedCount, deniedSummary := statements.take()
+	assert.Zero(t, deniedCount, "range-policy validation runs before a warm cache hit; %s", deniedSummary)
 }
 
 func TestSelfLogStatRangeOverflow(t *testing.T) {

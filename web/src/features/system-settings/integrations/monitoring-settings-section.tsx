@@ -79,25 +79,13 @@ type MonitoringSettingsSectionProps = {
 
 const buildFormDefaults = (
   defaults: MonitoringSettingsSectionProps['defaultValues']
-): MonitoringFormInput => ({
+): MonitoringFormValues => ({
   perf_metrics_setting: {
     enabled: defaults['perf_metrics_setting.enabled'],
     flush_interval: defaults['perf_metrics_setting.flush_interval'],
     bucket_time: defaults['perf_metrics_setting.bucket_time'],
     retention_days: defaults['perf_metrics_setting.retention_days'],
   },
-})
-
-const normalizeDefaults = (
-  defaults: MonitoringSettingsSectionProps['defaultValues']
-): FlatMonitoringDefaults => ({
-  'perf_metrics_setting.enabled': defaults['perf_metrics_setting.enabled'],
-  'perf_metrics_setting.flush_interval':
-    defaults['perf_metrics_setting.flush_interval'],
-  'perf_metrics_setting.bucket_time':
-    defaults['perf_metrics_setting.bucket_time'],
-  'perf_metrics_setting.retention_days':
-    defaults['perf_metrics_setting.retention_days'],
 })
 
 const normalizeFormValues = (
@@ -116,17 +104,16 @@ export function MonitoringSettingsSection({
 }: MonitoringSettingsSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
-  const baselineRef = useRef<FlatMonitoringDefaults>(
-    normalizeDefaults(defaultValues)
-  )
-  const baselineSerializedRef = useRef<string>(
-    JSON.stringify(normalizeDefaults(defaultValues))
-  )
-
   const formDefaults = useMemo(
     () => buildFormDefaults(defaultValues),
     [defaultValues]
   )
+  const savedDefaults = useMemo(
+    () => normalizeFormValues(formDefaults),
+    [formDefaults]
+  )
+  const baselineRef = useRef(savedDefaults)
+  const baselineSerializedRef = useRef(JSON.stringify(savedDefaults))
 
   const form = useForm<MonitoringFormInput, unknown, MonitoringFormValues>({
     resolver: zodResolver(monitoringSchema),
@@ -136,12 +123,11 @@ export function MonitoringSettingsSection({
   useResetForm(form, formDefaults)
 
   useEffect(() => {
-    const normalized = normalizeDefaults(defaultValues)
-    const serialized = JSON.stringify(normalized)
+    const serialized = JSON.stringify(savedDefaults)
     if (serialized === baselineSerializedRef.current) return
-    baselineRef.current = normalized
+    baselineRef.current = savedDefaults
     baselineSerializedRef.current = serialized
-  }, [defaultValues])
+  }, [savedDefaults])
 
   const perfMetricsEnabled = form.watch('perf_metrics_setting.enabled')
 
