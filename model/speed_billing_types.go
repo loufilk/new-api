@@ -167,6 +167,8 @@ type SpeedBillingAccount struct {
 	Subscriptions []SpeedBillingSubscription `json:"subscriptions"`
 }
 
+// A published snapshot's subscription backing array is immutable. Both cache
+// hits and singleflight waiters copy it after leaving the cache mutex.
 type speedBillingAccountSnapshot struct {
 	account SpeedBillingAccount
 	expires time.Time

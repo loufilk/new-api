@@ -67,6 +67,14 @@ func (*AdaptorDefaults) ConvertEmbeddingRequest(*gin.Context, *relaycommon.Relay
 	return nil, errors.New("not implemented")
 }
 
+// PassThroughOpenAIRequest preserves the original request for compatible providers.
+func PassThroughOpenAIRequest(request *dto.GeneralOpenAIRequest) (any, error) {
+	if request == nil {
+		return nil, errors.New("request is nil")
+	}
+	return request, nil
+}
+
 // BearerRequestHeader is embedded by providers using the common content headers
 // and a bearer credential. Other authentication schemes keep their own method.
 type BearerRequestHeader struct{}

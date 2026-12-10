@@ -512,12 +512,16 @@ func publishSpeedBillingCommit(ctx context.Context, committed speedBillingCommit
 	if snapshot, ok := speedBillingAccounts.values[committed.user.Id]; ok {
 		snapshot.account.Paid, snapshot.account.Bonus, snapshot.account.Reward, snapshot.account.Quota =
 			committed.user.QuotaPaid, committed.user.QuotaBonus, committed.user.QuotaReward, committed.user.Quota
+		subscriptionsCopied := false
 		for _, event := range committed.events {
 			if event.FundingSource == "subscription" {
-				for i := range snapshot.account.Subscriptions {
-					sub := &snapshot.account.Subscriptions[i]
+				for i, sub := range snapshot.account.Subscriptions {
 					if sub.ID == event.SubscriptionID && sub.Period == event.SubscriptionPeriod {
-						sub.AmountUsed = max(0, sub.AmountUsed+int64(event.Quota))
+						if !subscriptionsCopied {
+							snapshot.account.Subscriptions = append([]SpeedBillingSubscription(nil), snapshot.account.Subscriptions...)
+							subscriptionsCopied = true
+						}
+						snapshot.account.Subscriptions[i].AmountUsed = max(0, sub.AmountUsed+int64(event.Quota))
 					}
 				}
 			}

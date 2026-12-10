@@ -84,10 +84,16 @@ func init() {
 // channelTypePluginModels lists the models of every plugin declaring a
 // built-in channel type, each once, in plugin key order.
 func channelTypePluginModels(channelType int) []string {
+	return pluginCatalogUniqueModelNames(jsplugin.DefaultRegistry.PluginsByChannelType(channelType))
+}
+
+func pluginCatalogUniqueModelNames(plugins []*jsplugin.LoadedPlugin) []string {
 	var models []string
-	for _, plugin := range jsplugin.DefaultRegistry.PluginsByChannelType(channelType) {
+	seen := make(map[string]struct{})
+	for _, plugin := range plugins {
 		for _, name := range plugin.Meta.Models {
-			if !slices.Contains(models, name) {
+			if _, exists := seen[name]; !exists {
+				seen[name] = struct{}{}
 				models = append(models, name)
 			}
 		}
