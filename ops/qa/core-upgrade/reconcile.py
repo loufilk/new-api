@@ -199,7 +199,11 @@ def check_usage_accounting(mode, receipt, log, quote):
         return False
     fields = {"accounting_mode", "accounting_event", "accounting_state"}
     if mode == "strict":
-        return not (fields.intersection(admin) or fields.intersection(quote))
+        # Current usage logs mark strict explicitly; archives can omit it.
+        # Speed-only fields, including explicit nulls, are not strict metadata.
+        return (not fields.intersection(quote)
+                and not (fields - {"accounting_mode"}).intersection(admin)
+                and admin.get("accounting_mode", "strict") == "strict")
     return (not fields.intersection(quote) and admin.get("accounting_mode") == "speed_first"
             and admin.get("accounting_event") == receipt["event_id"] and admin.get("accounting_state") == "accepted"
             and quote.get("billing_source") == "wallet"

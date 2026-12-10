@@ -244,7 +244,17 @@ class ReconciliationTest(unittest.TestCase):
             e["ledger.jsonl"][1].update(delta=-5, idempotency_key="billing:settle:hot-0:5")
             e["balances-after.csv"] = "5301|999985|999985|0|0|15\n5302|1000000|1000000|0|0|0\n"
             e["tokens-after.jsonl"][0].update(remain_quota=999985, used_quota=15)
-        self.assertIn("charge_differs_from_independent_price_oracle", [e["reason"] for e in self.run_fixture(mutate)["errors"]])
+        for marked in (False, True):
+            with self.subTest(explicit_strict=marked):
+                def change(evidence):
+                    mutate(evidence)
+                    if marked:
+                        log = evidence["usage.jsonl"][0]
+                        quote = json.loads(log["other"])
+                        quote["admin_info"] = {"accounting_mode": "strict"}
+                        log["other"] = json.dumps(quote)
+                self.assertIn("charge_differs_from_independent_price_oracle",
+                              [e["reason"] for e in self.run_fixture(change)["errors"]])
 
     def test_duplicate_json_key_and_forged_transport_id_fail_closed(self):
         result = self.run_fixture(lambda e: e.update({"client.jsonl": '{"request_id":"fake","request_id":"hot-0"}\n'}))
@@ -273,6 +283,48 @@ class AccountingModeTest(unittest.TestCase):
                 self.assertEqual(result["receipt_states"], {"settled": 2})
                 self.assertEqual(result["paired_first_timings"], 2)
         self.assertEqual(self.reconcile_fixture(export_fixture(self.clients))["mismatch_count"], 0)
+
+    def test_strict_usage_accepts_current_nested_marker_without_replacing_id_proof(self):
+        evidence = declare_accounting(export_fixture(self.clients), "strict")
+        for row in evidence["usage.jsonl"]:
+            quote = json.loads(row["other"])
+            quote.update(billing_source="wallet", admin_info={"accounting_mode": "strict"})
+            row["other"] = json.dumps(quote)
+        result = self.reconcile_fixture(evidence, "strict")
+        self.assertEqual((result["mismatch_count"], result["unresolved_count"]), (0, 0))
+        self.assertEqual(result["success_checked"], 2)
+
+        log = evidence["usage.jsonl"][0]
+        log["upstream_request_id"] = evidence["usage.jsonl"][1]["upstream_request_id"]
+        result = self.reconcile_fixture(evidence, "strict")
+        self.assertIn("usage_upstream_attempt_mismatch", [error["reason"] for error in result["errors"]])
+
+    def test_strict_usage_rejects_conflicting_aliased_or_malformed_metadata(self):
+        strict = {"accounting_mode": "strict"}
+        event = "speed:settle:control-0"
+        cases = [
+            ({"accounting_mode": marker}, {})
+            for marker in ("speed_first", "speed-first", "speed", "STRICT", "unknown", "", None, True)
+        ] + [
+            (None, {}), ([], {}), ("strict", {}),
+            ({"accounting_event": event}, {}), ({"accounting_state": "accepted"}, {}),
+            ({**strict, "accounting_event": event}, {}), ({**strict, "accounting_event": None}, {}),
+            ({**strict, "accounting_state": "accepted"}, {}), ({**strict, "accounting_state": None}, {}),
+            (strict, {"accounting_mode": "strict"}), (strict, {"accounting_event": None}),
+            (strict, {"accounting_state": "accepted"}),
+        ]
+        for admin, public in cases:
+            with self.subTest(admin=admin, public=public):
+                evidence = declare_accounting(export_fixture(self.clients), "strict")
+                for row, metadata, misplaced in zip(evidence["usage.jsonl"], (strict, admin), ({}, public)):
+                    quote = json.loads(row["other"])
+                    quote["admin_info"] = metadata
+                    quote.update(misplaced)
+                    row["other"] = json.dumps(quote)
+                result = self.reconcile_fixture(evidence, "strict")
+                mismatches = [e["request_id"] for e in result["errors"]
+                              if e["reason"] == "usage_accounting_mode_or_receipt_mismatch"]
+                self.assertEqual(mismatches, ["control-0"])
 
     def test_mode_cannot_be_selected_by_missing_or_other_tables(self):
         with self.subTest(mode="malformed"):
