@@ -106,6 +106,53 @@ var reservedGroupNames = map[string]struct{}{
 
 var groupRenameTxFailureHook func() error
 
+// groupReferenceOptions are module-owned options whose values name groups. A
+// rename rewrites them in its transaction, and every node republishes them
+// with the group runtime, so a module never keeps pointing at a retired name
+// that a later group could take over.
+var (
+	groupReferenceOptionsMu sync.RWMutex
+	groupReferenceOptions   = map[string]func(value string, renamed map[string]string) (string, error){}
+)
+
+// RegisterGroupReferenceOption is called at startup, before serving requests.
+// rename returns value with every key of renamed replaced by its target, or
+// value itself when it names none of them. An error aborts the group rename.
+func RegisterGroupReferenceOption(key string, rename func(value string, renamed map[string]string) (string, error)) {
+	groupReferenceOptionsMu.Lock()
+	defer groupReferenceOptionsMu.Unlock()
+	groupReferenceOptions[key] = rename
+}
+
+func renameGroupReferenceOptionsTx(tx *gorm.DB, plan *groupRenamePlan) error {
+	if len(plan.mappings) == 0 {
+		return nil
+	}
+	groupReferenceOptionsMu.RLock()
+	defer groupReferenceOptionsMu.RUnlock()
+	for key, rename := range groupReferenceOptions {
+		var option Option
+		found := lockForUpdate(tx).Where(&Option{Key: key}).Limit(1).Find(&option)
+		if found.Error != nil {
+			return found.Error
+		}
+		if found.RowsAffected == 0 {
+			continue
+		}
+		next, err := rename(option.Value, maps.Clone(plan.sources))
+		if err != nil {
+			return fmt.Errorf("%w: %s: %v", ErrGroupRenameInvalidOption, key, err)
+		}
+		if next == option.Value {
+			continue
+		}
+		if err := tx.Model(&Option{}).Where(&Option{Key: key}).Update("value", next).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // groupRenameRuntimeApplyMutex serializes the post-commit in-process runtime
 // refresh with a fresh database read, so a late runtime apply cannot overwrite
 // newer committed option state.
@@ -359,6 +406,9 @@ func ApplyGroupRename(request GroupRenameApplyRequest) (*GroupRenameResult, erro
 			return err
 		}
 		if err := renameUserGroupPricingTx(tx, plan.mappings, request.ActorID); err != nil {
+			return err
+		}
+		if err := renameGroupReferenceOptionsTx(tx, plan); err != nil {
 			return err
 		}
 		for key, value := range renamedOptions {

@@ -10365,6 +10365,7 @@
     "Wanchuan Canvas": "万川画布",
     "Your sign-in session has expired. Sign in again to continue.": "登录已过期，请重新登录后继续。",
     "Canvas link configuration changed. Reload the page and try again.": "画布接入配置已更新，请刷新页面后重试。",
+    "Group settings are being changed. Try again shortly.": "分组设置正在变更，请稍后重试。",
     "Deactivate previous secret": "停用旧密钥",
     "Deactivate previous shared secret": "停用上一把共享密钥",
     "Previous shared secret deactivated": "旧共享密钥已停用",

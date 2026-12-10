@@ -313,3 +313,29 @@ func decodeConfig(raw string) (Config, error) {
 	}
 	return cfg, nil
 }
+
+// renameStoredGroups follows a group rename in the stored member groups and
+// canvas-only groups. A record that does not decode is left as it is: it
+// already admits nobody. A new name the record cannot hold fails the rename,
+// because storing it would make the whole record undecodable.
+func renameStoredGroups(raw string, renamed map[string]string) (string, error) {
+	cfg, err := decodeConfig(raw)
+	if err != nil {
+		return raw, nil
+	}
+	changed := false
+	for _, groups := range [][]string{cfg.AllowedGroups, cfg.CanvasGroups} {
+		for i, group := range groups {
+			if target, ok := renamed[group]; ok {
+				groups[i], changed = target, true
+			}
+		}
+	}
+	if !changed {
+		return raw, nil
+	}
+	if err := cfg.normalize(cfg.redirects()); err != nil {
+		return "", fmt.Errorf("canvas link configuration cannot hold the new group name: %w", err)
+	}
+	return encodeConfig(cfg)
+}

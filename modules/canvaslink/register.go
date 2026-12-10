@@ -87,6 +87,7 @@ func Register(reg *extension.Registry) error {
 		return err
 	}
 	middleware.SetCanvasGroupResolver(h.relayGroups)
+	model.RegisterGroupReferenceOption(configOptionKey, renameStoredGroups)
 	return nil
 }
 
