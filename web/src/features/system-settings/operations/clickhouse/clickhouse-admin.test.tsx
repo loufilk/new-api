@@ -18,21 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { ClickHouseAdminPage } from './index'
-
-const { auth } = vi.hoisted(() => ({
-  auth: { user: null as { id: number; role: number } | null },
-}))
-
-vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: (selector: (state: { auth: typeof auth }) => unknown) =>
-    selector({ auth }),
-}))
 
 const endpoint = '/api/option/clickhouse/status'
 const sampledAt = '2026-12-10T08:00:00Z'
@@ -52,14 +44,21 @@ function expectFact(label: string, value: string) {
 }
 
 beforeEach(() => {
-  auth.user = { id: 1, role: ROLE.SUPER_ADMIN }
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 1, username: 'fixture-root', role: ROLE.SUPER_ADMIN })
+})
+
+afterEach(() => {
+  useAuthStore.getState().auth.setUser(null)
+  vi.restoreAllMocks()
 })
 
 describe('ClickHouse admin status', () => {
   it.each([ROLE.ADMIN, ROLE.USER, ROLE.GUEST])(
     'does not fetch status for role %s',
     (role) => {
-      auth.user = { id: 2, role }
+      useAuthStore.getState().auth.setUser({ id: 2, username: 'fixture', role })
       const get = vi.spyOn(api, 'get')
       queryPage()
       expect(get).not.toHaveBeenCalled()
