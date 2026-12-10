@@ -22,20 +22,11 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { Switch } from '@/components/ui/switch'
+import { Form } from '@/components/ui/form'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -140,26 +131,15 @@ export function DrawingSettingsSection({
           />
           <div className='space-y-4'>
             {switches.map((item) => (
-              <FormField
+              <SettingsFormSwitch
                 key={item.name}
                 control={form.control}
                 name={item.name}
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{item.label}</FormLabel>
-                      <FormDescription>{item.description}</FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </SettingsSwitchItem>
-                )}
-              />
+                label={item.label}
+                showMessage
+              >
+                {item.description}
+              </SettingsFormSwitch>
             ))}
           </div>
         </SettingsForm>

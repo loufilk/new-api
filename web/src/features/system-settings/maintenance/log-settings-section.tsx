@@ -22,23 +22,14 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsForm,
   SettingsFormGrid,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
   SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
@@ -136,29 +127,16 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
             <h4 id={recordingTitleId} className='font-medium'>
               {t('Log recording')}
             </h4>
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='LogConsumeEnabled'
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Record quota usage')}</FormLabel>
-                    <FormDescription>
-                      {t(
-                        'Track per-request consumption to power usage analytics. Keeping this on increases database writes.'
-                      )}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </SettingsSwitchItem>
+              label={t('Record quota usage')}
+              showMessage
+            >
+              {t(
+                'Track per-request consumption to power usage analytics. Keeping this on increases database writes.'
               )}
-            />
+            </SettingsFormSwitch>
           </div>
 
           <Separator />
@@ -172,29 +150,16 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
               {t('Log search and export')}
             </h4>
             <SettingsFormGrid>
-              <FormField
+              <SettingsFormSwitch
                 control={form.control}
                 name='log_setting.user_export_enabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Allow users to export logs')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Users can download their own logs from the usage log page. Administrators can always export.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </SettingsSwitchItem>
+                label={t('Allow users to export logs')}
+                showMessage
+              >
+                {t(
+                  'Users can download their own logs from the usage log page. Administrators can always export.'
                 )}
-              />
+              </SettingsFormSwitch>
               <SettingsFormField
                 control={form.control}
                 name='log_setting.max_range_days'

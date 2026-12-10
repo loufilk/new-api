@@ -35,6 +35,7 @@ import { Switch } from '@/components/ui/switch'
 import {
   SettingsControlChildren,
   SettingsForm,
+  SettingsFormSwitch,
   SettingsSwitchContent,
   SettingsControlGroup,
   SettingsSwitchItem,
@@ -229,51 +230,29 @@ export function HeaderNavigationSection({
           />
           <div className='grid gap-4 md:grid-cols-2'>
             {simpleModules.map((module) => (
-              <FormField
+              <SettingsFormSwitch
                 key={module.key}
                 control={form.control}
                 name={module.key}
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{module.title}</FormLabel>
-                      <FormDescription>{module.description}</FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </SettingsSwitchItem>
-                )}
-              />
+                label={module.title}
+                showMessage
+              >
+                {module.description}
+              </SettingsFormSwitch>
             ))}
           </div>
 
           <div className='grid gap-4 lg:grid-cols-2'>
             {accessModules.map((module) => (
               <SettingsControlGroup key={module.enabledKey}>
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name={module.enabledKey}
-                  render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{module.title}</FormLabel>
-                        <FormDescription>{module.description}</FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </SettingsSwitchItem>
-                  )}
-                />
+                  label={module.title}
+                  showMessage
+                >
+                  {module.description}
+                </SettingsFormSwitch>
 
                 <FormField
                   control={form.control}

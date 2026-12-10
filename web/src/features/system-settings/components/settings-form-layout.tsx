@@ -29,6 +29,7 @@ import {
   FormField,
   FormItem,
   FormLabel,
+  FormMessage,
 } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -167,9 +168,11 @@ export function SettingsFormSwitch<
   name,
   label,
   children,
+  showMessage = false,
 }: Pick<ControllerProps<T, Name>, 'control' | 'name'> & {
   label: ReactNode
   children: ReactNode
+  showMessage?: boolean
 }) {
   return (
     <FormField
@@ -184,6 +187,7 @@ export function SettingsFormSwitch<
           <FormControl>
             <Switch checked={field.value} onCheckedChange={field.onChange} />
           </FormControl>
+          {showMessage ? <FormMessage /> : null}
         </SettingsSwitchItem>
       )}
     />
