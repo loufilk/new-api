@@ -18,7 +18,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -48,7 +47,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SettingsFormField } from '../components/settings-form-layout'
+import { SettingsFormInputField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { ContentListEditor } from './content-list-editor'
 import { useContentRowEditor, useContentVisibility } from './use-content-draft'
@@ -279,32 +278,23 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
             onSubmit={form.handleSubmit(handleSubmitForm)}
             className='space-y-4'
           >
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='url'
               label={t('API URL')}
-              render={({ field }) => (
-                <Input placeholder={t('https://api.example.com')} {...field} />
-              )}
+              placeholder={t('https://api.example.com')}
             />
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='route'
               label={t('Route Description')}
-              render={({ field }) => (
-                <Input placeholder={t('e.g., CN2 GIA')} {...field} />
-              )}
+              placeholder={t('e.g., CN2 GIA')}
             />
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='description'
               label={t('Description')}
-              render={({ field }) => (
-                <Input
-                  placeholder={t('e.g., Recommended for China Mainland Users')}
-                  {...field}
-                />
-              )}
+              placeholder={t('e.g., Recommended for China Mainland Users')}
             />
             <FormField
               control={form.control}

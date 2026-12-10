@@ -166,6 +166,35 @@ type SettingsTextInputProps = Omit<
   'defaultValue' | 'name' | 'onBlur' | 'onChange' | 'ref' | 'value'
 >
 
+/** Preserve the raw string field, including its value and event handlers. */
+export function SettingsFormInputField<
+  T extends FieldValues,
+  Name extends FieldPathByValue<T, string | undefined>,
+>({
+  control,
+  name,
+  label,
+  description,
+  itemClassName,
+  ...inputProps
+}: Pick<ControllerProps<T, Name>, 'control' | 'name'> &
+  SettingsTextInputProps & {
+    label: ReactNode
+    description?: ReactNode
+    itemClassName?: string
+  }) {
+  return (
+    <LabeledFormField
+      control={control}
+      name={name}
+      label={label}
+      description={description}
+      itemClassName={itemClassName}
+      render={({ field }) => <Input {...inputProps} {...field} />}
+    />
+  )
+}
+
 /** Bind a string field without forwarding a nullish value to the input. */
 export function SettingsFormTextField<
   T extends FieldValues,

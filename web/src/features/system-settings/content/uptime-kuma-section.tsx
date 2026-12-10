@@ -37,7 +37,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SettingsFormField } from '../components/settings-form-layout'
+import { SettingsFormInputField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { ContentListEditor } from './content-list-editor'
 import {
@@ -224,31 +224,21 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
             onSubmit={form.handleSubmit(handleSubmitForm)}
             className='space-y-4'
           >
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='categoryName'
               label={t('Category Name')}
               description={t(
                 'Display name for this monitoring group (max 50 characters)'
               )}
-              render={({ field }) => (
-                <Input
-                  placeholder={t('e.g., Core APIs, OpenAI, Claude')}
-                  {...field}
-                />
-              )}
+              placeholder={t('e.g., Core APIs, OpenAI, Claude')}
             />
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='url'
               label={t('Uptime Kuma URL')}
               description={t('Base URL of your Uptime Kuma instance')}
-              render={({ field }) => (
-                <Input
-                  placeholder={t('https://status.example.com')}
-                  {...field}
-                />
-              )}
+              placeholder={t('https://status.example.com')}
             />
             <FormField
               control={form.control}

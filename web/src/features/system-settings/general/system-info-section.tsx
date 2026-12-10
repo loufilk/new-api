@@ -22,7 +22,6 @@ import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
 import { Form } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
@@ -32,6 +31,7 @@ import {
   SettingsFormGrid,
   SettingsFormGridItem,
   SettingsFormField,
+  SettingsFormInputField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -149,67 +149,48 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
             />
             <FormDirtyIndicator isDirty={isDirty} />
             <SettingsFormGrid>
-              <SettingsFormField
+              <SettingsFormInputField
                 control={form.control}
                 name='SystemName'
                 label={t('System Name')}
                 description={t('The name displayed across the application')}
-                render={({ field }) => (
-                  <Input placeholder={t('New API')} {...field} />
-                )}
+                placeholder={t('New API')}
               />
 
-              <SettingsFormField
+              <SettingsFormInputField
                 control={form.control}
                 name='ServerAddress'
                 label={t('Server Address')}
                 description={t(
                   'The public URL of your server, used for OAuth callbacks, webhooks, and other external integrations'
                 )}
-                render={({ field }) => (
-                  <Input placeholder='https://yourdomain.com' {...field} />
-                )}
+                placeholder='https://yourdomain.com'
               />
 
-              <SettingsFormField
+              <SettingsFormInputField
                 control={form.control}
                 name='TaskPublicAddress'
                 label={t('Async Task Public Address')}
                 description={t(
                   'Public base URL for async task media. Supports a dedicated media domain, port, or Nginx path prefix; falls back to Server Address when empty.'
                 )}
-                render={({ field }) => (
-                  <Input
-                    placeholder='https://media.example.com/tasks'
-                    {...field}
-                  />
-                )}
+                placeholder='https://media.example.com/tasks'
               />
 
-              <SettingsFormField
+              <SettingsFormInputField
                 control={form.control}
                 name='Logo'
                 label={t('Logo URL')}
                 description={t('URL to your logo image (optional)')}
-                render={({ field }) => (
-                  <Input
-                    placeholder={t('https://example.com/logo.png')}
-                    {...field}
-                  />
-                )}
+                placeholder={t('https://example.com/logo.png')}
               />
 
-              <SettingsFormField
+              <SettingsFormInputField
                 control={form.control}
                 name='general_setting.docs_link'
                 label={t('Documentation Link')}
                 description={t('Link to your documentation site')}
-                render={({ field }) => (
-                  <Input
-                    placeholder={t('https://docs.example.com')}
-                    {...field}
-                  />
-                )}
+                placeholder={t('https://docs.example.com')}
               />
 
               <SettingsFormField

@@ -50,6 +50,7 @@ import {
   SettingsForm,
   SettingsFormSwitch,
   SettingsFormField,
+  SettingsFormInputField,
 } from '../../../components/settings-form-layout'
 import { buildOAuthCallbackUrl } from '../../oauth-callback-url'
 import {
@@ -268,37 +269,28 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
             </SettingsFormSwitch>
 
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              <SettingsFormField
+              <SettingsFormInputField
                 control={form.control}
                 name='name'
                 label={t('Provider Name')}
-                render={({ field }) => (
-                  <Input placeholder={t('e.g. My GitLab')} {...field} />
-                )}
+                placeholder={t('e.g. My GitLab')}
               />
 
-              <SettingsFormField
+              <SettingsFormInputField
                 control={form.control}
                 name='slug'
                 label={t('Slug')}
                 description={t('Used in URLs and API routes')}
-                render={({ field }) => (
-                  <Input placeholder={t('e.g. my-gitlab')} {...field} />
-                )}
+                placeholder={t('e.g. my-gitlab')}
               />
             </div>
 
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='icon'
               label={t('Icon')}
               description={t('Optional icon identifier for the login button')}
-              render={({ field }) => (
-                <Input
-                  placeholder={t('Icon identifier (e.g. github, gitlab)')}
-                  {...field}
-                />
-              )}
+              placeholder={t('Icon identifier (e.g. github, gitlab)')}
             />
           </div>
 
@@ -386,67 +378,45 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
               <DiscoveryButton form={form} />
             </div>
 
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='well_known'
               label={t('Well-Known URL')}
               description={t(
                 'OIDC discovery URL. Click "Auto-discover" to fetch endpoints automatically.'
               )}
-              render={({ field }) => (
-                <Input
-                  placeholder={t(
-                    'https://provider.com/.well-known/openid-configuration'
-                  )}
-                  {...field}
-                />
+              placeholder={t(
+                'https://provider.com/.well-known/openid-configuration'
               )}
             />
 
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='authorization_endpoint'
               label={t('Authorization Endpoint')}
-              render={({ field }) => (
-                <Input
-                  placeholder='https://provider.com/oauth/authorize'
-                  {...field}
-                />
-              )}
+              placeholder='https://provider.com/oauth/authorize'
             />
 
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='token_endpoint'
               label={t('Token Endpoint')}
-              render={({ field }) => (
-                <Input
-                  placeholder='https://provider.com/oauth/token'
-                  {...field}
-                />
-              )}
+              placeholder='https://provider.com/oauth/token'
             />
 
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='user_info_endpoint'
               label={t('User Info Endpoint')}
-              render={({ field }) => (
-                <Input placeholder='https://provider.com/api/user' {...field} />
-              )}
+              placeholder='https://provider.com/api/user'
             />
 
-            <SettingsFormField
+            <SettingsFormInputField
               control={form.control}
               name='scopes'
               label={t('Scopes')}
               description={t('Space-separated OAuth scopes')}
-              render={({ field }) => (
-                <Input
-                  placeholder={t('e.g. openid profile email')}
-                  {...field}
-                />
-              )}
+              placeholder={t('e.g. openid profile email')}
             />
           </div>
 
