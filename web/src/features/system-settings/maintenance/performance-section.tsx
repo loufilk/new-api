@@ -48,14 +48,12 @@ import {
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import {
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
+  SettingsFormSwitch,
   SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
@@ -359,22 +357,11 @@ export function PerformanceSection(props: Props) {
           </div>
 
           <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='performance_setting.disk_cache_enabled'
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Enable Disk Cache')}</FormLabel>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
-              )}
+              label={t('Enable Disk Cache')}
+              showDescription={false}
             />
             <SettingsFormField
               control={form.control}
@@ -466,22 +453,11 @@ export function PerformanceSection(props: Props) {
           </div>
 
           <div className='grid grid-cols-1 gap-4 md:grid-cols-4'>
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='performance_setting.monitor_enabled'
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Enable Performance Monitoring')}</FormLabel>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
-              )}
+              label={t('Enable Performance Monitoring')}
+              showDescription={false}
             />
             {monitorThresholds.map(([name, label, max]) => (
               <SettingsFormField

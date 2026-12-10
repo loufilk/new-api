@@ -168,10 +168,12 @@ export function SettingsFormSwitch<
   name,
   label,
   children,
+  showDescription = true,
   showMessage = false,
 }: Pick<ControllerProps<T, Name>, 'control' | 'name'> & {
   label: ReactNode
-  children: ReactNode
+  children?: ReactNode
+  showDescription?: boolean
   showMessage?: boolean
 }) {
   return (
@@ -182,7 +184,9 @@ export function SettingsFormSwitch<
         <SettingsSwitchItem>
           <SettingsSwitchContent>
             <FormLabel>{label}</FormLabel>
-            <FormDescription>{children}</FormDescription>
+            {showDescription ? (
+              <FormDescription>{children}</FormDescription>
+            ) : null}
           </SettingsSwitchContent>
           <FormControl>
             <Switch checked={field.value} onCheckedChange={field.onChange} />
