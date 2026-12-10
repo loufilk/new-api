@@ -1,0 +1,984 @@
+{
+  "platform": {
+    "host": "Windows amd64, AMD Ryzen 7 6800H",
+    "postgres": "18.6",
+    "redis": "8.8.0",
+    "go": "1.27.4",
+    "scope": "disposable local services, speed_first, hot switching disabled, mock upstream"
+  },
+  "gateway_binary_commits": {
+    "requeue": "4421124f688e8a36dd00a639cdff8059d0be0cb6",
+    "bounded-events": "24187c2240e5e29ceea241cb46b1003588b69f3e",
+    "directfinal": "0c77f3342158a1fac447baae257e39c8cc0558bd",
+    "transfer": "658e5afd29d0a8ee1a0e1339c9bf0b15bb44c7e1"
+  },
+  "gateway_method": {
+    "hot_stream_every_n_requests": 10,
+    "producer_stream_limit": 3,
+    "consumer_during_load": false,
+    "sequence": [
+      "match successful request IDs, user, token, channel and quota to pending payloads or direct receipts",
+      "stop gateway; save, restart and reload Redis; compare stream IDs and payloads",
+      "start worker; wait for drain; reconcile distinct receipts, wallet and token debits"
+    ],
+    "latencies": "Nearest-rank p95 from successful HTTP requests. finish_ms is client-observed duration. Scheduling lag is reported separately."
+  },
+  "low_rate_recovery": {
+    "hot_rpm": 480,
+    "control_rpm": 48,
+    "seconds": 15,
+    "runs": [
+      {
+        "variant": "requeue",
+        "planned": 132,
+        "http_success": 132,
+        "queued": 6,
+        "direct_receipts": 0,
+        "final_matched_receipts": 6,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 6,
+            "distinct_requests": 6,
+            "charged_quota": 84,
+            "wallet_debit": 84,
+            "token_debit": 84
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 132,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 108,
+            "first_ms_p95": 32.87,
+            "finish_ms_p95": 32.89,
+            "schedule_lag_ms_p95": 15.01
+          },
+          "hot_stream": {
+            "requests": 12,
+            "first_ms_p95": 51.71,
+            "finish_ms_p95": 2037.2,
+            "schedule_lag_ms_p95": 16.45
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 49.7,
+            "finish_ms_p95": 50.33,
+            "schedule_lag_ms_p95": 15.84
+          }
+        }
+      },
+      {
+        "variant": "bounded-events",
+        "planned": 132,
+        "http_success": 132,
+        "queued": 3,
+        "direct_receipts": 129,
+        "final_matched_receipts": 132,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 120,
+            "distinct_requests": 120,
+            "charged_quota": 1680,
+            "wallet_debit": 1680,
+            "token_debit": 1680
+          },
+          {
+            "fixture_user": 5302,
+            "receipts": 12,
+            "distinct_requests": 12,
+            "charged_quota": 168,
+            "wallet_debit": 168,
+            "token_debit": 168
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 132,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 108,
+            "first_ms_p95": 32.86,
+            "finish_ms_p95": 32.87,
+            "schedule_lag_ms_p95": 14.76
+          },
+          "hot_stream": {
+            "requests": 12,
+            "first_ms_p95": 55.71,
+            "finish_ms_p95": 2048.94,
+            "schedule_lag_ms_p95": 10.48
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 54.45,
+            "finish_ms_p95": 54.47,
+            "schedule_lag_ms_p95": 10.9
+          }
+        }
+      },
+      {
+        "variant": "bounded-events",
+        "planned": 132,
+        "http_success": 132,
+        "queued": 3,
+        "direct_receipts": 129,
+        "final_matched_receipts": 132,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 120,
+            "distinct_requests": 120,
+            "charged_quota": 1680,
+            "wallet_debit": 1680,
+            "token_debit": 1680
+          },
+          {
+            "fixture_user": 5302,
+            "receipts": 12,
+            "distinct_requests": 12,
+            "charged_quota": 168,
+            "wallet_debit": 168,
+            "token_debit": 168
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 132,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 108,
+            "first_ms_p95": 32.9,
+            "finish_ms_p95": 32.92,
+            "schedule_lag_ms_p95": 15.58
+          },
+          "hot_stream": {
+            "requests": 12,
+            "first_ms_p95": 44.41,
+            "finish_ms_p95": 2037.53,
+            "schedule_lag_ms_p95": 15.15
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 43.16,
+            "finish_ms_p95": 43.18,
+            "schedule_lag_ms_p95": 15.5
+          }
+        }
+      },
+      {
+        "variant": "requeue",
+        "planned": 132,
+        "http_success": 132,
+        "queued": 6,
+        "direct_receipts": 0,
+        "final_matched_receipts": 6,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 6,
+            "distinct_requests": 6,
+            "charged_quota": 84,
+            "wallet_debit": 84,
+            "token_debit": 84
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 132,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 108,
+            "first_ms_p95": 32.67,
+            "finish_ms_p95": 32.68,
+            "schedule_lag_ms_p95": 15.4
+          },
+          "hot_stream": {
+            "requests": 12,
+            "first_ms_p95": 52.7,
+            "finish_ms_p95": 2033.29,
+            "schedule_lag_ms_p95": 15.14
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 51.81,
+            "finish_ms_p95": 51.83,
+            "schedule_lag_ms_p95": 14.54
+          }
+        }
+      },
+      {
+        "variant": "directfinal",
+        "planned": 132,
+        "http_success": 132,
+        "queued": 3,
+        "direct_receipts": 129,
+        "final_matched_receipts": 132,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 120,
+            "distinct_requests": 120,
+            "charged_quota": 1680,
+            "wallet_debit": 1680,
+            "token_debit": 1680
+          },
+          {
+            "fixture_user": 5302,
+            "receipts": 12,
+            "distinct_requests": 12,
+            "charged_quota": 168,
+            "wallet_debit": 168,
+            "token_debit": 168
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 132,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 108,
+            "first_ms_p95": 32.86,
+            "finish_ms_p95": 32.89,
+            "schedule_lag_ms_p95": 15.0
+          },
+          "hot_stream": {
+            "requests": 12,
+            "first_ms_p95": 44.73,
+            "finish_ms_p95": 2037.89,
+            "schedule_lag_ms_p95": 15.47
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 43.54,
+            "finish_ms_p95": 43.56,
+            "schedule_lag_ms_p95": 14.94
+          }
+        }
+      }
+    ]
+  },
+  "direct_settlement": {
+    "benchmark": "BenchmarkSpeedBillingDirectAtCapacity",
+    "workload": "128 distinct wallet charges per op, one user, full stream, native Redis and PostgreSQL; assertions on distinct receipt primary keys, wallet and token balances",
+    "baseline": "24187c2240e5e29ceea241cb46b1003588b69f3e",
+    "candidate": "0c77f3342158a1fac447baae257e39c8cc0558bd",
+    "samples": {
+      "old1": {
+        "1": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 586.7339,
+            "allocated_bytes_per_op": 15576992,
+            "allocations_per_op": 182325,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 709.99845,
+            "allocated_bytes_per_op": 15574084,
+            "allocations_per_op": 182525,
+            "commits_per_op": 128.0
+          }
+        ],
+        "32": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 515.88445,
+            "allocated_bytes_per_op": 17361468,
+            "allocations_per_op": 186805,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 522.9279,
+            "allocated_bytes_per_op": 17322988,
+            "allocations_per_op": 186706,
+            "commits_per_op": 128.0
+          }
+        ],
+        "128": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 533.41485,
+            "allocated_bytes_per_op": 18668280,
+            "allocations_per_op": 191319,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 535.28655,
+            "allocated_bytes_per_op": 18796952,
+            "allocations_per_op": 191347,
+            "commits_per_op": 128.0
+          }
+        ]
+      },
+      "new1": {
+        "1": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 712.9403,
+            "allocated_bytes_per_op": 15702084,
+            "allocations_per_op": 185429,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 713.6032,
+            "allocated_bytes_per_op": 15665580,
+            "allocations_per_op": 185332,
+            "commits_per_op": 128.0
+          }
+        ],
+        "32": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 74.01405,
+            "allocated_bytes_per_op": 5383680,
+            "allocations_per_op": 55067,
+            "commits_per_op": 8.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 64.5907,
+            "allocated_bytes_per_op": 5372360,
+            "allocations_per_op": 55051,
+            "commits_per_op": 8.0
+          }
+        ],
+        "128": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 47.71035,
+            "allocated_bytes_per_op": 5716440,
+            "allocations_per_op": 52636,
+            "commits_per_op": 2.5
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 51.3317,
+            "allocated_bytes_per_op": 5700892,
+            "allocations_per_op": 52585,
+            "commits_per_op": 2.5
+          }
+        ]
+      },
+      "new2": {
+        "1": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 691.03425,
+            "allocated_bytes_per_op": 15676056,
+            "allocations_per_op": 185379,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 697.8022,
+            "allocated_bytes_per_op": 15690956,
+            "allocations_per_op": 185380,
+            "commits_per_op": 128.0
+          }
+        ],
+        "32": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 70.4337,
+            "allocated_bytes_per_op": 5356256,
+            "allocations_per_op": 55030,
+            "commits_per_op": 8.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 70.31045,
+            "allocated_bytes_per_op": 5352852,
+            "allocations_per_op": 55039,
+            "commits_per_op": 8.0
+          }
+        ],
+        "128": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 48.88105,
+            "allocated_bytes_per_op": 5797928,
+            "allocations_per_op": 52608,
+            "commits_per_op": 2.5
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 49.14485,
+            "allocated_bytes_per_op": 5747152,
+            "allocations_per_op": 53029,
+            "commits_per_op": 3.0
+          }
+        ]
+      },
+      "old2": {
+        "1": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 711.7381,
+            "allocated_bytes_per_op": 15641320,
+            "allocations_per_op": 185237,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 708.1818,
+            "allocated_bytes_per_op": 15590092,
+            "allocations_per_op": 185164,
+            "commits_per_op": 128.0
+          }
+        ],
+        "32": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 503.26565,
+            "allocated_bytes_per_op": 17629996,
+            "allocations_per_op": 189876,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 531.9658,
+            "allocated_bytes_per_op": 17590576,
+            "allocations_per_op": 189572,
+            "commits_per_op": 128.0
+          }
+        ],
+        "128": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 561.12915,
+            "allocated_bytes_per_op": 18807696,
+            "allocations_per_op": 191704,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 560.23535,
+            "allocated_bytes_per_op": 18928772,
+            "allocations_per_op": 191736,
+            "commits_per_op": 128.0
+          }
+        ]
+      },
+      "newfinal": {
+        "1": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 704.9691,
+            "allocated_bytes_per_op": 15708980,
+            "allocations_per_op": 185389,
+            "commits_per_op": 128.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 687.6547,
+            "allocated_bytes_per_op": 15693656,
+            "allocations_per_op": 185348,
+            "commits_per_op": 128.0
+          }
+        ],
+        "32": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 70.9118,
+            "allocated_bytes_per_op": 5379796,
+            "allocations_per_op": 55025,
+            "commits_per_op": 8.0
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 68.749,
+            "allocated_bytes_per_op": 5341872,
+            "allocations_per_op": 55036,
+            "commits_per_op": 8.0
+          }
+        ],
+        "128": [
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 45.9605,
+            "allocated_bytes_per_op": 5750244,
+            "allocations_per_op": 52602,
+            "commits_per_op": 2.5
+          },
+          {
+            "iterations": 2,
+            "ms_per_128_charges": 50.1605,
+            "allocated_bytes_per_op": 5829968,
+            "allocations_per_op": 52869,
+            "commits_per_op": 3.0
+          }
+        ]
+      }
+    },
+    "order": "old1 / new1 / new2 / old2. newfinal repeats the candidate after fixing independent caller deadlines."
+  },
+  "worker_failure": {
+    "benchmark": "BenchmarkSpeedBillingRedisWorkerFailure",
+    "workload": "1 or 256 source records per operation, one attempt, forced DB timeout; verify each source ID reaches quarantine and leaves the PEL",
+    "baseline_worker": "7995ab5cc",
+    "pipeline_worker": "0dbc7be59",
+    "ownership_checked_worker": "658e5afd29d0a8ee1a0e1339c9bf0b15bb44c7e1",
+    "samples": {
+      "old": {
+        "1": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.5135,
+            "allocated_bytes_per_op": 21342,
+            "allocations_per_op": 209
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.32912,
+            "allocated_bytes_per_op": 19264,
+            "allocations_per_op": 189
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.5695,
+            "allocated_bytes_per_op": 16788,
+            "allocations_per_op": 180
+          }
+        ],
+        "256": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 142.60736,
+            "allocated_bytes_per_op": 1352137,
+            "allocations_per_op": 15191
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 149.77626,
+            "allocated_bytes_per_op": 1352244,
+            "allocations_per_op": 15192
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 146.26588,
+            "allocated_bytes_per_op": 1368588,
+            "allocations_per_op": 15265
+          }
+        ]
+      },
+      "new": {
+        "1": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.39156,
+            "allocated_bytes_per_op": 21873,
+            "allocations_per_op": 217
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.41832,
+            "allocated_bytes_per_op": 18392,
+            "allocations_per_op": 181
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.30786,
+            "allocated_bytes_per_op": 17724,
+            "allocations_per_op": 189
+          }
+        ],
+        "256": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 22.43234,
+            "allocated_bytes_per_op": 1221238,
+            "allocations_per_op": 5852
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 21.52778,
+            "allocated_bytes_per_op": 1221665,
+            "allocations_per_op": 5855
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 22.42722,
+            "allocated_bytes_per_op": 1223614,
+            "allocations_per_op": 5859
+          }
+        ]
+      },
+      "new2": {
+        "1": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.60126,
+            "allocated_bytes_per_op": 21409,
+            "allocations_per_op": 213
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.43236,
+            "allocated_bytes_per_op": 16497,
+            "allocations_per_op": 177
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.52172,
+            "allocated_bytes_per_op": 17622,
+            "allocations_per_op": 189
+          }
+        ],
+        "256": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 20.15914,
+            "allocated_bytes_per_op": 1221217,
+            "allocations_per_op": 5854
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 21.48036,
+            "allocated_bytes_per_op": 1224281,
+            "allocations_per_op": 5864
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 18.96258,
+            "allocated_bytes_per_op": 1221457,
+            "allocations_per_op": 5857
+          }
+        ]
+      },
+      "old2": {
+        "1": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.4131,
+            "allocated_bytes_per_op": 21153,
+            "allocations_per_op": 209
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.40334,
+            "allocated_bytes_per_op": 15040,
+            "allocations_per_op": 177
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.35006,
+            "allocated_bytes_per_op": 17150,
+            "allocations_per_op": 182
+          }
+        ],
+        "256": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 146.63664,
+            "allocated_bytes_per_op": 1357950,
+            "allocations_per_op": 15192
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 143.98694,
+            "allocated_bytes_per_op": 1348356,
+            "allocations_per_op": 15134
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 142.95972,
+            "allocated_bytes_per_op": 1357441,
+            "allocations_per_op": 15188
+          }
+        ]
+      },
+      "final": {
+        "1": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.34818,
+            "allocated_bytes_per_op": 20201,
+            "allocations_per_op": 194
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.40022,
+            "allocated_bytes_per_op": 13980,
+            "allocations_per_op": 161
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 1.27572,
+            "allocated_bytes_per_op": 19008,
+            "allocations_per_op": 176
+          }
+        ],
+        "256": [
+          {
+            "iterations": 5,
+            "ms_per_batch": 38.35112,
+            "allocated_bytes_per_op": 1104073,
+            "allocations_per_op": 7332
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 35.29526,
+            "allocated_bytes_per_op": 1104137,
+            "allocations_per_op": 7334
+          },
+          {
+            "iterations": 5,
+            "ms_per_batch": 36.53764,
+            "allocated_bytes_per_op": 1106273,
+            "allocations_per_op": 7338
+          }
+        ]
+      }
+    }
+  },
+  "validation": {
+    "postgres_redis_race": {
+      "count": 3,
+      "tests": [
+        "TestSpeedBillingConcurrentReplayMovesOneDelivery",
+        "TestSpeedBillingDeadLetterCapacityAcknowledgesOnlyStoredDeliveries",
+        "TestSpeedBillingDeadLetterCapacityKeepsSourceUntilAccepted",
+        "TestSpeedBillingDeadLetterOnlyCurrentConsumerCanMove",
+        "TestSpeedBillingDirectFollowerWithLaterDeadline",
+        "TestSpeedBillingDirectOverlapIsolatesOutcomes",
+        "TestSpeedBillingHotSwitchStartupRejectsMissingConsumerPermissions",
+        "TestSpeedBillingHotSwitchStartupRetainsFirstPendingRead",
+        "TestSpeedBillingPendingCapacityPreservesAcceptedEvents",
+        "TestSpeedBillingPostgresBatchAndReplay",
+        "TestSpeedBillingPostgresDebtTopupAcrossStrictSwitch",
+        "TestSpeedBillingPostgresDetailRetention",
+        "TestSpeedBillingPostgresDoesNotReuseExpiredOrRevokedBonus",
+        "TestSpeedBillingPostgresRollbackAndOriginalAccountRefund",
+        "TestSpeedBillingPostgresSubscriptionPeriod",
+        "TestSpeedBillingRedisOutputEstimateAdmissionCapacity",
+        "TestSpeedBillingRedisPendingRecoveryAndDrain",
+        "TestSpeedBillingRedisReservation",
+        "TestSpeedBillingRetriesRecoveredQueueAfterDatabaseTimeout",
+        "TestSpeedBillingRetryBudgetIsPerDelivery",
+        "TestSpeedBillingSchemaReadinessPostgresDoesNotWrite",
+        "TestSpeedBillingSchemaReadinessPostgresRejectsIncompleteUpgrade",
+        "TestSpeedBillingUsagePostgresProjectionAndExactStatistics",
+        "TestSpeedBillingUsagePostgresRetainedTotalsAndReceiptEdges"
+      ]
+    },
+    "settings": {
+      "matched_field_and_control_JSX": 124,
+      "settings_modules": 34,
+      "matched_boolean_fields": 47,
+      "boolean_modules": 21,
+      "vitest_files": 57,
+      "vitest_tests": 538,
+      "typescript_build": true,
+      "rsbuild_production": true
+    }
+  },
+  "overflow_http": {
+    "hot_rpm": 6000,
+    "control_rpm": 60,
+    "seconds": 12,
+    "runs": [
+      {
+        "variant": "bounded-events",
+        "planned": 1212,
+        "http_success": 1212,
+        "queued": 3,
+        "direct_receipts": 1209,
+        "final_matched_receipts": 1212,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 1200,
+            "distinct_requests": 1200,
+            "charged_quota": 16800,
+            "wallet_debit": 16800,
+            "token_debit": 16800
+          },
+          {
+            "fixture_user": 5302,
+            "receipts": 12,
+            "distinct_requests": 12,
+            "charged_quota": 168,
+            "wallet_debit": 168,
+            "token_debit": 168
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 1212,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 1080,
+            "first_ms_p95": 33.68,
+            "finish_ms_p95": 33.7,
+            "schedule_lag_ms_p95": 13.55
+          },
+          "hot_stream": {
+            "requests": 120,
+            "first_ms_p95": 33.18,
+            "finish_ms_p95": 2029.59,
+            "schedule_lag_ms_p95": 12.89
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 45.16,
+            "finish_ms_p95": 45.18,
+            "schedule_lag_ms_p95": 11.79
+          }
+        }
+      },
+      {
+        "variant": "transfer",
+        "planned": 1212,
+        "http_success": 1212,
+        "queued": 3,
+        "direct_receipts": 1209,
+        "final_matched_receipts": 1212,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 1200,
+            "distinct_requests": 1200,
+            "charged_quota": 16800,
+            "wallet_debit": 16800,
+            "token_debit": 16800
+          },
+          {
+            "fixture_user": 5302,
+            "receipts": 12,
+            "distinct_requests": 12,
+            "charged_quota": 168,
+            "wallet_debit": 168,
+            "token_debit": 168
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 1212,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 1080,
+            "first_ms_p95": 33.21,
+            "finish_ms_p95": 33.23,
+            "schedule_lag_ms_p95": 13.4
+          },
+          "hot_stream": {
+            "requests": 120,
+            "first_ms_p95": 32.85,
+            "finish_ms_p95": 2029.11,
+            "schedule_lag_ms_p95": 13.17
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 48.25,
+            "finish_ms_p95": 48.26,
+            "schedule_lag_ms_p95": 12.95
+          }
+        }
+      },
+      {
+        "variant": "transfer",
+        "planned": 1212,
+        "http_success": 1212,
+        "queued": 3,
+        "direct_receipts": 1209,
+        "final_matched_receipts": 1212,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 1200,
+            "distinct_requests": 1200,
+            "charged_quota": 16800,
+            "wallet_debit": 16800,
+            "token_debit": 16800
+          },
+          {
+            "fixture_user": 5302,
+            "receipts": 12,
+            "distinct_requests": 12,
+            "charged_quota": 168,
+            "wallet_debit": 168,
+            "token_debit": 168
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 1212,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 1080,
+            "first_ms_p95": 33.32,
+            "finish_ms_p95": 33.34,
+            "schedule_lag_ms_p95": 13.38
+          },
+          "hot_stream": {
+            "requests": 120,
+            "first_ms_p95": 33.03,
+            "finish_ms_p95": 2030.7,
+            "schedule_lag_ms_p95": 14.16
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 37.65,
+            "finish_ms_p95": 37.67,
+            "schedule_lag_ms_p95": 14.85
+          }
+        }
+      },
+      {
+        "variant": "bounded-events",
+        "planned": 1212,
+        "http_success": 1212,
+        "queued": 3,
+        "direct_receipts": 1209,
+        "final_matched_receipts": 1212,
+        "balances": [
+          {
+            "fixture_user": 5301,
+            "receipts": 1200,
+            "distinct_requests": 1200,
+            "charged_quota": 16800,
+            "wallet_debit": 16800,
+            "token_debit": 16800
+          },
+          {
+            "fixture_user": 5302,
+            "receipts": 12,
+            "distinct_requests": 12,
+            "charged_quota": 168,
+            "wallet_debit": 168,
+            "token_debit": 168
+          }
+        ],
+        "redis_reload_preserved_payloads": true,
+        "upstream_attempts": 1212,
+        "duplicate_mock_ids": 0,
+        "latency": {
+          "hot_short": {
+            "requests": 1080,
+            "first_ms_p95": 33.44,
+            "finish_ms_p95": 33.45,
+            "schedule_lag_ms_p95": 13.45
+          },
+          "hot_stream": {
+            "requests": 120,
+            "first_ms_p95": 33.3,
+            "finish_ms_p95": 2027.42,
+            "schedule_lag_ms_p95": 14.1
+          },
+          "control": {
+            "requests": 12,
+            "first_ms_p95": 41.06,
+            "finish_ms_p95": 41.08,
+            "schedule_lag_ms_p95": 15.42
+          }
+        }
+      }
+    ]
+  }
+}
