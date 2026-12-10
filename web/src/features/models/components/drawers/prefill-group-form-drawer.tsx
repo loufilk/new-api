@@ -43,6 +43,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
@@ -217,48 +218,31 @@ export function PrefillGroupFormDrawer({
                 </p>
               </div>
 
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='name'
+                label={t('Group Name')}
+                description={t('Give this group a recognizable name.')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Group Name')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('Premium chat models')}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Give this group a recognizable name.')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input placeholder={t('Premium chat models')} {...field} />
                 )}
               />
 
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='description'
+                label={t('Description')}
+                description={t(
+                  'Make it easier for teammates to pick the right group.'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Description')}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder={t(
-                          'Optional notes about when to use this group'
-                        )}
-                        rows={3}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Make it easier for teammates to pick the right group.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Textarea
+                    placeholder={t(
+                      'Optional notes about when to use this group'
+                    )}
+                    rows={3}
+                    {...field}
+                  />
                 )}
               />
             </SideDrawerSection>

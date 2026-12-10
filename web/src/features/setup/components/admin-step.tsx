@@ -32,6 +32,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 
@@ -65,25 +66,20 @@ export function AdminStep({ form, rootInitialized }: AdminStepProps) {
 
   return (
     <div className='grid gap-4 sm:grid-cols-2'>
-      <FormField
+      <LabeledFormField
         control={form.control}
         name='username'
+        label={t('Administrator username')}
         render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t('Administrator username')}</FormLabel>
-            <FormControl>
-              <Input
-                {...field}
-                placeholder={t('Choose a username')}
-                autoComplete='username'
-                onChange={(event) => {
-                  form.clearErrors('username')
-                  field.onChange(event)
-                }}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
+          <Input
+            {...field}
+            placeholder={t('Choose a username')}
+            autoComplete='username'
+            onChange={(event) => {
+              form.clearErrors('username')
+              field.onChange(event)
+            }}
+          />
         )}
       />
 

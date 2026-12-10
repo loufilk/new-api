@@ -41,6 +41,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
@@ -198,33 +199,21 @@ export function VendorMutateDialog(props: {
                           </FormItem>
                         )}
                       />
-                      <FormField
+                      <LabeledFormField
                         control={form.control}
                         name='description'
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('Description')}</FormLabel>
-                            <FormControl>
-                              <Textarea rows={4} {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
+                        label={t('Description')}
+                        render={({ field }) => <Textarea rows={4} {...field} />}
                       />
-                      <FormField
+                      <LabeledFormField
                         control={form.control}
                         name='icon'
+                        label={t('Icon')}
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('Icon')}</FormLabel>
-                            <FormControl>
-                              <LobeIconField
-                                value={field.value ?? ''}
-                                onChange={field.onChange}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
+                          <LobeIconField
+                            value={field.value ?? ''}
+                            onChange={field.onChange}
+                          />
                         )}
                       />
                       {query.data && id && (

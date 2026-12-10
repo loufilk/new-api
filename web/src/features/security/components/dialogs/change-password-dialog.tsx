@@ -38,6 +38,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import { changeAccountPassword } from '@/features/profile/api'
@@ -199,21 +200,16 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
             className='space-y-4'
           >
             {hasPassword && (
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='originalPassword'
+                label={t('Current Password')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Current Password')}</FormLabel>
-                    <FormControl>
-                      <PasswordInput
-                        {...field}
-                        autoComplete='current-password'
-                        disabled={security.pending}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <PasswordInput
+                    {...field}
+                    autoComplete='current-password'
+                    disabled={security.pending}
+                  />
                 )}
               />
             )}

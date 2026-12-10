@@ -42,6 +42,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
@@ -970,51 +971,37 @@ export function PaymentSettingsSection({
                 </div>
 
                 <div className='grid gap-6 md:grid-cols-2'>
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='Price'
+                    label={t('Price (local currency / USD)')}
+                    description={t(
+                      'How much to charge for each US dollar of balance (Epay)'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          {t('Price (local currency / USD)')}
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            step='0.01'
-                            min={0}
-                            {...safeNumberFieldProps(field)}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'How much to charge for each US dollar of balance (Epay)'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        type='number'
+                        step='0.01'
+                        min={0}
+                        {...safeNumberFieldProps(field)}
+                      />
                     )}
                   />
 
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='MinTopUp'
+                    label={t('Minimum top-up (USD)')}
+                    description={t(
+                      'Smallest USD amount users can recharge (Epay)'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Minimum top-up (USD)')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            step='0.01'
-                            min={0}
-                            {...safeNumberFieldProps(field)}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Smallest USD amount users can recharge (Epay)')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        type='number'
+                        step='0.01'
+                        min={0}
+                        {...safeNumberFieldProps(field)}
+                      />
                     )}
                   />
                 </div>
@@ -1225,74 +1212,51 @@ export function PaymentSettingsSection({
                 </Alert>
 
                 <div className='grid gap-6 md:grid-cols-2'>
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='PayAddress'
+                    label={t('Epay endpoint')}
+                    description={t(
+                      'Base address provided by your Epay service'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Epay endpoint')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder={t('https://pay.example.com')}
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(event.target.value)
-                            }
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Base address provided by your Epay service')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        placeholder={t('https://pay.example.com')}
+                        {...field}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      />
                     )}
                   />
 
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='CustomCallbackAddress'
+                    label={t('Callback address')}
+                    description={t(
+                      'Only enter the site origin, for example https://api.example.com. Do not include any path such as /api/user/epay/notify. Leave blank to use the server address.'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Callback address')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder={t('https://gateway.example.com')}
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(event.target.value)
-                            }
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'Only enter the site origin, for example https://api.example.com. Do not include any path such as /api/user/epay/notify. Leave blank to use the server address.'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        placeholder={t('https://gateway.example.com')}
+                        {...field}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      />
                     )}
                   />
                 </div>
 
                 <div className='grid gap-6 md:grid-cols-2 md:items-start'>
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='EpayId'
+                    label={t('Epay merchant ID')}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Epay merchant ID')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder='10001'
-                            autoComplete='off'
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(event.target.value)
-                            }
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        placeholder='10001'
+                        autoComplete='off'
+                        {...field}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      />
                     )}
                   />
 
@@ -1335,75 +1299,56 @@ export function PaymentSettingsSection({
 
                 {currentFormValues.EpaySignType === 'RSA' ? (
                   <div className='grid gap-6 md:grid-cols-2 md:items-start'>
-                    <FormField
+                    <LabeledFormField
                       control={form.control}
                       name='EpayMerchantPrivateKey'
+                      label={t('Merchant private key')}
+                      description={t('Leave blank to keep the existing key')}
                       render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Merchant private key')}</FormLabel>
-                          <FormControl>
-                            <Textarea
-                              rows={4}
-                              placeholder='MIIEvQIBADANBgkqhkiG9w0BAQEFAASC...'
-                              autoComplete='off'
-                              spellCheck={false}
-                              className='font-mono text-xs break-all'
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormDescription>
-                            {t('Leave blank to keep the existing key')}
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
+                        <Textarea
+                          rows={4}
+                          placeholder='MIIEvQIBADANBgkqhkiG9w0BAQEFAASC...'
+                          autoComplete='off'
+                          spellCheck={false}
+                          className='font-mono text-xs break-all'
+                          {...field}
+                        />
                       )}
                     />
 
-                    <FormField
+                    <LabeledFormField
                       control={form.control}
                       name='EpayPlatformPublicKey'
+                      label={t('Platform public key')}
                       render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Platform public key')}</FormLabel>
-                          <FormControl>
-                            <Textarea
-                              rows={4}
-                              placeholder='MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A...'
-                              autoComplete='off'
-                              spellCheck={false}
-                              className='font-mono text-xs break-all'
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
+                        <Textarea
+                          rows={4}
+                          placeholder='MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A...'
+                          autoComplete='off'
+                          spellCheck={false}
+                          className='font-mono text-xs break-all'
+                          {...field}
+                        />
                       )}
                     />
                   </div>
                 ) : (
                   <div className='grid gap-6 md:grid-cols-2'>
-                    <FormField
+                    <LabeledFormField
                       control={form.control}
                       name='EpayKey'
+                      label={t('Epay secret key')}
+                      description={t('Leave blank unless rotating the secret')}
                       render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Epay secret key')}</FormLabel>
-                          <FormControl>
-                            <Input
-                              type='password'
-                              placeholder={t('Enter new key to update')}
-                              autoComplete='new-password'
-                              {...field}
-                              onChange={(event) =>
-                                field.onChange(event.target.value)
-                              }
-                            />
-                          </FormControl>
-                          <FormDescription>
-                            {t('Leave blank unless rotating the secret')}
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
+                        <Input
+                          type='password'
+                          placeholder={t('Enter new key to update')}
+                          autoComplete='new-password'
+                          {...field}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                        />
                       )}
                     />
                   </div>
@@ -1456,126 +1401,85 @@ export function PaymentSettingsSection({
                 </div>
 
                 <div className='grid gap-6 md:grid-cols-3'>
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='StripeApiSecret'
+                    label={t('API secret')}
+                    description={t(
+                      'Stripe API key (leave blank unless updating)'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('API secret')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type='password'
-                            placeholder={t('sk_xxx or rk_xxx')}
-                            autoComplete='new-password'
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(event.target.value)
-                            }
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Stripe API key (leave blank unless updating)')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        type='password'
+                        placeholder={t('sk_xxx or rk_xxx')}
+                        autoComplete='new-password'
+                        {...field}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      />
                     )}
                   />
 
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='StripeWebhookSecret'
+                    label={t('Webhook secret')}
+                    description={t(
+                      'Webhook signing secret (leave blank unless updating)'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Webhook secret')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type='password'
-                            placeholder={t('whsec_xxx')}
-                            autoComplete='new-password'
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(event.target.value)
-                            }
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'Webhook signing secret (leave blank unless updating)'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        type='password'
+                        placeholder={t('whsec_xxx')}
+                        autoComplete='new-password'
+                        {...field}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      />
                     )}
                   />
 
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='StripePriceId'
+                    label={t('Price ID')}
+                    description={t('Stripe product price ID')}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Price ID')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder={t('price_xxx')}
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(event.target.value)
-                            }
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Stripe product price ID')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        placeholder={t('price_xxx')}
+                        {...field}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      />
                     )}
                   />
                 </div>
 
                 <div className='grid gap-6 md:grid-cols-3'>
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='StripeUnitPrice'
+                    label={t('Unit price (local currency / USD)')}
+                    description={t('e.g., 8 means 8 local currency per USD')}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          {t('Unit price (local currency / USD)')}
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            step='0.01'
-                            min={0}
-                            {...safeNumberFieldProps(field)}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t('e.g., 8 means 8 local currency per USD')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        type='number'
+                        step='0.01'
+                        min={0}
+                        {...safeNumberFieldProps(field)}
+                      />
                     )}
                   />
 
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='StripeMinTopUp'
+                    label={t('Minimum top-up (USD)')}
+                    description={t('Minimum recharge amount in USD')}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Minimum top-up (USD)')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            step='0.01'
-                            min={0}
-                            {...safeNumberFieldProps(field)}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Minimum recharge amount in USD')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        type='number'
+                        step='0.01'
+                        min={0}
+                        {...safeNumberFieldProps(field)}
+                      />
                     )}
                   />
 
@@ -1615,55 +1519,39 @@ export function PaymentSettingsSection({
                 </div>
 
                 <div className='grid gap-6 md:grid-cols-2'>
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='CreemApiKey'
+                    label={t('API Key')}
+                    description={t(
+                      'Creem API key (leave blank unless updating)'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('API Key')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type='password'
-                            placeholder={t('Enter Creem API key')}
-                            autoComplete='new-password'
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(event.target.value)
-                            }
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Creem API key (leave blank unless updating)')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        type='password'
+                        placeholder={t('Enter Creem API key')}
+                        autoComplete='new-password'
+                        {...field}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      />
                     )}
                   />
 
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='CreemWebhookSecret'
+                    label={t('Webhook Secret')}
+                    description={t(
+                      'Webhook signing secret (leave blank unless updating)'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Webhook Secret')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type='password'
-                            placeholder={t('Enter webhook secret')}
-                            autoComplete='new-password'
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(event.target.value)
-                            }
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'Webhook signing secret (leave blank unless updating)'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        type='password'
+                        placeholder={t('Enter webhook secret')}
+                        autoComplete='new-password'
+                        {...field}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      />
                     )}
                   />
                 </div>

@@ -25,11 +25,11 @@ import { PermissionMatrix } from '@/components/permission-matrix'
 import { Button } from '@/components/ui/button'
 import {
   Form,
-  FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
@@ -140,18 +140,11 @@ export function AccessTokenEditDialog(props: AccessTokenEditDialogProps) {
           className='space-y-5 py-2'
           onSubmit={form.handleSubmit(submit)}
         >
-          <FormField
+          <LabeledFormField
             control={form.control}
             name='name'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Token name')}</FormLabel>
-                <FormControl>
-                  <Input {...field} autoComplete='off' />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            label={t('Token name')}
+            render={({ field }) => <Input {...field} autoComplete='off' />}
           />
           <FormField
             control={form.control}

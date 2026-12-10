@@ -33,6 +33,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
@@ -235,23 +236,18 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
             onSubmit={form.handleSubmit(submit)}
             className='space-y-4'
           >
-            <FormField
+            <LabeledFormField
               control={form.control}
               name='email'
+              label={t('Email Address')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Email Address')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      type='email'
-                      autoComplete='email'
-                      disabled={security.pending || Boolean(flow)}
-                      placeholder={t('Enter your email')}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  {...field}
+                  type='email'
+                  autoComplete='email'
+                  disabled={security.pending || Boolean(flow)}
+                  placeholder={t('Enter your email')}
+                />
               )}
             />
             {flow && (
@@ -263,23 +259,18 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
                       : 'Confirm the verification code sent to your new email address.'
                   )}
                 </p>
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='newCode'
+                  label={t('New email verification code')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('New email verification code')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          inputMode='numeric'
-                          autoComplete='one-time-code'
-                          maxLength={6}
-                          disabled={security.pending || expired}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      {...field}
+                      inputMode='numeric'
+                      autoComplete='one-time-code'
+                      maxLength={6}
+                      disabled={security.pending || expired}
+                    />
                   )}
                 />
                 {flow.old_email_required && (

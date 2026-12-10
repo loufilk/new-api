@@ -35,6 +35,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { login } from '@/features/auth/api'
@@ -293,20 +294,15 @@ export function UserAuthForm({
         {passwordLoginEnabled && (
           <>
             {/* Username Field */}
-            <FormField
+            <LabeledFormField
               control={form.control}
               name='username'
+              label={t('Username or Email')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Username or Email')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('Enter your username or email')}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t('Enter your username or email')}
+                  {...field}
+                />
               )}
             />
 

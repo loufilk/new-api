@@ -283,6 +283,35 @@ function FormMessage({ className, ...props }: React.ComponentProps<'p'>) {
   )
 }
 
+/** Keep the field's label, validation message and optional help linked to its control. */
+function LabeledFormField<T extends FieldValues, Name extends FieldPath<T>>({
+  control,
+  name,
+  label,
+  description,
+  render,
+}: Pick<ControllerProps<T, Name>, 'control' | 'name' | 'render'> & {
+  label: React.ReactNode
+  description?: React.ReactNode
+}) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={(state) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>{render(state)}</FormControl>
+          {description !== undefined && (
+            <FormDescription>{description}</FormDescription>
+          )}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  )
+}
+
 export {
   useFormField,
   Form,
@@ -292,4 +321,5 @@ export {
   FormDescription,
   FormMessage,
   FormField,
+  LabeledFormField,
 }

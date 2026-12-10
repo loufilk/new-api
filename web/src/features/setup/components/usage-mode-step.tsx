@@ -21,13 +21,7 @@ import type { ComponentType } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { LabeledFormField } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { cn } from '@/lib/utils'
@@ -71,58 +65,53 @@ export function UsageModeStep({ form }: UsageModeStepProps) {
   const { t } = useTranslation()
 
   return (
-    <FormField
+    <LabeledFormField
       control={form.control}
       name='usageMode'
+      label={t('How will you use the platform?')}
       render={({ field }) => (
-        <FormItem>
-          <FormLabel>{t('How will you use the platform?')}</FormLabel>
-          <FormControl>
-            <RadioGroup
-              value={field.value}
-              onValueChange={(value) => {
-                form.clearErrors('usageMode')
-                field.onChange(value as SetupUsageMode)
-              }}
-              className='grid gap-3 sm:grid-cols-3'
-            >
-              {USAGE_MODE_OPTIONS.map(
-                ({ value, titleKey, descriptionKey, icon: Icon }) => {
-                  return (
-                    <Label
-                      key={value}
-                      htmlFor={`usage-mode-${value}`}
-                      className={cn(
-                        'hover:border-primary/40 focus-within:border-primary/50 has-data-[checked]:border-primary has-data-[checked]:ring-primary/20 group bg-card border-muted flex cursor-pointer flex-col gap-3 rounded-xl border p-4 font-normal transition-all has-data-[checked]:ring-2'
-                      )}
-                    >
-                      <div className='flex items-center gap-3'>
-                        <RadioGroupItem
-                          id={`usage-mode-${value}`}
-                          value={value}
-                          className='mt-1'
-                        />
-                        <div>
-                          <Label
-                            htmlFor={`usage-mode-${value}`}
-                            className='text-base leading-none font-semibold'
-                          >
-                            {t(titleKey)}
-                          </Label>
-                          <p className='text-muted-foreground mt-2 text-sm'>
-                            {t(descriptionKey)}
-                          </p>
-                        </div>
-                        <Icon className='text-muted-foreground/70 group-hover:text-primary group-focus-within:text-primary group-has-data-[checked]:text-primary ml-auto size-5 shrink-0 transition' />
-                      </div>
-                    </Label>
-                  )
-                }
-              )}
-            </RadioGroup>
-          </FormControl>
-          <FormMessage />
-        </FormItem>
+        <RadioGroup
+          value={field.value}
+          onValueChange={(value) => {
+            form.clearErrors('usageMode')
+            field.onChange(value as SetupUsageMode)
+          }}
+          className='grid gap-3 sm:grid-cols-3'
+        >
+          {USAGE_MODE_OPTIONS.map(
+            ({ value, titleKey, descriptionKey, icon: Icon }) => {
+              return (
+                <Label
+                  key={value}
+                  htmlFor={`usage-mode-${value}`}
+                  className={cn(
+                    'hover:border-primary/40 focus-within:border-primary/50 has-data-[checked]:border-primary has-data-[checked]:ring-primary/20 group bg-card border-muted flex cursor-pointer flex-col gap-3 rounded-xl border p-4 font-normal transition-all has-data-[checked]:ring-2'
+                  )}
+                >
+                  <div className='flex items-center gap-3'>
+                    <RadioGroupItem
+                      id={`usage-mode-${value}`}
+                      value={value}
+                      className='mt-1'
+                    />
+                    <div>
+                      <Label
+                        htmlFor={`usage-mode-${value}`}
+                        className='text-base leading-none font-semibold'
+                      >
+                        {t(titleKey)}
+                      </Label>
+                      <p className='text-muted-foreground mt-2 text-sm'>
+                        {t(descriptionKey)}
+                      </p>
+                    </div>
+                    <Icon className='text-muted-foreground/70 group-hover:text-primary group-focus-within:text-primary group-has-data-[checked]:text-primary ml-auto size-5 shrink-0 transition' />
+                  </div>
+                </Label>
+              )
+            }
+          )}
+        </RadioGroup>
       )}
     />
   )

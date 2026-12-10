@@ -38,6 +38,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { register } from '@/features/auth/api'
@@ -205,17 +206,12 @@ export function SignUpForm({
         {...props}
       >
         {/* Username Field */}
-        <FormField
+        <LabeledFormField
           control={form.control}
           name='username'
+          label={t('Username')}
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Username')}</FormLabel>
-              <FormControl>
-                <Input placeholder={t('Enter your username')} {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
+            <Input placeholder={t('Enter your username')} {...field} />
           )}
         />
 
@@ -271,23 +267,16 @@ export function SignUpForm({
         {emailVerificationRequired && (
           <>
             {/* Email Field */}
-            <FormField
+            <LabeledFormField
               control={form.control}
               name='email'
+              label={t('Email (required for verification)')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t('Email (required for verification)')}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('name@example.com')}
-                      type='email'
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t('name@example.com')}
+                  type='email'
+                  {...field}
+                />
               )}
             />
 

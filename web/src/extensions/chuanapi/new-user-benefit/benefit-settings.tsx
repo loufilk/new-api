@@ -36,6 +36,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -401,28 +402,21 @@ function BenefitSettingsForm(props: {
               </FormItem>
             )}
           />
-          <FormField
+          <LabeledFormField
             control={form.control}
             name='credit_amount_cny'
+            label={t('Total credit (CNY)')}
+            description={t(
+              'Includes the paid amount and bonus. The bonus follows the existing bonus balance usage rules.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Total credit (CNY)')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='text'
-                    inputMode='decimal'
-                    placeholder='1.00'
-                    disabled={busy || conflict}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Includes the paid amount and bonus. The bonus follows the existing bonus balance usage rules.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                type='text'
+                inputMode='decimal'
+                placeholder='1.00'
+                disabled={busy || conflict}
+                {...field}
+              />
             )}
           />
           {(
@@ -477,28 +471,21 @@ function BenefitSettingsForm(props: {
               )}
             />
           ))}
-          <FormField
+          <LabeledFormField
             control={form.control}
             name='total_bonus_budget_cny'
+            label={t('Total bonus credit limit (CNY)')}
+            description={t(
+              'Caps the cumulative bonus face value: total credit minus the payment amount. Limits must be positive; use the switch to pause new orders.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Total bonus credit limit (CNY)')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='text'
-                    inputMode='decimal'
-                    placeholder='900.00'
-                    disabled={busy || conflict}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Caps the cumulative bonus face value: total credit minus the payment amount. Limits must be positive; use the switch to pause new orders.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                type='text'
+                inputMode='decimal'
+                placeholder='900.00'
+                disabled={busy || conflict}
+                {...field}
+              />
             )}
           />
           <Alert>

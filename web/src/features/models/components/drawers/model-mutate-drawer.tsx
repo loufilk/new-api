@@ -49,6 +49,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -122,8 +123,7 @@ export function ModelMutateDrawer(props: {
   })
   const vendorsQuery = useQuery({
     queryKey: vendorsQueryKeys.list(),
-    queryFn: async () =>
-      requireServerSuccess(await getVendorOptions()),
+    queryFn: async () => requireServerSuccess(await getVendorOptions()),
     enabled: props.open,
   })
   const vendors = vendorsQuery.data?.data?.items ?? []
@@ -356,69 +356,52 @@ export function ModelMutateDrawer(props: {
                         )}
                       />
 
-                      <FormField
+                      <LabeledFormField
                         control={form.control}
                         name='description'
+                        label={t('Description')}
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('Description')}</FormLabel>
-                            <FormControl>
-                              <Textarea
-                                placeholder={t('Describe this model...')}
-                                rows={3}
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
+                          <Textarea
+                            placeholder={t('Describe this model...')}
+                            rows={3}
+                            {...field}
+                          />
                         )}
                       />
 
-                      <FormField
+                      <LabeledFormField
                         control={form.control}
                         name='icon'
+                        label={t('Icon')}
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('Icon')}</FormLabel>
-                            <FormControl>
-                              <LobeIconField
-                                key={`${currentRow?.id ?? 'new'}-${props.open}`}
-                                value={field.value ?? ''}
-                                onChange={field.onChange}
-                                allowInheritance
-                                inheritedIcon={selectedVendor?.icon}
-                                inheritedName={selectedVendor?.name}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
+                          <LobeIconField
+                            key={`${currentRow?.id ?? 'new'}-${props.open}`}
+                            value={field.value ?? ''}
+                            onChange={field.onChange}
+                            allowInheritance
+                            inheritedIcon={selectedVendor?.icon}
+                            inheritedName={selectedVendor?.name}
+                          />
                         )}
                       />
 
-                      <FormField
+                      <LabeledFormField
                         control={form.control}
                         name='vendor_id'
+                        label={t('Vendor')}
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('Vendor')}</FormLabel>
-                            <FormControl>
-                              <Combobox
-                                options={vendors.map((vendor) => ({
-                                  value: String(vendor.id),
-                                  label: vendor.name,
-                                }))}
-                                onValueChange={(value) =>
-                                  field.onChange(
-                                    value ? Number.parseInt(value) : 0
-                                  )
-                                }
-                                value={field.value ? String(field.value) : null}
-                                className='w-full'
-                                placeholder={t('Select vendor')}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
+                          <Combobox
+                            options={vendors.map((vendor) => ({
+                              value: String(vendor.id),
+                              label: vendor.name,
+                            }))}
+                            onValueChange={(value) =>
+                              field.onChange(value ? Number.parseInt(value) : 0)
+                            }
+                            value={field.value ? String(field.value) : null}
+                            className='w-full'
+                            placeholder={t('Select vendor')}
+                          />
                         )}
                       />
 
@@ -470,24 +453,17 @@ export function ModelMutateDrawer(props: {
                         )}
                       />
 
-                      <FormField
+                      <LabeledFormField
                         control={form.control}
                         name='tags'
+                        label={t('Tags')}
+                        description={t('Press Enter or comma to add tags')}
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('Tags')}</FormLabel>
-                            <FormControl>
-                              <TagInput
-                                value={field.value || []}
-                                onChange={field.onChange}
-                                placeholder={t('Add tags...')}
-                              />
-                            </FormControl>
-                            <FormDescription>
-                              {t('Press Enter or comma to add tags')}
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
+                          <TagInput
+                            value={field.value || []}
+                            onChange={field.onChange}
+                            placeholder={t('Add tags...')}
+                          />
                         )}
                       />
                     </SideDrawerSection>
@@ -498,46 +474,39 @@ export function ModelMutateDrawer(props: {
                         {t('Matching Rules')}
                       </h3>
 
-                      <FormField
+                      <LabeledFormField
                         control={form.control}
                         name='name_rule'
+                        label={t('Name Rule')}
+                        description={t(
+                          'Matching rules apply to metadata. Pricing is configured for each concrete model.'
+                        )}
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('Name Rule')}</FormLabel>
-                            <FormControl>
-                              <RadioGroup
-                                onValueChange={(value) =>
-                                  field.onChange(Number.parseInt(value))
-                                }
-                                value={String(field.value)}
-                                className='grid grid-cols-2 gap-4'
+                          <RadioGroup
+                            onValueChange={(value) =>
+                              field.onChange(Number.parseInt(value))
+                            }
+                            value={String(field.value)}
+                            className='grid grid-cols-2 gap-4'
+                          >
+                            {getNameRuleOptions(t).map((option) => (
+                              <div
+                                key={option.value}
+                                className='flex items-center space-x-2'
                               >
-                                {getNameRuleOptions(t).map((option) => (
-                                  <div
-                                    key={option.value}
-                                    className='flex items-center space-x-2'
-                                  >
-                                    <RadioGroupItem
-                                      value={String(option.value)}
-                                      id={`rule-${option.value}`}
-                                    />
-                                    <Label
-                                      htmlFor={`rule-${option.value}`}
-                                      className='cursor-pointer font-normal'
-                                    >
-                                      {option.label}
-                                    </Label>
-                                  </div>
-                                ))}
-                              </RadioGroup>
-                            </FormControl>
-                            <FormDescription>
-                              {t(
-                                'Matching rules apply to metadata. Pricing is configured for each concrete model.'
-                              )}
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
+                                <RadioGroupItem
+                                  value={String(option.value)}
+                                  id={`rule-${option.value}`}
+                                />
+                                <Label
+                                  htmlFor={`rule-${option.value}`}
+                                  className='cursor-pointer font-normal'
+                                >
+                                  {option.label}
+                                </Label>
+                              </div>
+                            ))}
+                          </RadioGroup>
                         )}
                       />
                     </SideDrawerSection>
@@ -561,33 +530,26 @@ export function ModelMutateDrawer(props: {
                         />
                       </div>
 
-                      <FormField
+                      <LabeledFormField
                         control={form.control}
                         name='endpoints'
+                        label={t('Endpoint Configuration')}
+                        description={t(
+                          'Define API endpoints for this model (JSON format)'
+                        )}
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('Endpoint Configuration')}</FormLabel>
-                            <FormControl>
-                              <JsonEditor
-                                value={field.value || ''}
-                                onChange={field.onChange}
-                                keyPlaceholder='endpoint_type'
-                                valuePlaceholder='{"path": "/v1/...", "method": "POST"}'
-                                keyLabel='Endpoint Type'
-                                valueLabel='Configuration'
-                                valueType='any'
-                                emptyMessage={t(
-                                  'No endpoints configured. Switch to JSON mode or add rows to define endpoints.'
-                                )}
-                              />
-                            </FormControl>
-                            <FormDescription>
-                              {t(
-                                'Define API endpoints for this model (JSON format)'
-                              )}
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
+                          <JsonEditor
+                            value={field.value || ''}
+                            onChange={field.onChange}
+                            keyPlaceholder='endpoint_type'
+                            valuePlaceholder='{"path": "/v1/...", "method": "POST"}'
+                            keyLabel='Endpoint Type'
+                            valueLabel='Configuration'
+                            valueType='any'
+                            emptyMessage={t(
+                              'No endpoints configured. Switch to JSON mode or add rows to define endpoints.'
+                            )}
+                          />
                         )}
                       />
                     </SideDrawerSection>

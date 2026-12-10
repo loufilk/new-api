@@ -84,6 +84,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
@@ -1957,47 +1958,31 @@ export function ChannelMutateDrawer({
   )
 
   const proxyFields = (
-    <FormField
+    <LabeledFormField
       control={form.control}
       name='proxy'
+      label={t('Proxy Address')}
+      description={t(
+        'Network proxy for this channel (supports HTTP, HTTPS, SOCKS5, and SOCKS5H)'
+      )}
       render={({ field }) => (
-        <FormItem>
-          <FormLabel>{t('Proxy Address')}</FormLabel>
-          <FormControl>
-            <Input placeholder={t('socks5://user:pass@host:port')} {...field} />
-          </FormControl>
-          <FormDescription>
-            {t(
-              'Network proxy for this channel (supports HTTP, HTTPS, SOCKS5, and SOCKS5H)'
-            )}
-          </FormDescription>
-          <FormMessage />
-        </FormItem>
+        <Input placeholder={t('socks5://user:pass@host:port')} {...field} />
       )}
     />
   )
 
   const systemPromptFields = (
-    <FormField
+    <LabeledFormField
       control={form.control}
       name='system_prompt'
+      label={t('System Prompt')}
+      description={t('Default system prompt for this channel')}
       render={({ field }) => (
-        <FormItem>
-          <FormLabel>{t('System Prompt')}</FormLabel>
-          <FormControl>
-            <Textarea
-              placeholder={t(
-                'Enter system prompt (user prompt takes priority)'
-              )}
-              rows={3}
-              {...field}
-            />
-          </FormControl>
-          <FormDescription>
-            {t('Default system prompt for this channel')}
-          </FormDescription>
-          <FormMessage />
-        </FormItem>
+        <Textarea
+          placeholder={t('Enter system prompt (user prompt takes priority)')}
+          rows={3}
+          {...field}
+        />
       )}
     />
   )
@@ -2517,27 +2502,20 @@ export function ChannelMutateDrawer({
             )}
           />
         </div>
-        <FormField
+        <LabeledFormField
           control={form.control}
           name='upstream_model_update_ignored_models'
+          label={t('Ignored upstream models')}
+          description={t(
+            'Comma-separated exact model names. Prefix with regex: to ignore by regular expression.'
+          )}
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Ignored upstream models')}</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder={t(
-                    'e.g., gpt-4.1-nano,regex:^claude-.*$,regex:^sora-.*$'
-                  )}
-                  {...field}
-                />
-              </FormControl>
-              <FormDescription>
-                {t(
-                  'Comma-separated exact model names. Prefix with regex: to ignore by regular expression.'
-                )}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
+            <Input
+              placeholder={t(
+                'e.g., gpt-4.1-nano,regex:^claude-.*$,regex:^sora-.*$'
+              )}
+              {...field}
+            />
           )}
         />
         <div className='text-muted-foreground space-y-2 border-t pt-3 text-xs'>
@@ -3726,22 +3704,15 @@ export function ChannelMutateDrawer({
                     </FormItem>
                   )}
                 />
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='azure_responses_version'
+                  label={t('Responses API Version')}
+                  description={t(
+                    'Default Responses API version, if empty, will use the API version above'
+                  )}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Responses API Version')}</FormLabel>
-                      <FormControl>
-                        <Input placeholder={t('e.g., preview')} {...field} />
-                      </FormControl>
-                      <FormDescription>
-                        {t(
-                          'Default Responses API version, if empty, will use the API version above'
-                        )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input placeholder={t('e.g., preview')} {...field} />
                   )}
                 />
               </>
@@ -3947,22 +3918,15 @@ export function ChannelMutateDrawer({
 
             {/* FastGPT (type 22) */}
             {currentType === 22 && (
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='base_url'
+                label={t('Private Deployment URL')}
+                description={t(
+                  'For private deployments, format: https://fastgpt.run/api/openapi'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Private Deployment URL')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={baseUrlPlaceholder} {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'For private deployments, format: https://fastgpt.run/api/openapi'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input placeholder={baseUrlPlaceholder} {...field} />
                 )}
               />
             )}
@@ -4108,25 +4072,18 @@ export function ChannelMutateDrawer({
                   )}
                 />
                 {vertexKeyType === 'api_key' && (
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='vertex_project_id'
+                    label={t('Vertex AI Project ID')}
+                    description={t(
+                      'Optional. Without it, Google picks the region; with it, requests go to the deployment region below.'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Vertex AI Project ID')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder={t('e.g., my-project-123')}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'Optional. Without it, Google picks the region; with it, requests go to the deployment region below.'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        placeholder={t('e.g., my-project-123')}
+                        {...field}
+                      />
                     )}
                   />
                 )}

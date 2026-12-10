@@ -40,6 +40,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
@@ -340,20 +341,15 @@ export function RedemptionsMutateDrawer({
                 className='contents'
               >
                 <SideDrawerSection>
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='name'
+                    label={t('Name')}
+                    description={t(
+                      'Name for this redemption code (1-20 characters)'
+                    )}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Name')}</FormLabel>
-                        <FormControl>
-                          <Input {...field} placeholder={t('Enter a name')} />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Name for this redemption code (1-20 characters)')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <Input {...field} placeholder={t('Enter a name')} />
                     )}
                   />
 
@@ -446,35 +442,28 @@ export function RedemptionsMutateDrawer({
                   />
 
                   {!isUpdate && (
-                    <FormField
+                    <LabeledFormField
                       control={form.control}
                       name='count'
+                      label={t('Quantity')}
+                      description={t(
+                        'Create multiple redemption codes at once (1-100)'
+                      )}
                       render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Quantity')}</FormLabel>
-                          <FormControl>
-                            <Input
-                              {...field}
-                              type='number'
-                              min='1'
-                              max='100'
-                              placeholder={t('Number of codes to create')}
-                              onChange={(e) =>
-                                field.onChange(
-                                  e.target.value === ''
-                                    ? Number.NaN
-                                    : Number(e.target.value)
-                                )
-                              }
-                            />
-                          </FormControl>
-                          <FormDescription>
-                            {t(
-                              'Create multiple redemption codes at once (1-100)'
-                            )}
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
+                        <Input
+                          {...field}
+                          type='number'
+                          min='1'
+                          max='100'
+                          placeholder={t('Number of codes to create')}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.value === ''
+                                ? Number.NaN
+                                : Number(e.target.value)
+                            )
+                          }
+                        />
                       )}
                     />
                   )}

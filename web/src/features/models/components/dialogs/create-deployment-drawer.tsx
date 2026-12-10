@@ -41,6 +41,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
@@ -405,18 +406,11 @@ export function CreateDeploymentDrawer({
                 )}
               />
 
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='image_url'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Image')}</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t('Image')}
+                render={({ field }) => <Input {...field} />}
               />
             </SideDrawerSection>
 
@@ -427,150 +421,120 @@ export function CreateDeploymentDrawer({
               </h3>
 
               <div className='grid gap-4 sm:grid-cols-2'>
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='hardware_id'
+                  label={t('Hardware type')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Hardware type')}</FormLabel>
-                      <FormControl>
-                        <Combobox
-                          options={hardwareOptions.map((opt) => ({
-                            value: opt.value,
-                            label: opt.label,
-                          }))}
-                          value={field.value}
-                          onValueChange={(v) => field.onChange(v)}
-                          disabled={isLoadingHardware}
-                          className='w-full'
-                          placeholder={t('Select')}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Combobox
+                      options={hardwareOptions.map((opt) => ({
+                        value: opt.value,
+                        label: opt.label,
+                      }))}
+                      value={field.value}
+                      onValueChange={(v) => field.onChange(v)}
+                      disabled={isLoadingHardware}
+                      className='w-full'
+                      placeholder={t('Select')}
+                    />
                   )}
                 />
               </div>
 
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='location_ids'
+                label={t('Deployment location')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Deployment location')}</FormLabel>
-                    <FormControl>
-                      <MultiSelect
-                        options={locationOptions}
-                        selected={(field.value || []) as string[]}
-                        onChange={(vals) => {
-                          if (isLoadingReplicas || !hardwareId) return
-                          field.onChange(vals)
-                        }}
-                        placeholder={
-                          isLoadingReplicas
-                            ? t('Loading...')
-                            : t('Select locations')
-                        }
-                        className={
-                          isLoadingReplicas || !hardwareId
-                            ? 'pointer-events-none opacity-60'
-                            : ''
-                        }
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <MultiSelect
+                    options={locationOptions}
+                    selected={(field.value || []) as string[]}
+                    onChange={(vals) => {
+                      if (isLoadingReplicas || !hardwareId) return
+                      field.onChange(vals)
+                    }}
+                    placeholder={
+                      isLoadingReplicas
+                        ? t('Loading...')
+                        : t('Select locations')
+                    }
+                    className={
+                      isLoadingReplicas || !hardwareId
+                        ? 'pointer-events-none opacity-60'
+                        : ''
+                    }
+                  />
                 )}
               />
 
               <div className='grid gap-4 sm:grid-cols-2'>
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='gpus_per_container'
+                  label={t('GPU count')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('GPU count')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type='number'
-                          value={toNumber(field.value, gpuCount)}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value === '' ? 0 : Number(e.target.value)
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      type='number'
+                      value={toNumber(field.value, gpuCount)}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === '' ? 0 : Number(e.target.value)
+                        )
+                      }
+                    />
                   )}
                 />
 
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='replica_count'
+                  label={t('Replica count')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Replica count')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type='number'
-                          value={toNumber(field.value, replicaCount)}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value === '' ? 0 : Number(e.target.value)
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      type='number'
+                      value={toNumber(field.value, replicaCount)}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === '' ? 0 : Number(e.target.value)
+                        )
+                      }
+                    />
                   )}
                 />
               </div>
 
               <div className='grid gap-4 sm:grid-cols-2'>
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='duration_hours'
+                  label={t('Duration (hours)')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Duration (hours)')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type='number'
-                          value={toNumber(field.value, durationHours)}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value === '' ? 0 : Number(e.target.value)
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      type='number'
+                      value={toNumber(field.value, durationHours)}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === '' ? 0 : Number(e.target.value)
+                        )
+                      }
+                    />
                   )}
                 />
 
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='traffic_port'
+                  label={t('Port')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Port')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type='number'
-                          value={toNumber(field.value, trafficPort)}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value === '' ? 0 : Number(e.target.value)
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      type='number'
+                      value={toNumber(field.value, trafficPort)}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === '' ? 0 : Number(e.target.value)
+                        )
+                      }
+                    />
                   )}
                 />
               </div>

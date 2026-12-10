@@ -25,14 +25,7 @@ import { z } from 'zod'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form, LabeledFormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
@@ -144,23 +137,18 @@ export function WeChatBindDialog(props: WeChatBindDialogProps) {
                 {t('QR code is not configured. Please contact support.')}
               </p>
             )}
-            <FormField
+            <LabeledFormField
               control={form.control}
               name='code'
+              label={t('Verification code')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Verification code')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      placeholder={t('Enter the verification code')}
-                      autoComplete='one-time-code'
-                      disabled={security.pending}
-                      autoFocus
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  {...field}
+                  placeholder={t('Enter the verification code')}
+                  autoComplete='one-time-code'
+                  disabled={security.pending}
+                  autoFocus
+                />
               )}
             />
           </form>

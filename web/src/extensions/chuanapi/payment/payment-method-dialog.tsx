@@ -34,6 +34,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 
@@ -189,20 +190,13 @@ export function PaymentMethodDialog({
           onSubmit={form.handleSubmit(handleSubmit)}
           className='space-y-4'
         >
-          <FormField
+          <LabeledFormField
             control={form.control}
             name='name'
+            label={t('Name')}
+            description={t('Display name for this payment method.')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Name')}</FormLabel>
-                <FormControl>
-                  <Input placeholder={t('e.g., Alipay, WeChat')} {...field} />
-                </FormControl>
-                <FormDescription>
-                  {t('Display name for this payment method.')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input placeholder={t('e.g., Alipay, WeChat')} {...field} />
             )}
           />
 
@@ -257,57 +251,43 @@ export function PaymentMethodDialog({
             )}
           />
 
-          <FormField
+          <LabeledFormField
             control={form.control}
             name='icon'
+            label={t('Icon')}
+            description={t(
+              'Enter a react-icons component name. Invalid names show no icon.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Icon')}</FormLabel>
-                <FormControl>
-                  <div className='flex items-center gap-2'>
-                    <Input
-                      placeholder={t('e.g., SiAlipay')}
-                      {...field}
-                      className='flex-1'
-                    />
-                    {iconValue && (
-                      <ReactIconByName
-                        name={iconValue}
-                        className='text-muted-foreground size-5 shrink-0'
-                        title={iconValue}
-                      />
-                    )}
-                  </div>
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Enter a react-icons component name. Invalid names show no icon.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <div className='flex items-center gap-2'>
+                <Input
+                  placeholder={t('e.g., SiAlipay')}
+                  {...field}
+                  className='flex-1'
+                />
+                {iconValue && (
+                  <ReactIconByName
+                    name={iconValue}
+                    className='text-muted-foreground size-5 shrink-0'
+                    title={iconValue}
+                  />
+                )}
+              </div>
             )}
           />
 
-          <FormField
+          <LabeledFormField
             control={form.control}
             name='min_topup'
+            label={t('Minimum top-up (optional)')}
+            description={t('Optional minimum recharge amount for this method.')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Minimum top-up (optional)')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='number'
-                    step='0.01'
-                    placeholder={t('e.g., 50')}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t('Optional minimum recharge amount for this method.')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                type='number'
+                step='0.01'
+                placeholder={t('e.g., 50')}
+                {...field}
+              />
             )}
           />
         </form>

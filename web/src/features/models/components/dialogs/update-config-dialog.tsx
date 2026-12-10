@@ -32,14 +32,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form, LabeledFormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -232,48 +225,38 @@ export function UpdateConfigDialog({
               className='space-y-4'
             >
               <div className='grid gap-3 md:grid-cols-2 md:gap-4'>
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='image_url'
+                  label={t('Image')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Image')}</FormLabel>
-                      <FormControl>
-                        <Input placeholder='ollama/ollama:latest' {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input placeholder='ollama/ollama:latest' {...field} />
                   )}
                 />
 
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='traffic_port'
+                  label={t('Port')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Port')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type='number'
-                          min={1}
-                          max={65535}
-                          value={
-                            typeof field.value === 'number' ||
-                            typeof field.value === 'string'
-                              ? field.value
-                              : ''
-                          }
-                          onChange={(e) => {
-                            const v = e.target.value
-                            field.onChange(v === '' ? undefined : Number(v))
-                          }}
-                          onBlur={field.onBlur}
-                          name={field.name}
-                          ref={field.ref}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      type='number'
+                      min={1}
+                      max={65535}
+                      value={
+                        typeof field.value === 'number' ||
+                        typeof field.value === 'string'
+                          ? field.value
+                          : ''
+                      }
+                      onChange={(e) => {
+                        const v = e.target.value
+                        field.onChange(v === '' ? undefined : Number(v))
+                      }}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      ref={field.ref}
+                    />
                   )}
                 />
               </div>
@@ -282,17 +265,12 @@ export function UpdateConfigDialog({
                 <DeploymentTextFields group='process' />
               </div>
 
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='command'
+                label={t('Command')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Command')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder='Optional' {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <Input placeholder='Optional' {...field} />
                 )}
               />
 

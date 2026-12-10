@@ -44,6 +44,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -325,21 +326,16 @@ export function UsersMutateDrawer({
                   {t('Basic Information')}
                 </h3>
 
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='username'
+                  label={t('Username')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Username')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          placeholder={t('Enter username')}
-                          disabled={isUpdate}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      {...field}
+                      placeholder={t('Enter username')}
+                      disabled={isUpdate}
+                    />
                   )}
                 />
 
@@ -384,23 +380,13 @@ export function UsersMutateDrawer({
                   />
                 )}
 
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='display_name'
+                  label={t('Display Name')}
+                  description={t('Leave empty to use username')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Display Name')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          placeholder={t('Enter display name')}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t('Leave empty to use username')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input {...field} placeholder={t('Enter display name')} />
                   )}
                 />
 
@@ -444,26 +430,21 @@ export function UsersMutateDrawer({
                 <SideDrawerSection>
                   <h3 className='text-sm font-medium'>{t('Group & Quota')}</h3>
 
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='group'
+                    label={t('Group')}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Group')}</FormLabel>
-                        <FormControl>
-                          <Combobox
-                            options={groups.map((group) => ({
-                              value: group,
-                              label: group,
-                            }))}
-                            onValueChange={field.onChange}
-                            value={field.value}
-                            className='w-full'
-                            placeholder={t('Select a group')}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <Combobox
+                        options={groups.map((group) => ({
+                          value: group,
+                          label: group,
+                        }))}
+                        onValueChange={field.onChange}
+                        value={field.value}
+                        className='w-full'
+                        placeholder={t('Select a group')}
+                      />
                     )}
                   />
 
@@ -506,23 +487,16 @@ export function UsersMutateDrawer({
                     )}
                   />
 
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='remark'
+                    label={t('Remark')}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Remark')}</FormLabel>
-                        <FormControl>
-                          <Textarea
-                            {...field}
-                            placeholder={t(
-                              'Admin notes (only visible to admins)'
-                            )}
-                            rows={3}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <Textarea
+                        {...field}
+                        placeholder={t('Admin notes (only visible to admins)')}
+                        rows={3}
+                      />
                     )}
                   />
                 </SideDrawerSection>

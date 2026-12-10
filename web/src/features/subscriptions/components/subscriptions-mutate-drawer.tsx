@@ -41,6 +41,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
@@ -300,64 +301,45 @@ export function SubscriptionsMutateDrawer({
                 {t('Basic Info')}
               </h3>
 
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='title'
+                label={t('Plan Title')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Plan Title')}</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder={t('e.g. Basic Plan')} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <Input {...field} placeholder={t('e.g. Basic Plan')} />
                 )}
               />
 
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='subtitle'
+                label={t('Plan Subtitle')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Plan Subtitle')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        placeholder={t('e.g. Suitable for light usage')}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    {...field}
+                    placeholder={t('e.g. Suitable for light usage')}
+                  />
                 )}
               />
 
               <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='price_amount'
+                  label={t('Plan Price')}
+                  description={t(
+                    'Amount the user pays to purchase this plan; the actual currency depends on the payment gateway.'
+                  )}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Plan Price')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type='number'
-                          step='0.01'
-                          min={0}
-                          onChange={(e) =>
-                            field.onChange(
-                              Number.parseFloat(e.target.value) || 0
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t(
-                          'Amount the user pays to purchase this plan; the actual currency depends on the payment gateway.'
-                        )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      {...field}
+                      type='number'
+                      step='0.01'
+                      min={0}
+                      onChange={(e) =>
+                        field.onChange(Number.parseFloat(e.target.value) || 0)
+                      }
+                    />
                   )}
                 />
 
@@ -401,116 +383,88 @@ export function SubscriptionsMutateDrawer({
               </div>
 
               <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='upgrade_group'
+                  label={t('Upgrade Group')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Upgrade Group')}</FormLabel>
-                      <FormControl>
-                        <Combobox
-                          options={[
-                            { value: '__none__', label: t('No Upgrade') },
-                            ...groupOptions.map((g) => ({
-                              value: g,
-                              label: g,
-                            })),
-                          ]}
-                          onValueChange={(v) =>
-                            field.onChange(v === '__none__' ? '' : v)
-                          }
-                          value={field.value || ''}
-                          className='w-full'
-                          placeholder={t('No Upgrade')}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Combobox
+                      options={[
+                        { value: '__none__', label: t('No Upgrade') },
+                        ...groupOptions.map((g) => ({
+                          value: g,
+                          label: g,
+                        })),
+                      ]}
+                      onValueChange={(v) =>
+                        field.onChange(v === '__none__' ? '' : v)
+                      }
+                      value={field.value || ''}
+                      className='w-full'
+                      placeholder={t('No Upgrade')}
+                    />
                   )}
                 />
 
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='downgrade_group'
+                  label={t('Downgrade Group')}
+                  description={t(
+                    'Downgrade to this group after the subscription expires'
+                  )}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Downgrade Group')}</FormLabel>
-                      <FormControl>
-                        <Combobox
-                          options={[
-                            {
-                              value: '__none__',
-                              label: t('Downgrade to pre-purchase group'),
-                            },
-                            ...groupOptions.map((g) => ({
-                              value: g,
-                              label: g,
-                            })),
-                          ]}
-                          onValueChange={(v) =>
-                            field.onChange(v === '__none__' ? '' : v)
-                          }
-                          value={field.value || ''}
-                          className='w-full'
-                          placeholder={t('Downgrade to pre-purchase group')}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t(
-                          'Downgrade to this group after the subscription expires'
-                        )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Combobox
+                      options={[
+                        {
+                          value: '__none__',
+                          label: t('Downgrade to pre-purchase group'),
+                        },
+                        ...groupOptions.map((g) => ({
+                          value: g,
+                          label: g,
+                        })),
+                      ]}
+                      onValueChange={(v) =>
+                        field.onChange(v === '__none__' ? '' : v)
+                      }
+                      value={field.value || ''}
+                      className='w-full'
+                      placeholder={t('Downgrade to pre-purchase group')}
+                    />
                   )}
                 />
 
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='max_purchase_per_user'
+                  label={t('Purchase Limit')}
+                  description={t('0 means unlimited')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Purchase Limit')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type='number'
-                          min={0}
-                          onChange={(e) =>
-                            field.onChange(
-                              Number.parseInt(e.target.value, 10) || 0
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t('0 means unlimited')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      {...field}
+                      type='number'
+                      min={0}
+                      onChange={(e) =>
+                        field.onChange(Number.parseInt(e.target.value, 10) || 0)
+                      }
+                    />
                   )}
                 />
               </div>
 
-              <FormField
+              <LabeledFormField
                 control={form.control}
                 name='sort_order'
+                label={t('Sort Order')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Sort Order')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        type='number'
-                        onChange={(e) =>
-                          field.onChange(
-                            Number.parseInt(e.target.value, 10) || 0
-                          )
-                        }
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    {...field}
+                    type='number'
+                    onChange={(e) =>
+                      field.onChange(Number.parseInt(e.target.value, 10) || 0)
+                    }
+                  />
                 )}
               />
 
@@ -616,49 +570,39 @@ export function SubscriptionsMutateDrawer({
                 />
 
                 {durationUnit === 'custom' ? (
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='custom_seconds'
+                    label={t('Custom Seconds')}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Custom Seconds')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            type='number'
-                            min={1}
-                            onChange={(e) =>
-                              field.onChange(
-                                Number.parseInt(e.target.value, 10) || 0
-                              )
-                            }
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        {...field}
+                        type='number'
+                        min={1}
+                        onChange={(e) =>
+                          field.onChange(
+                            Number.parseInt(e.target.value, 10) || 0
+                          )
+                        }
+                      />
                     )}
                   />
                 ) : (
-                  <FormField
+                  <LabeledFormField
                     control={form.control}
                     name='duration_value'
+                    label={t('Duration Value')}
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Duration Value')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            type='number'
-                            min={1}
-                            onChange={(e) =>
-                              field.onChange(
-                                Number.parseInt(e.target.value, 10) || 0
-                              )
-                            }
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <Input
+                        {...field}
+                        type='number'
+                        min={1}
+                        onChange={(e) =>
+                          field.onChange(
+                            Number.parseInt(e.target.value, 10) || 0
+                          )
+                        }
+                      />
                     )}
                   />
                 )}
@@ -709,27 +653,20 @@ export function SubscriptionsMutateDrawer({
                   )}
                 />
 
-                <FormField
+                <LabeledFormField
                   control={form.control}
                   name='quota_reset_custom_seconds'
+                  label={t('Custom Seconds')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Custom Seconds')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type='number'
-                          min={0}
-                          disabled={resetPeriod !== 'custom'}
-                          onChange={(e) =>
-                            field.onChange(
-                              Number.parseInt(e.target.value, 10) || 0
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      {...field}
+                      type='number'
+                      min={0}
+                      disabled={resetPeriod !== 'custom'}
+                      onChange={(e) =>
+                        field.onChange(Number.parseInt(e.target.value, 10) || 0)
+                      }
+                    />
                   )}
                 />
               </div>
