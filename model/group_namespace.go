@@ -396,6 +396,11 @@ func reloadGroupRuntimeOptions() error {
 	for key := range groupRenameWritableOptionKeys {
 		keys = append(keys, key)
 	}
+	groupReferenceOptionsMu.RLock()
+	for key := range groupReferenceOptions {
+		keys = append(keys, key)
+	}
+	groupReferenceOptionsMu.RUnlock()
 	var options []Option
 	if err := DB.Where(map[string]any{"key": keys}).Find(&options).Error; err != nil {
 		return err

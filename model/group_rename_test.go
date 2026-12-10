@@ -239,6 +239,45 @@ func TestGroupRenameMigratesEveryGroupSurface(t *testing.T) {
 	assert.Contains(t, storedGroupRatio, `"new"`)
 }
 
+func TestGroupRenameRewritesModuleGroupReferenceOptions(t *testing.T) {
+	setupGroupRenameTest(t)
+	seedGroupRenameOption(t, "GroupRatio", `{"old":1,"keep":1}`)
+	const key = "ModuleGroupsSecret"
+	RegisterGroupReferenceOption(key, func(value string, renamed map[string]string) (string, error) {
+		groups := strings.Split(value, ",")
+		for i, group := range groups {
+			if target, ok := renamed[group]; ok {
+				groups[i] = target
+			}
+		}
+		return strings.Join(groups, ","), nil
+	})
+	// A module that registered but never saved its option has no row to rewrite.
+	const unsaved = "UnsavedModuleGroupsSecret"
+	RegisterGroupReferenceOption(unsaved, func(value string, _ map[string]string) (string, error) { return value, nil })
+	t.Cleanup(func() {
+		groupReferenceOptionsMu.Lock()
+		delete(groupReferenceOptions, key)
+		delete(groupReferenceOptions, unsaved)
+		groupReferenceOptionsMu.Unlock()
+	})
+	require.NoError(t, DB.Create(&Option{Key: key, Value: "old,keep"}).Error)
+
+	_, err := RenameGroups([]GroupRenameMapping{{From: "old", To: "new"}})
+	require.NoError(t, err)
+
+	var stored Option
+	require.NoError(t, DB.Where(&Option{Key: key}).First(&stored).Error)
+	assert.Equal(t, "new,keep", stored.Value)
+	common.OptionMapRWMutex.RLock()
+	published := common.OptionMap[key]
+	common.OptionMapRWMutex.RUnlock()
+	assert.Equal(t, "new,keep", published, "the renaming node serves the rewritten value with the new group settings")
+	var unsavedRows int64
+	require.NoError(t, DB.Model(&Option{}).Where(&Option{Key: unsaved}).Count(&unsavedRows).Error)
+	assert.Zero(t, unsavedRows)
+}
+
 func TestGroupRenameRejectsInvalidMappings(t *testing.T) {
 	setupGroupRenameTest(t)
 	seedGroupRenameOption(t, "GroupRatio", `{"old":1,"keep":1}`)
