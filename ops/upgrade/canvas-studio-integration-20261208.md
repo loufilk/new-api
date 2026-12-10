@@ -64,7 +64,7 @@ Canvas Studio 独立部署站点、Node 服务、PostgreSQL 和媒体存储。�
 - 文本 Key 因令牌数量上限、绑定写入失败等原因无法签发时，兑换仍然成功并返回原专用 Key；服务端日志和 `canvas_link.exchange` 审计记录 `text_failure_code`，不含 Key。
 - 两步之间如果成员退出登录、账号版本变化或被移出允许的分组，整次兑换失败，两把 Key 都不返回。已在第一步提交的专用 Key 仍保持绑定，下次关联复用。
 - 关闭「同时创建文本 Key」并保存时，主站删除 `canvas_link_text_bindings` 中仍存在的全部文本 Key（与成员在「API 密钥」中删除相同，删除后立即不能再鉴权），专用 Key 不受影响。仍有请求在结算的 Key 会被主站拒绝删除，此时设置照常保存，响应带 `text_tokens_pending_revocation`，页面提示部分 Key 暂未删除；在关闭状态下再次保存会重试。配置审计记录 `text_tokens_revoked` 与 `text_tokens_revoke_failed`。
-- 签发文本 Key 时在会话锁内再读一次数据库中已保存的设置，尚未同步到新设置的节点也不会在关闭后再签发；这种情况兑换审计记录 `text_failure_code=CANVAS_LINK_TEXT_TOKEN_DISABLED`。与保存同时进行、已经提交前一步的兑换仍可能留下一把 Key，再次保存（保持关闭）即可删除。
+- 配置保存和文本 Key 签发使用同一数据库事务锁，包括首次从环境配置切换到数据库配置。先提交的签发会被随后的关闭操作纳入撤销范围；关闭先提交时，签发事务会读到关闭状态。签发使用主库保存的名称与模型名单，并用同一份名单生成兑换响应。
 - 新建文本 Key 写入审计 `canvas_link.text_token.create`（参数 `token_id`），兑换审计增加 `text_token_id`。配置审计增加 `text_token_enabled` 与 `text_models_count`。 关闭时的删除见上一条。
 
 兑换响应在原 `user`、`token` 之外可选增加：

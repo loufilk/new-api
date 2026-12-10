@@ -261,3 +261,85 @@ func TestConcurrentLaterExchangesCreateOneTextTokenForLinkedMember(t *testing.T)
 	require.NoError(t, f.db.Model(&model.AuditLog{}).Where("action = ?", "canvas_link.text_token.create").Count(&creates).Error)
 	assert.Equal(t, int64(1), creates)
 }
+
+func TestTextExchangeUsesStoredModelListOnStaleNode(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	save := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link",
+		`{"text_models":["current-text"],"text_token_name":"Current text key"}`)
+	require.Equal(t, http.StatusOK, save.Code)
+	f.configure(func(cfg *Config) { cfg.TextModels = []string{"removed-text"} })
+
+	first := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
+	require.NotNil(t, first.Data.TextToken)
+	var issued model.Token
+	require.NoError(t, f.db.First(&issued, first.Data.TextToken.Id).Error)
+	assert.True(t, issued.ModelLimitsEnabled)
+	assert.Equal(t, "current-text", issued.ModelLimits)
+	assert.Equal(t, "Current text key", issued.Name)
+	assert.Equal(t, []string{"current-text"}, first.Data.TextToken.Models)
+
+	// Reusing a key with broader member-edited limits still only offers
+	// models in the authoritative list.
+	require.NoError(t, f.db.Model(&issued).Update("model_limits", "removed-text,current-text").Error)
+	next := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
+	require.NotNil(t, next.Data.TextToken)
+	assert.Equal(t, issued.Id, next.Data.TextToken.Id)
+	assert.Equal(t, []string{"current-text"}, next.Data.TextToken.Models)
+}
+
+func TestFirstDisablingSaveWaitsForInFlightTextBinding(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	code := f.issueCode()
+	holding := make(chan int, 1)
+	release := make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	var workers sync.WaitGroup
+	defer func() {
+		unblock()
+		workers.Wait()
+	}()
+	require.NoError(t, f.db.Callback().Create().Before("gorm:create").Register("test:pause_text_binding", func(tx *gorm.DB) {
+		if tx.Statement.Table != "canvas_link_text_bindings" {
+			return
+		}
+		var pid int
+		if err := tx.Session(&gorm.Session{NewDB: true}).Raw("SELECT pg_backend_pid()").Scan(&pid).Error; err != nil {
+			_ = tx.AddError(err)
+			return
+		}
+		holding <- pid
+		<-release
+	}))
+
+	exchanged := make(chan *httptest.ResponseRecorder, 1)
+	workers.Go(func() { exchanged <- f.exchange(testSecret, code, testRedirectURI) })
+	var pid int
+	select {
+	case pid = <-holding:
+	case <-time.After(10 * time.Second):
+		t.Fatal("exchange did not reach the uncommitted binding")
+	}
+	saved := make(chan *httptest.ResponseRecorder, 1)
+	workers.Go(func() {
+		saved <- f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`)
+	})
+	// Observe the save waiting for this exact transaction on the database.
+	// No setting exists yet, so locking just the option row cannot pass.
+	require.Eventually(t, func() bool {
+		var waiting bool
+		err := f.db.Raw(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+			WHERE wait_event = 'advisory' AND ? = ANY(pg_blocking_pids(pid)))`, pid).Scan(&waiting).Error
+		return err == nil && waiting
+	}, 5*time.Second, 10*time.Millisecond)
+	unblock()
+	issued := decodeContract(t, <-exchanged)
+	require.NotNil(t, issued.Data.TextToken)
+	view := decodeConfigView(t, <-saved)
+	assert.Zero(t, view.TextTokensPendingRevocation)
+	_, err := model.ValidateUserToken(strings.TrimPrefix(issued.Data.TextToken.Key, "sk-"))
+	require.Error(t, err)
+	_, err = model.ValidateUserToken(strings.TrimPrefix(issued.Data.Token.Key, "sk-"))
+	require.NoError(t, err)
+}

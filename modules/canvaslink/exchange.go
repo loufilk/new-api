@@ -235,7 +235,7 @@ func (purpose tokenPurpose) bindingRow(userID, tokenID int, now int64) any {
 // first use or after deletion. Creation reads the binding again under the
 // owner lock that every token insert takes, so concurrent first exchanges
 // issue one token; the token and its binding commit together.
-func (cfg Config) memberToken(user *model.User, record Code, purpose tokenPurpose) (*model.Token, bool, *apiError) {
+func (cfg *Config) memberToken(user *model.User, record Code, purpose tokenPurpose) (*model.Token, bool, *apiError) {
 	if record.AuthVersion <= 0 || record.SessionVersion <= 0 || record.SessionID == "" || user.AuthVersion != record.AuthVersion {
 		return nil, false, errInvalidCode
 	}
@@ -258,11 +258,6 @@ func (cfg Config) memberToken(user *model.User, record Code, purpose tokenPurpos
 		Group:               "",
 		SmartRouting:        true, // Follow the member's current selectable groups instead of pinning one.
 	}
-	if purpose == purposeText {
-		token.Name = cfg.TextTokenName
-		token.ModelLimitsEnabled = true
-		token.ModelLimits = strings.Join(cfg.TextModels, ",")
-	}
 	var bound *model.Token
 	err = token.InsertBound(record.AuthVersion, func(tx *gorm.DB) (bool, error) {
 		// The host holds namespace -> owner locks before this callback. Hold
@@ -283,19 +278,24 @@ func (cfg Config) memberToken(user *model.User, record Code, purpose tokenPurpos
 			return false, errNotAllowed
 		}
 		if purpose == purposeText {
-			// A node may still hold the setting from before an admin turned
-			// the text token off, so the stored setting decides. Its save
-			// then deletes every bound text token.
+			// The config save and InsertBound take the same namespace lock.
+			// Use one snapshot for issuance and the exchange response.
 			var option model.Option
 			found := tx.Where(&model.Option{Key: configOptionKey}).Limit(1).Find(&option)
 			if found.Error != nil {
 				return false, found.Error
 			}
 			if found.RowsAffected == 1 {
-				if stored, err := decodeConfig(option.Value); err != nil || !stored.TextTokenEnabled {
+				stored, err := decodeConfig(option.Value)
+				if err != nil || !stored.TextTokenEnabled {
 					return false, errTextTokenOff
 				}
+				cfg.TextModels = stored.TextModels
+				cfg.TextTokenName = stored.TextTokenName
 			}
+			token.Name = cfg.TextTokenName
+			token.ModelLimitsEnabled = true
+			token.ModelLimits = strings.Join(cfg.TextModels, ",")
 		}
 		var apiErr *apiError
 		bound, apiErr = boundToken(tx, user.Id, purpose)
