@@ -118,10 +118,8 @@ func TestFirstExchangeCreatesCanvasTokenAndReusesIt(t *testing.T) {
 	assert.Equal(t, common.RoleCommonUser, payload.Data.User.Role)
 	assert.Equal(t, "Canvas Studio", payload.Data.Token.Name)
 
-	var tokens []model.Token
-	require.NoError(t, f.db.Where("user_id = ?", f.user.Id).Find(&tokens).Error)
-	require.Len(t, tokens, 1)
-	token := tokens[0]
+	var token model.Token
+	require.NoError(t, f.db.First(&token, "user_id = ? AND name = ?", f.user.Id, defaultTokenName).Error)
 	assert.Equal(t, payload.Data.Token.Id, token.Id)
 	assert.Equal(t, "sk-"+token.Key, payload.Data.Token.Key)
 	assert.Equal(t, "Canvas Studio", token.Name)
@@ -130,6 +128,7 @@ func TestFirstExchangeCreatesCanvasTokenAndReusesIt(t *testing.T) {
 	assert.True(t, token.UnlimitedQuota)
 	assert.Equal(t, "", token.Group)
 	assert.True(t, token.SmartRouting)
+	assert.False(t, token.ModelLimitsEnabled, "the canvas token is not limited to text models")
 
 	var binding Binding
 	require.NoError(t, f.db.First(&binding, "user_id = ?", f.user.Id).Error)
@@ -144,13 +143,15 @@ func TestFirstExchangeCreatesCanvasTokenAndReusesIt(t *testing.T) {
 		encoded, err := common.Marshal(audit)
 		require.NoError(t, err)
 		assert.NotContains(t, string(encoded), token.Key, "audit events must not contain the API key")
+		assert.NotContains(t, string(encoded), strings.TrimPrefix(payload.Data.TextToken.Key, "sk-"), "audit events must not contain the text API key")
 		assert.NotContains(t, string(encoded), code, "audit events must not contain the authorization code")
 	}
 	assert.Equal(t, []string{
-		"canvas_link.authorize", "canvas_link.token.create", "canvas_link.exchange",
+		"canvas_link.authorize", "canvas_link.token.create", "canvas_link.text_token.create", "canvas_link.exchange",
 		"canvas_link.authorize", "canvas_link.exchange",
 	}, actions)
 	assert.NotContains(t, logs.String(), token.Key, "server logs must not contain the API key")
+	assert.NotContains(t, logs.String(), strings.TrimPrefix(payload.Data.TextToken.Key, "sk-"), "server logs must not contain the text API key")
 	assert.NotContains(t, logs.String(), code)
 }
 
@@ -176,13 +177,23 @@ func TestConcurrentFirstExchangesCreateOneToken(t *testing.T) {
 		require.Equal(t, http.StatusOK, statuses[i], results[i].Code)
 		assert.Equal(t, results[0].Data.Token.Id, results[i].Data.Token.Id)
 		assert.Equal(t, results[0].Data.Token.Key, results[i].Data.Token.Key)
+		require.NotNil(t, results[i].Data.TextToken)
+		assert.Equal(t, results[0].Data.TextToken.Id, results[i].Data.TextToken.Id)
+		assert.Equal(t, results[0].Data.TextToken.Key, results[i].Data.TextToken.Key)
 	}
-	var count int64
-	require.NoError(t, f.db.Model(&model.Token{}).Where("user_id = ?", f.user.Id).Count(&count).Error)
-	assert.Equal(t, int64(1), count)
-	var creates int64
-	require.NoError(t, f.db.Model(&model.AuditLog{}).Where("action = ?", "canvas_link.token.create").Count(&creates).Error)
-	assert.Equal(t, int64(1), creates)
+	for name, want := range map[string]int64{defaultTokenName: 1, defaultTextTokenName: 1} {
+		var count int64
+		require.NoError(t, f.db.Model(&model.Token{}).Where("user_id = ? AND name = ?", f.user.Id, name).Count(&count).Error)
+		assert.Equal(t, want, count, name)
+	}
+	var textBindings int64
+	require.NoError(t, f.db.Model(&TextBinding{}).Count(&textBindings).Error)
+	assert.Equal(t, int64(1), textBindings)
+	for _, action := range []string{"canvas_link.token.create", "canvas_link.text_token.create"} {
+		var creates int64
+		require.NoError(t, f.db.Model(&model.AuditLog{}).Where("action = ?", action).Count(&creates).Error)
+		assert.Equal(t, int64(1), creates, action)
+	}
 }
 
 func TestExchangeRejectsUnavailableBoundToken(t *testing.T) {
@@ -207,7 +218,7 @@ func TestExchangeRejectsUnavailableBoundToken(t *testing.T) {
 			assert.Empty(t, payload.Data.Token.Key)
 			var count int64
 			require.NoError(t, f.db.Model(&model.Token{}).Where("user_id = ?", f.user.Id).Count(&count).Error)
-			assert.Equal(t, int64(1), count, "an unavailable token is not replaced")
+			assert.Equal(t, int64(2), count, "an unavailable token is not replaced and the text token is untouched")
 		})
 	}
 }
@@ -251,9 +262,23 @@ func TestExchangeEnforcesTokenLimit(t *testing.T) {
 	require.NoError(t, f.db.Model(&Binding{}).Count(&bindings).Error)
 	assert.Zero(t, bindings, "a rejected creation records no binding")
 
+	// One free slot links the member with the canvas token; the text token
+	// over the limit is omitted instead of failing the link.
 	operation_setting.GetTokenSetting().MaxUserTokens = 2
 	recorder = f.exchange(testSecret, f.issueCode(), testRedirectURI)
-	assert.Equal(t, http.StatusOK, recorder.Code, "the member can link after freeing a token slot")
+	require.Equal(t, http.StatusOK, recorder.Code, "the member can link after freeing a token slot")
+	payload := decodeContract(t, recorder)
+	assert.NotEmpty(t, payload.Data.Token.Key)
+	assert.Nil(t, payload.Data.TextToken)
+	assert.NotContains(t, recorder.Body.String(), "text_token")
+	var textBindings int64
+	require.NoError(t, f.db.Model(&TextBinding{}).Count(&textBindings).Error)
+	assert.Zero(t, textBindings, "a rejected text token creation records no binding")
+	assert.Equal(t, "CANVAS_LINK_TOKEN_LIMIT", f.exchangeAuditParams()["text_failure_code"])
+
+	operation_setting.GetTokenSetting().MaxUserTokens = 3
+	payload = decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
+	require.NotNil(t, payload.Data.TextToken, "the text token is created once a slot is free")
 }
 
 func TestExchangeRejectsDisabledOrDeletedUser(t *testing.T) {
@@ -327,10 +352,15 @@ func TestTokenCreationIsNotWrittenToSQLLog(t *testing.T) {
 
 	recorder := f.exchange(testSecret, f.issueCode(), testRedirectURI)
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
-	key := strings.TrimPrefix(decodeContract(t, recorder).Data.Token.Key, "sk-")
+	payload := decodeContract(t, recorder)
+	key := strings.TrimPrefix(payload.Data.Token.Key, "sk-")
 	require.NotEmpty(t, key)
+	require.NotNil(t, payload.Data.TextToken)
+	textKey := strings.TrimPrefix(payload.Data.TextToken.Key, "sk-")
+	require.NotEmpty(t, textKey)
 	assert.Contains(t, sqlLog.String(), "canvas_link_codes", "debug SQL logging is active for the exchange")
 	assert.NotContains(t, sqlLog.String(), key, "the SQL log must not contain the API key")
+	assert.NotContains(t, sqlLog.String(), textKey, "the SQL log must not contain the text API key")
 }
 
 func TestTokenLimitIsCheckedUnderTheOwnerLock(t *testing.T) {
@@ -439,7 +469,7 @@ func TestConcurrentLogoutWinsBeforeNewOrExistingKeyDisclosure(t *testing.T) {
 			var count int64
 			require.NoError(t, f.db.Model(&model.Token{}).Count(&count).Error)
 			if existing {
-				assert.EqualValues(t, 1, count)
+				assert.EqualValues(t, 2, count, "the canvas and text tokens from the earlier link remain")
 			} else {
 				assert.Zero(t, count)
 			}

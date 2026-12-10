@@ -24,6 +24,9 @@ const (
 	maxRedirectURIs       = 16
 	maxTokenNameRunes     = 50
 	defaultTokenName      = "Canvas Studio"
+	defaultTextTokenName  = "万川画布·文本"
+	maxTextModels         = 50
+	maxTextModelBytes     = 128
 	defaultCodeTTLSeconds = 60
 	minCodeTTLSeconds     = 10
 	maxCodeTTLSeconds     = 600
@@ -40,8 +43,18 @@ type Config struct {
 	AllowedGroups  []string
 	TokenName      string
 	CodeTTLSeconds int64
-	secretDigests  [][sha256.Size]byte
-	redirectURLs   map[string]*url.URL
+	// The text token is a second bound key limited to TextModels. Changing
+	// the list affects keys created afterwards; issued keys keep their limits.
+	TextTokenEnabled bool
+	TextTokenName    string
+	TextModels       []string
+	secretDigests    [][sha256.Size]byte
+	redirectURLs     map[string]*url.URL
+}
+
+// defaultTextModels is the initial text-model allowlist for the text token.
+func defaultTextModels() []string {
+	return []string{"claude-opus-5-5", "gpt-6.2-sol", "gemini-4-argon", "deepseek-v4-pro"}
 }
 
 type storedConfig struct {
@@ -53,6 +66,15 @@ type storedConfig struct {
 	TokenName      string   `json:"token_name"`
 	CodeTTLSeconds int64    `json:"code_ttl_seconds"`
 	SecretDigests  []string `json:"secret_digests"`
+	// Optional so configurations saved before the text token keep version 1
+	// and decode with its defaults; older binaries ignore the field.
+	TextToken *storedTextToken `json:"text_token,omitempty"`
+}
+
+type storedTextToken struct {
+	Enabled bool     `json:"enabled"`
+	Name    string   `json:"name"`
+	Models  []string `json:"models"`
 }
 
 // LoadConfig supports existing CANVAS_LINK_* deployments. Settings saved in
@@ -63,6 +85,9 @@ func LoadConfig() (Config, error) {
 		SiteURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("CANVAS_LINK_SITE_URL")), "/"),
 		TokenName:      strings.TrimSpace(os.Getenv("CANVAS_LINK_TOKEN_NAME")),
 		CodeTTLSeconds: defaultCodeTTLSeconds,
+		// The text token has no environment variables; the admin page owns it.
+		TextTokenEnabled: true,
+		TextModels:       defaultTextModels(),
 	}
 	for secret := range strings.SplitSeq(os.Getenv("CANVAS_LINK_SECRET"), ",") {
 		if secret = strings.TrimSpace(secret); secret != "" {
@@ -127,6 +152,30 @@ func (cfg *Config) normalize(redirects []string) error {
 	}
 	if utf8.RuneCountInString(cfg.TokenName) > maxTokenNameRunes {
 		return fmt.Errorf("token_name must not exceed %d characters", maxTokenNameRunes)
+	}
+	cfg.TextTokenName = strings.TrimSpace(cfg.TextTokenName)
+	if cfg.TextTokenName == "" {
+		cfg.TextTokenName = defaultTextTokenName
+	}
+	if utf8.RuneCountInString(cfg.TextTokenName) > maxTokenNameRunes {
+		return fmt.Errorf("text_token_name must not exceed %d characters", maxTokenNameRunes)
+	}
+	if cfg.TextTokenName == cfg.TokenName {
+		return errors.New("text_token_name must differ from token_name")
+	}
+	// Token model limits are stored comma-separated, so a name containing a
+	// separator would silently split into different models.
+	cfg.TextModels = cleanList(cfg.TextModels)
+	if len(cfg.TextModels) > maxTextModels {
+		return fmt.Errorf("text_models must not exceed %d entries", maxTextModels)
+	}
+	for _, name := range cfg.TextModels {
+		if len(name) > maxTextModelBytes || strings.ContainsAny(name, ",\r\n") {
+			return fmt.Errorf("text_models entries must not exceed %d bytes or contain commas or line breaks", maxTextModelBytes)
+		}
+	}
+	if cfg.TextTokenEnabled && len(cfg.TextModels) == 0 {
+		return errors.New("text_models must not be empty when the text token is enabled")
 	}
 	if cfg.CodeTTLSeconds == 0 {
 		cfg.CodeTTLSeconds = defaultCodeTTLSeconds
@@ -220,7 +269,8 @@ func (cfg Config) missingFields() []string {
 func encodeConfig(cfg Config) (string, error) {
 	stored := storedConfig{Version: 1, Enabled: cfg.Enabled, SiteURL: cfg.SiteURL,
 		RedirectURIs: cfg.redirects(), AllowedGroups: cfg.AllowedGroups,
-		TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds}
+		TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds,
+		TextToken: &storedTextToken{Enabled: cfg.TextTokenEnabled, Name: cfg.TextTokenName, Models: cfg.TextModels}}
 	for _, digest := range cfg.secretDigests {
 		stored.SecretDigests = append(stored.SecretDigests, hex.EncodeToString(digest[:]))
 	}
@@ -234,7 +284,11 @@ func decodeConfig(raw string) (Config, error) {
 		return Config{}, errors.New("invalid stored canvas link configuration")
 	}
 	cfg := Config{Enabled: stored.Enabled, SiteURL: stored.SiteURL, AllowedGroups: stored.AllowedGroups,
-		TokenName: stored.TokenName, CodeTTLSeconds: stored.CodeTTLSeconds}
+		TokenName: stored.TokenName, CodeTTLSeconds: stored.CodeTTLSeconds,
+		TextTokenEnabled: true, TextModels: defaultTextModels()}
+	if stored.TextToken != nil {
+		cfg.TextTokenEnabled, cfg.TextTokenName, cfg.TextModels = stored.TextToken.Enabled, stored.TextToken.Name, stored.TextToken.Models
+	}
 	for _, value := range stored.SecretDigests {
 		digest, err := hex.DecodeString(value)
 		if err != nil || len(digest) != sha256.Size {

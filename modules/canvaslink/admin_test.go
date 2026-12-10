@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/stretchr/testify/assert"
@@ -206,4 +207,110 @@ func TestConfigCASDoesNotOverwriteConcurrentSecretRotation(t *testing.T) {
 	require.NoError(t, common.Unmarshal(rotation.Body.Bytes(), &result))
 	assert.True(t, cfg.secretMatches(result.Data.Secret))
 	assert.True(t, cfg.secretMatches(testSecret))
+}
+
+func TestAdminTextTokenSettingsPersistAndApplyToExchange(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	initial := decodeConfigView(t, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", ""))
+	assert.True(t, initial.TextTokenEnabled)
+	assert.Equal(t, defaultTextTokenName, initial.TextTokenName)
+	assert.Equal(t, defaultTextModels(), initial.TextModels)
+
+	for _, body := range []string{
+		`{"text_models":[]}`,
+		`{"text_models":["a,b"]}`,
+		`{"text_token_name":"Canvas Studio"}`,
+		`{"text_models":["text-a","gpt-image-3"]}`,
+	} {
+		recorder := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", body)
+		assert.Equal(t, http.StatusBadRequest, recorder.Code, body)
+		assert.Equal(t, "CANVAS_LINK_INVALID_CONFIG", decodeContract(t, recorder).Code, body)
+	}
+
+	saved := decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link",
+		`{"text_token_name":" 画布文本 ","text_models":[" text-a ","text-b","text-a"]}`))
+	assert.True(t, saved.TextTokenEnabled)
+	assert.Equal(t, "画布文本", saved.TextTokenName)
+	assert.Equal(t, []string{"text-a", "text-b"}, saved.TextModels)
+	reloaded := decodeConfigView(t, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", ""))
+	assert.Equal(t, saved.TextModels, reloaded.TextModels)
+	assert.Equal(t, "database", reloaded.ConfigurationSource)
+
+	var audit model.AuditLog
+	require.NoError(t, f.db.Where("action = ?", "canvas_link.config.update").Order("id DESC").First(&audit).Error)
+	assert.Equal(t, true, auditParams(t, audit)["text_token_enabled"])
+	assert.EqualValues(t, 2, auditParams(t, audit)["text_models_count"])
+
+	payload := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
+	require.NotNil(t, payload.Data.TextToken)
+	assert.Equal(t, "画布文本", payload.Data.TextToken.Name)
+	assert.Equal(t, []string{"text-a", "text-b"}, payload.Data.TextToken.Models)
+
+	disabled := decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`))
+	assert.False(t, disabled.TextTokenEnabled)
+	assert.Equal(t, []string{"text-a", "text-b"}, disabled.TextModels, "turning the text token off keeps its allowlist")
+	assert.Zero(t, disabled.TextTokensPendingRevocation)
+	recorder := f.exchange(testSecret, f.issueCode(), testRedirectURI)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	assert.NotContains(t, recorder.Body.String(), "text_token")
+	assert.Equal(t, payload.Data.Token.Id, decodeContract(t, recorder).Data.Token.Id, "the canvas token is kept")
+}
+
+func TestTurningTheTextTokenOffDeletesIssuedTextTokens(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	first := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
+	require.NotNil(t, first.Data.TextToken)
+	textKey := strings.TrimPrefix(first.Data.TextToken.Key, "sk-")
+	_, err := model.ValidateUserToken(textKey)
+	require.NoError(t, err)
+
+	disabled := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`)
+	require.Equal(t, http.StatusOK, disabled.Code, disabled.Body.String())
+	assert.NotContains(t, disabled.Body.String(), "text_tokens_pending_revocation")
+	_, err = model.ValidateUserToken(textKey)
+	assert.Error(t, err, "a revoked text key no longer authenticates")
+	_, err = model.ValidateUserToken(strings.TrimPrefix(first.Data.Token.Key, "sk-"))
+	assert.NoError(t, err, "the canvas key is untouched")
+	var audit model.AuditLog
+	require.NoError(t, f.db.Where("action = ?", "canvas_link.config.update").Order("id DESC").First(&audit).Error)
+	assert.EqualValues(t, 1, auditParams(t, audit)["text_tokens_revoked"])
+	assert.EqualValues(t, 0, auditParams(t, audit)["text_tokens_revoke_failed"])
+	encoded, err := common.Marshal(audit)
+	require.NoError(t, err)
+	assert.NotContains(t, string(encoded), textKey)
+
+	require.Equal(t, http.StatusOK, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":true}`).Code)
+	again := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
+	require.NotNil(t, again.Data.TextToken, "turning it back on issues a new text token")
+	assert.NotEqual(t, first.Data.TextToken.Id, again.Data.TextToken.Id)
+	assert.NotEqual(t, first.Data.TextToken.Key, again.Data.TextToken.Key)
+}
+
+func TestNonTextModelsRejectsMediaAndNonChatModels(t *testing.T) {
+	text := []constant.EndpointType{constant.EndpointTypeOpenAI}
+	catalogue := []model.Pricing{
+		{ModelName: "chat-model", SupportedEndpointTypes: []constant.EndpointType{constant.EndpointTypeAnthropic, constant.EndpointTypeOpenAI}, OutputModalities: []string{"text"}},
+		{ModelName: "image-output", SupportedEndpointTypes: text, OutputModalities: []string{"image"}},
+		{ModelName: "video-model", SupportedEndpointTypes: []constant.EndpointType{constant.EndpointTypeOpenAIVideo}},
+		{ModelName: "embed-model", SupportedEndpointTypes: []constant.EndpointType{constant.EndpointTypeEmbeddings, constant.EndpointTypeOpenAI}},
+		{ModelName: "rerank-model", SupportedEndpointTypes: []constant.EndpointType{constant.EndpointTypeJinaRerank}},
+		{ModelName: "search-tool", SupportedEndpointTypes: []constant.EndpointType{constant.EndpointTypeDeepSeekToolsSearch}},
+		{ModelName: "mixed-output", SupportedEndpointTypes: []constant.EndpointType{constant.EndpointTypeGemini}, OutputModalities: []string{"text", "image"}},
+	}
+	names := []string{"chat-model", "image-output", "video-model", "embed-model", "rerank-model", "search-tool",
+		"mixed-output", "gpt-image-3", "unknown-model"}
+	assert.Equal(t, []string{"image-output", "video-model", "embed-model", "rerank-model", "search-tool", "gpt-image-3"},
+		nonTextModels(names, catalogue))
+	assert.Empty(t, nonTextModels(defaultTextModels(), catalogue))
+}
+
+func TestCanvasSchemaRequiresTextBindingTable(t *testing.T) {
+	f := newLinkFixture(t, map[string]string{})
+	require.NoError(t, CheckSchema(t.Context(), f.db))
+	require.NoError(t, f.db.Migrator().DropTable(&TextBinding{}))
+	err := CheckSchema(t.Context(), f.db)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "run CORE_IM21_MIGRATION_MODE=migrate")
 }

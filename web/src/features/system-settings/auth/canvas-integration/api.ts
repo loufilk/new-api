@@ -39,12 +39,24 @@ const configSchema = z.object({
   suggested_redirect_uri: z.string(),
   authorize_path: z.string(),
   exchange_path: z.string(),
+  text_token_enabled: z.boolean(),
+  text_token_name: z.string(),
+  text_models: z.array(z.string()),
+  /** Issued text keys a save with the text key off could not delete yet. */
+  text_tokens_pending_revocation: z.number().int().optional(),
 })
 
 export type CanvasIntegrationConfig = z.infer<typeof configSchema>
 export type CanvasIntegrationUpdate = Pick<
   CanvasIntegrationConfig,
-  'enabled' | 'site_url' | 'redirect_uris' | 'allowed_groups' | 'token_name'
+  | 'enabled'
+  | 'site_url'
+  | 'redirect_uris'
+  | 'allowed_groups'
+  | 'token_name'
+  | 'text_token_enabled'
+  | 'text_token_name'
+  | 'text_models'
 > & { secret?: string }
 
 const requestOptions = { skipErrorHandler: true }

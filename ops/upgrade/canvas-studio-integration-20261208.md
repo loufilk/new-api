@@ -46,6 +46,37 @@ Canvas Studio 独立部署站点、Node 服务、PostgreSQL 和媒体存储。�
 
 首次关联创建的专用 Key 使用现有智能路由，跟随该用户当前可选分组和主站定价规则；重复关联复用原 Key。已禁用、过期或耗尽的绑定 Key 会明确报错，不会通过重新关联绕过限制另发一把。删除该 Key 后重新关联可以创建新 Key，仍受账户令牌数量限制。
 
+### 文本 Key
+
+同一页面的「文本 API Key」卡片控制第二把专用 Key，供分站 Agent 和文本功能使用：
+
+| 设置 | 默认值 | 说明 |
+| --- | --- | --- |
+| 同时创建文本 Key | 开启 | 关闭并保存时删除所有已签发的文本 Key，之后不再签发；重新开启后成员下次兑换时新建 |
+| 文本 Key 名称 | `万川画布·文本` | 最多 50 个字符，不能与专用 Key 名称相同 |
+| 文本模型 | `claude-opus-5-5`、`gpt-6.2-sol`、`gemini-4-argon`、`deepseek-v4-pro` | 一行一个，去空格去重，最多 50 个，每个不超过 128 字节，不能含逗号；开启时不能为空。保存时拒绝图片生成模型名，以及模型目录显示为图片、视频、向量、重排或没有对话端点、输出不含文本的模型；目录里还没有的名称允许保存 |
+
+兑换时先处理原专用 Key，再处理文本 Key。文本 Key 同样使用智能路由（`group` 为空，跟随成员可选的公开分组）、无限额度，并开启「可用模型限制」，限制为当时的文本模型名单。费用与普通 Key 一样记入同一账户钱包，计费逻辑没有改动。绑定记录在 `canvas_link_text_bindings`，与原绑定表分开，旧版本程序会忽略它。
+
+- 已关联的成员在下一次兑换时补建文本 Key。分站只在登录或重新关联时兑换，已登录的成员需要等分站会话过期或重新关联才会拿到。
+- 修改文本模型名单只影响之后新建的文本 Key。已签发的 Key 保留原有模型限制，成员也可以在「API 密钥」中自行修改。兑换响应中的 `models` 是当前名单里这把 Key 的限制仍允许的模型（按转发鉴权同样的匹配规则；成员关闭限制时就是当前名单），成员修改限制只能让列表变少，不能把名单外的模型加进画布的「文本」分组。
+- 文本 Key 被删除后，下一次兑换会重建并更新绑定。被禁用、过期或耗尽时不重建，也不影响兑换，只是不返回文本 Key。
+- 文本 Key 因令牌数量上限、绑定写入失败等原因无法签发时，兑换仍然成功并返回原专用 Key；服务端日志和 `canvas_link.exchange` 审计记录 `text_failure_code`，不含 Key。
+- 两步之间如果成员退出登录、账号版本变化或被移出允许的分组，整次兑换失败，两把 Key 都不返回。已在第一步提交的专用 Key 仍保持绑定，下次关联复用。
+- 关闭「同时创建文本 Key」并保存时，主站删除 `canvas_link_text_bindings` 中仍存在的全部文本 Key（与成员在「API 密钥」中删除相同，删除后立即不能再鉴权），专用 Key 不受影响。仍有请求在结算的 Key 会被主站拒绝删除，此时设置照常保存，响应带 `text_tokens_pending_revocation`，页面提示部分 Key 暂未删除；在关闭状态下再次保存会重试。配置审计记录 `text_tokens_revoked` 与 `text_tokens_revoke_failed`。
+- 配置保存和文本 Key 签发使用同一数据库事务锁，包括首次从环境配置切换到数据库配置。先提交的签发会被随后的关闭操作纳入撤销范围；关闭先提交时，签发事务会读到关闭状态。签发使用主库保存的名称与模型名单，并用同一份名单生成兑换响应。
+- 新建文本 Key 写入审计 `canvas_link.text_token.create`（参数 `token_id`），兑换审计增加 `text_token_id`。配置审计增加 `text_token_enabled` 与 `text_models_count`。 关闭时的删除见上一条。
+
+兑换响应在原 `user`、`token` 之外可选增加：
+
+```json
+"text_token": {"id": 0, "name": "万川画布·文本", "key": "sk-…", "models": ["claude-opus-5-5"]}
+```
+
+功能关闭或文本 Key 不可用时没有这个字段。旧版分站会忽略它；新版分站对接旧版主站时按没有文本 Key 处理。
+
+按 OWASP ASVS **5.0.0** 核对的控制：V7（会话）——两步都在会话行锁下重新校验会话与账号版本，退出登录先于任何 Key 返回；V8（授权）——两步都重新检查分组准入；V16（安全日志）——审计和服务端日志不含 Key，驱动错误中的 Key 被替换为 `[redacted]`，签发走静默 SQL 日志。
+
 轮换时可暂留上一把密钥：先生成新密钥，更新分站并验证关联，再移除旧密钥。不要再次生成新值来代替“移除旧值”；使用页面对应操作保留正在部署的当前密钥。
 
 ## 分站部署变量
@@ -159,15 +190,25 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --force
 
 ## 主站升级顺序
 
-从当前速度开发基线升级时，新增主库表为 `canvas_link_codes`、`canvas_link_bindings`；不会搬动已有钱包、Key 或用量记录。通过同一候选构建执行迁移后再以运行账号启动。新表主键没有新 sequence；已有 `tokens` 创建权限仍按现行配置保留。
+从当前速度开发基线升级时，新增主库表为 `canvas_link_codes`、`canvas_link_bindings`，文本 Key 版本再增加 `canvas_link_text_bindings`；不会搬动已有钱包、Key 或用量记录。通过同一候选构建执行迁移后再以运行账号启动。新表主键没有新 sequence；已有 `tokens` 创建权限仍按现行配置保留。
 
 DML 角色示例（将角色替换为实际名称）：
 
 ```sql
 GRANT SELECT, INSERT, UPDATE, DELETE
-ON TABLE canvas_link_codes, canvas_link_bindings
+ON TABLE canvas_link_codes, canvas_link_bindings, canvas_link_text_bindings
 TO newapi_runtime;
 ```
+
+文本 Key 默认开启：升级后成员下一次关联或重新登录画布时，主站就会为其多建一把文本 Key（占用一个令牌名额）。如果上线时还不想签发，先在新版本页面关闭「同时创建文本 Key」并保存，再开放分站登录。
+
+已运行 im.24 的环境升级到文本 Key 版本时，只新增 `canvas_link_text_bindings`。用同一候选构建执行迁移（重复执行不会再改表），再给运行账号补授权，否则启动时的结构检查会以 `run CORE_IM21_MIGRATION_MODE=migrate` 报错：
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE canvas_link_text_bindings TO newapi_runtime;
+```
+
+回退到 im.24 时新表会被忽略，不需要删除。
 
 按已有速度分支流程停止接新请求、排空旧在途与待结算队列，再迁移和启动；分角色运行时，Canvas 管理与账户关联路由属于 admin，模型转发仍属于 gateway。完整的镜像身份与维护窗口步骤见 [CORE 发布流程](core-im21-safe-rollout.md)。
 

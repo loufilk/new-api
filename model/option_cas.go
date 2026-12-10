@@ -33,17 +33,29 @@ func CompareAndSwapPrivateOption(ctx context.Context, key string, expected *stri
 	privateOptionCASMu.Lock()
 	defer privateOptionCASMu.Unlock()
 	db := DB.WithContext(ctx).Session(&gorm.Session{Logger: logger.Discard})
-	var result *gorm.DB
-	if expected == nil {
-		result = db.Clauses(clause.OnConflict{DoNothing: true}).Create(&Option{Key: key, Value: next})
-	} else {
-		result = db.Model(&Option{}).Where("key = ? AND value = ?", key, *expected).Update("value", next)
-	}
-	if result.Error != nil {
-		return errors.New("failed to save private configuration")
-	}
-	if result.RowsAffected != 1 {
-		return ErrOptionChanged
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// InsertBound holds this lock through binding commit. A disabling
+		// save therefore sees every earlier issuance in its revocation scan,
+		// including the first save when there is no option row to lock.
+		if err := lockGroupNamespace(tx); err != nil {
+			return err
+		}
+		var result *gorm.DB
+		if expected == nil {
+			result = tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&Option{Key: key, Value: next})
+		} else {
+			result = tx.Model(&Option{}).Where("key = ? AND value = ?", key, *expected).Update("value", next)
+		}
+		if result.Error != nil {
+			return errors.New("failed to save private configuration")
+		}
+		if result.RowsAffected != 1 {
+			return ErrOptionChanged
+		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	if err := updateOptionMap(key, next); err != nil {
 		return err

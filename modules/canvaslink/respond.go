@@ -26,6 +26,7 @@ var (
 	errUserDisabled     = &apiError{http.StatusForbidden, "CANVAS_LINK_USER_DISABLED", "The account is disabled or deleted"}
 	errTokenUnavailable = &apiError{http.StatusConflict, "CANVAS_LINK_TOKEN_UNAVAILABLE", "The canvas token is disabled, expired or exhausted"}
 	errTokenLimit       = &apiError{http.StatusConflict, "CANVAS_LINK_TOKEN_LIMIT", "The maximum number of tokens has been reached"}
+	errTextTokenOff     = &apiError{http.StatusConflict, "CANVAS_LINK_TEXT_TOKEN_DISABLED", "The text token has been turned off"}
 	errInternal         = &apiError{http.StatusInternalServerError, "CANVAS_LINK_INTERNAL_ERROR", "Canvas link is temporarily unavailable, please retry"}
 )
 

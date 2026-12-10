@@ -137,7 +137,7 @@ func newLinkFixture(t *testing.T, env map[string]string) *linkFixture {
 		&model.Option{}, &model.User{}, &model.UserSession{}, &model.UserAccessToken{}, &model.AgentInvitation{},
 		&model.Token{}, &model.Channel{}, &model.Ability{}, &model.SubscriptionPlan{}, &model.AuditLog{},
 		&model.SystemTask{}, &model.SystemSyncTopic{},
-		&Code{}, &Binding{},
+		&Code{}, &Binding{}, &TextBinding{},
 	))
 
 	user := &model.User{
@@ -228,6 +228,12 @@ type contractResponse struct {
 			Name string `json:"name"`
 			Key  string `json:"key"`
 		} `json:"token"`
+		TextToken *struct {
+			Id     int      `json:"id"`
+			Name   string   `json:"name"`
+			Key    string   `json:"key"`
+			Models []string `json:"models"`
+		} `json:"text_token"`
 	} `json:"data"`
 }
 
@@ -242,4 +248,38 @@ func (f *linkFixture) auditActions() []model.AuditLog {
 	var rows []model.AuditLog
 	require.NoError(f.t, f.db.Order("id").Find(&rows).Error)
 	return rows
+}
+
+// configure publishes a database configuration derived from the fixture
+// environment, as an admin save on any node would.
+func (f *linkFixture) configure(change func(cfg *Config)) {
+	f.t.Helper()
+	cfg, err := LoadConfig()
+	require.NoError(f.t, err)
+	change(&cfg)
+	require.NoError(f.t, cfg.normalize(cfg.redirects()))
+	raw, err := encodeConfig(cfg)
+	require.NoError(f.t, err)
+	common.OptionMapRWMutex.Lock()
+	common.OptionMap[configOptionKey] = raw
+	common.OptionMapRWMutex.Unlock()
+}
+
+// auditParams decodes the operation params of a stored audit event.
+func auditParams(t *testing.T, row model.AuditLog) map[string]any {
+	t.Helper()
+	require.NotNil(t, row.Other.Op)
+	encoded, err := common.Marshal(row.Other.Op.Params)
+	require.NoError(t, err)
+	params := map[string]any{}
+	require.NoError(t, common.Unmarshal(encoded, &params))
+	return params
+}
+
+// exchangeAuditParams returns the params of the latest exchange audit event.
+func (f *linkFixture) exchangeAuditParams() map[string]any {
+	f.t.Helper()
+	var row model.AuditLog
+	require.NoError(f.t, f.db.Where("action = ?", "canvas_link.exchange").Order("id DESC").First(&row).Error)
+	return auditParams(f.t, row)
 }
