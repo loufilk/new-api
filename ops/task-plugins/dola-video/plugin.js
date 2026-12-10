@@ -9,7 +9,7 @@ export const meta = {
     en: "Dola video generation through an OpenAI Videos API compatible upstream",
     zh: "通过兼容 OpenAI Videos 接口的上游调用 Dola 视频生成",
   },
-  version: "1.0.0",
+  version: "1.0.1",
   author: { name: "chuanapi" },
   models: ["dola2.0", "dola2.5"],
   fetchMode: "per_task",
@@ -73,8 +73,10 @@ export function parseTaskResult(ctx, body) {
   const mapped = STATUSES[String(body.status || "").toLowerCase()];
   const result = { status: mapped || "UNKNOWN" };
   if (!mapped) result.reason = "unrecognized status: " + String(body.status || "");
+  // The host shows 100% for finished tasks; a stale upstream value must not replace it.
   const progress = Number(body.progress);
-  if (Number.isFinite(progress) && progress > 0 && progress < 100) result.progress = progress + "%";
+  if ((mapped === "QUEUED" || mapped === "IN_PROGRESS") && Number.isFinite(progress) && progress > 0 && progress < 100)
+    result.progress = progress + "%";
   if (mapped === "FAILURE") result.reason = failureReason(body);
   return result;
 }

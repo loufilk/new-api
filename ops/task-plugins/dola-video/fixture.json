@@ -83,6 +83,18 @@
       "expected": {"status": "SUCCESS"}
     },
     {
+      "name": "completed with stale progress",
+      "hook": "parseTaskResult",
+      "args": [{}, {"id": "video_123", "status": "completed", "progress": 42}],
+      "expected": {"status": "SUCCESS"}
+    },
+    {
+      "name": "failed with stale progress",
+      "hook": "parseTaskResult",
+      "args": [{}, {"status": "failed", "progress": 30, "error": "upstream busy"}],
+      "expected": {"status": "FAILURE", "reason": "upstream busy"}
+    },
+    {
       "name": "failed with an error object",
       "hook": "parseTaskResult",
       "args": [{}, {"status": "failed", "error": {"code": "moderation_blocked", "message": "prompt rejected"}}],
