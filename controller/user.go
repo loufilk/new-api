@@ -344,11 +344,7 @@ func GetUser(c *gin.Context) {
 	}
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
 	user.Setting = "" // admin projections do not include private notification destinations
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    user,
-	})
+	common.ApiSuccess(c, user)
 	return
 }
 
@@ -381,11 +377,7 @@ func GetSelf(c *gin.Context) {
 	// permissions beyond the lower of the two authoritative snapshots.
 	responseData := buildSelfUserDataWithRole(user, min(user.Role, userRole))
 
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    responseData,
-	})
+	common.ApiSuccess(c, responseData)
 	return
 }
 
@@ -546,11 +538,7 @@ func GetUserModels(c *gin.Context) {
 	if !finishControllerGroupConfigRead(c, guard) {
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    models,
-	})
+	common.ApiSuccess(c, models)
 }
 
 func UpdateUser(c *gin.Context) {

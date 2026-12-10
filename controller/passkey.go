@@ -261,11 +261,7 @@ func PasskeyStatus(c *gin.Context) {
 		"last_used_at": credential.LastUsedAt,
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    data,
-	})
+	common.ApiSuccess(c, data)
 }
 
 func PasskeyLoginBegin(c *gin.Context) {
