@@ -209,19 +209,43 @@ test('retiring the previous secret preserves a dirty token name and sends only t
   ).not.toBeInTheDocument()
 })
 
-test('saved secret input stays empty and disabling explains existing API key behavior', async () => {
+test('saved secret input stays empty and only the Canvas settings are fetched', async () => {
   const { get } = renderPanel()
   expect(await screen.findByLabelText('Shared secret')).toHaveValue('')
-  expect(
-    screen.getByText(
-      'Turning this off stops new account links. Existing Canvas API keys remain active until revoked in API Keys.'
-    )
-  ).toBeVisible()
   expect(get).toHaveBeenCalledWith(
     '/api/option/canvas-link',
     expect.any(Object)
   )
   expect(get.mock.calls.every(([url]) => url !== '/api/option')).toBe(true)
+})
+
+test('disabling Canvas explains the impact on existing members and updates the status after saving', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: {
+      success: true,
+      data: { ...initial, enabled: false, status: 'disabled' },
+    },
+  })
+  const { user } = renderPanel()
+  const toggle = await screen.findByRole('switch', {
+    name: 'Enable account linking and Canvas-only groups',
+  })
+  expect(toggle).toBeChecked()
+  expect(toggle).toHaveAccessibleDescription(
+    /existing members.*API keys.*submitted tasks.*download results/i
+  )
+  await user.click(toggle)
+  expect(screen.getByText('Canvas integration enabled')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: /Save/ }))
+  expect(
+    await screen.findByText('Account linking and Canvas-only groups disabled')
+  ).toBeVisible()
+  expect(put).toHaveBeenCalledWith(
+    '/api/option/canvas-link',
+    expect.objectContaining({ enabled: false, canvas_groups: ['video'] }),
+    expect.any(Object)
+  )
+  expect(toggle).not.toBeChecked()
 })
 
 test('text key settings load saved values and save a cleaned model list', async () => {

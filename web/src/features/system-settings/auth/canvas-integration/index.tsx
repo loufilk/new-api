@@ -349,11 +349,11 @@ function CanvasIntegrationForm(props: {
                     <SettingsSwitchItem>
                       <SettingsSwitchContent>
                         <FormLabel>
-                          {t('Allow new Canvas authorizations')}
+                          {t('Enable account linking and Canvas-only groups')}
                         </FormLabel>
                         <FormDescription>
                           {t(
-                            'Turning this off stops new account links. Existing Canvas API keys remain active until revoked in API Keys.'
+                            'Turning this off blocks new account links. Existing members can no longer use Canvas-only groups for new requests. Their API keys remain active, so they can still track submitted tasks and download results.'
                           )}
                         </FormDescription>
                       </SettingsSwitchContent>
@@ -513,7 +513,7 @@ function CanvasIntegrationForm(props: {
                         </FormControl>
                         <FormDescription>
                           {t(
-                            'Leave empty to allow all account groups. Otherwise enter one group name per line.'
+                            'This list controls account linking and access to Canvas-only groups for existing members. Enter one account group per line or leave blank to allow all groups.'
                           )}
                         </FormDescription>
                         <FormMessage />
@@ -617,9 +617,9 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
   const config = props.config
   const StatusIcon = config.status === 'ready' ? CheckCircle2 : Info
   const statusLabels = {
-    ready: 'Ready for new authorizations',
-    disabled: 'New authorizations disabled',
-    incomplete: 'Configuration incomplete',
+    ready: t('Canvas integration enabled'),
+    disabled: t('Account linking and Canvas-only groups disabled'),
+    incomplete: t('Configuration incomplete'),
   } as const
   const fieldLabels: Record<string, string> = {
     site_url: 'Canvas website',
@@ -633,7 +633,7 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
       <AlertTitle className='flex flex-wrap items-center gap-2'>
         {t('Saved configuration')}
         <Badge variant={config.status === 'ready' ? 'secondary' : 'outline'}>
-          {t(statusLabels[config.status])}
+          {statusLabels[config.status]}
         </Badge>
       </AlertTitle>
       <AlertDescription className='space-y-1'>
