@@ -9,6 +9,7 @@ on:
       - 'feat/customer-invoice-center-20261119'
       - 'fix/im16-latency-deps-20261119'
       - 'fix/im18-dependency-migration-20261119'
+      - 'perf/im26-production-rework'
       - 'fix/im19-*'
   pull_request:
     types: [opened, synchronize, closed]
@@ -30,7 +31,7 @@ jobs:
     name: Backend vet, build, and test
     if: >-
       !startsWith(github.head_ref || github.ref_name, 'fix/im19-') &&
-      !contains(fromJSON('["fix/upstream-review-playground-20261118","fix/im8-clean-review-20261119","feat/customer-invoice-center-20261119","fix/im16-latency-deps-20261119","fix/im18-dependency-migration-20261119"]'), github.head_ref || github.ref_name) &&
+      !contains(fromJSON('["fix/upstream-review-playground-20261118","fix/im8-clean-review-20261119","feat/customer-invoice-center-20261119","fix/im16-latency-deps-20261119","fix/im18-dependency-migration-20261119","perf/im26-production-rework"]'), github.head_ref || github.ref_name) &&
       (github.event.action != 'closed' || github.event.pull_request.merged == true)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -129,7 +130,7 @@ jobs:
     name: Frontend typecheck and test
     if: >-
       !startsWith(github.head_ref || github.ref_name, 'fix/im19-') &&
-      !contains(fromJSON('["fix/upstream-review-playground-20261118","fix/im8-clean-review-20261119","feat/customer-invoice-center-20261119","fix/im16-latency-deps-20261119","fix/im18-dependency-migration-20261119"]'), github.head_ref || github.ref_name) &&
+      !contains(fromJSON('["fix/upstream-review-playground-20261118","fix/im8-clean-review-20261119","feat/customer-invoice-center-20261119","fix/im16-latency-deps-20261119","fix/im18-dependency-migration-20261119","perf/im26-production-rework"]'), github.head_ref || github.ref_name) &&
       (github.event.action != 'closed' || github.event.pull_request.merged == true)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -148,7 +149,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: '1.4.4'
+          bun-version: '1.4.5'
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -228,7 +229,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: '1.4.4'
+          bun-version: '1.4.5'
 
       - name: Initialize isolated PostgreSQL fixtures
         run: |
@@ -385,7 +386,7 @@ jobs:
           go-version-file: go.mod
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: '1.4.4'
+          bun-version: '1.4.5'
       - name: PostgreSQL invoice, authorization and migration contracts
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -404,13 +405,13 @@ jobs:
         run: go build -ldflags "-X github.com/QuantumNous/new-api/common.Version=$(cat VERSION)" -o "$RUNNER_TEMP/new-api" .
 
   im16-latency:
-    name: Latency and dependency migration (PostgreSQL 18.7 and Redis 8.10)
-    if: ${{ contains(fromJSON('["fix/im16-latency-deps-20261119","fix/im18-dependency-migration-20261119"]'), github.head_ref || github.ref_name) && (github.event.action != 'closed' || github.event.pull_request.merged == true) }}
+    name: Latency and dependency migration (PostgreSQL 19.0 and Redis 8.12.2)
+    if: ${{ contains(fromJSON('["fix/im16-latency-deps-20261119","fix/im18-dependency-migration-20261119","perf/im26-production-rework"]'), github.head_ref || github.ref_name) && (github.event.action != 'closed' || github.event.pull_request.merged == true) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:18.7-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+        image: postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
         env:
           POSTGRES_PASSWORD: test
         ports:
@@ -421,7 +422,7 @@ jobs:
           --health-timeout=5s
           --health-retries=12
       redis:
-        image: redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+        image: redis:8.12.2-alpine@sha256:1393c3a0ca1888254b6129002eec13320610ba7ca96932c8681d2ecf0cfd4740
         ports:
           - 6379:6379
         options: >-
@@ -434,6 +435,7 @@ jobs:
       GOFLAGS: '-p=1'
       TEST_POSTGRES_DSN: postgres://postgres:test@127.0.0.1:5432/newapi_test_fixture?sslmode=disable
       TEST_MODEL_POSTGRES_DSN: postgres://postgres:test@127.0.0.1:5432/newapi_test_model?sslmode=disable
+      TEST_TASK_DB_DIALECT: postgres
       TEST_SECURITY_DIALECT: postgres
       AUDIT_POSTGRES_DSN: postgres://postgres:test@127.0.0.1:5432/newapi_test_fixture?sslmode=disable
       TEST_AUTHZ_POSTGRES_DSN: postgres://postgres:test@127.0.0.1:5432/newapi_test_fixture?sslmode=disable
@@ -450,18 +452,18 @@ jobs:
             go.sum
             relaykit/go.sum
             tokenkit/go.sum
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.node-version
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: '1.4.4'
+          bun-version: '1.4.5'
       - name: Create isolated fixture databases
         run: |
           docker exec '${{ job.services.postgres.id }}' createdb -U postgres newapi_test_fixture
           docker exec '${{ job.services.postgres.id }}' createdb -U postgres newapi_test_model
-          docker exec '${{ job.services.postgres.id }}' psql -U postgres -Atc 'SHOW server_version' | grep -Fx 18.7
-          docker exec '${{ job.services.redis.id }}' redis-server --version | grep -F 'v=8.10.3'
+          docker exec '${{ job.services.postgres.id }}' psql -U postgres -Atc 'SHOW server_version' | grep -Fx 19.0
+          docker exec '${{ job.services.redis.id }}' redis-server --version | grep -F 'v=8.12.2'
       - name: Chat streaming, PostgreSQL log pagination and reporting flush
         run: |
           go test -tags api_only ./controller -run '^TestLog(ListRejectsUnboundedPagination|PageOptionalCountPostgres)$' -count=1 -v
@@ -475,11 +477,16 @@ jobs:
           python3 -m unittest discover -s ops/server/tests -p 'test_dashboard_route_contract.py' -v
           python3 -m unittest discover -s ops/upgrade/core-rollback-rehearsal -v
       - name: Passkey, payment and protocol dependency contracts
-        if: ${{ (github.head_ref || github.ref_name) == 'fix/im18-dependency-migration-20261119' }}
+        if: ${{ contains(fromJSON('["fix/im18-dependency-migration-20261119","perf/im26-production-rework"]'), github.head_ref || github.ref_name) }}
         run: |
           go test -tags api_only ./controller -run '^(TestPasskey(LegacyCredentialColumns|FinishLegacySession|DomainsPreserveCredentialsAcrossVerificationFlows|DomainsRejectInvalidAssertions)|TestStripe(CheckoutMerchantContract|PaidWebhookPostgreSQL)|TestWaffo(CreationFailurePreservesSuccessfulWebhook|CreateOutcomePrecedesSignedWebhook|SDKFailureBeforeRequestMarksPendingFailed)|Test(TaskPlugin|BuiltInKling)Responses(Stream|NonStream)DecodesWithOfficialGoSDK)$' -count=1 -v
           go test -tags api_only ./service/authz -run '^TestLegacyScopedPoliciesDoNotExpandPermissionsPostgreSQL$' -count=1 -v
           go test ./service/passkey ./i18n -count=1
+      - name: Verify the fingerprint helper on Linux
+        working-directory: tools/fingerprint-service
+        run: |
+          sha256sum -c SDK_SHA256SUMS
+          go test -mod=readonly ./...
       - name: Build and verify the browser console
         working-directory: web
         run: |
@@ -549,12 +556,12 @@ jobs:
             go.sum
             relaykit/go.sum
             tokenkit/go.sum
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.node-version
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: '1.4.4'
+          bun-version: '1.4.5'
       - name: Confirm immutable source and production fixture versions
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"

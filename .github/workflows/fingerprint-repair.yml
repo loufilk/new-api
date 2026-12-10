@@ -53,11 +53,11 @@ jobs:
       TEST_REDIS_DSN: redis://127.0.0.1:6379/2
       TEST_REDIS_ADDR: 127.0.0.1:6379
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -120,7 +120,7 @@ jobs:
           (cd tools/fingerprint-service && sha256sum -c SDK_SHA256SUMS)
       - name: Preserve exact commit evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fingerprint-backend-${{ github.sha }}
           path: verification/
@@ -135,13 +135,13 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version: '1.4.4'
+          bun-version: '1.4.5'
       - name: Install pinned dependencies
         run: bun install --frozen-lockfile
       - name: Typecheck and lint
@@ -155,7 +155,7 @@ jobs:
         run: bun run build
       - name: Preserve frontend test evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fingerprint-frontend-${{ github.sha }}
           path: web/frontend-tests.json

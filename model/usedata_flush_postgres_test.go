@@ -19,7 +19,7 @@ import (
 func setupQuotaFlushPG(t *testing.T) {
 	t.Helper()
 	if !common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
-		t.Skip("requires TEST_MODEL_POSTGRES_DSN on local PostgreSQL 18.6/18.7")
+		t.Skip("requires TEST_MODEL_POSTGRES_DSN on local PostgreSQL 18.6/18.7/19.0")
 	}
 	truncateTables(t)
 	w := &quotaDataWriter
