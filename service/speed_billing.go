@@ -44,6 +44,18 @@ func IsSpeedBillingSession(info *relaycommon.RelayInfo) bool {
 	return ok && s != nil && s.speed != nil
 }
 
+// SpeedBillingHasAcceptedPositiveCharge checks the session decision, not
+// eventual PG commit. An observation without a priced event is insufficient.
+func SpeedBillingHasAcceptedPositiveCharge(info *relaycommon.RelayInfo) bool {
+	if !IsSpeedBillingSession(info) {
+		return false
+	}
+	s := info.Billing.(*BillingSession)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.settled && s.actualSettled > 0
+}
+
 // A session already owns its accounting implementation. Before a session is
 // created, free and rejected requests use the same mode captured for quoting.
 func relayBillingMode(c *gin.Context, info *relaycommon.RelayInfo) string {
@@ -266,7 +278,9 @@ func captureSpeedBillingUsage(info *relaycommon.RelayInfo, usage *dto.Usage) {
 	}
 	s := info.Billing.(*BillingSession)
 	s.mu.Lock()
-	setSpeedBillingEventUsage(&s.speed.event, usage)
+	if !s.settled && !s.refunded && !s.taskOwned {
+		setSpeedBillingEventUsage(&s.speed.event, usage)
+	}
 	s.mu.Unlock()
 }
 

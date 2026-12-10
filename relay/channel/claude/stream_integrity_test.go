@@ -84,3 +84,25 @@ func TestClaudeSDKSourceErrorAndDisconnectBeatCompletion(t *testing.T) {
 	info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, errors.New("downstream closed"))
 	require.Equal(t, service.ClientGoneErrorCode, StreamTerminalError(c, info, nil).GetErrorCode())
 }
+
+func TestSpeedClaudeInterruptedInputIsMeasured(t *testing.T) {
+	previousTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 10
+	t.Cleanup(func() { constant.StreamingTimeout = previousTimeout })
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx, err := common.PinRequestBillingMode(t.Context(), common.RequestBillingModeSnapshot{Mode: common.BillingModeSpeedFirst})
+	require.NoError(t, err)
+	c.Request = httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/messages", nil)
+	info := &relaycommon.RelayInfo{RelayFormat: types.RelayFormatClaude, IsStream: true, DisablePing: true, ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "provider"}}
+	info.SetEstimatePromptTokens(99)
+	wire := "data: " + `{"type":"message_start","message":{"id":"msg1","model":"provider","role":"assistant","content":[],"usage":{"input_tokens":7,"cache_read_input_tokens":3}}}` + "\n\ndata: " + `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"partial output"}}` + "\n\n"
+	usage, apiErr := ClaudeStreamHandler(c, &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(wire))}, info)
+	require.NotNil(t, apiErr)
+	require.NotNil(t, usage)
+	assert.True(t, info.BillingOutputObserved)
+	require.NotNil(t, usage.BillingUsage)
+	assert.False(t, usage.BillingUsage.Estimated)
+	assert.Equal(t, 7, usage.PromptTokens)
+	assert.Equal(t, 3, usage.PromptTokensDetails.CachedTokens)
+	assert.Zero(t, usage.CompletionTokens)
+}

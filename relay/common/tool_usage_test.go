@@ -173,6 +173,22 @@ func TestBillableToolCountSources(t *testing.T) {
 	}
 }
 
+func TestInterruptedStreamSeparatesRequestedAndObservedTools(t *testing.T) {
+	info := &RelayInfo{}
+	info.RecordRequestInferredToolCall("search_std")
+	assert.False(t, info.HasObservedToolCalls())
+	measured := info.InterruptedStreamUsage(&dto.Usage{PromptTokens: 5}, false)
+	require.NotNil(t, measured)
+	assert.Equal(t, 5, measured.PromptTokens)
+	assert.Empty(t, info.ResponsesUsageInfo.BuiltInTools, "partial tokens must not also charge an unconfirmed search")
+
+	info.RecordRequestInferredToolCall("search_std")
+	info.SetBillableToolCount("search_std", 2)
+	require.NotNil(t, info.InterruptedStreamUsage(nil, false))
+	assert.True(t, info.HasObservedToolCalls())
+	assert.Equal(t, 2, info.ResponsesUsageInfo.BuiltInTools["search_std"].CallCount)
+}
+
 func TestImageGenerationCallCounterCompletedOutputs(t *testing.T) {
 	t.Parallel()
 

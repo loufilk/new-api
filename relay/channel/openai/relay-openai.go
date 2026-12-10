@@ -222,6 +222,8 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	var toolCount int
 	var wireOutput, audioOutput bool
 	var usage = &dto.Usage{}
+	nativeSpeed := info.IsSpeedBilling(c) && info.RelayFormat == types.RelayFormatOpenAI && info.RelayMode == relayconstant.RelayModeChatCompletions
+	var reported *dto.Usage
 	var lastStreamData string
 	var pendingData string // only terminal candidates need native Chat lookahead
 	var usageFrame string
@@ -241,6 +243,9 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 				// Usage frames are cumulative snapshots, not increments. Retain
 				// them before a write fails or a later frame omits measurement.
 				applyUsagePostProcessing(info, envelope.Usage, common.StringToByteSlice(data))
+				if nativeSpeed {
+					reported = service.MergeInterruptedOpenAIUsage(reported, envelope.Usage, false)
+				}
 				usage = dto.MergeUsageNonZero(usage, envelope.Usage)
 				if dto.HasOpenAIUsageTokens(usage) {
 					containStreamUsage = true
@@ -351,8 +356,11 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	}
 
 	hasGeneratedOutput := wireOutput || responseTextBuilder.Len() > 0 || toolCount > 0
+	// Keep the provider snapshot separate from the estimate built for a
+	// successful response. A final write can still fail after [DONE].
+	measured := usage
 	if !containStreamUsage {
-		if !audioOutput && (streamFailure == nil || hasGeneratedOutput) {
+		if !audioOutput && (streamFailure == nil || hasGeneratedOutput && !info.IsSpeedBilling(c)) {
 			usage = service.ResponseText2Usage(c, responseTextBuilder.String(), info.UpstreamModelName, info.GetEstimatePromptTokens())
 			usage.CompletionTokens += toolCount * 7
 			usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
@@ -397,7 +405,14 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		}
 	}
 	if streamFailure != nil {
-		if !containStreamUsage && !hasGeneratedOutput {
+		if nativeSpeed {
+			// A choice finish_reason is not the stream terminator. Only real
+			// wire output, not toolCount scaffolding, supports a fixed price.
+			info.SpeedBillingInterrupted = true
+			usage = info.InterruptedOpenAIWireUsage(reported, wireOutput)
+		} else if info.IsSpeedBilling(c) && info.StreamStatus.ResponseOutcome() != string(relaycommon.ResponseOutcomeCompleted) {
+			usage = info.InterruptedStreamUsage(measured, hasGeneratedOutput)
+		} else if !containStreamUsage && !hasGeneratedOutput {
 			usage = nil
 		}
 		common.SetContextKey(c, constant.ContextKeyStreamErrorHandled, true)

@@ -388,11 +388,18 @@ func InterruptedStreamUsage(c *gin.Context, info *relaycommon.RelayInfo, observe
 	if (observed.StreamStarted || observed.ResponseText.Len() != 0) && (missingFinalUsage || missingOutputCount) {
 		common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageIncomplete, true)
 	}
+	if observed.Usage != nil {
+		observed.Usage.UsageSemantic = "anthropic"
+		observed.Usage.TotalTokens = observed.Usage.PromptTokens + observed.Usage.CompletionTokens
+	}
+	if info.IsSpeedBilling(c) {
+		// The finalizer marks unfinished streams as estimated even when the
+		// provider already reported a partial input/output snapshot.
+		return info.InterruptedStreamUsage(observed.Usage, observed.ResponseText.Len() > 0)
+	}
 	if !dto.HasOpenAIUsageTokens(observed.Usage) {
 		return nil
 	}
-	observed.Usage.UsageSemantic = "anthropic"
-	observed.Usage.TotalTokens = observed.Usage.PromptTokens + observed.Usage.CompletionTokens
 	relayconvert.FinalizeClaudeStreamBillingUsage(observed)
 	return observed.Usage
 }

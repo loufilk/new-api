@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -129,9 +130,7 @@ func SpeedBillingRelease(ctx context.Context, hold SpeedBillingHold) error {
 	if hold.UserID <= 0 || hold.RequestID == "" || !common.RedisEnabled || common.RDB == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, common.SpeedBillingConfigSnapshot().RedisTimeout)
-	defer cancel()
-	return speedBillingReleaseScript.Run(ctx, common.RDB, speedBillingHoldKeys(hold.UserID), hold.RequestID).Err()
+	return releaseSpeedHolds(ctx, hold.UserID, []any{hold.RequestID}, nil)
 }
 
 func releaseSpeedBillingCommittedHolds(userID int, events []SpeedBillingEvent) {
@@ -147,11 +146,47 @@ func releaseSpeedBillingCommittedHolds(userID int, events []SpeedBillingEvent) {
 	if len(requests) == 0 {
 		return
 	}
-	// The commit has succeeded. An expired PG/request context must not prevent
-	// the independent, bounded release of this whole user's microbatch.
-	ctx, cancel := context.WithTimeout(context.Background(), common.SpeedBillingConfigSnapshot().RedisTimeout)
-	defer cancel()
-	if err := speedBillingReleaseScript.Run(ctx, common.RDB, speedBillingHoldKeys(userID), requests...).Err(); err != nil {
-		speedBillingCounters.releaseErrors.Add(int64(len(requests)))
+	_ = releaseSpeedHolds(context.Background(), userID, requests, events)
+}
+
+var pendingSpeedReleases atomic.Int64
+
+// A timed-out Lua call may already have removed the hold. Retry only that
+// idempotent operation, never enqueue another charge or reopen the session.
+// Bound the backlog during an outage. Redis expiry remains the last resort
+// after process shutdown, queue saturation or retry exhaustion.
+func releaseSpeedHolds(ctx context.Context, userID int, requests []any, committed []SpeedBillingEvent) error {
+	cfg, client := common.SpeedBillingConfigSnapshot(), common.RDB
+	keys := speedBillingHoldKeys(userID)
+	release := func(parent context.Context) error {
+		bounded, cancel := context.WithTimeout(parent, cfg.RedisTimeout)
+		defer cancel()
+		return speedBillingReleaseScript.Run(bounded, client, keys, requests...).Err()
 	}
+	err := release(ctx)
+	if err == nil {
+		return nil
+	}
+	n := int64(len(requests))
+	speedBillingCounters.releaseErrors.Add(n)
+	if pendingSpeedReleases.Add(n) > int64(cfg.LocalBuffer) {
+		pendingSpeedReleases.Add(-n)
+		return err
+	}
+	go func() {
+		defer pendingSpeedReleases.Add(-n)
+		delay := 100 * time.Millisecond
+		for range cfg.MaxRetries {
+			time.Sleep(delay)
+			if release(context.Background()) == nil {
+				if len(committed) > 0 {
+					releaseBillingModeCommittedEvents(userID, committed)
+				}
+				return
+			}
+			delay = min(2*delay, 2*time.Second)
+		}
+		common.SysError(fmt.Sprintf("speed hold release retry exhausted request_id=%q count=%d", requests[0], n))
+	}()
+	return err
 }

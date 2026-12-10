@@ -17,20 +17,28 @@ import (
 // Finish's usage through the normal text billing path, including interrupted
 // streams. Observe and Finish must be called by the same stream owner.
 type ResponsesUsageAccumulator struct {
-	info       *relaycommon.RelayInfo
-	usage      *dto.Usage
-	outputText strings.Builder
-	tools      *relaycommon.ResponsesToolUsageObserver
-	started    bool
-	finished   bool
-	failed     bool
-	cancelled  bool
-	hasOutput  bool
-	terminal   bool // Observed provider terminal, never inferred from client status.
+	info          *relaycommon.RelayInfo
+	usage         *dto.Usage
+	reported      *dto.Usage // provider-only evidence, separate from success usage
+	trackReported bool
+	outputText    strings.Builder
+	tools         *relaycommon.ResponsesToolUsageObserver
+	started       bool
+	finished      bool
+	failed        bool
+	cancelled     bool
+	hasOutput     bool
+	terminal      bool // Observed provider terminal, never inferred from client status.
 }
 
 func NewResponsesUsageAccumulator(info *relaycommon.RelayInfo) *ResponsesUsageAccumulator {
 	return &ResponsesUsageAccumulator{info: info, usage: &dto.Usage{}, tools: relaycommon.NewResponsesToolUsageObserver(info)}
+}
+
+// TrackReportedFailureUsage opts a native or buffered HTTP stream into the
+// provider-only classifier without changing generic accumulator consumers.
+func (a *ResponsesUsageAccumulator) TrackReportedFailureUsage() {
+	a.trackReported = true
 }
 
 // Observe feeds one decoded stream event. raw is the same event's wire bytes;
@@ -50,6 +58,9 @@ func (a *ResponsesUsageAccumulator) ObserveWithOutcome(event *dto.ResponsesStrea
 		// Compatible providers can publish cumulative usage before their
 		// terminal event. A later error or disconnected transport must not
 		// erase already-observed billing facts.
+		if a.trackReported && event.Response.Usage != nil {
+			a.reported = MergeInterruptedOpenAIUsage(a.reported, event.Response.Usage, true)
+		}
 		ApplyResponsesUsage(a.usage, event.Response.Usage)
 	}
 	a.started = true
@@ -91,6 +102,13 @@ func (a *ResponsesUsageAccumulator) FinishBuffered(failed bool, bufferedText str
 	}
 	if failed {
 		a.failed = true
+		if a.info != nil && a.info.IsSpeedBilling(nil) {
+			a.hasOutput = a.hasOutput || bufferedText != ""
+			if a.trackReported {
+				return a.FinishSpeedFailure()
+			}
+			return a.Finish()
+		}
 		if a.usage.CompletionTokens == 0 && bufferedText != "" && !responsesUsageUnpriced(a.usage) {
 			// A completed output item may arrive without text deltas. Preserve
 			// the larger observed estimate without double-billing its done item
@@ -103,6 +121,17 @@ func (a *ResponsesUsageAccumulator) FinishBuffered(failed bool, bufferedText str
 	a.finished = true
 	a.tools.Finish()
 	return a.usage
+}
+
+// FinishSpeedFailure uses the unestimated provider snapshot. Call only
+// instead of Finish, or after FinishBuffered(false), which does not estimate.
+func (a *ResponsesUsageAccumulator) FinishSpeedFailure() *dto.Usage {
+	if !a.finished {
+		a.finished = true
+		a.tools.Finish()
+	}
+	a.info.SpeedBillingInterrupted = true
+	return a.info.InterruptedOpenAIWireUsage(a.reported, a.hasOutput)
 }
 
 func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
@@ -121,6 +150,12 @@ func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
 	if !a.terminal && a.info != nil && a.info.StreamStatus != nil {
 		end := a.info.StreamStatus.OutcomeSnapshot().EndReason
 		interrupted = end != relaycommon.StreamEndReasonNone // A bare [DONE] is not a Responses terminal event.
+	}
+	if a.info != nil && (a.failed || a.cancelled || interrupted) && a.info.IsSpeedBilling(nil) {
+		// A partial provider measurement is authoritative for its reported
+		// dimensions. Do not estimate the missing ones from text or a hold.
+		a.usage = a.info.InterruptedStreamUsage(a.usage, a.hasOutput)
+		return a.usage
 	}
 	if (a.failed || a.cancelled || interrupted) && !dto.HasOpenAIUsageTokens(a.usage) && !a.hasOutput && !a.tools.HasCalls() {
 		a.usage = nil

@@ -228,6 +228,11 @@ func OpenaiImageStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp 
 		apiErr = types.NewOpenAIError(fmt.Errorf("upstream image stream ended without complete accounting evidence"), types.ErrorCodeBadResponse, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 	}
 	if apiErr != nil {
+		if info.IsSpeedBilling(c) {
+			// A preview is not a completed image. Preserve the existing
+			// quantity rules when a per-image charge is substantiated.
+			info.BillingOutputObserved = completedImages > 0
+		}
 		if !service.ValidUsage(usage) {
 			if providerErr != nil && !generatedEvidence && !dto.HasOpenAIUsageTokens(usage) {
 				common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)

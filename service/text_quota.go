@@ -168,7 +168,7 @@ func calculateTextToolCallSurcharge(ctx *gin.Context, relayInfo *relaycommon.Rel
 			items = collectToolSurchargeItem(items, name, count, summary.ModelName)
 		}
 	}
-	if relayInfo.RelayMode != relayconstant.RelayModeResponses &&
+	if !relayInfo.SpeedBillingInterrupted && !relayInfo.SpeedBillingToolFeesOnly && relayInfo.RelayMode != relayconstant.RelayModeResponses &&
 		strings.HasSuffix(summary.ModelName, "search-preview") {
 		items = collectToolSurchargeItem(items, dto.BuildInToolWebSearchPreview, 1, summary.ModelName)
 	}
@@ -184,6 +184,17 @@ func calculateTextToolCallSurcharge(ctx *gin.Context, relayInfo *relaycommon.Rel
 	}
 
 	return surcharge
+}
+
+// HasPayableInterruptedToolFees distinguishes observed, unpriced tool work
+// from a positive independently priced surcharge before the router settles.
+func HasPayableInterruptedToolFees(ctx *gin.Context, info *relaycommon.RelayInfo) bool {
+	if !info.SpeedBillingToolFeesOnly {
+		return false
+	}
+	summary := textQuotaSummary{ModelName: info.GetBillingModelName(), GroupRatio: info.PriceData.GroupRatioInfo.GroupRatio}
+	quota, _ := common.QuotaFromDecimalChecked(calculateTextToolCallSurcharge(ctx, info, &summary))
+	return quota > 0
 }
 
 // noteQuotaClamp records the first quota saturation event onto relayInfo so it
@@ -369,6 +380,9 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 		summary.Quota = quota
 		noteQuotaClamp(relayInfo, clamp)
 	} else {
+		// On an interrupted, per-request stream the adapter can prove
+		// generation even when no token counts were returned.
+		summary.FixedPriceBilling = relayInfo.BillingOutputObserved
 		quotaCalculateDecimal := dModelPrice.Mul(dQuotaPerUnit).Mul(dGroupRatio)
 		quotaCalculateDecimal = quotaCalculateDecimal.Add(audioInputQuota)
 		quotaCalculateDecimal = relayInfo.PriceData.ApplyOtherRatiosToDecimal(quotaCalculateDecimal)
@@ -421,7 +435,22 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	if billingUsage == nil && snap != nil && billingexpr.UsesFixedPricingByHash(snap.ExprString, snap.ExprHash) {
 		billingUsage = &dto.Usage{PromptTokens: summary.PromptTokens, CompletionTokens: summary.CompletionTokens, TotalTokens: summary.TotalTokens}
 	}
-	if billingUsage != nil {
+	if relayInfo.SpeedBillingInterrupted && relayInfo.SpeedBillingToolFeesOnly {
+		// A measured tool fee does not confirm the base price. Never run a
+		// hybrid rule with absent dimensions or add a legacy request price.
+		summary.FixedPriceBilling = false
+		quota, clamp := common.QuotaFromDecimalChecked(summary.ToolCallSurchargeQuota)
+		if quota <= 0 {
+			// The quote can change between preflight and evaluation; never
+			// enqueue a zero-value event or create a false rejection audit.
+			if !common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamExplicitRejection) {
+				PreserveUnknownBillingDelivery(relayInfo)
+			}
+			return
+		}
+		summary.Quota = quota
+		noteQuotaClamp(relayInfo, clamp)
+	} else if billingUsage != nil {
 		var tieredUsedVars map[string]bool
 		if snap := relayInfo.TieredBillingSnapshot; snap != nil {
 			tieredUsedVars = billingexpr.UsedVarsByHash(snap.ExprString, snap.ExprHash)
@@ -431,6 +460,15 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		if tieredOk {
 			tieredBillingApplied = true
 			tieredResult = tieredRes
+			if relayInfo.SpeedBillingInterrupted && tieredRes == nil {
+				// Failed expression evaluation normally reuses the admission
+				// estimate. Only independently verified fees survive here.
+				if summary.ToolCallSurchargeQuota.IsZero() {
+					PreserveUnknownBillingDelivery(relayInfo)
+					return
+				}
+				tieredQuota = 0
+			}
 			summary.Quota = composeTieredTextQuota(relayInfo, summary, tieredQuota, tieredRes)
 			summary.FixedPriceBilling = isFixedPriceSettlement(relayInfo, tieredRes)
 			if summary.FixedPriceBilling {
@@ -457,6 +495,10 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	}
 
 	if !summary.hasBillableUsage() {
+		if relayInfo.SpeedBillingInterrupted {
+			PreserveUnknownBillingDelivery(relayInfo)
+			return
+		}
 		extraContent = append(extraContent, common.NewMessage("Upstream returned no usage, so nothing was charged (possibly an upstream timeout)"))
 		logger.LogError(ctx, common.LogText("total tokens is 0, cannot consume quota, userId %d, channelId %d, tokenId %d, model %s， pre-consumed quota %d", relayInfo.UserId, relayInfo.ChannelId, relayInfo.TokenId, summary.ModelName, relayInfo.FinalPreConsumedQuota))
 	}

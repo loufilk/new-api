@@ -242,15 +242,15 @@ func SettleDeliveredTaskBilling(c *gin.Context, info *relaycommon.RelayInfo, tas
 	return err
 }
 
-// PreserveUnknownTaskDelivery blocks the request-level failure defer from
-// refunding an upstream acceptance/ambiguous send. The held receipt remains
-// inspectable; neither held nor delivery_unknown_v2 is a recovery refund queue.
+// PreserveUnknownTaskDelivery handles a send without an acknowledged task.
+// Confirmed submissions have their own billing handoff and request identity.
 func PreserveUnknownTaskDelivery(info *relaycommon.RelayInfo) {
 	PreserveUnknownBillingDelivery(info)
 }
 
-// PreserveUnknownBillingDelivery retains the original held evidence whenever
-// external delivery/measurement cannot safely justify settlement or refund.
+// PreserveUnknownBillingDelivery retains strict's durable evidence for review.
+// A speed reservation is only a temporary admission counter. Its amount must
+// never be substituted for missing usage.
 func PreserveUnknownBillingDelivery(info *relaycommon.RelayInfo) {
 	if info == nil {
 		return
@@ -261,29 +261,25 @@ func PreserveUnknownBillingDelivery(info *relaycommon.RelayInfo) {
 		return
 	}
 	s.mu.Lock()
-	if !s.settled && !s.refunded && !s.taskOwned {
-		markRelayBillingUnknown(info, "upstream_delivery_unknown")
-	}
 	if s.speed != nil {
 		if s.settled || s.refunded || s.taskOwned {
 			s.mu.Unlock()
 			return
 		}
-		actual := s.preConsumedQuota
-		if s.realtime != nil && s.realtime.observed {
-			actual = s.realtime.actual
-		} else {
-			speedTaskUnknownDeliveries.Add(1)
-			logger.LogWarn(context.Background(), fmt.Sprintf("event=speed_billing_delivery_estimated request_id=%s quota=%d", s.speed.event.RequestID, actual))
-		}
-		// Unmeasured accepted delivery uses the bounded estimate. Measured
-		// realtime usage keeps its actual amount even after a disconnect.
-		if err := s.settleSpeedBillingLocked(actual); err != nil {
-			logger.LogError(context.Background(), "speed billing unknown delivery enqueue failed: "+err.Error())
-		}
-		s.taskOwned = true
+		requestID := s.speed.event.RequestID
+		// The same locked finalizer settles observed Realtime usage, or
+		// releases the hold without submitting a wallet/Key event.
+		s.refundSpeedBillingLocked()
+		released := s.refunded
 		s.mu.Unlock()
+		if released {
+			speedUnknownReleases.Add(1)
+			logger.LogWarn(context.Background(), fmt.Sprintf("event=speed_billing_delivery_unknown request_id=%q charge=0 action=review", requestID))
+		}
 		return
+	}
+	if !s.settled && !s.refunded && !s.taskOwned {
+		markRelayBillingUnknown(info, "upstream_delivery_unknown")
 	}
 	if s.fundedLane != nil {
 		s.preserveFundedLaneLocked()

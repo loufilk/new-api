@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/gin-gonic/gin"
@@ -134,4 +135,114 @@ func TestSpeedRealtimeRetryKeepsObservedUsageOnce(t *testing.T) {
 	require.NoError(t, s.reserveObservedRealtime(usage, 50), "a new equal-sized response is a separate observation")
 	require.Equal(t, 40, s.realtime.usage.InputTokens)
 	require.EqualValues(t, 2, info.WssPostConsumeSequence)
+}
+
+func TestInterruptedBillingUsageEvidence(t *testing.T) {
+	info := &relaycommon.RelayInfo{}
+	require.Nil(t, InterruptedBillingUsage(info, &dto.Usage{TotalTokens: 12}))
+	cache := &dto.Usage{PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 12}}
+	require.Nil(t, InterruptedBillingUsage(info, cache))
+	cache.UsageSemantic = dto.BillingUsageSemanticAnthropic
+	require.Same(t, cache, InterruptedBillingUsage(info, cache))
+	info.RecordRequestInferredToolCall("web_search")
+	require.Nil(t, InterruptedBillingUsage(info, nil))
+	info.SetBillableToolCount("web_search", 1)
+	require.Equal(t, &dto.Usage{}, InterruptedBillingUsage(info, nil))
+}
+
+func TestInterruptedBillingUsageNeverFallsBackToUnpricedReservation(t *testing.T) {
+	for _, audio := range []bool{false, true} {
+		c := testGinContext(t)
+		info := &relaycommon.RelayInfo{
+			SpeedBillingInterrupted: true, FinalPreConsumedQuota: 321,
+			TieredBillingSnapshot: makeSnapshot("invalid +-+ expr", 1, 50, 100),
+		}
+		s := &BillingSession{relayInfo: info, preConsumedQuota: 321, speed: &speedBillingSession{
+			event: model.SpeedBillingEvent{RequestID: "failed-expression"},
+		}}
+		info.Billing = s
+		usage := &dto.Usage{PromptTokens: 7, TotalTokens: 7}
+		if audio {
+			PostAudioConsumeQuota(c, info, usage, nil)
+		} else {
+			PostTextConsumeQuota(c, info, usage, nil)
+		}
+		require.True(t, s.refunded)
+		require.False(t, s.settled)
+		require.Zero(t, s.speed.event.Quota)
+	}
+}
+
+func TestInterruptedBillingUsageRejectsEstimatedAndNonNativeBuckets(t *testing.T) {
+	info := &relaycommon.RelayInfo{}
+	wire := &dto.Usage{PromptTokens: 99, BillingUsage: &dto.BillingUsage{Source: dto.BillingUsageSourceOAIChat, Estimated: true, OpenAIUsage: &dto.Usage{PromptTokens: 99}}}
+	require.Nil(t, InterruptedBillingUsage(info, wire))
+	require.Nil(t, MergeInterruptedOpenAIUsage(nil, wire, false))
+	foreign := &dto.Usage{InputTokens: 99, BillingUsage: &dto.BillingUsage{Source: dto.BillingUsageSourceOAIChat, OpenAIUsage: &dto.Usage{PromptTokens: 99}}}
+	require.Nil(t, MergeInterruptedOpenAIUsage(nil, foreign, false))
+	partial := MergeInterruptedOpenAIUsage(nil, &dto.Usage{PromptTokens: 11, OutputTokens: 99, UsageSemantic: dto.BillingUsageSemanticAnthropic,
+		BillingUsage: &dto.BillingUsage{Source: dto.BillingUsageSourceOAIChat, OpenAIUsage: &dto.Usage{PromptTokens: 95}}}, false)
+	require.NotNil(t, partial)
+	require.Same(t, partial, MergeInterruptedOpenAIUsage(partial, wire, false))
+	require.Nil(t, partial.BillingUsage)
+	require.Equal(t, dto.BillingUsageSemanticOpenAI, partial.UsageSemantic)
+	require.Equal(t, 11, partial.PromptTokens)
+	require.Zero(t, partial.CompletionTokens)
+	require.Same(t, partial, InterruptedBillingUsage(info, partial))
+	responses := MergeInterruptedOpenAIUsage(nil, &dto.Usage{InputTokens: 12, CompletionTokens: 99}, true)
+	require.NotNil(t, responses)
+	require.Equal(t, 12, responses.PromptTokens)
+	require.Zero(t, responses.CompletionTokens)
+}
+
+func TestInterruptedBillingUsageFixedPriceProvesUnconditionalBase(t *testing.T) {
+	for _, tc := range []struct {
+		name, expr         string
+		fixed, invalidHash bool
+	}{
+		{"pure literal", `tier("request", fixed(0.0001))`, true, false},
+		{"hybrid on omitted token bucket", `p > 0 ? tier("tokens", p * 2) : tier("request", fixed(0.0001))`, false, false},
+		{"time conditional", `hour("UTC") > 4 ? tier("day", fixed(0.0002)) : tier("night", fixed(0.0001))`, false, false},
+		{"hash mismatch", `tier("request", fixed(0.0001))`, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hash := billingexpr.ExprHashString(tc.expr)
+			if tc.invalidHash {
+				hash = billingexpr.ExprHashString(`tier("different", fixed(0.0002))`)
+			}
+			info := &relaycommon.RelayInfo{BillingOutputObserved: true, TieredBillingSnapshot: &billingexpr.BillingSnapshot{BillingMode: "tiered_expr", ExprString: tc.expr, ExprHash: hash}}
+			require.Equal(t, tc.fixed, InterruptedBillingUsage(info, &dto.Usage{}) != nil)
+			require.False(t, info.SpeedBillingToolFeesOnly)
+			info.SetBillableToolCount("search", 1)
+			require.NotNil(t, InterruptedBillingUsage(info, &dto.Usage{}))
+			require.Equal(t, !tc.fixed, info.SpeedBillingToolFeesOnly)
+		})
+	}
+}
+
+func TestInterruptedPartialPriceRequiresReportedControllingBucket(t *testing.T) {
+	expr := `p > 0 ? tier("tokens", p * 2) : tier("request", fixed(0.0001))`
+	for _, tc := range []struct {
+		name       string
+		wire       dto.Usage
+		wantCharge bool
+	}{
+		{"positive noncontrolling completion cannot stand in for input", dto.Usage{CompletionTokens: 3}, false},
+		{"reported positive input is sufficient for p-only tariff", dto.Usage{PromptTokens: 7}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := &relaycommon.RelayInfo{TieredBillingSnapshot: &billingexpr.BillingSnapshot{BillingMode: "tiered_expr", ExprString: expr, ExprHash: billingexpr.ExprHashString(expr)}}
+			usage := info.InterruptedOpenAIWireUsage(MergeInterruptedOpenAIUsage(nil, &tc.wire, false), true)
+			result := InterruptedBillingUsage(info, usage)
+			if tc.wantCharge {
+				require.Same(t, usage, result)
+				require.Equal(t, 7, result.PromptTokens)
+			} else {
+				require.Nil(t, result)
+				info.SetBillableToolCount("check_stock", 1)
+				require.Equal(t, &dto.Usage{}, InterruptedBillingUsage(info, usage))
+				require.True(t, info.SpeedBillingToolFeesOnly, "observed tool can be priced, not unknown base")
+			}
+		})
+	}
 }

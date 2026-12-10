@@ -462,6 +462,10 @@ func geminiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 			measured := buildUsageFromGeminiMetadata(accumulatedUsageMetadata, 0)
 			usage = &measured
 		}
+		if info.IsSpeedBilling(c) {
+			generated := responseText.Len() > 0 || inlineOutput.images > 0 || inlineOutput.audio > 0
+			return info.InterruptedStreamUsage(usage, generated), streamErr
+		}
 		return usage, streamErr
 	}
 

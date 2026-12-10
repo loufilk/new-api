@@ -88,6 +88,9 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	accumulator := relayconvert.NewResponsesBufferedAccumulator()
 	billingOutput := relayconvert.NewResponsesBufferedAccumulator()
 	usageAccumulator := service.NewResponsesUsageAccumulator(info)
+	if info.IsSpeedBilling(c) {
+		usageAccumulator.TrackReportedFailureUsage()
+	}
 	var finalResponse *dto.OpenAIResponsesResponse
 	var streamErr *types.NewAPIError
 	terminalSeen := false
@@ -194,10 +197,19 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	accumulator.SupplementResponseOutput(finalResponse)
 	observedUsage := usageAccumulator.FinishBuffered(false, "")
 	finalResponse.Usage = observedUsage
+	failureUsage := func(usage *dto.Usage) *dto.Usage {
+		if info.IsSpeedBilling(c) {
+			// The accumulator still owns the provider snapshot: conversion
+			// may estimate into another DTO, but cannot price it on failure.
+			return usageAccumulator.FinishSpeedFailure()
+		}
+		return usage
+	}
 	info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonDone, nil)
 
 	responseValue, usage, err := convertResponsesResponseForClient(c, info, finalResponse)
 	if err != nil {
+		observedUsage = failureUsage(observedUsage)
 		common.SetContextKey(c, constant.ContextKeyResponsesPartialUsage, observedUsage != nil)
 		apiErr := types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 		info.StreamStatus.SetAPIError(apiErr)
@@ -206,6 +218,7 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	}
 	responseBody, err := common.Marshal(responseValue)
 	if err != nil {
+		usage = failureUsage(usage)
 		common.SetContextKey(c, constant.ContextKeyResponsesPartialUsage, usage != nil)
 		apiErr := types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError, types.ErrOptionWithSkipRetry())
 		info.StreamStatus.SetAPIError(apiErr)
@@ -324,6 +337,9 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	}
 	terminalSeen := false
 	var failedUsage *dto.Usage
+	providerRefusal := false
+	speed := info.IsSpeedBilling(c)
+	var measured *dto.Usage
 	tools := relaycommon.NewResponsesToolUsageObserver(info)
 
 	if info.RelayFormat == types.RelayFormatClaude && info.ClaudeConvertInfo == nil {
@@ -428,6 +444,11 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 
 		if streamResp.Response != nil {
 			info.ObserveResponseModel(streamResp.Response.Model)
+			// Some in-progress usage events produce no converted output.
+			// Retain them even if a later event or downstream write fails.
+			if speed && streamResp.Response.Usage != nil {
+				measured = service.MergeInterruptedOpenAIUsage(measured, streamResp.Response.Usage, true)
+			}
 		}
 		service.ObserveResponsesOutcome(info, &streamResp)
 		tools.Observe(&streamResp, []byte(data))
@@ -438,6 +459,10 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		if streamResp.Type == "error" || streamResp.Type == "response.error" || streamResp.Type == "response.failed" ||
 			streamResp.Type == "response.cancelled" || streamResp.Type == "response.canceled" ||
 			responseStatus == "failed" || responseStatus == "cancelled" || responseStatus == "canceled" {
+			providerRefusal = true
+			if speed {
+				common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+			}
 			upstreamError := types.OpenAIError{Type: "server_error", Code: streamResp.Code, Message: streamResp.Message, Param: streamResp.Param}
 			if streamResp.Response != nil {
 				failedUsage = streamResp.Response.Usage
@@ -517,7 +542,11 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	if failedUsage != nil {
 		usage = dto.MergeUsageNonZero(usage, relayconvert.UsageFromResponsesUsage(failedUsage))
 	}
-	if streamErr != nil && !state.HasUsageText() && !dto.HasOpenAIUsageTokens(usage) {
+	if streamErr != nil && speed {
+		// Skip the success estimator on an early failure. Keep our raw
+		// snapshot separate from the converter's mutable output DTO.
+		usage = dto.MergeUsageNonZero(nil, measured)
+	} else if streamErr != nil && !state.HasUsageText() && !dto.HasOpenAIUsageTokens(usage) {
 		// A role-only prelude does not turn a failed request into prompt usage.
 		// Completed hosted tools remain billable on their own without
 		// manufacturing token counts when the provider reported none.
@@ -577,6 +606,12 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		}
 	}
 	if streamErr != nil {
+		if speed {
+			// Final conversion or delivery can fail after the success path
+			// filled one or both token dimensions locally. Never price those.
+			info.SpeedBillingInterrupted = !providerRefusal
+			usage = info.InterruptedOpenAIWireUsage(measured, state.HasUsageText())
+		}
 		common.SetContextKey(c, constant.ContextKeyStreamErrorHandled, true)
 		info.StreamStatus.SetAPIError(streamErr)
 		clientGone := streamErr.GetErrorType() == types.ErrorTypeNewAPIError && streamErr.GetErrorCode() == service.ClientGoneErrorCode

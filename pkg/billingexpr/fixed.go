@@ -19,6 +19,69 @@ func UsesFixedPricingByHash(expression, hash string) bool {
 	return err == nil && entry.fixedPricing
 }
 
+// IsUnconditionalFixedRequestPrice proves a single literal fixed request
+// tariff on the original tree. Do not use zero-filled token fields to select
+// a leaf, or trust a cached program under a mismatched expression digest.
+func IsUnconditionalFixedRequestPrice(expression, hash string) bool {
+	if hash == "" || ExprHashString(expression) != hash {
+		return false
+	}
+	entry, err := compileEntryFromCacheByHash(expression, hash)
+	if err != nil || !entry.fixedPricing {
+		return false
+	}
+	tier, ok := entry.reservationTree.(*ast.CallNode)
+	if !ok || len(tier.Arguments) != 2 {
+		return false
+	}
+	tierName, ok := tier.Callee.(*ast.IdentifierNode)
+	if !ok || tierName.Value != "tier" {
+		return false
+	}
+	if _, ok := tier.Arguments[0].(*ast.StringNode); !ok {
+		return false
+	}
+	price, ok := tier.Arguments[1].(*ast.CallNode)
+	if !ok || len(price.Arguments) != 1 {
+		return false
+	}
+	name, ok := price.Callee.(*ast.IdentifierNode)
+	return ok && name.Value == "fixed" // compileEntry already validates the literal amount.
+}
+
+// CanPriceFromReportedOpenAITokens conservatively checks the dependencies
+// before a failed request evaluates its tariff. The booleans describe known
+// wire dimensions, not estimates passed to the runtime as zeros.
+func CanPriceFromReportedOpenAITokens(expression, hash string, promptKnown, completionKnown bool) bool {
+	if hash == "" || ExprHashString(expression) != hash {
+		return false
+	}
+	entry, err := compileEntryFromCacheByHash(expression, hash)
+	if err != nil {
+		return false
+	}
+	usedKnownBucket := false
+	unproved := ast.Find(entry.reservationTree, func(node ast.Node) bool {
+		id, ok := node.(*ast.IdentifierNode)
+		if !ok {
+			return false
+		}
+		switch id.Value {
+		case "p":
+			usedKnownBucket = true
+			return !promptKnown
+		case "c":
+			usedKnownBucket = true
+			return !completionKnown
+		case "tier", "fixed", "min", "max", "abs", "ceil", "floor":
+			return false
+		default:
+			return true // time, metadata, cache, modalities, or unproved inputs
+		}
+	})
+	return usedKnownBucket && unproved == nil
+}
+
 func containsPricingMarker(node ast.Node) bool {
 	return ast.Find(node, func(part ast.Node) bool {
 		identifier, ok := part.(*ast.IdentifierNode)

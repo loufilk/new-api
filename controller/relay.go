@@ -695,9 +695,18 @@ func executeTaskSubmissionWith(
 	durable := false
 	deliveryUnknown := false
 	acceptedAsync := false
+	var acceptedQuota *int
 	stage := "start"
 	defer func() {
 		if !durable && relayInfo.Billing != nil {
+			if acceptedQuota != nil && service.IsSpeedBillingSession(relayInfo) {
+				// The accepted quote survives a failed local handoff and
+				// can differ from the initial reservation.
+				if err := relayInfo.Billing.Settle(*acceptedQuota); err != nil {
+					logger.LogError(c, fmt.Sprintf("speed accepted task settlement failed request_id=%q: %v", relayInfo.RequestId, err))
+				}
+				return
+			}
 			if deliveryUnknown {
 				service.PreserveUnknownTaskDelivery(relayInfo)
 				return
@@ -826,6 +835,9 @@ func executeTaskSubmissionWith(
 		// owns persistence; never dispatch again from this point.
 		acceptedAsync = taskErr == nil && result != nil && strings.TrimSpace(result.UpstreamTaskID) != "" &&
 			(result.Immediate == nil || (result.Immediate.Status != model.TaskStatusSuccess && result.Immediate.Status != model.TaskStatusFailure))
+		if acceptedAsync || taskErr == nil && result != nil && result.Immediate != nil && result.Immediate.Status == model.TaskStatusSuccess {
+			acceptedQuota = &result.Quota
+		}
 		if requestErr := c.Request.Context().Err(); requestErr != nil && !acceptedAsync {
 			diagnostics.cancelled("after_submit", retryParam.GetRetry()+1)
 			taskErr = service.TaskErrorWrapperLocal(requestErr, "request_cancelled", http.StatusRequestTimeout)

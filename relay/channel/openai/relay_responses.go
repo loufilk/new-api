@@ -97,6 +97,9 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	defer service.CloseResponseBodyGracefully(resp)
 
 	accumulator := service.NewResponsesUsageAccumulator(info)
+	if info.IsSpeedBilling(c) {
+		accumulator.TrackReportedFailureUsage()
+	}
 	var streamErr *types.NewAPIError
 	terminalSeen := false
 	writeFailed := false
@@ -276,6 +279,9 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 					streamErr = NewStreamResponseError(info, err)
 				}
 			}
+		}
+		if info.IsSpeedBilling(c) {
+			return accumulator.FinishSpeedFailure(), streamErr
 		}
 		return accumulator.Finish(), streamErr
 	}

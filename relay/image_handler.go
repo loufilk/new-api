@@ -238,10 +238,20 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 
 	usage, newAPIError := adaptor.DoResponse(c, httpResp, info)
 	imageUsage, _ := usage.(*dto.Usage)
-	if newAPIError == nil && service.ImageUsageRequiresReview(info, imageUsage) {
-		// Images have already been delivered. Keep their existing hold under
-		// the durable review owner, without appending a second error body or
-		// inviting another paid generation with an automatic retry.
+	needsReview := newAPIError == nil && service.ImageUsageRequiresReview(info, imageUsage)
+	if (newAPIError != nil || needsReview) && service.IsSpeedBillingSession(info) {
+		if newAPIError != nil {
+			service.ResetStatusCode(newAPIError, statusCodeMappingStr)
+		}
+		consumeFailedSpeedUsage(c, info, imageUsage)
+		if needsReview && !c.GetBool(requestBillingUsageObservedKey) {
+			preserveUnknownRequestBilling(c, info)
+		}
+		return newAPIError
+	}
+	if needsReview {
+		// Already delivered. Keep strict's review owner without inviting
+		// another paid generation with an automatic retry.
 		preserveUnknownRequestBilling(c, info)
 		return nil
 	}
