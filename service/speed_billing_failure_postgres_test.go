@@ -20,10 +20,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The stream write reaches Redis but its reply is lost. The first release
-// fails before reaching Redis, so recovery must retry the hold, not the charge.
+// Pin the Redis protocol script IDs for these test-only fault injection points.
+const (
+	speedFailureAppendSHA  = "cb134c68deeab15685f9455f5708a5ed430fbab6"
+	speedFailureReleaseSHA = "4576fa54a2a3bed9a8f2bb173c932eeb3dcaf7b1"
+)
+
+// The stream write reaches Redis through Lua, but its reply is lost. The
+// first release fails before reaching Redis, so recovery retries the hold.
 type speedFailureRedisHook struct {
-	requestID              string
+	requestID, stream      string
+	holdKeys               []string
+	userID                 int
+	streamMaxLen           int64
 	lostAck, failedRelease atomic.Bool
 }
 
@@ -31,14 +40,48 @@ func (*speedFailureRedisHook) DialHook(next redis.DialHook) redis.DialHook { ret
 func (*speedFailureRedisHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
 	return next
 }
+
+func speedFailureScriptHash(cmd redis.Cmder, args []any) string {
+	if len(args) != 7 {
+		return ""
+	}
+	script, ok := args[1].(string)
+	if !ok {
+		return ""
+	}
+	switch cmd.Name() {
+	case "evalsha":
+		return script
+	case "eval":
+		return redis.NewScript(script).Hash()
+	default:
+		return ""
+	}
+}
+
 func (h *speedFailureRedisHook) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
 	return func(ctx context.Context, cmd redis.Cmder) error {
 		args := cmd.Args()
-		if (cmd.Name() == "evalsha" || cmd.Name() == "eval") && args[len(args)-1] == h.requestID && h.failedRelease.CompareAndSwap(false, true) {
-			return context.DeadlineExceeded
+		appendForRequest := false
+		switch speedFailureScriptHash(cmd, args) {
+		case speedFailureReleaseSHA:
+			if args[2] == 3 && args[3] == h.holdKeys[0] && args[4] == h.holdKeys[1] &&
+				args[5] == h.holdKeys[2] && args[6] == h.requestID && h.failedRelease.CompareAndSwap(false, true) {
+				return context.DeadlineExceeded
+			}
+		case speedFailureAppendSHA:
+			if args[2] == 1 && args[3] == h.stream && args[4] == h.streamMaxLen && args[5] == "event" {
+				body, ok := args[6].([]byte)
+				var event model.SpeedBillingEvent
+				appendForRequest = ok && common.Unmarshal(body, &event) == nil &&
+					event.RequestID == h.requestID && event.EventID == "speed:settle:"+h.requestID &&
+					event.UserID == h.userID && event.Hold.RequestID == h.requestID
+			}
 		}
 		err := next(ctx, cmd)
-		if err == nil && cmd.Name() == "xadd" && h.lostAck.CompareAndSwap(false, true) {
+		// A NOSCRIPT response must fall through to the real EVAL; consume
+		// the fault only after the selected script actually appended once.
+		if err == nil && appendForRequest && h.lostAck.CompareAndSwap(false, true) {
 			return context.DeadlineExceeded
 		}
 		return err
@@ -117,7 +160,9 @@ func TestSpeedBillingFailureRecoveryPostgres(t *testing.T) {
 			require.Nil(t, apiErr)
 			info.Billing = s
 			require.True(t, client.HExists(ctx, prefix+"amounts", requestID).Val())
-			hook := &speedFailureRedisHook{requestID: requestID}
+			hook := &speedFailureRedisHook{
+				requestID: requestID, stream: cfg.Stream, holdKeys: keys[1:], userID: userID, streamMaxLen: cfg.StreamMaxLen,
+			}
 			client.AddHook(hook)
 			charge := tc.charge
 			switch tc.name {
@@ -162,6 +207,7 @@ func TestSpeedBillingFailureRecoveryPostgres(t *testing.T) {
 					require.NoError(t, settleErr)
 				}
 			}
+			require.Equal(t, charge > 0, hook.lostAck.Load(), "lose the reply only after the paid event reaches the fixture stream")
 			require.True(t, hook.failedRelease.Load(), "exercise a failed release after a real Redis reservation")
 			require.False(t, s.NeedsRefund())
 			assert.Equal(t, 1000-charge, getUserBalances(t, userID).Quota, "the PG fallback must never charge the estimate")
@@ -181,7 +227,6 @@ func TestSpeedBillingFailureRecoveryPostgres(t *testing.T) {
 			if charge == 0 {
 				require.Empty(t, messages)
 			} else {
-				require.True(t, hook.lostAck.Load())
 				require.Len(t, messages, 1)
 				var event model.SpeedBillingEvent
 				require.NoError(t, common.UnmarshalJsonStr(messages[0].Values["event"].(string), &event))
