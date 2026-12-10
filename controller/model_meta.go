@@ -1,10 +1,13 @@
 package controller
 
 import (
+	"maps"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -33,14 +36,16 @@ func listModelsMeta(c *gin.Context, keyword, vendor string) {
 	}
 
 	pageInfo := common.GetPageQuery(c)
-	if squareState != "" && (pageInfo.GetPage() < 1 || pageInfo.GetPageSize() < 1) {
-		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid pagination"})
-		return
-	}
 	offset, limit := pageInfo.GetStartIdx(), pageInfo.GetPageSize()
 	if squareState != "" {
+		for _, key := range []string{"p", "page_size", "ps", "size"} {
+			if n, _ := strconv.Atoi(c.Query(key)); n < 0 {
+				c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid pagination"})
+				return
+			}
+		}
 		// Visibility depends on live channels and metadata rules. Filter the
-		// enriched candidate set before counting and paginating the results.
+		// candidate set by visibility before counting and paginating the results.
 		offset, limit = 0, -1
 	}
 	search := model.SearchModels
@@ -52,29 +57,19 @@ func listModelsMeta(c *gin.Context, keyword, vendor string) {
 		common.ApiError(c, err)
 		return
 	}
-	if err := enrichModels(modelsMeta); err != nil {
+	directory, err := loadModelDirectory(modelsMeta)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	if squareState != "" {
-		filtered := make([]*model.Model, 0, len(modelsMeta))
-		for _, metadata := range modelsMeta {
-			if metadata.SquareState == squareState {
-				filtered = append(filtered, metadata)
-			}
-		}
+		filtered := slices.DeleteFunc(modelsMeta, func(row *model.Model) bool { return row.SquareState != squareState })
 		total = int64(len(filtered))
-		start := len(filtered)
-		if pageInfo.GetPage()-1 <= len(filtered)/pageInfo.GetPageSize() {
-			start = (pageInfo.GetPage() - 1) * pageInfo.GetPageSize()
-		}
-		end := min(start+pageInfo.GetPageSize(), len(filtered))
-		modelsMeta = filtered[start:end]
+		modelsMeta = filtered[min(pageInfo.GetStartIdx(), len(filtered)):min(pageInfo.GetEndIdx(), len(filtered))]
 	}
+	directory.enrich(modelsMeta)
 
 	vendorCounts, _ := model.GetVendorModelCounts()
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(modelsMeta)
 	common.ApiSuccess(c, gin.H{
 		"items":         modelsMeta,
 		"total":         total,
@@ -263,75 +258,110 @@ func BatchDeleteModelMeta(c *gin.Context) {
 	common.ApiSuccess(c, result)
 }
 
-// enrichModels keeps configured endpoints intact and derives connections from
-// enabled routes, including hidden or unpriced models absent from the catalog.
-func enrichModels(models []*model.Model) error {
-	if len(models) == 0 {
+// matchingModelNames returns sorted concrete names, including only keys present
+// in this source. Disabled channels can configure a model without a live route.
+func matchingModelNames[V any](metadata *model.Model, source map[string]V) []string {
+	if metadata.NameRule == model.NameRuleExact {
+		if _, ok := source[metadata.ModelName]; ok {
+			return []string{metadata.ModelName}
+		}
 		return nil
+	}
+	var matches []string
+	for name := range source {
+		if metadata.MatchesName(name) {
+			matches = append(matches, name)
+		}
+	}
+	slices.Sort(matches)
+	return matches
+}
+
+type modelDirectory struct {
+	configured  map[string][]int
+	connections []model.ModelConnection
+}
+
+func loadModelDirectory(rows []*model.Model) (modelDirectory, error) {
+	if len(rows) == 0 {
+		return modelDirectory{}, nil
 	}
 	configured, err := model.GetConfiguredModelChannels()
 	if err != nil {
-		return err
+		return modelDirectory{}, err
 	}
+	connections, err := model.GetModelConnections()
+	if err != nil {
+		return modelDirectory{}, err
+	}
+	return modelDirectory{configured: configured, connections: connections}, model.FillModelSquareStates(rows, configured, connections)
+}
+
+func enrichModels(rows []*model.Model) error {
+	directory, err := loadModelDirectory(rows)
+	if err == nil {
+		directory.enrich(rows)
+	}
+	return err
+}
+
+// A filtered list determines visibility for all candidates, but formats channel
+// and pricing details only for rows returned on the requested page.
+func (directory modelDirectory) enrich(models []*model.Model) {
+	if len(models) == 0 {
+		return
+	}
+	routes := make(map[string][]*model.ModelConnection)
+	for i := range directory.connections {
+		c := &directory.connections[i]
+		routes[c.Model] = append(routes[c.Model], c)
+	}
+	pricing := sync.OnceValue(model.GetPricingCatalogSnapshot)
 	for _, metadata := range models {
 		if metadata == nil {
 			continue
 		}
 		metadata.HasMetadata = metadata.Id > 0
 		metadata.PricingCandidates = nil
-		channelIDs := make(map[int]struct{})
-		for name, ids := range configured {
-			if metadata.MatchesName(name) {
-				if metadata.NameRule != model.NameRuleExact {
-					metadata.PricingCandidates = append(metadata.PricingCandidates, name)
-				}
-				for _, id := range ids {
-					channelIDs[id] = struct{}{}
+		metadata.MatchedModels = nil
+		names := matchingModelNames(metadata, routes)
+		if metadata.NameRule == model.NameRuleExact {
+			metadata.ConfiguredChannelCount = len(directory.configured[metadata.ModelName])
+		} else {
+			metadata.PricingCandidates = matchingModelNames(metadata, directory.configured)
+			ids := make(map[int]struct{})
+			for _, name := range metadata.PricingCandidates {
+				for _, id := range directory.configured[name] {
+					ids[id] = struct{}{}
 				}
 			}
-		}
-		sort.Strings(metadata.PricingCandidates)
-		metadata.ConfiguredChannelCount = len(channelIDs)
-	}
-	connections, err := model.GetModelConnections()
-	if err != nil {
-		return err
-	}
-	if err := model.FillModelSquareStates(models, configured, connections); err != nil {
-		return err
-	}
-	for _, metadata := range models {
-		if metadata == nil {
-			continue
+			metadata.ConfiguredChannelCount = len(ids)
+			metadata.MatchedModels = names
+			metadata.MatchedCount = len(names)
 		}
 		channels := make(map[int]model.BoundChannel)
 		groups := make(map[string]bool)
-		names := make(map[string]bool)
 		endpoints := make(map[string]bool)
 		quotas := make(map[int]bool)
-		for _, connection := range connections {
-			name := connection.Model
-			if !metadata.MatchesName(name) {
-				continue
+		for _, name := range names {
+			for _, connection := range routes[name] {
+				groups[connection.Group] = true
+				channels[connection.ChannelId] = model.BoundChannel{Name: connection.ChannelName, Type: connection.ChannelType}
 			}
-			names[name] = true
-			groups[connection.Group] = true
-			channels[connection.ChannelId] = model.BoundChannel{Name: connection.ChannelName, Type: connection.ChannelType}
-			for _, endpoint := range model.GetModelSupportEndpointTypes(name) {
-				endpoints[string(endpoint)] = true
+			catalog := pricing()
+			if name != "" {
+				for _, endpoint := range catalog.EndpointsByModel[name] {
+					endpoints[string(endpoint)] = true
+				}
 			}
-			for _, quota := range model.GetModelQuotaTypes(name) {
+			if quota, ok := catalog.QuotaByModel[name]; ok {
 				quotas[quota] = true
 			}
 		}
-		metadata.BoundChannels = nil
-		metadata.EnableGroups = nil
-		metadata.SupportedEndpoints = nil
-		metadata.QuotaTypes = nil
-		metadata.MatchedModels = nil
-		for _, channel := range channels {
-			metadata.BoundChannels = append(metadata.BoundChannels, channel)
-		}
+		metadata.EnableGroups = slices.Sorted(maps.Keys(groups))
+		metadata.SupportedEndpoints = slices.Sorted(maps.Keys(endpoints))
+		metadata.QuotaTypes = slices.Sorted(maps.Keys(quotas))
+		metadata.BoundChannels = slices.Collect(maps.Values(channels))
 		sort.Slice(metadata.BoundChannels, func(i, j int) bool {
 			a, b := metadata.BoundChannels[i], metadata.BoundChannels[j]
 			if a.Name == b.Name {
@@ -339,25 +369,5 @@ func enrichModels(models []*model.Model) error {
 			}
 			return a.Name < b.Name
 		})
-		for group := range groups {
-			metadata.EnableGroups = append(metadata.EnableGroups, group)
-		}
-		for endpoint := range endpoints {
-			metadata.SupportedEndpoints = append(metadata.SupportedEndpoints, endpoint)
-		}
-		for quota := range quotas {
-			metadata.QuotaTypes = append(metadata.QuotaTypes, quota)
-		}
-		sort.Strings(metadata.EnableGroups)
-		sort.Strings(metadata.SupportedEndpoints)
-		sort.Ints(metadata.QuotaTypes)
-		if metadata.NameRule != model.NameRuleExact {
-			for name := range names {
-				metadata.MatchedModels = append(metadata.MatchedModels, name)
-			}
-			sort.Strings(metadata.MatchedModels)
-			metadata.MatchedCount = len(names)
-		}
 	}
-	return nil
 }

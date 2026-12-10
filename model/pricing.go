@@ -135,10 +135,12 @@ func FilterPricingByUsableGroups(pricing []Pricing, usableGroups map[string]stri
 // PricingCatalogSnapshot binds pricing, vendors and protocol paths to one rebuild.
 // Its collections (and all nested maps/slices) are read-only for callers.
 type PricingCatalogSnapshot struct {
-	Rows        []Pricing
-	Vendors     []PricingVendor
-	Endpoints   map[string]common.EndpointInfo
-	refreshedAt time.Time
+	Rows             []Pricing
+	Vendors          []PricingVendor
+	Endpoints        map[string]common.EndpointInfo
+	EndpointsByModel map[string][]constant.EndpointType `json:"-"`
+	QuotaByModel     map[string]int                     `json:"-"`
+	refreshedAt      time.Time
 }
 
 func GetPricing() []Pricing { return GetPricingCatalogSnapshot().Rows }
@@ -156,7 +158,11 @@ func GetPricingCatalogSnapshot() PricingCatalogSnapshot {
 		defer modelSupportEndpointsLock.Unlock()
 		updatePricing()
 	}
-	return PricingCatalogSnapshot{Rows: pricingMap, Vendors: vendorsList, Endpoints: supportedEndpointMap, refreshedAt: lastGetPricingTime}
+	return PricingCatalogSnapshot{
+		Rows: pricingMap, Vendors: vendorsList, Endpoints: supportedEndpointMap,
+		EndpointsByModel: modelSupportEndpointTypes, QuotaByModel: modelQuotaTypeMap,
+		refreshedAt: lastGetPricingTime,
+	}
 }
 
 func InvalidatePricingCache() {
