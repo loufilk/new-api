@@ -461,11 +461,7 @@ func GetChannel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    publicChannel(channel),
-	})
+	common.ApiSuccess(c, publicChannel(channel))
 	return
 }
 
@@ -914,11 +910,7 @@ func AddChannel(c *gin.Context) {
 	if len(ids) == 1 {
 		data["id"] = ids[0]
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    data,
-	})
+	common.ApiSuccess(c, data)
 	return
 }
 
@@ -989,11 +981,7 @@ func DeleteDisabledChannel(c *gin.Context) {
 		"count": rows,
 	})
 	closeActiveChannelWebSockets(ids)
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    rows,
-	})
+	common.ApiSuccess(c, rows)
 	return
 }
 
@@ -1113,11 +1101,7 @@ func DeleteChannelBatch(c *gin.Context) {
 		"count": deletedCount,
 	})
 	closeActiveChannelWebSockets(channelBatch.Ids)
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    deletedCount,
-	})
+	common.ApiSuccess(c, deletedCount)
 	return
 }
 
@@ -1443,11 +1427,7 @@ func UpdateChannel(c *gin.Context) {
 	}
 	recordManageAudit(c, "channel.update", updateAudit)
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    publicChannel(&channel.Channel),
-	})
+	common.ApiSuccess(c, publicChannel(&channel.Channel))
 	return
 }
 
@@ -1474,11 +1454,7 @@ func UpdateChannelStatus(c *gin.Context) {
 		"status":  req.Status,
 		"changed": changed,
 	})
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    changed,
-	})
+	common.ApiSuccess(c, changed)
 }
 
 func BatchUpdateChannelStatus(c *gin.Context) {
@@ -1508,11 +1484,7 @@ func BatchUpdateChannelStatus(c *gin.Context) {
 		"total":  len(req.Ids),
 		"status": req.Status,
 	})
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    changedCount,
-	})
+	common.ApiSuccess(c, changedCount)
 }
 
 func isManageableChannelStatus(status int) bool {
@@ -1727,11 +1699,7 @@ func BatchSetChannelTag(c *gin.Context) {
 	recordManageAudit(c, "channel.tag_batch_set", map[string]any{
 		"count": len(channelBatch.Ids),
 	})
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    len(channelBatch.Ids),
-	})
+	common.ApiSuccess(c, len(channelBatch.Ids))
 	return
 }
 

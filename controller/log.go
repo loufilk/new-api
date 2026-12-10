@@ -286,11 +286,7 @@ func GetLogByKey(c *gin.Context) {
 		})
 		return
 	}
-	c.JSON(200, gin.H{
-		"success": true,
-		"message": "",
-		"data":    logs,
-	})
+	common.ApiSuccess(c, logs)
 }
 
 func GetLogsStat(c *gin.Context) {
@@ -304,14 +300,10 @@ func GetLogsStat(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data": gin.H{
-			"quota": stat.Quota,
-			"rpm":   stat.Rpm,
-			"tpm":   stat.Tpm,
-		},
+	common.ApiSuccess(c, gin.H{
+		"quota": stat.Quota,
+		"rpm":   stat.Rpm,
+		"tpm":   stat.Tpm,
 	})
 	return
 }
@@ -336,14 +328,10 @@ func GetLogsSelfStat(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(200, gin.H{
-		"success": true,
-		"message": "",
-		"data": gin.H{
-			"quota": quotaNum.Quota,
-			"rpm":   quotaNum.Rpm,
-			"tpm":   quotaNum.Tpm,
-		},
+	common.ApiSuccess(c, gin.H{
+		"quota": quotaNum.Quota,
+		"rpm":   quotaNum.Rpm,
+		"tpm":   quotaNum.Tpm,
 	})
 	return
 }
