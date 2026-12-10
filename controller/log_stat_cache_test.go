@@ -32,6 +32,21 @@ const (
 
 type selfLogStatStatementCounts [selfLogStatStatementKinds]atomic.Int64
 
+type selfLogStatStatementSummary [selfLogStatStatementKinds]int64
+
+func (summary selfLogStatStatementSummary) total() int64 {
+	var n int64
+	for _, count := range summary {
+		n += count
+	}
+	return n
+}
+
+func (summary selfLogStatStatementSummary) String() string {
+	return fmt.Sprintf("schema_probe=%d combined_logs=%d rate_only=%d other=%d",
+		summary[selfLogStatSchemaProbe], summary[selfLogStatCombinedLogs], summary[selfLogStatRateOnly], summary[selfLogStatOther])
+}
+
 // record classifies only the statement template and the fixed schema marker.
 // No raw SQL or values are retained or included in test output.
 func (counts *selfLogStatStatementCounts) record(tx *gorm.DB) {
@@ -55,14 +70,12 @@ func (counts *selfLogStatStatementCounts) record(tx *gorm.DB) {
 }
 
 // Take only after the requests for this phase have completed.
-func (counts *selfLogStatStatementCounts) take() (int64, string) {
-	schema := counts[selfLogStatSchemaProbe].Swap(0)
-	combined := counts[selfLogStatCombinedLogs].Swap(0)
-	rate := counts[selfLogStatRateOnly].Swap(0)
-	other := counts[selfLogStatOther].Swap(0)
-	return schema + combined + rate + other, fmt.Sprintf(
-		"schema_probe=%d combined_logs=%d rate_only=%d other=%d", schema, combined, rate, other,
-	)
+func (counts *selfLogStatStatementCounts) take() selfLogStatStatementSummary {
+	var summary selfLogStatStatementSummary
+	for i := range counts {
+		summary[i] = counts[i].Swap(0)
+	}
+	return summary
 }
 
 func TestSelfLogStatHTTPPostgres(t *testing.T) {
@@ -76,6 +89,11 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	db = db.Session(&gorm.Session{Logger: db.Logger.LogMode(gormlogger.Silent)})
 	useLogExportDatabases(t, db, db, common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
 	require.NoError(t, db.AutoMigrate(&model.Log{}))
+	// Assert the ordinary logs-only schema without priming the application cache.
+	var logsOnly bool
+	require.NoError(t, db.Raw("SELECT to_regclass(?) IS NULL AND to_regclass(?) IS NULL",
+		"speed_billing_usage_buckets", "speed_billing_receipts").Scan(&logsOnly).Error)
+	require.True(t, logsOnly, "ordinary fixture must not contain speed-usage tables")
 	now := time.Now().Unix()
 	for _, row := range []model.Log{
 		{UserId: 701, Type: model.LogTypeConsume, CreatedAt: now - 500, Quota: 11},
@@ -110,7 +128,7 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	wg.Wait()
 	elapsed := time.Since(started).Round(time.Millisecond)
 	close(results)
-	coldCount, coldSummary := statements.take()
+	coldSummary := statements.take()
 	t.Logf("self-log-stat cold SQL: %s; elapsed=%s", coldSummary, elapsed)
 	for result := range results {
 		require.Equal(t, http.StatusOK, result.response.Code)
@@ -126,10 +144,13 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 		}
 		assert.Equal(t, want, body.Data)
 	}
-	assert.EqualValues(t, 2, coldCount, "one cold SQL per authenticated user, not per URL; %s", coldSummary)
+	assert.EqualValues(t, 2, coldSummary[selfLogStatCombinedLogs], "one cold log aggregate per authenticated user, not per URL; %s", coldSummary)
+	assert.LessOrEqual(t, coldSummary[selfLogStatSchemaProbe], int64(1), "one shared schema lookup at most for the main DB; %s", coldSummary)
+	assert.Zero(t, coldSummary[selfLogStatRateOnly], "the combined cold reads seed the rate cache; %s", coldSummary)
+	assert.Zero(t, coldSummary[selfLogStatOther], "unexplained SQL is outside the ordinary budget; %s", coldSummary)
 	assert.Equal(t, http.StatusUnauthorized, usageLogRequest(GetLogsSelfStat, 0, "", query).Code)
-	unauthorizedCount, unauthorizedSummary := statements.take()
-	assert.Zero(t, unauthorizedCount, "unauthorized requests cannot reach cached data or SQL; %s", unauthorizedSummary)
+	unauthorizedSummary := statements.take()
+	assert.Zero(t, unauthorizedSummary.total(), "unauthorized requests cannot reach cached data or SQL; %s", unauthorizedSummary)
 	// A valid replacement-character filter must not mask PostgreSQL's rejection
 	// of a raw invalid UTF-8 filter through a JSON-normalized cache key.
 	validUTF8 := usageLogRequest(GetLogsSelfStat, 701, "", query+"&token_name=%EF%BF%BD")
@@ -148,8 +169,8 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	denied := callLogHandler(t, GetLogsSelfStat, 701, common.RoleCommonUser, wide)[0]
 	assert.Equal(t, false, denied["success"])
 	assert.NotContains(t, denied, "data")
-	deniedCount, deniedSummary := statements.take()
-	assert.Zero(t, deniedCount, "range-policy validation runs before a warm cache hit; %s", deniedSummary)
+	deniedSummary := statements.take()
+	assert.Zero(t, deniedSummary.total(), "range-policy validation runs before a warm cache hit; %s", deniedSummary)
 }
 
 func TestSelfLogStatRangeOverflow(t *testing.T) {

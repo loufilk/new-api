@@ -15,15 +15,42 @@ type speedUsageSchemaEntry struct {
 	expires   time.Time
 }
 
-var speedUsageSchema = struct {
+type speedUsageSchemaProbe struct {
+	done        chan struct{}
+	available   bool
+	err         error
+	retry       bool
+	invalidated bool
+}
+
+type speedUsageSchemaCache struct {
 	sync.Mutex
 	entries map[*gorm.DB]speedUsageSchemaEntry
-}{entries: make(map[*gorm.DB]speedUsageSchemaEntry)}
+	probes  map[*gorm.DB]*speedUsageSchemaProbe
+}
+
+func newSpeedUsageSchemaCache() *speedUsageSchemaCache {
+	return &speedUsageSchemaCache{
+		entries: make(map[*gorm.DB]speedUsageSchemaEntry),
+		probes:  make(map[*gorm.DB]*speedUsageSchemaProbe),
+	}
+}
+
+var speedUsageSchema = newSpeedUsageSchemaCache()
 
 func InvalidateSpeedBillingUsageSchemaCache(db *gorm.DB) {
-	speedUsageSchema.Lock()
-	delete(speedUsageSchema.entries, db)
-	speedUsageSchema.Unlock()
+	speedUsageSchema.invalidate(db)
+}
+
+func (cache *speedUsageSchemaCache) invalidate(db *gorm.DB) {
+	cache.Lock()
+	defer cache.Unlock()
+	delete(cache.entries, db)
+	if probe := cache.probes[db]; probe != nil {
+		// Do not publish a pre-migration observation after invalidation, or
+		// start another lookup while the old one is still running.
+		probe.invalidated = true
+	}
 }
 
 // Schema availability follows the database, not the new-request billing mode:
@@ -36,41 +63,90 @@ func SpeedBillingUsageAvailable(ctx context.Context) (bool, error) {
 	if db == nil {
 		return false, nil
 	}
-	speedUsageSchema.Lock()
-	cached, ok := speedUsageSchema.entries[db]
-	speedUsageSchema.Unlock()
-	if ok && time.Now().Before(cached.expires) {
-		return cached.available, nil
-	}
-	var exists bool
-	var err error
+	var query string
 	switch db.Dialector.Name() {
 	case "postgres":
-		err = db.WithContext(ctx).Raw("SELECT to_regclass(?) IS NOT NULL", "speed_billing_usage_buckets").Scan(&exists).Error
+		query = "SELECT to_regclass(?) IS NOT NULL"
 	case "mysql":
-		err = db.WithContext(ctx).Raw("SELECT COUNT(*) > 0 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?", "speed_billing_usage_buckets").Scan(&exists).Error
+		query = "SELECT COUNT(*) > 0 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?"
 	case "sqlite":
-		err = db.WithContext(ctx).Raw("SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = ?", "speed_billing_usage_buckets").Scan(&exists).Error
+		query = "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = ?"
 	default:
 		return false, nil
 	}
-	if err != nil {
-		return false, err
+	return speedUsageSchema.available(ctx, db, func(probeCtx context.Context) (bool, error) {
+		var exists bool
+		err := db.WithContext(probeCtx).Raw(query, "speed_billing_usage_buckets").Scan(&exists).Error
+		return exists, err
+	})
+}
+
+func (cache *speedUsageSchemaCache) available(ctx context.Context, db *gorm.DB, read func(context.Context) (bool, error)) (bool, error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		cache.Lock()
+		if cached, ok := cache.entries[db]; ok && time.Now().Before(cached.expires) {
+			cache.Unlock()
+			return cached.available, nil
+		}
+		probe := cache.probes[db]
+		if probe != nil {
+			cache.Unlock()
+			select {
+			case <-ctx.Done():
+				return false, ctx.Err()
+			case <-probe.done:
+			}
+		} else {
+			probe = &speedUsageSchemaProbe{done: make(chan struct{})}
+			cache.probes[db] = probe
+			cache.Unlock()
+			cache.read(ctx, db, probe, read)
+		}
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		if !probe.retry {
+			return probe.available, probe.err
+		}
+		// A canceled caller does not cancel healthy waiters. An invalidated
+		// observation is also retried, using a fresh lookup for the same DB.
 	}
-	if err := ctx.Err(); err != nil {
-		return false, err
+}
+
+func (cache *speedUsageSchemaCache) read(ctx context.Context, db *gorm.DB, probe *speedUsageSchemaProbe, read func(context.Context) (bool, error)) {
+	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var exists, completed bool
+	var err error
+	defer func() {
+		cache.Lock()
+		defer cache.Unlock()
+		// Release waiters even if a database hook panics; nothing from an
+		// incomplete, canceled, or invalidated attempt may be cached.
+		probe.retry = !completed || probe.invalidated || ctx.Err() != nil
+		probe.err = err
+		if err == nil && !probe.retry {
+			probe.available = exists
+			ttl := 30 * time.Second
+			if !exists {
+				ttl = 2 * time.Second
+			}
+			if len(cache.entries) >= 128 {
+				cache.entries = make(map[*gorm.DB]speedUsageSchemaEntry)
+			}
+			cache.entries[db] = speedUsageSchemaEntry{available: exists, expires: time.Now().Add(ttl)}
+		}
+		delete(cache.probes, db)
+		close(probe.done)
+	}()
+	exists, err = read(probeCtx)
+	if probeErr := probeCtx.Err(); probeErr != nil {
+		err = probeErr
 	}
-	ttl := 30 * time.Second
-	if !exists {
-		ttl = 2 * time.Second
-	}
-	speedUsageSchema.Lock()
-	if len(speedUsageSchema.entries) >= 128 {
-		speedUsageSchema.entries = make(map[*gorm.DB]speedUsageSchemaEntry)
-	}
-	speedUsageSchema.entries[db] = speedUsageSchemaEntry{available: exists, expires: time.Now().Add(ttl)}
-	speedUsageSchema.Unlock()
-	return exists, nil
+	completed = true
 }
 
 func speedUsageDetails(query *gorm.DB, alias string) *gorm.DB {
