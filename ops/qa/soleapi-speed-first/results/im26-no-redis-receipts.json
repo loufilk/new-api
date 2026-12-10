@@ -1,0 +1,19 @@
+{
+  "baseline": "9e7bfa700",
+  "measured_candidate": "4cc8f7cc1",
+  "crash_candidate_change": "9d1392f3b",
+  "environment": "Windows amd64, Go 1.27.4, PostgreSQL 18.6, Redis disabled for the benchmark and crash scenario, GOMAXPROCS=5",
+  "benchmark": "BenchmarkSpeedBillingNoRedisReceipts",
+  "benchmark_method": "Each operation submits 128 distinct one-unit charges to one wallet on a combined node. Each sample averages two operations. The baseline uses the same benchmark on its earlier implementation, with a 100 ms worker flush interval. No network upstream is included. Receipt time is measured from the start of submission until a separate PostgreSQL query can see all 128 receipts; the poll interval is 2 ms. Each sample checks distinct persisted receipts and both balances.",
+  "sample_columns": ["parallel_callers", "operations", "all_calls_returned_ms", "commits_per_op", "all_receipts_visible_ms", "allocated_bytes_per_op", "allocations_per_op"],
+  "runs": [
+    {"run": "base1", "samples": [[1, 2, 0.0, 1.0, 108.5, 3702656, 43739], [1, 2, 0.6359, 1.0, 111.2, 3758872, 43966], [128, 2, 0.9154, 1.0, 110.5, 3723080, 44261], [128, 2, 0.8293, 1.0, 115.7, 3800000, 44171]]},
+    {"run": "candidate1", "samples": [[1, 2, 613.4, 128.0, 614.0, 15056104, 174046], [1, 2, 595.2, 128.0, 595.2, 15018728, 173959], [128, 2, 29.64, 2.0, 30.27, 3478928, 43694], [128, 2, 27.89, 2.0, 28.15, 3425732, 43689]]},
+    {"run": "candidate2", "samples": [[1, 2, 606.6, 128.0, 607.4, 15004248, 174002], [1, 2, 642.6, 128.0, 643.3, 15032132, 174007], [128, 2, 31.16, 2.0, 32.0, 3386820, 43905], [128, 2, 27.72, 2.0, 28.25, 3421728, 43744]]},
+    {"run": "base2", "samples": [[1, 2, 0.0, 1.0, 121.5, 3620840, 43586], [1, 2, 0.6545, 1.0, 113.5, 3787016, 44604], [128, 2, 0.8026, 1.0, 117.1, 3812436, 44935], [128, 2, 0.2673, 1.0, 114.5, 3704916, 44958]]}
+  ],
+  "process_exit_method": "A child process starts a combined node without Redis and with a one-second flush interval, calls EnqueueSpeedBilling for a seven-unit wallet charge, then exits at success without stopping the worker. A second process repeats the same event ID. The parent queries PostgreSQL after each exit. Initial wallet and token balances are 100 and 10000.",
+  "process_exit_columns": ["process_exit", "matching_receipts", "wallet_balance", "token_balance"],
+  "process_exit": {"base": [[1, 0, 100, 10000], [2, 0, 100, 10000]], "candidate": [[1, 1, 93, 9993], [2, 1, 93, 9993]]},
+  "race_checks": {"model_unique_cases": 27, "model_repetitions": 3, "service_cases": ["TestSpeedSessionHasNoRequestReservationPostgres", "TestSpeedSessionSubscriptionSelectionPostgres", "TestSpeedRealtimeRetryKeepsObservedUsageOnce", "TestSpeedTaskCorrectionKeepsOriginalFunding", "TestSpeedTaskHandoffAndRefundPostgres", "TestSpeedTaskTerminalDecisionPostgres", "TestSpeedMidjourneyRefundRequiresTerminalWinnerPostgres"]}
+}
