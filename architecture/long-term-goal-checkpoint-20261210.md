@@ -22,3 +22,11 @@
 1. 先在资源合格时恢复锁定依赖，跑可复现的 PostgreSQL 路由微基准，实测阶段耗时和错误率；不从局部结果外推整站。持续验收用同一已回读提交、隔离数据和模拟上游，对照两套依赖，分别验证指定模式、流式收尾和逐笔账务。
 2. ClickHouse 先定位并留存真正的终止错误，再用真实隔离服务验证只读权限、逐 ID 对账、断连和恢复；不把日志可读当作计费投影健康。
 3. 每次只合并有行为对照和回退路径的重复逻辑。原始失败、逐笔证据及校验结果独立保留；只使用权属明确的临时材料，不公开凭据、账户资料或原始日志。
+
+## 2026-12-10 UTC checkpoint: be244d1
+
+- **Source:** [`be244d1`](https://github.com/loufilk/new-api/commit/be244d1ac652ee4045c26a707cef65d8cf4832cd) was saved and read back. Using the original product-source counting rules, it has **617,287 lines**, up **714** from the 616,573-line starting point. The cap is **308,286 lines**, requiring a further net reduction of **309,001**. The latest settings cleanup removed **48** product lines across four files; review was static only.
+- **Runtime and performance:** The isolated accounting regression did not run because the build hit the temporary-storage guard. No new benchmark ran. The earlier 91,800-request Chat diagnostic kept its original verifier exit 3 despite a clean later reconciliation; the corrected verifier passed only two short runs of 90 requests each. [Historical routing measurements](../ops/qa/channel-routing/results.json) show a **362.18×** hot-route microbenchmark gain, but first-content p95 stayed around **33 ms** in the one-minute gateway comparison with two-second streams. Measure the synchronous routing-health PostgreSQL wait before changing that path. Sitewide **100×** and sustained **10,000 RPM** remain unverified.
+- **ClickHouse:** The read-only display-log status candidate was not published. Inputs are prepared for **72** existing locale gaps; **150** unrelated historical gaps still need separate handling before the standard sync. No locale output or live ClickHouse validation was completed in this checkpoint.
+
+This checkpoint changes documentation only. Nothing was deployed to production.
