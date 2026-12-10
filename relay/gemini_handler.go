@@ -111,17 +111,7 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}
 
-		if jsonData, newAPIError = requestplugin.Outbound(c, info, jsonData); newAPIError != nil {
-			return newAPIError
-		}
-		// apply param override
-		if len(info.ParamOverride) > 0 {
-			jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
-			if err != nil {
-				return newAPIErrorFromParamOverride(err)
-			}
-		}
-		if newAPIError = requestplugin.Egress(c, info, jsonData); newAPIError != nil {
+		if jsonData, newAPIError = applyConvertedOutboundHooks(c, info, jsonData); newAPIError != nil {
 			return newAPIError
 		}
 
@@ -208,17 +198,7 @@ func GeminiEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo) (newAPI
 		return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 	}
 
-	if jsonData, newAPIError = requestplugin.Outbound(c, info, jsonData); newAPIError != nil {
-		return newAPIError
-	}
-	// apply param override
-	if len(info.ParamOverride) > 0 {
-		jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
-		if err != nil {
-			return newAPIErrorFromParamOverride(err)
-		}
-	}
-	if newAPIError = requestplugin.Egress(c, info, jsonData); newAPIError != nil {
+	if jsonData, newAPIError = applyConvertedOutboundHooks(c, info, jsonData); newAPIError != nil {
 		return newAPIError
 	}
 	logger.LogDebug(c, "Gemini embedding request body: %s", jsonData)

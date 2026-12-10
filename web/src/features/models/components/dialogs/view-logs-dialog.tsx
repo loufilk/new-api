@@ -56,6 +56,10 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getDeploymentLogs, listDeploymentContainers } from '../../api'
 
+function renderEmptyLogs(message: string) {
+  return <div className='py-8 text-center text-gray-400'>{message}</div>
+}
+
 interface ViewLogsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -135,23 +139,18 @@ export function ViewLogsDialog({
     refetchInterval: open && autoRefresh ? 5000 : false,
   })
 
-  const logsText = useMemo(() => {
-    const raw = logsData?.data
-    return typeof raw === 'string' ? raw : ''
-  }, [logsData?.data])
-
+  const rawLogs = logsData?.data
+  const logsText = typeof rawLogs === 'string' ? rawLogs : ''
   const logLines = useMemo(() => {
     const normalized = logsText.replaceAll(/\r\n?/g, '\n')
-    return normalized ? normalized.split('\n') : []
-  }, [logsText])
-  const keyedLogLines = useMemo(() => {
+    if (!normalized) return []
     const seen = new Map<string, number>()
-    return logLines.map((line) => {
+    return normalized.split('\n').map((line) => {
       const count = seen.get(line) ?? 0
       seen.set(line, count + 1)
       return { key: `${line}-${count}`, line }
     })
-  }, [logLines])
+  }, [logsText])
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -184,23 +183,15 @@ export function ViewLogsDialog({
       </div>
     )
   } else if (containers.length === 0) {
-    logsContent = (
-      <div className='py-8 text-center text-gray-400'>{t('No containers')}</div>
-    )
+    logsContent = renderEmptyLogs(t('No containers'))
   } else if (!containerId) {
-    logsContent = (
-      <div className='py-8 text-center text-gray-400'>
-        {t('Please select a container')}
-      </div>
-    )
+    logsContent = renderEmptyLogs(t('Please select a container'))
   } else if (!logsText.trim()) {
-    logsContent = (
-      <div className='py-8 text-center text-gray-400'>{t('No logs')}</div>
-    )
+    logsContent = renderEmptyLogs(t('No logs'))
   } else {
     logsContent = (
       <div className='font-mono text-sm'>
-        {keyedLogLines.map(({ key, line }) => (
+        {logLines.map(({ key, line }) => (
           <div key={key} className='whitespace-pre-wrap text-gray-200'>
             {line}
           </div>

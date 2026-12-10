@@ -88,14 +88,29 @@ func channelTypePluginModels(channelType int) []string {
 }
 
 func pluginCatalogUniqueModelNames(plugins []*jsplugin.LoadedPlugin) []string {
+	const scanLimit = 16
 	var models []string
-	seen := make(map[string]struct{})
+	var seen map[string]struct{}
 	for _, plugin := range plugins {
 		for _, name := range plugin.Meta.Models {
-			if _, exists := seen[name]; !exists {
+			if seen == nil {
+				if slices.Contains(models, name) {
+					continue
+				}
+				if len(models) == scanLimit {
+					seen = make(map[string]struct{}, scanLimit+1)
+					for _, previous := range models {
+						seen[previous] = struct{}{}
+					}
+					seen[name] = struct{}{}
+				}
+			} else {
+				if _, exists := seen[name]; exists {
+					continue
+				}
 				seen[name] = struct{}{}
-				models = append(models, name)
 			}
+			models = append(models, name)
 		}
 	}
 	return models

@@ -205,37 +205,27 @@ export function ViewDetailsDialog({
         {showDetailsContent ? (
           <>
             <div className='grid gap-3 sm:grid-cols-2'>
-              <div className='rounded-lg border p-3'>
-                <div className='text-muted-foreground text-xs'>
-                  {t('Status')}
+              {(
+                [
+                  ['status', t('Status'), String(details?.status ?? '-')],
+                  [
+                    'hardware',
+                    t('Hardware'),
+                    `${String(details?.brand_name ?? '')} ${String(details?.hardware_name ?? '')}`,
+                  ],
+                  [
+                    'gpus',
+                    t('Total GPUs'),
+                    String(details?.total_gpus ?? details?.hardware_qty ?? '-'),
+                  ],
+                  ['containers', t('Containers'), containers.length],
+                ] as const
+              ).map(([key, label, value]) => (
+                <div key={key} className='rounded-lg border p-3'>
+                  <div className='text-muted-foreground text-xs'>{label}</div>
+                  <div className='mt-1 font-medium'>{value}</div>
                 </div>
-                <div className='mt-1 font-medium'>
-                  {String(details?.status ?? '-')}
-                </div>
-              </div>
-              <div className='rounded-lg border p-3'>
-                <div className='text-muted-foreground text-xs'>
-                  {t('Hardware')}
-                </div>
-                <div className='mt-1 font-medium'>
-                  {String(details?.brand_name ?? '')}{' '}
-                  {String(details?.hardware_name ?? '')}
-                </div>
-              </div>
-              <div className='rounded-lg border p-3'>
-                <div className='text-muted-foreground text-xs'>
-                  {t('Total GPUs')}
-                </div>
-                <div className='mt-1 font-medium'>
-                  {String(details?.total_gpus ?? details?.hardware_qty ?? '-')}
-                </div>
-              </div>
-              <div className='rounded-lg border p-3'>
-                <div className='text-muted-foreground text-xs'>
-                  {t('Containers')}
-                </div>
-                <div className='mt-1 font-medium'>{containers.length}</div>
-              </div>
+              ))}
             </div>
 
             {locations.length ? (
