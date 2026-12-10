@@ -4871,6 +4871,7 @@
     "Last error:": "Lỗi gần nhất:",
     "Last log connection check": "Lần kiểm tra kết nối cơ sở dữ liệu nhật ký gần nhất",
     "Last Login": "Lần đăng nhập cuối",
+    "Last observed successful read for the admin logs page": "Lần đọc thành công gần nhất được ghi nhận cho trang nhật ký trong bảng quản trị",
     "Last processing error": "Lỗi xử lý gần nhất",
     "Last reconciliation check": "Lần kiểm tra đối soát gần nhất",
     "Last recorded issuance or transfer": "Lần phát hành hoặc chuyển gần nhất được ghi nhận",

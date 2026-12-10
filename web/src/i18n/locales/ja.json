@@ -4871,6 +4871,7 @@
     "Last error:": "前回のエラー:",
     "Last log connection check": "ログデータベースの最終接続確認",
     "Last Login": "最終ログイン",
+    "Last observed successful read for the admin logs page": "管理画面のログページの最終読み取り成功時刻（観測値）",
     "Last processing error": "直近の処理エラー",
     "Last reconciliation check": "最終照合確認",
     "Last recorded issuance or transfer": "最後に記録された発行または移転",

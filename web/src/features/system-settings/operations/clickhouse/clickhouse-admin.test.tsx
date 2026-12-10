@@ -114,6 +114,42 @@ describe('ClickHouse admin status', () => {
     )
   })
 
+  it('shows a passive log read without upgrading connection or billing status', async () => {
+    const payload = (readAt: string | null) => ({
+      data: {
+        success: true,
+        data: {
+          sampled_at: null,
+          display_logs: {
+            backend: 'clickhouse',
+            connection_state: 'unknown',
+            last_successful_page_read_at: readAt,
+          },
+          analytics_export: { worker_state: 'unknown', last_success_at: null },
+          reconciliation: { state: 'not_run' },
+        },
+      },
+    })
+    vi.spyOn(api, 'get')
+      .mockResolvedValueOnce(payload(null))
+      .mockResolvedValueOnce(payload(sampledAt))
+    queryPage()
+    await screen.findByRole('heading', { name: 'Usage log storage' })
+    const label = 'Last observed successful read for the admin logs page'
+    expectFact(label, 'Unknown')
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))
+    await waitFor(() => {
+      expect(
+        screen.getByText(label).nextElementSibling?.firstElementChild
+      ).toHaveAttribute('datetime', sampledAt)
+    })
+    expectFact('Log connection status', 'Unknown')
+    expectFact('Last log connection check', 'Unknown')
+    expectFact('Export worker status', 'Unknown')
+    expectFact('Last successful export', 'Unknown')
+    expectFact('Reconciliation status', 'Not run')
+  })
+
   it('shows missing observations as unknown and refreshes only the narrow GET', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({
       data: {

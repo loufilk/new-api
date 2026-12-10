@@ -33,6 +33,7 @@ const responseSchema = z.object({
         separate_database: z.boolean().nullish(),
         retention_days: count,
         connection_state: z.string().nullish(),
+        last_successful_page_read_at: timestamp,
       })
       .nullish(),
     analytics_export: z

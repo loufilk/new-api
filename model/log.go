@@ -696,7 +696,9 @@ func GetAllLogsWithContext(ctx context.Context, filter LogFilter, startIdx int, 
 }
 
 func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
-	tx, err := filter.apply(LOG_DB.WithContext(ctx))
+	logDB := LOG_DB
+	epoch := currentDisplayLogPageReadEpoch(logDB)
+	tx, err := filter.apply(logDB.WithContext(ctx))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -705,6 +707,10 @@ func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (l
 		return nil, 0, err
 	}
 
+	var readAt time.Time
+	if epoch != nil {
+		readAt = time.Now()
+	}
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
 		assignDisplayLogIds(logs, startIdx)
 	}
@@ -736,6 +742,9 @@ func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (l
 		}
 	}
 
+	if epoch != nil && err == nil {
+		epoch.observe(ctx, readAt)
+	}
 	return logs, total, err
 }
 

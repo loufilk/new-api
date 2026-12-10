@@ -261,6 +261,8 @@ func InitLogDB() (err error) {
 }
 
 func initLogDB(migrate bool) (err error) {
+	// Drop the previous local read epoch before replacing the log pool.
+	displayLogPageReads.Store(nil)
 	if os.Getenv("LOG_SQL_DSN") == "" {
 		LOG_DB = DB
 		common.SetLogDatabaseType(common.MainDatabaseType())
@@ -296,6 +298,13 @@ func initLogDB(migrate bool) (err error) {
 		pool.Apply(sqlDB)
 		common.SysLog(fmt.Sprintf("SQL pool log=%t max_open=%d max_idle=%d lifetime=%s idle_time=%s", true, pool.MaxOpen, pool.MaxIdle, pool.Lifetime, pool.IdleTime))
 
+		if dbType == common.DatabaseTypeClickHouse {
+			defer func() {
+				if err == nil {
+					displayLogPageReads.Store(&displayLogPageReadEpoch{db: db, pool: sqlDB})
+				}
+			}()
+		}
 		if !migrate {
 			return nil
 		}

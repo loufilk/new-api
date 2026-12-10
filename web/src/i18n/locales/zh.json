@@ -4871,6 +4871,7 @@
     "Last error:": "上次错误：",
     "Last log connection check": "最近一次日志数据库连接检查",
     "Last Login": "最后登录",
+    "Last observed successful read for the admin logs page": "后台日志页最近一次成功读取时间（观测值）",
     "Last processing error": "最近处理错误",
     "Last reconciliation check": "最近一次对账检查",
     "Last recorded issuance or transfer": "最近记录的发行或转移",

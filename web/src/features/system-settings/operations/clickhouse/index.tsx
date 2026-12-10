@@ -164,6 +164,13 @@ function ClickHouseStatus({ userId }: { userId: number }) {
               <Fact label={t('Last log connection check')}>
                 {showTime(sampledAt)}
               </Fact>
+              {logs?.backend === 'clickhouse' && (
+                <Fact
+                  label={t('Last observed successful read for the admin logs page')}
+                >
+                  {showTime(logs.last_successful_page_read_at)}
+                </Fact>
+              )}
               <Fact label={t('Configured retention (days)')}>
                 {logs?.retention_days == null
                   ? unknown

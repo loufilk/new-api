@@ -4871,6 +4871,7 @@
     "Last error:": "Последняя ошибка:",
     "Last log connection check": "Последняя проверка соединения с базой журналов",
     "Last Login": "Последний вход",
+    "Last observed successful read for the admin logs page": "Последнее зафиксированное успешное чтение для страницы журналов в админ-панели",
     "Last processing error": "Последняя ошибка обработки",
     "Last reconciliation check": "Последняя проверка сверки",
     "Last recorded issuance or transfer": "Последняя записанная выдача или передача",

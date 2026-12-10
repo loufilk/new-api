@@ -14,10 +14,11 @@ import (
 type clickHouseStatus struct {
 	SampledAt   *time.Time `json:"sampled_at"`
 	DisplayLogs struct {
-		Backend          common.DatabaseType `json:"backend"`
-		SeparateDatabase bool                `json:"separate_database"`
-		RetentionDays    *int                `json:"retention_days"`
-		ConnectionState  string              `json:"connection_state"`
+		Backend                  common.DatabaseType `json:"backend"`
+		SeparateDatabase         bool                `json:"separate_database"`
+		RetentionDays            *int                `json:"retention_days"`
+		ConnectionState          string              `json:"connection_state"`
+		LastSuccessfulPageReadAt *time.Time          `json:"last_successful_page_read_at"`
 	} `json:"display_logs"`
 	AnalyticsExport struct {
 		PGProducerEnabled bool       `json:"pg_producer_enabled"`
@@ -31,8 +32,8 @@ type clickHouseStatus struct {
 	} `json:"reconciliation"`
 }
 
-// GetClickHouseStatus reports process configuration, not a storage health claim.
-// It does not probe the log pool, connect to the exporter or sample reconciliation.
+// GetClickHouseStatus reports configuration and recent passive read evidence,
+// not storage health. It issues no log, exporter, or reconciliation query.
 func GetClickHouseStatus(c *gin.Context) {
 	var status clickHouseStatus
 	status.DisplayLogs.Backend = common.LogDatabaseType()
@@ -47,6 +48,7 @@ func GetClickHouseStatus(c *gin.Context) {
 		}
 		status.DisplayLogs.RetentionDays = &days
 		status.DisplayLogs.ConnectionState = "unknown"
+		status.DisplayLogs.LastSuccessfulPageReadAt = model.LastSuccessfulClickHouseDisplayLogPageRead(time.Now())
 	}
 	status.AnalyticsExport.PGProducerEnabled = os.Getenv("BILLING_SHADOW_PROJECTION_ENABLED") == "true"
 	status.AnalyticsExport.WorkerState = "unknown"
