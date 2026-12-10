@@ -44,8 +44,9 @@ import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
 import {
   SettingsForm,
-  SettingsFormSwitch,
   SettingsFormField,
+  SettingsFormSwitch,
+  SettingsFormTextField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -558,39 +559,21 @@ export function OAuthSection(props: OAuthSectionProps) {
                   {t('Allow users to sign in with GitHub')}
                 </SettingsFormSwitch>
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='GitHubClientId'
                   label={t('Client ID')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('Your GitHub OAuth Client ID')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('Your GitHub OAuth Client ID')}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='GitHubClientSecret'
                   label={t('Client Secret')}
-                  render={({ field }) => (
-                    <Input
-                      type='password'
-                      placeholder={t('Your GitHub OAuth Client Secret')}
-                      autoComplete='new-password'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  type='password'
+                  placeholder={t('Your GitHub OAuth Client Secret')}
+                  autoComplete='new-password'
                 />
               </TabsContent>
 
@@ -622,39 +605,21 @@ export function OAuthSection(props: OAuthSectionProps) {
                   {t('Allow users to sign in with Discord')}
                 </SettingsFormSwitch>
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='discord.client_id'
                   label={t('Client ID')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('Your Discord OAuth Client ID')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('Your Discord OAuth Client ID')}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='discord.client_secret'
                   label={t('Client Secret')}
-                  render={({ field }) => (
-                    <Input
-                      type='password'
-                      placeholder={t('Your Discord OAuth Client Secret')}
-                      autoComplete='new-password'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  type='password'
+                  placeholder={t('Your Discord OAuth Client Secret')}
+                  autoComplete='new-password'
                 />
               </TabsContent>
 
@@ -697,128 +662,65 @@ export function OAuthSection(props: OAuthSectionProps) {
                   {t('Allow users to sign in with OpenID Connect')}
                 </SettingsFormSwitch>
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='oidc.display_name'
                   label={t('OIDC Display Name')}
                   description={t('Defaults to "OIDC" if left blank')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('e.g. Company SSO')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('e.g. Company SSO')}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='oidc.client_id'
                   label={t('Client ID')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('OIDC Client ID')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('OIDC Client ID')}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='oidc.client_secret'
                   label={t('Client Secret')}
-                  render={({ field }) => (
-                    <Input
-                      type='password'
-                      placeholder={t('OIDC Client Secret')}
-                      autoComplete='new-password'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  type='password'
+                  placeholder={t('OIDC Client Secret')}
+                  autoComplete='new-password'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='oidc.well_known'
                   label={t('Well-Known URL')}
                   description={t('Auto-discovers endpoints from the provider')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t(
-                        'https://provider.com/.well-known/openid-configuration'
-                      )}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
+                  placeholder={t(
+                    'https://provider.com/.well-known/openid-configuration'
                   )}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='oidc.authorization_endpoint'
                   label={t('Authorization Endpoint (Optional)')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('Override auto-discovered endpoint')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('Override auto-discovered endpoint')}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='oidc.token_endpoint'
                   label={t('Token Endpoint (Optional)')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('Override auto-discovered endpoint')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('Override auto-discovered endpoint')}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='oidc.user_info_endpoint'
                   label={t('User Info Endpoint (Optional)')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('Override auto-discovered endpoint')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('Override auto-discovered endpoint')}
+                  autoComplete='off'
                 />
               </TabsContent>
 
@@ -847,41 +749,23 @@ export function OAuthSection(props: OAuthSectionProps) {
                   {t('Allow users to sign in with Telegram')}
                 </SettingsFormSwitch>
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='telegram.client_secret'
                   label={t('Client Secret')}
-                  render={({ field }) => (
-                    <Input
-                      type='password'
-                      placeholder={t(
-                        'Telegram OAuth Client Secret from BotFather'
-                      )}
-                      autoComplete='new-password'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
+                  type='password'
+                  placeholder={t(
+                    'Telegram OAuth Client Secret from BotFather'
                   )}
+                  autoComplete='new-password'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='telegram.client_id'
                   label={t('Client ID')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('Telegram OAuth Client ID from BotFather')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('Telegram OAuth Client ID from BotFather')}
+                  autoComplete='off'
                 />
               </TabsContent>
 
@@ -918,57 +802,30 @@ export function OAuthSection(props: OAuthSectionProps) {
                   {t('Allow users to sign in with LinuxDO')}
                 </SettingsFormSwitch>
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='LinuxDOClientId'
                   label={t('Client ID')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('LinuxDO Client ID')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('LinuxDO Client ID')}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='LinuxDOClientSecret'
                   label={t('Client Secret')}
-                  render={({ field }) => (
-                    <Input
-                      type='password'
-                      placeholder={t('LinuxDO Client Secret')}
-                      autoComplete='new-password'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  type='password'
+                  placeholder={t('LinuxDO Client Secret')}
+                  autoComplete='new-password'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='LinuxDOMinimumTrustLevel'
                   label={t('Minimum Trust Level')}
                   description={t('Minimum LinuxDO trust level required')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder='0'
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder='0'
+                  autoComplete='off'
                 />
               </TabsContent>
 
@@ -981,56 +838,29 @@ export function OAuthSection(props: OAuthSectionProps) {
                   {t('Allow users to sign in with WeChat')}
                 </SettingsFormSwitch>
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='WeChatServerAddress'
                   label={t('Server Address')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('https://wechat-server.example.com')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('https://wechat-server.example.com')}
+                  autoComplete='off'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='WeChatServerToken'
                   label={t('Server Token')}
-                  render={({ field }) => (
-                    <Input
-                      type='password'
-                      placeholder={t('Server Token')}
-                      autoComplete='new-password'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  type='password'
+                  placeholder={t('Server Token')}
+                  autoComplete='new-password'
                 />
 
-                <SettingsFormField
+                <SettingsFormTextField
                   control={form.control}
                   name='WeChatAccountQRCodeImageURL'
                   label={t('QR Code Image URL')}
-                  render={({ field }) => (
-                    <Input
-                      placeholder={t('https://example.com/qr-code.png')}
-                      autoComplete='off'
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  )}
+                  placeholder={t('https://example.com/qr-code.png')}
+                  autoComplete='off'
                 />
               </TabsContent>
             </Tabs>

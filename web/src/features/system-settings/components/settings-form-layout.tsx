@@ -30,7 +30,9 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  LabeledFormField,
 } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
@@ -157,7 +159,50 @@ export function SettingsSwitchField({
   )
 }
 
-export { LabeledFormField as SettingsFormField } from '@/components/ui/form'
+export { LabeledFormField as SettingsFormField }
+
+type SettingsTextInputProps = Omit<
+  ComponentProps<typeof Input>,
+  'defaultValue' | 'name' | 'onBlur' | 'onChange' | 'ref' | 'value'
+>
+
+/** Bind a string field without forwarding a nullish value to the input. */
+export function SettingsFormTextField<
+  T extends FieldValues,
+  Name extends FieldPathByValue<T, string | null | undefined>,
+>({
+  control,
+  name,
+  label,
+  description,
+  itemClassName,
+  ...inputProps
+}: Pick<ControllerProps<T, Name>, 'control' | 'name'> &
+  SettingsTextInputProps & {
+    label: ReactNode
+    description?: ReactNode
+    itemClassName?: string
+  }) {
+  return (
+    <LabeledFormField
+      control={control}
+      name={name}
+      label={label}
+      description={description}
+      itemClassName={itemClassName}
+      render={({ field }) => (
+        <Input
+          {...inputProps}
+          value={field.value ?? ''}
+          onChange={(event) => field.onChange(event.target.value)}
+          name={field.name}
+          onBlur={field.onBlur}
+          ref={field.ref}
+        />
+      )}
+    />
+  )
+}
 
 /** A boolean form field with an accessible label and description. */
 export function SettingsFormSwitch<

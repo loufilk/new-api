@@ -37,14 +37,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
@@ -53,8 +46,9 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import {
   SettingsForm,
-  SettingsFormSwitch,
   SettingsFormField,
+  SettingsFormSwitch,
+  SettingsFormTextField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -413,28 +407,13 @@ export function PerformanceSection(props: Props) {
           )}
 
           {!stats?.config?.is_running_in_container && (
-            <FormField
+            <SettingsFormTextField
               control={form.control}
               name='performance_setting.disk_cache_path'
-              render={({ field }) => (
-                <FormItem className='max-w-md'>
-                  <FormLabel>{t('Cache Directory')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t(
-                        'Leave empty to use system temp directory'
-                      )}
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                      disabled={!diskEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t('Cache Directory')}
+              itemClassName='max-w-md'
+              placeholder={t('Leave empty to use system temp directory')}
+              disabled={!diskEnabled}
             />
           )}
 

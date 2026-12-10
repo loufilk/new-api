@@ -113,6 +113,48 @@ describe('operations settings form contracts', () => {
     )
   })
 
+  it('keeps the cache directory labeled and clears a saved path', async () => {
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: { config: { is_running_in_container: false } },
+      },
+    })
+    mountForm(
+      <PerformanceSection
+        defaultValues={{
+          ...performanceDefaults,
+          'performance_setting.disk_cache_path': '/tmp/test-disk-cache',
+        }}
+      />
+    )
+
+    const directory = screen.getByRole('textbox', { name: 'Cache Directory' })
+    expect(directory).toHaveAttribute(
+      'name',
+      'performance_setting.disk_cache_path'
+    )
+    expect(directory.closest('[data-slot="form-item"]')).toHaveClass('max-w-md')
+    expect(directory).toHaveValue('/tmp/test-disk-cache')
+    const diskCache = screen.getByRole('switch', { name: 'Enable Disk Cache' })
+    fireEvent.click(diskCache)
+    expect(directory).toBeDisabled()
+    fireEvent.click(diskCache)
+    expect(directory).toBeEnabled()
+    fireEvent.change(directory, { target: { value: '' } })
+    fireEvent.blur(directory)
+    save()
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledExactlyOnceWith('/api/option/', {
+        key: 'performance_setting.disk_cache_path',
+        value: '',
+      })
+    )
+  })
+
   it('keeps thresholds, help and ordered writes in the performance form', async () => {
     const put = vi
       .spyOn(api, 'put')
@@ -135,6 +177,9 @@ describe('operations settings form contracts', () => {
 
     const maxSize = field('Max Disk Cache Size (MB)')
     await screen.findByText('Free: 4 GB / Total: 8 GB')
+    expect(
+      screen.queryByRole('textbox', { name: 'Cache Directory' })
+    ).not.toBeInTheDocument()
     expect(maxSize).toHaveAccessibleDescription('Free: 4 GB / Total: 8 GB')
     expect(maxSize).toHaveAttribute('min', '100')
     const cpu = field('CPU Threshold (%)')

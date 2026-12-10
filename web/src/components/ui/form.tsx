@@ -289,17 +289,19 @@ function LabeledFormField<T extends FieldValues, Name extends FieldPath<T>>({
   name,
   label,
   description,
+  itemClassName,
   render,
 }: Pick<ControllerProps<T, Name>, 'control' | 'name' | 'render'> & {
   label: React.ReactNode
   description?: React.ReactNode
+  itemClassName?: string
 }) {
   return (
     <FormField
       control={control}
       name={name}
       render={(state) => (
-        <FormItem>
+        <FormItem className={itemClassName}>
           <FormLabel>{label}</FormLabel>
           <FormControl>{render(state)}</FormControl>
           {description !== undefined && (
