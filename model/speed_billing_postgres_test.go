@@ -154,6 +154,25 @@ func TestSpeedBillingPostgresBatchAndReplay(t *testing.T) {
 	assert.Equal(t, 300, user.UsedQuota)
 }
 
+func TestSpeedBillingReceiptBelongsToOriginalAccount(t *testing.T) {
+	first := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+	second := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+	event := first.event("shared-id", 7)
+	_, err := SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{event})
+	require.NoError(t, err)
+	collision := second.event("other-account", 9)
+	collision.EventID = event.EventID
+	result, err := SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{collision})
+	require.ErrorIs(t, err, ErrLedgerIdempotencyConflict)
+	require.Zero(t, result)
+	var user User
+	require.NoError(t, DB.First(&user, second.user.Id).Error)
+	require.Equal(t, 100, user.Quota)
+	result, err = SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{event})
+	require.NoError(t, err)
+	require.Equal(t, SpeedBillingBatchResult{Duplicates: 1}, result)
+}
+
 func TestSpeedBillingPostgresRollbackAndOriginalAccountRefund(t *testing.T) {
 	f := newSpeedBillingPostgresFixture(t, 100, 100, 50)
 	first := f.event("bonus", 150)

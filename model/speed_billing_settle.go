@@ -114,7 +114,8 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 			args = append(args, id, quota)
 		}
 		cases.WriteString(" ELSE 0 END")
-		if err := DB.WithContext(ctx).Table("channels").Where("id IN ?", ids).
+		// This derived counter is a single atomic statement outside the wallet transaction.
+		if err := DB.WithContext(ctx).Session(&gorm.Session{SkipDefaultTransaction: true}).Table("channels").Where("id IN ?", ids).
 			UpdateColumn("used_quota", gorm.Expr("used_quota + "+cases.String(), args...)).Error; err != nil {
 			speedBillingCounters.failures.Add(1)
 			common.SysError("speed billing channel counter deferred: " + common.MaskSensitiveLogInfo(err.Error()))
@@ -149,11 +150,14 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 		ids = append(ids, event.EventID)
 	}
 	var previous []SpeedBillingReceipt
-	if err := tx.Select("event_id").Where("event_id IN ?", ids).Find(&previous).Error; err != nil {
+	if err := tx.Select("event_id", "user_id").Where("event_id IN ?", ids).Find(&previous).Error; err != nil {
 		return out, err
 	}
 	seen := make(map[string]bool, len(previous)+len(events))
 	for _, receipt := range previous {
+		if receipt.UserID != userID {
+			return out, ErrLedgerIdempotencyConflict
+		}
 		seen[receipt.EventID] = true
 	}
 	var receipts []SpeedBillingReceipt
@@ -467,8 +471,11 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 			args = append(args, id, amount)
 		}
 		cases.WriteString(" ELSE 0 END")
-		if err := tx.Unscoped().Select("id", commonKeyCol).Where("user_id = ? AND id IN ?", userID, tokenIDs).Find(&out.tokens).Error; err != nil {
-			return out, err
+		// Token keys are consumed only by the post-commit Redis cache update.
+		if common.RedisEnabled && common.RDB != nil {
+			if err := tx.Unscoped().Select("id", commonKeyCol).Where("user_id = ? AND id IN ?", userID, tokenIDs).Find(&out.tokens).Error; err != nil {
+				return out, err
+			}
 		}
 		if err := tx.Table("tokens").Where("user_id = ? AND id IN ?", userID, tokenIDs).Updates(map[string]any{
 			"remain_quota": gorm.Expr("remain_quota - "+cases.String(), args...),
