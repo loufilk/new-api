@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -61,6 +62,12 @@ type configView struct {
 	AuthorizePath        string   `json:"authorize_path"`
 	ExchangePath         string   `json:"exchange_path"`
 	ValidationError      string   `json:"validation_error,omitempty"`
+	TextTokenEnabled     bool     `json:"text_token_enabled"`
+	TextTokenName        string   `json:"text_token_name"`
+	TextModels           []string `json:"text_models"`
+	// TextTokensPendingRevocation counts text tokens a save with the text
+	// token off could not delete yet; -1 when they could not be listed.
+	TextTokensPendingRevocation int `json:"text_tokens_pending_revocation,omitempty"`
 }
 
 func viewConfig(cfg Config, source string, configErr error) configView {
@@ -76,7 +83,8 @@ func viewConfig(cfg Config, source string, configErr error) configView {
 		AllowedGroups: append([]string{}, cfg.AllowedGroups...), TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds,
 		SecretConfigured: len(cfg.secretDigests) > 0, SecretSlots: len(cfg.secretDigests),
 		ConfigurationSource: source, Status: status, MissingFields: missing,
-		SuggestedRedirectURI: cfg.suggestedRedirectURI(), AuthorizePath: "/canvas-link", ExchangePath: "/api/canvas-link/exchange"}
+		SuggestedRedirectURI: cfg.suggestedRedirectURI(), AuthorizePath: "/canvas-link", ExchangePath: "/api/canvas-link/exchange",
+		TextTokenEnabled: cfg.TextTokenEnabled, TextTokenName: cfg.TextTokenName, TextModels: append([]string{}, cfg.TextModels...)}
 	if configErr != nil {
 		view.MissingFields = append(view.MissingFields, "configuration")
 		view.ValidationError = configErr.Error()
@@ -98,6 +106,9 @@ type updateConfigRequest struct {
 	CodeTTLSeconds       *int64    `json:"code_ttl_seconds"`
 	Secret               string    `json:"secret"`
 	RemovePreviousSecret bool      `json:"remove_previous_secret"`
+	TextTokenEnabled     *bool     `json:"text_token_enabled"`
+	TextTokenName        *string   `json:"text_token_name"`
+	TextModels           *[]string `json:"text_models"`
 }
 
 // configForWrite reads the latest primary option, avoiding stale replica
@@ -153,6 +164,15 @@ func (h *handler) putConfig(c *gin.Context) {
 	if req.CodeTTLSeconds != nil {
 		cfg.CodeTTLSeconds = *req.CodeTTLSeconds
 	}
+	if req.TextTokenEnabled != nil {
+		cfg.TextTokenEnabled = *req.TextTokenEnabled
+	}
+	if req.TextTokenName != nil {
+		cfg.TextTokenName = *req.TextTokenName
+	}
+	if req.TextModels != nil {
+		cfg.TextModels = *req.TextModels
+	}
 	if secret := strings.TrimSpace(req.Secret); secret != "" {
 		if err := validateSecret(secret); err != nil {
 			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", err.Error()})
@@ -171,6 +191,13 @@ func (h *handler) putConfig(c *gin.Context) {
 		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Complete the site URL and shared secret before enabling canvas link"})
 		return
 	}
+	if req.TextModels != nil {
+		if rejected := nonTextModels(cfg.TextModels, model.GetPricing()); len(rejected) > 0 {
+			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG",
+				"text_models must list text models only; not text models: " + strings.Join(rejected, ", ")})
+			return
+		}
+	}
 	if err := saveConfig(c, cfg, expected); err != nil {
 		respondConfigSaveError(c, err)
 		return
@@ -179,8 +206,78 @@ func (h *handler) putConfig(c *gin.Context) {
 	if req.RemovePreviousSecret {
 		action = "canvas_link.secret.retire_previous"
 	}
-	h.auditConfig(c, action, cfg)
-	respondSuccess(c, viewConfig(cfg, "database", nil))
+	view := viewConfig(cfg, "database", nil)
+	var revocation *textTokenRevocation
+	if !cfg.TextTokenEnabled {
+		// Turning the text token off revokes keys already issued, and every
+		// later save with it off retries any key that could not be deleted.
+		revocation = revokeTextTokens(model.DB.WithContext(c.Request.Context()))
+		view.TextTokensPendingRevocation = revocation.failed
+	}
+	h.auditConfig(c, action, cfg, revocation)
+	respondSuccess(c, view)
+}
+
+// nonTextModels returns the configured names that are not text models: image
+// generation names, and models whose catalogue entry offers no chat endpoint,
+// a media or embedding endpoint, or declares output without text. A name the
+// catalogue does not know yet is accepted, so the list can be prepared before
+// its channels exist.
+func nonTextModels(names []string, catalogue []model.Pricing) []string {
+	textEndpoints := []constant.EndpointType{constant.EndpointTypeOpenAI, constant.EndpointTypeOpenAIResponse,
+		constant.EndpointTypeAnthropic, constant.EndpointTypeGemini}
+	mediaEndpoints := []constant.EndpointType{constant.EndpointTypeImageGeneration, constant.EndpointTypeOpenAIVideo,
+		constant.EndpointTypeEmbeddings, constant.EndpointTypeJinaRerank}
+	var rejected []string
+	for _, name := range names {
+		if common.IsImageGenerationModel(name) {
+			rejected = append(rejected, name)
+			continue
+		}
+		index := slices.IndexFunc(catalogue, func(row model.Pricing) bool { return row.ModelName == name })
+		if index < 0 {
+			continue
+		}
+		row := catalogue[index]
+		endpoints := row.SupportedEndpointTypes
+		if len(row.OutputModalities) > 0 && !slices.Contains(row.OutputModalities, "text") ||
+			len(endpoints) > 0 && !slices.ContainsFunc(endpoints, func(e constant.EndpointType) bool { return slices.Contains(textEndpoints, e) }) ||
+			slices.ContainsFunc(endpoints, func(e constant.EndpointType) bool { return slices.Contains(mediaEndpoints, e) }) {
+			rejected = append(rejected, name)
+		}
+	}
+	return rejected
+}
+
+// textTokenRevocation counts the bound text tokens a save deleted and those
+// that could not be deleted yet.
+type textTokenRevocation struct {
+	revoked int
+	failed  int
+}
+
+// revokeTextTokens deletes every token bound in canvas_link_text_bindings. A
+// deleted token no longer authenticates, and the next exchange after the text
+// token is turned on again creates a new one. A token still settling a
+// request is refused by the host and counted as failed.
+func revokeTextTokens(db *gorm.DB) *textTokenRevocation {
+	result := &textTokenRevocation{}
+	var tokens []model.Token
+	bound := db.Model(&TextBinding{}).Select("token_id")
+	if err := db.Select("id", "user_id").Where("id IN (?)", bound).Order("id").Find(&tokens).Error; err != nil {
+		common.SysError(common.LogText("canvas link text token revocation lookup failed: %v", err))
+		result.failed = -1
+		return result
+	}
+	for i := range tokens {
+		if err := tokens[i].Delete(); err != nil {
+			common.SysError(common.LogText("canvas link text token %d revocation failed: %v", tokens[i].Id, err))
+			result.failed++
+			continue
+		}
+		result.revoked++
+	}
+	return result
 }
 
 func saveConfig(c *gin.Context, cfg Config, expected *string) error {
@@ -229,21 +326,26 @@ func (h *handler) rotateSecret(c *gin.Context) {
 		respondConfigSaveError(c, err)
 		return
 	}
-	h.auditConfig(c, "canvas_link.secret.rotate", cfg)
+	h.auditConfig(c, "canvas_link.secret.rotate", cfg, nil)
 	// The secret is never stored in options or audit logs. This response is
 	// the only opportunity to copy it into the Canvas deployment environment.
 	respondSuccess(c, gin.H{"secret": secret, "config": viewConfig(cfg, "database", nil)})
 }
 
-func (h *handler) auditConfig(c *gin.Context, action string, cfg Config) {
+func (h *handler) auditConfig(c *gin.Context, action string, cfg Config, revocation *textTokenRevocation) {
+	params := model.AuditFields{
+		"enabled": cfg.Enabled, "site_url": cfg.SiteURL, "secret_slots": len(cfg.secretDigests),
+		"text_token_enabled": cfg.TextTokenEnabled, "text_models_count": len(cfg.TextModels),
+	}
+	if revocation != nil {
+		params["text_tokens_revoked"], params["text_tokens_revoke_failed"] = revocation.revoked, revocation.failed
+	}
 	common.SetContextKey(c, constant.ContextKeyAuditLogged, true)
 	model.RecordAuditLog(c, model.AuditLog{
 		UserId: c.GetInt("id"), Username: c.GetString("username"), ActorRole: c.GetInt("role"),
 		Category: model.AuditCategorySecurity, Action: action, Status: http.StatusOK, Success: true,
 		Content: "Canvas link configuration updated",
-		Other: model.AuditOther{Op: &model.AuditOperation{Action: action, Params: model.AuditFields{
-			"enabled": cfg.Enabled, "site_url": cfg.SiteURL, "secret_slots": len(cfg.secretDigests),
-		}}},
+		Other:   model.AuditOther{Op: &model.AuditOperation{Action: action, Params: params}},
 	})
 }
 

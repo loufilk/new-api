@@ -176,7 +176,7 @@ function CanvasConsent(props: CanvasLinkProps) {
           </dl>
           <p className='text-muted-foreground text-sm'>
             {t(
-              'Canvas Studio can make API requests using your account balance. You can revoke its API key from API Keys.'
+              'Canvas Studio can make API requests using your account balance with its dedicated API keys, including a text-model key when enabled. You can revoke them from API Keys.'
             )}
           </p>
           {authorization.isError && (

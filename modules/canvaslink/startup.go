@@ -16,7 +16,7 @@ func CheckSchema(ctx context.Context, db *gorm.DB) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	for _, value := range []any{&Code{}, &Binding{}} {
+	for _, value := range []any{&Code{}, &Binding{}, &TextBinding{}} {
 		statement := &gorm.Statement{DB: db}
 		if err := statement.Parse(value); err != nil {
 			return err

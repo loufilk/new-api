@@ -74,6 +74,11 @@ import {
   updateCanvasIntegration,
   type CanvasIntegrationConfig,
 } from './api'
+import {
+  CanvasTextKeyFields,
+  MAX_TEXT_MODEL_LENGTH,
+  MAX_TEXT_MODELS,
+} from './text-key-fields'
 
 function splitLines(value: string): string[] {
   return [
@@ -96,6 +101,9 @@ function canvasFormValues(config: CanvasIntegrationConfig) {
       .join('\n'),
     allowed_groups: config.allowed_groups.join('\n'),
     secret: '',
+    text_token_enabled: config.text_token_enabled,
+    text_token_name: config.text_token_name,
+    text_models: config.text_models.join('\n'),
   }
 }
 
@@ -163,8 +171,37 @@ function CanvasIntegrationForm(props: {
               (value) => value.trim() === '' || value.trim().length >= 32,
               t('Use a shared secret of at least 32 characters.')
             ),
+          text_token_enabled: z.boolean(),
+          text_token_name: z.string().trim().min(1, t('Required')).max(50),
+          text_models: z.string().refine((value) => {
+            const models = splitLines(value)
+            return (
+              models.length <= MAX_TEXT_MODELS &&
+              models.every(
+                (model) =>
+                  model.length <= MAX_TEXT_MODEL_LENGTH && !model.includes(',')
+              )
+            )
+          }, t('Enter up to 50 model names without commas, each up to 128 characters.')),
         })
         .superRefine((value, context) => {
+          if (value.text_token_name === value.token_name) {
+            context.addIssue({
+              code: 'custom',
+              path: ['text_token_name'],
+              message: t('Use a different name from the Canvas API key.'),
+            })
+          }
+          if (
+            value.text_token_enabled &&
+            !splitLines(value.text_models).length
+          ) {
+            context.addIssue({
+              code: 'custom',
+              path: ['text_models'],
+              message: t('Enter at least one text model.'),
+            })
+          }
           if (!value.enabled) return
           if (!value.site_url) {
             context.addIssue({
@@ -220,10 +257,21 @@ function CanvasIntegrationForm(props: {
         ],
         allowed_groups: splitLines(values.allowed_groups),
         secret: values.secret.trim() || undefined,
+        text_token_enabled: values.text_token_enabled,
+        text_token_name: values.text_token_name,
+        text_models: splitLines(values.text_models),
       })
       form.reset(canvasFormValues(config))
       updateConfig(config)
-      toast.success(t('Settings saved successfully'))
+      if (config.text_tokens_pending_revocation) {
+        toast.warning(
+          t(
+            'Settings saved, but some issued text API keys could not be deleted yet. Save again to retry.'
+          )
+        )
+      } else {
+        toast.success(t('Settings saved successfully'))
+      }
     } catch (error) {
       toast.error(getServerErrorMessage(error, t('Failed to save settings')))
     } finally {
@@ -395,6 +443,7 @@ function CanvasIntegrationForm(props: {
                 />
               </SettingsFormGrid>
             </SettingsCard>
+            <CanvasTextKeyFields />
             <Collapsible className='rounded-xl border'>
               <CollapsibleTrigger className='flex w-full items-center justify-between gap-3 p-4 text-start text-sm font-medium'>
                 {t('Advanced settings')}

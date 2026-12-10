@@ -44,7 +44,7 @@ func Register(reg *extension.Registry) error {
 		Extension: ExtensionName,
 		Name:      ModelsName,
 		Phase:     extension.PhaseAfterCoreModels,
-		Models:    []any{&Code{}, &Binding{}},
+		Models:    []any{&Code{}, &Binding{}, &TextBinding{}},
 	}); err != nil {
 		return err
 	}

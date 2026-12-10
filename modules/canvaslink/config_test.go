@@ -62,13 +62,16 @@ func TestLoadConfigDefaults(t *testing.T) {
 	redirectURL, err := url.Parse(testRedirectURI)
 	require.NoError(t, err)
 	assert.Equal(t, Config{
-		Enabled:        true,
-		SiteURL:        testSiteURL,
-		AllowedGroups:  []string{"vip", "default"},
-		TokenName:      "Canvas Studio",
-		CodeTTLSeconds: 60,
-		secretDigests:  [][sha256.Size]byte{sha256.Sum256([]byte(testSecret)), sha256.Sum256([]byte(testNextSecret))},
-		redirectURLs:   map[string]*url.URL{testRedirectURI: redirectURL},
+		Enabled:          true,
+		SiteURL:          testSiteURL,
+		AllowedGroups:    []string{"vip", "default"},
+		TokenName:        "Canvas Studio",
+		CodeTTLSeconds:   60,
+		TextTokenEnabled: true,
+		TextTokenName:    "万川画布·文本",
+		TextModels:       []string{"claude-opus-5-5", "gpt-6.2-sol", "gemini-4-argon", "deepseek-v4-pro"},
+		secretDigests:    [][sha256.Size]byte{sha256.Sum256([]byte(testSecret)), sha256.Sum256([]byte(testNextSecret))},
+		redirectURLs:     map[string]*url.URL{testRedirectURI: redirectURL},
 	}, cfg)
 }
 
@@ -108,4 +111,71 @@ func TestStoredConfigOnlyKeepsSecretDigests(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(view), "secret_digests")
 	assert.NotContains(t, string(view), hashCode(testSecret))
+}
+
+func TestTextTokenConfigValidation(t *testing.T) {
+	tooMany := make([]string, maxTextModels+1)
+	for i := range tooMany {
+		tooMany[i] = "model-" + strings.Repeat("x", i+1)
+	}
+	tests := []struct {
+		name       string
+		change     func(cfg *Config)
+		wantErr    string
+		wantModels []string
+		wantName   string
+	}{
+		{name: "trims and dedupes models", change: func(cfg *Config) { cfg.TextModels = []string{" a ", "b", "a", "", "  "} }, wantModels: []string{"a", "b"}},
+		{name: "empty name uses default", change: func(cfg *Config) { cfg.TextTokenName = "  " }, wantName: defaultTextTokenName},
+		{name: "empty list while enabled", change: func(cfg *Config) { cfg.TextModels = []string{" ", ""} }, wantErr: "text_models must not be empty"},
+		{name: "empty list while disabled", change: func(cfg *Config) { cfg.TextTokenEnabled, cfg.TextModels = false, nil }, wantModels: []string{}},
+		{name: "too many models", change: func(cfg *Config) { cfg.TextModels = tooMany }, wantErr: "must not exceed 50 entries"},
+		{name: "fifty models", change: func(cfg *Config) { cfg.TextModels = tooMany[:maxTextModels] }, wantModels: tooMany[:maxTextModels]},
+		{name: "comma in model", change: func(cfg *Config) { cfg.TextModels = []string{"a,b"} }, wantErr: "commas or line breaks"},
+		{name: "line break in model", change: func(cfg *Config) { cfg.TextModels = []string{"a\rb"} }, wantErr: "commas or line breaks"},
+		{name: "oversized model", change: func(cfg *Config) { cfg.TextModels = []string{strings.Repeat("m", 129)} }, wantErr: "128 bytes"},
+		{name: "name equals canvas token name", change: func(cfg *Config) { cfg.TextTokenName = " Canvas Studio " }, wantErr: "must differ from token_name"},
+		{name: "long name", change: func(cfg *Config) { cfg.TextTokenName = strings.Repeat("文", 51) }, wantErr: "text_token_name must not exceed 50"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := Config{TokenName: defaultTokenName, TextTokenEnabled: true, TextModels: defaultTextModels()}
+			test.change(&cfg)
+			err := cfg.normalize(nil)
+			if test.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), test.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			if test.wantModels != nil {
+				assert.Equal(t, test.wantModels, cfg.TextModels)
+			}
+			if test.wantName != "" {
+				assert.Equal(t, test.wantName, cfg.TextTokenName)
+			}
+		})
+	}
+}
+
+func TestStoredConfigTextTokenCompatibility(t *testing.T) {
+	// A version 1 record saved before the text token existed.
+	legacy := `{"version":1,"enabled":true,"site_url":"https://canvas.example","redirect_uris":["https://canvas.example/api/auth/callback"],` +
+		`"allowed_groups":[],"token_name":"万川画布","code_ttl_seconds":60,"secret_digests":[]}`
+	cfg, err := decodeConfig(legacy)
+	require.NoError(t, err)
+	assert.True(t, cfg.TextTokenEnabled, "the text token defaults to on for existing configurations")
+	assert.Equal(t, defaultTextTokenName, cfg.TextTokenName)
+	assert.Equal(t, defaultTextModels(), cfg.TextModels)
+	assert.Equal(t, "万川画布", cfg.TokenName)
+
+	cfg.TextTokenEnabled, cfg.TextTokenName, cfg.TextModels = false, "文本", []string{"m1", "m2"}
+	raw, err := encodeConfig(cfg)
+	require.NoError(t, err)
+	assert.Contains(t, raw, `"version":1`, "the record stays readable by binaries without the text token")
+	reloaded, err := decodeConfig(raw)
+	require.NoError(t, err)
+	assert.False(t, reloaded.TextTokenEnabled)
+	assert.Equal(t, "文本", reloaded.TextTokenName)
+	assert.Equal(t, []string{"m1", "m2"}, reloaded.TextModels)
 }

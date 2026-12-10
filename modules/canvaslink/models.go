@@ -28,3 +28,15 @@ type Binding struct {
 }
 
 func (Binding) TableName() string { return "canvas_link_bindings" }
+
+// TextBinding records the member's second canvas token, limited to the
+// configured text models. It mirrors Binding in its own table so the existing
+// single-column primary key and older binaries are left untouched.
+type TextBinding struct {
+	UserId    int   `gorm:"column:user_id;primaryKey;autoIncrement:false"`
+	TokenId   int   `gorm:"column:token_id;not null;default:0"`
+	CreatedAt int64 `gorm:"column:created_at;not null;autoCreateTime:false"`
+	UpdatedAt int64 `gorm:"column:updated_at;not null;autoUpdateTime:false"`
+}
+
+func (TextBinding) TableName() string { return "canvas_link_text_bindings" }
