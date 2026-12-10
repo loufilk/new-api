@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -261,7 +262,14 @@ func GetTokenEffectiveGroups(userGroup string, token *model.Token) ([]string, er
 // global Auto list; a present (even empty) value is an explicit token snapshot.
 func GetRequestAutoGroups(c *gin.Context, userGroup string) []string {
 	if common.GetContextKeyBool(c, constant.ContextKeyTokenSmartRouting) {
-		return GetUserSelectableGroups(userGroup)
+		groups := GetUserSelectableGroups(userGroup)
+		extra, _ := common.GetContextKeyType[[]string](c, constant.ContextKeyCanvasGroups)
+		for _, group := range extra {
+			if ratio_setting.ContainsGroupRatio(group) && !slices.Contains(groups, group) {
+				groups = append(groups, group)
+			}
+		}
+		return groups
 	}
 	value, ok := common.GetContextKey(c, constant.ContextKeyTokenAutoGroups)
 	if !ok {

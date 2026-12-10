@@ -4,6 +4,10 @@ package canvaslink
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -56,7 +60,7 @@ func Register(reg *extension.Registry) error {
 	}); err != nil {
 		return err
 	}
-	return reg.RegisterRouteSet(extension.RouteSet{
+	if err := reg.RegisterRouteSet(extension.RouteSet{
 		Extension: ExtensionName,
 		Name:      RoutesName,
 		Priority:  extension.PriorityBeforePlugin,
@@ -79,5 +83,42 @@ func Register(reg *extension.Registry) error {
 			server.POST("/exchange", scopes.AnonymousRequestBodyLimit, h.exchange)
 			return nil
 		},
-	})
+	}); err != nil {
+		return err
+	}
+	middleware.SetCanvasGroupResolver(h.relayGroups)
+	return nil
+}
+
+// canvasGroupProofLabel versions the proof Canvas Studio sends with member
+// requests: base64url (no padding) of HMAC-SHA256 keyed with SHA-256(secret)
+// over the label and the token key without "sk-". A leaked proof works only
+// with its own key and cannot be used at the exchange endpoint. The HMAC key is
+// the stored digest, so anyone who can read CanvasLinkConfigSecret can forge a
+// proof for a key of their own; that trade-off is accepted and documented.
+const canvasGroupProofLabel = "canvas-only-groups/v1:"
+
+func canvasGroupProof(secretDigest [sha256.Size]byte, tokenKey string) []byte {
+	mac := hmac.New(sha256.New, secretDigest[:])
+	mac.Write([]byte(canvasGroupProofLabel + tokenKey))
+	return mac.Sum(nil)
+}
+
+func (h *handler) relayGroups(proof, tokenKey, userGroup string) []string {
+	provided, err := base64.RawURLEncoding.Strict().DecodeString(proof)
+	if err != nil || len(provided) != sha256.Size || tokenKey == "" {
+		return nil
+	}
+	cfg, _, err := h.runtimeConfig()
+	if err != nil || !cfg.Enabled || !cfg.groupAllowed(userGroup) {
+		return nil
+	}
+	matched := 0
+	for _, digest := range cfg.secretDigests {
+		matched |= subtle.ConstantTimeCompare(provided, canvasGroupProof(digest, tokenKey))
+	}
+	if matched != 1 {
+		return nil
+	}
+	return cfg.CanvasGroups
 }

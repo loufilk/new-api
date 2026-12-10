@@ -7,7 +7,7 @@ import "strings"
 func IsGatewayCredentialHeader(name string) bool {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "authorization", "proxy-authorization", "cookie", "x-api-key", "x-goog-api-key",
-		"mj-api-secret", "sec-websocket-protocol":
+		"x-canvas-link-secret", "x-canvas-link-proof", "mj-api-secret", "sec-websocket-protocol":
 		return true
 	default:
 		return false

@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
@@ -21,6 +22,8 @@ import (
 )
 
 func Playground(c *gin.Context) {
+	c.Request.Header.Del(constant.CanvasLinkSecretHeader)
+	c.Request.Header.Del(constant.CanvasLinkProofHeader)
 	var newAPIError *types.NewAPIError
 
 	defer func() {

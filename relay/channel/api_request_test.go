@@ -157,7 +157,7 @@ func TestProcessHeaderOverrideFiltersClientCredentialsAndHopHeaders(t *testing.T
 			c.Request.Header.Set("X-Trace-Id", "trace-123")
 			c.Request.Header.Set("Connection", "X-Relay-Hop")
 			c.Request.Header.Set("X-Relay-Hop", "hop-value")
-			for _, name := range []string{"Authorization", "Cookie", "Mj-Api-Secret", "Sec-WebSocket-Protocol"} {
+			for _, name := range []string{"Authorization", "Cookie", "X-Canvas-Link-Secret", "X-Canvas-Link-Proof", "Mj-Api-Secret", "Sec-WebSocket-Protocol"} {
 				c.Request.Header.Set(name, "gateway-only")
 			}
 			info := &relaycommon.RelayInfo{

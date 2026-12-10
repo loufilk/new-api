@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -50,6 +51,7 @@ type configView struct {
 	Enabled              bool     `json:"enabled"`
 	SiteURL              string   `json:"site_url"`
 	RedirectURIs         []string `json:"redirect_uris"`
+	CanvasGroups         []string `json:"canvas_groups"`
 	AllowedGroups        []string `json:"allowed_groups"`
 	TokenName            string   `json:"token_name"`
 	CodeTTLSeconds       int64    `json:"code_ttl_seconds"`
@@ -80,6 +82,7 @@ func viewConfig(cfg Config, source string, configErr error) configView {
 		status = "disabled"
 	}
 	view := configView{Enabled: cfg.Enabled, SiteURL: cfg.SiteURL, RedirectURIs: cfg.redirects(),
+		CanvasGroups:  append([]string{}, cfg.CanvasGroups...),
 		AllowedGroups: append([]string{}, cfg.AllowedGroups...), TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds,
 		SecretConfigured: len(cfg.secretDigests) > 0, SecretSlots: len(cfg.secretDigests),
 		ConfigurationSource: source, Status: status, MissingFields: missing,
@@ -101,6 +104,7 @@ type updateConfigRequest struct {
 	Enabled              *bool     `json:"enabled"`
 	SiteURL              *string   `json:"site_url"`
 	RedirectURIs         *[]string `json:"redirect_uris"`
+	CanvasGroups         *[]string `json:"canvas_groups"`
 	AllowedGroups        *[]string `json:"allowed_groups"`
 	TokenName            *string   `json:"token_name"`
 	CodeTTLSeconds       *int64    `json:"code_ttl_seconds"`
@@ -158,6 +162,10 @@ func (h *handler) putConfig(c *gin.Context) {
 	if req.AllowedGroups != nil {
 		cfg.AllowedGroups = *req.AllowedGroups
 	}
+	previousGroups := cfg.CanvasGroups
+	if req.CanvasGroups != nil {
+		cfg.CanvasGroups = *req.CanvasGroups
+	}
 	if req.TokenName != nil {
 		cfg.TokenName = *req.TokenName
 	}
@@ -186,6 +194,19 @@ func (h *handler) putConfig(c *gin.Context) {
 	if err := cfg.normalize(redirects); err != nil {
 		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", err.Error()})
 		return
+	}
+	for _, group := range cfg.CanvasGroups {
+		if slices.Contains(previousGroups, group) {
+			continue
+		}
+		if !ratio_setting.ContainsGroupRatio(group) {
+			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Each canvas-only group must exist in the group ratio table"})
+			return
+		}
+		if !model.IsExclusiveGroup(group) {
+			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Only exclusive groups can be added to canvas-only groups"})
+			return
+		}
 	}
 	if cfg.Enabled && len(cfg.missingFields()) > 0 {
 		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Complete the site URL and shared secret before enabling canvas link"})
@@ -336,6 +357,7 @@ func (h *handler) auditConfig(c *gin.Context, action string, cfg Config, revocat
 	params := model.AuditFields{
 		"enabled": cfg.Enabled, "site_url": cfg.SiteURL, "secret_slots": len(cfg.secretDigests),
 		"text_token_enabled": cfg.TextTokenEnabled, "text_models_count": len(cfg.TextModels),
+		"canvas_groups": cfg.CanvasGroups, "allowed_groups": cfg.AllowedGroups,
 	}
 	if revocation != nil {
 		params["text_tokens_revoked"], params["text_tokens_revoke_failed"] = revocation.revoked, revocation.failed

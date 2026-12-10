@@ -79,6 +79,8 @@ func TestSmartTokenScopeUsesLiveAuthorizedGroupsNotVirtualAuto(t *testing.T) {
 	ctx := newRequestAutoGroupsContext()
 	common.SetContextKey(ctx, constant.ContextKeyTokenSmartRouting, true)
 	common.SetContextKey(ctx, constant.ContextKeyTokenAutoGroups, []string{"forbidden"})
+	// A listed group already in the token scope must appear only once.
+	common.SetContextKey(ctx, constant.ContextKeyCanvasGroups, []string{"default"})
 	want := []string{"default", "svip", "vip"}
 	assert.Equal(t, want, GetRequestAutoGroups(ctx, "default"))
 	token := &model.Token{Group: "forbidden", AutoGroups: `["forbidden"]`, SmartRouting: true}
