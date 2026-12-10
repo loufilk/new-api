@@ -313,3 +313,92 @@ func BenchmarkSpeedBillingDirectAtCapacity(b *testing.B) {
 		})
 	}
 }
+
+func TestSpeedBillingDeadLetterOnlyCurrentConsumerCanMove(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	cfg := common.SpeedBillingConfigSnapshot()
+	ctx := t.Context()
+	client := common.RDB
+	require.NoError(t, client.XGroupCreateMkStream(ctx, cfg.Stream, cfg.Group, "0").Err())
+	ticket := deliverSpeedBillingFixture(t, cfg, []SpeedBillingEvent{f.event("claimed", 3)})[0]
+	next := cfg
+	next.Consumer = cfg.Consumer + "-next"
+	claimed, err := client.XClaim(ctx, &redis.XClaimArgs{Stream: cfg.Stream, Group: cfg.Group, Consumer: next.Consumer, Messages: []string{ticket.id}}).Result()
+	require.NoError(t, err)
+	require.Len(t, claimed, 1)
+	old, current := speedBillingRuntime{config: cfg}, speedBillingRuntime{config: next}
+	cause := errors.New("fixture rollback")
+	pending, exhausted := old.classifyFailedDeliveries([]speedBillingTicket{ticket}, 1)
+	require.Empty(t, pending)
+	require.Empty(t, exhausted)
+	require.False(t, client.HExists(ctx, cfg.Stream+":retries", ticket.id).Val())
+	old.deadLetter(ticket, cause, cfg.MaxRetries)
+	require.Zero(t, client.XLen(ctx, cfg.Stream+":dead").Val())
+	require.EqualValues(t, 1, client.XPending(ctx, cfg.Stream, cfg.Group).Val().Count)
+	current.deadLetter(ticket, cause, cfg.MaxRetries)
+	current.deadLetter(ticket, cause, cfg.MaxRetries)
+	require.EqualValues(t, 1, client.XLen(ctx, cfg.Stream+":dead").Val())
+	require.Zero(t, client.XLen(ctx, cfg.Stream).Val())
+	require.Zero(t, client.XPending(ctx, cfg.Stream, cfg.Group).Val().Count)
+
+	// Older producers could trim an entry while it was pending. Preserve the
+	// ID in the dead-letter stream even when a restart reads an empty payload.
+	legacy := deliverSpeedBillingFixture(t, next, []SpeedBillingEvent{f.event("legacy-trim", 1)})[0]
+	require.NoError(t, client.XDel(ctx, next.Stream, legacy.id).Err())
+	current.dispatch(ctx, []redis.XMessage{{ID: legacy.id}})
+	rows, err := client.XRange(ctx, next.Stream+":dead", "-", "+").Result()
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	require.Equal(t, legacy.id, rows[1].Values["source_id"])
+	require.Zero(t, client.XPending(ctx, next.Stream, next.Group).Val().Count)
+}
+
+func TestSpeedBillingConcurrentReplayMovesOneDelivery(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	cfg := common.SpeedBillingConfigSnapshot()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	blob, err := common.Marshal(f.event("replay-once", 3))
+	require.NoError(t, err)
+	id, err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: cfg.Stream + ":dead", Values: map[string]any{"event": blob}}).Result()
+	require.NoError(t, err)
+	ready := make(chan struct{}, 2)
+	release := make(chan struct{})
+	common.RDB.AddHook(tokenFenceCommandHook{before: func(ctx context.Context, cmd redis.Cmder) error {
+		if cmd.Name() == "evalsha" {
+			ready <- struct{}{}
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		return nil
+	}})
+	result := make(chan error, 2)
+	for range 2 {
+		go func() { result <- ReplaySpeedBillingDeadLetter(ctx, id) }()
+	}
+	for range 2 {
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+	close(release)
+	var successes int
+	for range 2 {
+		if <-result == nil {
+			successes++
+		}
+	}
+	require.Equal(t, 1, successes)
+	require.Zero(t, common.RDB.XLen(ctx, cfg.Stream+":dead").Val())
+	live, err := common.RDB.XRange(ctx, cfg.Stream, "-", "+").Result()
+	require.NoError(t, err)
+	require.Len(t, live, 1)
+	require.Equal(t, string(blob), live[0].Values["event"])
+}

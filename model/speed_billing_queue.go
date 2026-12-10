@@ -143,10 +143,13 @@ func (r *speedBillingRuntime) stop(ctx context.Context) error {
 
 // Unacknowledged deliveries and unreplayed dead letters still own settlement
 // responsibility. Refuse a new append at capacity without trimming older data.
-var appendSpeedBillingRecord = redis.NewScript(`
+const speedBillingStreamCapacity = `
 if redis.call('XLEN', KEYS[1]) >= tonumber(ARGV[1]) then
     return redis.error_reply('ERR speed billing stream at capacity')
 end
+`
+
+var appendSpeedBillingRecord = redis.NewScript(speedBillingStreamCapacity + `
 return redis.call('XADD', KEYS[1], '*', unpack(ARGV, 2))
 `)
 
@@ -487,19 +490,33 @@ type speedBillingFailure struct {
 	attempts int64
 }
 
+// A reclaimed delivery can still be in the former consumer's local worker.
+const speedBillingOwnsDelivery = `
+local function ownsDelivery(stream, group, consumer, id)
+    local pending = redis.call('XPENDING', stream, group, id, id, 1)
+    return #pending == 1 and pending[1][2] == consumer
+end
+`
+
+var countSpeedBillingFailure = redis.NewScript(speedBillingOwnsDelivery + `
+if not ownsDelivery(KEYS[1], ARGV[1], ARGV[2], ARGV[3]) then return 0 end
+return redis.call('HINCRBY', KEYS[2], ARGV[3], 1)
+`)
+
 // A PostgreSQL rollback affects the whole user's batch. The retry budget
 // belongs to each delivery, including attempts made by an earlier consumer.
 func (r *speedBillingRuntime) classifyFailedDeliveries(tickets []speedBillingTicket, attempt int) ([]speedBillingTicket, []speedBillingFailure) {
-	var counts []*redis.IntCmd
+	var counts []*redis.Cmd
 	if common.RedisEnabled && common.RDB != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
 		defer cancel()
-		counts = make([]*redis.IntCmd, len(tickets))
+		counts = make([]*redis.Cmd, len(tickets))
 		_, _ = common.RDB.Pipelined(ctx, func(pipe redis.Pipeliner) error {
 			key := r.config.Stream + ":retries"
+			keys := []string{r.config.Stream, key}
 			for i, t := range tickets {
 				if t.id != "" {
-					counts[i] = pipe.HIncrBy(ctx, key, t.id, 1)
+					counts[i] = countSpeedBillingFailure.Eval(ctx, pipe, keys, r.config.Group, r.config.Consumer, t.id)
 				}
 			}
 			pipe.Expire(ctx, key, 7*24*time.Hour)
@@ -510,8 +527,13 @@ func (r *speedBillingRuntime) classifyFailedDeliveries(tickets []speedBillingTic
 	var exhausted []speedBillingFailure
 	for i, t := range tickets {
 		tries := int64(attempt)
-		if counts != nil && counts[i] != nil && counts[i].Err() == nil {
-			tries = max(tries, counts[i].Val())
+		if counts != nil && counts[i] != nil {
+			if count, err := counts[i].Int64(); err == nil {
+				if count == 0 {
+					continue
+				}
+				tries = max(tries, count)
+			}
 		}
 		if tries >= int64(r.config.MaxRetries) {
 			exhausted = append(exhausted, speedBillingFailure{t, tries})
@@ -549,6 +571,22 @@ func (r *speedBillingRuntime) deadLetter(ticket speedBillingTicket, cause error,
 	r.storeDeadLetters([]speedBillingFailure{{ticket, int64(attempts)}}, cause)
 }
 
+// Check the PEL even if an older producer trimmed the stream entry. A pending
+// ID can still be quarantined for review when its original payload is gone.
+var moveSpeedBillingFailure = redis.NewScript(speedBillingOwnsDelivery + `
+if not ownsDelivery(KEYS[2], ARGV[2], ARGV[3], ARGV[4]) then return 0 end
+` + speedBillingStreamCapacity + `
+if redis.acl_check_cmd and (not redis.acl_check_cmd('XACK', KEYS[2], ARGV[2], ARGV[4])
+    or not redis.acl_check_cmd('XDEL', KEYS[2], ARGV[4])) then
+    return redis.error_reply('ERR speed billing source cannot be acknowledged')
+end
+redis.call('XADD', KEYS[1], '*', unpack(ARGV, 5))
+redis.call('XACK', KEYS[2], ARGV[2], ARGV[4])
+redis.call('XDEL', KEYS[2], ARGV[4])
+redis.pcall('HDEL', KEYS[3], ARGV[4])
+return 1
+`)
+
 func (r *speedBillingRuntime) storeDeadLetters(failures []speedBillingFailure, cause error) {
 	if len(failures) == 0 {
 		return
@@ -561,7 +599,7 @@ func (r *speedBillingRuntime) storeDeadLetters(failures []speedBillingFailure, c
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
 	defer cancel()
-	stream := []string{r.config.Stream + ":dead"}
+	keys := []string{r.config.Stream + ":dead", r.config.Stream, r.config.Stream + ":retries"}
 	reason, now := common.MaskSensitiveLogInfo(cause.Error()), time.Now().Unix()
 	cmds := make([]*redis.Cmd, len(failures))
 	_, _ = common.RDB.Pipelined(ctx, func(pipe redis.Pipeliner) error {
@@ -575,24 +613,27 @@ func (r *speedBillingRuntime) storeDeadLetters(failures []speedBillingFailure, c
 				continue
 			}
 			// An uncached EVAL also works on the first pipeline after a Redis restart.
-			cmds[i] = appendSpeedBillingRecord.Eval(ctx, pipe, stream, r.config.StreamMaxLen, "event", payload, "source_id", f.ticket.id, "attempts", f.attempts, "error", reason, "failed_at", now)
+			cmds[i] = moveSpeedBillingFailure.Eval(ctx, pipe, keys,
+				r.config.StreamMaxLen, r.config.Group, r.config.Consumer, f.ticket.id,
+				"event", payload, "source_id", f.ticket.id, "attempts", f.attempts, "error", reason, "failed_at", now)
 		}
 		return nil
 	})
-	var stored []speedBillingTicket
-	var stillPending int
+	var stored int64
+	var unconfirmed int
 	for i, cmd := range cmds {
 		if cmd != nil && cmd.Err() == nil {
-			stored = append(stored, failures[i].ticket)
+			if moved, _ := cmd.Int64(); moved == 1 {
+				stored++
+			}
 		} else if failures[i].ticket.id != "" {
-			stillPending++
+			unconfirmed++
 		}
 	}
-	if stillPending > 0 {
-		common.SysError(fmt.Sprintf("speed billing dead-letter write incomplete: %d original deliveries remain pending", stillPending))
+	if unconfirmed > 0 {
+		common.SysError(fmt.Sprintf("speed billing dead-letter transfer unconfirmed for %d deliveries", unconfirmed))
 	}
-	speedBillingCounters.deadLetters.Add(int64(len(stored)))
-	r.acknowledge(stored)
+	speedBillingCounters.deadLetters.Add(stored)
 }
 
 func speedBillingWait(ctx context.Context, delay time.Duration) bool {
@@ -633,6 +674,25 @@ func ListSpeedBillingDeadLetters(ctx context.Context, limit int) ([]SpeedBilling
 	return out, nil
 }
 
+// Validate the event in Go before replay. Move only that record and payload
+// so overlapping operators, retries and a rebuilt stream cannot enqueue twice.
+var replaySpeedBillingRecord = redis.NewScript(`
+local rows = redis.call('XRANGE', KEYS[2], ARGV[2], ARGV[2], 'COUNT', 1)
+if #rows == 0 then return redis.error_reply('ERR speed billing dead letter not found') end
+local fields = rows[1][2]
+local payload
+for i=1,#fields,2 do
+    if fields[i] == 'event' then payload=fields[i+1] end
+end
+if payload ~= ARGV[3] then return redis.error_reply('ERR speed billing dead letter changed') end
+` + speedBillingStreamCapacity + `
+if redis.acl_check_cmd and not redis.acl_check_cmd('XDEL', KEYS[2], ARGV[2]) then
+    return redis.error_reply('ERR speed billing dead letter cannot be removed')
+end
+redis.call('XADD', KEYS[1], '*', 'event', payload)
+return redis.call('XDEL', KEYS[2], ARGV[2])
+`)
+
 func ReplaySpeedBillingDeadLetter(ctx context.Context, id string) error {
 	if id == "" || !common.RedisEnabled || common.RDB == nil {
 		return ErrSpeedBillingUnavailable
@@ -656,8 +716,5 @@ func ReplaySpeedBillingDeadLetter(ctx context.Context, id string) error {
 	if err := event.normalize(); err != nil {
 		return err
 	}
-	if err := appendSpeedBillingRecord.Run(ctx, common.RDB, []string{cfg.Stream}, cfg.StreamMaxLen, "event", payload).Err(); err != nil {
-		return err
-	}
-	return common.RDB.XDel(ctx, cfg.Stream+":dead", id).Err()
+	return replaySpeedBillingRecord.Run(ctx, common.RDB, []string{cfg.Stream, cfg.Stream + ":dead"}, cfg.StreamMaxLen, messages[0].ID, payload).Err()
 }
