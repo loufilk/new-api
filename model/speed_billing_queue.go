@@ -436,21 +436,7 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 	for _, group := range groups {
 		pending := group
 		for attempt := 1; len(pending) > 0 && attempt <= r.config.MaxRetries; attempt++ {
-			events := make([]SpeedBillingEvent, 0, len(pending))
-			for _, t := range pending {
-				events = append(events, t.event)
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), r.config.DBTimeout)
-			_, err := SettleSpeedBillingBatch(ctx, events)
-			cancel()
-			if err == nil {
-				r.acknowledge(pending)
-				break
-			}
-			speedBillingCounters.failures.Add(1)
-			var exhausted []speedBillingFailure
-			pending, exhausted = r.classifyFailedDeliveries(pending, attempt)
-			r.storeDeadLetters(exhausted, err)
+			pending = r.settleWorkerAttempt(pending, attempt)
 			if len(pending) > 0 {
 				// Retry outside the transaction so the connection is available to other users.
 				speedBillingWait(context.Background(), time.Duration(attempt)*50*time.Millisecond)
@@ -462,6 +448,45 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 			}
 		}
 	}
+}
+
+// When the ledger identifies unpayable refunds, resubmit the rest of the
+// rolled-back transaction without charging their delivery retry budgets.
+func (r *speedBillingRuntime) settleWorkerAttempt(group []speedBillingTicket, attempt int) []speedBillingTicket {
+	var retry []speedBillingTicket
+	for len(group) > 0 {
+		events := make([]SpeedBillingEvent, len(group))
+		for i, t := range group {
+			events[i] = t.event
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), r.config.DBTimeout)
+		_, err := SettleSpeedBillingBatch(ctx, events)
+		cancel()
+		if err == nil {
+			r.acknowledge(group)
+			break
+		}
+		speedBillingCounters.failures.Add(1)
+		var failed []speedBillingTicket
+		var refunds *speedBillingRefundFailures
+		if errors.As(err, &refunds) {
+			var unaffected []speedBillingTicket
+			for _, t := range group {
+				if refunds.eventIDs[t.event.EventID] {
+					failed = append(failed, t)
+				} else {
+					unaffected = append(unaffected, t)
+				}
+			}
+			group = unaffected
+		} else {
+			failed, group = group, nil
+		}
+		pending, exhausted := r.classifyFailedDeliveries(failed, attempt)
+		r.storeDeadLetters(exhausted, err)
+		retry = append(retry, pending...)
+	}
+	return retry
 }
 
 type speedBillingFailure struct {

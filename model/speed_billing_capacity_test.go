@@ -402,3 +402,48 @@ func TestSpeedBillingConcurrentReplayMovesOneDelivery(t *testing.T) {
 	require.Len(t, live, 1)
 	require.Equal(t, string(blob), live[0].Values["event"])
 }
+
+func TestSpeedBillingUnmatchedRefundDoesNotQuarantineValidCharges(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	cfg := common.SpeedBillingConfigSnapshot()
+	cfg.MaxRetries = 1
+	require.NoError(t, common.RDB.XGroupCreateMkStream(t.Context(), cfg.Stream, cfg.Group, "0").Err())
+	unmatched := f.event("no-original", -3)
+	unmatched.Adjustment = true
+	spend := f.event("service", 10)
+	refund := spend
+	refund.EventID, refund.Adjustment, refund.Quota = "refund:"+spend.RequestID, true, -2
+	other := f.event("independent", 7)
+	// The original can appear after the refund in one read. Preserve the
+	// normal batch's spend-before-adjustment ordering across a rollback.
+	alsoUnmatched := f.event("other-missing-original", -1)
+	alsoUnmatched.Adjustment = true
+	batch := []SpeedBillingEvent{unmatched, refund, other, spend, alsoUnmatched}
+	result, err := SettleSpeedBillingBatch(t.Context(), batch)
+	require.ErrorIs(t, err, ErrLedgerInvalidEntry)
+	require.Zero(t, result.Applied)
+	var count int64
+	require.NoError(t, DB.Model(&SpeedBillingReceipt{}).Where("user_id = ?", f.user.Id).Count(&count).Error)
+	require.Zero(t, count, "direct batch failure must roll back all receipts")
+	tickets := deliverSpeedBillingFixture(t, cfg, batch)
+	worker := speedBillingRuntime{config: cfg}
+	worker.flush(tickets)
+	letters, err := ListSpeedBillingDeadLetters(t.Context(), 10)
+	require.NoError(t, err)
+	require.Len(t, letters, 2)
+	require.ElementsMatch(t, []string{unmatched.EventID, alsoUnmatched.EventID}, []string{letters[0].Event.EventID, letters[1].Event.EventID})
+	for _, letter := range letters {
+		require.Equal(t, "1", letter.Attempts)
+	}
+	var ids []string
+	require.NoError(t, DB.Model(&SpeedBillingReceipt{}).Where("user_id = ?", f.user.Id).Pluck("event_id", &ids).Error)
+	require.ElementsMatch(t, []string{spend.EventID, refund.EventID, other.EventID}, ids)
+	var user User
+	require.NoError(t, DB.First(&user, f.user.Id).Error)
+	require.Equal(t, 85, user.Quota)
+	var token Token
+	require.NoError(t, DB.First(&token, f.key.Id).Error)
+	require.Equal(t, 9985, token.RemainQuota)
+	require.Zero(t, common.RDB.XPending(t.Context(), cfg.Stream, cfg.Group).Val().Count)
+}

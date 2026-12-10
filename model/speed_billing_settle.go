@@ -123,6 +123,19 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 	return result, errors.Join(errs...)
 }
 
+// A refund can precede its charge in a different stream read. Identify every
+// such event in this transaction so workers can retry the unaffected deliveries.
+type speedBillingRefundFailures struct {
+	cause    error
+	eventIDs map[string]bool
+}
+
+func (e *speedBillingRefundFailures) Error() string {
+	return "original speed billing charge is not yet refundable: " + e.cause.Error()
+}
+
+func (e *speedBillingRefundFailures) Unwrap() error { return e.cause }
+
 func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEvent) (speedBillingCommittedUser, error) {
 	out := speedBillingCommittedUser{tokenUse: make(map[int]int64), channels: make(map[int]int64)}
 	if err := lockForUpdate(tx.Unscoped()).Select("id", "quota", "quota_paid", "quota_bonus", "quota_reward").First(&out.user, userID).Error; err != nil {
@@ -214,7 +227,8 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 	outstanding := make(map[string]map[LedgerAccount]int)
 	var refundRequests []string
 	for _, event := range out.events {
-		if event.FundingSource == "wallet" && event.Quota < 0 {
+		if event.FundingSource == "wallet" && event.Quota < 0 && outstanding[event.RequestID] == nil {
+			outstanding[event.RequestID] = make(map[LedgerAccount]int)
 			refundRequests = append(refundRequests, event.RequestID)
 		}
 	}
@@ -230,12 +244,12 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 			return out, err
 		}
 		for _, balance := range balances {
-			if outstanding[balance.ReferenceID] == nil {
-				outstanding[balance.ReferenceID] = make(map[LedgerAccount]int)
+			if amounts := outstanding[balance.ReferenceID]; amounts != nil {
+				amounts[LedgerAccount(balance.Account)] = max(0, -balance.Delta)
 			}
-			outstanding[balance.ReferenceID][LedgerAccount(balance.Account)] = max(0, -balance.Delta)
 		}
 	}
+	var refundFailures *speedBillingRefundFailures
 	var operations []BalanceLedgerOperation
 	var rows []BalanceLedger
 	var rowOperations []int
@@ -334,7 +348,11 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 			var err error
 			shares, err = AllocateWalletRefund(original, nil, -event.Quota)
 			if err != nil {
-				return out, fmt.Errorf("original speed billing charge is not yet refundable: %w", err)
+				if refundFailures == nil {
+					refundFailures = &speedBillingRefundFailures{cause: err, eventIDs: make(map[string]bool)}
+				}
+				refundFailures.eventIDs[event.EventID] = true
+				continue
 			}
 		}
 		out.user.Quota -= event.Quota
@@ -350,9 +368,6 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 		operationIndex := len(operations)
 		operations = append(operations, BalanceLedgerOperation{IdempotencyKey: entry.IdempotencyKey, UserId: userID, Operation: string(op),
 			OperationSignature: ledgerOperationSignature(entry, op), TotalBefore: before, TotalAfter: out.user.Quota, CreatedAt: event.CreatedAt})
-		if outstanding[event.RequestID] == nil {
-			outstanding[event.RequestID] = make(map[LedgerAccount]int)
-		}
 		for _, share := range shares {
 			old := out.user.AccountBalance(share.Account)
 			delta := -share.Amount
@@ -372,12 +387,19 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 				ReferenceType: entry.ReferenceType, ReferenceId: entry.ReferenceId, RequestId: event.RequestID,
 				IdempotencyKey: entry.IdempotencyKey, CreatedAt: event.CreatedAt})
 			rowOperations = append(rowOperations, operationIndex)
-			outstanding[event.RequestID][share.Account] -= delta
+			if amounts := outstanding[event.RequestID]; amounts != nil {
+				amounts[share.Account] -= delta
+			}
 			if share.Account == AccountBonus && op == ledgerOpCredit {
 				bonusRefundRows = append(bonusRefundRows, len(rows)-1)
 			}
 		}
 		out.walletUse += int64(event.Quota)
+	}
+	if refundFailures != nil {
+		// Roll back all receipts and provisional accounting. Public/direct
+		// batch callers retain their original all-or-nothing user transaction.
+		return out, refundFailures
 	}
 	if len(operations) > 0 {
 		if err := tx.CreateInBatches(&operations, 256).Error; err != nil {
