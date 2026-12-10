@@ -134,6 +134,7 @@ func TestSpeedBillingNoRedisWaitsForReceipt(t *testing.T) {
 	stop, err := StartSpeedBilling(t.Context(), true)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, stop(context.Background())) }()
+	require.False(t, SpeedBillingStatus().ConsumerRunning, "no stream reader is running without Redis")
 	event := f.event("no-redis", 7)
 
 	// No durable queue is available. Holding the only SQL connection prevents

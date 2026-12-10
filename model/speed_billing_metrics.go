@@ -37,7 +37,7 @@ type SpeedBillingMetrics struct {
 
 func SpeedBillingStatus() SpeedBillingMetrics {
 	r := activeSpeedBilling.Load()
-	return SpeedBillingMetrics{Enabled: common.SpeedBillingEnabled(), ConsumerRunning: r != nil && r.consume && !r.stopping.Load(),
+	return SpeedBillingMetrics{Enabled: common.SpeedBillingEnabled(), ConsumerRunning: r != nil && r.readsStream && !r.stopping.Load(),
 		Enqueued: speedBillingCounters.enqueued.Load(), Applied: speedBillingCounters.applied.Load(), Duplicates: speedBillingCounters.duplicates.Load(),
 		DirectFallbacks: speedBillingCounters.fallback.Load(), Failures: speedBillingCounters.failures.Load(), Lost: speedBillingCounters.lost.Load(),
 		DeadLetters: speedBillingCounters.deadLetters.Load(), HoldFailOpen: speedBillingCounters.holdFailOpen.Load(),

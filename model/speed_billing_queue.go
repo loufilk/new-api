@@ -23,18 +23,19 @@ type speedBillingRuntime struct {
 	directMu   sync.Mutex
 	directTail map[int]*speedBillingDirectBatch
 
-	config   common.SpeedBillingConfig
-	consume  bool
-	stopping atomic.Bool
-	gate     sync.RWMutex
-	cancel   context.CancelFunc
-	done     chan struct{}
-	queues   []chan speedBillingTicket
-	inflight sync.Map
-	wg       sync.WaitGroup
+	config      common.SpeedBillingConfig
+	readsStream bool
+	stopping    atomic.Bool
+	gate        sync.RWMutex
+	cancel      context.CancelFunc
+	done        chan struct{}
+	queues      []chan speedBillingTicket
+	inflight    sync.Map
+	wg          sync.WaitGroup
 }
 
 var activeSpeedBilling atomic.Pointer[speedBillingRuntime]
+var speedBillingStartMu sync.Mutex
 
 // StartSpeedBilling starts either a producer-only gateway or a consumer that
 // also accepts requests. Consumers share one Redis group and retain a stable
@@ -46,17 +47,20 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 	if DB == nil || !DB.Migrator().HasTable(&SpeedBillingReceipt{}) || !DB.Migrator().HasTable(&SpeedBillingUsageBucket{}) {
 		return nil, errors.New("speed billing tables are missing; run the speed billing migration")
 	}
-	cfg := common.SpeedBillingConfigSnapshot()
-	readerCtx, cancel := context.WithCancel(parent)
-	r := &speedBillingRuntime{config: cfg, consume: consume, cancel: cancel, done: make(chan struct{})}
-	if !activeSpeedBilling.CompareAndSwap(nil, r) {
-		cancel()
+	// Only one startup may probe the group and claim its first pending read.
+	// Publish after that probe so concurrent callers see a ready runtime.
+	speedBillingStartMu.Lock()
+	defer speedBillingStartMu.Unlock()
+	if activeSpeedBilling.Load() != nil {
 		return nil, errors.New("speed billing runtime is already running")
 	}
+	cfg := common.SpeedBillingConfigSnapshot()
+	readerCtx, cancel := context.WithCancel(parent)
+	r := &speedBillingRuntime{config: cfg, readsStream: consume && common.RedisEnabled && common.RDB != nil, cancel: cancel, done: make(chan struct{})}
 	var firstRead []redis.XStream
 	if consume && cfg.HotSwitchEnabled {
 		var readyErr error
-		if !common.RedisEnabled || common.RDB == nil {
+		if !r.readsStream {
 			readyErr = errors.New("shared Redis is required")
 		} else {
 			// A node must prove its real consumer commands work before its
@@ -76,19 +80,11 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 			readyCancel()
 		}
 		if readyErr != nil {
-			// No worker goroutine has started. Unpublish this failed runtime so
-			// a qualified retry can start, without claiming consumer readiness.
-			r.gate.Lock()
-			r.stopping.Store(true)
 			cancel()
-			activeSpeedBilling.CompareAndSwap(r, nil)
-			close(r.done)
-			r.gate.Unlock()
 			return nil, fmt.Errorf("speed billing Redis consumer is not ready: %w", readyErr)
 		}
 	}
-	streamConsumer := consume && common.RedisEnabled && common.RDB != nil
-	if streamConsumer {
+	if r.readsStream {
 		for range cfg.Workers {
 			queue := make(chan speedBillingTicket, max(cfg.BatchSize, cfg.LocalBuffer/cfg.Workers))
 			r.queues = append(r.queues, queue)
@@ -98,8 +94,9 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 	if consume {
 		r.wg.Go(func() { r.runRetention(readerCtx) })
 	}
+	activeSpeedBilling.Store(r)
 	go func() {
-		if streamConsumer {
+		if r.readsStream {
 			r.readStream(readerCtx, firstRead)
 		} else {
 			<-readerCtx.Done()

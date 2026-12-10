@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -86,4 +87,43 @@ func TestSpeedBillingHotSwitchStartupRetainsFirstPendingRead(t *testing.T) {
 	assert.Equal(t, 970, user.Quota, "the readiness read continues through normal settlement")
 	assert.Equal(t, 1, user.RequestCount, "the first PEL delivery is charged once")
 	assert.Zero(t, common.RDB.XPending(t.Context(), cfg.Stream, cfg.Group).Val().Count)
+}
+
+func TestSpeedBillingConsumerPublishedAfterPendingRead(t *testing.T) {
+	billingModeAccountFixture(t)
+	waiting, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	common.RDB.AddHook(tokenFenceCommandHook{before: func(ctx context.Context, cmd redis.Cmder) error {
+		if cmd.Name() == "xreadgroup" {
+			once.Do(func() {
+				close(waiting)
+				select {
+				case <-release:
+				case <-ctx.Done():
+				}
+			})
+		}
+		return nil
+	}})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	type result struct {
+		stop func(context.Context) error
+		err  error
+	}
+	ready := make(chan result, 1)
+	go func() { stop, err := StartSpeedBilling(ctx, true); ready <- result{stop, err} }()
+	select {
+	case <-waiting:
+	case <-ctx.Done():
+		close(release)
+		t.Fatal(ctx.Err())
+	}
+	runningBeforeRead := SpeedBillingStatus().ConsumerRunning
+	close(release)
+	startup := <-ready
+	require.NoError(t, startup.err)
+	defer func() { require.NoError(t, startup.stop(context.Background())) }()
+	require.False(t, runningBeforeRead)
+	require.True(t, SpeedBillingStatus().ConsumerRunning)
 }
