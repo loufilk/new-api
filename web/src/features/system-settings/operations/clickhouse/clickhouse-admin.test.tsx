@@ -1,0 +1,157 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { api } from '@/lib/api'
+import { ROLE } from '@/lib/roles'
+
+import { ClickHouseAdminPage } from './index'
+
+const { auth } = vi.hoisted(() => ({
+  auth: { user: null as { id: number; role: number } | null },
+}))
+
+vi.mock('@/stores/auth-store', () => ({
+  useAuthStore: (selector: (state: { auth: typeof auth }) => unknown) =>
+    selector({ auth }),
+}))
+
+const endpoint = '/api/option/clickhouse/status'
+const sampledAt = '2026-12-10T08:00:00Z'
+
+function queryPage() {
+  const client = new QueryClient()
+  return render(
+    <QueryClientProvider client={client}>
+      <ClickHouseAdminPage />
+    </QueryClientProvider>
+  )
+}
+
+function expectFact(label: string, value: string) {
+  const term = screen.getByText(label, { selector: 'dt' })
+  expect(term.nextElementSibling).toHaveTextContent(value)
+}
+
+beforeEach(() => {
+  auth.user = { id: 1, role: ROLE.SUPER_ADMIN }
+})
+
+describe('ClickHouse admin status', () => {
+  it.each([ROLE.ADMIN, ROLE.USER, ROLE.GUEST])(
+    'does not fetch status for role %s',
+    (role) => {
+      auth.user = { id: 2, role }
+      const get = vi.spyOn(api, 'get')
+      queryPage()
+      expect(get).not.toHaveBeenCalled()
+      expect(screen.queryByText('ClickHouse')).toBeNull()
+    }
+  )
+
+  it('keeps storage, worker availability, and reconciliation distinct', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          sampled_at: sampledAt,
+          display_logs: {
+            backend: 'clickhouse',
+            separate_database: true,
+            retention_days: 0,
+            connection_state: 'reachable',
+          },
+          analytics_export: {
+            pg_producer_enabled: true,
+            worker_state: 'unknown',
+            pending: 0,
+            last_success_at: null,
+            password: 'DO-NOT-RENDER',
+          },
+          reconciliation: { state: 'not_run', last_checked_at: null },
+        },
+      },
+    })
+    queryPage()
+    await screen.findByRole('heading', { name: 'Usage log storage' })
+    expect(
+      screen.getByRole('heading', { name: 'Billing analytics export' })
+    ).toBeVisible()
+    expectFact('Log database', 'ClickHouse')
+    expectFact('Log connection status', 'Reachable')
+    expectFact('Configured retention (days)', 'Disabled')
+    expectFact('PostgreSQL billing event producer', 'Enabled')
+    expectFact('Export worker status', 'Unknown')
+    expectFact('Pending exports', '0')
+    expectFact('Last successful export', 'Unknown')
+    expectFact('Reconciliation status', 'Not run')
+    expectFact('Last reconciliation check', 'Unknown')
+    expect(
+      screen.getByText('Last log connection check').nextElementSibling
+        ?.firstElementChild
+    ).toHaveAttribute('datetime', sampledAt)
+    expect(screen.queryByText('DO-NOT-RENDER')).toBeNull()
+    expect(get).toHaveBeenCalledExactlyOnceWith(
+      endpoint,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+  })
+
+  it('shows missing observations as unknown and refreshes only the narrow GET', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          display_logs: {
+            backend: 'postgresql',
+            connection_state: 'not_configured',
+          },
+          analytics_export: {},
+        },
+      },
+    })
+    queryPage()
+    await screen.findByRole('heading', { name: 'Usage log storage' })
+    expectFact('Log database', 'PostgreSQL')
+    expectFact('Log connection status', 'Not configured')
+    expectFact('Configured retention (days)', 'Unknown')
+    expectFact('Pending exports', 'Unknown')
+    expectFact('Reconciliation status', 'Unknown')
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+    expect(get.mock.calls.map(([url]) => url)).toEqual([endpoint, endpoint])
+  })
+
+  it('keeps failed envelope details off the page and provides retry', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: false, message: 'postgres://synthetic@storage.invalid' },
+    })
+    queryPage()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Failed to load ClickHouse status')
+    expect(alert).not.toHaveTextContent('postgres://synthetic@storage.invalid')
+    expect(
+      screen.queryByRole('heading', { name: 'Usage log storage' })
+    ).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+  })
+})

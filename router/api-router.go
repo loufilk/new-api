@@ -268,6 +268,8 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 		apiRouter.GET("/subscription/epay/notify", controller.SubscriptionEpayNotify)
 		apiRouter.GET("/subscription/epay/return", controller.SubscriptionEpayReturn)
 		apiRouter.POST("/subscription/epay/return", anonymousRequestBodyLimit, controller.SubscriptionEpayReturn)
+		// Apply no-store before RootAuth, including to denied requests.
+		apiRouter.GET("/option/clickhouse/status", middleware.DisableCache(), middleware.RootAuth(), controller.GetClickHouseStatus)
 		optionRoute := apiRouter.Group("/option")
 		optionRoute.Use(middleware.RootAuth())
 		scopes.RootOptions = optionRoute

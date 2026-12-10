@@ -291,6 +291,9 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PUT /api/option/canvas-link":                accessTokenSessionRule,
 	"POST /api/option/canvas-link/rotate-secret": accessTokenSessionRule,
 
+	// Storage observation is available only to an interactive root session.
+	"GET /api/option/clickhouse/status": accessTokenSessionRule,
+
 	// router/api-router.go: /api/option
 	"GET /api/option/group-catalog/activity":                     accessTokenSessionRule,
 	"GET /api/option/group-catalog":                              accessTokenSessionRule,

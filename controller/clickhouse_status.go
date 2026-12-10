@@ -1,0 +1,55 @@
+package controller
+
+import (
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
+	"github.com/gin-gonic/gin"
+)
+
+type clickHouseStatus struct {
+	SampledAt   *time.Time `json:"sampled_at"`
+	DisplayLogs struct {
+		Backend          common.DatabaseType `json:"backend"`
+		SeparateDatabase bool                `json:"separate_database"`
+		RetentionDays    *int                `json:"retention_days"`
+		ConnectionState  string              `json:"connection_state"`
+	} `json:"display_logs"`
+	AnalyticsExport struct {
+		PGProducerEnabled bool       `json:"pg_producer_enabled"`
+		WorkerState       string     `json:"worker_state"`
+		Pending           *int64     `json:"pending"`
+		LastSuccessAt     *time.Time `json:"last_success_at"`
+	} `json:"analytics_export"`
+	Reconciliation struct {
+		State         string     `json:"state"`
+		LastCheckedAt *time.Time `json:"last_checked_at"`
+	} `json:"reconciliation"`
+}
+
+// GetClickHouseStatus reports process configuration, not a storage health claim.
+// It does not probe the log pool, connect to the exporter or sample reconciliation.
+func GetClickHouseStatus(c *gin.Context) {
+	var status clickHouseStatus
+	status.DisplayLogs.Backend = common.LogDatabaseType()
+	status.DisplayLogs.SeparateDatabase = model.LOG_DB != nil && model.LOG_DB != model.DB
+	status.DisplayLogs.ConnectionState = "not_configured"
+	if status.DisplayLogs.Backend == common.DatabaseTypeClickHouse {
+		// Match startup's desired retention setting without logging its raw input
+		// or claiming that the database has applied it.
+		days, err := strconv.Atoi(os.Getenv("LOG_SQL_CLICKHOUSE_TTL_DAYS"))
+		if err != nil || days < 0 {
+			days = 0
+		}
+		status.DisplayLogs.RetentionDays = &days
+		status.DisplayLogs.ConnectionState = "unknown"
+	}
+	status.AnalyticsExport.PGProducerEnabled = os.Getenv("BILLING_SHADOW_PROJECTION_ENABLED") == "true"
+	status.AnalyticsExport.WorkerState = "unknown"
+	status.Reconciliation.State = "not_run"
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": status})
+}

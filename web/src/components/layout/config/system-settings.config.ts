@@ -100,7 +100,13 @@ function getSystemSettingsNavGroups(
         {
           title: t('Operations'),
           icon: Wrench,
-          items: getOperationsSectionNavItems(t),
+          items: [
+            ...getOperationsSectionNavItems(t),
+            {
+              title: t('ClickHouse'),
+              url: '/system-settings/operations/clickhouse',
+            },
+          ],
         },
       ],
     },
