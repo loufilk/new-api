@@ -28,9 +28,7 @@ import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
-  FormMessage,
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -43,6 +41,7 @@ import {
   SettingsSwitchContent,
   SettingsSwitchItem,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -171,53 +170,37 @@ export function RequestChecksSection({
             </SettingsControlChildren>
           </SettingsControlGroup>
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='SensitiveCheckExemptGroups'
+            label={t('Groups exempt from local keyword checks')}
+            description={t(
+              'Empty by default. Only the authorized group actually selected for each attempt is exempt. Auto retries into other groups are checked. This does not disable upstream provider moderation.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t('Groups exempt from local keyword checks')}
-                </FormLabel>
-                <FormControl>
-                  <Textarea
-                    rows={4}
-                    placeholder={t(
-                      'Enter one exact group name per line, for example 破甲'
-                    )}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Empty by default. Only the authorized group actually selected for each attempt is exempt. Auto retries into other groups are checked. This does not disable upstream provider moderation.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Textarea
+                rows={4}
+                placeholder={t(
+                  'Enter one exact group name per line, for example 破甲'
+                )}
+                {...field}
+              />
             )}
           />
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='SensitiveWords'
+            label={t('Blocked keywords')}
+            description={t(
+              'Each line represents one keyword. Leave blank to disable the list but keep the switch states.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Blocked keywords')}</FormLabel>
-                <FormControl>
-                  <Textarea
-                    rows={12}
-                    placeholder={t('Enter one keyword per line')}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Each line represents one keyword. Leave blank to disable the list but keep the switch states.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Textarea
+                rows={12}
+                placeholder={t('Enter one keyword per line')}
+                {...field}
+              />
             )}
           />
         </SettingsForm>

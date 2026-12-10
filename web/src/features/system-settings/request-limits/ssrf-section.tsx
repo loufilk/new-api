@@ -46,6 +46,7 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -360,22 +361,15 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
             )}
           />
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='fetch_setting.allowed_ports'
+            label={t('Allowed Ports')}
+            description={t(
+              'Comma-separated list of allowed ports (empty = all ports)'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Allowed Ports')}</FormLabel>
-                <FormControl>
-                  <Input placeholder={t('80,443,8080')} {...field} />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Comma-separated list of allowed ports (empty = all ports)'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input placeholder={t('80,443,8080')} {...field} />
             )}
           />
 

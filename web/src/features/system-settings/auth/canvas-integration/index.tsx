@@ -61,6 +61,7 @@ import {
   SettingsFormGrid,
   SettingsSwitchField,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../../components/settings-form-layout'
 import { SettingsPageFormActions } from '../../components/settings-page-context'
 import { useResetForm } from '../../hooks/use-reset-form'
@@ -298,49 +299,35 @@ function CanvasIntegrationForm(props: {
                     'Turning this off stops new account links. Existing Canvas API keys remain active until revoked in API Keys.'
                   )}
                 </SettingsFormSwitch>
-                <FormField
+                <SettingsFormField
                   control={form.control}
                   name='site_url'
+                  label={t('Canvas website')}
+                  description={t(
+                    'The public address members use to open Canvas Studio.'
+                  )}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Canvas website')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type='url'
-                          placeholder='https://canvas.example.com'
-                          autoComplete='off'
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t(
-                          'The public address members use to open Canvas Studio.'
-                        )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      {...field}
+                      type='url'
+                      placeholder='https://canvas.example.com'
+                      autoComplete='off'
+                    />
                   )}
                 />
-                <FormField
+                <SettingsFormField
                   control={form.control}
                   name='token_name'
+                  label={t('Canvas API key name')}
+                  description={t(
+                    'Members can find and revoke this key from API Keys.'
+                  )}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Canvas API key name')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          autoComplete='off'
-                          placeholder='Canvas Studio'
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t(
-                          'Members can find and revoke this key from API Keys.'
-                        )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      {...field}
+                      autoComplete='off'
+                      placeholder='Canvas Studio'
+                    />
                   )}
                 />
                 <div className='min-w-0 space-y-1.5 lg:col-span-2'>
@@ -415,41 +402,23 @@ function CanvasIntegrationForm(props: {
               </CollapsibleTrigger>
               <CollapsibleContent className='px-4 pb-5'>
                 <SettingsFormGrid>
-                  <FormField
+                  <SettingsFormField
                     control={form.control}
                     name='extra_callbacks'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Additional callback URLs')}</FormLabel>
-                        <FormControl>
-                          <Textarea {...field} rows={3} />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'One exact URL per line. The default callback above is always included.'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                    label={t('Additional callback URLs')}
+                    description={t(
+                      'One exact URL per line. The default callback above is always included.'
                     )}
+                    render={({ field }) => <Textarea {...field} rows={3} />}
                   />
-                  <FormField
+                  <SettingsFormField
                     control={form.control}
                     name='allowed_groups'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Allowed account groups')}</FormLabel>
-                        <FormControl>
-                          <Textarea {...field} rows={3} />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'Leave empty to allow all account groups. Otherwise enter one group name per line.'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                    label={t('Allowed account groups')}
+                    description={t(
+                      'Leave empty to allow all account groups. Otherwise enter one group name per line.'
                     )}
+                    render={({ field }) => <Textarea {...field} rows={3} />}
                   />
                 </SettingsFormGrid>
               </CollapsibleContent>

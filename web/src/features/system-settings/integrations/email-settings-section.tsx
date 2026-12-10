@@ -43,6 +43,7 @@ import {
   SettingsControlGroup,
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -282,120 +283,83 @@ export function EmailSettingsSection({
           />
           {provider === 'resend' ? (
             <>
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='ResendFrom'
+                label={t('Sender email address')}
+                description={t('The domain must be verified in Resend')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Sender email address')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        autoComplete='off'
-                        disabled={isSaving}
-                        type='email'
-                        placeholder='noreply@example.com'
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('The domain must be verified in Resend')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    {...field}
+                    autoComplete='off'
+                    disabled={isSaving}
+                    type='email'
+                    placeholder='noreply@example.com'
+                  />
                 )}
               />
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='ResendSenderName'
+                label={t('Sender name')}
+                description={t(
+                  'The name recipients see. Leave blank to use the site name.'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Sender name')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        autoComplete='off'
-                        disabled={isSaving}
-                        placeholder='New API'
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'The name recipients see. Leave blank to use the site name.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    {...field}
+                    autoComplete='off'
+                    disabled={isSaving}
+                    placeholder='New API'
+                  />
                 )}
               />
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='ResendApiKey'
+                label={t('Resend API key')}
+                description={t('Leave blank to keep the existing key')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Resend API key')}</FormLabel>
-                    <FormControl>
-                      <PasswordInput
-                        {...field}
-                        autoComplete='new-password'
-                        disabled={isSaving}
-                        placeholder={t('Enter new token to update')}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Leave blank to keep the existing key')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <PasswordInput
+                    {...field}
+                    autoComplete='new-password'
+                    disabled={isSaving}
+                    placeholder={t('Enter new token to update')}
+                  />
                 )}
               />
             </>
           ) : (
             <>
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='SMTPServer'
+                label={t('SMTP Host')}
+                description={t('Hostname or IP of your SMTP provider')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('SMTP Host')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        autoComplete='off'
-                        placeholder={t('smtp.example.com')}
-                        {...field}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Hostname or IP of your SMTP provider')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    autoComplete='off'
+                    placeholder={t('smtp.example.com')}
+                    {...field}
+                    onChange={(event) => field.onChange(event.target.value)}
+                  />
                 )}
               />
 
               <div className='grid gap-6 md:grid-cols-2'>
-                <FormField
+                <SettingsFormField
                   control={form.control}
                   name='SMTPPort'
+                  label={t('Port')}
+                  description={t('Common ports include 25, 465, and 587')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Port')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          autoComplete='off'
-                          type='number'
-                          placeholder='587'
-                          {...field}
-                          onChange={(event) =>
-                            field.onChange(event.target.value)
-                          }
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t('Common ports include 25, 465, and 587')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      autoComplete='off'
+                      type='number'
+                      placeholder='587'
+                      {...field}
+                      onChange={(event) => field.onChange(event.target.value)}
+                    />
                   )}
                 />
 
@@ -481,72 +445,53 @@ export function EmailSettingsSection({
                 </SettingsFormSwitch>
               </div>
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='SMTPAccount'
+                label={t('Username')}
+                description={t(
+                  'Account used when authenticating with the SMTP server'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Username')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        autoComplete='off'
-                        placeholder={t('noreply@example.com')}
-                        {...field}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Account used when authenticating with the SMTP server'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    autoComplete='off'
+                    placeholder={t('noreply@example.com')}
+                    {...field}
+                    onChange={(event) => field.onChange(event.target.value)}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='SMTPFrom'
+                label={t('From Address')}
+                description={t(
+                  'Display name and email used in outgoing messages'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('From Address')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        autoComplete='off'
-                        placeholder={t('New API &lt;noreply@example.com&gt;')}
-                        {...field}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Display name and email used in outgoing messages')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    autoComplete='off'
+                    placeholder={t('New API &lt;noreply@example.com&gt;')}
+                    {...field}
+                    onChange={(event) => field.onChange(event.target.value)}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='SMTPToken'
+                label={t('Password / Access Token')}
+                description={t('Leave blank to keep the existing credential')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Password / Access Token')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        autoComplete='off'
-                        type='password'
-                        placeholder={t('Enter new token to update')}
-                        {...field}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Leave blank to keep the existing credential')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    autoComplete='off'
+                    type='password'
+                    placeholder={t('Enter new token to update')}
+                    {...field}
+                    onChange={(event) => field.onChange(event.target.value)}
+                  />
                 )}
               />
             </>

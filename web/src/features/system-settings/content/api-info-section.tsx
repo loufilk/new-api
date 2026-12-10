@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -48,6 +30,25 @@ import {
 import { getBgColorClass } from '@/lib/colors'
 import { handleServerError } from '@/lib/handle-server-error'
 
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { SettingsFormField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { ContentListEditor } from './content-list-editor'
 import { useContentRowEditor, useContentVisibility } from './use-content-draft'
@@ -278,51 +279,31 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
             onSubmit={form.handleSubmit(handleSubmitForm)}
             className='space-y-4'
           >
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='url'
+              label={t('API URL')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('API URL')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('https://api.example.com')}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input placeholder={t('https://api.example.com')} {...field} />
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='route'
+              label={t('Route Description')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Route Description')}</FormLabel>
-                  <FormControl>
-                    <Input placeholder={t('e.g., CN2 GIA')} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input placeholder={t('e.g., CN2 GIA')} {...field} />
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='description'
+              label={t('Description')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Description')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t(
-                        'e.g., Recommended for China Mainland Users'
-                      )}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t('e.g., Recommended for China Mainland Users')}
+                  {...field}
+                />
               )}
             />
             <FormField

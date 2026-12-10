@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -37,6 +19,25 @@ import {
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { SettingsFormField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { ContentListEditor } from './content-list-editor'
 import {
@@ -223,44 +224,30 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
             onSubmit={form.handleSubmit(handleSubmitForm)}
             className='space-y-4'
           >
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='categoryName'
+              label={t('Category Name')}
+              description={t(
+                'Display name for this monitoring group (max 50 characters)'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Category Name')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('e.g., Core APIs, OpenAI, Claude')}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Display name for this monitoring group (max 50 characters)'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t('e.g., Core APIs, OpenAI, Claude')}
+                  {...field}
+                />
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='url'
+              label={t('Uptime Kuma URL')}
+              description={t('Base URL of your Uptime Kuma instance')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Uptime Kuma URL')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('https://status.example.com')}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Base URL of your Uptime Kuma instance')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t('https://status.example.com')}
+                  {...field}
+                />
               )}
             />
             <FormField

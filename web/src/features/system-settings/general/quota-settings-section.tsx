@@ -29,9 +29,7 @@ import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
-  FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -45,6 +43,7 @@ import {
   SettingsFormGrid,
   SettingsFormGridItem,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -130,63 +129,45 @@ export function QuotaSettingsSection({
               </Alert>
             </SettingsFormGridItem>
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='quota_setting.trust_quota_usd'
+              label={t('Wallet pre-consume bypass threshold (USD)')}
+              description={t(
+                'Applies only in strict mode. Skip wallet pre-consumption when the wallet balance and any limited API key balance both exceed this amount. Set to 0 to always pre-consume. Subscriptions and asynchronous tasks always reserve quota.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t('Wallet pre-consume bypass threshold (USD)')}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      step='any'
-                      value={field.value ?? ''}
-                      onChange={field.onChange}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Applies only in strict mode. Skip wallet pre-consumption when the wallet balance and any limited API key balance both exceed this amount. Set to 0 to always pre-consume. Subscriptions and asynchronous tasks always reserve quota.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={0}
+                  step='any'
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                />
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='quota_setting.pre_consume_multiplier'
+              label={t('Request reservation estimate multiplier')}
+              description={t(
+                'For token expressions, scales the estimated input cost; speed mode also includes estimated output cost for supported text requests. With legacy ratio pricing, scales only the input cost. Defaults to 1 and supports positive decimals. Settlement uses actual usage; per-request and task prices are unchanged.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t('Request reservation estimate multiplier')}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      step='any'
-                      value={field.value ?? ''}
-                      onChange={field.onChange}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'For token expressions, scales the estimated input cost; speed mode also includes estimated output cost for supported text requests. With legacy ratio pricing, scales only the input cost. Defaults to 1 and supports positive decimals. Settlement uses actual usage; per-request and task prices are unchanged.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={0}
+                  step='any'
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                />
               )}
             />
 
@@ -200,32 +181,25 @@ export function QuotaSettingsSection({
               )}
             </SettingsFormSwitch>
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='AffiliateRewardRate'
+              label={t('Referral Reward Rate')}
+              description={t(
+                'Share of each qualifying online balance top-up credited as a pending referral reward'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Referral Reward Rate')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      max={1}
-                      step={0.001}
-                      value={field.value ?? ''}
-                      onChange={handleNumberChange(field.onChange)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Share of each qualifying online balance top-up credited as a pending referral reward'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={0}
+                  max={1}
+                  step={0.001}
+                  value={field.value ?? ''}
+                  onChange={handleNumberChange(field.onChange)}
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                />
               )}
             />
 
@@ -255,23 +229,16 @@ export function QuotaSettingsSection({
               />
             </SettingsFormGridItem>
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='TopUpLink'
+              label={t('Top-Up Link')}
+              description={t('External link for users to purchase quota')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Top-Up Link')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('https://example.com/topup')}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('External link for users to purchase quota')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t('https://example.com/topup')}
+                  {...field}
+                />
               )}
             />
           </SettingsFormGrid>

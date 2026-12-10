@@ -39,6 +39,7 @@ import { Input } from '@/components/ui/input'
 import {
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -132,95 +133,74 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
           </SettingsFormSwitch>
 
           <div className='grid gap-4 md:grid-cols-3'>
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='ModelRequestRateLimitDurationMinutes'
+              label={t('Limit period')}
+              description={t('Time window for rate limiting')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Limit period')}</FormLabel>
-                  <FormControl>
-                    <div className='flex items-center gap-2'>
-                      <Input
-                        type='number'
-                        min={0}
-                        step={1}
-                        {...field}
-                        onChange={(e) =>
-                          field.onChange(Number.parseInt(e.target.value) || 0)
-                        }
-                      />
-                      <span className='text-muted-foreground text-sm'>
-                        {t('minutes')}
-                      </span>
-                    </div>
-                  </FormControl>
-                  <FormDescription>
-                    {t('Time window for rate limiting')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <div className='flex items-center gap-2'>
+                  <Input
+                    type='number'
+                    min={0}
+                    step={1}
+                    {...field}
+                    onChange={(e) =>
+                      field.onChange(Number.parseInt(e.target.value) || 0)
+                    }
+                  />
+                  <span className='text-muted-foreground text-sm'>
+                    {t('minutes')}
+                  </span>
+                </div>
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='ModelRequestRateLimitCount'
+              label={t('Max requests per period')}
+              description={t('Including failed requests, 0 = unlimited')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Max requests per period')}</FormLabel>
-                  <FormControl>
-                    <div className='flex items-center gap-2'>
-                      <Input
-                        type='number'
-                        min={0}
-                        max={100000000}
-                        step={1}
-                        {...field}
-                        onChange={(e) =>
-                          field.onChange(Number.parseInt(e.target.value) || 0)
-                        }
-                      />
-                      <span className='text-muted-foreground text-sm'>
-                        {t('times')}
-                      </span>
-                    </div>
-                  </FormControl>
-                  <FormDescription>
-                    {t('Including failed requests, 0 = unlimited')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <div className='flex items-center gap-2'>
+                  <Input
+                    type='number'
+                    min={0}
+                    max={100000000}
+                    step={1}
+                    {...field}
+                    onChange={(e) =>
+                      field.onChange(Number.parseInt(e.target.value) || 0)
+                    }
+                  />
+                  <span className='text-muted-foreground text-sm'>
+                    {t('times')}
+                  </span>
+                </div>
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='ModelRequestRateLimitSuccessCount'
+              label={t('Max successful requests')}
+              description={t('Only successful requests')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Max successful requests')}</FormLabel>
-                  <FormControl>
-                    <div className='flex items-center gap-2'>
-                      <Input
-                        type='number'
-                        min={1}
-                        max={100000000}
-                        step={1}
-                        {...field}
-                        onChange={(e) =>
-                          field.onChange(Number.parseInt(e.target.value) || 1)
-                        }
-                      />
-                      <span className='text-muted-foreground text-sm'>
-                        {t('times')}
-                      </span>
-                    </div>
-                  </FormControl>
-                  <FormDescription>
-                    {t('Only successful requests')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <div className='flex items-center gap-2'>
+                  <Input
+                    type='number'
+                    min={1}
+                    max={100000000}
+                    step={1}
+                    {...field}
+                    onChange={(e) =>
+                      field.onChange(Number.parseInt(e.target.value) || 1)
+                    }
+                  />
+                  <span className='text-muted-foreground text-sm'>
+                    {t('times')}
+                  </span>
+                </div>
               )}
             />
           </div>

@@ -22,18 +22,13 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 
-import { SettingsForm } from '../components/settings-form-layout'
+import {
+  SettingsForm,
+  SettingsFormField,
+} from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
@@ -100,30 +95,23 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
             isSaving={updateOption.isPending}
             saveLabel='Save token limits'
           />
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='token_setting.max_user_tokens'
+            label={t('Maximum tokens per user')}
+            description={t(
+              'Maximum number of tokens each user can create. Default 1000. Setting too large may affect performance.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Maximum tokens per user')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='number'
-                    min={1}
-                    step={1}
-                    {...field}
-                    onChange={(e) =>
-                      field.onChange(Number.parseInt(e.target.value) || 1)
-                    }
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Maximum number of tokens each user can create. Default 1000. Setting too large may affect performance.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                type='number'
+                min={1}
+                step={1}
+                {...field}
+                onChange={(e) =>
+                  field.onChange(Number.parseInt(e.target.value) || 1)
+                }
+              />
             )}
           />
         </SettingsForm>

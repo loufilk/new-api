@@ -43,6 +43,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import {
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -190,23 +191,14 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
             onSave={form.handleSubmit(onSubmit)}
             isSaving={form.formState.isSubmitting || updateOption.isPending}
           />
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='PublicModelOwnedBy'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Public model owner')}</FormLabel>
-                <FormControl>
-                  <Input placeholder='chuanapi' {...field} />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Shown as owned_by in OpenAI model lists and details. Overrides channel labels; blank or invalid stored values use chuanapi. Anthropic and Gemini formats are unchanged.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+            label={t('Public model owner')}
+            description={t(
+              'Shown as owned_by in OpenAI model lists and details. Overrides channel labels; blank or invalid stored values use chuanapi. Anthropic and Gemini formats are unchanged.'
             )}
+            render={({ field }) => <Input placeholder='chuanapi' {...field} />}
           />
 
           <SettingsFormSwitch
@@ -219,32 +211,23 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
             )}
           </SettingsFormSwitch>
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='global.thinking_model_blacklist'
+            label={t('Models that skip thinking suffix processing')}
+            description={t(
+              'Models listed here skip automatic -thinking / -nothinking suffix handling. Matched names are also exempt from @-modifier parsing and 400 validation. Prefix an entry with re: to match the full model name as a Go regular expression, for example re:.*@sha256:.*'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t('Models that skip thinking suffix processing')}
-                </FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={(value) => field.onChange(value)}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    placeholder={`${t('Example:')}\n${thinkingBlacklistExample}`}
-                    heightClassName='h-32 min-h-32 max-h-32'
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Models listed here skip automatic -thinking / -nothinking suffix handling. Matched names are also exempt from @-modifier parsing and 400 validation. Prefix an entry with re: to match the full model name as a Go regular expression, for example re:.*@sha256:.*'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <JsonCodeEditor
+                value={field.value}
+                onChange={(value) => field.onChange(value)}
+                name={field.name}
+                onBlur={field.onBlur}
+                textareaRef={field.ref}
+                placeholder={`${t('Example:')}\n${thinkingBlacklistExample}`}
+                heightClassName='h-32 min-h-32 max-h-32'
+              />
             )}
           />
 
@@ -338,36 +321,29 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
             )}
           </SettingsFormSwitch>
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='general_setting.ping_interval_seconds'
+            label={t('Ping Interval (seconds)')}
+            description={t(
+              'Recommended to keep this high to avoid upstream throttling.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Ping Interval (seconds)')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='number'
-                    min={1}
-                    disabled={!pingEnabled}
-                    className='w-24'
-                    value={
-                      field.value === undefined || field.value === null
-                        ? ''
-                        : String(field.value)
-                    }
-                    onChange={(event) => field.onChange(event.target.value)}
-                    onBlur={field.onBlur}
-                    name={field.name}
-                    ref={field.ref}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Recommended to keep this high to avoid upstream throttling.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                type='number'
+                min={1}
+                disabled={!pingEnabled}
+                className='w-24'
+                value={
+                  field.value === undefined || field.value === null
+                    ? ''
+                    : String(field.value)
+                }
+                onChange={(event) => field.onChange(event.target.value)}
+                onBlur={field.onBlur}
+                name={field.name}
+                ref={field.ref}
+              />
             )}
           />
         </SettingsForm>

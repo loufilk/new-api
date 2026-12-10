@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -34,6 +16,26 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { SettingsFormField } from '../components/settings-form-layout'
 
 const rateLimitDialogSchema = z.object({
   groupName: z.string().min(1, 'Group name is required'),
@@ -157,65 +159,51 @@ export function RateLimitDialog({
             )}
           />
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='maxRequests'
+            label={t('Max Requests (including failures)')}
+            description={t('Total requests allowed per period. 0 = unlimited.')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Max Requests (including failures)')}</FormLabel>
-                <FormControl>
-                  <div className='flex items-center gap-2'>
-                    <Input
-                      type='number'
-                      min={0}
-                      max={2147483647}
-                      step={1}
-                      {...field}
-                      onChange={(e) =>
-                        field.onChange(parseInt(e.target.value) || 0)
-                      }
-                    />
-                    <span className='text-muted-foreground text-sm'>
-                      {t('times')}
-                    </span>
-                  </div>
-                </FormControl>
-                <FormDescription>
-                  {t('Total requests allowed per period. 0 = unlimited.')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <div className='flex items-center gap-2'>
+                <Input
+                  type='number'
+                  min={0}
+                  max={2147483647}
+                  step={1}
+                  {...field}
+                  onChange={(e) =>
+                    field.onChange(parseInt(e.target.value) || 0)
+                  }
+                />
+                <span className='text-muted-foreground text-sm'>
+                  {t('times')}
+                </span>
+              </div>
             )}
           />
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='maxSuccess'
+            label={t('Max Successful Requests')}
+            description={t('Only successful requests count toward this limit.')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Max Successful Requests')}</FormLabel>
-                <FormControl>
-                  <div className='flex items-center gap-2'>
-                    <Input
-                      type='number'
-                      min={1}
-                      max={2147483647}
-                      step={1}
-                      {...field}
-                      onChange={(e) =>
-                        field.onChange(parseInt(e.target.value) || 1)
-                      }
-                    />
-                    <span className='text-muted-foreground text-sm'>
-                      {t('times')}
-                    </span>
-                  </div>
-                </FormControl>
-                <FormDescription>
-                  {t('Only successful requests count toward this limit.')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <div className='flex items-center gap-2'>
+                <Input
+                  type='number'
+                  min={1}
+                  max={2147483647}
+                  step={1}
+                  {...field}
+                  onChange={(e) =>
+                    field.onChange(parseInt(e.target.value) || 1)
+                  }
+                />
+                <span className='text-muted-foreground text-sm'>
+                  {t('times')}
+                </span>
+              </div>
             )}
           />
         </form>

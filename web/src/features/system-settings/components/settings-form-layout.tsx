@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import type { ComponentProps, ReactNode } from 'react'
 import type {
   ControllerProps,
+  FieldPath,
   FieldPathByValue,
   FieldValues,
 } from 'react-hook-form'
@@ -29,6 +30,7 @@ import {
   FormField,
   FormItem,
   FormLabel,
+  FormMessage,
 } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -153,6 +155,38 @@ export function SettingsSwitchField({
         disabled={disabled}
       />
     </SettingsSwitchRow>
+  )
+}
+
+/** Keep the field's label, validation message and optional help linked to its control. */
+export function SettingsFormField<
+  T extends FieldValues,
+  Name extends FieldPath<T>,
+>({
+  control,
+  name,
+  label,
+  description,
+  render,
+}: Pick<ControllerProps<T, Name>, 'control' | 'name' | 'render'> & {
+  label: ReactNode
+  description?: ReactNode
+}) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={(state) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>{render(state)}</FormControl>
+          {description !== undefined && (
+            <FormDescription>{description}</FormDescription>
+          )}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   )
 }
 

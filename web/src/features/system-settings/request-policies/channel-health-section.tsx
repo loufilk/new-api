@@ -53,6 +53,7 @@ import {
   SettingsForm,
   SettingsFormGrid,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -431,28 +432,21 @@ export function ChannelHealthSection({
                 </SettingsControlChildren>
               </SettingsControlGroup>
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='monitor_setting.channel_test_concurrency'
+                label={t('Channel test concurrency')}
+                description={t(
+                  'Maximum number of channels tested at the same time (1-32)'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Channel test concurrency')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='number'
-                        min={1}
-                        max={MAX_CHANNEL_TEST_CONCURRENCY}
-                        step={1}
-                        {...safeNumberFieldProps(field)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Maximum number of channels tested at the same time (1-32)'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    type='number'
+                    min={1}
+                    max={MAX_CHANNEL_TEST_CONCURRENCY}
+                    step={1}
+                    {...safeNumberFieldProps(field)}
+                  />
                 )}
               />
 
@@ -483,30 +477,21 @@ export function ChannelHealthSection({
                 )}
               </SettingsFormSwitch>
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='ChannelDisableThreshold'
+                label={t('Health check timeout threshold (seconds)')}
+                description={t(
+                  'Scheduled or bulk health checks can disable a channel when this duration is exceeded, if both global and channel auto-disable are enabled.'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t('Health check timeout threshold (seconds)')}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        type='number'
-                        min={0}
-                        step={1}
-                        value={field.value}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Scheduled or bulk health checks can disable a channel when this duration is exceeded, if both global and channel auto-disable are enabled.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    type='number'
+                    min={0}
+                    step={1}
+                    value={field.value}
+                    onChange={(event) => field.onChange(event.target.value)}
+                  />
                 )}
               />
 
@@ -540,27 +525,20 @@ export function ChannelHealthSection({
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='AutomaticDisableKeywords'
+                label={t('Failure keywords')}
+                description={t(
+                  'If an upstream error contains any of these keywords (case insensitive), the channel will be disabled automatically.'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Failure keywords')}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        rows={6}
-                        placeholder={t('one keyword per line')}
-                        {...field}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'If an upstream error contains any of these keywords (case insensitive), the channel will be disabled automatically.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Textarea
+                    rows={6}
+                    placeholder={t('one keyword per line')}
+                    {...field}
+                    onChange={(event) => field.onChange(event.target.value)}
+                  />
                 )}
               />
             </SettingsFormGrid>

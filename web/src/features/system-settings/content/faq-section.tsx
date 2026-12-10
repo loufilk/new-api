@@ -1,3 +1,17 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import * as z from 'zod'
+
+import { Dialog } from '@/components/dialog'
+import { Button } from '@/components/ui/button'
+import { Form } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { handleServerError } from '@/lib/handle-server-error'
+
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -16,28 +30,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import * as z from 'zod'
-
-import { Dialog } from '@/components/dialog'
-import { Button } from '@/components/ui/button'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { handleServerError } from '@/lib/handle-server-error'
-
+import { SettingsFormField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { ContentListEditor } from './content-list-editor'
 import {
@@ -201,45 +194,30 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
             onSubmit={form.handleSubmit(handleSubmitForm)}
             className='space-y-4'
           >
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='question'
+              label={t('Question')}
+              description={t('Maximum 200 characters')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Question')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('How to reset my quota?')}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Maximum 200 characters')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input placeholder={t('How to reset my quota?')} {...field} />
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='answer'
+              label={t('Answer')}
+              description={t(
+                'Maximum 1000 characters. Supports Markdown and HTML.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Answer')}</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder={t(
-                        'Visit Settings → General and adjust quota options...'
-                      )}
-                      rows={8}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Maximum 1000 characters. Supports Markdown and HTML.')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Textarea
+                  placeholder={t(
+                    'Visit Settings → General and adjust quota options...'
+                  )}
+                  rows={8}
+                  {...field}
+                />
               )}
             />
           </form>

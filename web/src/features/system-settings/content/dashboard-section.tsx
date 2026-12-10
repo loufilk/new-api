@@ -46,6 +46,7 @@ import {
   SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -125,27 +126,22 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
           />
 
           <div className='grid gap-6 sm:grid-cols-2'>
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='DataExportInterval'
+              label={t('Refresh interval (minutes)')}
+              description={t(
+                'Keep this above 1 minute to avoid heavy database load'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Refresh interval (minutes)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={1}
-                      max={1440}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!isEnabled}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Keep this above 1 minute to avoid heavy database load')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={1}
+                  max={1440}
+                  step={1}
+                  {...safeNumberFieldProps(field)}
+                  disabled={!isEnabled}
+                />
               )}
             />
 

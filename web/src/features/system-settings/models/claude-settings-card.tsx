@@ -39,6 +39,7 @@ import {
   SettingsForm,
   SettingsControlGroup,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -152,31 +153,24 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
           />
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='claude.model_headers_settings'
+            label={t('Request Header Overrides')}
+            description={t(
+              'Provide per-model header overrides as JSON. Useful for enabling beta features such as expanded context windows.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Request Header Overrides')}</FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={field.onChange}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    aria-invalid={Boolean(
-                      form.formState.errors.claude?.model_headers_settings
-                    )}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Provide per-model header overrides as JSON. Useful for enabling beta features such as expanded context windows.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <JsonCodeEditor
+                value={field.value}
+                onChange={field.onChange}
+                name={field.name}
+                onBlur={field.onBlur}
+                textareaRef={field.ref}
+                aria-invalid={Boolean(
+                  form.formState.errors.claude?.model_headers_settings
+                )}
+              />
             )}
           />
 
@@ -218,26 +212,19 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
               )}
             </SettingsFormSwitch>
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='claude.thinking_adapter_budget_tokens_percentage'
+              label={t('Budget Tokens Ratio')}
+              description={t(
+                'Budget tokens = max tokens × ratio. Accepts a decimal between 0.1 and 1.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Budget Tokens Ratio')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      value={String(field.value ?? '')}
-                      onChange={(event) => field.onChange(event.target.value)}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Budget tokens = max tokens × ratio. Accepts a decimal between 0.1 and 1.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  {...field}
+                  value={String(field.value ?? '')}
+                  onChange={(event) => field.onChange(event.target.value)}
+                />
               )}
             />
           </SettingsControlGroup>

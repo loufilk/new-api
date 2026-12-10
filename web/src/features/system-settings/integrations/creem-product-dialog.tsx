@@ -1,3 +1,30 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import * as z from 'zod'
+
+import { Dialog } from '@/components/dialog'
+import { Button } from '@/components/ui/button'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import type { CreemProduct } from '@/lib/creem'
+
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -16,34 +43,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
-import { useTranslation } from 'react-i18next'
-import * as z from 'zod'
-
-import { Dialog } from '@/components/dialog'
-import { Button } from '@/components/ui/button'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import type { CreemProduct } from '@/lib/creem'
-
+import { SettingsFormField } from '../components/settings-form-layout'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 
 const creemProductDialogSchema = z.object({
@@ -145,41 +145,27 @@ export function CreemProductDialog({
           onSubmit={form.handleSubmit(handleSubmit)}
           className='space-y-4'
         >
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='name'
+            label={t('Product Name')}
+            description={t('Display name shown to users.')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Product Name')}</FormLabel>
-                <FormControl>
-                  <Input placeholder={t('e.g., Basic Package')} {...field} />
-                </FormControl>
-                <FormDescription>
-                  {t('Display name shown to users.')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input placeholder={t('e.g., Basic Package')} {...field} />
             )}
           />
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='productId'
+            label={t('Product ID')}
+            description={t('Creem product ID from your Creem dashboard.')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Product ID')}</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder={t('e.g., prod_xxx')}
-                    disabled={isEditMode}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t('Creem product ID from your Creem dashboard.')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                placeholder={t('e.g., prod_xxx')}
+                disabled={isEditMode}
+                {...field}
+              />
             )}
           />
 
@@ -215,46 +201,34 @@ export function CreemProductDialog({
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='price'
+              label={t('Price')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Price')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      step='0.01'
-                      min={0.01}
-                      placeholder='10.00'
-                      {...safeNumberFieldProps(field)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  step='0.01'
+                  min={0.01}
+                  placeholder='10.00'
+                  {...safeNumberFieldProps(field)}
+                />
               )}
             />
           </div>
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='quota'
+            label={t('Quota')}
+            description={t('Amount of quota to credit to user account.')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Quota')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='number'
-                    min={1}
-                    placeholder={t('e.g., 500000')}
-                    {...safeNumberFieldProps(field)}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t('Amount of quota to credit to user account.')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                type='number'
+                min={1}
+                placeholder={t('e.g., 500000')}
+                {...safeNumberFieldProps(field)}
+              />
             )}
           />
         </form>

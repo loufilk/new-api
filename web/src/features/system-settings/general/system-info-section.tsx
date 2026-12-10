@@ -21,15 +21,7 @@ import type { Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -39,6 +31,7 @@ import {
   SettingsForm,
   SettingsFormGrid,
   SettingsFormGridItem,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -156,224 +149,152 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
             />
             <FormDirtyIndicator isDirty={isDirty} />
             <SettingsFormGrid>
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='SystemName'
+                label={t('System Name')}
+                description={t('The name displayed across the application')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('System Name')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t('New API')} {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      {t('The name displayed across the application')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input placeholder={t('New API')} {...field} />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='ServerAddress'
+                label={t('Server Address')}
+                description={t(
+                  'The public URL of your server, used for OAuth callbacks, webhooks, and other external integrations'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Server Address')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder='https://yourdomain.com' {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'The public URL of your server, used for OAuth callbacks, webhooks, and other external integrations'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input placeholder='https://yourdomain.com' {...field} />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='TaskPublicAddress'
+                label={t('Async Task Public Address')}
+                description={t(
+                  'Public base URL for async task media. Supports a dedicated media domain, port, or Nginx path prefix; falls back to Server Address when empty.'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Async Task Public Address')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder='https://media.example.com/tasks'
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Public base URL for async task media. Supports a dedicated media domain, port, or Nginx path prefix; falls back to Server Address when empty.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    placeholder='https://media.example.com/tasks'
+                    {...field}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='Logo'
+                label={t('Logo URL')}
+                description={t('URL to your logo image (optional)')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Logo URL')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('https://example.com/logo.png')}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('URL to your logo image (optional)')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    placeholder={t('https://example.com/logo.png')}
+                    {...field}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='general_setting.docs_link'
+                label={t('Documentation Link')}
+                description={t('Link to your documentation site')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Documentation Link')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('https://docs.example.com')}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Link to your documentation site')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    placeholder={t('https://docs.example.com')}
+                    {...field}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='Footer'
+                label={t('Footer')}
+                description={t('Footer text displayed at the bottom of pages')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Footer')}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder={t(
-                          '© 2025 Your Company. All rights reserved.'
-                        )}
-                        rows={4}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Footer text displayed at the bottom of pages')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Textarea
+                    placeholder={t('© 2025 Your Company. All rights reserved.')}
+                    rows={4}
+                    {...field}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='About'
+                label={t('About')}
+                description={t(
+                  'Supports HTML markup or iframe embedding. Enter HTML code directly, or provide a complete URL to automatically embed it as an iframe.'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('About')}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder={t(
-                          'Enter HTML code (e.g., <p>About us...</p>) or a URL (e.g., https://example.com) to embed as iframe'
-                        )}
-                        rows={4}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Supports HTML markup or iframe embedding. Enter HTML code directly, or provide a complete URL to automatically embed it as an iframe.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Textarea
+                    placeholder={t(
+                      'Enter HTML code (e.g., <p>About us...</p>) or a URL (e.g., https://example.com) to embed as iframe'
+                    )}
+                    rows={4}
+                    {...field}
+                  />
                 )}
               />
 
               <SettingsFormGridItem span='full'>
-                <FormField
+                <SettingsFormField
                   control={form.control}
                   name='HomePageContent'
+                  label={t('Home Page Content')}
+                  description={t(
+                    'Content displayed on the home page (supports Markdown)'
+                  )}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Home Page Content')}</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          placeholder={t('Welcome to our New API...')}
-                          rows={6}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t(
-                          'Content displayed on the home page (supports Markdown)'
-                        )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Textarea
+                      placeholder={t('Welcome to our New API...')}
+                      rows={6}
+                      {...field}
+                    />
                   )}
                 />
               </SettingsFormGridItem>
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='legal.user_agreement'
+                label={t('User Agreement')}
+                description={t(
+                  'Leave empty to disable the agreement requirement. Supports Markdown, HTML, or a full URL to redirect users.'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('User Agreement')}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder={t(
-                          'Provide Markdown, HTML, or an external URL for the user agreement'
-                        )}
-                        rows={6}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Leave empty to disable the agreement requirement. Supports Markdown, HTML, or a full URL to redirect users.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Textarea
+                    placeholder={t(
+                      'Provide Markdown, HTML, or an external URL for the user agreement'
+                    )}
+                    rows={6}
+                    {...field}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='legal.privacy_policy'
+                label={t('Privacy Policy')}
+                description={t(
+                  'Leave empty to disable the privacy policy requirement. Supports Markdown, HTML, or a full URL to redirect users.'
+                )}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Privacy Policy')}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder={t(
-                          'Provide Markdown, HTML, or an external URL for the privacy policy'
-                        )}
-                        rows={6}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Leave empty to disable the privacy policy requirement. Supports Markdown, HTML, or a full URL to redirect users.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Textarea
+                    placeholder={t(
+                      'Provide Markdown, HTML, or an external URL for the privacy policy'
+                    )}
+                    rows={6}
+                    {...field}
+                  />
                 )}
               />
             </SettingsFormGrid>

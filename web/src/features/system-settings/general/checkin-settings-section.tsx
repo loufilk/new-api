@@ -27,9 +27,7 @@ import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
-  FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -38,6 +36,7 @@ import {
   SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -147,47 +146,33 @@ export function CheckinSettingsSection({
 
           {enabled && (
             <div className='grid gap-6 sm:grid-cols-2'>
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='minQuota'
+                label={t('Minimum check-in quota')}
+                description={t('Minimum quota amount awarded for check-in')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Minimum check-in quota')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='number'
-                        min={0}
-                        placeholder={t('1000')}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Minimum quota amount awarded for check-in')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    type='number'
+                    min={0}
+                    placeholder={t('1000')}
+                    {...field}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='maxQuota'
+                label={t('Maximum check-in quota')}
+                description={t('Maximum quota amount awarded for check-in')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Maximum check-in quota')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='number'
-                        min={0}
-                        placeholder={t('10000')}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Maximum quota amount awarded for check-in')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    type='number'
+                    min={0}
+                    placeholder={t('10000')}
+                    {...field}
+                  />
                 )}
               />
             </div>

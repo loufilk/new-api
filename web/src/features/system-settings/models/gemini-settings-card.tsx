@@ -39,6 +39,7 @@ import {
   SettingsForm,
   SettingsControlGroup,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -188,31 +189,24 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
           />
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='gemini.safety_settings'
+            label={t('Safety Settings')}
+            description={t(
+              'Provide per-category safety overrides as JSON. Use `default` for fallback values.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Safety Settings')}</FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={field.onChange}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    aria-invalid={Boolean(
-                      form.formState.errors.gemini?.safety_settings
-                    )}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Provide per-category safety overrides as JSON. Use `default` for fallback values.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <JsonCodeEditor
+                value={field.value}
+                onChange={field.onChange}
+                name={field.name}
+                onBlur={field.onBlur}
+                textareaRef={field.ref}
+                aria-invalid={Boolean(
+                  form.formState.errors.gemini?.safety_settings
+                )}
+              />
             )}
           />
 
@@ -245,33 +239,26 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
             )}
           />
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='gemini.supported_imagine_models'
+            label={t('Supported Imagine Models')}
+            description={t(
+              'Accepts a JSON array of model identifiers that support the Imagine API.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Supported Imagine Models')}</FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={field.onChange}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    placeholder={imaginePlaceholder}
-                    heightClassName='h-40 min-h-40 max-h-40'
-                    aria-invalid={Boolean(
-                      form.formState.errors.gemini?.supported_imagine_models
-                    )}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Accepts a JSON array of model identifiers that support the Imagine API.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <JsonCodeEditor
+                value={field.value}
+                onChange={field.onChange}
+                name={field.name}
+                onBlur={field.onBlur}
+                textareaRef={field.ref}
+                placeholder={imaginePlaceholder}
+                heightClassName='h-40 min-h-40 max-h-40'
+                aria-invalid={Boolean(
+                  form.formState.errors.gemini?.supported_imagine_models
+                )}
+              />
             )}
           />
 
@@ -288,26 +275,19 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
               )}
             </SettingsFormSwitch>
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='gemini.thinking_adapter_budget_tokens_percentage'
+              label={t('Budget Tokens Ratio')}
+              description={t(
+                'Budget tokens = max tokens × ratio. Accepts a decimal between 0.002 and 1. Recommended to keep aligned with upstream billing.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Budget Tokens Ratio')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      value={String(field.value ?? '')}
-                      onChange={(event) => field.onChange(event.target.value)}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Budget tokens = max tokens × ratio. Accepts a decimal between 0.002 and 1. Recommended to keep aligned with upstream billing.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  {...field}
+                  value={String(field.value ?? '')}
+                  onChange={(event) => field.onChange(event.target.value)}
+                />
               )}
             />
 

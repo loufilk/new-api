@@ -57,6 +57,7 @@ import {
   SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -359,26 +360,21 @@ export function PerformanceSection(props: Props) {
                 </SettingsSwitchItem>
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='performance_setting.disk_cache_threshold_mb'
+              label={t('Disk Cache Threshold (MB)')}
+              description={t(
+                'Use disk cache when request body exceeds this size'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Disk Cache Threshold (MB)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={1}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!diskEnabled}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Use disk cache when request body exceeds this size')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={1}
+                  step={1}
+                  {...safeNumberFieldProps(field)}
+                  disabled={!diskEnabled}
+                />
               )}
             />
             <FormField
@@ -477,63 +473,48 @@ export function PerformanceSection(props: Props) {
                 </SettingsSwitchItem>
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='performance_setting.monitor_cpu_threshold'
+              label={t('CPU Threshold (%)')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('CPU Threshold (%)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!monitorEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={0}
+                  step={1}
+                  {...safeNumberFieldProps(field)}
+                  disabled={!monitorEnabled}
+                />
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='performance_setting.monitor_memory_threshold'
+              label={t('Memory Threshold (%)')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Memory Threshold (%)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      max={100}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!monitorEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={0}
+                  max={100}
+                  step={1}
+                  {...safeNumberFieldProps(field)}
+                  disabled={!monitorEnabled}
+                />
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='performance_setting.monitor_disk_threshold'
+              label={t('Disk Threshold (%)')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Disk Threshold (%)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      max={100}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!monitorEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={0}
+                  max={100}
+                  step={1}
+                  {...safeNumberFieldProps(field)}
+                  disabled={!monitorEnabled}
+                />
               )}
             />
           </div>

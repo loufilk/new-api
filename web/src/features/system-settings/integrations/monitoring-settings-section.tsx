@@ -26,7 +26,6 @@ import * as z from 'zod'
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -47,6 +46,7 @@ import {
   SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -201,23 +201,18 @@ export function MonitoringSettingsSection({
                 </SettingsSwitchItem>
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='perf_metrics_setting.flush_interval'
+              label={t('Flush interval (minutes)')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Flush interval (minutes)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={1}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!perfMetricsEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={1}
+                  step={1}
+                  {...safeNumberFieldProps(field)}
+                  disabled={!perfMetricsEnabled}
+                />
               )}
             />
             <FormField
@@ -253,26 +248,19 @@ export function MonitoringSettingsSection({
                 </FormItem>
               )}
             />
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='perf_metrics_setting.retention_days'
+              label={t('Retention days')}
+              description={t('0 means data is kept permanently')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Retention days')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!perfMetricsEnabled}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('0 means data is kept permanently')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  type='number'
+                  min={0}
+                  step={1}
+                  {...safeNumberFieldProps(field)}
+                  disabled={!perfMetricsEnabled}
+                />
               )}
             />
           </div>

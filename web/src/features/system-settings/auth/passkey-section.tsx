@@ -55,6 +55,7 @@ import {
   SettingsControlGroup,
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -580,113 +581,86 @@ export function PasskeySection(props: PasskeySectionProps) {
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='passkey.legacy_rp_ids'
+              label={t('Compatible Passkey domains')}
+              description={t(
+                'Enter previous domains, one per line, without a protocol, port or path. Different ports on the same domain do not need compatible domains.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Compatible Passkey domains')}</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      rows={3}
-                      placeholder='www.example.com'
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Enter previous domains, one per line, without a protocol, port or path. Different ports on the same domain do not need compatible domains.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Textarea rows={3} placeholder='www.example.com' {...field} />
               )}
             />
           </SettingsControlGroup>
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='passkey.user_verification'
+            label={t('User Verification')}
+            description={t(
+              'Controls whether user verification (biometrics/PIN) is required during Passkey flows.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('User Verification')}</FormLabel>
-                <FormControl>
-                  <Select
-                    items={[
-                      { value: 'required', label: t('Required') },
-                      { value: 'preferred', label: t('Recommended') },
-                      { value: 'discouraged', label: t('Discouraged') },
-                    ]}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('Select requirement')} />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        <SelectItem value='required'>
-                          {t('Required')}
-                        </SelectItem>
-                        <SelectItem value='preferred'>
-                          {t('Recommended')}
-                        </SelectItem>
-                        <SelectItem value='discouraged'>
-                          {t('Discouraged')}
-                        </SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Controls whether user verification (biometrics/PIN) is required during Passkey flows.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Select
+                items={[
+                  { value: 'required', label: t('Required') },
+                  { value: 'preferred', label: t('Recommended') },
+                  { value: 'discouraged', label: t('Discouraged') },
+                ]}
+                value={field.value}
+                onValueChange={field.onChange}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={t('Select requirement')} />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    <SelectItem value='required'>{t('Required')}</SelectItem>
+                    <SelectItem value='preferred'>
+                      {t('Recommended')}
+                    </SelectItem>
+                    <SelectItem value='discouraged'>
+                      {t('Discouraged')}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             )}
           />
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='passkey.attachment_preference'
+            label={t('Device Type Preference')}
+            description={t(
+              'Built-in: phone fingerprint/face, or Windows Hello; External: USB security key'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Device Type Preference')}</FormLabel>
-                <FormControl>
-                  <Select
-                    items={[
-                      { value: 'none', label: t('Unlimited') },
-                      { value: 'platform', label: t('Built-in Device') },
-                      { value: 'cross-platform', label: t('External Device') },
-                    ]}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('No preference')} />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        <SelectItem value='none'>{t('Unlimited')}</SelectItem>
-                        <SelectItem value='platform'>
-                          {t('Built-in Device')}
-                        </SelectItem>
-                        <SelectItem value='cross-platform'>
-                          {t('External Device')}
-                        </SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Built-in: phone fingerprint/face, or Windows Hello; External: USB security key'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Select
+                items={[
+                  { value: 'none', label: t('Unlimited') },
+                  { value: 'platform', label: t('Built-in Device') },
+                  { value: 'cross-platform', label: t('External Device') },
+                ]}
+                value={field.value}
+                onValueChange={field.onChange}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={t('No preference')} />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    <SelectItem value='none'>{t('Unlimited')}</SelectItem>
+                    <SelectItem value='platform'>
+                      {t('Built-in Device')}
+                    </SelectItem>
+                    <SelectItem value='cross-platform'>
+                      {t('External Device')}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             )}
           />
 

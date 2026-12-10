@@ -49,6 +49,7 @@ import { Separator } from '@/components/ui/separator'
 import {
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../../../components/settings-form-layout'
 import { buildOAuthCallbackUrl } from '../../oauth-callback-url'
 import {
@@ -267,55 +268,36 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
             </SettingsFormSwitch>
 
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='name'
+                label={t('Provider Name')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Provider Name')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t('e.g. My GitLab')} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <Input placeholder={t('e.g. My GitLab')} {...field} />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='slug'
+                label={t('Slug')}
+                description={t('Used in URLs and API routes')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Slug')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t('e.g. my-gitlab')} {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Used in URLs and API routes')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input placeholder={t('e.g. my-gitlab')} {...field} />
                 )}
               />
             </div>
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='icon'
+              label={t('Icon')}
+              description={t('Optional icon identifier for the login button')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Icon')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('Icon identifier (e.g. github, gitlab)')}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Optional icon identifier for the login button')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t('Icon identifier (e.g. github, gitlab)')}
+                  {...field}
+                />
               )}
             />
           </div>
@@ -326,40 +308,30 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
           <div className='space-y-4'>
             <h4 className='text-sm font-medium'>{t('Credentials')}</h4>
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='client_id'
+                label={t('Client ID')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client ID')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('OAuth Client ID')}
-                        autoComplete='off'
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    placeholder={t('OAuth Client ID')}
+                    autoComplete='off'
+                    {...field}
+                  />
                 )}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='client_secret'
+                label={t('Client Secret')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client Secret')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='password'
-                        placeholder={t('OAuth Client Secret')}
-                        autoComplete='new-password'
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    type='password'
+                    placeholder={t('OAuth Client Secret')}
+                    autoComplete='new-password'
+                    {...field}
+                  />
                 )}
               />
             </div>
@@ -414,98 +386,66 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
               <DiscoveryButton form={form} />
             </div>
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='well_known'
+              label={t('Well-Known URL')}
+              description={t(
+                'OIDC discovery URL. Click "Auto-discover" to fetch endpoints automatically.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Well-Known URL')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t(
-                        'https://provider.com/.well-known/openid-configuration'
-                      )}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'OIDC discovery URL. Click "Auto-discover" to fetch endpoints automatically.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t(
+                    'https://provider.com/.well-known/openid-configuration'
+                  )}
+                  {...field}
+                />
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='authorization_endpoint'
+              label={t('Authorization Endpoint')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Authorization Endpoint')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder='https://provider.com/oauth/authorize'
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder='https://provider.com/oauth/authorize'
+                  {...field}
+                />
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='token_endpoint'
+              label={t('Token Endpoint')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Token Endpoint')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder='https://provider.com/oauth/token'
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder='https://provider.com/oauth/token'
+                  {...field}
+                />
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='user_info_endpoint'
+              label={t('User Info Endpoint')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('User Info Endpoint')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder='https://provider.com/api/user'
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Input placeholder='https://provider.com/api/user' {...field} />
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='scopes'
+              label={t('Scopes')}
+              description={t('Space-separated OAuth scopes')}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Scopes')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('e.g. openid profile email')}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Space-separated OAuth scopes')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <Input
+                  placeholder={t('e.g. openid profile email')}
+                  {...field}
+                />
               )}
             />
           </div>
@@ -522,60 +462,32 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
             </FormDescription>
 
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='user_id_field'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('User ID Field')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder='id' {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t('User ID Field')}
+                render={({ field }) => <Input placeholder='id' {...field} />}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='username_field'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Username Field')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder='login' {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t('Username Field')}
+                render={({ field }) => <Input placeholder='login' {...field} />}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='display_name_field'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Display Name Field')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder='name' {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t('Display Name Field')}
+                render={({ field }) => <Input placeholder='name' {...field} />}
               />
 
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='email_field'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Email Field')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder='email' {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t('Email Field')}
+                render={({ field }) => <Input placeholder='email' {...field} />}
               />
             </div>
           </div>

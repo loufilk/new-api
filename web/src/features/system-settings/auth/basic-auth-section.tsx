@@ -22,20 +22,13 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form } from '@/components/ui/form'
 import { Textarea } from '@/components/ui/textarea'
 
 import {
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -160,26 +153,19 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             {t('Block email aliases (e.g., user+alias@domain.com)')}
           </SettingsFormSwitch>
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='EmailDomainWhitelist'
+            label={t('Email Domain Whitelist')}
+            description={t(
+              'One domain per line (only used when domain restriction is enabled)'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Email Domain Whitelist')}</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder={t('example.com&#10;company.com')}
-                    rows={4}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'One domain per line (only used when domain restriction is enabled)'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Textarea
+                placeholder={t('example.com&#10;company.com')}
+                rows={4}
+                {...field}
+              />
             )}
           />
         </SettingsForm>

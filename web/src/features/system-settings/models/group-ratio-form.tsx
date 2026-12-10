@@ -70,6 +70,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import {
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageActionsPortal } from '../components/settings-page-context'
 import type { GroupRenameMapping } from '../types'
@@ -565,28 +566,21 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               )(event)
             }
           >
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='GroupRatio'
+              label={t('Group ratios')}
+              description={t(
+                'JSON map of group → ratio applied when the user selects the group explicitly.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Group ratios')}</FormLabel>
-                  <FormControl>
-                    <JsonCodeEditor
-                      value={field.value}
-                      onChange={field.onChange}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      textareaRef={field.ref}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'JSON map of group → ratio applied when the user selects the group explicitly.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <JsonCodeEditor
+                  value={field.value}
+                  onChange={field.onChange}
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  textareaRef={field.ref}
+                />
               )}
             />
 
@@ -617,29 +611,22 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='UserUsableGroups'
+              label={t('Selectable groups')}
+              description={t(
+                'JSON map of group → description exposed when users create API keys.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Selectable groups')}</FormLabel>
-                  <FormControl>
-                    <JsonCodeEditor
-                      value={field.value}
-                      onChange={field.onChange}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      textareaRef={field.ref}
-                      heightClassName='h-40 min-h-40 max-h-40'
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'JSON map of group → description exposed when users create API keys.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <JsonCodeEditor
+                  value={field.value}
+                  onChange={field.onChange}
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  textareaRef={field.ref}
+                  heightClassName='h-40 min-h-40 max-h-40'
+                />
               )}
             />
 
@@ -670,29 +657,22 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='AutoGroups'
+              label={t('Auto group order')}
+              description={t(
+                'Priority order for tokens in the auto group. The system tries groups from top to bottom.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Auto group order')}</FormLabel>
-                  <FormControl>
-                    <JsonCodeEditor
-                      value={field.value}
-                      onChange={field.onChange}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      textareaRef={field.ref}
-                      heightClassName='h-40 min-h-40 max-h-40'
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Priority order for tokens in the auto group. The system tries groups from top to bottom.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <JsonCodeEditor
+                  value={field.value}
+                  onChange={field.onChange}
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  textareaRef={field.ref}
+                  heightClassName='h-40 min-h-40 max-h-40'
+                />
               )}
             />
 
@@ -721,28 +701,21 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               )}
             />
 
-            <FormField
+            <SettingsFormField
               control={form.control}
               name='GroupSpecialUsableGroup'
+              label={t('Special usable group rules')}
+              description={t(
+                'Nested JSON defining per-group rules for adding (+:), removing (-:), or appending usable groups.'
+              )}
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Special usable group rules')}</FormLabel>
-                  <FormControl>
-                    <JsonCodeEditor
-                      value={field.value}
-                      onChange={field.onChange}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      textareaRef={field.ref}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Nested JSON defining per-group rules for adding (+:), removing (-:), or appending usable groups.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                <JsonCodeEditor
+                  value={field.value}
+                  onChange={field.onChange}
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  textareaRef={field.ref}
+                />
               )}
             />
 

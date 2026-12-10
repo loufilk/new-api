@@ -21,20 +21,13 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 
 import {
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -113,54 +106,40 @@ export function WorkerSettingsSection({
             isSaving={updateOption.isPending}
             saveLabel='Save Worker settings'
           />
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='WorkerUrl'
+            label={t('Worker URL')}
+            description={t(
+              'Requests will be forwarded to this worker. Trailing slashes are removed automatically.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Worker URL')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='url'
-                    inputMode='url'
-                    placeholder={t('https://worker.example.workers.dev')}
-                    autoComplete='off'
-                    {...field}
-                    onChange={(event) => field.onChange(event.target.value)}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Requests will be forwarded to this worker. Trailing slashes are removed automatically.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                type='url'
+                inputMode='url'
+                placeholder={t('https://worker.example.workers.dev')}
+                autoComplete='off'
+                {...field}
+                onChange={(event) => field.onChange(event.target.value)}
+              />
             )}
           />
 
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='WorkerValidKey'
+            label={t('Worker Access Key')}
+            description={t(
+              'Used to authenticate with the worker. Leave blank to keep the existing secret.'
+            )}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Worker Access Key')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='password'
-                    placeholder={t('Enter new key to update')}
-                    autoComplete='new-password'
-                    {...field}
-                    onChange={(event) => field.onChange(event.target.value)}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Used to authenticate with the worker. Leave blank to keep the existing secret.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <Input
+                type='password'
+                placeholder={t('Enter new key to update')}
+                autoComplete='new-password'
+                {...field}
+                onChange={(event) => field.onChange(event.target.value)}
+              />
             )}
           />
 

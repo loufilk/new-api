@@ -25,14 +25,7 @@ import { toast } from 'sonner'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form, FormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
   getSupportEmailSettings,
@@ -53,6 +46,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import {
   SettingsForm,
   SettingsSwitchField,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -181,42 +175,30 @@ function SupportEmailSettingsForm(props: {
               />
             )}
           />
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='recipients'
+            label={t('Administrator notification addresses')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t('Administrator notification addresses')}
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    placeholder='support@example.com; admin@example.com'
-                    disabled={pending}
-                    autoComplete='off'
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
+              <Input
+                {...field}
+                placeholder='support@example.com; admin@example.com'
+                disabled={pending}
+                autoComplete='off'
+              />
             )}
           />
-          <FormField
+          <SettingsFormField
             control={form.control}
             name='siteOrigin'
+            label={t('Trusted site origin')}
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Trusted site origin')}</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    placeholder='https://api.example.com'
-                    disabled={pending}
-                    autoComplete='off'
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
+              <Input
+                {...field}
+                placeholder='https://api.example.com'
+                disabled={pending}
+                autoComplete='off'
+              />
             )}
           />
           <p className='text-muted-foreground text-sm'>

@@ -46,6 +46,7 @@ import { FormNavigationGuard } from '../components/form-navigation-guard'
 import {
   SettingsForm,
   SettingsFormSwitch,
+  SettingsFormField,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -157,28 +158,21 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
             />
             <FormDirtyIndicator isDirty={isDirty} />
             {showQuotaPerUnit && (
-              <FormField
+              <SettingsFormField
                 control={form.control}
                 name='QuotaPerUnit'
+                label={t('Quota Per Unit')}
+                description={t('Number of tokens per unit quota')}
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Quota Per Unit')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='number'
-                        step='0.01'
-                        value={field.value as number}
-                        disabled
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Number of tokens per unit quota')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                  <Input
+                    type='number'
+                    step='0.01'
+                    value={field.value as number}
+                    disabled
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                  />
                 )}
               />
             )}
@@ -258,60 +252,48 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
 
             {displayType === 'CUSTOM' && (
               <div className='grid gap-4 sm:grid-cols-2'>
-                <FormField
+                <SettingsFormField
                   control={form.control}
                   name='general_setting.custom_currency_symbol'
+                  label={t('Custom Currency Symbol')}
+                  description={t('Prefix used when displaying prices')}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Custom Currency Symbol')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type='text'
-                          value={field.value ?? ''}
-                          onChange={field.onChange}
-                          name={field.name}
-                          onBlur={field.onBlur}
-                          ref={field.ref}
-                          maxLength={8}
-                          placeholder={t('e.g. ¥ or HK$')}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t('Prefix used when displaying prices')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      type='text'
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                      maxLength={8}
+                      placeholder={t('e.g. ¥ or HK$')}
+                    />
                   )}
                 />
-                <FormField
+                <SettingsFormField
                   control={form.control}
                   name='general_setting.custom_currency_exchange_rate'
+                  label={t('Units per USD')}
+                  description={t(
+                    'Conversion rate from USD to your custom currency'
+                  )}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Units per USD')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type='number'
-                          step='0.01'
-                          value={field.value ?? ''}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value === ''
-                                ? undefined
-                                : e.target.valueAsNumber
-                            )
-                          }
-                          name={field.name}
-                          onBlur={field.onBlur}
-                          ref={field.ref}
-                          placeholder={t('e.g. 8 means 1 USD = 8 units')}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t('Conversion rate from USD to your custom currency')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <Input
+                      type='number'
+                      step='0.01'
+                      value={field.value ?? ''}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === ''
+                            ? undefined
+                            : e.target.valueAsNumber
+                        )
+                      }
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                      placeholder={t('e.g. 8 means 1 USD = 8 units')}
+                    />
                   )}
                 />
               </div>
