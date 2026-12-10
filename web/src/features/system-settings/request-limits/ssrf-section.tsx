@@ -211,30 +211,23 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
             isSaving={updateOption.isPending}
             saveLabel='Save SSRF settings'
           />
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='fetch_setting.enable_ssrf_protection'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Enable SSRF Protection')}
-              >
-                {t('Prevent server-side request forgery attacks')}
-              </SettingsFormSwitch>
-            )}
-          />
+            label={t('Enable SSRF Protection')}
+          >
+            {t('Prevent server-side request forgery attacks')}
+          </SettingsFormSwitch>
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='fetch_setting.allow_private_ip'
-            render={({ field }) => (
-              <SettingsFormSwitch field={field} label={t('Allow Private IPs')}>
-                {t(
-                  'Allow requests to private IP ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)'
-                )}
-              </SettingsFormSwitch>
+            label={t('Allow Private IPs')}
+          >
+            {t(
+              'Allow requests to private IP ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)'
             )}
-          />
+          </SettingsFormSwitch>
 
           <FormField
             control={form.control}
@@ -386,20 +379,15 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
             )}
           />
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='fetch_setting.apply_ip_filter_for_domain'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Apply IP Filter to Resolved Domains')}
-              >
-                {t(
-                  'Check resolved IPs against IP filters even when accessing by domain'
-                )}
-              </SettingsFormSwitch>
+            label={t('Apply IP Filter to Resolved Domains')}
+          >
+            {t(
+              'Check resolved IPs against IP filters even when accessing by domain'
             )}
-          />
+          </SettingsFormSwitch>
         </SettingsForm>
       </Form>
     </SettingsSection>

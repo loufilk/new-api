@@ -462,33 +462,23 @@ export function EmailSettingsSection({
                   </FormDescription>
                 </FormItem>
 
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='SMTPInsecureSkipVerify'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Skip SMTP TLS certificate verification')}
-                    >
-                      {t(
-                        'Allow self-signed or hostname-mismatched SMTP certificates'
-                      )}
-                    </SettingsFormSwitch>
+                  label={t('Skip SMTP TLS certificate verification')}
+                >
+                  {t(
+                    'Allow self-signed or hostname-mismatched SMTP certificates'
                   )}
-                />
+                </SettingsFormSwitch>
 
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='SMTPForceAuthLogin'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Force AUTH LOGIN')}
-                    >
-                      {t('Force SMTP authentication using AUTH LOGIN method')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Force AUTH LOGIN')}
+                >
+                  {t('Force SMTP authentication using AUTH LOGIN method')}
+                </SettingsFormSwitch>
               </div>
 
               <FormField
@@ -562,20 +552,15 @@ export function EmailSettingsSection({
             </>
           )}
           <SettingsControlGroup>
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='QuotaRemindEnabled'
-              render={({ field }) => (
-                <SettingsFormSwitch
-                  field={field}
-                  label={t('Low balance reminder')}
-                >
-                  {t(
-                    'Remind users through their chosen notification method when their balance drops below the threshold'
-                  )}
-                </SettingsFormSwitch>
+              label={t('Low balance reminder')}
+            >
+              {t(
+                'Remind users through their chosen notification method when their balance drops below the threshold'
               )}
-            />
+            </SettingsFormSwitch>
 
             {quotaRemindEnabled && (
               <SettingsControlChildren>

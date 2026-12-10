@@ -276,22 +276,17 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
           />
 
           <SettingsControlGroup>
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='gemini.thinking_adapter_enabled'
-              render={({ field }) => (
-                <SettingsFormSwitch
-                  field={field}
-                  label={t('Thinking Suffix Adapter')}
-                >
-                  {t('Supports `-thinking`, `-thinking-')}
-                  {'{{budget}}'}
-                  {t(
-                    '`, `-nothinking`, and effort suffixes such as `-high` while routing to the correct Gemini variant. When off, model names are sent upstream unchanged.'
-                  )}
-                </SettingsFormSwitch>
+              label={t('Thinking Suffix Adapter')}
+            >
+              {t('Supports `-thinking`, `-thinking-')}
+              {'{{budget}}'}
+              {t(
+                '`, `-nothinking`, and effort suffixes such as `-high` while routing to the correct Gemini variant. When off, model names are sent upstream unchanged.'
               )}
-            />
+            </SettingsFormSwitch>
 
             <FormField
               control={form.control}
@@ -325,35 +320,25 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
             )}
           </SettingsControlGroup>
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='gemini.function_call_thought_signature_enabled'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Enable FunctionCall thoughtSignature Fill')}
-              >
-                {t(
-                  'Fill thoughtSignature only for Gemini/Vertex channels using the OpenAI format'
-                )}
-              </SettingsFormSwitch>
+            label={t('Enable FunctionCall thoughtSignature Fill')}
+          >
+            {t(
+              'Fill thoughtSignature only for Gemini/Vertex channels using the OpenAI format'
             )}
-          />
+          </SettingsFormSwitch>
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='gemini.remove_function_response_id_enabled'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Remove functionResponse.id field')}
-              >
-                {t(
-                  'Vertex AI does not support functionResponse.id. Enable this to remove the field automatically.'
-                )}
-              </SettingsFormSwitch>
+            label={t('Remove functionResponse.id field')}
+          >
+            {t(
+              'Vertex AI does not support functionResponse.id. Enable this to remove the field automatically.'
             )}
-          />
+          </SettingsFormSwitch>
         </SettingsForm>
       </Form>
     </SettingsSection>

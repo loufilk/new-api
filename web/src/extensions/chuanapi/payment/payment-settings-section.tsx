@@ -1579,18 +1579,13 @@ export function PaymentSettingsSection({
                     )}
                   />
 
-                  <FormField
+                  <SettingsFormSwitch
                     control={form.control}
                     name='StripePromotionCodesEnabled'
-                    render={({ field }) => (
-                      <SettingsFormSwitch
-                        field={field}
-                        label={t('Promotion codes')}
-                      >
-                        {t('Allow users to enter promo codes')}
-                      </SettingsFormSwitch>
-                    )}
-                  />
+                    label={t('Promotion codes')}
+                  >
+                    {t('Allow users to enter promo codes')}
+                  </SettingsFormSwitch>
                 </div>
               </div>
             </TabsContent>
@@ -1673,15 +1668,13 @@ export function PaymentSettingsSection({
                   />
                 </div>
 
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='CreemTestMode'
-                  render={({ field }) => (
-                    <SettingsFormSwitch field={field} label={t('Test Mode')}>
-                      {t('Enable test mode for Creem payments')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Test Mode')}
+                >
+                  {t('Enable test mode for Creem payments')}
+                </SettingsFormSwitch>
 
                 <FormField
                   control={form.control}

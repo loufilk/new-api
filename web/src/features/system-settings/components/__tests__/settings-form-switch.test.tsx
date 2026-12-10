@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useForm } from 'react-hook-form'
 import { expect, test, vi } from 'vitest'
 
-import { Form, FormField } from '@/components/ui/form'
+import { Form } from '@/components/ui/form'
 
 import { SettingsFormSwitch } from '../settings-form-layout'
 
@@ -13,15 +13,13 @@ test('the labeled form switch toggles and submits its boolean field', async () =
     return (
       <Form {...form}>
         <form onSubmit={form.handleSubmit(submit)}>
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='enabled'
-            render={({ field }) => (
-              <SettingsFormSwitch field={field} label='Allow updates'>
-                Apply this setting to new requests.
-              </SettingsFormSwitch>
-            )}
-          />
+            label='Allow updates'
+          >
+            Apply this setting to new requests.
+          </SettingsFormSwitch>
           <button type='submit'>Save</button>
         </form>
       </Form>

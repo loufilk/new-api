@@ -21,7 +21,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import { Form, FormField } from '@/components/ui/form'
+import { Form } from '@/components/ui/form'
 
 import {
   SettingsForm,
@@ -75,38 +75,29 @@ export function SystemBehaviorSection({
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
           />
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='DefaultCollapseSidebar'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Default Collapse Sidebar')}
-              >
-                {t('Sidebar collapsed by default for new users')}
-              </SettingsFormSwitch>
-            )}
-          />
+            label={t('Default Collapse Sidebar')}
+          >
+            {t('Sidebar collapsed by default for new users')}
+          </SettingsFormSwitch>
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='DemoSiteEnabled'
-            render={({ field }) => (
-              <SettingsFormSwitch field={field} label={t('Demo Site Mode')}>
-                {t('Enable demo mode with limited functionality')}
-              </SettingsFormSwitch>
-            )}
-          />
+            label={t('Demo Site Mode')}
+          >
+            {t('Enable demo mode with limited functionality')}
+          </SettingsFormSwitch>
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='SelfUseModeEnabled'
-            render={({ field }) => (
-              <SettingsFormSwitch field={field} label={t('Self-Use Mode')}>
-                {t('Optimize system for self-hosted single-user usage')}
-              </SettingsFormSwitch>
-            )}
-          />
+            label={t('Self-Use Mode')}
+          >
+            {t('Optimize system for self-hosted single-user usage')}
+          </SettingsFormSwitch>
         </SettingsForm>
       </Form>
     </SettingsSection>

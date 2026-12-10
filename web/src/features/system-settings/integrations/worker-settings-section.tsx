@@ -164,18 +164,13 @@ export function WorkerSettingsSection({
             )}
           />
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='WorkerAllowHttpImageRequestEnabled'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Allow HTTP image requests')}
-              >
-                {t('Enable when proxying workers that fetch images over HTTP.')}
-              </SettingsFormSwitch>
-            )}
-          />
+            label={t('Allow HTTP image requests')}
+          >
+            {t('Enable when proxying workers that fetch images over HTTP.')}
+          </SettingsFormSwitch>
         </SettingsForm>
       </Form>
     </SettingsSection>

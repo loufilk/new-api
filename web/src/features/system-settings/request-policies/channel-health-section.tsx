@@ -335,18 +335,13 @@ export function ChannelHealthSection({
             </h4>
             <SettingsFormGrid>
               <SettingsControlGroup>
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='monitor_setting.auto_test_channel_enabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Scheduled channel tests')}
-                    >
-                      {t('Run background checks using the selected test mode')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Scheduled channel tests')}
+                >
+                  {t('Run background checks using the selected test mode')}
+                </SettingsFormSwitch>
 
                 <SettingsControlChildren
                   role='group'
@@ -461,20 +456,15 @@ export function ChannelHealthSection({
                 )}
               />
 
-              <FormField
+              <SettingsFormSwitch
                 control={form.control}
                 name='AutomaticEnableChannelEnabled'
-                render={({ field }) => (
-                  <SettingsFormSwitch
-                    field={field}
-                    label={t('Re-enable on success')}
-                  >
-                    {t(
-                      'Successful scheduled or bulk checks can restore automatically disabled channels. Manually disabled channels stay disabled.'
-                    )}
-                  </SettingsFormSwitch>
+                label={t('Re-enable on success')}
+              >
+                {t(
+                  'Successful scheduled or bulk checks can restore automatically disabled channels. Manually disabled channels stay disabled.'
                 )}
-              />
+              </SettingsFormSwitch>
             </SettingsFormGrid>
           </div>
 
@@ -483,20 +473,15 @@ export function ChannelHealthSection({
           <div className='flex min-w-0 flex-col gap-4'>
             <h4 className='text-sm font-medium'>{t('Auto-disable rules')}</h4>
             <SettingsFormGrid>
-              <FormField
+              <SettingsFormSwitch
                 control={form.control}
                 name='AutomaticDisableChannelEnabled'
-                render={({ field }) => (
-                  <SettingsFormSwitch
-                    field={field}
-                    label={t('Disable on failure')}
-                  >
-                    {t(
-                      'Apply disable rules to upstream request errors and scheduled or bulk health checks'
-                    )}
-                  </SettingsFormSwitch>
+                label={t('Disable on failure')}
+              >
+                {t(
+                  'Apply disable rules to upstream request errors and scheduled or bulk health checks'
                 )}
-              />
+              </SettingsFormSwitch>
 
               <FormField
                 control={form.control}

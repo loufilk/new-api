@@ -121,20 +121,15 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
             isSaving={updateOption.isPending}
             saveLabel='Save rate limits'
           />
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='ModelRequestRateLimitEnabled'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Enable rate limiting')}
-              >
-                {t(
-                  'This controls model request rate limiting. Web/API route throttling is configured by environment variables and may still return 429.'
-                )}
-              </SettingsFormSwitch>
+            label={t('Enable rate limiting')}
+          >
+            {t(
+              'This controls model request rate limiting. Web/API route throttling is configured by environment variables and may still return 429.'
             )}
-          />
+          </SettingsFormSwitch>
 
           <div className='grid gap-4 md:grid-cols-3'>
             <FormField

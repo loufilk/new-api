@@ -190,17 +190,15 @@ export function QuotaSettingsSection({
               )}
             />
 
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='AffiliateRewardEnabled'
-              render={({ field }) => (
-                <SettingsFormSwitch field={field} label={t('Referral Rewards')}>
-                  {t(
-                    'Reward inviters when referred users complete their first three online balance top-ups'
-                  )}
-                </SettingsFormSwitch>
+              label={t('Referral Rewards')}
+            >
+              {t(
+                'Reward inviters when referred users complete their first three online balance top-ups'
               )}
-            />
+            </SettingsFormSwitch>
 
             <FormField
               control={form.control}

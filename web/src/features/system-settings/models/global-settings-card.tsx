@@ -209,20 +209,15 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
             )}
           />
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='global.pass_through_request_enabled'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Enable Request Passthrough')}
-              >
-                {t(
-                  'Forward requests directly to upstream providers without any post-processing.'
-                )}
-              </SettingsFormSwitch>
+            label={t('Enable Request Passthrough')}
+          >
+            {t(
+              'Forward requests directly to upstream providers without any post-processing.'
             )}
-          />
+          </SettingsFormSwitch>
 
           <FormField
             control={form.control}
@@ -333,17 +328,15 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
 
           <Separator />
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='general_setting.ping_interval_enabled'
-            render={({ field }) => (
-              <SettingsFormSwitch field={field} label={t('Keep-alive Ping')}>
-                {t(
-                  'Periodically send ping frames to keep streaming connections active.'
-                )}
-              </SettingsFormSwitch>
+            label={t('Keep-alive Ping')}
+          >
+            {t(
+              'Periodically send ping frames to keep streaming connections active.'
             )}
-          />
+          </SettingsFormSwitch>
 
           <FormField
             control={form.control}

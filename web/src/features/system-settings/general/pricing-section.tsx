@@ -318,36 +318,26 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
             )}
 
             {showDisplayInCurrencyOption && (
-              <FormField
+              <SettingsFormSwitch
                 control={form.control}
                 name='DisplayInCurrencyEnabled'
-                render={({ field }) => (
-                  <SettingsFormSwitch
-                    field={field}
-                    label={t('Display in Currency')}
-                  >
-                    {displayType === 'TOKENS'
-                      ? t(
-                          'Tokens-only mode will show raw quota values regardless of this toggle.'
-                        )
-                      : t('Show prices in currency instead of quota.')}
-                  </SettingsFormSwitch>
-                )}
-              />
+                label={t('Display in Currency')}
+              >
+                {displayType === 'TOKENS'
+                  ? t(
+                      'Tokens-only mode will show raw quota values regardless of this toggle.'
+                    )
+                  : t('Show prices in currency instead of quota.')}
+              </SettingsFormSwitch>
             )}
 
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='DisplayTokenStatEnabled'
-              render={({ field }) => (
-                <SettingsFormSwitch
-                  field={field}
-                  label={t('Display Token Statistics')}
-                >
-                  {t('Show token usage statistics in the UI')}
-                </SettingsFormSwitch>
-              )}
-            />
+              label={t('Display Token Statistics')}
+            >
+              {t('Show token usage statistics in the UI')}
+            </SettingsFormSwitch>
           </SettingsForm>
         </Form>
       </SettingsSection>

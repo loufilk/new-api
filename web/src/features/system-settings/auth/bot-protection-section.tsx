@@ -95,15 +95,13 @@ export function BotProtectionSection({
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
           />
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='TurnstileCheckEnabled'
-            render={({ field }) => (
-              <SettingsFormSwitch field={field} label={t('Enable Turnstile')}>
-                {t('Protect login and registration with Cloudflare Turnstile')}
-              </SettingsFormSwitch>
-            )}
-          />
+            label={t('Enable Turnstile')}
+          >
+            {t('Protect login and registration with Cloudflare Turnstile')}
+          </SettingsFormSwitch>
 
           <FormField
             control={form.control}

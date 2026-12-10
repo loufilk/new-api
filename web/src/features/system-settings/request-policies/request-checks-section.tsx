@@ -136,15 +136,13 @@ export function RequestChecksSection({
             </AlertDescription>
           </Alert>
           <SettingsControlGroup>
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='CheckSensitiveEnabled'
-              render={({ field }) => (
-                <SettingsFormSwitch field={field} label={t('Enable filtering')}>
-                  {t('Blocks messages when sensitive keywords are detected.')}
-                </SettingsFormSwitch>
-              )}
-            />
+              label={t('Enable filtering')}
+            >
+              {t('Blocks messages when sensitive keywords are detected.')}
+            </SettingsFormSwitch>
 
             <SettingsControlChildren>
               <FormField

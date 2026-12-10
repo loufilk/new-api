@@ -289,20 +289,15 @@ function CanvasIntegrationForm(props: {
               )}
             >
               <SettingsFormGrid>
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='enabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Allow new Canvas authorizations')}
-                    >
-                      {t(
-                        'Turning this off stops new account links. Existing Canvas API keys remain active until revoked in API Keys.'
-                      )}
-                    </SettingsFormSwitch>
+                  label={t('Allow new Canvas authorizations')}
+                >
+                  {t(
+                    'Turning this off stops new account links. Existing Canvas API keys remain active until revoked in API Keys.'
                   )}
-                />
+                </SettingsFormSwitch>
                 <FormField
                   control={form.control}
                   name='site_url'

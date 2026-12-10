@@ -337,17 +337,13 @@ export function PasskeySection(props: PasskeySectionProps) {
             onSave={form.handleSubmit(onSubmit)}
             isSaving={isSaving}
           />
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='passkey.enabled'
-            render={({ field }) => (
-              <SettingsFormSwitch field={field} label={t('Enable Passkey')}>
-                {t(
-                  'Allow users to register and sign in with Passkey (WebAuthn)'
-                )}
-              </SettingsFormSwitch>
-            )}
-          />
+            label={t('Enable Passkey')}
+          >
+            {t('Allow users to register and sign in with Passkey (WebAuthn)')}
+          </SettingsFormSwitch>
 
           <FormField
             control={form.control}
@@ -694,20 +690,15 @@ export function PasskeySection(props: PasskeySectionProps) {
             )}
           />
 
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='passkey.allow_insecure_origin'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Allow Insecure Origins')}
-              >
-                {t(
-                  'Permit Passkey registration on non-HTTPS origins (only recommended for development)'
-                )}
-              </SettingsFormSwitch>
+            label={t('Allow Insecure Origins')}
+          >
+            {t(
+              'Permit Passkey registration on non-HTTPS origins (only recommended for development)'
             )}
-          />
+          </SettingsFormSwitch>
 
           <FormField
             control={form.control}

@@ -486,18 +486,13 @@ export function OAuthSection(props: OAuthSectionProps) {
                     )}
                   </p>
                 </OAuthSetupGuide>
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='GoogleOAuthEnabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Enable Google OAuth')}
-                    >
-                      {t('Allow users to sign in with Google')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Enable Google OAuth')}
+                >
+                  {t('Allow users to sign in with Google')}
+                </SettingsFormSwitch>
                 <FormField
                   control={form.control}
                   name='google.client_id'
@@ -559,18 +554,13 @@ export function OAuthSection(props: OAuthSectionProps) {
                   ]}
                 />
 
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='GitHubOAuthEnabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Enable GitHub OAuth')}
-                    >
-                      {t('Allow users to sign in with GitHub')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Enable GitHub OAuth')}
+                >
+                  {t('Allow users to sign in with GitHub')}
+                </SettingsFormSwitch>
 
                 <FormField
                   control={form.control}
@@ -642,18 +632,13 @@ export function OAuthSection(props: OAuthSectionProps) {
                   ]}
                 />
 
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='discord.enabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Enable Discord OAuth')}
-                    >
-                      {t('Allow users to sign in with Discord')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Enable Discord OAuth')}
+                >
+                  {t('Allow users to sign in with Discord')}
+                </SettingsFormSwitch>
 
                 <FormField
                   control={form.control}
@@ -736,15 +721,13 @@ export function OAuthSection(props: OAuthSectionProps) {
                   ]}
                 />
 
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='oidc.enabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch field={field} label={t('Enable OIDC')}>
-                      {t('Allow users to sign in with OpenID Connect')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Enable OIDC')}
+                >
+                  {t('Allow users to sign in with OpenID Connect')}
+                </SettingsFormSwitch>
 
                 <FormField
                   control={form.control}
@@ -945,18 +928,13 @@ export function OAuthSection(props: OAuthSectionProps) {
                     },
                   ]}
                 />
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='TelegramOAuthEnabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Enable Telegram OAuth')}
-                    >
-                      {t('Allow users to sign in with Telegram')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Enable Telegram OAuth')}
+                >
+                  {t('Allow users to sign in with Telegram')}
+                </SettingsFormSwitch>
 
                 <FormField
                   control={form.control}
@@ -1037,18 +1015,13 @@ export function OAuthSection(props: OAuthSectionProps) {
                   </a>
                 </OAuthSetupGuide>
 
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='LinuxDOOAuthEnabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Enable LinuxDO OAuth')}
-                    >
-                      {t('Allow users to sign in with LinuxDO')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Enable LinuxDO OAuth')}
+                >
+                  {t('Allow users to sign in with LinuxDO')}
+                </SettingsFormSwitch>
 
                 <FormField
                   control={form.control}
@@ -1128,18 +1101,13 @@ export function OAuthSection(props: OAuthSectionProps) {
               </TabsContent>
 
               <TabsContent value='wechat' className={oauthTabContentClassName}>
-                <FormField
+                <SettingsFormSwitch
                   control={form.control}
                   name='WeChatAuthEnabled'
-                  render={({ field }) => (
-                    <SettingsFormSwitch
-                      field={field}
-                      label={t('Enable WeChat Auth')}
-                    >
-                      {t('Allow users to sign in with WeChat')}
-                    </SettingsFormSwitch>
-                  )}
-                />
+                  label={t('Enable WeChat Auth')}
+                >
+                  {t('Allow users to sign in with WeChat')}
+                </SettingsFormSwitch>
 
                 <FormField
                   control={form.control}

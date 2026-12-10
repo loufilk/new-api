@@ -537,20 +537,15 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               }
               defaultUseAutoGroupField={
                 workspacePanel ? null : (
-                  <FormField
+                  <SettingsFormSwitch
                     control={form.control}
                     name='DefaultUseAutoGroup'
-                    render={({ field }) => (
-                      <SettingsFormSwitch
-                        field={field}
-                        label={t('Use Auto for registration-generated keys')}
-                      >
-                        {t(
-                          'Applies only to keys created automatically during registration. Users must select a group when creating a key manually.'
-                        )}
-                      </SettingsFormSwitch>
+                    label={t('Use Auto for registration-generated keys')}
+                  >
+                    {t(
+                      'Applies only to keys created automatically during registration. Users must select a group when creating a key manually.'
                     )}
-                  />
+                  </SettingsFormSwitch>
                 )
               }
               groupSpecialUsableGroup={values.GroupSpecialUsableGroup ?? ''}
@@ -752,20 +747,15 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             />
 
             {!workspacePanel && (
-              <FormField
+              <SettingsFormSwitch
                 control={form.control}
                 name='DefaultUseAutoGroup'
-                render={({ field }) => (
-                  <SettingsFormSwitch
-                    field={field}
-                    label={t('Use Auto for registration-generated keys')}
-                  >
-                    {t(
-                      'Applies only to keys created automatically during registration. Users must select a group when creating a key manually.'
-                    )}
-                  </SettingsFormSwitch>
+                label={t('Use Auto for registration-generated keys')}
+              >
+                {t(
+                  'Applies only to keys created automatically during registration. Users must select a group when creating a key manually.'
                 )}
-              />
+              </SettingsFormSwitch>
             )}
           </SettingsForm>
         )}

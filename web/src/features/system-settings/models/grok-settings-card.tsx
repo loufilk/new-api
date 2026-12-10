@@ -143,28 +143,23 @@ export function GrokSettingsCard(props: Props) {
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
           />
-          <FormField
+          <SettingsFormSwitch
             control={form.control}
             name='grok.violation_deduction_enabled'
-            render={({ field }) => (
-              <SettingsFormSwitch
-                field={field}
-                label={t('Enable violation deduction')}
-              >
-                {t(
-                  'When enabled, violation requests will incur additional charges.'
-                )}{' '}
-                <a
-                  href={XAI_VIOLATION_FEE_DOC_URL}
-                  target='_blank'
-                  rel='noreferrer'
-                  className='underline'
-                >
-                  {t('Official documentation')}
-                </a>
-              </SettingsFormSwitch>
-            )}
-          />
+            label={t('Enable violation deduction')}
+          >
+            {t(
+              'When enabled, violation requests will incur additional charges.'
+            )}{' '}
+            <a
+              href={XAI_VIOLATION_FEE_DOC_URL}
+              target='_blank'
+              rel='noreferrer'
+              className='underline'
+            >
+              {t('Official documentation')}
+            </a>
+          </SettingsFormSwitch>
 
           <FormField
             control={form.control}

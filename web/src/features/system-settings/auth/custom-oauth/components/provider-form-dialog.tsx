@@ -258,15 +258,13 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
           <div className='space-y-4'>
             <h4 className='text-sm font-medium'>{t('Basic Info')}</h4>
 
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='enabled'
-              render={({ field }) => (
-                <SettingsFormSwitch field={field} label={t('Enabled')}>
-                  {t('Allow users to sign in with this provider')}
-                </SettingsFormSwitch>
-              )}
-            />
+              label={t('Enabled')}
+            >
+              {t('Allow users to sign in with this provider')}
+            </SettingsFormSwitch>
 
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
               <FormField

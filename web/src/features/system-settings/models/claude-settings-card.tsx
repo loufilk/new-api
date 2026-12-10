@@ -208,20 +208,15 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
           />
 
           <SettingsControlGroup>
-            <FormField
+            <SettingsFormSwitch
               control={form.control}
               name='claude.thinking_adapter_enabled'
-              render={({ field }) => (
-                <SettingsFormSwitch
-                  field={field}
-                  label={t('Thinking Suffix Adapter')}
-                >
-                  {t(
-                    'Adapt `-thinking`, `-nothinking`, and effort suffixes such as `-high` to Anthropic native thinking behavior while keeping billing predictable. When off, model names are sent upstream unchanged.'
-                  )}
-                </SettingsFormSwitch>
+              label={t('Thinking Suffix Adapter')}
+            >
+              {t(
+                'Adapt `-thinking`, `-nothinking`, and effort suffixes such as `-high` to Anthropic native thinking behavior while keeping billing predictable. When off, model names are sent upstream unchanged.'
               )}
-            />
+            </SettingsFormSwitch>
 
             <FormField
               control={form.control}

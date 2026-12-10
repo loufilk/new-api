@@ -17,10 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { ComponentProps, ReactNode } from 'react'
+import type {
+  ControllerProps,
+  FieldPathByValue,
+  FieldValues,
+} from 'react-hook-form'
 
 import {
   FormControl,
   FormDescription,
+  FormField,
   FormItem,
   FormLabel,
 } from '@/components/ui/form'
@@ -150,26 +156,35 @@ export function SettingsSwitchField({
   )
 }
 
-/** A switch inside FormField uses the same generated label and description IDs as other form controls. */
-export function SettingsFormSwitch({
-  field,
+/** A boolean form field with an accessible label and description. */
+export function SettingsFormSwitch<
+  T extends FieldValues,
+  Name extends FieldPathByValue<T, boolean | undefined>,
+>({
+  control,
+  name,
   label,
   children,
-}: {
-  field: { value: boolean | undefined; onChange: (checked: boolean) => void }
+}: Pick<ControllerProps<T, Name>, 'control' | 'name'> & {
   label: ReactNode
   children: ReactNode
 }) {
   return (
-    <SettingsSwitchItem>
-      <SettingsSwitchContent>
-        <FormLabel>{label}</FormLabel>
-        <FormDescription>{children}</FormDescription>
-      </SettingsSwitchContent>
-      <FormControl>
-        <Switch checked={field.value} onCheckedChange={field.onChange} />
-      </FormControl>
-    </SettingsSwitchItem>
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <SettingsSwitchItem>
+          <SettingsSwitchContent>
+            <FormLabel>{label}</FormLabel>
+            <FormDescription>{children}</FormDescription>
+          </SettingsSwitchContent>
+          <FormControl>
+            <Switch checked={field.value} onCheckedChange={field.onChange} />
+          </FormControl>
+        </SettingsSwitchItem>
+      )}
+    />
   )
 }
 
