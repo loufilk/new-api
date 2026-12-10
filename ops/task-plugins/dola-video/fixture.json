@@ -1,0 +1,181 @@
+{
+  "cases": [
+    {
+      "name": "submit sends the canvas body as JSON with the upstream model",
+      "hook": "buildSubmitRequest",
+      "args": [{
+        "baseUrl": "https://upstream.example",
+        "apiKey": "test-key",
+        "model": "dola2.0",
+        "upstreamModel": "dola2.0",
+        "requestBody": {"model": "dola2.0", "prompt": "a paper boat in a puddle", "seconds": "6", "size": "1280x720", "metadata": {"ratio": "16:9", "generate_audio": true}}
+      }],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "dola2.0", "prompt": "a paper boat in a puddle", "seconds": "6", "size": "1280x720", "metadata": {"ratio": "16:9", "generate_audio": true}}
+      }
+    },
+    {
+      "name": "submit uses a channel-mapped upstream model",
+      "hook": "buildSubmitRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "dola2.0", "upstreamModel": "dola-2.0-video", "requestBody": {"model": "dola2.0", "prompt": "rain"}}],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "dola-2.0-video", "prompt": "rain"}
+      }
+    },
+    {
+      "name": "submit without a prompt is rejected",
+      "hook": "buildSubmitRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "dola2.0", "requestBody": {"model": "dola2.0", "prompt": "  "}}],
+      "expectedError": "field prompt is required"
+    },
+    {
+      "name": "submit response id",
+      "hook": "parseSubmitResponse",
+      "args": [{}, {"body": {"id": "video_123", "object": "video", "status": "queued"}}],
+      "expected": {"taskId": "video_123", "taskData": {"id": "video_123", "object": "video", "status": "queued"}}
+    },
+    {
+      "name": "submit response task_id",
+      "hook": "parseSubmitResponse",
+      "args": [{}, {"body": {"task_id": 42, "status": "submitted"}}],
+      "expected": {"taskId": "42", "taskData": {"task_id": 42, "status": "submitted"}}
+    },
+    {
+      "name": "submit response without an id is rejected",
+      "hook": "parseSubmitResponse",
+      "args": [{}, {"body": {"status": "queued"}}],
+      "expectedError": "task_id is empty"
+    },
+    {
+      "name": "query escapes the upstream id",
+      "hook": "buildQueryRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "taskId": "video/1 2"}],
+      "expected": {"url": "https://upstream.example/v1/videos/video%2F1%202", "method": "GET", "headers": {"Authorization": "Bearer test-key"}}
+    },
+    {
+      "name": "queued",
+      "hook": "parseTaskResult",
+      "args": [{}, {"id": "video_123", "status": "queued", "progress": 0}],
+      "expected": {"status": "QUEUED"}
+    },
+    {
+      "name": "in progress with progress",
+      "hook": "parseTaskResult",
+      "args": [{}, {"id": "video_123", "status": "in_progress", "progress": 42}],
+      "expected": {"status": "IN_PROGRESS", "progress": "42%"}
+    },
+    {
+      "name": "status is case-insensitive",
+      "hook": "parseTaskResult",
+      "args": [{}, {"status": "Running", "progress": "15"}],
+      "expected": {"status": "IN_PROGRESS", "progress": "15%"}
+    },
+    {
+      "name": "completed",
+      "hook": "parseTaskResult",
+      "args": [{}, {"id": "video_123", "status": "completed", "progress": 100}],
+      "expected": {"status": "SUCCESS"}
+    },
+    {
+      "name": "completed with stale progress",
+      "hook": "parseTaskResult",
+      "args": [{}, {"id": "video_123", "status": "completed", "progress": 42}],
+      "expected": {"status": "SUCCESS"}
+    },
+    {
+      "name": "failed with stale progress",
+      "hook": "parseTaskResult",
+      "args": [{}, {"status": "failed", "progress": 30, "error": "upstream busy"}],
+      "expected": {"status": "FAILURE", "reason": "upstream busy"}
+    },
+    {
+      "name": "failed with an error object",
+      "hook": "parseTaskResult",
+      "args": [{}, {"status": "failed", "error": {"code": "moderation_blocked", "message": "prompt rejected"}}],
+      "expected": {"status": "FAILURE", "reason": "prompt rejected"}
+    },
+    {
+      "name": "failed with an error string",
+      "hook": "parseTaskResult",
+      "args": [{}, {"status": "failed", "error": "upstream busy"}],
+      "expected": {"status": "FAILURE", "reason": "upstream busy"}
+    },
+    {
+      "name": "cancelled without details",
+      "hook": "parseTaskResult",
+      "args": [{}, {"status": "cancelled"}],
+      "expected": {"status": "FAILURE", "reason": "task failed"}
+    },
+    {
+      "name": "unknown status",
+      "hook": "parseTaskResult",
+      "args": [{}, {"status": "weird"}],
+      "expected": {"status": "UNKNOWN", "reason": "unrecognized status: weird"}
+    },
+    {
+      "name": "succeeded task lists the video",
+      "hook": "listArtifacts",
+      "args": [{"status": "SUCCESS"}],
+      "expected": [{"key": "video", "type": "video"}]
+    },
+    {
+      "name": "unfinished task lists nothing",
+      "hook": "listArtifacts",
+      "args": [{"status": "IN_PROGRESS"}],
+      "expected": []
+    },
+    {
+      "name": "content download",
+      "hook": "buildContentRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "artifactKey": "video", "upstreamTaskId": "video_123", "clientRequest": {"method": "GET"}}],
+      "expected": {"url": "https://upstream.example/v1/videos/video_123/content", "method": "GET", "headers": {"Authorization": "Bearer test-key"}}
+    },
+    {
+      "name": "content download of an unknown artifact",
+      "hook": "buildContentRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "artifactKey": "thumbnail", "upstreamTaskId": "video_123", "clientRequest": {"method": "GET"}}],
+      "expectedError": "artifact_not_found"
+    },
+    {
+      "name": "decode a JSON text-to-video request",
+      "hook": "protocols",
+      "path": ["openai_video", "decodeRequest"],
+      "args": [{"model": "dola2.0", "body": {"kind": "json", "value": {"model": "dola2.0", "prompt": "rain", "seconds": "6"}}}],
+      "expected": {"kind": "submit", "model": "dola2.0", "action": "text_to_video", "requestBody": {"model": "dola2.0", "prompt": "rain", "seconds": "6"}}
+    },
+    {
+      "name": "decode a JSON image-to-video request",
+      "hook": "protocols",
+      "path": ["openai_video", "decodeRequest"],
+      "args": [{"model": "dola2.0", "body": {"kind": "json", "value": {"model": "dola2.0", "prompt": "rain", "input_reference": "https://img.example/a.png"}}}],
+      "expected": {"kind": "submit", "model": "dola2.0", "action": "image_to_video", "requestBody": {"model": "dola2.0", "prompt": "rain", "input_reference": "https://img.example/a.png"}}
+    },
+    {
+      "name": "multipart requests are rejected",
+      "hook": "protocols",
+      "path": ["openai_video", "decodeRequest"],
+      "args": [{"model": "dola2.0", "body": {"kind": "multipart", "fields": {"prompt": ["rain"]}, "files": []}}],
+      "expectedError": "JSON object required"
+    },
+    {
+      "name": "render returns the stored upstream body",
+      "hook": "protocols",
+      "path": ["openai_video", "render"],
+      "args": [{}, {"task_id": "task_abc", "data": {"id": "video_123", "object": "video", "status": "completed"}}],
+      "expected": {"id": "video_123", "object": "video", "status": "completed"}
+    },
+    {
+      "name": "render without stored data",
+      "hook": "protocols",
+      "path": ["openai_video", "render"],
+      "args": [{}, {"task_id": "task_abc"}],
+      "expected": {"id": "task_abc", "object": "video", "status": "unknown"}
+    }
+  ]
+}

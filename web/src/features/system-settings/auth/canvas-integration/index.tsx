@@ -101,6 +101,7 @@ function canvasFormValues(config: CanvasIntegrationConfig) {
       .filter((uri) => uri !== canvasCallbackUrl(config.site_url))
       .join('\n'),
     allowed_groups: config.allowed_groups.join('\n'),
+    canvas_groups: config.canvas_groups.join('\n'),
     secret: '',
     text_token_enabled: config.text_token_enabled,
     text_token_name: config.text_token_name,
@@ -166,6 +167,7 @@ function CanvasIntegrationForm(props: {
               t('Enter one valid callback URL per line.')
             ),
           allowed_groups: z.string(),
+          canvas_groups: z.string(),
           secret: z
             .string()
             .refine(
@@ -257,6 +259,7 @@ function CanvasIntegrationForm(props: {
           ),
         ],
         allowed_groups: splitLines(values.allowed_groups),
+        canvas_groups: splitLines(values.canvas_groups),
         secret: values.secret.trim() || undefined,
         text_token_enabled: values.text_token_enabled,
         text_token_name: values.text_token_name,
@@ -346,11 +349,11 @@ function CanvasIntegrationForm(props: {
                     <SettingsSwitchItem>
                       <SettingsSwitchContent>
                         <FormLabel>
-                          {t('Allow new Canvas authorizations')}
+                          {t('Enable account linking and Canvas-only groups')}
                         </FormLabel>
                         <FormDescription>
                           {t(
-                            'Turning this off stops new account links. Existing Canvas API keys remain active until revoked in API Keys.'
+                            'Turning this off blocks new account links. Existing members can no longer use Canvas-only groups for new requests. Their API keys remain active, so they can still track submitted tasks and download results.'
                           )}
                         </FormDescription>
                       </SettingsSwitchContent>
@@ -510,7 +513,25 @@ function CanvasIntegrationForm(props: {
                         </FormControl>
                         <FormDescription>
                           {t(
-                            'Leave empty to allow all account groups. Otherwise enter one group name per line.'
+                            'This list controls account linking and access to Canvas-only groups for existing members. Enter one account group per line or leave blank to allow all groups.'
+                          )}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name='canvas_groups'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Canvas-only groups')}</FormLabel>
+                        <FormControl>
+                          <Textarea {...field} rows={3} />
+                        </FormControl>
+                        <FormDescription>
+                          {t(
+                            'Enter one exclusive group per line. The Canvas site can use models in these groups when it sends requests for linked members. Members with an individual grant can still use that group directly.'
                           )}
                         </FormDescription>
                         <FormMessage />
@@ -596,9 +617,9 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
   const config = props.config
   const StatusIcon = config.status === 'ready' ? CheckCircle2 : Info
   const statusLabels = {
-    ready: 'Ready for new authorizations',
-    disabled: 'New authorizations disabled',
-    incomplete: 'Configuration incomplete',
+    ready: t('Canvas integration enabled'),
+    disabled: t('Account linking and Canvas-only groups disabled'),
+    incomplete: t('Configuration incomplete'),
   } as const
   const fieldLabels: Record<string, string> = {
     site_url: 'Canvas website',
@@ -612,7 +633,7 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
       <AlertTitle className='flex flex-wrap items-center gap-2'>
         {t('Saved configuration')}
         <Badge variant={config.status === 'ready' ? 'secondary' : 'outline'}>
-          {t(statusLabels[config.status])}
+          {statusLabels[config.status]}
         </Badge>
       </AlertTitle>
       <AlertDescription className='space-y-1'>

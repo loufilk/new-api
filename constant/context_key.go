@@ -1,5 +1,12 @@
 package constant
 
+const (
+	CanvasLinkSecretHeader = "X-Canvas-Link-Secret"
+	// CanvasLinkProofHeader carries a per-key proof derived from the canvas link
+	// secret; the secret itself is only sent to the exchange endpoint.
+	CanvasLinkProofHeader = "X-Canvas-Link-Proof"
+)
+
 type ContextKey string
 
 const (
@@ -93,6 +100,7 @@ const (
 	// legacy successful-settlement policy or its locally counted usage marker.
 	ContextKeyUpstreamResponseUsageUnconfirmed ContextKey = "upstream_response_usage_unconfirmed"
 
+	ContextKeyCanvasGroups        ContextKey = "canvas_groups"
 	ContextKeyAutoGroup           ContextKey = "auto_group"
 	ContextKeyAutoGroupIndex      ContextKey = "auto_group_index"
 	ContextKeyAutoGroupRetryIndex ContextKey = "auto_group_retry_index"

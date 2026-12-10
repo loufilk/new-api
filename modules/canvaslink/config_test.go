@@ -3,6 +3,7 @@ package canvaslink
 import (
 	"crypto/sha256"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -65,6 +66,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		Enabled:          true,
 		SiteURL:          testSiteURL,
 		AllowedGroups:    []string{"vip", "default"},
+		CanvasGroups:     []string{},
 		TokenName:        "Canvas Studio",
 		CodeTTLSeconds:   60,
 		TextTokenEnabled: true,
@@ -178,4 +180,39 @@ func TestStoredConfigTextTokenCompatibility(t *testing.T) {
 	assert.False(t, reloaded.TextTokenEnabled)
 	assert.Equal(t, "文本", reloaded.TextTokenName)
 	assert.Equal(t, []string{"m1", "m2"}, reloaded.TextModels)
+}
+
+func TestStoredCanvasGroups(t *testing.T) {
+	cfg, err := decodeConfig(`{"version":1}`)
+	require.NoError(t, err)
+	assert.Empty(t, cfg.CanvasGroups)
+	raw, err := encodeConfig(cfg)
+	require.NoError(t, err)
+	assert.NotContains(t, raw, "canvas_groups")
+	cfg.CanvasGroups = []string{" video ", "video", "studio"}
+	require.NoError(t, cfg.normalize(nil))
+	raw, err = encodeConfig(cfg)
+	require.NoError(t, err)
+	cfg, err = decodeConfig(raw)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"video", "studio"}, cfg.CanvasGroups)
+}
+
+func TestCanvasGroupValidation(t *testing.T) {
+	var many []string
+	for i := range 21 {
+		many = append(many, strconv.Itoa(i))
+	}
+	for _, tc := range []struct {
+		name   string
+		groups []string
+	}{
+		{"auto", []string{" auto "}}, {"all", []string{"all"}}, {"empty", []string{" "}},
+		{"oversized", []string{strings.Repeat("界", 43)}}, {"too many", many},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := Config{CanvasGroups: tc.groups}
+			require.Error(t, cfg.normalize(nil))
+		})
+	}
 }

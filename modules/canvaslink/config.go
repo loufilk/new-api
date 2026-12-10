@@ -36,11 +36,12 @@ const (
 )
 
 // Config is an immutable, validated snapshot. Only digests of the server's
-// shared secrets are kept, and model requests never consult this module.
+// shared secrets are kept, including during rotation.
 type Config struct {
 	Enabled        bool
 	SiteURL        string
 	AllowedGroups  []string
+	CanvasGroups   []string
 	TokenName      string
 	CodeTTLSeconds int64
 	// The text token is a second bound key limited to TextModels. Changing
@@ -63,6 +64,7 @@ type storedConfig struct {
 	SiteURL        string   `json:"site_url"`
 	RedirectURIs   []string `json:"redirect_uris"`
 	AllowedGroups  []string `json:"allowed_groups"`
+	CanvasGroups   []string `json:"canvas_groups,omitempty"`
 	TokenName      string   `json:"token_name"`
 	CodeTTLSeconds int64    `json:"code_ttl_seconds"`
 	SecretDigests  []string `json:"secret_digests"`
@@ -192,6 +194,16 @@ func (cfg *Config) normalize(redirects []string) error {
 			return errors.New("allowed_groups contains an oversized group name")
 		}
 	}
+	for _, name := range cfg.CanvasGroups {
+		group := strings.TrimSpace(name)
+		if group == "" || group == "auto" || group == "all" || len(group) > 128 {
+			return errors.New("Canvas group names must be 1 to 128 bytes and cannot be auto or all")
+		}
+	}
+	cfg.CanvasGroups = cleanList(cfg.CanvasGroups)
+	if len(cfg.CanvasGroups) > 20 {
+		return errors.New("Canvas-only groups must not exceed 20 entries")
+	}
 	redirects = cleanList(redirects)
 	if len(redirects) == 0 && cfg.SiteURL != "" {
 		redirects = []string{cfg.suggestedRedirectURI()}
@@ -268,7 +280,7 @@ func (cfg Config) missingFields() []string {
 
 func encodeConfig(cfg Config) (string, error) {
 	stored := storedConfig{Version: 1, Enabled: cfg.Enabled, SiteURL: cfg.SiteURL,
-		RedirectURIs: cfg.redirects(), AllowedGroups: cfg.AllowedGroups,
+		RedirectURIs: cfg.redirects(), AllowedGroups: cfg.AllowedGroups, CanvasGroups: cfg.CanvasGroups,
 		TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds,
 		TextToken: &storedTextToken{Enabled: cfg.TextTokenEnabled, Name: cfg.TextTokenName, Models: cfg.TextModels}}
 	for _, digest := range cfg.secretDigests {
@@ -283,7 +295,7 @@ func decodeConfig(raw string) (Config, error) {
 	if err := common.UnmarshalJsonStr(raw, &stored); err != nil || stored.Version != 1 || len(stored.SecretDigests) > maxSecrets {
 		return Config{}, errors.New("invalid stored canvas link configuration")
 	}
-	cfg := Config{Enabled: stored.Enabled, SiteURL: stored.SiteURL, AllowedGroups: stored.AllowedGroups,
+	cfg := Config{Enabled: stored.Enabled, SiteURL: stored.SiteURL, AllowedGroups: stored.AllowedGroups, CanvasGroups: stored.CanvasGroups,
 		TokenName: stored.TokenName, CodeTTLSeconds: stored.CodeTTLSeconds,
 		TextTokenEnabled: true, TextModels: defaultTextModels()}
 	if stored.TextToken != nil {

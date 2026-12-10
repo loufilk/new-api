@@ -28,6 +28,7 @@ const configSchema = z.object({
   enabled: z.boolean(),
   site_url: z.string(),
   redirect_uris: z.array(z.string()),
+  canvas_groups: z.array(z.string()).default([]),
   allowed_groups: z.array(z.string()),
   token_name: z.string(),
   code_ttl_seconds: z.number().int(),
@@ -53,6 +54,7 @@ export type CanvasIntegrationUpdate = Pick<
   | 'site_url'
   | 'redirect_uris'
   | 'allowed_groups'
+  | 'canvas_groups'
   | 'token_name'
   | 'text_token_enabled'
   | 'text_token_name'

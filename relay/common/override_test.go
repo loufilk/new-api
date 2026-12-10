@@ -2222,7 +2222,9 @@ func TestApplyParamOverrideWithRelayInfoSyncRuntimeHeaders(t *testing.T) {
 func TestApplyParamOverrideWithRelayInfoMixedLegacyAndOperations(t *testing.T) {
 	info := &RelayInfo{
 		RequestHeaders: map[string]string{
-			"Originator": "Codex CLI",
+			"Originator":           "Codex CLI",
+			"X-Canvas-Link-Secret": "gateway-only",
+			"X-Canvas-Link-Proof":  "gateway-only",
 		},
 		ChannelMeta: &ChannelMeta{
 			ParamOverride: map[string]any{
@@ -2230,7 +2232,7 @@ func TestApplyParamOverrideWithRelayInfoMixedLegacyAndOperations(t *testing.T) {
 				"operations": []any{
 					map[string]any{
 						"mode":  "pass_headers",
-						"value": []any{"Originator"},
+						"value": []any{"Originator", "X-Canvas-Link-Secret", "X-Canvas-Link-Proof"},
 					},
 				},
 			},
@@ -2252,6 +2254,8 @@ func TestApplyParamOverrideWithRelayInfoMixedLegacyAndOperations(t *testing.T) {
 	if info.RuntimeHeadersOverride["x-static"] != "legacy-static" {
 		t.Fatalf("expected x-static to be preserved, got: %v", info.RuntimeHeadersOverride["x-static"])
 	}
+	assert.NotContains(t, info.RuntimeHeadersOverride, "x-canvas-link-secret")
+	assert.NotContains(t, info.RuntimeHeadersOverride, "x-canvas-link-proof")
 	if info.RuntimeHeadersOverride["originator"] != "Codex CLI" {
 		t.Fatalf("expected originator header to be passed, got: %v", info.RuntimeHeadersOverride["originator"])
 	}

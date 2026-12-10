@@ -518,6 +518,7 @@ func TokenOrUserAuth() func(c *gin.Context) {
 // 仍然检查令牌 IP 白名单和用户是否被封禁。
 func TokenAuthReadOnly() func(c *gin.Context) {
 	return func(c *gin.Context) {
+		takeCanvasProof(c)
 		key := c.Request.Header.Get("Authorization")
 		if key == "" {
 			common.ApiErrorStatus(c, http.StatusUnauthorized, errors.New(common.TranslateMessage(c, i18n.MsgTokenNotProvided)))
@@ -604,6 +605,7 @@ func KeyDiagnosticTokenAuth(resolve func(*gin.Context) (*model.Token, error)) fu
 
 func relayTokenAuth(resolve func(*gin.Context) (*model.Token, error)) func(c *gin.Context) {
 	return func(c *gin.Context) {
+		proof := takeCanvasProof(c)
 		clearAuthenticatedFiniteKeyRevision(c)
 		groupRead, groupErr := model.BeginGroupConfigRead(c.Request.Context())
 		if groupErr != nil {
@@ -716,12 +718,12 @@ func relayTokenAuth(resolve func(*gin.Context) (*model.Token, error)) func(c *gi
 		}
 
 		userCache.WriteContext(c)
+		applyCanvasGroups(c, proof, token, userCache.Group)
 
 		userGroup := userCache.Group
 		tokenGroup := token.Group
 		if token.SmartRouting {
-			// Only the virtual Auto gate is bypassed. Candidate selection still
-			// intersects every request with the user's live concrete permissions.
+			// Resolve concrete candidates from the authenticated request scope.
 			tokenGroup = "auto"
 		} else if err := service.ValidateTokenRoutingScopeForUser(c.Request.Context(), token.UserId, userGroup, token); err != nil {
 			if !errors.Is(err, service.ErrTokenGroupForbidden) && !errors.Is(err, service.ErrTokenGroupDeprecated) {

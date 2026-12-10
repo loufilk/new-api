@@ -45,7 +45,7 @@ func ShouldCheckRequestSensitive(c *gin.Context) (shouldCheck bool) {
 		return true
 	}
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
-	if userGroup == "" || !IsUserSelectableGroup(userGroup, group) {
+	if userGroup == "" {
 		return true
 	}
 	usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
@@ -54,7 +54,7 @@ func ShouldCheckRequestSensitive(c *gin.Context) (shouldCheck bool) {
 		if !slices.Contains(GetRequestAutoGroups(c, userGroup), group) {
 			return true
 		}
-	} else if tokenGroup != "" && tokenGroup != group {
+	} else if !IsUserSelectableGroup(userGroup, group) || (tokenGroup != "" && tokenGroup != group) {
 		return true
 	}
 	// A fixed administrative channel or stale Auto context cannot borrow an
