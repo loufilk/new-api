@@ -88,29 +88,36 @@ func channelTypePluginModels(channelType int) []string {
 }
 
 func pluginCatalogUniqueModelNames(plugins []*jsplugin.LoadedPlugin) []string {
-	const scanLimit = 16
+	// Budget all occurrences rather than distinct names: a duplicate-heavy
+	// catalog would otherwise perform an unbounded number of linear scans.
+	remaining := 16
+	for _, plugin := range plugins {
+		remaining -= len(plugin.Meta.Models)
+		if remaining < 0 {
+			return pluginCatalogUniqueModelNamesBySet(plugins)
+		}
+	}
+
 	var models []string
-	var seen map[string]struct{}
 	for _, plugin := range plugins {
 		for _, name := range plugin.Meta.Models {
-			if seen == nil {
-				if slices.Contains(models, name) {
-					continue
-				}
-				if len(models) == scanLimit {
-					seen = make(map[string]struct{}, scanLimit+1)
-					for _, previous := range models {
-						seen[previous] = struct{}{}
-					}
-					seen[name] = struct{}{}
-				}
-			} else {
-				if _, exists := seen[name]; exists {
-					continue
-				}
-				seen[name] = struct{}{}
+			if !slices.Contains(models, name) {
+				models = append(models, name)
 			}
-			models = append(models, name)
+		}
+	}
+	return models
+}
+
+func pluginCatalogUniqueModelNamesBySet(plugins []*jsplugin.LoadedPlugin) []string {
+	var models []string
+	seen := make(map[string]struct{})
+	for _, plugin := range plugins {
+		for _, name := range plugin.Meta.Models {
+			if _, exists := seen[name]; !exists {
+				seen[name] = struct{}{}
+				models = append(models, name)
+			}
 		}
 	}
 	return models

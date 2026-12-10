@@ -54,20 +54,17 @@ func TestPluginCatalogUniqueModelNames(t *testing.T) {
 	}
 }
 
-func TestPluginCatalogUniqueModelNamesPromotion(t *testing.T) {
-	for _, distinct := range []int{15, 16, 17, 18} {
-		t.Run(strconv.Itoa(distinct), func(t *testing.T) {
-			want := make([]string, distinct)
-			for i := range want {
-				want[i] = "model-" + strconv.Itoa(distinct-i)
+func TestPluginCatalogUniqueModelNamesCandidateThreshold(t *testing.T) {
+	for _, size := range []int{15, 16, 17, 18} {
+		t.Run(strconv.Itoa(size), func(t *testing.T) {
+			want := []string{"model-2", "model-1", "model-0"}
+			names := make([]string, size)
+			for i := range names {
+				names[i] = want[i%len(want)]
 			}
-			cut := min(16, distinct)
-			next := []string{want[1], want[0], want[cut-1]}
-			next = append(next, want[cut:]...)
-			next = append(next, want[1], want[distinct-1])
 			plugins := []*jsplugin.LoadedPlugin{
-				pluginCatalogModelFixture(want[:cut]...),
-				pluginCatalogModelFixture(next...),
+				pluginCatalogModelFixture(names[:size/2]...),
+				pluginCatalogModelFixture(names[size/2:]...),
 			}
 			if got := pluginCatalogUniqueModelNames(plugins); !slices.Equal(got, want) {
 				t.Fatalf("got %v, want %v", got, want)
