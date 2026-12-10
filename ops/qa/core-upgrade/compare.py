@@ -8,7 +8,7 @@ import re
 from gates import (FORMAL_PROFILE, FORMAL_PROFILE_NAME, cohort_deltas, cohort_evidence,
                    evidence_findings, formal_profile_findings, formal_timing_findings)
 from preflight import verify_build, verify_version
-from reconcile import read_rows, strict_json
+from reconcile import captured_accounting_mode, read_rows, strict_json
 from metrics import latency_evidence
 
 
@@ -42,6 +42,8 @@ def formal_leg_findings(root, provenance):
             if not key or not value or key in runtime:
                 raise ValueError("invalid captured runtime settings")
             runtime[key] = value
+        if captured_accounting_mode(root) == "speed_first":
+            reasons.append("speed_first accounting is diagnostic-only, not formal qualification")
         if any(runtime.get(key) != expected for key, expected in FORMAL_RUNTIME.items()):
             reasons.append("captured runtime settings differ from the fixed formal profile")
         pg = (root / "pg-settings.txt").read_text().splitlines()
@@ -141,10 +143,19 @@ def compare(baseline, candidate, *, formal=False, baseline_sha=None, candidate_s
     for key in LOAD_CONDITIONS:
         if left["arrivals"][key] != right["arrivals"][key]:
             mismatches.append("load." + key)
-    legs, cohort_conditions = {}, {}
+    legs, cohort_conditions, accounting_modes = {}, {}, {}
     for label, root, provenance, record in (("baseline", baseline, a, left), ("candidate", candidate, b, right)):
         arrivals, ledger = record["arrivals"], record["reconciliation"]
         reasons = provenance_findings(root, provenance, record) + evidence_findings(root, record)
+        try:
+            # Pre-mode archives came from the strict-only QA harness. They
+            # cannot be relabelled speed; new declarations are cross-checked.
+            mode = captured_accounting_mode(root) or "strict"
+            accounting_modes[label] = mode
+            if mode == "speed_first" and "QA_BOOTSTRAP" in provenance["binaries"]:
+                reasons.append("speed_first diagnostic requires a fresh binary without bootstrap")
+        except (OSError, TypeError, ValueError):
+            reasons.append("missing or invalid comparison accounting mode")
         if formal:
             reasons += formal_leg_findings(root, provenance)
             if record.get("run_kind") != "fresh-seeded":
@@ -165,6 +176,7 @@ def compare(baseline, candidate, *, formal=False, baseline_sha=None, candidate_s
             reasons.append("invalid raw latency evidence: " + str(exc))
         legs[label] = {"binary_source_commit": record["binary_source_commit"],
                        "blocking_findings": reasons, "arrivals": arrivals,
+                       "accounting_mode": accounting_modes.get(label),
                        "groups": record["groups"], "cohorts_from_raw_first_attempts": cohorts,
                        "latency_from_raw_first_attempts": raw_metrics,
                        "legacy_groups_are_unverified_producer_summaries": True,
@@ -174,8 +186,11 @@ def compare(baseline, candidate, *, formal=False, baseline_sha=None, candidate_s
         for key in LOAD_CONDITIONS:
             if cohort_conditions["baseline"][key] != cohort_conditions["candidate"][key] and "load." + key not in mismatches:
                 mismatches.append("raw_load." + key)
+    if len(accounting_modes) != 2 or accounting_modes["baseline"] != accounting_modes["candidate"]:
+        mismatches.append("accounting_mode")
     comparison_passed = not mismatches and all(not leg["blocking_findings"] for leg in legs.values())
-    deltas = None if mismatches else cohort_deltas(legs["baseline"]["cohorts_from_raw_first_attempts"],
+    # Never publish speed deltas for evidence whose per-ID proof failed.
+    deltas = None if mismatches or ("speed_first" in accounting_modes.values() and not comparison_passed) else cohort_deltas(legs["baseline"]["cohorts_from_raw_first_attempts"],
                                                   legs["candidate"]["cohorts_from_raw_first_attempts"])
     return {"mode": "formal" if formal else "diagnostic", "formal_profile": FORMAL_PROFILE_NAME,
             "formal_profile_required": dict(FORMAL_PROFILE),

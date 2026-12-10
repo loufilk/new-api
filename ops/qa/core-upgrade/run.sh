@@ -7,6 +7,17 @@ ROOT=$(cd "$(dirname "$0")/../../.."; pwd)
 : "${QA_BINARY_REVISION:?full build source SHA required}"
 : "${QA_EVIDENCE:?new durable evidence directory required}"
 [[ "$QA_BINARY" = /* && -x "$QA_BINARY" && "$QA_BINARY_REVISION" =~ ^[0-9a-f]{40}$ && "$QA_EVIDENCE" = /* && ! -e "$QA_EVIDENCE" ]] || exit 2
+# Legacy and formal CORE use strict; speed is a fresh combined diagnostic only.
+CORE_PROFILE=${QA_CORE_PROFILE:-off}
+ACCOUNTING_MODE=${QA_ACCOUNTING_MODE-strict}
+case $ACCOUNTING_MODE in
+ strict) ;;
+ speed_first)
+  if [[ -n ${QA_BOOTSTRAP_BINARY:-} || $CORE_PROFILE != off || ${QA_RESERVATION_MODE:-off} != off ]]; then
+   echo 'speed_first requires fresh combined QA with reservation_mode=off and no bootstrap binary' >&2;exit 2
+  fi ;;
+ *) echo 'unsupported QA accounting mode' >&2;exit 2 ;;
+esac
 if [[ -n ${QA_BOOTSTRAP_BINARY:-} ]]; then [[ "$QA_BOOTSTRAP_BINARY" = /* && -x "$QA_BOOTSTRAP_BINARY" && ${QA_BOOTSTRAP_REVISION:-} =~ ^[0-9a-f]{40}$ ]] || exit 2; fi
 umask 077
 mkdir -p -- "$(dirname -- "$QA_EVIDENCE")"
@@ -20,9 +31,11 @@ export PGCONNECT_TIMEOUT=3
 command -v timeout >/dev/null
 DRAIN_SECONDS=${QA_POST_CLIENT_DRAIN_SECONDS:-90}
 [[ $DRAIN_SECONDS =~ ^[1-9][0-9]{0,2}$ ]] && (( DRAIN_SECONDS <= 300 )) || exit 2
-CORE_PROFILE=${QA_CORE_PROFILE:-off}
 ACCOUNT_CAP=${QA_ACCOUNT_CAP:-0}
 ANALYTICS_PROFILE=${QA_ANALYTICS_PROFILE:-off}
+SPEED_STREAM='newapi:speed:settle:pending'
+SPEED_GROUP='settle-workers'
+SPEED_DLQ="$SPEED_STREAM:dead"
 [[ $CORE_PROFILE = off || $CORE_PROFILE = core-v1 ]] || exit 2
 [[ $ACCOUNT_CAP = 0 || ( $ACCOUNT_CAP = 1 && $CORE_PROFILE = core-v1 ) ]] || exit 2
 [[ $ANALYTICS_PROFILE = off || ( $ANALYTICS_PROFILE = pg-ch-v1 && $CORE_PROFILE = core-v1 && $ACCOUNT_CAP = 1 ) ]] || exit 2
@@ -31,6 +44,7 @@ PROJECTION_ENABLED=false
 if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then PROJECTION_ENABLED=true; fi
 LOCK_SAMPLE=${QA_WALLET_LOCK_TIMING_SAMPLE_PERMILLE:-0}
 [[ $LOCK_SAMPLE =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOCK_SAMPLE <= 1000 )) || exit 2
+printf '{"schema":1,"mode":"%s"}\n' "$ACCOUNTING_MODE" > "$QA_EVIDENCE/accounting-mode.json"
 timed(){ timeout -k 2s "$@"; }
 # Before initdb or any service, bind source, actual binary, versions and seed.
 # A baseline binary may have another SHA; the common harness must still be exact.
@@ -43,8 +57,13 @@ qpsql(){ local budget=$1;shift; PGOPTIONS='-c statement_timeout=8000 -c lock_tim
 loopback_http(){ curl --disable --noproxy '*' --connect-timeout 2 --max-time 3 -fsS "$1"; }
 stop_owned(){
  local pid=$1 deadline=$((SECONDS+$2))
- [[ $pid != 0 ]] || return 0
- kill -TERM "$pid" 2>/dev/null || true
+ if [[ $pid = 0 ]]; then
+  [[ ${4:-optional} != require_signal ]];return
+ fi
+ if ! kill -TERM "$pid" 2>/dev/null && [[ ${4:-optional} = require_signal ]]; then
+  wait "$pid" || true
+  return 1
+ fi
  while kill -0 "$pid" 2>/dev/null; do
   if (( SECONDS >= deadline )); then
    kill -KILL "$pid" 2>/dev/null || true
@@ -74,7 +93,7 @@ for port in (56561,56562,56563,56564,56565,56566,56568):
  q=socket.socket();q.bind(('127.0.0.1',port));s.append(q)
 PY
 postgres --version > "$QA_EVIDENCE/versions.txt";redis-server --version >> "$QA_EVIDENCE/versions.txt";go version >> "$QA_EVIDENCE/versions.txt"
-sha256sum "$QA_BINARY" "$ROOT/ops/qa/core-upgrade/"*.py "$ROOT/ops/qa/core-upgrade/"*.go "$0" > "$QA_EVIDENCE/source-sha256.txt"
+sha256sum "$QA_BINARY" "$ROOT/ops/qa/core-upgrade/"*.py "$ROOT/ops/qa/core-upgrade/"*.go "$ROOT/ops/qa/core-upgrade/export.sql" "$0" > "$QA_EVIDENCE/source-sha256.txt"
 printf '%s\n' "$QA_BINARY_REVISION" > "$QA_EVIDENCE/binary-source-commit.txt"
 timed 15s env -u VERSION "$QA_BINARY" --version > "$QA_EVIDENCE/binary-version.txt"
 git -C "$ROOT" rev-parse HEAD > "$QA_EVIDENCE/source-commit.txt";git -C "$ROOT" diff --binary > "$QA_EVIDENCE/working.patch"
@@ -89,18 +108,45 @@ else
  timed 15s createdb -h127.0.0.1 -p56561 -Uqa coreupgrade
 fi
 redis-server --port 56562 --bind 127.0.0.1 --protected-mode yes --appendonly yes --appendfsync everysec --dir "$QA_EVIDENCE/redis" --daemonize no --pidfile "$QA_EVIDENCE/redis.pid" --logfile "$QA_EVIDENCE/redis.log" & R=$!
-redis_ready=0
+redis_ready=0;REDIS_RUN_ID=''
 for i in $(seq 1 20); do
- if timed 2s redis-cli -h 127.0.0.1 -p 56562 --raw info server 2>/dev/null | tr -d '\r' | grep -Fx "process_id:$R" >/dev/null; then redis_ready=1;break;fi
+ if redis_info=$(timed 2s redis-cli -e -h 127.0.0.1 -p 56562 --raw info server 2>/dev/null | tr -d '\r') &&
+    grep -Fx "process_id:$R" <<< "$redis_info" >/dev/null; then
+  if [[ $ACCOUNTING_MODE = speed_first ]]; then
+   REDIS_RUN_ID=$(sed -n 's/^run_id:\([0-9a-f]\{40\}\)$/\1/p' <<< "$redis_info")
+   [[ $REDIS_RUN_ID =~ ^[0-9a-f]{40}$ ]] || exit 2
+  fi
+  redis_ready=1;break
+ fi
  kill -0 "$R" || exit 2;sleep 0.2
 done
 [[ $redis_ready = 1 ]] || exit 2
+speed_queue(){
+ # Identity and the three fixed read-only observations are from one Redis
+ # invocation. Missing group, socket failure or unexpected identity is invalid.
+ local raw
+ kill -0 "$R" || return 1
+ raw=$(timed "$1" redis-cli -e --json -h 127.0.0.1 -p 56562 EVAL_RO \
+  'local i=redis.call("INFO","server"); local p=redis.call("XPENDING",KEYS[1],ARGV[1]); return {i:match("\r\nprocess_id:(%d+)\r\n"),i:match("\r\nrun_id:([a-f0-9]+)\r\n"),redis.call("XLEN",KEYS[1]),p[1],redis.call("XLEN",KEYS[2])}' \
+  2 "$SPEED_STREAM" "$SPEED_DLQ" "$SPEED_GROUP" 2>/dev/null) || return 1
+ kill -0 "$R" || return 1
+ timed 2s python - "$ROOT/ops/qa/core-upgrade" "$raw" "$R" "$REDIS_RUN_ID" "$2" <<'PY'
+import json,sys
+sys.path.insert(0,sys.argv[1])
+from reconcile import speed_witness,strict_json
+try:
+    witness=speed_witness(strict_json(sys.argv[2]),int(sys.argv[3]),sys.argv[4],sys.argv[5])
+except (TypeError,ValueError):
+    raise SystemExit(1)
+print(json.dumps(witness,separators=(',',':')))
+PY
+}
 qpsql 12s -c 'show server_version; show fsync; show synchronous_commit; show full_page_writes; show max_connections;' > "$QA_EVIDENCE/pg-settings.txt"
 secret=$(openssl rand -hex 32)
 start_app(){
  local binary="${1:-$QA_BINARY}"
  local revision="${2:-$QA_BINARY_REVISION}" version="${3:-$QA_BINARY_VERSION}"
- (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=master NODE_NAME=coreqa-combined HTTP_BIND_ADDRESS=127.0.0.1 PORT=56563 SQL_MAX_OPEN_CONNS=50 SQL_MAX_IDLE_CONNS=20 GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$binary" --port 56563 --log-dir "$QA_EVIDENCE/logs") >> "$QA_EVIDENCE/gateway.log" 2>&1 & A=$!
+ (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=master NODE_NAME=coreqa-combined BILLING_MODE="$ACCOUNTING_MODE" BILLING_HOT_SWITCH_ENABLED=false SPEED_BILLING_STREAM="$SPEED_STREAM" SPEED_BILLING_GROUP="$SPEED_GROUP" HTTP_BIND_ADDRESS=127.0.0.1 PORT=56563 SQL_MAX_OPEN_CONNS=50 SQL_MAX_IDLE_CONNS=20 GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$binary" --port 56563 --log-dir "$QA_EVIDENCE/logs") >> "$QA_EVIDENCE/gateway.log" 2>&1 & A=$!
  local deadline=$((SECONDS+120))
  while (( SECONDS < deadline ));do if loopback_http http://127.0.0.1:56563/api/status > "$QA_EVIDENCE/status.json" 2>/dev/null && kill -0 "$A";then
   timed 10s python "$ROOT/ops/qa/core-upgrade/preflight.py" status --file "$QA_EVIDENCE/status.json" --version "$version" --revision "$revision" > "$QA_EVIDENCE/status-verified.json"; return
@@ -109,7 +155,7 @@ start_app(){
 start_core(){
  local role=$1 port=$2 pid_slot=$3 max_open=10 max_idle=5
  if [[ $role = gateway ]]; then max_open=50;max_idle=20;fi
- (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" BILLING_SHADOW_PROJECTION_ENABLED="$PROJECTION_ENABLED" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
+ (cd "$QA_EVIDENCE";exec env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' REDIS_CONN_STRING='redis://127.0.0.1:56562/0' SESSION_SECRET="$secret" NODE_TYPE=slave NODE_NAME="coreqa-$role" BILLING_MODE=strict BILLING_HOT_SWITCH_ENABLED=false NEWAPI_PROCESS_PROFILE=core-v1 NEWAPI_PROCESS_ROLE="$role" CORE_IM21_MIGRATION_MODE=serve CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" BILLING_ACCOUNT_ADMISSION_CONFIG_JSON="$APP_ADMISSION_CONFIG" BILLING_SHADOW_PROJECTION_ENABLED="$PROJECTION_ENABLED" HTTP_BIND_ADDRESS=127.0.0.1 PORT="$port" SQL_MAX_OPEN_CONNS="$max_open" SQL_MAX_IDLE_CONNS="$max_idle" GOMAXPROCS=4 GIN_MODE=release GLOBAL_API_RATE_LIMIT=12000 GLOBAL_API_RATE_LIMIT_DURATION=60 TRUSTED_PROXIES=none MEMORY_CACHE_ENABLED=true WALLET_LOCK_TIMING_SAMPLE_PERMILLE="$LOCK_SAMPLE" SHUTDOWN_TIMEOUT_SECONDS=180 "$QA_BINARY" --port "$port" --log-dir "$QA_EVIDENCE/$role-logs") >> "$QA_EVIDENCE/$role.log" 2>&1 &
  local pid=$! deadline=$((SECONDS+120))
  printf -v "$pid_slot" '%s' "$pid"
  while (( SECONDS < deadline )); do
@@ -146,7 +192,7 @@ fi
 if [[ $CORE_PROFILE = core-v1 ]]; then
  CORE_RELEASE=$(openssl rand -hex 16)
  for migration_pass in 1 2;do
-  (cd "$QA_EVIDENCE"; timed 180s env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' SESSION_SECRET="$secret" NODE_TYPE=master CORE_IM21_MIGRATION_MODE=migrate CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" GOMAXPROCS=4 GIN_MODE=release SQL_MAX_OPEN_CONNS=10 SQL_MAX_IDLE_CONNS=2 "$QA_BINARY" --log-dir "$QA_EVIDENCE/migrator-logs") > "$QA_EVIDENCE/migration-$migration_pass.log" 2>&1
+  (cd "$QA_EVIDENCE"; timed 180s env -i PATH="$PATH" HOME="$QA_EVIDENCE/home" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" SQL_DSN="$APP_SQL_DSN" LOG_SQL_DSN='' SESSION_SECRET="$secret" NODE_TYPE=master BILLING_MODE=strict BILLING_HOT_SWITCH_ENABLED=false CORE_IM21_MIGRATION_MODE=migrate CORE_IM21_ROLLOUT_MODE=active CORE_IM21_RELEASE_ID="$CORE_RELEASE" GOMAXPROCS=4 GIN_MODE=release SQL_MAX_OPEN_CONNS=10 SQL_MAX_IDLE_CONNS=2 "$QA_BINARY" --log-dir "$QA_EVIDENCE/migrator-logs") > "$QA_EVIDENCE/migration-$migration_pass.log" 2>&1
   snapshot_fixture > "$QA_EVIDENCE/fixture-after-migration-$migration_pass.json"
   cmp "$QA_EVIDENCE/fixture-before-target-start.json" "$QA_EVIDENCE/fixture-after-migration-$migration_pass.json"
  done
@@ -204,6 +250,14 @@ p=pathlib.Path(sys.argv[1]);p.write_text(p.read_text().replace('shadow_sink=disa
 PY
  printf 'analytics_profile=pg-ch-v1 projection_pool_open=2 exporter_pool_open=2 clickhouse_max_threads=2 clickhouse_memory_bytes=1073741824\n' >> "$QA_EVIDENCE/runtime-config.txt"
 fi
+printf 'accounting_mode=%s\n' "$ACCOUNTING_MODE" >> "$QA_EVIDENCE/runtime-config.txt"
+if [[ $ACCOUNTING_MODE = speed_first ]]; then
+ # App, not QA, must create the real group before any offered load.
+ if ! speed_ready=$(speed_queue 5s before_load); then
+  echo 'speed settlement preflight unavailable: owned Redis identity or consumer group not confirmed' >&2;exit 2
+ fi
+ printf '%s\n' "$speed_ready" > "$QA_EVIDENCE/speed-redis-ready.json"
+fi
 cat /proc/meminfo > "$QA_EVIDENCE/meminfo.txt";ulimit -a > "$QA_EVIDENCE/limits.txt";df -h "$QA_EVIDENCE" > "$QA_EVIDENCE/disk.txt"
 LOAD_SECONDS=${QA_SECONDS:-1800};STREAM_SECONDS=${QA_STREAM_SECONDS:-120}
 [[ $LOAD_SECONDS =~ ^[1-9][0-9]{0,4}$ && $STREAM_SECONDS =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOAD_SECONDS<=14400 && STREAM_SECONDS<=3600 )) || exit 2
@@ -247,25 +301,39 @@ while (( SECONDS < deadline ));do
  remaining=$((deadline-SECONDS));sample_budget=$((remaining<12?remaining:12))
  (( sample_budget > 0 )) || break # GNU timeout 0s disables the deadline.
  pending=$(qpsql "${sample_budget}s" -c "$queue_count_sql") || pending=unknown
- projection=unknown;mock_sample='null'
+ projection=unknown;mock_sample='null';speed_sample='null'
  if (( SECONDS < deadline )); then
   remaining=$((deadline-SECONDS));sample_budget=$((remaining<12?remaining:12))
   (( sample_budget > 0 )) && projection=$(projection_count "${sample_budget}s") || projection=unknown
  fi
  if (( SECONDS < deadline )); then mock_sample=$(loopback_http http://127.0.0.1:56564/state) || mock_sample='null';fi
- if values=$(python - "$pending" "$projection" "$mock_sample" "$M" "$QA_EVIDENCE/drain.jsonl" <<'PY'
+ if [[ $ACCOUNTING_MODE = speed_first ]] && (( SECONDS < deadline )); then
+  remaining=$((deadline-SECONDS));sample_budget=$((remaining<5?remaining:5))
+  (( sample_budget > 0 )) && speed_sample=$(speed_queue "${sample_budget}s" pre_shutdown) || speed_sample=null
+ fi
+ if values=$(python - "$pending" "$projection" "$mock_sample" "$M" "$QA_EVIDENCE/drain.jsonl" "$ACCOUNTING_MODE" "$speed_sample" <<'PY'
 import json,sys,time
-pending,projection,raw,mock_pid,path=sys.argv[1:]
+pending,projection,raw,mock_pid,path,mode,redis_raw=sys.argv[1:]
 try:
     mock=json.loads(raw)
 except ValueError:
     mock=None
+try:
+    speed=json.loads(redis_raw)
+except ValueError:
+    speed=None
+valid_speed=isinstance(speed,dict)  # speed_queue validates and normalizes its reply
 valid=isinstance(mock,dict) and mock.get('kind')=='coreqa-mock-v1' and mock.get('pid')==int(mock_pid) and all(type(mock.get(k)) is int and mock[k]>=0 for k in ('active','accepted','peak','received'))
+record={'wall':time.time(),'financial_and_log_pending':int(pending) if pending.isdecimal() else None,'projection_pending':int(projection) if projection.isdecimal() else None,'mock':mock if valid else None}
+if mode == "speed_first":
+    record['speed_settlement']=speed if valid_speed else None
 with open(path,'a') as output:
-    output.write(json.dumps({'wall':time.time(),'financial_and_log_pending':int(pending) if pending.isdecimal() else None,'projection_pending':int(projection) if projection.isdecimal() else None,'mock':mock if valid else None})+'\n')
-if not valid or not pending.isdecimal() or not projection.isdecimal():
+    output.write(json.dumps(record)+'\n')
+if not valid or not pending.isdecimal() or not projection.isdecimal() or (mode == "speed_first" and not valid_speed):
     raise SystemExit(2)
-print(mock['accepted'],int(mock['received']==mock['accepted'] and mock['active']==0 and int(pending)==0 and int(projection)==0))
+quiet=(mock['received']==mock['accepted'] and mock['active']==0 and int(pending)==0 and int(projection)==0
+       and (mode == "strict" or not any(speed['counts'].values())))
+print(mock['accepted'],int(quiet))
 PY
  ); then
   read -r accepted quiet <<< "$values"
@@ -275,10 +343,19 @@ PY
    if (( ready_windows>=2 )); then drain_status=quiet_before_shutdown;break;fi
   else ready_windows=0;prev_accepted=-1;fi
  else ready_windows=0;prev_accepted=-1;fi
+ if [[ $ACCOUNTING_MODE = speed_first && $speed_sample = null ]]; then
+  drain_status=speed_settlement_unobserved;break
+ fi
  sleep 1
 done
 stop_owned "$S" 5 sampler || true;S=0
-gateway_status=0; stop_owned "$A" 195 gateway || gateway_status=$?;A=0
+gateway_status=0
+if [[ $ACCOUNTING_MODE = speed_first ]]; then
+ stop_owned "$A" 195 gateway require_signal || gateway_status=$?
+else
+ stop_owned "$A" 195 gateway || gateway_status=$?
+fi
+A=0
 worker_status=0;admin_status=0
 stop_owned "$W" 195 worker || worker_status=$?;W=0
 stop_owned "$D" 195 admin || admin_status=$?;D=0
@@ -289,7 +366,13 @@ mock_pid=$M
 stop_owned "$M" 8 mock || true;M=0
 
 export_status=0
-(cd "$QA_EVIDENCE"; qpsql 120s < "$ROOT/ops/qa/core-upgrade/export.sql") || export_status=$?
+(cd "$QA_EVIDENCE"; qpsql 120s -v qa_accounting_mode="$ACCOUNTING_MODE" < "$ROOT/ops/qa/core-upgrade/export.sql") || export_status=$?
+if [[ $ACCOUNTING_MODE = speed_first && $export_status = 0 ]]; then
+ if [[ $drain_status != quiet_before_shutdown || $gateway_status != 0 ]] ||
+    ! speed_final=$(speed_queue 5s post_shutdown); then
+  export_status=3
+ fi
+fi
 if [[ $ACCOUNT_CAP = 1 ]]; then
  qpsql 12s < "$ROOT/ops/qa/core-upgrade/admission_snapshot.sql" > "$QA_EVIDENCE/admission-after.json" || export_status=$?
 fi
@@ -317,9 +400,16 @@ with (p/'upstream.jsonl').open() as evidence:
     rows=sum(bool(line.strip()) for line in evidence)
 raise SystemExit(0 if client.get('active_after_drain')==0 and isinstance(mock,dict) and mock.get('kind')=='coreqa-mock-v1' and mock.get('pid')==pid and mock.get('active')==0 and mock.get('received')==mock.get('accepted')==accepted==rows else 1)
 PY
-then printf 'gate=drained\n' >> "$QA_EVIDENCE/drain-status.txt";else printf 'gate=not_drained\n' >> "$QA_EVIDENCE/drain-status.txt";rc=3;fi
+then
+ if [[ $ACCOUNTING_MODE = speed_first ]]; then
+  printf '%s\n' "$speed_final" > "$QA_EVIDENCE/speed-drain-final.json"
+ fi
+ printf 'gate=drained\n' >> "$QA_EVIDENCE/drain-status.txt"
+else
+ printf 'gate=not_drained\n' >> "$QA_EVIDENCE/drain-status.txt";rc=3
+fi
 if (( export_status != 0 )); then echo "Partial evidence: $QA_EVIDENCE";exit 3;fi
-timed 120s python "$ROOT/ops/qa/core-upgrade/reconcile.py" "$QA_EVIDENCE" || rc=$?
+timed 120s python "$ROOT/ops/qa/core-upgrade/reconcile.py" "$QA_EVIDENCE" "$ACCOUNTING_MODE" || rc=3
 timed 120s python "$ROOT/ops/qa/core-upgrade/summarize.py" "$QA_EVIDENCE" > "$QA_EVIDENCE/result-print.json"
 if [[ $ANALYTICS_PROFILE = pg-ch-v1 ]]; then
  timed 120s python "$ROOT/ops/qa/core-upgrade/analytics_evidence.py" "$QA_EVIDENCE" > "$QA_EVIDENCE/analytics-reconciliation.json" || rc=3

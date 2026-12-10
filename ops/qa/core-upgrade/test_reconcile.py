@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from price_oracle import CONTRACT, OPTIONS
-from reconcile import ACCOUNTS, CHANNEL, reconcile
+from reconcile import ACCOUNTS, CHANNEL, reconcile, speed_witness, write_reconciliation
 
 RUN = "123456abcdef"
 
@@ -74,6 +74,46 @@ def export_fixture(clients):
         evidence["tokens-before.jsonl"].append({"id": tid, "user_id": uid, "remain_quota": initial, "used_quota": 0})
         evidence["tokens-after.jsonl"].append({"id": tid, "user_id": uid, "remain_quota": initial-charged[uid], "used_quota": charged[uid]})
     return evidence
+
+
+def declare_accounting(evidence, mode):
+    evidence["accounting-mode.json"] = {"schema": 1, "mode": mode}
+    evidence["runtime-config.txt"] = f"accounting_mode={mode}\nreservation_mode=off core_profile=off account_cap=0\n"
+    evidence["accounting-export.jsonl"] = [{"schema": 1, "mode": mode,
+                                           "legacy_count": len(evidence["receipts.jsonl"]),
+                                           "speed_count": len(evidence.get("speed-receipts.jsonl", []))}]
+    return evidence
+
+
+def speed_fixture(clients):
+    evidence = export_fixture(clients)
+    evidence["receipts.jsonl"] = []
+    evidence["ledger.jsonl"] = []
+    evidence["speed-receipts.jsonl"] = []
+    def witness(phase):
+        return {"source": "online_redis", "phase": phase, "redis_pid": 1234, "redis_run_id": "a" * 40,
+                "keys": {"stream": "newapi:speed:settle:pending", "group": "settle-workers",
+                         "dlq": "newapi:speed:settle:pending:dead"},
+                "counts": {"settlement_stream_length": 0, "consumer_group_pending": 0, "dead_letter_stream_length": 0}}
+    evidence["speed-redis-ready.json"] = witness("before_load")
+    evidence["drain.jsonl"] = [{"speed_settlement": witness("pre_shutdown")} for _ in range(2)]
+    evidence["speed-drain-final.json"] = witness("post_shutdown")
+    for log in evidence["usage.jsonl"]:
+        rid, uid, tid = (log[field] for field in ("request_id", "user_id", "token_id"))
+        event_id = f"speed:settle:{rid}"
+        evidence["speed-receipts.jsonl"].append({
+            "event_id": event_id, "request_id": rid, "user_id": uid, "token_id": tid, "channel_id": CHANNEL,
+            "funding_source": "wallet", "quota": 14, "model_name": "gpt-4o-mini", "use_group": "default",
+            "prompt_tokens": 128, "completion_tokens": 16, "cache_read_tokens": 0,
+            "cache_creation_tokens": 0, "adjustment": False,
+        })
+        evidence["ledger.jsonl"].append(dict(money_row(rid, uid, log["log_id"], -14, "billing_settle",
+                                                         f"speed:{event_id}"), reference_type="speed_relay"))
+        quote = json.loads(log["other"])
+        quote.update(billing_source="wallet", admin_info={"accounting_mode": "speed_first",
+                     "accounting_event": event_id, "accounting_state": "accepted"})
+        log["other"] = json.dumps(quote)
+    return declare_accounting(evidence, "speed_first")
 
 
 def write_export(root, evidence):
@@ -211,6 +251,131 @@ class ReconciliationTest(unittest.TestCase):
         self.assertGreater(result["mismatch_count"], 0)
         result = self.run_fixture(lambda e: e["client.jsonl"][0].pop("request_id"))
         self.assertGreater(result["mismatch_count"], 0)
+
+
+class AccountingModeTest(unittest.TestCase):
+    def setUp(self):
+        self.clients = [client_row(), client_row(account="control")]
+
+    def reconcile_fixture(self, evidence, expected_mode=None):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            write_export(root, evidence)
+            return reconcile(root, expected_mode)
+
+    def test_strict_legacy_and_explicit_speed_modes(self):
+        for mode, fixture in (("strict", declare_accounting(export_fixture(self.clients), "strict")),
+                              ("speed_first", speed_fixture(self.clients))):
+            with self.subTest(mode=mode):
+                result = self.reconcile_fixture(fixture, mode)
+                self.assertEqual((result["mismatch_count"], result["unresolved_count"]), (0, 0))
+                self.assertEqual(result["accounting_mode"], mode)
+                self.assertEqual(result["receipt_states"], {"settled": 2})
+                self.assertEqual(result["paired_first_timings"], 2)
+        self.assertEqual(self.reconcile_fixture(export_fixture(self.clients))["mismatch_count"], 0)
+
+    def test_mode_cannot_be_selected_by_missing_or_other_tables(self):
+        with self.subTest(mode="malformed"):
+            evidence = speed_fixture(self.clients)
+            evidence["accounting-mode.json"]["mode"] = "unexpected"
+            self.assertGreater(self.reconcile_fixture(evidence)["mismatch_count"], 0)
+        with self.subTest(mode="missing"):
+            evidence = speed_fixture(self.clients)
+            del evidence["accounting-mode.json"]
+            self.assertGreater(self.reconcile_fixture(evidence)["mismatch_count"], 0)
+        for mode, evidence in (("strict", speed_fixture(self.clients)),
+                               ("speed_first", declare_accounting(export_fixture(self.clients), "strict"))):
+            with self.subTest(mode=mode):
+                self.assertGreater(self.reconcile_fixture(evidence, mode)["mismatch_count"], 0)
+        for runtime in ("accounting_mode=strict", "accounting_mode=speed_first accounting_mode=speed_first",
+                        "accounting_mode=speed_first reservation_mode=enforce core_profile=off account_cap=0",
+                        "accounting_mode=speed_first reservation_mode=off core_profile=core-v1 account_cap=1"):
+            evidence = speed_fixture(self.clients)
+            evidence["runtime-config.txt"] = runtime
+            self.assertGreater(self.reconcile_fixture(evidence)["mismatch_count"], 0)
+        strict = declare_accounting(export_fixture(self.clients), "strict")
+        strict["accounting-export.jsonl"][0]["speed_count"] = 1
+        self.assertGreater(self.reconcile_fixture(strict, "strict")["mismatch_count"], 0)
+
+    def test_speed_mode_rejects_missing_extra_mixed_or_wrong_evidence(self):
+        def add_receipt(evidence, **updated):
+            evidence["speed-receipts.jsonl"].append(dict(evidence["speed-receipts.jsonl"][0], **updated))
+            evidence["accounting-export.jsonl"][0]["speed_count"] += 1
+
+        def change_log_state(evidence):
+            log = evidence["usage.jsonl"][0]
+            quote = json.loads(log["other"])
+            quote["admin_info"]["accounting_state"] = "failed"
+            log["other"] = json.dumps(quote)
+
+        def wrong_price_with_matching_books(evidence):
+            evidence["speed-receipts.jsonl"][0]["quota"] = 15
+            evidence["ledger.jsonl"][0]["delta"] = -15
+            evidence["usage.jsonl"][0]["quota"] = 15
+            evidence["balances-after.csv"] = "5301|999985|999985|0|0|15\n5302|999986|999986|0|0|14\n"
+            evidence["tokens-after.jsonl"][0].update(remain_quota=999985, used_quota=15)
+
+        for name, damage in (
+            ("missing", lambda e: e["speed-receipts.jsonl"].pop()),
+            ("empty", lambda e: e["speed-receipts.jsonl"].clear()),
+            ("missing independent snapshot", lambda e: e.pop("accounting-export.jsonl")),
+            ("foreign request", lambda e: add_receipt(e, request_id="extra", event_id="speed:settle:extra")),
+            ("second durable copy of retry", add_receipt),
+            ("new event for existing request", lambda e: add_receipt(e, event_id="speed:adjust:hot-0")),
+            ("adjustment", lambda e: e["speed-receipts.jsonl"][0].update(adjustment=True)),
+            ("wrong user", lambda e: e["speed-receipts.jsonl"][0].update(user_id=5302)),
+            ("wrong key", lambda e: e["speed-receipts.jsonl"][0].update(token_id=5402)),
+            ("wrong source", lambda e: e["speed-receipts.jsonl"][0].update(funding_source="subscription")),
+            ("wrong amount", lambda e: e["speed-receipts.jsonl"][0].update(quota=15)),
+            ("legacy row mixed in", lambda e: e["receipts.jsonl"].append(owner_row("hot-0", 5301, 5401))),
+            ("display rejected enqueue", change_log_state),
+            ("ledger retry duplicated", lambda e: e["ledger.jsonl"].append(dict(e["ledger.jsonl"][0], ledger_id=3))),
+            ("nonzero final PEL", lambda e: e["speed-drain-final.json"]["counts"].update(consumer_group_pending=1)),
+            ("wrong final PID", lambda e: e["speed-drain-final.json"].update(redis_pid=1235)),
+            ("same PID different run", lambda e: e["speed-drain-final.json"].update(redis_run_id="b" * 40)),
+            ("wrong group", lambda e: e["speed-drain-final.json"]["keys"].update(group="other")),
+            ("missing before load", lambda e: e.pop("speed-redis-ready.json")),
+            ("one zero at pre-shutdown", lambda e: e["drain.jsonl"].pop()),
+            ("malformed earlier sample", lambda e: e["drain.jsonl"].insert(0, {"speed_settlement": None})),
+            ("offline queue not observed", lambda e: e["speed-drain-final.json"].update(source="offline")),
+        ):
+            with self.subTest(case=name):
+                evidence = speed_fixture(self.clients)
+                damage(evidence)
+                result = self.reconcile_fixture(evidence, "speed_first")
+                self.assertGreater(result["mismatch_count"] + result["unresolved_count"], 0)
+        evidence = speed_fixture(self.clients)
+        wrong_price_with_matching_books(evidence)
+        self.assertIn("charge_differs_from_independent_price_oracle",
+                      [error["reason"] for error in self.reconcile_fixture(evidence, "speed_first")["errors"]])
+
+    def test_live_redis_reply_requires_identity_named_counts_and_zero_post_shutdown(self):
+        pid, run_id = 1234, "a" * 40
+        raw = [str(pid), run_id, 3, 1, 2]
+        self.assertEqual(speed_witness(raw, pid, run_id, "before_load")["counts"],
+                         {"settlement_stream_length": 3, "consumer_group_pending": 1, "dead_letter_stream_length": 2})
+        for reply, phase in ((raw, "post_shutdown"), (None, "pre_shutdown"),
+                             (["1235", run_id, 0, 0, 0], "pre_shutdown"),
+                             ([str(pid), "b" * 40, 0, 0, 0], "pre_shutdown"),
+                             ([str(pid), run_id, 0, False, 0], "pre_shutdown"),
+                             ([str(pid), run_id, 0, -1, 0], "pre_shutdown")):
+            with self.subTest(reply=reply, phase=phase), self.assertRaises(ValueError):
+                speed_witness(reply, pid, run_id, phase)
+
+    def test_speed_unsent_client_is_not_a_partial_success(self):
+        evidence = speed_fixture(self.clients + [client_row(1, outcome="generator_unsent",
+                                                             request_id=None, upstream_attempt_id=None)])
+        result = self.reconcile_fixture(evidence, "speed_first")
+        self.assertEqual(result["unresolved_count"], 1)
+
+    def test_original_failed_report_cannot_be_overwritten(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            original = b'{"mismatch_count":91800}\n'
+            (root / "reconciliation.json").write_bytes(original)
+            with self.assertRaises(FileExistsError):
+                write_reconciliation(root, {"mismatch_count": 0})
+            self.assertEqual((root / "reconciliation.json").read_bytes(), original)
 
 
 if __name__ == "__main__":

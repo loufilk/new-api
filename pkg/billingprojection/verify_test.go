@@ -230,6 +230,38 @@ func TestVerifySampleRecomputesHashAndComparesWholeTuple(t *testing.T) {
 	}
 }
 
+func TestVerifySampleRejectsBalancedDifferences(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func([]Event)
+		want   error
+	}{
+		{"equal count and total but different ID", func(rows []Event) {
+			rows[0].RequestID = "balanced-fixture-other-id"
+		}, ErrVerifyUnexpected},
+		{"equal count and total but different per-ID quota", func(rows []Event) {
+			rows[0].ActualQuota, rows[1].ActualQuota = rows[1].ActualQuota, rows[0].ActualQuota
+		}, ErrVerifyConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cohort, pg, ch := verifyFixtureReadPair(t, verifyFixtureOptions())
+			tc.mutate(ch.Rows)
+			for i := range ch.Rows {
+				if err := ch.Rows[i].Seal(); err != nil {
+					t.Fatal("invalid balanced synthetic fixture")
+				}
+			}
+			if len(ch.Rows) != len(pg.Rows) || ch.Rows[0].ActualQuota+ch.Rows[1].ActualQuota != pg.Rows[0].ActualQuota+pg.Rows[1].ActualQuota {
+				t.Fatal("fixture must preserve count and total quota")
+			}
+			got, err := VerifySample(cohort, pg, ch)
+			if !errors.Is(err, tc.want) || got != (VerifyResult{}) {
+				t.Fatal("matching aggregate totals masked a per-ID difference")
+			}
+		})
+	}
+}
+
 func TestVerifySampleDiagnosticFormsRedactEvidence(t *testing.T) {
 	opt := verifyFixtureOptions()
 	cohort, pg, ch := verifyFixtureReadPair(t, opt)

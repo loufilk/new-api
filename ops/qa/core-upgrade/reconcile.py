@@ -18,6 +18,14 @@ ATTEMPT = re.compile(r"chatcmpl-coreqa-[0-9a-f]{32}")
 REQUEST = re.compile(r"[A-Za-z0-9_-]{1,64}")
 FIXTURE = re.compile(r"coreqa:[0-9a-f]{12}:(hot|control):(short|long):(0|[1-9][0-9]*)")
 OUTCOMES = {"success", "gateway_reject", "stream_failure", "client_error", "generator_unsent"}
+ACCOUNTING_MODES = ("strict", "speed_first")
+SPEED_KEYS = {"stream": "newapi:speed:settle:pending", "group": "settle-workers",
+              "dlq": "newapi:speed:settle:pending:dead"}
+SPEED_COUNTS = ("settlement_stream_length", "consumer_group_pending", "dead_letter_stream_length")
+SPEED_RUN_ID = re.compile(r"[0-9a-f]{40}")
+SPEED_RECEIPT_FIELDS = {"event_id", "request_id", "user_id", "token_id", "channel_id", "funding_source", "quota",
+                        "model_name", "use_group", "prompt_tokens", "completion_tokens", "cache_read_tokens",
+                        "cache_creation_tokens", "adjustment"}
 
 
 def strict_json(data):
@@ -62,6 +70,142 @@ def unique_rows(rows, key, valid):
             raise ValueError("missing, invalid or duplicate " + key)
         out[value] = row
     return out
+
+
+def captured_accounting_mode(root):
+    """Return None only for evidence from the historical strict-only harness."""
+    declaration = root / "accounting-mode.json"
+    runtime = root / "runtime-config.txt"
+    settings = runtime.read_text().split() if runtime.exists() else []
+    modes = [item.partition("=")[2] for item in settings
+             if item.partition("=")[0] == "accounting_mode"]
+    if not declaration.exists():
+        if modes or any((root / name).exists() for name in (
+                "accounting-export.jsonl", "speed-receipts.jsonl", "speed-redis-ready.json",
+                "speed-drain-final.json")):
+            raise ValueError("missing harness accounting declaration")
+        return None
+    manifest = strict_json(declaration.read_text())
+    if (type(manifest) is not dict or set(manifest) != {"schema", "mode"}
+            or not integer(manifest["schema"], 1, 1) or manifest["mode"] not in ACCOUNTING_MODES
+            or modes != [manifest["mode"]]):
+        raise ValueError("runtime accounting mode does not match launch declaration")
+    if manifest["mode"] == "speed_first":
+        for key, expected in (("reservation_mode", "off"), ("core_profile", "off"), ("account_cap", "0")):
+            observed = [item.partition("=")[2] for item in settings if item.partition("=")[0] == key]
+            if observed != [expected]:
+                raise ValueError("speed diagnostic requires combined reservation-off runtime")
+    return manifest["mode"]
+
+
+def speed_witness(raw, pid, run_id, phase):
+    """Normalize only the fixed live script reply, connected to the owned Redis."""
+    if (not integer(pid, 1, QUOTA_MAX) or not valid_id(run_id, SPEED_RUN_ID)
+            or phase not in ("before_load", "pre_shutdown", "post_shutdown")
+            or type(raw) is not list or len(raw) != 5 or raw[:2] != [str(pid), run_id]
+            or not all(integer(n, 0, WALLET_MAX) for n in raw[2:])
+            or (phase == "post_shutdown" and any(raw[2:]))):
+        raise ValueError("invalid owned speed settlement queue observation")
+    return {"source": "online_redis", "phase": phase, "redis_pid": pid, "redis_run_id": run_id,
+            "keys": SPEED_KEYS, "counts": dict(zip(SPEED_COUNTS, raw[2:]))}
+
+
+def check_speed_drain(root):
+    before = strict_json((root / "speed-redis-ready.json").read_text())
+    final = strict_json((root / "speed-drain-final.json").read_text())
+    if type(before) is not dict:
+        raise ValueError("missing owned speed settlement identity")
+    pid, run_id = before.get("redis_pid"), before.get("redis_run_id")
+
+    def check(observed, phase):
+        counts = observed.get("counts") if type(observed) is dict else None
+        if type(counts) is not dict or set(counts) != set(SPEED_COUNTS):
+            raise ValueError("missing speed settlement counts")
+        expected = speed_witness([str(pid), run_id, *(counts[name] for name in SPEED_COUNTS)], pid, run_id, phase)
+        if (not integer(observed.get("redis_pid"), pid, pid) or observed != expected):
+            raise ValueError("speed settlement witness or Redis identity changed")
+        return not any(counts.values())
+
+    check(before, "before_load")
+    samples = [check(row.get("speed_settlement"), "pre_shutdown") for row in read_rows(root, "drain.jsonl")]
+    if len(samples) < 2 or not all(samples[-2:]) or not check(final, "post_shutdown"):
+        raise ValueError("speed settlement stream, PEL and DLQ did not prove empty")
+
+
+def accounting_receipts(root, expected_mode, counts):
+    # Old callers retain strict-only replay. New evidence must bind the explicit
+    # launch mode to captured runtime and raw PG receipts, never table availability.
+    captured = captured_accounting_mode(root)
+    declared = captured is not None
+    mode = captured or "strict"
+    if declared:
+        counts["accounting_mode"] = mode
+    if expected_mode is not None and captured != expected_mode:
+        raise ValueError("accounting mode does not match launch declaration")
+    legacy = read_rows(root, "receipts.jsonl")
+    speed_path = root / "speed-receipts.jsonl"
+    drain_path = root / "speed-drain-final.json"
+    attest_path = root / "accounting-export.jsonl"
+    speed = []
+    if mode == "speed_first":
+        if legacy:
+            raise ValueError("strict owner rows in a speed-only run")
+        speed = read_rows(root, speed_path.name)
+        if not speed or any(set(row) != SPEED_RECEIPT_FIELDS for row in speed):
+            raise ValueError("empty or malformed speed receipt export")
+        unique_rows(speed, "event_id", lambda value: type(value) is str and 1 <= len(value) <= 128)
+        check_speed_drain(root)
+    elif speed_path.exists() or drain_path.exists() or (root / "speed-redis-ready.json").exists():
+        raise ValueError("unexpected speed artifacts in a strict run")
+    if declared or attest_path.exists():
+        exported = read_rows(root, attest_path.name)
+        if len(exported) != 1:
+            raise ValueError("missing or duplicate accounting export attestation")
+        snapshot = exported[0]
+        if (set(snapshot) != {"schema", "mode", "legacy_count", "speed_count"}
+                or not integer(snapshot["schema"], 1, 1) or snapshot["mode"] != mode
+                or not integer(snapshot["legacy_count"], len(legacy), len(legacy))
+                or not integer(snapshot["speed_count"], len(speed), len(speed))):
+            raise ValueError("accounting export is mixed, truncated or misbound")
+    if mode == "speed_first":
+        # Project only fields shared by the checks below. "settled" here means
+        # a durable speed receipt, not a synthesized strict hold or owner row.
+        return mode, [dict(row, state="settled", actual_quota=row["quota"]) for row in speed]
+    return mode, legacy
+
+
+def check_speed_owner(row, rid, uid, tid):
+    return (integer(row.get("user_id"), uid, uid) and integer(row.get("token_id"), tid, tid)
+            and row.get("funding_source") == "wallet" and row.get("event_id") == f"speed:settle:{rid}"
+            and row.get("adjustment") is False and integer(row.get("quota"), 1)
+            and integer(row.get("channel_id"), CHANNEL, CHANNEL)
+            and integer(row.get("cache_read_tokens"), 0, 0) and integer(row.get("cache_creation_tokens"), 0, 0))
+
+
+def speed_wallet_operation(rows, rid, uid, actual, event_id):
+    if len(rows) != 1:
+        return False
+    row = rows[0]
+    return (integer(row.get("user_id"), uid, uid) and row.get("account") == "paid"
+            and row.get("reference_type") == "speed_relay" and row.get("reference_id") == rid
+            and row.get("operation") == "debit" and row.get("reason") == "billing_settle"
+            and integer(row.get("delta"), -actual, -actual)
+            and row.get("idempotency_key") == "speed:" + event_id)
+
+
+def check_usage_accounting(mode, receipt, log, quote):
+    admin = quote.get("admin_info", {})
+    if type(admin) is not dict:
+        return False
+    fields = {"accounting_mode", "accounting_event", "accounting_state"}
+    if mode == "strict":
+        return not (fields.intersection(admin) or fields.intersection(quote))
+    return (not fields.intersection(quote) and admin.get("accounting_mode") == "speed_first"
+            and admin.get("accounting_event") == receipt["event_id"] and admin.get("accounting_state") == "accepted"
+            and quote.get("billing_source") == "wallet"
+            and receipt["model_name"] == log["model_name"] and receipt["use_group"] == log["group"]
+            and all(integer(receipt[key]) and receipt[key] == log[key]
+                    for key in ("prompt_tokens", "completion_tokens")))
 
 
 def check_owner(row, uid, tid):
@@ -121,14 +265,16 @@ def read_balances(root, name):
     return out
 
 
-def _reconcile(root, errors, unresolved, counts, extra):
+def _reconcile(root, errors, unresolved, counts, extra, expected_mode):
     def problem(reason, rid=None, fid=None):
         errors.append({"fixture_id": fid if valid_id(fid, FIXTURE) else None,
                        "request_id": rid if valid_id(rid, REQUEST) else None, "reason": reason})
 
     clients = read_rows(root, "client.jsonl")
     upstream = read_rows(root, "upstream.jsonl")
-    receipts = read_rows(root, "receipts.jsonl")
+    mode, receipts = accounting_receipts(root, expected_mode, counts)
+    if not clients:
+        raise ValueError("empty client export")
     ledger = read_rows(root, "ledger.jsonl")
     usage = read_rows(root, "usage.jsonl")
     counts["clients"] = len(clients)
@@ -221,9 +367,11 @@ def _reconcile(root, errors, unresolved, counts, extra):
         if error_trace_by_id[rid] and (not tied or any(
                 not valid_id(trace, ATTEMPT) or trace != echo for trace in error_trace_by_id[rid])):
             problem("error_log_reveals_unmatched_upstream_attempt", rid, fid)
-        if r is not None and not check_owner(r, uid, tid):
-            problem("original_account_key_or_funding_mismatch", rid, fid)
-            continue
+        if r is not None:
+            owner_ok = check_speed_owner(r, rid, uid, tid) if mode == "speed_first" else check_owner(r, uid, tid)
+            if not owner_ok:
+                problem("original_account_key_or_funding_mismatch", rid, fid)
+                continue
         if outcome == "success":
             counts["success_checked"] += 1
             if rid is None or not integer(c.get("status"), 200, 200) or c.get("terminal") is not True:
@@ -234,7 +382,9 @@ def _reconcile(root, errors, unresolved, counts, extra):
                 problem("missing_settled_receipt", rid, fid)
                 continue
             actual = r["actual_quota"]
-            if not wallet_operations(rows, rid, uid, r["source_held"], actual, False):
+            money_ok = (speed_wallet_operation(rows, rid, uid, actual, r["event_id"]) if mode == "speed_first"
+                        else wallet_operations(rows, rid, uid, r["source_held"], actual, False))
+            if not money_ok:
                 problem("settlement_signed_operations_mismatch", rid, fid)
             if len(logs) != 1:
                 problem("usage_log_missing_duplicate_or_wrong_amount", rid, fid)
@@ -248,6 +398,8 @@ def _reconcile(root, errors, unresolved, counts, extra):
             if len(mock) == 1 and tied:
                 try:
                     quote = strict_json(log["other"])
+                    if not check_usage_accounting(mode, r, log, quote):
+                        problem("usage_accounting_mode_or_receipt_mismatch", rid, fid)
                     stream = quote.get("admin_info", {}).get("stream_diagnostics", {})
                     if stream.get("upstream_request_id", echo) != echo:
                         problem("usage_upstream_attempt_mismatch", rid, fid)
@@ -266,15 +418,18 @@ def _reconcile(root, errors, unresolved, counts, extra):
         elif outcome == "gateway_reject" and rid is not None and integer(c.get("status"), 400, 599):
             # Paid-only full reversal is allowed, but a made-up net-zero pair,
             # settled zero-usage row, wrong key/source or retained hold is not.
-            if logs or (r is None and rows) or (r is not None and (
-                r.get("state") != "refunded" or r["actual_quota"] != 0
-                or not wallet_operations(rows, rid, uid, r["source_held"], 0, True)
-            )):
+            if mode == "speed_first":
+                financial_clear = r is None and not rows
+            else:
+                financial_clear = ((r is None and not rows) or (r is not None
+                                   and r.get("state") == "refunded" and r["actual_quota"] == 0
+                                   and wallet_operations(rows, rid, uid, r["source_held"], 0, True)))
+            if logs or not financial_clear:
                 problem("undispatched_reject_not_financially_clear", rid, fid)
             else:
                 counts["undispatched_rejects_checked"] += 1
-        elif outcome == "generator_unsent" and rid is None:
-            continue   # the independent load gate rejects every missed start
+        elif outcome == "generator_unsent" and rid is None and mode == "strict":
+            continue   # the legacy independent load gate rejects every missed start
         else:
             unresolved.append({"fixture_id": fid, "request_id": rid, "outcome": outcome,
                                "state": state_of(r)})
@@ -323,13 +478,13 @@ def _reconcile(root, errors, unresolved, counts, extra):
             unresolved.append({"request_id": rid, "state": state_of(r)})
 
 
-def reconcile(directory):
+def reconcile(directory, expected_mode=None):
     errors, unresolved, extra = [], [], []
     counts = {"evidence_schema": SCHEMA, "success_checked": 0, "clients": 0,
               "upstream_calls": 0, "receipt_states": {}, "paired_first_timings": 0,
               "undispatched_rejects_checked": 0}
     try:
-        _reconcile(pathlib.Path(directory), errors, unresolved, counts, extra)
+        _reconcile(pathlib.Path(directory), errors, unresolved, counts, extra, expected_mode)
     except (OSError, KeyError, TypeError, ValueError, OverflowError) as exc:
         # No raw DSN, raw JSON or identifying record is emitted from exceptions.
         errors.append({"reason": "invalid_or_incomplete_reconciliation_evidence", "type": type(exc).__name__})
@@ -340,8 +495,20 @@ def reconcile(directory):
             "errors": errors, "unresolved": unresolved}
 
 
+def write_reconciliation(directory, result):
+    # Do not rewrite an earlier failed or successful run's audit result.
+    encoded = json.dumps(result, indent=2, allow_nan=False)
+    with pathlib.Path(directory, "reconciliation.json").open("x") as output:
+        output.write(encoded + "\n")
+
+
 if __name__ == "__main__":
-    result = reconcile(sys.argv[1])
-    pathlib.Path(sys.argv[1], "reconciliation.json").write_text(json.dumps(result, indent=2, allow_nan=False))
+    if len(sys.argv) not in (2, 3):
+        sys.exit("usage: reconcile.py EVIDENCE_DIR [EXPECTED_ACCOUNTING_MODE]")
+    result = reconcile(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
+    try:
+        write_reconciliation(sys.argv[1], result)
+    except FileExistsError:
+        sys.exit("reconciliation already exists; original evidence left unchanged")
     print(json.dumps(result, allow_nan=False))
     sys.exit(1 if result["mismatch_count"] or result["unresolved_count"] else 0)

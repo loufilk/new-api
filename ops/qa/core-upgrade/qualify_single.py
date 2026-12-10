@@ -14,7 +14,7 @@ from gates import (cohort_evidence, evidence_findings, formal_cohort_findings,
                    formal_profile_findings, formal_timing_findings)
 from metrics import latency_evidence
 from preflight import verify_version
-from reconcile import read_rows, strict_json
+from reconcile import captured_accounting_mode, read_rows, strict_json
 from summarize import summarize_pg_samples
 
 
@@ -29,6 +29,8 @@ def integrated_runtime_findings(root, provenance):
         runtime[key] = value
     expected = {**FORMAL_RUNTIME, **ANALYTICS_RUNTIME, "reservation_mode": "enforce", "core_profile": "core-v1",
                 "account_cap": "1", "worker_pool_open": "10", "admin_pool_open": "10", "wallet_lock_sample_per_mille": "0"}
+    if captured_accounting_mode(root) == "speed_first":
+        findings.append("speed_first accounting is diagnostic-only, not formal qualification")
     if any(runtime.get(key) != value for key, value in expected.items()):
         findings.append("captured runtime settings differ from the integrated formal profile")
     pg = (root / "pg-settings.txt").read_text().splitlines()

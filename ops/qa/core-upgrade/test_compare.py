@@ -8,11 +8,12 @@ from compare import FORMAL_BASELINE_REVISION, FORMAL_HARNESS_FILES, FORMAL_RUNTI
 from gates import FORMAL_PROFILE
 import test_gates
 from reconcile import reconcile
-from test_reconcile import export_fixture, write_export
+from qualify_single import integrated_runtime_findings
+from test_reconcile import declare_accounting, export_fixture, speed_fixture, write_export
 
 
 class ComparisonTest(unittest.TestCase):
-    def pair(self, mutate=lambda _: None, *, formal=False, pins=None, alias=False):
+    def pair(self, mutate=lambda _: None, *, formal=False, pins=None, alias=False, modes=(None, None)):
         h, a, b = "a" * 40, FORMAL_BASELINE_REVISION, "c" * 40
 
         def binary(revision):
@@ -34,7 +35,13 @@ class ComparisonTest(unittest.TestCase):
                                          "arrival_seconds": 60, "unissued_after_stop": 0, "active_after_drain": 0},
                             "reconciliation": {"mismatch_count": 0, "unresolved_count": 0, "clients": 100, "success_checked": 100},
                             "groups": {}, "resources": {}}}
-        fixture.update(export_fixture(test_gates.LoadGateTest().raw_sample()[1]))
+        def accounting_fixture(clients, mode):
+            if mode == "speed_first":
+                return speed_fixture(clients)
+            legacy = export_fixture(clients)
+            return declare_accounting(legacy, "strict") if mode == "strict" else legacy
+
+        fixture.update(accounting_fixture(test_gates.LoadGateTest().raw_sample()[1], modes[0]))
         fixture.update({"drain-status.txt": "pre_shutdown=quiet_before_shutdown\nload_exit=0\ngateway_exit=0\nexport_exit=0\ngate=drained\n",
                         "unresolved-owners.jsonl": "", "pending-projection.jsonl": "",
                         "mock-final.json": {"kind": "coreqa-mock-v1", "pid": 1, "active": 0, "received": 100, "accepted": 100}})
@@ -57,7 +64,19 @@ class ComparisonTest(unittest.TestCase):
             row["fixture_id"] = row["fixture_id"].replace("123456abcdef", "abcdef123456", 1)
             row["request_id"] = "other-" + row["request_id"]
             row["upstream_attempt_id"] = f"chatcmpl-coreqa-{20000+n:032x}"
-        right.update(export_fixture(new_clients))
+        if modes[0] is not None:
+            # New accounting mode fixtures model independently sealed right-leg
+            # receipts, witnesses and capture IDs, with no cross-mode leftovers.
+            for name in accounting_fixture([], modes[0]):
+                right.pop(name, None)
+        right.update(accounting_fixture(new_clients, modes[1]))
+        if modes != (None, None):
+            with tempfile.TemporaryDirectory() as pristine:
+                write_export(pathlib.Path(pristine), right)
+                exact = reconcile(pristine)
+                self.assertEqual((exact["mismatch_count"], exact["unresolved_count"]), (0, 0), exact["errors"])
+            right["reconciliation.json"] = exact
+            right["result.json"]["reconciliation"] = copy.deepcopy(exact)
         right["client.summary.json"]["run"] = right["result.json"]["arrivals"]["run"] = "abcdef123456"
         mutate(right)
         with tempfile.TemporaryDirectory() as temporary:
@@ -66,7 +85,8 @@ class ComparisonTest(unittest.TestCase):
                 directory.mkdir()
                 write_export(directory, contents)
                 for name in ("runtime-config.txt", "pg-settings.txt"):
-                    (directory / name).write_text("identical\n")
+                    if name not in contents:
+                        (directory / name).write_text("identical\n")
                 provenance = contents["preflight.json"]
                 target = provenance["binaries"]["QA_BINARY"]
                 bootstrap = provenance["binaries"].get("QA_BOOTSTRAP", target)
@@ -85,6 +105,34 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(result["legs"]["candidate"]["blocking_findings"], [])
         self.assertEqual(result["qualification_status"], "diagnostic_only_not_qualification")
         self.assertIs(result["formal_qualification_passed"], False)
+
+    def test_speed_comparison_requires_matching_declared_and_reconciled_diagnostics(self):
+        pair = self.pair(modes=("speed_first", "speed_first"))
+        self.assertTrue(pair["same_recorded_conditions"], pair["condition_mismatches"])
+        self.assertEqual(pair["qualification_status"], "diagnostic_only_not_qualification")
+        self.assertFalse(pair["formal_qualification_passed"])
+        self.assertTrue(all(not leg["blocking_findings"] for leg in pair["legs"].values()), pair["legs"])
+        self.assertIsNotNone(pair["cohort_delta_candidate_minus_baseline"])
+        mixed = self.pair(modes=("strict", "speed_first"))
+        self.assertIn("accounting_mode", mixed["condition_mismatches"])
+        self.assertIsNone(mixed["cohort_delta_candidate_minus_baseline"])
+        changed = self.pair(lambda evidence: evidence["speed-receipts.jsonl"][0].update(token_id=5402),
+                            modes=("speed_first", "speed_first"))
+        self.assertTrue(changed["legs"]["candidate"]["blocking_findings"])
+        self.assertIsNone(changed["cohort_delta_candidate_minus_baseline"])
+
+    def test_formal_entrypoints_reject_explicit_speed(self):
+        pair = self.pair(formal=True, modes=("speed_first", "speed_first"))
+        self.assertFalse(pair["formal_qualification_passed"])
+        self.assertTrue(all("speed_first accounting is diagnostic-only, not formal qualification"
+                            in leg["blocking_findings"] for leg in pair["legs"].values()))
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            evidence = speed_fixture([])
+            evidence["pg-settings.txt"] = "18.6\non\non\non\n100\n"
+            write_export(root, evidence)
+            self.assertIn("speed_first accounting is diagnostic-only, not formal qualification",
+                          integrated_runtime_findings(root, {"harness_sha256": {}}))
 
     def test_cohorts_are_recomputed_not_copied_from_result_groups(self):
         result = self.pair(lambda x: x["result.json"].update(groups={"control": {"planned": 900, "success": 900}}))
