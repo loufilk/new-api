@@ -324,9 +324,11 @@ def run(a, binaries):
                               "--protected-mode", "yes", "--appendonly", "yes", "--appendfsync", "everysec",
                               "--dir", root / "redis")
         until(redis_process, lambda: redis("PING") == "PONG", "owned Redis")
-        server = redis("INFO", "server")
-        require(isinstance(server, str) and f"\nprocess_id:{redis_process.pid}\r\n" in server
-                and "\nredis_version:8.8.0\r\n" in server, "Redis process or runtime version mismatch")
+        # Redis CLI INFO remains a verbatim string even in --json mode.
+        server = capture(a.redis_bin / "redis-cli", "-h", "127.0.0.1", "-p", "56562",
+                         "--raw", "INFO", "server").splitlines()
+        require(f"process_id:{redis_process.pid}" in server and "redis_version:8.8.0" in server,
+                "Redis process or runtime version mismatch")
         config = redis("CONFIG", "GET", "appendonly", "appendfsync")
         if isinstance(config, list):
             config = dict(zip(config[::2], config[1::2]))
