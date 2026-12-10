@@ -125,3 +125,43 @@ func TestSpeedBillingDirectFollowerWithLaterDeadline(t *testing.T) {
 	require.NoError(t, DB.First(&user, f.user.Id).Error)
 	require.Equal(t, 96, user.Quota)
 }
+
+func TestSpeedBillingNoRedisWaitsForReceipt(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 100, 0, 0)
+	cfg := common.SpeedBillingConfigSnapshot()
+	cfg.DBTimeout = 250 * time.Millisecond
+	require.NoError(t, common.SetSpeedBillingConfig(cfg))
+	stop, err := StartSpeedBilling(t.Context(), true)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, stop(context.Background())) }()
+	event := f.event("no-redis", 7)
+
+	// No durable queue is available. Holding the only SQL connection prevents
+	// a receipt from being committed even if a worker has received the event.
+	pool, err := DB.DB()
+	require.NoError(t, err)
+	previousLimit := pool.Stats().MaxOpenConnections
+	pool.SetMaxOpenConns(1)
+	defer pool.SetMaxOpenConns(previousLimit)
+	conn, err := pool.Conn(t.Context())
+	require.NoError(t, err)
+	rejected := EnqueueSpeedBilling(t.Context(), event)
+	require.NoError(t, conn.Close())
+	require.ErrorIs(t, rejected, context.DeadlineExceeded)
+	var receipts int64
+	count := func() int64 {
+		require.NoError(t, DB.Model(&SpeedBillingReceipt{}).Where("event_id = ?", event.EventID).Count(&receipts).Error)
+		return receipts
+	}
+	require.Zero(t, count())
+	require.NoError(t, EnqueueSpeedBilling(t.Context(), event))
+	require.EqualValues(t, 1, count())
+	require.NoError(t, EnqueueSpeedBilling(t.Context(), event))
+	require.EqualValues(t, 1, count())
+	var user User
+	require.NoError(t, DB.First(&user, f.user.Id).Error)
+	require.Equal(t, 93, user.Quota)
+	var token Token
+	require.NoError(t, DB.First(&token, f.key.Id).Error)
+	require.Equal(t, 9993, token.RemainQuota)
+}

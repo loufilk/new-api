@@ -87,44 +87,34 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 			return nil, fmt.Errorf("speed billing Redis consumer is not ready: %w", readyErr)
 		}
 	}
-	if consume {
+	streamConsumer := consume && common.RedisEnabled && common.RDB != nil
+	if streamConsumer {
 		for range cfg.Workers {
 			queue := make(chan speedBillingTicket, max(cfg.BatchSize, cfg.LocalBuffer/cfg.Workers))
 			r.queues = append(r.queues, queue)
-			r.wg.Add(1)
-			go func() {
-				defer r.wg.Done()
-				r.worker(queue)
-			}()
+			r.wg.Go(func() { r.worker(queue) })
 		}
-		r.wg.Add(1)
-		go func() { defer r.wg.Done(); r.runRetention(readerCtx) }()
-		go func() {
-			if common.RedisEnabled && common.RDB != nil {
-				r.readStream(readerCtx, firstRead)
-			} else {
-				<-readerCtx.Done()
-			}
-			r.gate.Lock()
-			r.stopping.Store(true)
-			for _, queue := range r.queues {
-				close(queue)
-			}
-			r.gate.Unlock()
-			r.wg.Wait()
-			activeSpeedBilling.CompareAndSwap(r, nil)
-			close(r.done)
-		}()
-	} else {
-		go func() {
-			<-readerCtx.Done()
-			r.gate.Lock()
-			r.stopping.Store(true)
-			r.gate.Unlock()
-			activeSpeedBilling.CompareAndSwap(r, nil)
-			close(r.done)
-		}()
 	}
+	if consume {
+		r.wg.Go(func() { r.runRetention(readerCtx) })
+	}
+	go func() {
+		if streamConsumer {
+			r.readStream(readerCtx, firstRead)
+		} else {
+			<-readerCtx.Done()
+		}
+		r.gate.Lock()
+		r.stopping.Store(true)
+		r.gate.Unlock()
+		// Only the stream reader sends to these queues. It has now stopped.
+		for _, queue := range r.queues {
+			close(queue)
+		}
+		r.wg.Wait()
+		activeSpeedBilling.CompareAndSwap(r, nil)
+		close(r.done)
+	}()
 	return r.stop, nil
 }
 
@@ -153,9 +143,8 @@ var appendSpeedBillingRecord = redis.NewScript(speedBillingStreamCapacity + `
 return redis.call('XADD', KEYS[1], '*', unpack(ARGV, 2))
 `)
 
-// EnqueueSpeedBilling never waits for a normal PostgreSQL settlement. Redis
-// failures use synchronous settlement under the configured database timeout.
-// With Redis disabled, a bounded in-process queue is used by combined nodes.
+// EnqueueSpeedBilling accepts a Redis append or a committed database receipt.
+// With no Redis both combined nodes and gateways settle under the SQL deadline.
 func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	if err := event.normalize(); err != nil {
 		return err
@@ -201,16 +190,6 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 		}
 		if publish() {
 			return nil
-		}
-	} else if r.consume {
-		queue := r.queues[event.UserID%len(r.queues)]
-		select {
-		case queue <- speedBillingTicket{event: event}:
-			speedBillingCounters.enqueued.Add(1)
-			return nil
-		default:
-			// A full volatile queue falls through to the same bounded durable
-			// fallback instead of growing goroutines or silently dropping.
 		}
 	}
 	speedBillingCounters.fallback.Add(1)
