@@ -1,293 +1,1059 @@
 {
   "cases": [
     {
-      "name": "submit converts the canvas body to xAI generation fields",
+      "name": "submit converts the canvas body to FlowNode fields",
       "hook": "buildSubmitRequest",
-      "args": [{
-        "baseUrl": "https://upstream.example",
-        "apiKey": "test-key",
-        "model": "dola2.0",
-        "upstreamModel": "dola2.0",
-        "requestBody": {"model": "dola2.0", "prompt": "a paper boat in a puddle", "seconds": "6", "size": "1280x720", "metadata": {"resolution": "720P", "ratio": "16:9", "generate_audio": true, "watermark": false}}
-      }],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "model": "dola2.0",
+            "prompt": "a paper boat in a puddle",
+            "seconds": "6",
+            "size": "1280x720",
+            "metadata": {
+              "resolution": "720P",
+              "ratio": "16:9",
+              "generate_audio": true,
+              "watermark": false
+            }
+          }
+        }
+      ],
       "expected": {
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
-        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "a paper boat in a puddle", "duration": 6, "aspect_ratio": "16:9", "resolution": "720p", "generate_audio": true}
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "a paper boat in a puddle",
+          "duration": 6,
+          "ratio": "16:9",
+          "model": "dola2.0"
+        }
       }
     },
     {
-      "name": "submit sends canvas first and last frames as image and last_frame",
+      "name": "submit accepts a Base URL that ends in /v1",
       "hook": "buildSubmitRequest",
-      "args": [{
-        "baseUrl": "https://upstream.example",
-        "apiKey": "test-key",
-        "model": "dola2.0",
-        "requestBody": {"model": "dola2.0", "prompt": "the door opens", "seconds": "5", "metadata": {"resolution": "720p", "ratio": "adaptive", "content": [
-          {"type": "image_url", "image_url": {"url": "https://img.example/first.png"}, "role": "first_frame"},
-          {"type": "image_url", "image_url": {"url": "https://img.example/last.png"}, "role": "last_frame"}
-        ]}}
-      }],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example/v1/",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "prompt": "rain",
+            "duration": 5
+          }
+        }
+      ],
       "expected": {
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
-        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "the door opens", "duration": 5, "resolution": "720p", "image": {"url": "https://img.example/first.png"}, "last_frame": {"url": "https://img.example/last.png"}}
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "rain",
+          "duration": 5,
+          "model": "dola2.0"
+        }
       }
     },
     {
-      "name": "submit sends canvas reference images as reference_images",
+      "name": "submit sends canvas first and last frames as images in order",
       "hook": "buildSubmitRequest",
-      "args": [{
-        "baseUrl": "https://upstream.example",
-        "apiKey": "test-key",
-        "model": "dola2.0",
-        "requestBody": {"model": "dola2.0", "prompt": "the two characters meet", "seconds": "8", "metadata": {"ratio": "9:16", "content": [
-          {"type": "image_url", "image_url": {"url": "https://img.example/a.png"}, "role": "reference_image"},
-          {"type": "image_url", "image_url": {"url": "https://img.example/b.png"}, "role": "reference_image"}
-        ]}}
-      }],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "model": "dola2.0",
+            "prompt": "the door opens",
+            "seconds": "5",
+            "metadata": {
+              "resolution": "720p",
+              "ratio": "adaptive",
+              "content": [
+                {
+                  "type": "image_url",
+                  "image_url": {
+                    "url": "https://img.example/first.png"
+                  },
+                  "role": "first_frame"
+                },
+                {
+                  "type": "image_url",
+                  "image_url": {
+                    "url": "https://img.example/last.png"
+                  },
+                  "role": "last_frame"
+                }
+              ]
+            }
+          }
+        }
+      ],
       "expected": {
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
-        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "the two characters meet", "duration": 8, "aspect_ratio": "9:16", "reference_images": [{"url": "https://img.example/a.png"}, {"url": "https://img.example/b.png"}]}
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "the door opens",
+          "duration": 5,
+          "images": [
+            "https://img.example/first.png",
+            "https://img.example/last.png"
+          ],
+          "model": "dola2.0"
+        }
       }
     },
     {
-      "name": "submit keeps an xAI body as it is",
+      "name": "submit sends canvas reference images as images",
       "hook": "buildSubmitRequest",
-      "args": [{
-        "baseUrl": "https://upstream.example",
-        "apiKey": "test-key",
-        "model": "dola2.0",
-        "requestBody": {"model": "dola2.0", "prompt": "rain", "duration": 6, "aspect_ratio": "9:16", "resolution": "480p", "image": {"url": "https://img.example/a.png"}}
-      }],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "model": "dola2.0",
+            "prompt": "the two characters meet",
+            "seconds": "8",
+            "metadata": {
+              "ratio": "9:16",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "ignored"
+                },
+                {
+                  "type": "image_url",
+                  "image_url": {
+                    "url": "https://img.example/a.png"
+                  },
+                  "role": "reference_image"
+                },
+                {
+                  "type": "image_url",
+                  "image_url": {
+                    "url": "https://img.example/b.png"
+                  },
+                  "role": "reference_image"
+                }
+              ]
+            }
+          }
+        }
+      ],
       "expected": {
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
-        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "rain", "duration": 6, "aspect_ratio": "9:16", "resolution": "480p", "image": {"url": "https://img.example/a.png"}}
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "the two characters meet",
+          "duration": 8,
+          "ratio": "9:16",
+          "images": [
+            "https://img.example/a.png",
+            "https://img.example/b.png"
+          ],
+          "model": "dola2.0"
+        }
       }
     },
     {
-      "name": "submit uses a channel-mapped upstream model",
+      "name": "submit keeps a FlowNode body",
       "hook": "buildSubmitRequest",
-      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "dola2.0", "upstreamModel": "dola-2.0-video", "requestBody": {"model": "dola2.0", "prompt": "rain"}}],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.5",
+          "requestBody": {
+            "model": "dola2.5",
+            "prompt": "waves",
+            "duration": 10,
+            "ratio": "1:1",
+            "images": [
+              "https://img.example/a.png"
+            ]
+          }
+        }
+      ],
       "expected": {
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
-        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola-2.0-video", "prompt": "rain"}
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "waves",
+          "duration": 10,
+          "ratio": "1:1",
+          "images": [
+            "https://img.example/a.png"
+          ],
+          "model": "dola2.5"
+        }
       }
     },
     {
-      "name": "submit without a prompt is rejected",
+      "name": "submit sends the mapped upstream model and checks its durations",
       "hook": "buildSubmitRequest",
-      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "dola2.0", "requestBody": {"model": "dola2.0", "prompt": "  "}}],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola-hd",
+          "requestBody": {
+            "model": "dola-hd",
+            "prompt": "waves",
+            "seconds": 15
+          },
+          "upstreamModel": "dola2.5"
+        }
+      ],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "waves",
+          "duration": 15,
+          "model": "dola2.5"
+        }
+      }
+    },
+    {
+      "name": "submit collects xAI-style image fields",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "prompt": "walk",
+            "image": {
+              "url": "https://img.example/first.png"
+            },
+            "last_frame": "https://img.example/last.png",
+            "reference_images": [
+              {
+                "url": "https://img.example/ref.png"
+              }
+            ],
+            "aspect_ratio": "4:3"
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "walk",
+          "ratio": "4:3",
+          "images": [
+            "https://img.example/first.png",
+            "https://img.example/last.png",
+            "https://img.example/ref.png"
+          ],
+          "model": "dola2.0"
+        }
+      }
+    },
+    {
+      "name": "submit needs a prompt",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "seconds": "5"
+          }
+        }
+      ],
       "expectedError": "field prompt is required"
     },
     {
-      "name": "submit with seconds out of range is rejected",
+      "name": "submit rejects 45 seconds",
       "hook": "buildSubmitRequest",
-      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "dola2.0", "requestBody": {"model": "dola2.0", "prompt": "rain", "seconds": "45"}}],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "prompt": "rain",
+            "seconds": "45"
+          }
+        }
+      ],
       "expectedError": "seconds must be a whole number from 1 to 30"
+    },
+    {
+      "name": "dola2.0 rejects 4 seconds",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "prompt": "rain",
+            "seconds": "4"
+          }
+        }
+      ],
+      "expectedError": "dola2.0 takes 5 to 15 seconds"
+    },
+    {
+      "name": "dola2.5 rejects 6 seconds",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.5",
+          "requestBody": {
+            "prompt": "rain",
+            "seconds": "6"
+          }
+        }
+      ],
+      "expectedError": "dola2.5 takes 5, 10 or 15 seconds"
     },
     {
       "name": "submit refuses a reference video",
       "hook": "buildSubmitRequest",
-      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "dola2.0", "requestBody": {"model": "dola2.0", "prompt": "continue the shot", "metadata": {"content": [
-        {"type": "video_url", "video_url": {"url": "https://video.example/a.mp4"}, "role": "reference_video"}
-      ]}}}],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "prompt": "dance",
+            "metadata": {
+              "content": [
+                {
+                  "type": "video_url",
+                  "video_url": {
+                    "url": "https://v.example/a.mp4"
+                  },
+                  "role": "reference_video"
+                }
+              ]
+            }
+          }
+        }
+      ],
       "expectedError": "reference videos and audio are not supported"
     },
     {
-      "name": "submit response request_id",
-      "hook": "parseSubmitResponse",
-      "args": [{}, {"body": {"request_id": "d97415a1-5796-b7ec-379f-4e6819e08fdf"}}],
-      "expected": {"taskId": "d97415a1-5796-b7ec-379f-4e6819e08fdf", "taskData": {"request_id": "d97415a1-5796-b7ec-379f-4e6819e08fdf"}}
+      "name": "submit refuses the videos field",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "prompt": "dance",
+            "videos": [
+              "https://v.example/a.mp4"
+            ]
+          }
+        }
+      ],
+      "expectedError": "reference videos and audio are not supported"
+    },
+    {
+      "name": "submit refuses more than nine images",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "prompt": "collage",
+            "images": [
+              "https://img.example/0.png",
+              "https://img.example/1.png",
+              "https://img.example/2.png",
+              "https://img.example/3.png",
+              "https://img.example/4.png",
+              "https://img.example/5.png",
+              "https://img.example/6.png",
+              "https://img.example/7.png",
+              "https://img.example/8.png",
+              "https://img.example/9.png"
+            ]
+          }
+        }
+      ],
+      "expectedError": "at most 9 images are supported"
+    },
+    {
+      "name": "submit rejects a malformed ratio",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "model": "dola2.0",
+          "requestBody": {
+            "prompt": "rain",
+            "ratio": "wide"
+          }
+        }
+      ],
+      "expectedError": "ratio must look like 16:9"
     },
     {
       "name": "submit response id",
       "hook": "parseSubmitResponse",
-      "args": [{}, {"body": {"id": "video_123", "object": "video", "status": "queued"}}],
-      "expected": {"taskId": "video_123", "taskData": {"id": "video_123", "object": "video", "status": "queued"}}
+      "args": [
+        {},
+        {
+          "body": {
+            "id": "vtask_123",
+            "object": "video",
+            "status": "queued",
+            "price": "0.88"
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "vtask_123",
+        "taskData": {
+          "id": "vtask_123",
+          "object": "video",
+          "status": "queued",
+          "price": "0.88"
+        }
+      }
     },
     {
       "name": "submit response task_id",
       "hook": "parseSubmitResponse",
-      "args": [{}, {"body": {"task_id": 42, "status": "submitted"}}],
-      "expected": {"taskId": "42", "taskData": {"task_id": 42, "status": "submitted"}}
+      "args": [
+        {},
+        {
+          "body": {
+            "task_id": 42,
+            "status": "submitted"
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "42",
+        "taskData": {
+          "task_id": 42,
+          "status": "submitted"
+        }
+      }
     },
     {
-      "name": "submit response without an id is rejected",
+      "name": "submit response request_id",
       "hook": "parseSubmitResponse",
-      "args": [{}, {"body": {"status": "queued"}}],
+      "args": [
+        {},
+        {
+          "body": {
+            "request_id": "req_1"
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "req_1",
+        "taskData": {
+          "request_id": "req_1"
+        }
+      }
+    },
+    {
+      "name": "submit response without an id",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {},
+        {
+          "body": {
+            "status": "queued"
+          }
+        }
+      ],
       "expectedError": "task_id is empty"
     },
     {
       "name": "query escapes the upstream id",
       "hook": "buildQueryRequest",
-      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "taskId": "video/1 2"}],
-      "expected": {"url": "https://upstream.example/v1/videos/video%2F1%202", "method": "GET", "headers": {"Accept": "application/json", "Authorization": "Bearer test-key"}}
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "taskId": "vtask/1 2"
+        }
+      ],
+      "expected": {
+        "url": "https://upstream.example/v1/videos/vtask%2F1%202",
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        }
+      }
     },
     {
-      "name": "xAI pending",
-      "hook": "parseTaskResult",
-      "args": [{}, {"status": "pending"}, {"status": 202}],
-      "expected": {"status": "IN_PROGRESS"}
-    },
-    {
-      "name": "xAI 202 without a body",
-      "hook": "parseTaskResult",
-      "args": [{}, null, {"status": 202}],
-      "expected": {"status": "IN_PROGRESS"}
-    },
-    {
-      "name": "xAI done with a video",
-      "hook": "parseTaskResult",
-      "args": [{}, {"status": "done", "model": "dola2.0", "video": {"url": "https://upstream.example/v1/videos/req_1/content", "duration": 6, "respect_moderation": true}}, {"status": 200}],
-      "expected": {"status": "SUCCESS"}
-    },
-    {
-      "name": "xAI done but moderated",
-      "hook": "parseTaskResult",
-      "args": [{}, {"status": "done", "video": {"url": "", "respect_moderation": false}}, {"status": 200}],
-      "expected": {"status": "FAILURE", "reason": "The generated video was blocked by content moderation."}
-    },
-    {
-      "name": "xAI done without a video",
-      "hook": "parseTaskResult",
-      "args": [{}, {"status": "done"}, {"status": 200}],
-      "expected": {"status": "FAILURE", "reason": "The upstream finished without a video."}
+      "name": "query with a /v1 Base URL",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "baseUrl": "https://upstream.example/v1",
+          "apiKey": "test-key",
+          "taskId": "vtask_1"
+        }
+      ],
+      "expected": {
+        "url": "https://upstream.example/v1/videos/vtask_1",
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        }
+      }
     },
     {
       "name": "queued",
       "hook": "parseTaskResult",
-      "args": [{}, {"id": "video_123", "status": "queued", "progress": 0}],
-      "expected": {"status": "QUEUED"}
+      "args": [
+        {},
+        {
+          "id": "vtask_123",
+          "status": "queued",
+          "progress": 0
+        }
+      ],
+      "expected": {
+        "status": "QUEUED"
+      }
     },
     {
       "name": "in progress with progress",
       "hook": "parseTaskResult",
-      "args": [{}, {"id": "video_123", "status": "in_progress", "progress": 42}],
-      "expected": {"status": "IN_PROGRESS", "progress": "42%"}
+      "args": [
+        {},
+        {
+          "id": "vtask_123",
+          "status": "in_progress",
+          "progress": 42
+        }
+      ],
+      "expected": {
+        "status": "IN_PROGRESS",
+        "progress": "42%"
+      }
     },
     {
       "name": "status is case-insensitive",
       "hook": "parseTaskResult",
-      "args": [{}, {"status": "Running", "progress": "15"}],
-      "expected": {"status": "IN_PROGRESS", "progress": "15%"}
+      "args": [
+        {},
+        {
+          "status": "Running",
+          "progress": "15"
+        }
+      ],
+      "expected": {
+        "status": "IN_PROGRESS",
+        "progress": "15%"
+      }
     },
     {
       "name": "completed",
       "hook": "parseTaskResult",
-      "args": [{}, {"id": "video_123", "status": "completed", "progress": 100}],
-      "expected": {"status": "SUCCESS"}
+      "args": [
+        {},
+        {
+          "id": "vtask_123",
+          "status": "completed",
+          "progress": 100,
+          "url": "/v1/videos/vtask_123/content",
+          "charged": "0.88"
+        }
+      ],
+      "expected": {
+        "status": "SUCCESS"
+      }
     },
     {
       "name": "completed with stale progress",
       "hook": "parseTaskResult",
-      "args": [{}, {"id": "video_123", "status": "completed", "progress": 42}],
-      "expected": {"status": "SUCCESS"}
-    },
-    {
-      "name": "failed with stale progress",
-      "hook": "parseTaskResult",
-      "args": [{}, {"status": "failed", "progress": 30, "error": "upstream busy"}],
-      "expected": {"status": "FAILURE", "reason": "upstream busy"}
+      "args": [
+        {},
+        {
+          "id": "vtask_123",
+          "status": "completed",
+          "progress": 42
+        }
+      ],
+      "expected": {
+        "status": "SUCCESS"
+      }
     },
     {
       "name": "failed with an error object",
       "hook": "parseTaskResult",
-      "args": [{}, {"status": "failed", "error": {"code": "moderation_blocked", "message": "prompt rejected"}}],
-      "expected": {"status": "FAILURE", "reason": "prompt rejected"}
+      "args": [
+        {},
+        {
+          "status": "failed",
+          "charged": "0",
+          "error": {
+            "code": "content_policy_violation",
+            "message": "prompt rejected"
+          }
+        }
+      ],
+      "expected": {
+        "status": "FAILURE",
+        "reason": "prompt rejected"
+      }
+    },
+    {
+      "name": "failed with an error string",
+      "hook": "parseTaskResult",
+      "args": [
+        {},
+        {
+          "status": "failed",
+          "progress": 30,
+          "error": "upstream busy"
+        }
+      ],
+      "expected": {
+        "status": "FAILURE",
+        "reason": "upstream busy"
+      }
     },
     {
       "name": "expired without details",
       "hook": "parseTaskResult",
-      "args": [{}, {"status": "expired"}],
-      "expected": {"status": "FAILURE", "reason": "task failed"}
+      "args": [
+        {},
+        {
+          "status": "expired"
+        }
+      ],
+      "expected": {
+        "status": "FAILURE",
+        "reason": "task failed"
+      }
     },
     {
       "name": "unknown status",
       "hook": "parseTaskResult",
-      "args": [{}, {"status": "weird"}],
-      "expected": {"status": "UNKNOWN", "reason": "unrecognized status: weird"}
+      "args": [
+        {},
+        {
+          "status": "weird"
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN",
+        "reason": "unrecognized status: weird"
+      }
+    },
+    {
+      "name": "no body is an unknown status",
+      "hook": "parseTaskResult",
+      "args": [
+        {},
+        null
+      ],
+      "expected": {
+        "status": "UNKNOWN",
+        "reason": "unrecognized status: "
+      }
     },
     {
       "name": "succeeded task lists the video",
       "hook": "listArtifacts",
-      "args": [{"status": "SUCCESS"}],
-      "expected": [{"key": "video", "type": "video"}]
+      "args": [
+        {
+          "status": "SUCCESS"
+        }
+      ],
+      "expected": [
+        {
+          "key": "video",
+          "type": "video"
+        }
+      ]
     },
     {
       "name": "unfinished task lists nothing",
       "hook": "listArtifacts",
-      "args": [{"status": "IN_PROGRESS"}],
+      "args": [
+        {
+          "status": "IN_PROGRESS"
+        }
+      ],
       "expected": []
     },
     {
       "name": "content download",
       "hook": "buildContentRequest",
-      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "artifactKey": "video", "upstreamTaskId": "video_123", "clientRequest": {"method": "GET"}}],
-      "expected": {"url": "https://upstream.example/v1/videos/video_123/content", "method": "GET", "headers": {"Authorization": "Bearer test-key"}}
+      "args": [
+        {
+          "baseUrl": "https://upstream.example/v1",
+          "apiKey": "test-key",
+          "artifactKey": "video",
+          "upstreamTaskId": "vtask_123",
+          "clientRequest": {
+            "method": "GET"
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://upstream.example/v1/videos/vtask_123/content",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer test-key"
+        }
+      }
     },
     {
       "name": "content download of an unknown artifact",
       "hook": "buildContentRequest",
-      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "artifactKey": "thumbnail", "upstreamTaskId": "video_123", "clientRequest": {"method": "GET"}}],
+      "args": [
+        {
+          "baseUrl": "https://upstream.example",
+          "apiKey": "test-key",
+          "artifactKey": "thumbnail",
+          "upstreamTaskId": "vtask_123",
+          "clientRequest": {
+            "method": "GET"
+          }
+        }
+      ],
       "expectedError": "artifact_not_found"
     },
     {
       "name": "decode converts a canvas text-to-video request",
       "hook": "protocols",
-      "path": ["openai_video", "decodeRequest"],
-      "args": [{"model": "dola2.0", "body": {"kind": "json", "value": {"model": "dola2.0", "prompt": "rain", "seconds": "6", "metadata": {"resolution": "720p", "ratio": "16:9", "watermark": false}}}}],
-      "expected": {"kind": "submit", "model": "dola2.0", "action": "text_to_video", "requestBody": {"model": "dola2.0", "prompt": "rain", "duration": 6, "aspect_ratio": "16:9", "resolution": "720p"}}
+      "path": [
+        "openai_video",
+        "decodeRequest"
+      ],
+      "args": [
+        {
+          "model": "dola2.0",
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "dola2.0",
+              "prompt": "rain",
+              "seconds": "6",
+              "metadata": {
+                "resolution": "720p",
+                "ratio": "16:9",
+                "generate_audio": true,
+                "watermark": false
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "kind": "submit",
+        "model": "dola2.0",
+        "action": "text_to_video",
+        "requestBody": {
+          "prompt": "rain",
+          "duration": 6,
+          "ratio": "16:9",
+          "model": "dola2.0"
+        }
+      }
     },
     {
-      "name": "decode an OpenAI image-to-video request",
+      "name": "decode a canvas first-frame request",
       "hook": "protocols",
-      "path": ["openai_video", "decodeRequest"],
-      "args": [{"model": "dola2.0", "body": {"kind": "json", "value": {"model": "dola2.0", "prompt": "rain", "input_reference": "https://img.example/a.png"}}}],
-      "expected": {"kind": "submit", "model": "dola2.0", "action": "image_to_video", "requestBody": {"model": "dola2.0", "prompt": "rain", "image": {"url": "https://img.example/a.png"}}}
+      "path": [
+        "openai_video",
+        "decodeRequest"
+      ],
+      "args": [
+        {
+          "model": "dola2.0",
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "dola2.0",
+              "prompt": "rain",
+              "seconds": "5",
+              "metadata": {
+                "ratio": "adaptive",
+                "content": [
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "https://img.example/first.png"
+                    },
+                    "role": "first_frame"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "kind": "submit",
+        "model": "dola2.0",
+        "action": "image_to_video",
+        "requestBody": {
+          "prompt": "rain",
+          "duration": 5,
+          "images": [
+            "https://img.example/first.png"
+          ],
+          "model": "dola2.0"
+        }
+      }
     },
     {
       "name": "decode a canvas reference request",
       "hook": "protocols",
-      "path": ["openai_video", "decodeRequest"],
-      "args": [{"model": "dola2.0", "body": {"kind": "json", "value": {"model": "dola2.0", "prompt": "they meet", "metadata": {"content": [{"type": "image_url", "image_url": {"url": "https://img.example/a.png"}, "role": "reference_image"}]}}}}],
-      "expected": {"kind": "submit", "model": "dola2.0", "action": "reference_to_video", "requestBody": {"model": "dola2.0", "prompt": "they meet", "reference_images": [{"url": "https://img.example/a.png"}]}}
+      "path": [
+        "openai_video",
+        "decodeRequest"
+      ],
+      "args": [
+        {
+          "model": "dola2.0",
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "dola2.0",
+              "prompt": "they meet",
+              "metadata": {
+                "content": [
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "https://img.example/a.png"
+                    },
+                    "role": "reference_image"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "kind": "submit",
+        "model": "dola2.0",
+        "action": "reference_to_video",
+        "requestBody": {
+          "prompt": "they meet",
+          "images": [
+            "https://img.example/a.png"
+          ],
+          "model": "dola2.0"
+        }
+      }
+    },
+    {
+      "name": "decode an OpenAI image-to-video request",
+      "hook": "protocols",
+      "path": [
+        "openai_video",
+        "decodeRequest"
+      ],
+      "args": [
+        {
+          "model": "dola2.0",
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "dola2.0",
+              "prompt": "rain",
+              "input_reference": "https://img.example/a.png"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "kind": "submit",
+        "model": "dola2.0",
+        "action": "image_to_video",
+        "requestBody": {
+          "prompt": "rain",
+          "images": [
+            "https://img.example/a.png"
+          ],
+          "model": "dola2.0"
+        }
+      }
     },
     {
       "name": "decode refuses reference audio before billing",
       "hook": "protocols",
-      "path": ["openai_video", "decodeRequest"],
-      "args": [{"model": "dola2.0", "body": {"kind": "json", "value": {"model": "dola2.0", "prompt": "sing", "metadata": {"content": [{"type": "audio_url", "audio_url": {"url": "https://audio.example/a.mp3"}, "role": "reference_audio"}]}}}}],
+      "path": [
+        "openai_video",
+        "decodeRequest"
+      ],
+      "args": [
+        {
+          "model": "dola2.0",
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "dola2.0",
+              "prompt": "sing",
+              "metadata": {
+                "content": [
+                  {
+                    "type": "audio_url",
+                    "audio_url": {
+                      "url": "https://audio.example/a.mp3"
+                    },
+                    "role": "reference_audio"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
       "expectedError": "reference videos and audio are not supported"
+    },
+    {
+      "name": "decode refuses a dola2.5 duration it does not offer",
+      "hook": "protocols",
+      "path": [
+        "openai_video",
+        "decodeRequest"
+      ],
+      "args": [
+        {
+          "model": "dola2.5",
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "dola2.5",
+              "prompt": "rain",
+              "seconds": "6"
+            }
+          }
+        }
+      ],
+      "expectedError": "dola2.5 takes 5, 10 or 15 seconds"
     },
     {
       "name": "multipart requests are rejected",
       "hook": "protocols",
-      "path": ["openai_video", "decodeRequest"],
-      "args": [{"model": "dola2.0", "body": {"kind": "multipart", "fields": {"prompt": ["rain"]}, "files": []}}],
+      "path": [
+        "openai_video",
+        "decodeRequest"
+      ],
+      "args": [
+        {
+          "model": "dola2.0",
+          "body": {
+            "kind": "multipart",
+            "fields": {
+              "prompt": [
+                "rain"
+              ]
+            },
+            "files": []
+          }
+        }
+      ],
       "expectedError": "JSON object required"
     },
     {
-      "name": "render keeps the upstream request id and video URL private",
+      "name": "render keeps the upstream id, price and video URL private",
       "hook": "protocols",
-      "path": ["openai_video", "render"],
-      "args": [{}, {"task_id": "task_abc", "status": "SUCCESS", "fail_reason": "", "data": {"request_id": "req_1", "status": "done", "video": {"url": "https://upstream.example/v1/videos/req_1/content"}}}],
-      "expected": {"object": "video"}
+      "path": [
+        "openai_video",
+        "render"
+      ],
+      "args": [
+        {},
+        {
+          "task_id": "task_abc",
+          "status": "SUCCESS",
+          "fail_reason": "",
+          "data": {
+            "id": "vtask_1",
+            "status": "completed",
+            "price": "0.88",
+            "url": "/v1/videos/vtask_1/content"
+          }
+        }
+      ],
+      "expected": {
+        "object": "video"
+      }
     },
     {
       "name": "render reports the failure reason",
       "hook": "protocols",
-      "path": ["openai_video", "render"],
-      "args": [{}, {"task_id": "task_abc", "status": "FAILURE", "fail_reason": "prompt rejected"}],
-      "expected": {"object": "video", "error": {"code": "video_generation_failed", "message": "prompt rejected"}}
+      "path": [
+        "openai_video",
+        "render"
+      ],
+      "args": [
+        {},
+        {
+          "task_id": "task_abc",
+          "status": "FAILURE",
+          "fail_reason": "prompt rejected"
+        }
+      ],
+      "expected": {
+        "object": "video",
+        "error": {
+          "code": "video_generation_failed",
+          "message": "prompt rejected"
+        }
+      }
     }
   ]
 }
