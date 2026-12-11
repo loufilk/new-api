@@ -52,6 +52,46 @@
       }
     },
     {
+      "name": "a per-second model without a duration sends and bills the default 5 seconds",
+      "hook": "buildSubmitRequest",
+      "args": [{
+        "baseUrl": "https://upstream.example",
+        "apiKey": "test-key",
+        "model": "seedance2.5-720-pv-sec",
+        "requestBody": {"model": "seedance2.5-720-pv-sec", "prompt": "a red apple slowly rotating", "metadata": {"ratio": "9:16"}}
+      }],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "seedance2.5-720-pv-sec", "prompt": "a red apple slowly rotating", "duration": 5, "ratio": "9:16"}
+      }
+    },
+    {
+      "name": "usage of a per-second model is the duration sent upstream",
+      "hook": "extractUsage",
+      "args": [{"model": "seedance2.5-1080-tt-sec", "upstreamModel": "seedance2.5-1080-tt-sec", "requestBody": {"model": "seedance2.5-1080-tt-sec", "prompt": "p", "seconds": "10"}}],
+      "expected": {"seconds": 10}
+    },
+    {
+      "name": "usage of a per-second model without a duration is the default 5 seconds",
+      "hook": "extractUsage",
+      "args": [{"model": "h3-768-sec", "requestBody": {"model": "h3-768-sec", "prompt": "p"}}],
+      "expected": {"seconds": 5}
+    },
+    {
+      "name": "a per-request model reports no usage",
+      "hook": "extractUsage",
+      "args": [{"model": "seedance2.0-720-js", "requestBody": {"model": "seedance2.0-720-js", "prompt": "p", "seconds": "10"}}],
+      "expected": {}
+    },
+    {
+      "name": "usage rejects a duration past the bound",
+      "hook": "extractUsage",
+      "args": [{"model": "seedance2.5-480-pv-sec", "requestBody": {"model": "seedance2.5-480-pv-sec", "prompt": "p", "seconds": "31"}}],
+      "expectedError": "seconds must be a whole number from 1 to 30"
+    },
+    {
       "name": "submit sends canvas first and last frames as image and last_frame",
       "hook": "buildSubmitRequest",
       "args": [{

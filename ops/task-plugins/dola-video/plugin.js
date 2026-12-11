@@ -6,6 +6,59 @@
 // running this plugin serves the same paths, so the driver does not branch on
 // ctx.upstream. The key stays dola-video so the provider prices set for it
 // keep applying.
+// FlowNode's 视频集群 group (Grok platform), as its catalog lists it.
+const MODELS = [
+  "dola2.0",
+  "dola2.5",
+  "h3-2k-sec",
+  "h3-768-sec",
+  "minimax-h3-768p",
+  "seedance-933",
+  "seedance2.0-720-903",
+  "seedance2.0-720-933",
+  "seedance2.0-720-fast",
+  "seedance2.0-720-js",
+  "seedance2.0-720-tt-sec",
+  "seedance2.0-933-C",
+  "seedance2.5-1080-bb-sec",
+  "seedance2.5-1080-pv-sec",
+  "seedance2.5-1080-tt-sec",
+  "seedance2.5-480-bb-sec",
+  "seedance2.5-480-pv-sec",
+  "seedance2.5-480-tt-sec",
+  "seedance2.5-480-wen-sec",
+  "seedance2.5-4k-pv-sec",
+  "seedance2.5-720-allday",
+  "seedance2.5-720-bb-sec",
+  "seedance2.5-720-kk",
+  "seedance2.5-720-official",
+  "seedance2.5-720-promo",
+  "seedance2.5-720-promo2",
+  "seedance2.5-720-pv-sec",
+  "seedance2.5-720-stable",
+  "seedance2.5-720-std",
+  "seedance2.5-720-tt-sec",
+  "seedance2.5-720-wen-sec",
+  "seedance2.5-V",
+];
+
+// FlowNode bills the -sec models per second of the requested duration
+// ("计费秒数取请求的 duration"), the others per request.
+const PER_SECOND_MODELS = MODELS.filter(function (name) {
+  return name.endsWith("-sec");
+});
+const PER_SECOND_USAGE_SCHEMA = {
+  // The duration sent upstream, in seconds.
+  seconds: {
+    type: "number",
+    unit: "second",
+    description: { en: "Video generation unit price", zh: "视频生成单价" },
+  },
+};
+// Sent when a per-second request names no duration, so the billed seconds and
+// FlowNode's own default cannot differ.
+const DEFAULT_SECONDS = 5;
+
 // Installed by upload; bind it as the upstream task plugin of a New API channel.
 export const meta = {
   apiVersion: 1,
@@ -15,43 +68,10 @@ export const meta = {
     en: "FlowNode video generation with Dola, Seedance and MiniMax H3 models",
     zh: "FlowNode 视频生成（Dola、Seedance、MiniMax H3）",
   },
-  version: "1.3.4",
+  version: "1.4.0",
   author: { name: "chuanapi" },
-  // FlowNode's 视频集群 group (Grok platform), as its catalog lists it.
-  models: [
-    "dola2.0",
-    "dola2.5",
-    "h3-2k-sec",
-    "h3-768-sec",
-    "minimax-h3-768p",
-    "seedance-933",
-    "seedance2.0-720-903",
-    "seedance2.0-720-933",
-    "seedance2.0-720-fast",
-    "seedance2.0-720-js",
-    "seedance2.0-720-tt-sec",
-    "seedance2.0-933-C",
-    "seedance2.5-1080-bb-sec",
-    "seedance2.5-1080-pv-sec",
-    "seedance2.5-1080-tt-sec",
-    "seedance2.5-480-bb-sec",
-    "seedance2.5-480-pv-sec",
-    "seedance2.5-480-tt-sec",
-    "seedance2.5-480-wen-sec",
-    "seedance2.5-4k-pv-sec",
-    "seedance2.5-720-allday",
-    "seedance2.5-720-bb-sec",
-    "seedance2.5-720-kk",
-    "seedance2.5-720-official",
-    "seedance2.5-720-promo",
-    "seedance2.5-720-promo2",
-    "seedance2.5-720-pv-sec",
-    "seedance2.5-720-stable",
-    "seedance2.5-720-std",
-    "seedance2.5-720-tt-sec",
-    "seedance2.5-720-wen-sec",
-    "seedance2.5-V",
-  ],
+  models: MODELS,
+  usageProfiles: [{ models: PER_SECOND_MODELS, schema: PER_SECOND_USAGE_SCHEMA }],
   fetchMode: "per_task",
   upstreams: ["vendor", "new_api"],
   protocols: ["openai_video"],
@@ -187,22 +207,36 @@ function failureReason(body) {
 // this one included, with "该模型不支持所选分辨率".
 const NAMED_RESOLUTION = /-(?:480|720|768|1080|2k|4k)(?:p)?(?:-|$)/i;
 
-export function buildSubmitRequest(ctx) {
-  const request = xaiRequest(ctx.requestBody || {});
+// The body sent to FlowNode for this request. Billing reads its duration, so
+// the seconds charged are the seconds FlowNode is asked for.
+function upstreamBody(ctx) {
+  const body = xaiRequest(ctx.requestBody || {}).body;
   const model = ctx.upstreamModel || ctx.model;
   if (NAMED_RESOLUTION.test(model)) {
-    const body = request.body;
     delete body.resolution;
     delete body.generate_audio;
     if (body.aspect_ratio) body.ratio = body.aspect_ratio;
     delete body.aspect_ratio;
   }
+  if (PER_SECOND_MODELS.includes(model) && body.duration === undefined) body.duration = DEFAULT_SECONDS;
+  body.model = model;
+  return body;
+}
+
+export function buildSubmitRequest(ctx) {
   return {
     url: ctx.baseUrl + "/v1/videos",
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Bearer " + ctx.apiKey },
-    body: Object.assign(request.body, { model: model }),
+    body: upstreamBody(ctx),
   };
+}
+
+// Per-second models reserve and settle on the duration sent, which xaiRequest
+// bounds to 1..MAX_DURATION. Per-request models report nothing.
+export function extractUsage(ctx) {
+  if (!PER_SECOND_MODELS.includes(ctx.upstreamModel || ctx.model)) return {};
+  return { seconds: upstreamBody(ctx).duration };
 }
 
 // xAI answers with request_id, an OpenAI Videos upstream with id.
