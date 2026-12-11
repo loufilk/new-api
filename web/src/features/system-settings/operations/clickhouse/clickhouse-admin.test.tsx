@@ -137,6 +137,7 @@ describe('ClickHouse admin status', () => {
     await screen.findByRole('heading', { name: 'Usage log storage' })
     const label = 'Last observed successful read for the admin logs page'
     expectFact(label, 'Unknown')
+    expectFact('Last observed failed read for the admin logs page', 'Unknown')
     fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))
     await waitFor(() => {
       expect(
@@ -149,6 +150,51 @@ describe('ClickHouse admin status', () => {
     expectFact('Last successful export', 'Unknown')
     expectFact('Reconciliation status', 'Unknown')
   })
+
+  it.each([
+    ['failure after success', sampledAt, '2026-12-10T08:00:01Z'],
+    ['success after failure', '2026-12-10T08:00:01Z', sampledAt],
+    ['same completion time', sampledAt, sampledAt],
+  ])(
+    'shows read history without a current-health verdict: %s',
+    async (_, successAt, failureAt) => {
+      vi.spyOn(api, 'get').mockResolvedValue({
+        data: {
+          success: true,
+          data: {
+            sampled_at: null,
+            display_logs: {
+              backend: 'clickhouse',
+              connection_state: 'unknown',
+              last_successful_page_read_at: successAt,
+              last_failed_page_read_at: failureAt,
+              last_error: 'SYNTHETIC-PRIVATE-QUERY-ERROR',
+            },
+          },
+        },
+      })
+      queryPage()
+      await screen.findByRole('heading', { name: 'Usage log storage' })
+      for (const [label, at] of [
+        ['Last observed successful read for the admin logs page', successAt],
+        ['Last observed failed read for the admin logs page', failureAt],
+      ]) {
+        expect(
+          screen.getByText(label).nextElementSibling?.firstElementChild
+        ).toHaveAttribute('datetime', at)
+      }
+      expect(
+        screen.getByText(
+          'Read timestamps cover recent history on this node, not current connectivity. Read timeouts are included; cancellations are not.'
+        )
+      ).toBeVisible()
+      expectFact('Log connection status', 'Unknown')
+      expectFact('Export worker status', 'Unknown')
+      expectFact('Last successful export', 'Unknown')
+      expectFact('Reconciliation status', 'Unknown')
+      expect(screen.queryByText('SYNTHETIC-PRIVATE-QUERY-ERROR')).toBeNull()
+    }
+  )
 
   it.each(['not_run', 'unknown', 'checked'])(
     'ignores unobserved reconciliation status and time for %s',

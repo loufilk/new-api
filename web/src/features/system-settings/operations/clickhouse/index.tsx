@@ -149,6 +149,13 @@ function ClickHouseStatus({ userId }: { userId: number }) {
             <h2 className='font-semibold'>{t('Usage log storage')}</h2>
             <CardDescription>
               {t('Connection checks do not verify writes or retention.')}
+              {logs?.backend === 'clickhouse' && (
+                <span className='block'>
+                  {t(
+                    'Read timestamps cover recent history on this node, not current connectivity. Read timeouts are included; cancellations are not.'
+                  )}
+                </span>
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -164,11 +171,18 @@ function ClickHouseStatus({ userId }: { userId: number }) {
                 {showTime(sampledAt)}
               </Fact>
               {logs?.backend === 'clickhouse' && (
-                <Fact
-                  label={t('Last observed successful read for the admin logs page')}
-                >
-                  {showTime(logs.last_successful_page_read_at)}
-                </Fact>
+                <>
+                  <Fact
+                    label={t('Last observed successful read for the admin logs page')}
+                  >
+                    {showTime(logs.last_successful_page_read_at)}
+                  </Fact>
+                  <Fact
+                    label={t('Last observed failed read for the admin logs page')}
+                  >
+                    {showTime(logs.last_failed_page_read_at)}
+                  </Fact>
+                </>
               )}
               <Fact label={t('Configured retention (days)')}>
                 {logs?.retention_days == null

@@ -704,6 +704,9 @@ func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (l
 	}
 	logs, total, err = readLogPage(tx, filter, "logs.created_at desc, logs.id desc", startIdx, num)
 	if err != nil {
+		if epoch != nil {
+			epoch.observeFailure(ctx, err, time.Now())
+		}
 		return nil, 0, err
 	}
 
