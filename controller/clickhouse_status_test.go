@@ -36,7 +36,7 @@ func TestClickHouseStatusSeparatesConfigurationFromObservations(t *testing.T) {
 				"sampled_at":null,
 				"display_logs":{"backend":"postgres","separate_database":false,"retention_days":null,"connection_state":"not_configured","last_successful_page_read_at":null},
 				"analytics_export":{"pg_producer_enabled":false,"worker_state":"unknown","pending":null,"last_success_at":null},
-				"reconciliation":{"state":"not_run","last_checked_at":null}
+				"reconciliation":{"state":"unknown","last_checked_at":null}
 			}}`,
 		},
 		{
@@ -46,7 +46,7 @@ func TestClickHouseStatusSeparatesConfigurationFromObservations(t *testing.T) {
 				"sampled_at":null,
 				"display_logs":{"backend":"clickhouse","separate_database":true,"retention_days":45,"connection_state":"unknown","last_successful_page_read_at":null},
 				"analytics_export":{"pg_producer_enabled":true,"worker_state":"unknown","pending":null,"last_success_at":null},
-				"reconciliation":{"state":"not_run","last_checked_at":null}
+				"reconciliation":{"state":"unknown","last_checked_at":null}
 			}}`,
 		},
 		{
@@ -56,7 +56,7 @@ func TestClickHouseStatusSeparatesConfigurationFromObservations(t *testing.T) {
 				"sampled_at":null,
 				"display_logs":{"backend":"clickhouse","separate_database":true,"retention_days":0,"connection_state":"unknown","last_successful_page_read_at":null},
 				"analytics_export":{"pg_producer_enabled":false,"worker_state":"unknown","pending":null,"last_success_at":null},
-				"reconciliation":{"state":"not_run","last_checked_at":null}
+				"reconciliation":{"state":"unknown","last_checked_at":null}
 			}}`,
 		},
 	} {

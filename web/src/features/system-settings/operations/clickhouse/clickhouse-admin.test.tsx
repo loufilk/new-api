@@ -101,7 +101,7 @@ describe('ClickHouse admin status', () => {
     expectFact('Export worker status', 'Unknown')
     expectFact('Pending exports', '0')
     expectFact('Last successful export', 'Unknown')
-    expectFact('Reconciliation status', 'Not run')
+    expectFact('Reconciliation status', 'Unknown')
     expectFact('Last reconciliation check', 'Unknown')
     expect(
       screen.getByText('Last log connection check').nextElementSibling
@@ -126,7 +126,7 @@ describe('ClickHouse admin status', () => {
             last_successful_page_read_at: readAt,
           },
           analytics_export: { worker_state: 'unknown', last_success_at: null },
-          reconciliation: { state: 'not_run' },
+          reconciliation: { state: 'unknown', last_checked_at: null },
         },
       },
     })
@@ -147,8 +147,28 @@ describe('ClickHouse admin status', () => {
     expectFact('Last log connection check', 'Unknown')
     expectFact('Export worker status', 'Unknown')
     expectFact('Last successful export', 'Unknown')
-    expectFact('Reconciliation status', 'Not run')
+    expectFact('Reconciliation status', 'Unknown')
   })
+
+  it.each(['not_run', 'unknown', 'checked'])(
+    'ignores unobserved reconciliation status and time for %s',
+    async (state) => {
+      vi.spyOn(api, 'get').mockResolvedValue({
+        data: {
+          success: true,
+          data: { reconciliation: { state, last_checked_at: sampledAt } },
+        },
+      })
+      queryPage()
+      await screen.findByRole('heading', { name: 'Billing analytics export' })
+      expectFact('Reconciliation status', 'Unknown')
+      expectFact('Last reconciliation check', 'Unknown')
+      expect(
+        screen.getByText('Last reconciliation check').nextElementSibling
+          ?.firstElementChild
+      ).toBeNull()
+    }
+  )
 
   it('shows missing observations as unknown and refreshes only the narrow GET', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({

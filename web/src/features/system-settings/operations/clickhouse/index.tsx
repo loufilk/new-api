@@ -90,7 +90,6 @@ function ClickHouseStatus({ userId }: { userId: number }) {
     sampled_at: sampledAt,
     display_logs: logs,
     analytics_export: analytics,
-    reconciliation,
   } = query.data
   const unknown = t('Unknown')
   const showFlag = (value: boolean | null | undefined, yes: string, no: string) =>
@@ -206,12 +205,9 @@ function ClickHouseStatus({ userId }: { userId: number }) {
               <Fact label={t('Last successful export')}>
                 {showTime(analytics?.last_success_at)}
               </Fact>
-              <Fact label={t('Reconciliation status')}>
-                {reconciliation?.state === 'not_run' ? t('Not run') : unknown}
-              </Fact>
-              <Fact label={t('Last reconciliation check')}>
-                {showTime(reconciliation?.last_checked_at)}
-              </Fact>
+              {/* This node has no qualified reconciliation observer. */}
+              <Fact label={t('Reconciliation status')}>{unknown}</Fact>
+              <Fact label={t('Last reconciliation check')}>{unknown}</Fact>
             </dl>
           </CardContent>
         </Card>

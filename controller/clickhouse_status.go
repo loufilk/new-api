@@ -52,6 +52,6 @@ func GetClickHouseStatus(c *gin.Context) {
 	}
 	status.AnalyticsExport.PGProducerEnabled = os.Getenv("BILLING_SHADOW_PROJECTION_ENABLED") == "true"
 	status.AnalyticsExport.WorkerState = "unknown"
-	status.Reconciliation.State = "not_run"
+	status.Reconciliation.State = "unknown"
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": status})
 }
