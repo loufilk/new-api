@@ -28,9 +28,9 @@ import {
   DataTableBulkActions,
   useDataTable,
 } from '@/components/data-table'
+import { createSelectionColumn } from '@/components/data-table/core/selection-column'
 import { ErrorState } from '@/components/error-state'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -91,32 +91,10 @@ export function VendorsTable() {
     },
   })
   const columns: ColumnDef<Vendor>[] = [
-    {
-      id: 'select',
-      enableHiding: false,
-      enableSorting: false,
-      size: 40,
-      header: ({ table }) => (
-        <Checkbox
-          checked={table.getIsAllPageRowsSelected()}
-          indeterminate={
-            table.getIsSomePageRowsSelected() &&
-            !table.getIsAllPageRowsSelected()
-          }
-          onCheckedChange={(checked) =>
-            table.toggleAllPageRowsSelected(Boolean(checked))
-          }
-          aria-label={t('Select all')}
-        />
-      ),
-      cell: ({ row }) => (
-        <Checkbox
-          checked={row.getIsSelected()}
-          onCheckedChange={(checked) => row.toggleSelected(Boolean(checked))}
-          aria-label={t('Select {{name}}', { name: row.original.name })}
-        />
-      ),
-    },
+    createSelectionColumn<Vendor>({
+      selectAllLabel: t('Select all'),
+      rowLabel: (row) => t('Select {{name}}', { name: row.original.name }),
+    }),
     {
       accessorKey: 'name',
       header: t('Vendor'),

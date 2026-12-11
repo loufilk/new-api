@@ -20,8 +20,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { createSelectionColumn } from '@/components/data-table/core/selection-column'
 import { StatusBadge } from '@/components/status-badge'
-import { Checkbox } from '@/components/ui/checkbox'
 import { toIntlLocale } from '@/i18n/languages'
 import { getUserGroups } from '@/lib/api'
 import type { ColumnDef } from '@/lib/console-table'
@@ -82,34 +82,11 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
   const justNowLabel = t('Just now')
   return useMemo<ColumnDef<ApiKey>[]>(
     () => [
-      {
-        id: 'select',
-        header: ({ table }) => (
-          <Checkbox
-            checked={table.getIsAllPageRowsSelected()}
-            indeterminate={
-              table.getIsSomePageRowsSelected() &&
-              !table.getIsAllPageRowsSelected()
-            }
-            onCheckedChange={(value) =>
-              table.toggleAllPageRowsSelected(!!value)
-            }
-            aria-label={t('Select all')}
-            className='translate-y-[2px]'
-          />
-        ),
-        cell: ({ row }) => (
-          <Checkbox
-            checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
-            aria-label={t('Select row')}
-            className='translate-y-[2px]'
-          />
-        ),
-        enableSorting: false,
-        enableHiding: false,
-        size: 40,
-      },
+      createSelectionColumn<ApiKey>({
+        selectAllLabel: t('Select all'),
+        rowLabel: t('Select row'),
+        className: 'translate-y-[2px]',
+      }),
       {
         accessorKey: 'name',
         header: t('Name'),

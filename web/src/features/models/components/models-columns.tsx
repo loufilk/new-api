@@ -23,9 +23,9 @@ import { useTranslation } from 'react-i18next'
 import { CatalogModelIcon } from '@/components/catalog-model-icon'
 import { CopyButton } from '@/components/copy-button'
 import { BadgeListCell, TruncatedCell } from '@/components/data-table'
+import { createSelectionColumn } from '@/components/data-table/core/selection-column'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Tooltip,
   TooltipTrigger,
@@ -94,32 +94,10 @@ export function useModelsColumns(
   return useMemo<ColumnDef<Model>[]>(() => {
     const rules = getNameRuleConfig(t)
     return [
-      {
-        id: 'select',
-        header: ({ table }) => (
-          <Checkbox
-            checked={table.getIsAllPageRowsSelected()}
-            indeterminate={
-              table.getIsSomePageRowsSelected() &&
-              !table.getIsAllPageRowsSelected()
-            }
-            onCheckedChange={(value) =>
-              table.toggleAllPageRowsSelected(Boolean(value))
-            }
-            aria-label={t('Select all')}
-          />
-        ),
-        cell: ({ row }) => (
-          <Checkbox
-            checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
-            aria-label={t('Select {{name}}', { name: row.original.model_name })}
-          />
-        ),
-        size: 40,
-        enableSorting: false,
-        enableHiding: false,
-      },
+      createSelectionColumn<Model>({
+        selectAllLabel: t('Select all'),
+        rowLabel: (row) => t('Select {{name}}', { name: row.original.model_name }),
+      }),
       {
         accessorKey: 'model_name',
         header: t('Model'),
