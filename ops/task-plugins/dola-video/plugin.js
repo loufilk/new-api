@@ -1,8 +1,7 @@
 // FlowNode's video models (Dola, Seedance, MiniMax H3) through the Grok group
-// of FlowNode's Sub2API gateway, which takes xAI's video generation fields on
-// the OpenAI Videos paths: POST /v1/videos, GET /v1/videos/{id} and
-// GET /v1/videos/{id}/content. A model whose name fixes its resolution gets
-// FlowNode's own body instead (see buildSubmitRequest). Another New API gateway
+// of FlowNode's Sub2API gateway on the OpenAI Videos paths: POST /v1/videos,
+// GET /v1/videos/{id} and GET /v1/videos/{id}/content. The body uses FlowNode's
+// field names (see upstreamBody). Another New API gateway
 // running this plugin serves the same paths, so the driver does not branch on
 // ctx.upstream. The key stays dola-video so the provider prices set for it
 // keep applying.
@@ -77,7 +76,7 @@ export const meta = {
     en: "FlowNode video generation with Dola, Seedance and MiniMax H3 models",
     zh: "FlowNode 视频生成（Dola、Seedance、MiniMax H3）",
   },
-  version: "1.4.1",
+  version: "1.4.2",
   author: { name: "chuanapi" },
   models: MODELS,
   usageProfiles: [{ models: PER_SECOND_MODELS, schema: PER_SECOND_USAGE_SCHEMA }],
@@ -221,12 +220,13 @@ const NAMED_RESOLUTION = /-(?:480|720|768|1080|2k|4k)(?:p)?(?:-|$)/i;
 function upstreamBody(ctx) {
   const body = xaiRequest(ctx.requestBody || {}).body;
   const model = ctx.upstreamModel || ctx.model;
-  if (NAMED_RESOLUTION.test(model)) {
-    delete body.resolution;
-    delete body.generate_audio;
-    if (body.aspect_ratio) body.ratio = body.aspect_ratio;
-    delete body.aspect_ratio;
-  }
+  // FlowNode answers 400 "该模型不支持参数：generate_audio" (dola2.0, dola2.5,
+  // 2026-12-11) and names the aspect ratio "ratio", so every model gets
+  // FlowNode's fields. Only models whose name leaves the resolution open get it.
+  delete body.generate_audio;
+  if (body.aspect_ratio) body.ratio = body.aspect_ratio;
+  delete body.aspect_ratio;
+  if (NAMED_RESOLUTION.test(model)) delete body.resolution;
   if (billedPerSecond(ctx) && body.duration === undefined) body.duration = DEFAULT_SECONDS;
   body.model = model;
   return body;

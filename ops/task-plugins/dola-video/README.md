@@ -12,7 +12,7 @@
 
 ### 名字带分辨率的模型
 
-名字里有 `-480`、`-720`、`-768`、`-1080`、`-2k` 或 `-4k` 一段的模型（如 `seedance2.0-720-js`、`h3-2k-sec`），分辨率由模型名决定。插件只发送 FlowNode 文档给出的字段：`model`、`prompt`、`duration`、`ratio`（来自 `metadata.ratio`），以及下表的图片字段。插件不发送 `resolution`、`aspect_ratio` 和 `generate_audio`，所以画布关闭声音也会得到带声音的视频。
+名字里有 `-480`、`-720`、`-768`、`-1080`、`-2k` 或 `-4k` 一段的模型（如 `seedance2.0-720-js`、`h3-2k-sec`），分辨率由模型名决定。插件只发送 FlowNode 文档给出的字段：`model`、`prompt`、`duration`、`ratio`（来自 `metadata.ratio`），以及下表的图片字段。插件不发送 `resolution`、`aspect_ratio` 和 `generate_audio`，所以画布关闭声音也会得到带声音的视频。画布按名字锁定这类模型的清晰度（canvas-studio H80）。
 
 2026-12-11 在生产 #216 上的结果：
 
@@ -22,14 +22,14 @@
 
 ### 其他模型
 
-`dola2.0`、`dola2.5`、`seedance-933`、`seedance2.0-933-C`、`seedance2.5-V` 等名字不带分辨率的模型使用 xAI 字段，按下表转换。请求里已有 xAI 字段时以它为准。这些模型在 FlowNode 上还没有成功的真实提交。
+`dola2.0`、`dola2.5`、`seedance-933`、`seedance2.0-933-C`、`seedance2.5-V` 等名字不带分辨率的模型按下表转换，请求里已有 `duration`、`aspect_ratio`、`resolution` 等字段时以它为准。2026-12-11 `dola2.0`、`dola2.5` 收到 `generate_audio` 时回 400「该模型不支持参数：generate_audio」，所以所有模型都不发送 `generate_audio`，比例一律用 FlowNode 的 `ratio`。
 
 | 画布字段 | 上游字段 |
 | --- | --- |
 | `seconds` | `duration` |
-| `metadata.ratio` | `aspect_ratio`；`adaptive`、`auto` 不发送，由首帧决定 |
+| `metadata.ratio` | `ratio`；`adaptive`、`auto` 不发送，由首帧决定 |
 | `metadata.resolution` | `resolution`，转成小写，如 `720p` |
-| `metadata.generate_audio` | `generate_audio` |
+| `metadata.generate_audio` | 不发送 |
 | `metadata.content` 中 `role` 为 `first_frame` 的图片 | `image: {url}` |
 | `metadata.content` 中 `role` 为 `last_frame` 的图片 | `last_frame: {url}` |
 | `metadata.content` 中 `role` 为 `reference_image` 的图片 | `reference_images: [{url}]` |

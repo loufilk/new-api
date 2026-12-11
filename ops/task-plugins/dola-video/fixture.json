@@ -1,7 +1,7 @@
 {
   "cases": [
     {
-      "name": "submit converts the canvas body to xAI generation fields",
+      "name": "submit converts the canvas body to FlowNode fields",
       "hook": "buildSubmitRequest",
       "args": [{
         "baseUrl": "https://upstream.example",
@@ -14,7 +14,7 @@
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
         "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "a paper boat in a puddle", "duration": 6, "aspect_ratio": "16:9", "resolution": "720p", "generate_audio": true}
+        "body": {"model": "dola2.0", "prompt": "a paper boat in a puddle", "duration": 6, "ratio": "16:9", "resolution": "720p"}
       }
     },
     {
@@ -35,7 +35,7 @@
       }
     },
     {
-      "name": "submit keeps the resolution when the model name does not fix it",
+      "name": "submit keeps the resolution and drops generate_audio when the model name does not fix the resolution",
       "hook": "buildSubmitRequest",
       "args": [{
         "baseUrl": "https://upstream.example",
@@ -48,7 +48,7 @@
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
         "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "seedance-933", "prompt": "a red apple slowly rotating", "duration": 5, "aspect_ratio": "16:9", "resolution": "720p", "generate_audio": false}
+        "body": {"model": "seedance-933", "prompt": "a red apple slowly rotating", "duration": 5, "ratio": "16:9", "resolution": "720p"}
       }
     },
     {
@@ -138,7 +138,7 @@
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
         "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "the two characters meet", "duration": 8, "aspect_ratio": "9:16", "reference_images": [{"url": "https://img.example/a.png"}, {"url": "https://img.example/b.png"}]}
+        "body": {"model": "dola2.0", "prompt": "the two characters meet", "duration": 8, "ratio": "9:16", "reference_images": [{"url": "https://img.example/a.png"}, {"url": "https://img.example/b.png"}]}
       }
     },
     {
@@ -154,7 +154,7 @@
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
         "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "rain", "duration": 6, "aspect_ratio": "9:16", "resolution": "480p", "image": {"url": "https://img.example/a.png"}}
+        "body": {"model": "dola2.0", "prompt": "rain", "duration": 6, "ratio": "9:16", "resolution": "480p", "image": {"url": "https://img.example/a.png"}}
       }
     },
     {
