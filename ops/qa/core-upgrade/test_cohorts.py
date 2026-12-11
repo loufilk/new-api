@@ -2,7 +2,9 @@
 import copy
 import unittest
 
-from gates import FORMAL_PROFILE, cohort_deltas, cohort_evidence, formal_cohort_findings, load_findings
+from gates import (CHAT_ENDPOINT, CONTROL_ONLY_LOAD_PROFILE, FORMAL_PROFILE, RETRY_COUNT_SCOPE,
+                   cohort_deltas, cohort_evidence, formal_cohort_findings, formal_profile_findings,
+                   load_findings, raw_findings, schedule_counts)
 import test_gates
 
 
@@ -98,6 +100,57 @@ class CohortEvidenceTest(unittest.TestCase):
         summary['control_rpm'] = 0
         groups = cohort_evidence(summary, [row for row in clients if row['account'] == 'hot'])
         self.assertIsNone(groups['control']['first_success_percent_of_scheduled'])
+
+    def test_control_only_has_an_independent_nonempty_schedule(self):
+        schedule = dict(FORMAL_PROFILE, rpm=0)
+        with self.assertRaises(ValueError):
+            schedule_counts(schedule)
+        schedule['load_profile'] = CONTROL_ONLY_LOAD_PROFILE
+        self.assertEqual(schedule_counts(schedule), {'hot': 0, 'control': 1800})
+        for wrong in ({'rpm': 1}, {'rpm': True}, {'control_rpm': 0}, {'control_rpm': -1},
+                      {'control_rpm': 1, 'plateau_seconds': 1}, {'load_profile': 'typo'}):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                schedule_counts(dict(schedule, **wrong))
+        self.assertTrue(formal_profile_findings(dict(schedule, arrival_seconds=1800, planned=1800)))
+        self.assertIn('formal qualification requires the standard load profile',
+                      formal_profile_findings(dict(FORMAL_PROFILE, arrival_seconds=1800,
+                                                   load_profile=CONTROL_ONLY_LOAD_PROFILE)))
+        self.assertTrue(formal_profile_findings(dict(FORMAL_PROFILE, arrival_seconds=1800, rpm=10000)))
+        self.assertTrue(formal_profile_findings(dict(FORMAL_PROFILE, arrival_seconds=1800,
+                                                    endpoint='/v1/responses')))
+
+    def test_control_only_empty_hot_is_not_missing_control(self):
+        summary, clients = self.fixture()
+        summary.update(load_profile=CONTROL_ONLY_LOAD_PROFILE, rpm=0, planned=1,
+                       planned_by_account={'hot': 0, 'control': 1}, endpoint=CHAT_ENDPOINT,
+                       retry_count_scope=RETRY_COUNT_SCOPE, transport_retries=None,
+                       settlement_replays=None, outcomes={'success': 1})
+        control = clients[-1:]
+        groups = cohort_evidence(summary, control)
+        for name in ('hot_short', 'hot_sse'):
+            self.assertEqual(groups[name]['scheduled'], 0)
+            self.assertEqual(groups[name]['missing'], 0)
+            self.assertIsNone(groups[name]['first_success_percent_of_scheduled'])
+        self.assertEqual(groups['control']['first_success_percent_of_scheduled'], 100)
+        absent = cohort_evidence(summary, [])['control']
+        self.assertEqual(absent['missing'], 1)
+        self.assertEqual(absent['first_success_percent_of_scheduled'], 0)
+        with self.assertRaises(ValueError):
+            cohort_evidence(summary, clients)  # Hot evidence is an invalid schedule index.
+        self.assertEqual(load_findings(summary), [])
+        ledger = {'evidence_schema': 2, 'clients': 1, 'success_checked': 1, 'paired_first_timings': 1,
+                  'undispatched_rejects_checked': 0, 'mismatch_count': 0, 'unresolved_count': 0}
+        self.assertEqual(raw_findings(summary, control, ledger), [])
+        self.assertTrue(raw_findings(summary, [], ledger))
+        for wrong in ({'planned_by_account': {'hot': False, 'control': 1}},
+                      {'planned_by_account': {'hot': 0, 'control': 0}}, {'endpoint': '/v1/messages'},
+                      {'retry_count_scope': 'all_transport'}, {'retry_count': 1},
+                      {'transport_retries': 0}, {'settlement_replays': 0}):
+            self.assertTrue(load_findings(dict(summary, **wrong)))
+        for field in ('endpoint', 'retry_count_scope', 'planned_by_account', 'transport_retries', 'settlement_replays'):
+            incomplete = summary.copy()
+            incomplete.pop(field)
+            self.assertTrue(load_findings(incomplete))
 
     def test_transport_ids_are_unique_across_all_cohorts(self):
         summary, clients = self.fixture()

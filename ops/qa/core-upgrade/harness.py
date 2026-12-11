@@ -2,7 +2,8 @@
 """Reconstructed loopback-only open-loop driver; never retries/replays requests."""
 import argparse, asyncio, collections, json, math, os, pathlib, re, time, uuid
 from aiohttp import ClientSession, ClientTimeout, TCPConnector, web
-from gates import schedule_counts
+from gates import (CHAT_ENDPOINT, CONTROL_ONLY_LOAD_PROFILE, RETRY_COUNT_SCOPE,
+                   STANDARD_LOAD_PROFILE, schedule_counts)
 from load_clock import publish_load_clock
 
 def emit(f, row):
@@ -123,14 +124,15 @@ async def mock(args):
         finally:
             active-=1;row['duration_ms']=(time.perf_counter()-t)*1000;emit(out,row)
     async def state(req):return web.json_response({'kind':'coreqa-mock-v1','pid':os.getpid(),'active':active,'peak':peak,'accepted':accepted,'received':received})
-    app=web.Application();app.router.add_post('/v1/chat/completions',call);app.router.add_get('/state',state)
+    app=web.Application();app.router.add_post(CHAT_ENDPOINT,call);app.router.add_get('/state',state)
     runner=web.AppRunner(app);await runner.setup();await web.TCPSite(runner,'127.0.0.1',56564).start();await asyncio.Event().wait()
 
 async def load(args):
     fixture=json.load(open(args.fixture))
     if fixture.get('synthetic_only') is not True or fixture.get('base_url')!='http://127.0.0.1:56563':
         raise ValueError('load requires the exact disposable loopback fixture')
-    counts=schedule_counts({'rpm':args.rpm,'control_rpm':args.control_rpm,'plateau_seconds':args.seconds})
+    counts=schedule_counts({'load_profile':args.load_profile,'rpm':args.rpm,
+                            'control_rpm':args.control_rpm,'plateau_seconds':args.seconds})
     output=pathlib.Path(args.output);out=open(output,'w',buffering=1)
     run=uuid.uuid4().hex[:12];active=0;peak=0;rows=[];tasks=set();interrupted=False
     stop_file=pathlib.Path(args.stop_file) if args.stop_file else None
@@ -148,7 +150,7 @@ async def load(args):
             payload={'model':'gpt-4o-mini','messages':[{'role':'user','content':fid}],'max_tokens':args.max_output_tokens,'stream':long}
             if long:payload['stream_options']={'include_usage':True}
             try:
-                async with client.post(fixture['base_url']+'/v1/chat/completions',json=payload,headers={'Authorization':'Bearer '+fixture['keys'][who]['key']},allow_redirects=False) as res:
+                async with client.post(fixture['base_url']+CHAT_ENDPOINT,json=payload,headers={'Authorization':'Bearer '+fixture['keys'][who]['key']},allow_redirects=False) as res:
                     gateway_ids=res.headers.getall('X-Oneapi-Request-Id',[])
                     row.update(status=res.status,request_id=gateway_ids[0] if len(gateway_ids)==1 else None,headers_ms=(time.perf_counter()-t)*1000)
                     if res.status!=200:
@@ -176,6 +178,8 @@ async def load(args):
                 row['duration_ms']=(time.perf_counter()-t)*1000;active-=1;emit(out,row);rows.append(row)
         async def schedule(who,rpm):
             nonlocal interrupted
+            if not counts[who]:
+                return
             for n in range(counts[who]):
                 due=started+n*60/rpm;await asyncio.sleep(max(0,due-time.perf_counter()))
                 if stop_file and stop_file.exists():interrupted=True;break
@@ -186,12 +190,16 @@ async def load(args):
         while tasks:await asyncio.gather(*list(tasks))
     good=[r for r in rows if r['outcome']=='success'];first=[r['first_ms'] for r in good if r.get('first_ms') is not None]
     summary={'run':run,'rpm':args.rpm,'control_rpm':args.control_rpm,'plateau_seconds':args.seconds,'stream_seconds':args.stream_seconds,'long_every':args.long_every,'planned':sum(counts.values()),'outcomes':dict(collections.Counter(r['outcome'] for r in rows)),'retry_count':0,'peak_client_active':peak,'active_at_plateau_end':inflight,'drain_seconds':time.perf_counter()-arrival_end,'first_ms':{str(q):pct(first,q) for q in [.5,.95,.99]},'rejections':dict(collections.Counter(str(r.get('error_code')) for r in rows if r['outcome']=='gateway_reject'))}
+    summary.update(load_profile=args.load_profile,endpoint=CHAT_ENDPOINT,planned_by_account=counts,
+                   retry_count_scope=RETRY_COUNT_SCOPE,transport_retries=None,settlement_replays=None)
     summary.update(interrupted=interrupted,arrival_seconds=arrival_end-started,unissued_after_stop=summary['planned']-len(rows),max_inflight=args.max_inflight,max_schedule_lag_ms=args.max_schedule_lag_ms,max_output_tokens=args.max_output_tokens,active_after_drain=active,load_clock=clock)
     output.with_suffix('.summary.json').write_text(json.dumps(summary,indent=2));print(json.dumps(summary))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('mode',choices=['mock','load']);p.add_argument('--output',required=True);p.add_argument('--fixture');p.add_argument('--stop-file');p.add_argument('--load-clock')
     for name,default in [('rpm',3000),('control-rpm',60),('seconds',1800),('stream-seconds',120),('long-every',10),('delay-ms',20),('max-inflight',2500),('max-schedule-lag-ms',500),('max-output-tokens',16)]:p.add_argument('--'+name,type=int,default=default)
+    p.add_argument('--load-profile', choices=[STANDARD_LOAD_PROFILE, CONTROL_ONLY_LOAD_PROFILE],
+                   default=STANDARD_LOAD_PROFILE)
     p.add_argument('--numbered-chunks', type=int, default=0,
                    help='emit and verify this many numbered content frames instead of holding streams open')
     args=p.parse_args()

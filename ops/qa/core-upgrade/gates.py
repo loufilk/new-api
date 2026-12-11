@@ -13,6 +13,10 @@ FORMAL_PROFILE = {"rpm": 3000, "control_rpm": 60, "plateau_seconds": 1800,
                   "stream_seconds": 120, "long_every": 10, "planned": 91800,
                   "max_inflight": 2500, "max_schedule_lag_ms": 500}
 FORMAL_PROFILE_NAME = "core-3000-hot-60-control-30m-v1"
+STANDARD_LOAD_PROFILE = "standard-v1"
+CONTROL_ONLY_LOAD_PROFILE = "control-only-diagnostic-v1"
+CHAT_ENDPOINT = "/v1/chat/completions"
+RETRY_COUNT_SCOPE = "explicit_driver_retry_loop_only"
 
 
 def formal_profile_findings(arrivals):
@@ -21,6 +25,10 @@ def formal_profile_findings(arrivals):
         return ["missing formal arrival profile"]
     found = [f"formal profile requires {key}={value}" for key, value in FORMAL_PROFILE.items()
              if type(arrivals.get(key)) is not int or arrivals[key] != value]
+    if arrivals.get("load_profile", STANDARD_LOAD_PROFILE) != STANDARD_LOAD_PROFILE:
+        found.append("formal qualification requires the standard load profile")
+    if arrivals.get("endpoint", CHAT_ENDPOINT) != CHAT_ENDPOINT:
+        found.append("formal qualification covers Chat Completions only")
     duration = arrivals.get("arrival_seconds")
     window = FORMAL_PROFILE["plateau_seconds"]
     lag_seconds = FORMAL_PROFILE["max_schedule_lag_ms"] / 1000
@@ -66,9 +74,16 @@ def schedule_counts(arrivals):
         raise ValueError("invalid schedule object")
     seconds = arrivals.get("plateau_seconds")
     hot, control = arrivals.get("rpm"), arrivals.get("control_rpm")
-    if type(seconds) is not int or seconds <= 0 or type(hot) is not int or hot <= 0 or type(control) is not int or control < 0:
+    if type(seconds) is not int or seconds <= 0 or type(hot) is not int or type(control) is not int or control < 0:
         raise ValueError("invalid integer rate or scheduled duration")
-    return {"hot": hot * seconds // 60, "control": control * seconds // 60}
+    profile = arrivals.get("load_profile", STANDARD_LOAD_PROFILE)
+    counts = {"hot": hot * seconds // 60, "control": control * seconds // 60}
+    if profile == CONTROL_ONLY_LOAD_PROFILE:
+        if hot != 0 or counts["control"] <= 0:
+            raise ValueError("control-only requires zero hot RPM and a nonempty control schedule")
+    elif profile != STANDARD_LOAD_PROFILE or hot <= 0:
+        raise ValueError("invalid load profile or hot RPM")
+    return counts
 
 
 COHORT_NAMES = ("control", "hot_short", "hot_sse")
@@ -199,9 +214,23 @@ def load_findings(arrivals):
     if not isinstance(outcomes, dict) or any(type(n) is not int or n < 0 for n in outcomes.values()):
         return ["invalid outcome counters"]
     try:
-        expected = sum(schedule_counts(arrivals).values())
-        if planned != expected:
+        counts = schedule_counts(arrivals)
+        if planned != sum(counts.values()):
             reasons.append("planned count differs from independent schedules")
+        declared = arrivals.get("planned_by_account")
+        explicit = "load_profile" in arrivals
+        if explicit or "planned_by_account" in arrivals:
+            if (type(declared) is not dict or declared.keys() != counts.keys()
+                    or any(type(declared[k]) is not int or declared[k] != v for k, v in counts.items())):
+                reasons.append("planned account counts differ from independent schedules")
+        if (explicit or "endpoint" in arrivals) and arrivals.get("endpoint") != CHAT_ENDPOINT:
+            reasons.append("load receipt does not identify Chat Completions")
+        if ((explicit or "retry_count_scope" in arrivals)
+                and arrivals.get("retry_count_scope") != RETRY_COUNT_SCOPE):
+            reasons.append("load receipt does not identify the explicit-driver retry scope")
+        for metric in ("transport_retries", "settlement_replays"):
+            if (explicit and metric not in arrivals) or arrivals.get(metric) is not None:
+                reasons.append("load receipt must mark " + metric + " unmeasured")
     except ValueError as exc:
         reasons.append(str(exc))
     if arrivals.get("interrupted") is not False:
@@ -213,7 +242,7 @@ def load_findings(arrivals):
     if outcomes.get("success", 0) * 100 < planned * 99:
         reasons.append("fewer than 99 percent first-attempt successes")
     if type(arrivals.get("retry_count")) is not int or arrivals["retry_count"] != 0:
-        reasons.append("retries or replays")
+        reasons.append("explicit driver retry evidence is missing or nonzero")
     durations = [arrivals.get(k) for k in ("arrival_seconds", "plateau_seconds")]
     if any(type(n) not in (int, float) or not math.isfinite(n) or n <= 0 for n in durations):
         reasons.append("missing or invalid arrival window")

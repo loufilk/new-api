@@ -19,6 +19,19 @@ case $ACCOUNTING_MODE in
  *) echo 'unsupported QA accounting mode' >&2;exit 2 ;;
 esac
 if [[ -n ${QA_BOOTSTRAP_BINARY:-} ]]; then [[ "$QA_BOOTSTRAP_BINARY" = /* && -x "$QA_BOOTSTRAP_BINARY" && ${QA_BOOTSTRAP_REVISION:-} =~ ^[0-9a-f]{40}$ ]] || exit 2; fi
+LOAD_PROFILE=${QA_LOAD_PROFILE:-standard-v1}
+HOT_RPM=${QA_RPM:-3000};CONTROL_RPM=${QA_CONTROL_RPM:-60}
+LOAD_SECONDS=${QA_SECONDS:-1800};STREAM_SECONDS=${QA_STREAM_SECONDS:-120}
+[[ $LOAD_SECONDS =~ ^[1-9][0-9]{0,4}$ && $STREAM_SECONDS =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOAD_SECONDS<=14400 && STREAM_SECONDS<=3600 )) || exit 2
+case $LOAD_PROFILE in
+ standard-v1) [[ $HOT_RPM =~ ^[1-9][0-9]*$ ]] || exit 2 ;;
+ control-only-diagnostic-v1)
+  [[ $HOT_RPM = 0 && $CONTROL_RPM = 60 && $LOAD_SECONDS = 1800 && $STREAM_SECONDS = 120
+     && -z ${QA_BOOTSTRAP_BINARY:-} && ${QA_REDIS_FAULT_MODE:-off} = off && ${QA_ANALYTICS_PROFILE:-off} = off ]] || {
+   echo 'control-only diagnostic requires a fresh 0/60 RPM run for 30 minutes, 120-second stream configuration, and no Redis fault injection or analytics' >&2;exit 2
+  } ;;
+ *) echo 'unsupported QA load profile' >&2;exit 2 ;;
+esac
 umask 077
 mkdir -p -- "$(dirname -- "$QA_EVIDENCE")"
 mkdir -- "$QA_EVIDENCE"
@@ -259,8 +272,6 @@ if [[ $ACCOUNTING_MODE = speed_first ]]; then
  printf '%s\n' "$speed_ready" > "$QA_EVIDENCE/speed-redis-ready.json"
 fi
 cat /proc/meminfo > "$QA_EVIDENCE/meminfo.txt";ulimit -a > "$QA_EVIDENCE/limits.txt";df -h "$QA_EVIDENCE" > "$QA_EVIDENCE/disk.txt"
-LOAD_SECONDS=${QA_SECONDS:-1800};STREAM_SECONDS=${QA_STREAM_SECONDS:-120}
-[[ $LOAD_SECONDS =~ ^[1-9][0-9]{0,4}$ && $STREAM_SECONDS =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( LOAD_SECONDS<=14400 && STREAM_SECONDS<=3600 )) || exit 2
 load_status=0
 fault_status=0
 fault_mode=${QA_REDIS_FAULT_MODE:-off}
@@ -273,7 +284,7 @@ elif [[ $fault_mode = pause ]]; then
 else
  echo 'unsupported isolated Redis fault mode' >&2;exit 2
 fi
-timed "$((LOAD_SECONDS+STREAM_SECONDS+90))s" python "$ROOT/ops/qa/core-upgrade/harness.py" load --fixture "$QA_EVIDENCE/fixture.private.json" --output "$QA_EVIDENCE/client.jsonl" --load-clock "$QA_EVIDENCE/load-clock.json" --rpm "${QA_RPM:-3000}" --seconds "$LOAD_SECONDS" --stream-seconds "$STREAM_SECONDS" --control-rpm "${QA_CONTROL_RPM:-60}" --stop-file "$QA_EVIDENCE/STOP_REQUESTED" || load_status=$?
+timed "$((LOAD_SECONDS+STREAM_SECONDS+90))s" python "$ROOT/ops/qa/core-upgrade/harness.py" load --fixture "$QA_EVIDENCE/fixture.private.json" --output "$QA_EVIDENCE/client.jsonl" --load-clock "$QA_EVIDENCE/load-clock.json" --load-profile "$LOAD_PROFILE" --rpm "$HOT_RPM" --seconds "$LOAD_SECONDS" --stream-seconds "$STREAM_SECONDS" --control-rpm "$CONTROL_RPM" --stop-file "$QA_EVIDENCE/STOP_REQUESTED" || load_status=$?
 if [[ $F != 0 ]]; then
  if (( load_status != 0 )); then kill -TERM "$F" 2>/dev/null || true; fi
  wait "$F" || fault_status=$?
