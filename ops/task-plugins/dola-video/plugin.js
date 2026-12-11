@@ -59,6 +59,15 @@ const PER_SECOND_USAGE_SCHEMA = {
 // FlowNode's own default cannot differ.
 const DEFAULT_SECONDS = 5;
 
+// The host bills with the per-second schema when the upstream model or the
+// client's model names a per-second model, ignoring ASCII case. The plugin
+// decides the same way, so it reports seconds exactly when the price asks.
+function billedPerSecond(ctx) {
+  return [ctx.upstreamModel, ctx.model].some(function (name) {
+    return typeof name === "string" && PER_SECOND_MODELS.includes(name.toLowerCase());
+  });
+}
+
 // Installed by upload; bind it as the upstream task plugin of a New API channel.
 export const meta = {
   apiVersion: 1,
@@ -68,7 +77,7 @@ export const meta = {
     en: "FlowNode video generation with Dola, Seedance and MiniMax H3 models",
     zh: "FlowNode 视频生成（Dola、Seedance、MiniMax H3）",
   },
-  version: "1.4.0",
+  version: "1.4.1",
   author: { name: "chuanapi" },
   models: MODELS,
   usageProfiles: [{ models: PER_SECOND_MODELS, schema: PER_SECOND_USAGE_SCHEMA }],
@@ -218,7 +227,7 @@ function upstreamBody(ctx) {
     if (body.aspect_ratio) body.ratio = body.aspect_ratio;
     delete body.aspect_ratio;
   }
-  if (PER_SECOND_MODELS.includes(model) && body.duration === undefined) body.duration = DEFAULT_SECONDS;
+  if (billedPerSecond(ctx) && body.duration === undefined) body.duration = DEFAULT_SECONDS;
   body.model = model;
   return body;
 }
@@ -235,7 +244,7 @@ export function buildSubmitRequest(ctx) {
 // Per-second models reserve and settle on the duration sent, which xaiRequest
 // bounds to 1..MAX_DURATION. Per-request models report nothing.
 export function extractUsage(ctx) {
-  if (!PER_SECOND_MODELS.includes(ctx.upstreamModel || ctx.model)) return {};
+  if (!billedPerSecond(ctx)) return {};
   return { seconds: upstreamBody(ctx).duration };
 }
 

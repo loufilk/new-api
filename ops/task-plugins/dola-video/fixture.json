@@ -80,6 +80,18 @@
       "expected": {"seconds": 5}
     },
     {
+      "name": "usage follows the host when the channel maps a per-second model to another case",
+      "hook": "extractUsage",
+      "args": [{"model": "h3-768-sec", "upstreamModel": "H3-768-sec", "requestBody": {"model": "h3-768-sec", "prompt": "p", "seconds": "10"}}],
+      "expected": {"seconds": 10}
+    },
+    {
+      "name": "usage follows the client model when the channel maps it to an unknown name",
+      "hook": "extractUsage",
+      "args": [{"model": "h3-768-sec", "upstreamModel": "fn-video-01", "requestBody": {"model": "h3-768-sec", "prompt": "p"}}],
+      "expected": {"seconds": 5}
+    },
+    {
       "name": "a per-request model reports no usage",
       "hook": "extractUsage",
       "args": [{"model": "seedance2.0-720-js", "requestBody": {"model": "seedance2.0-720-js", "prompt": "p", "seconds": "10"}}],

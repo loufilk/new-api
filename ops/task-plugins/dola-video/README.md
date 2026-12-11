@@ -41,6 +41,8 @@
 
 - 名字以 `-sec` 结尾的 15 个模型按秒计费。用量 `seconds` 是插件发给上游的 `duration`，整数 1 到 30；请求没给时长时插件发 5 秒，并按 5 秒计费。FlowNode 也按请求的 `duration` 计费。价格写成 `tier("base", u("seconds") * 每秒单价)`。
 - 其他模型按次计费，插件不上报用量。价格写成 `tier("request", 单价)`。
+- 价格写在模型级（「默认价格」页签）即可，「FlowNode Video」页签会沿用模型级表达式。只有模型级表达式用了 `fixed()` 时，才需要在「FlowNode Video」页签单独设价。
+- 按秒模型的模型级价格别留成 `u("seconds") * 0`。只在「FlowNode Video」页签设价、保存时，控制台会把模型级存成这个 0 价表达式，模型列表也会显示 0/秒。
 - 任务完成时插件不改写用量，按提交时的用量结算。
 
 ## 任务状态
@@ -68,5 +70,5 @@ go test ./plugins/ -run TestUploadedTaskPluginsCompileAndPassFixtures
 
 1. 在后台「任务插件」页（`/task-plugins`）上传 `plugin.js` 并启用。改版后先提高 `meta.version`，再上传。
 2. 打开视频渠道（New API 类型，Base URL 为 Sub2API 网关地址，如 `https://flownode.eu.cc`），在「上游任务插件」中选择 FlowNode Video（`dola-video`），并在「插件扩展」里选中要提供的模型。没有插件声明的模型会以 400 `invalid_api_platform` 失败。上游直接接受模型名时，不要添加模型映射。
-3. 检查每个要提供的模型的价格。任务提交不接受含 `fixed()` 的表达式价格（例如 `tier("request", fixed(2.64))`），会返回 400 `model_price_error`，请求不会发往上游。请改用按次价格，或在模型定价的「FlowNode Video」页签为该服务方单独设价，如 `tier("request", 2.64)`。上传插件后，若对话框提示「还没设置价格」，说明这些模型的价格还不能用于任务。
+3. 检查每个要提供的模型的价格。任务提交不接受含 `fixed()` 的表达式价格（例如 `tier("request", fixed(2.64))`），会返回 400 `model_price_error`，请求不会发往上游。请改用不含 `fixed()` 的表达式：按次模型如 `tier("request", 2.64)`，按秒模型如 `tier("base", u("seconds") * 0.22)`。上传插件后，若对话框提示「还没设置价格」，说明这些模型的价格还不能用于任务。
 4. 用一次真实提交确认上游接受这些字段、返回的状态值和 `/content` 下载。若不同，先修改插件和 `fixture.json`，再重新上传。
