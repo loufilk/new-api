@@ -76,7 +76,7 @@ export const meta = {
     en: "FlowNode video generation with Dola, Seedance and MiniMax H3 models",
     zh: "FlowNode 视频生成（Dola、Seedance、MiniMax H3）",
   },
-  version: "1.4.2",
+  version: "1.4.3",
   author: { name: "chuanapi" },
   models: MODELS,
   usageProfiles: [{ models: PER_SECOND_MODELS, schema: PER_SECOND_USAGE_SCHEMA }],
@@ -132,11 +132,11 @@ function mediaURL(value, name) {
   throw new Error(name + " must be a URL or {url}");
 }
 
-// Builds xAI's generation body from xAI's own fields or from what the canvas
+// Normalizes xAI's fields, FlowNode's ratio and images, or what the canvas
 // sends: seconds, and metadata with resolution, ratio, generate_audio and
 // Ark-style content whose image roles are first_frame, last_frame and
-// reference_image. Only xAI's fields are sent, so size and watermark are
-// dropped. Reference videos and audio have no generation field and are refused
+// reference_image. upstreamBody turns the result into FlowNode's body; size
+// and watermark are dropped. Reference videos and audio have no generation field and are refused
 // before anything is charged. Running it on its own output gives the same body.
 function xaiRequest(req) {
   const metadata = plainObject(req.metadata) || {};
@@ -153,7 +153,7 @@ function xaiRequest(req) {
   }
 
   // adaptive (Ark) and auto leave the aspect ratio to the first frame.
-  const ratio = trimmed(firstSet([req.aspect_ratio, metadata.ratio])).toLowerCase();
+  const ratio = trimmed(firstSet([req.aspect_ratio, req.ratio, metadata.ratio])).toLowerCase();
   if (ratio && ratio !== "adaptive" && ratio !== "auto") {
     if (!/^\d+:\d+$/.test(ratio)) throw new Error("aspect ratio must look like 16:9");
     body.aspect_ratio = ratio;
@@ -191,13 +191,20 @@ function xaiRequest(req) {
     else if (part.role !== "last_frame" && !image) image = url;
     else throw new Error("only one first frame and one last frame are supported");
   });
+  // FlowNode's own field: images in the order given.
+  const imageList = firstSet([req.images]) || [];
+  if (!Array.isArray(imageList)) throw new Error("images must be an array");
+  const images = imageList.map(function (item, index) {
+    return mediaURL(item, "images[" + index + "]");
+  });
   if (image) body.image = image;
   if (lastFrame) body.last_frame = lastFrame;
   if (references.length) body.reference_images = references;
+  if (images.length) body.images = images;
 
   let action = "text_to_video";
   if (references.length) action = "reference_to_video";
-  else if (image || lastFrame) action = "image_to_video";
+  else if (image || lastFrame || images.length) action = "image_to_video";
   return { action: action, body: body };
 }
 
@@ -227,6 +234,16 @@ function upstreamBody(ctx) {
   if (body.aspect_ratio) body.ratio = body.aspect_ratio;
   delete body.aspect_ratio;
   if (NAMED_RESOLUTION.test(model)) delete body.resolution;
+  // FlowNode takes every picture as a URL in images, first frame first:
+  // minimax-h3-768p answers 400 "请在 images 里至少提供 1 张参考图" without it.
+  const images = [body.image, body.last_frame].concat(body.reference_images || [], body.images || [])
+    .filter(Boolean)
+    .map(function (item) { return item.url; });
+  delete body.image;
+  delete body.last_frame;
+  delete body.reference_images;
+  delete body.images;
+  if (images.length) body.images = images;
   if (billedPerSecond(ctx) && body.duration === undefined) body.duration = DEFAULT_SECONDS;
   body.model = model;
   return body;

@@ -18,11 +18,11 @@
 
 - `seedance2.0-720-js` 接受这种请求体，生成了 1280x720、5 秒、带音轨的视频。
 - `seedance2.0-720-fast` 拒绝了试过的四种请求体（xAI 字段带或不带 `resolution`、加 `size` 和 `ratio`、以及上面这种），上游返回 400「该模型不支持所选分辨率」。这是上游对该模型的限制，插件无法绕开。
-- 其他名字带分辨率的模型还没有真实提交过。
+- `minimax-h3-768p` 只支持图生视频：`images` 为空时上游返回 400「该模型只支持图生视频，请在 images 里至少提供 1 张参考图」，不扣费。
 
 ### 其他模型
 
-`dola2.0`、`dola2.5`、`seedance-933`、`seedance2.0-933-C`、`seedance2.5-V` 等名字不带分辨率的模型按下表转换，请求里已有 `duration`、`aspect_ratio`、`resolution` 等字段时以它为准。2026-12-11 `dola2.0`、`dola2.5` 收到 `generate_audio` 时回 400「该模型不支持参数：generate_audio」，所以所有模型都不发送 `generate_audio`，比例一律用 FlowNode 的 `ratio`。
+`dola2.0`、`dola2.5`、`seedance-933`、`seedance2.0-933-C`、`seedance2.5-V` 等名字不带分辨率的模型按下表转换（名字带分辨率的模型也用下表的图片字段），请求里已有 `duration`、`aspect_ratio`、`resolution` 等字段时以它为准。2026-12-11 `dola2.0`、`dola2.5` 收到 `generate_audio` 时回 400「该模型不支持参数：generate_audio」，所以所有模型都不发送 `generate_audio`，比例一律用 FlowNode 的 `ratio`。
 
 | 画布字段 | 上游字段 |
 | --- | --- |
@@ -30,12 +30,9 @@
 | `metadata.ratio` | `ratio`；`adaptive`、`auto` 不发送，由首帧决定 |
 | `metadata.resolution` | `resolution`，转成小写，如 `720p` |
 | `metadata.generate_audio` | 不发送 |
-| `metadata.content` 中 `role` 为 `first_frame` 的图片 | `image: {url}` |
-| `metadata.content` 中 `role` 为 `last_frame` 的图片 | `last_frame: {url}` |
-| `metadata.content` 中 `role` 为 `reference_image` 的图片 | `reference_images: [{url}]` |
-| `input_reference` | `image: {url}` |
+| `metadata.content` 中的首帧、尾帧、参考图，以及 `image`、`input_reference`、`last_frame`、`reference_images`、`images` | `images`：图片直链列表，依次为首帧、尾帧、参考图 |
 
-不发送 `size`、`metadata.watermark` 和其他字段。参考视频、参考音频没有对应的 xAI 生成字段，请求会在计费前以 400 拒绝，所以画布的视频编辑、视频续写和带视频或音频的全能参考用不了这些模型。只接受 JSON 请求体，不接受 multipart。
+不发送 `size`、`metadata.watermark` 和其他字段。参考视频、参考音频在 FlowNode 上没有对应字段，请求会在计费前以 400 拒绝，所以画布的视频编辑、视频续写和带视频或音频的全能参考用不了这些模型。只接受 JSON 请求体，不接受 multipart。
 
 ## 计费
 

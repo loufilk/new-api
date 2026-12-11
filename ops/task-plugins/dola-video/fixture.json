@@ -104,7 +104,7 @@
       "expectedError": "seconds must be a whole number from 1 to 30"
     },
     {
-      "name": "submit sends canvas first and last frames as image and last_frame",
+      "name": "submit sends canvas first and last frames as images, first frame first",
       "hook": "buildSubmitRequest",
       "args": [{
         "baseUrl": "https://upstream.example",
@@ -119,11 +119,11 @@
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
         "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "the door opens", "duration": 5, "resolution": "720p", "image": {"url": "https://img.example/first.png"}, "last_frame": {"url": "https://img.example/last.png"}}
+        "body": {"model": "dola2.0", "prompt": "the door opens", "duration": 5, "resolution": "720p", "images": ["https://img.example/first.png", "https://img.example/last.png"]}
       }
     },
     {
-      "name": "submit sends canvas reference images as reference_images",
+      "name": "submit sends canvas reference images as images",
       "hook": "buildSubmitRequest",
       "args": [{
         "baseUrl": "https://upstream.example",
@@ -138,11 +138,11 @@
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
         "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "the two characters meet", "duration": 8, "ratio": "9:16", "reference_images": [{"url": "https://img.example/a.png"}, {"url": "https://img.example/b.png"}]}
+        "body": {"model": "dola2.0", "prompt": "the two characters meet", "duration": 8, "ratio": "9:16", "images": ["https://img.example/a.png", "https://img.example/b.png"]}
       }
     },
     {
-      "name": "submit keeps an xAI body as it is",
+      "name": "submit converts an xAI body to FlowNode fields",
       "hook": "buildSubmitRequest",
       "args": [{
         "baseUrl": "https://upstream.example",
@@ -154,7 +154,41 @@
         "url": "https://upstream.example/v1/videos",
         "method": "POST",
         "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
-        "body": {"model": "dola2.0", "prompt": "rain", "duration": 6, "ratio": "9:16", "resolution": "480p", "image": {"url": "https://img.example/a.png"}}
+        "body": {"model": "dola2.0", "prompt": "rain", "duration": 6, "ratio": "9:16", "resolution": "480p", "images": ["https://img.example/a.png"]}
+      }
+    },
+    {
+      "name": "submit gives minimax-h3-768p its first frame in images",
+      "hook": "buildSubmitRequest",
+      "args": [{
+        "baseUrl": "https://upstream.example",
+        "apiKey": "test-key",
+        "model": "minimax-h3-768p",
+        "requestBody": {"model": "minimax-h3-768p", "prompt": "the apple turns", "seconds": "5", "metadata": {"resolution": "720P", "ratio": "16:9", "generate_audio": false, "content": [
+          {"type": "image_url", "image_url": {"url": "https://img.example/apple.png"}, "role": "first_frame"}
+        ]}}
+      }],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "minimax-h3-768p", "prompt": "the apple turns", "duration": 5, "ratio": "16:9", "images": ["https://img.example/apple.png"]}
+      }
+    },
+    {
+      "name": "submit keeps a FlowNode body",
+      "hook": "buildSubmitRequest",
+      "args": [{
+        "baseUrl": "https://upstream.example",
+        "apiKey": "test-key",
+        "model": "dola2.5",
+        "requestBody": {"model": "dola2.5", "prompt": "waves", "duration": 10, "ratio": "1:1", "images": ["https://img.example/a.png", {"url": "https://img.example/b.png"}]}
+      }],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "dola2.5", "prompt": "waves", "duration": 10, "ratio": "1:1", "images": ["https://img.example/a.png", "https://img.example/b.png"]}
       }
     },
     {
