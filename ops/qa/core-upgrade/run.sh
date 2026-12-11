@@ -228,7 +228,7 @@ if [[ $CORE_PROFILE = core-v1 ]]; then
   done
  fi
 fi
-python "$ROOT/ops/qa/core-upgrade/harness.py" mock --output "$QA_EVIDENCE/upstream.jsonl" --stream-seconds "${QA_STREAM_SECONDS:-120}" > "$QA_EVIDENCE/mock.log" 2>&1 & M=$!
+python "$ROOT/ops/qa/core-upgrade/harness.py" mock --record-runtime-startup --output "$QA_EVIDENCE/upstream.jsonl" --stream-seconds "${QA_STREAM_SECONDS:-120}" 3>"$QA_EVIDENCE/mock-runtime-startup.json" > "$QA_EVIDENCE/mock.log" 2>&1 & M=$!
 mock_ready=0
 for i in $(seq 1 20); do
  if loopback_http http://127.0.0.1:56564/state > "$QA_EVIDENCE/mock-startup.json" 2>/dev/null && kill -0 "$M" && python -c 'import json,sys; s=json.load(sys.stdin); raise SystemExit(0 if s=={"kind":"coreqa-mock-v1","pid":int(sys.argv[1]),"active":0,"peak":0,"accepted":0,"received":0} else 1)' "$M" < "$QA_EVIDENCE/mock-startup.json"; then mock_ready=1;break;fi
@@ -284,7 +284,7 @@ elif [[ $fault_mode = pause ]]; then
 else
  echo 'unsupported isolated Redis fault mode' >&2;exit 2
 fi
-timed "$((LOAD_SECONDS+STREAM_SECONDS+90))s" python "$ROOT/ops/qa/core-upgrade/harness.py" load --fixture "$QA_EVIDENCE/fixture.private.json" --output "$QA_EVIDENCE/client.jsonl" --load-clock "$QA_EVIDENCE/load-clock.json" --load-profile "$LOAD_PROFILE" --rpm "$HOT_RPM" --seconds "$LOAD_SECONDS" --stream-seconds "$STREAM_SECONDS" --control-rpm "$CONTROL_RPM" --stop-file "$QA_EVIDENCE/STOP_REQUESTED" || load_status=$?
+timed "$((LOAD_SECONDS+STREAM_SECONDS+90))s" python "$ROOT/ops/qa/core-upgrade/harness.py" load --record-runtime-startup --fixture "$QA_EVIDENCE/fixture.private.json" --output "$QA_EVIDENCE/client.jsonl" --load-clock "$QA_EVIDENCE/load-clock.json" --load-profile "$LOAD_PROFILE" --rpm "$HOT_RPM" --seconds "$LOAD_SECONDS" --stream-seconds "$STREAM_SECONDS" --control-rpm "$CONTROL_RPM" --stop-file "$QA_EVIDENCE/STOP_REQUESTED" 3>"$QA_EVIDENCE/load-runtime-startup.json" || load_status=$?
 if [[ $F != 0 ]]; then
  if (( load_status != 0 )); then kill -TERM "$F" 2>/dev/null || true; fi
  wait "$F" || fault_status=$?

@@ -1,10 +1,54 @@
 #!/usr/bin/env python3
 """Reconstructed loopback-only open-loop driver; never retries/replays requests."""
-import argparse, asyncio, collections, json, math, os, pathlib, re, time, uuid
+import argparse, asyncio, collections, hashlib, json, math, os, pathlib, re, stat, sys, time, uuid
+import aiohttp
 from aiohttp import ClientSession, ClientTimeout, TCPConnector, web
 from gates import (CHAT_ENDPOINT, CONTROL_ONLY_LOAD_PROFILE, RETRY_COUNT_SCOPE,
                    STANDARD_LOAD_PROFILE, schedule_counts)
 from load_clock import publish_load_clock
+
+def file_digest(path):
+    try:
+        with open(path, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                return None
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+            after = os.fstat(stream.fileno())
+        fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+        return digest.hexdigest() if all(getattr(before, key) == getattr(after, key) for key in fields) else None
+    except (OSError, TypeError, ValueError):
+        return None
+
+
+def write_receipt(role, aiohttp):
+    try:
+        affinity = sorted(os.sched_getaffinity(0))
+        if not affinity or any(type(cpu) is not int or cpu < 0 for cpu in affinity):
+            affinity = None
+    except (AttributeError, OSError, TypeError):
+        affinity = None
+    version = getattr(aiohttp, "__version__", None)
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9][0-9A-Za-z.!+_-]*", version):
+        version = None
+    receipt = {
+        "schema": "coreqa-runtime-startup-v1", "role": role, "pid": os.getpid(),
+        "scope": "startup_backing_files_not_loaded_memory_or_environment_equivalence",
+        "python_version": list(sys.version_info),
+        "python_executable_sha256": file_digest("/proc/self/exe"),
+        "aiohttp_version": version,
+        "aiohttp_entry_file_sha256": file_digest(getattr(aiohttp, "__file__", None)),
+        "sched_affinity_cpus": affinity,
+        "cpu_quota": None, "host_identity": None, "dependency_graph": None,
+    }
+    # Only run.sh chooses the file: no path option or ambient output variable.
+    with os.fdopen(3, "w", encoding="utf-8") as output:
+        json.dump(receipt, output, sort_keys=True)
+        output.write("\n")
+        output.flush()
+
 
 def emit(f, row):
     f.write(json.dumps(row, separators=(',', ':'))+'\n');f.flush()
@@ -202,9 +246,16 @@ if __name__=='__main__':
                    default=STANDARD_LOAD_PROFILE)
     p.add_argument('--numbered-chunks', type=int, default=0,
                    help='emit and verify this many numbered content frames instead of holding streams open')
+    p.add_argument('--record-runtime-startup', action='store_true',
+                   help='write startup observations to runner-owned descriptor 3 before networking')
     args=p.parse_args()
     if not 0 <= args.numbered_chunks <= 1024:
         p.error('numbered chunk count must be between 0 and 1024')
     if not 0<=args.stream_seconds<=3600 or args.long_every<1 or args.max_inflight<1 or args.max_schedule_lag_ms<1 or not 0<=args.delay_ms<=10000 or not 0<args.seconds<=14400 or not 16<=args.max_output_tokens<=1048576:
         p.error('invalid timing or capacity for isolated driver')
+    if args.record_runtime_startup:
+        try:
+            write_receipt(args.mode, aiohttp)
+        except (OSError, ValueError):
+            p.error('runtime startup receipt unavailable')
     asyncio.run(mock(args) if args.mode=='mock' else load(args))

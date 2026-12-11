@@ -1,5 +1,24 @@
 #!/usr/bin/env python3
-import collections,json,math,pathlib,sys
+import collections,hashlib,json,math,pathlib,sys
+
+def artifact_manifest(evidence):
+    files = {}
+    for role in ("mock", "load"):
+        name = role + "-runtime-startup.json"
+        digest, status = None, "unavailable"
+        try:
+            raw = (evidence / name).read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            record = json.loads(raw)
+            if (type(record) is dict and record.get("schema") == "coreqa-runtime-startup-v1"
+                    and record.get("role") == role):
+                status = "schema_role_match_only"
+        except (OSError, UnicodeError, ValueError):
+            pass
+        files[role] = {"name": name, "sha256": digest, "receipt_status": status}
+    return {"schema": "coreqa-runtime-artifacts-v1",
+            "scope": "file_hashes_only_not_environment_equivalence", "files": files}
+
 
 def summarize_pg_samples(rows):
     """Only paired complete PostgreSQL observations contribute to either max.
@@ -33,6 +52,7 @@ if __name__ == "__main__":
      v=sorted(v);return {str(q):v[max(0,math.ceil(q*len(v))-1)] if v else None for q in [.5,.95,.99]}
     c=read('client.jsonl');u={x['fixture_id']:x for x in read('upstream.jsonl')};r=read('resources.jsonl');a=json.loads((p/'client.summary.json').read_text())
     o={'source_commit':(p/'source-commit.txt').read_text().strip(),'binary_source_commit':(p/'binary-source-commit.txt').read_text().strip(),'arrivals':a,'groups':{}}
+    o['runtime_startup_artifacts']=artifact_manifest(p)
     provenance=json.loads((p/'preflight.json').read_text())
     o['run_kind']='upgrade' if 'QA_BOOTSTRAP' in provenance['binaries'] else 'fresh-seeded'
     for label,rows in [('all',c),('hot',[x for x in c if x['account']=='hot']),('control',[x for x in c if x['account']=='control']),('long',[x for x in c if x['stream']]),('short',[x for x in c if not x['stream']])]:
