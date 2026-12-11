@@ -60,6 +60,13 @@ func TestChannelStatusRoutesRegisterWithoutConflict(t *testing.T) {
 	})
 }
 
+func TestOllamaManagementRoutesKeepSensitiveWritePermission(t *testing.T) {
+	assertChannelRoutePermission(t, http.MethodPost, "/ollama/pull", authz.ChannelSensitiveWrite, controller.OllamaPullModel)
+	assertChannelRoutePermission(t, http.MethodPost, "/ollama/pull/stream", authz.ChannelSensitiveWrite, controller.OllamaPullModelStream)
+	assertChannelRoutePermission(t, http.MethodDelete, "/ollama/delete", authz.ChannelSensitiveWrite, controller.OllamaDeleteModel)
+	assertChannelRoutePermission(t, http.MethodGet, "/ollama/version/:id", authz.ChannelSensitiveWrite, controller.OllamaVersion)
+}
+
 func assertChannelRoutePermission(t *testing.T, method string, path string, permission authz.Permission, handler any) {
 	t.Helper()
 	for _, route := range channelPermissionRoutes {

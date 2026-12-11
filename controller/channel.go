@@ -2126,114 +2126,66 @@ func multiKeyActionRequiresSensitiveWrite(action string) bool {
 	return action == "delete_key" || action == "delete_disabled_keys"
 }
 
-// OllamaPullModel 拉取 Ollama 模型
-func OllamaPullModel(c *gin.Context) {
+func writeOllamaOperationError(c *gin.Context, status int, message string) {
+	c.JSON(status, gin.H{"success": false, "message": message})
+}
+
+func loadOllamaChannel(c *gin.Context, channelID int) (baseURL, key string, ok bool) {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil {
+		writeOllamaOperationError(c, http.StatusNotFound, "Channel not found")
+		return "", "", false
+	}
+	if channel.Type != constant.ChannelTypeOllama {
+		writeOllamaOperationError(c, http.StatusBadRequest, "This operation is only supported for Ollama channels")
+		return "", "", false
+	}
+
+	baseURL = constant.GetChannelBaseURL(channel.Type)
+	if configured := channel.GetBaseURL(); configured != "" {
+		baseURL = configured
+	}
+	return baseURL, strings.Split(channel.Key, "\n")[0], true
+}
+
+func prepareOllamaModelOperation(c *gin.Context) (baseURL, key, modelName string, ok bool) {
 	var req struct {
 		ChannelID int    `json:"channel_id"`
 		ModelName string `json:"model_name"`
 	}
-
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Invalid request parameters",
-		})
-		return
+		writeOllamaOperationError(c, http.StatusBadRequest, "Invalid request parameters")
+		return "", "", "", false
 	}
-
 	if req.ChannelID == 0 || req.ModelName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Channel ID and model name are required",
-		})
+		writeOllamaOperationError(c, http.StatusBadRequest, "Channel ID and model name are required")
+		return "", "", "", false
+	}
+	baseURL, key, ok = loadOllamaChannel(c, req.ChannelID)
+	return baseURL, key, req.ModelName, ok
+}
+
+// OllamaPullModel 拉取 Ollama 模型
+func OllamaPullModel(c *gin.Context) {
+	baseURL, key, modelName, ok := prepareOllamaModelOperation(c)
+	if !ok {
 		return
 	}
-
-	// 获取渠道信息
-	channel, err := model.GetChannelById(req.ChannelID, true)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{
-			"success": false,
-			"message": "Channel not found",
-		})
+	if err := ollama.PullOllamaModel(baseURL, key, modelName); err != nil {
+		writeOllamaOperationError(c, http.StatusInternalServerError, fmt.Sprintf("Failed to pull model: %s", err.Error()))
 		return
 	}
-
-	// 检查是否是 Ollama 渠道
-	if channel.Type != constant.ChannelTypeOllama {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "This operation is only supported for Ollama channels",
-		})
-		return
-	}
-
-	baseURL := constant.GetChannelBaseURL(channel.Type)
-	if channel.GetBaseURL() != "" {
-		baseURL = channel.GetBaseURL()
-	}
-
-	key := strings.Split(channel.Key, "\n")[0]
-	err = ollama.PullOllamaModel(baseURL, key, req.ModelName)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"success": false,
-			"message": fmt.Sprintf("Failed to pull model: %s", err.Error()),
-		})
-		return
-	}
-
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"message": fmt.Sprintf("Model %s pulled successfully", req.ModelName),
+		"message": fmt.Sprintf("Model %s pulled successfully", modelName),
 	})
 }
 
 // OllamaPullModelStream 流式拉取 Ollama 模型
 func OllamaPullModelStream(c *gin.Context) {
-	var req struct {
-		ChannelID int    `json:"channel_id"`
-		ModelName string `json:"model_name"`
-	}
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Invalid request parameters",
-		})
+	baseURL, key, modelName, ok := prepareOllamaModelOperation(c)
+	if !ok {
 		return
-	}
-
-	if req.ChannelID == 0 || req.ModelName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Channel ID and model name are required",
-		})
-		return
-	}
-
-	// 获取渠道信息
-	channel, err := model.GetChannelById(req.ChannelID, true)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{
-			"success": false,
-			"message": "Channel not found",
-		})
-		return
-	}
-
-	// 检查是否是 Ollama 渠道
-	if channel.Type != constant.ChannelTypeOllama {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "This operation is only supported for Ollama channels",
-		})
-		return
-	}
-
-	baseURL := constant.GetChannelBaseURL(channel.Type)
-	if channel.GetBaseURL() != "" {
-		baseURL = channel.GetBaseURL()
 	}
 
 	// 设置 SSE 头部
@@ -2241,8 +2193,6 @@ func OllamaPullModelStream(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
 	c.Header("Access-Control-Allow-Origin", "*")
-
-	key := strings.Split(channel.Key, "\n")[0]
 
 	// 创建进度回调函数
 	progressCallback := func(progress ollama.OllamaPullResponse) {
@@ -2252,7 +2202,7 @@ func OllamaPullModelStream(c *gin.Context) {
 	}
 
 	// 执行拉取
-	err = ollama.PullOllamaModelStream(baseURL, key, req.ModelName, progressCallback)
+	err := ollama.PullOllamaModelStream(baseURL, key, modelName, progressCallback)
 
 	if err != nil {
 		errorData, _ := json.Marshal(gin.H{
@@ -2261,7 +2211,7 @@ func OllamaPullModelStream(c *gin.Context) {
 		fmt.Fprintf(c.Writer, "data: %s\n\n", string(errorData))
 	} else {
 		successData, _ := json.Marshal(gin.H{
-			"message": fmt.Sprintf("Model %s pulled successfully", req.ModelName),
+			"message": fmt.Sprintf("Model %s pulled successfully", modelName),
 		})
 		fmt.Fprintf(c.Writer, "data: %s\n\n", string(successData))
 	}
@@ -2273,64 +2223,17 @@ func OllamaPullModelStream(c *gin.Context) {
 
 // OllamaDeleteModel 删除 Ollama 模型
 func OllamaDeleteModel(c *gin.Context) {
-	var req struct {
-		ChannelID int    `json:"channel_id"`
-		ModelName string `json:"model_name"`
-	}
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Invalid request parameters",
-		})
+	baseURL, key, modelName, ok := prepareOllamaModelOperation(c)
+	if !ok {
 		return
 	}
-
-	if req.ChannelID == 0 || req.ModelName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Channel ID and model name are required",
-		})
+	if err := ollama.DeleteOllamaModel(baseURL, key, modelName); err != nil {
+		writeOllamaOperationError(c, http.StatusInternalServerError, fmt.Sprintf("Failed to delete model: %s", err.Error()))
 		return
 	}
-
-	// 获取渠道信息
-	channel, err := model.GetChannelById(req.ChannelID, true)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{
-			"success": false,
-			"message": "Channel not found",
-		})
-		return
-	}
-
-	// 检查是否是 Ollama 渠道
-	if channel.Type != constant.ChannelTypeOllama {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "This operation is only supported for Ollama channels",
-		})
-		return
-	}
-
-	baseURL := constant.GetChannelBaseURL(channel.Type)
-	if channel.GetBaseURL() != "" {
-		baseURL = channel.GetBaseURL()
-	}
-
-	key := strings.Split(channel.Key, "\n")[0]
-	err = ollama.DeleteOllamaModel(baseURL, key, req.ModelName)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"success": false,
-			"message": fmt.Sprintf("Failed to delete model: %s", err.Error()),
-		})
-		return
-	}
-
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"message": fmt.Sprintf("Model %s deleted successfully", req.ModelName),
+		"message": fmt.Sprintf("Model %s deleted successfully", modelName),
 	})
 }
 
@@ -2338,36 +2241,14 @@ func OllamaDeleteModel(c *gin.Context) {
 func OllamaVersion(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "Invalid channel id",
-		})
+		writeOllamaOperationError(c, http.StatusBadRequest, "Invalid channel id")
+		return
+	}
+	baseURL, key, ok := loadOllamaChannel(c, id)
+	if !ok {
 		return
 	}
 
-	channel, err := model.GetChannelById(id, true)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{
-			"success": false,
-			"message": "Channel not found",
-		})
-		return
-	}
-
-	if channel.Type != constant.ChannelTypeOllama {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": "This operation is only supported for Ollama channels",
-		})
-		return
-	}
-
-	baseURL := constant.GetChannelBaseURL(channel.Type)
-	if channel.GetBaseURL() != "" {
-		baseURL = channel.GetBaseURL()
-	}
-
-	key := strings.Split(channel.Key, "\n")[0]
 	version, err := ollama.FetchOllamaVersion(baseURL, key)
 	if err != nil {
 		common.ApiErrorT(c, "Failed to fetch Ollama version: {{error}}", map[string]any{"error": err.Error()})
