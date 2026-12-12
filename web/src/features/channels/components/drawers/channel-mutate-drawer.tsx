@@ -1987,28 +1987,48 @@ export function ChannelMutateDrawer({
     />
   )
 
-  const systemPromptOverrideFields = (
-    <FormField
-      control={form.control}
-      name='system_prompt_override'
-      render={({ field }) => (
-        <FormItem className='flex items-center justify-between'>
-          <div className='space-y-0.5'>
-            <FormLabel>{t('System Prompt Concatenation')}</FormLabel>
-            <FormDescription>
-              {t('Concatenate channel system prompt with user&apos;s prompt')}
-            </FormDescription>
-          </div>
-          <FormControl>
-            <Switch
-              disabled={sensitiveLocked}
-              checked={field.value}
-              onCheckedChange={field.onChange}
-            />
-          </FormControl>
-        </FormItem>
-      )}
-    />
+  // Keep translated copy inside each FormField render. The other switches
+  // have their own confirmation, value mapping or validation rules.
+  function renderChannelSwitch(
+    name: FieldPathByValue<ChannelFormValues, boolean | undefined>,
+    label: () => string,
+    description: () => string,
+    layout: 'plain' | 'padded' = 'padded'
+  ) {
+    return (
+      <FormField
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <FormItem
+            className={
+              layout === 'plain'
+                ? 'flex items-center justify-between'
+                : 'flex items-center justify-between px-4 py-3'
+            }
+          >
+            <div className='space-y-0.5'>
+              <FormLabel>{label()}</FormLabel>
+              <FormDescription>{description()}</FormDescription>
+            </div>
+            <FormControl>
+              <Switch
+                disabled={sensitiveLocked}
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
+            </FormControl>
+          </FormItem>
+        )}
+      />
+    )
+  }
+
+  const systemPromptOverrideFields = renderChannelSwitch(
+    'system_prompt_override',
+    () => t('System Prompt Concatenation'),
+    () => t('Concatenate channel system prompt with user&apos;s prompt'),
+    'plain'
   )
 
   const passthroughFields = (
@@ -2045,81 +2065,26 @@ export function ChannelMutateDrawer({
     />
   )
 
-  const thinkingFields = (
-    <FormField
-      control={form.control}
-      name='thinking_to_content'
-      render={({ field }) => (
-        <FormItem className='flex items-center justify-between px-4 py-3'>
-          <div className='space-y-0.5'>
-            <FormLabel>{t('Thinking to Content')}</FormLabel>
-            <FormDescription>
-              {t('Convert reasoning_content to <think> tag in content')}
-            </FormDescription>
-          </div>
-          <FormControl>
-            <Switch
-              disabled={sensitiveLocked}
-              checked={field.value}
-              onCheckedChange={field.onChange}
-            />
-          </FormControl>
-        </FormItem>
-      )}
-    />
+  const thinkingFields = renderChannelSwitch(
+    'thinking_to_content',
+    () => t('Thinking to Content'),
+    () => t('Convert reasoning_content to <think> tag in content')
   )
 
-  const taskPollingFields = (
-    <FormField
-      control={form.control}
-      name='disable_task_polling_sleep'
-      render={({ field }) => (
-        <FormItem className='flex items-center justify-between px-4 py-3'>
-          <div className='space-y-0.5'>
-            <FormLabel>{t('Skip async task polling delay')}</FormLabel>
-            <FormDescription>
-              {t(
-                'Do not wait one second between polling async tasks for this channel'
-              )}
-            </FormDescription>
-          </div>
-          <FormControl>
-            <Switch
-              disabled={sensitiveLocked}
-              checked={field.value}
-              onCheckedChange={field.onChange}
-            />
-          </FormControl>
-        </FormItem>
-      )}
-    />
+  const taskPollingFields = renderChannelSwitch(
+    'disable_task_polling_sleep',
+    () => t('Skip async task polling delay'),
+    () =>
+      t('Do not wait one second between polling async tasks for this channel')
   )
 
-  const formatFields = currentType === 1 && (
-    <FormField
-      control={form.control}
-      name='force_format'
-      render={({ field }) => (
-        <FormItem className='flex items-center justify-between px-4 py-3'>
-          <div className='space-y-0.5'>
-            <FormLabel>{t('Force Format')}</FormLabel>
-            <FormDescription>
-              {t(
-                'Force format response to OpenAI standard (OpenAI channel only)'
-              )}
-            </FormDescription>
-          </div>
-          <FormControl>
-            <Switch
-              disabled={sensitiveLocked}
-              checked={field.value}
-              onCheckedChange={field.onChange}
-            />
-          </FormControl>
-        </FormItem>
-      )}
-    />
-  )
+  const formatFields =
+    currentType === 1 &&
+    renderChannelSwitch(
+      'force_format',
+      () => t('Force Format'),
+      () => t('Force format response to OpenAI standard (OpenAI channel only)')
+    )
 
   const ollamaOpenAIChatFields = currentType === CHANNEL_TYPE_OLLAMA && (
     <FormField
@@ -2147,6 +2112,30 @@ export function ChannelMutateDrawer({
     />
   )
 
+  function renderChannelText(
+    name: 'base_url' | 'other' | 'openai_organization' | 'tag' | 'test_model',
+    renderLabel: () => ReactNode,
+    placeholder: () => string,
+    description: () => string
+  ) {
+    return (
+      <FormField
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <FormItem>
+            {renderLabel()}
+            <FormControl>
+              <Input placeholder={placeholder()} {...field} />
+            </FormControl>
+            <FormDescription>{description()}</FormDescription>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    )
+  }
+
   const notesFields = (
     <div
       role='group'
@@ -2163,20 +2152,12 @@ export function ChannelMutateDrawer({
         iconTone='chart-3'
       />
       <div className='grid gap-4 sm:grid-cols-2'>
-        <FormField
-          control={form.control}
-          name='tag'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Tag')}</FormLabel>
-              <FormControl>
-                <Input placeholder={t(FIELD_PLACEHOLDERS.TAG)} {...field} />
-              </FormControl>
-              <FormDescription>{t(FIELD_DESCRIPTIONS.TAG)}</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        {renderChannelText(
+          'tag',
+          () => <FormLabel>{t('Tag')}</FormLabel>,
+          () => t(FIELD_PLACEHOLDERS.TAG),
+          () => t(FIELD_DESCRIPTIONS.TAG)
+        )}
 
         <FormField
           control={form.control}
@@ -2306,30 +2287,13 @@ export function ChannelMutateDrawer({
     />
   )
 
-  const tlsInsecureSkipVerifyFields = (
-    <FormField
-      control={form.control}
-      name='tls_insecure_skip_verify'
-      render={({ field }) => (
-        <FormItem className='flex items-center justify-between px-4 py-3'>
-          <div className='space-y-0.5'>
-            <FormLabel>{t('Skip Upstream TLS Verification')}</FormLabel>
-            <FormDescription>
-              {t(
-                'Accept upstream certificates that fail validation, such as self-signed ones. Only enable for trusted internal upstreams.'
-              )}
-            </FormDescription>
-          </div>
-          <FormControl>
-            <Switch
-              disabled={sensitiveLocked}
-              checked={field.value}
-              onCheckedChange={field.onChange}
-            />
-          </FormControl>
-        </FormItem>
-      )}
-    />
+  const tlsInsecureSkipVerifyFields = renderChannelSwitch(
+    'tls_insecure_skip_verify',
+    () => t('Skip Upstream TLS Verification'),
+    () =>
+      t(
+        'Accept upstream certificates that fail validation, such as self-signed ones. Only enable for trusted internal upstreams.'
+      )
   )
 
   const routingFields = (
@@ -2391,25 +2355,12 @@ export function ChannelMutateDrawer({
         />
       </div>
 
-      <FormField
-        control={form.control}
-        name='test_model'
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t('Test Model')}</FormLabel>
-            <FormControl>
-              <Input
-                placeholder={t(FIELD_PLACEHOLDERS.TEST_MODEL)}
-                {...field}
-              />
-            </FormControl>
-            <FormDescription>
-              {t(FIELD_DESCRIPTIONS.TEST_MODEL)}
-            </FormDescription>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+      {renderChannelText(
+        'test_model',
+        () => <FormLabel>{t('Test Model')}</FormLabel>,
+        () => t(FIELD_PLACEHOLDERS.TEST_MODEL),
+        () => t(FIELD_DESCRIPTIONS.TEST_MODEL)
+      )}
 
       <FormField
         control={form.control}
@@ -2798,24 +2749,15 @@ export function ChannelMutateDrawer({
 
         {currentType === 1 && (
           <fieldset disabled={sensitiveLocked} className='disabled:opacity-60'>
-            <FormField
-              control={form.control}
-              name='openai_organization'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('OpenAI Organization')}</FormLabel>
-                  <FormControl>
-                    <Input placeholder={t('org-...')} {...field} />
-                  </FormControl>
-                  <FormDescription>
-                    {sensitiveLocked
-                      ? t('No permission to perform this action')
-                      : t(FIELD_DESCRIPTIONS.OPENAI_ORG)}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {renderChannelText(
+              'openai_organization',
+              () => <FormLabel>{t('OpenAI Organization')}</FormLabel>,
+              () => t('org-...'),
+              () =>
+                sensitiveLocked
+                  ? t('No permission to perform this action')
+                  : t(FIELD_DESCRIPTIONS.OPENAI_ORG)
+            )}
           </fieldset>
         )}
       </ChannelBasicSection>
@@ -3635,6 +3577,70 @@ export function ChannelMutateDrawer({
     </div>
   )
 
+  type ModeField =
+    | 'aws_api_type'
+    | 'aws_key_type'
+    | 'vertex_key_type'
+    | 'key_mode'
+    | 'multi_key_type'
+  type ModeOption<Name extends ModeField> = [
+    value: NonNullable<ChannelFormValues[Name]>,
+    label: () => string,
+  ]
+
+  // Keep the two static children and the items list in the same order.
+  function renderModeSelect<Name extends ModeField>(
+    name: Name,
+    label: () => string,
+    [first, firstLabel]: ModeOption<NoInfer<Name>>,
+    [second, secondLabel]: ModeOption<NoInfer<Name>>,
+    description: (field: { value: ChannelFormValues[ModeField] }) => ReactNode,
+    placeholder?: () => string
+  ) {
+    return (
+      <FormField<ChannelFormValues, ModeField>
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{label()}</FormLabel>
+            <Select
+              disabled={sensitiveLocked}
+              items={[
+                { value: first, label: firstLabel() },
+                { value: second, label: secondLabel() },
+              ]}
+              onValueChange={field.onChange}
+              value={
+                name === 'aws_api_type'
+                  ? (field.value ?? 'invoke_model')
+                  : field.value
+              }
+            >
+              <FormControl>
+                <SelectTrigger>
+                  {placeholder ? (
+                    <SelectValue placeholder={placeholder()} />
+                  ) : (
+                    <SelectValue />
+                  )}
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  <SelectItem value={first}>{firstLabel()}</SelectItem>
+                  <SelectItem value={second}>{secondLabel()}</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <FormDescription>{description(field)}</FormDescription>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    )
+  }
+
   const connectionSection = (
     <div className='scroll-mt-4'>
       <ChannelApiAccessSection>
@@ -3662,48 +3668,24 @@ export function ChannelMutateDrawer({
             {/* Azure (type 3) */}
             {currentType === 3 && (
               <>
-                <FormField
-                  control={form.control}
-                  name='base_url'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel required>
-                        {t('AZURE_OPENAI_ENDPOINT')}
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder={t(
-                            'e.g., https://docs-test-001.openai.azure.com'
-                          )}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t('Your Azure OpenAI endpoint URL')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name='other'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel required>{t('Default API Version')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder={t('e.g., 2025-04-01-preview')}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t('Default API version for this channel')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {renderChannelText(
+                  'base_url',
+                  () => (
+                    <FormLabel required>
+                      {t('AZURE_OPENAI_ENDPOINT')}
+                    </FormLabel>
+                  ),
+                  () => t('e.g., https://docs-test-001.openai.azure.com'),
+                  () => t('Your Azure OpenAI endpoint URL')
+                )}
+                {renderChannelText(
+                  'other',
+                  () => (
+                    <FormLabel required>{t('Default API Version')}</FormLabel>
+                  ),
+                  () => t('e.g., 2025-04-01-preview'),
+                  () => t('Default API version for this channel')
+                )}
                 <LabeledFormField
                   control={form.control}
                   name='azure_responses_version'
@@ -3750,171 +3732,62 @@ export function ChannelMutateDrawer({
             )}
 
             {/* Xunfei/Spark (type 18) */}
-            {currentType === 18 && (
-              <FormField
-                control={form.control}
-                name='other'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Model Version')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t('e.g., v2.1')} {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Spark model version, e.g., v2.1 (version number in API URL)'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            {currentType === 18 &&
+              renderChannelText(
+                'other',
+                () => <FormLabel required>{t('Model Version')}</FormLabel>,
+                () => t('e.g., v2.1'),
+                () =>
+                  t(
+                    'Spark model version, e.g., v2.1 (version number in API URL)'
+                  )
+              )}
 
             {/* OpenRouter (type 20) */}
-            {currentType === 20 && (
-              <FormField
-                control={form.control}
-                name='is_enterprise_account'
-                render={({ field }) => (
-                  <FormItem className='flex items-center justify-between'>
-                    <div className='space-y-0.5'>
-                      <FormLabel>{t('Enterprise Account')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Enable if this is an OpenRouter enterprise account with special response format'
-                        )}
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        disabled={sensitiveLocked}
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-            )}
+            {currentType === 20 &&
+              renderChannelSwitch(
+                'is_enterprise_account',
+                () => t('Enterprise Account'),
+                () =>
+                  t(
+                    'Enable if this is an OpenRouter enterprise account with special response format'
+                  ),
+                'plain'
+              )}
 
             {/* AWS (type 33) */}
-            {currentType === 33 && (
-              <FormField
-                control={form.control}
-                name='aws_api_type'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('AWS API')}</FormLabel>
-                    <Select
-                      disabled={sensitiveLocked}
-                      items={[
-                        {
-                          value: 'invoke_model',
-                          label: t('InvokeModel (legacy)'),
-                        },
-                        {
-                          value: 'mantle',
-                          label: t('Mantle (Messages API)'),
-                        },
-                      ]}
-                      onValueChange={field.onChange}
-                      value={field.value ?? 'invoke_model'}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          <SelectItem value='invoke_model'>
-                            {t('InvokeModel (legacy)')}
-                          </SelectItem>
-                          <SelectItem value='mantle'>
-                            {t('Mantle (Messages API)')}
-                          </SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      {t(
-                        'Use Mantle for supported Claude models and automatic prompt caching. Keep InvokeModel for older models and Amazon Nova.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-            {currentType === 33 && (
-              <FormField
-                control={form.control}
-                name='aws_key_type'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('AWS Key Format')}</FormLabel>
-                    <Select
-                      disabled={sensitiveLocked}
-                      items={[
-                        {
-                          value: 'ak_sk',
-                          label: t('AccessKey / SecretAccessKey'),
-                        },
-                        {
-                          value: 'api_key',
-                          label: t('API Key'),
-                        },
-                      ]}
-                      onValueChange={field.onChange}
-                      value={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder={t('Select key format')} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          <SelectItem value='ak_sk'>
-                            {t('AccessKey / SecretAccessKey')}
-                          </SelectItem>
-                          <SelectItem value='api_key'>
-                            {t('API Key')}
-                          </SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      {field.value === 'api_key'
-                        ? t('API Key mode: use APIKey|Region')
-                        : t('AK/SK mode: use AccessKey|SecretAccessKey|Region')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            {currentType === 33 &&
+              renderModeSelect(
+                'aws_api_type',
+                () => t('AWS API'),
+                ['invoke_model', () => t('InvokeModel (legacy)')],
+                ['mantle', () => t('Mantle (Messages API)')],
+                () =>
+                  t(
+                    'Use Mantle for supported Claude models and automatic prompt caching. Keep InvokeModel for older models and Amazon Nova.'
+                  )
+              )}
+            {currentType === 33 &&
+              renderModeSelect(
+                'aws_key_type',
+                () => t('AWS Key Format'),
+                ['ak_sk', () => t('AccessKey / SecretAccessKey')],
+                ['api_key', () => t('API Key')],
+                (field) =>
+                  field.value === 'api_key'
+                    ? t('API Key mode: use APIKey|Region')
+                    : t('AK/SK mode: use AccessKey|SecretAccessKey|Region'),
+                () => t('Select key format')
+              )}
 
             {/* AI Proxy Library (type 21) */}
-            {currentType === 21 && (
-              <FormField
-                control={form.control}
-                name='other'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Knowledge Base ID')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t('e.g., 123456')} {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Enter the knowledge base ID')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            {currentType === 21 &&
+              renderChannelText(
+                'other',
+                () => <FormLabel required>{t('Knowledge Base ID')}</FormLabel>,
+                () => t('e.g., 123456'),
+                () => t('Enter the knowledge base ID')
+              )}
 
             {/* FastGPT (type 22) */}
             {currentType === 22 && (
@@ -3932,56 +3805,26 @@ export function ChannelMutateDrawer({
             )}
 
             {/* SunoAPI (type 36) */}
-            {currentType === 36 && (
-              <FormField
-                control={form.control}
-                name='base_url'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>
-                      {t('API Base URL (Important: Not Chat API)')}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t(
-                          'e.g., https://api.example.com (path before /suno)'
-                        )}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Enter the path before /suno, usually just the domain'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            {currentType === 36 &&
+              renderChannelText(
+                'base_url',
+                () => (
+                  <FormLabel required>
+                    {t('API Base URL (Important: Not Chat API)')}
+                  </FormLabel>
+                ),
+                () => t('e.g., https://api.example.com (path before /suno)'),
+                () => t('Enter the path before /suno, usually just the domain')
+              )}
 
             {/* Cloudflare Workers AI (type 39) */}
-            {currentType === 39 && (
-              <FormField
-                control={form.control}
-                name='other'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Account ID')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('e.g., d6b5da8hk1awo8nap34ube6gh')}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Your Cloudflare Account ID')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            {currentType === 39 &&
+              renderChannelText(
+                'other',
+                () => <FormLabel required>{t('Account ID')}</FormLabel>,
+                () => t('e.g., d6b5da8hk1awo8nap34ube6gh'),
+                () => t('Your Cloudflare Account ID')
+              )}
 
             {/* SiliconFlow (type 40) */}
             {currentType === 40 && (
@@ -4003,47 +3846,16 @@ export function ChannelMutateDrawer({
             {/* Vertex AI (type 41) */}
             {currentType === 41 && (
               <>
-                <FormField
-                  control={form.control}
-                  name='vertex_key_type'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Vertex AI Key Format')}</FormLabel>
-                      <Select
-                        disabled={sensitiveLocked}
-                        items={[
-                          { value: 'json', label: t('JSON') },
-                          {
-                            value: 'api_key',
-                            label: t('API Key'),
-                          },
-                        ]}
-                        onValueChange={field.onChange}
-                        value={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent alignItemWithTrigger={false}>
-                          <SelectGroup>
-                            <SelectItem value='json'>{t('JSON')}</SelectItem>
-                            <SelectItem value='api_key'>
-                              {t('API Key')}
-                            </SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      <FormDescription>
-                        {field.value === 'json'
-                          ? t('JSON format supports service account JSON files')
-                          : t('API Key mode (does not support batch creation)')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {renderModeSelect(
+                  'vertex_key_type',
+                  () => t('Vertex AI Key Format'),
+                  ['json', () => t('JSON')],
+                  ['api_key', () => t('API Key')],
+                  (field) =>
+                    field.value === 'json'
+                      ? t('JSON format supports service account JSON files')
+                      : t('API Key mode (does not support batch creation)')
+                )}
                 <FormField
                   control={form.control}
                   name='vertex_api_version'
@@ -4251,47 +4063,22 @@ export function ChannelMutateDrawer({
             )}
 
             {/* VolcEngine (type 45) - Custom API URL (unlocked) */}
-            {currentType === 45 && doubaoApiEditUnlocked && (
-              <FormField
-                control={form.control}
-                name='base_url'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('API Base URL')}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={baseUrlPlaceholder} {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Enter custom API endpoint URL')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            {currentType === 45 && doubaoApiEditUnlocked &&
+              renderChannelText(
+                'base_url',
+                () => <FormLabel required>{t('API Base URL')}</FormLabel>,
+                () => baseUrlPlaceholder,
+                () => t('Enter custom API endpoint URL')
+              )}
 
             {/* Coze (type 49) */}
-            {currentType === 49 && (
-              <FormField
-                control={form.control}
-                name='other'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Provider agent ID')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('e.g., 7342866812345')}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Enter the Coze agent ID')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            {currentType === 49 &&
+              renderChannelText(
+                'other',
+                () => <FormLabel required>{t('Provider agent ID')}</FormLabel>,
+                () => t('e.g., 7342866812345'),
+                () => t('Enter the Coze agent ID')
+              )}
 
             {/* General base_url for other types */}
             {![3, 8, 22, 36, 45].includes(currentType) && (
@@ -4701,116 +4488,42 @@ export function ChannelMutateDrawer({
                 </div>
               )}
 
-              {isEditing && isMultiKeyChannel && !pluginLogin && (
-                <FormField
-                  control={form.control}
-                  name='key_mode'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Key Update Mode')}</FormLabel>
-                      <Select
-                        disabled={sensitiveLocked}
-                        items={[
-                          {
-                            value: 'append',
-                            label: t('Append to existing keys'),
-                          },
-                          {
-                            value: 'replace',
-                            label: t('Replace all existing keys'),
-                          },
-                        ]}
-                        onValueChange={field.onChange}
-                        value={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent alignItemWithTrigger={false}>
-                          <SelectGroup>
-                            <SelectItem value='append'>
-                              {t('Append to existing keys')}
-                            </SelectItem>
-                            <SelectItem value='replace'>
-                              {t('Replace all existing keys')}
-                            </SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      <FormDescription>
-                        {field.value === 'replace'
-                          ? t(
-                              'Replace mode: Will completely replace all existing keys'
-                            )
-                          : t(
-                              'Append mode: New keys will be added to the end of the existing key list'
-                            )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
+              {isEditing && isMultiKeyChannel && !pluginLogin &&
+                renderModeSelect(
+                  'key_mode',
+                  () => t('Key Update Mode'),
+                  ['append', () => t('Append to existing keys')],
+                  ['replace', () => t('Replace all existing keys')],
+                  (field) =>
+                    field.value === 'replace'
+                      ? t(
+                          'Replace mode: Will completely replace all existing keys'
+                        )
+                      : t(
+                          'Append mode: New keys will be added to the end of the existing key list'
+                        )
+                )}
 
               {(isMultiKeyChannel ||
-                (!isEditing && multiKeyMode === 'multi_to_single')) && (
-                <FormField
-                  control={form.control}
-                  name='multi_key_type'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Multi-Key Strategy')}</FormLabel>
-                      <Select
-                        disabled={sensitiveLocked}
-                        items={[
-                          {
-                            value: 'random',
-                            label: t('Random'),
-                          },
-                          {
-                            value: 'polling',
-                            label: t('Polling'),
-                          },
-                        ]}
-                        onValueChange={field.onChange}
-                        value={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent alignItemWithTrigger={false}>
-                          <SelectGroup>
-                            <SelectItem value='random'>
-                              {t('Random')}
-                            </SelectItem>
-                            <SelectItem value='polling'>
-                              {t('Polling')}
-                            </SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      <FormDescription>
-                        {multiKeyType === 'polling' ? (
-                          <span className='text-warning'>
-                            {t(
-                              'Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded'
-                            )}
-                          </span>
-                        ) : (
-                          t(
-                            'Randomly select a key from the pool for each request'
-                          )
+                (!isEditing && multiKeyMode === 'multi_to_single')) &&
+                renderModeSelect(
+                  'multi_key_type',
+                  () => t('Multi-Key Strategy'),
+                  ['random', () => t('Random')],
+                  ['polling', () => t('Polling')],
+                  () =>
+                    multiKeyType === 'polling' ? (
+                      <span className='text-warning'>
+                        {t(
+                          'Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded'
                         )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
+                      </span>
+                    ) : (
+                      t(
+                        'Randomly select a key from the pool for each request'
+                      )
+                    )
+                )}
             </ChannelAuthSection>
           </fieldset>
         </div>
