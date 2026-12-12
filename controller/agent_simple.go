@@ -35,6 +35,28 @@ func writeAgentSimpleError(c *gin.Context, err error) {
 	}
 }
 
+// runAgentSimpleCommand handles only the uniform 64 KiB command envelope.
+// Keep operation-specific checks (such as payment compliance) in the handler.
+func runAgentSimpleCommand[Request, Result any](c *gin.Context, command func(model.AuthSessionIdentity, Request) (Result, error)) {
+	identity, ok := agentPlatformIdentity(c)
+	if !ok {
+		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
+	var request Request
+	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
+		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
+		return
+	}
+	result, err := command(identity, request)
+	if err != nil {
+		writeAgentSimpleError(c, err)
+		return
+	}
+	common.ApiSuccess(c, result)
+}
+
 func GetAgentSimpleBalance(c *gin.Context) {
 	identity, ok := agentPlatformIdentity(c)
 	if !ok {
@@ -143,23 +165,7 @@ func RequestAgentSimpleRecharge(c *gin.Context) {
 }
 
 func CreateAgentSimpleCode(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimpleCodeRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	code, err := model.CreateAgentSimpleCode(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, code)
+	runAgentSimpleCommand(c, model.CreateAgentSimpleCode)
 }
 
 func CancelAgentSimpleCode(c *gin.Context) {
@@ -222,23 +228,7 @@ func GetAgentSimplePaymentFees(c *gin.Context) {
 }
 
 func UpdateAgentSimplePaymentFee(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimplePaymentFeeRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	result, err := model.UpdateAgentSimplePaymentFee(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, result)
+	runAgentSimpleCommand(c, model.UpdateAgentSimplePaymentFee)
 }
 
 func QuoteAgentSimplePayment(c *gin.Context) {
@@ -365,23 +355,7 @@ func GetAgentSimplePayments(c *gin.Context) {
 }
 
 func UpdateAgentSimpleStatus(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimpleStatusRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	result, err := model.SetAgentSimpleStatus(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, result)
+	runAgentSimpleCommand(c, model.SetAgentSimpleStatus)
 }
 
 func TransferAgentSimplePaymentProfit(c *gin.Context) {
@@ -389,23 +363,7 @@ func TransferAgentSimplePaymentProfit(c *gin.Context) {
 		common.ApiErrorStatus(c, http.StatusForbidden, common.NewMessage("Payment compliance terms are not confirmed"))
 		return
 	}
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimplePaymentTransferCommand
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	result, err := model.TransferAgentSimplePaymentProfit(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, result)
+	runAgentSimpleCommand(c, model.TransferAgentSimplePaymentProfit)
 }
 
 func RefundAgentSimplePayment(c *gin.Context) {
@@ -428,23 +386,7 @@ func RefundAgentSimplePayment(c *gin.Context) {
 }
 
 func WithdrawAgentSimplePayment(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimplePaymentWithdrawalRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	result, err := model.WithdrawAgentSimplePaymentProfit(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, result)
+	runAgentSimpleCommand(c, model.WithdrawAgentSimplePaymentProfit)
 }
 
 func GetAgentSimplePublicPayment(c *gin.Context) {
@@ -475,63 +417,15 @@ func isAgentSimpleEpayMethod(method string) bool {
 }
 
 func AdjustAgentSimpleBalance(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimpleAdjustmentRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	account, err := model.AdjustAgentSimpleBalance(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, account)
+	runAgentSimpleCommand(c, model.AdjustAgentSimpleBalance)
 }
 
 func SetAgentSimpleCreditLimit(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimpleCreditLimitRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	account, err := model.SetAgentSimpleCreditLimit(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, account)
+	runAgentSimpleCommand(c, model.SetAgentSimpleCreditLimit)
 }
 
 func RepayAgentSimpleCredit(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimpleRepaymentRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	account, err := model.RepayAgentSimpleCredit(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, account)
+	runAgentSimpleCommand(c, model.RepayAgentSimpleCredit)
 }
 
 func ListAgentSimpleAgents(c *gin.Context) {
@@ -597,23 +491,7 @@ func RevealAgentSimpleCode(c *gin.Context) {
 }
 
 func RecordAgentSimpleWithdrawal(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimpleWithdrawalRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	result, err := model.RecordAgentSimpleWithdrawal(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, result)
+	runAgentSimpleCommand(c, model.RecordAgentSimpleWithdrawal)
 }
 
 func TransferReferralToAgentBalance(c *gin.Context) {
@@ -648,23 +526,7 @@ func TransferReferralToAgentBalance(c *gin.Context) {
 }
 
 func SettleAgentSimpleExit(c *gin.Context) {
-	identity, ok := agentPlatformIdentity(c)
-	if !ok {
-		writeAgentSimpleError(c, model.ErrAgentSimplePermission)
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
-	var request model.AgentSimpleExitRequest
-	if err := common.DecodeJsonStrict(c.Request.Body, &request); err != nil {
-		writeAgentSimpleError(c, model.ErrAgentSimpleInvalid)
-		return
-	}
-	result, err := model.SettleAgentSimpleExit(identity, request)
-	if err != nil {
-		writeAgentSimpleError(c, err)
-		return
-	}
-	common.ApiSuccess(c, result)
+	runAgentSimpleCommand(c, model.SettleAgentSimpleExit)
 }
 
 func GetAgentSimpleUnreadReminders(c *gin.Context) {
