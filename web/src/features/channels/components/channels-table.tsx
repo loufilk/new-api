@@ -323,7 +323,7 @@ export function ChannelsTable() {
 
   const [viewMode, setViewMode] = useDataTableViewMode({
     storageKey: CHANNELS_VIEW_MODE_STORAGE_KEY,
-    defaultMode: 'card',
+    defaultMode: isMobile ? 'card' : 'table',
   })
   const user = useAuthStore((state) => state.auth.user)
   const sortField = (sorting[0]?.id ??

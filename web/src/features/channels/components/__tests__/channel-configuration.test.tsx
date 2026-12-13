@@ -1274,8 +1274,10 @@ test('quick options and detailed settings share changes across tabs and save the
   ).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
-  const modelCheck = screen.getByRole('switch', {
-    name: 'Upstream Model Update Check',
+  const modelCheck = within(
+    screen.getByRole('tabpanel', { name: /Other Settings/ })
+  ).getByRole('switch', {
+    name: 'Detect model updates',
   })
   expect(modelCheck).not.toBeChecked()
   expect(
@@ -1287,8 +1289,11 @@ test('quick options and detailed settings share changes across tabs and save the
   ).toBeChecked()
 
   await user.click(screen.getByRole('tab', { name: /Routing & Mapping/ }))
-  expect(screen.getByRole('switch', { name: 'Auto Ban' })).toBeChecked()
-  await user.click(screen.getByRole('switch', { name: 'Auto Ban' }))
+  const autoDisable = within(
+    screen.getByRole('tabpanel', { name: /Routing & Mapping/ })
+  ).getByRole('switch', { name: 'Auto-disable channel' })
+  expect(autoDisable).toBeChecked()
+  await user.click(autoDisable)
   await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
   expect(quick.getByRole('switch', { name: 'Pass Through Body' })).toBeChecked()
   expect(
@@ -1644,7 +1649,9 @@ test('restoring routing defaults clears the configured indicator for both the bl
   const block = screen.getByRole('group', { name: 'Routing Strategy' })
   expect(within(block).getByRole('img', { name: 'Configured' })).toBeVisible()
   expect(block).toHaveClass('border-primary/35')
-  await user.click(screen.getByRole('switch', { name: 'Auto Ban' }))
+  await user.click(
+    within(block).getByRole('switch', { name: 'Auto-disable channel' })
+  )
   expect(tab).not.toHaveAccessibleName(/Configured/)
   expect(
     within(block).queryByRole('img', { name: 'Configured' })

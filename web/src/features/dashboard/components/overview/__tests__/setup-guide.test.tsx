@@ -303,3 +303,49 @@ describe('overview setup guide request endpoint', () => {
     ).toBeVisible()
   })
 })
+
+it('keeps routine operator tasks in reach when the root has no personal setup progress', async () => {
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 1, username: 'operator', role: 100 })
+  await renderOverview()
+  expect(
+    await screen.findByRole('navigation', { name: 'Quick actions' })
+  ).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Payment Gateway' })).toHaveAttribute(
+    'href',
+    '/system-settings/billing/payment'
+  )
+  expect(screen.getByRole('link', { name: 'Usage Logs' })).toHaveAttribute(
+    'href',
+    '/usage-logs/common'
+  )
+  expect(screen.getByRole('link', { name: 'Channels' })).toHaveAttribute(
+    'href',
+    '/channels'
+  )
+  expect(screen.getByRole('button', { name: 'Setup guide' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  )
+})
+
+it('keeps root billing shortcuts and unauthorized channels out of the restricted overview', async () => {
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 4, username: 'operator', role: 10 })
+  await renderOverview()
+  expect(await screen.findByRole('link', { name: 'Users' })).toHaveAttribute(
+    'href',
+    '/users'
+  )
+  expect(
+    screen.queryByRole('link', { name: 'Channels' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: 'Group Pricing' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: 'Payment Gateway' })
+  ).not.toBeInTheDocument()
+})
