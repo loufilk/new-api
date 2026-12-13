@@ -102,7 +102,22 @@ func GetUSDTConfig(c *gin.Context) {
 	replyUSDTConfig(c, cfg, gatewayErr == nil)
 }
 func replyUSDTConfig(c *gin.Context, cfg usdtConfig, configured bool) {
-	common.ApiSuccess(c, gin.H{"enabled": cfg.Enabled, "min_amount": cfg.MinAmount, "max_amount": cfg.MaxAmount, "networks": cfg.Networks, "configured": configured})
+	// The root console needs to know which deployment inputs are absent, never their values.
+	missing := make([]string, 0, 4)
+	for _, key := range []string{"USDT_GMPAY_ORIGIN", "USDT_GMPAY_PID", "USDT_GMPAY_SECRET", "USDT_CALLBACK_ORIGIN"} {
+		if strings.TrimSpace(os.Getenv(key)) == "" {
+			missing = append(missing, key)
+		}
+	}
+	notify := ""
+	if origin := gmpay.HTTPSOrigin(os.Getenv("USDT_CALLBACK_ORIGIN")); origin != "" {
+		notify = origin + "/api/user/usdt/notify"
+	}
+	common.ApiSuccess(c, gin.H{
+		"enabled": cfg.Enabled, "min_amount": cfg.MinAmount, "max_amount": cfg.MaxAmount,
+		"networks": cfg.Networks, "configured": configured,
+		"missing_settings": missing, "notify_url": notify,
+	})
 }
 func PutUSDTConfig(c *gin.Context) {
 	var cfg usdtConfig

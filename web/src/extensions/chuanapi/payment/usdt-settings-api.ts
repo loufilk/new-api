@@ -83,6 +83,17 @@ export const usdtSettingsFormSchema = z
 const responseSchema = z.object({
   ...policyFields,
   configured: z.boolean(),
+  missing_settings: z
+    .array(
+      z.enum([
+        'USDT_GMPAY_ORIGIN',
+        'USDT_GMPAY_PID',
+        'USDT_GMPAY_SECRET',
+        'USDT_CALLBACK_ORIGIN',
+      ])
+    )
+    .optional(),
+  notify_url: z.string().max(512).optional(),
   networks: z
     .array(
       z.object({

@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Payment settings": "收款设置",
+    "Missing server settings": "服务端缺少以下配置",
+    "Check the HTTPS origins and merchant credentials.": "请检查 HTTPS 域名和商户凭据。",
+    "Callback URL": "支付回调地址",
+    "Copy order ID": "复制订单号",
+    "Copy USDT amount": "复制 USDT 金额",
+    "Order ID or user ID": "订单号或用户 ID",
+    "Enter a full order ID or a numeric user ID.": "请输入完整订单号或数字用户 ID。",
+    "Latest 50 matching USDT orders. Read only. No automatic credit or retry.": "只读显示最近 50 笔匹配订单。查询不会补单或重复入账。",
+    "Could not load USDT orders.": "无法加载 USDT 订单。",
+    "No matching orders": "没有匹配的订单",
     "All payment methods": "全部支付方式",
     "Enter the full order number": "请输入完整订单号",
     "USDT order quote": "订单报价（USDT）",

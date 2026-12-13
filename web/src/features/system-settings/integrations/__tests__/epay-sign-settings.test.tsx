@@ -131,6 +131,7 @@ describe('payment gateway settings', () => {
       },
     })
     const user = await openEpayTab()
+    expect(screen.getByText(/EPUSDT . GMPay/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'USDT recharge' }))
     expect(
       await screen.findByRole('form', { name: 'USDT recharge' })

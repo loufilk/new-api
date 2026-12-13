@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Payment settings": "收款設定",
+    "Missing server settings": "伺服器缺少以下設定",
+    "Check the HTTPS origins and merchant credentials.": "請檢查 HTTPS 網域及商戶憑證。",
+    "Callback URL": "付款回呼網址",
+    "Copy order ID": "複製訂單編號",
+    "Copy USDT amount": "複製 USDT 金額",
+    "Order ID or user ID": "訂單編號或使用者 ID",
+    "Enter a full order ID or a numeric user ID.": "請輸入完整訂單編號或數字使用者 ID。",
+    "Latest 50 matching USDT orders. Read only. No automatic credit or retry.": "唯讀顯示最近 50 筆符合的訂單，查詢不會補單或重複入帳。",
+    "Could not load USDT orders.": "無法載入 USDT 訂單。",
+    "No matching orders": "沒有相符的訂單",
     "All payment methods": "所有付款方式",
     "Enter the full order number": "請輸入完整訂單號",
     "USDT order quote": "訂單報價（USDT）",

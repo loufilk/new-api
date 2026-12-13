@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Payment settings": "Настройки оплаты",
+    "Missing server settings": "Отсутствующие настройки сервера",
+    "Check the HTTPS origins and merchant credentials.": "Проверьте адреса HTTPS и данные продавца.",
+    "Callback URL": "Адрес обратного вызова",
+    "Copy order ID": "Скопировать номер заказа",
+    "Copy USDT amount": "Скопировать сумму USDT",
+    "Order ID or user ID": "Номер заказа или ID пользователя",
+    "Enter a full order ID or a numeric user ID.": "Введите полный номер заказа или числовой ID пользователя.",
+    "Latest 50 matching USDT orders. Read only. No automatic credit or retry.": "Последние 50 подходящих заказов USDT. Только просмотр, без зачисления или повторной отправки.",
+    "Could not load USDT orders.": "Не удалось загрузить заказы USDT.",
+    "No matching orders": "Подходящих заказов нет",
     "All payment methods": "Все способы оплаты",
     "Enter the full order number": "Введите полный номер заказа",
     "USDT order quote": "Сумма заказа по котировке USDT",

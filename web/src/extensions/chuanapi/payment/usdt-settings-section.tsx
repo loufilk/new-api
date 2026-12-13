@@ -18,12 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Coins } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { CopyButton } from '@/components/copy-button'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -44,6 +45,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   SettingsControlGroup,
   SettingsForm,
@@ -52,6 +54,7 @@ import {
 } from '@/features/system-settings/components/settings-form-layout'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 
+import { UsdtReceipts } from './usdt-receipts'
 import {
   loadUsdtSettings,
   saveUsdtSettings,
@@ -66,10 +69,12 @@ import {
 export function UsdtSettingsSection(props: { complianceConfirmed: boolean }) {
   const { t } = useTranslation()
   const [hasOpened, setHasOpened] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState('setup')
   const settings = useQuery({
     queryKey: USDT_ADMIN_QUERY_KEY,
     queryFn: ({ signal }) => loadUsdtSettings(signal),
-    enabled: hasOpened,
+    enabled: open,
     meta: { errorToast: false },
   })
 
@@ -97,17 +102,46 @@ export function UsdtSettingsSection(props: { complianceConfirmed: boolean }) {
 
   return (
     <Collapsible
-      className='mt-2 rounded-xl border'
-      onOpenChange={(open) => {
-        if (open) setHasOpened(true)
+      className='mb-5 min-w-0 rounded-xl border'
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setHasOpened(true)
+        setOpen(next)
       }}
     >
       <h3>
         <CollapsibleTrigger
           render={<Button variant='ghost' type='button' />}
-          className='group/usdt h-auto w-full justify-between px-4 py-3 text-base'
+          aria-label={t('USDT recharge')}
+          className='group/usdt h-auto w-full justify-start gap-3 px-4 py-3 text-left whitespace-normal'
         >
-          {t('USDT recharge')}
+          <Coins aria-hidden='true' className='text-primary size-5 shrink-0' />
+          <span className='min-w-0 flex-1'>
+            <span className='block text-sm font-semibold'>
+              {t('USDT recharge')} · EPUSDT / GMPay
+            </span>
+            <span className='text-muted-foreground block text-xs font-normal'>
+              {t('Payment network')} · BSC / Polygon / TRON
+            </span>
+          </span>
+          {settings.isSuccess && (
+            <Badge
+              variant={
+                settings.data.enabled &&
+                settings.data.configured &&
+                props.complianceConfirmed
+                  ? 'secondary'
+                  : 'outline'
+              }
+            >
+              {settings.data.enabled &&
+              settings.data.configured &&
+              props.complianceConfirmed &&
+              settings.data.networks.some((item) => item.enabled)
+                ? t('Enabled')
+                : t('Disabled')}
+            </Badge>
+          )}
           <ChevronDown
             aria-hidden='true'
             className='size-4 shrink-0 transition-transform group-aria-expanded/usdt:rotate-180'
@@ -115,7 +149,24 @@ export function UsdtSettingsSection(props: { complianceConfirmed: boolean }) {
         </CollapsibleTrigger>
       </h3>
       <CollapsibleContent keepMounted className='px-4 pb-4'>
-        {content}
+        {hasOpened && (
+          <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(String(value))}
+            className='min-w-0 gap-4'
+          >
+            <TabsList className='w-full sm:w-fit'>
+              <TabsTrigger value='setup'>{t('Payment settings')}</TabsTrigger>
+              <TabsTrigger value='orders'>{t('USDT orders')}</TabsTrigger>
+            </TabsList>
+            <TabsContent value='setup' keepMounted className='min-w-0'>
+              {content}
+            </TabsContent>
+            <TabsContent value='orders' className='min-w-0'>
+              {open && <UsdtReceipts />}
+            </TabsContent>
+          </Tabs>
+        )}
       </CollapsibleContent>
     </Collapsible>
   )
@@ -171,6 +222,41 @@ function UsdtSettingsEditor(props: {
               'Set merchant credentials on the server. Configure receiving addresses and confirmations in the GM Pay gateway, never in this console.'
             )}
           </p>
+          {!!props.settings.missing_settings?.length && (
+            <div className='flex flex-wrap items-center gap-1.5 text-xs'>
+              <span>{t('Missing server settings')}</span>
+              {props.settings.missing_settings.map((key) => (
+                <code
+                  className='bg-muted rounded px-1.5 py-1 break-all'
+                  key={key}
+                >
+                  {key}
+                </code>
+              ))}
+            </div>
+          )}
+          {!props.settings.configured &&
+            props.settings.missing_settings?.length === 0 && (
+              <p className='text-destructive text-sm'>
+                {t('Check the HTTPS origins and merchant credentials.')}
+              </p>
+            )}
+          {props.settings.notify_url && (
+            <div className='bg-muted/40 flex min-w-0 items-center justify-between gap-2 rounded-lg p-2.5'>
+              <div className='min-w-0'>
+                <p className='text-muted-foreground text-xs'>
+                  {t('Callback URL')} · POST
+                </p>
+                <code className='text-xs break-all select-all'>
+                  {props.settings.notify_url}
+                </code>
+              </div>
+              <CopyButton
+                value={props.settings.notify_url}
+                aria-label={t('Copy callback URL')}
+              />
+            </div>
+          )}
           {!props.complianceConfirmed && (
             <p role='status' className='text-muted-foreground text-sm'>
               {t('Confirm the payment compliance terms before enabling USDT.')}
@@ -198,32 +284,33 @@ function UsdtSettingsEditor(props: {
           )}
         />
 
-        {(['min_amount', 'max_amount'] as const).map((name) => (
-          <FormField
-            key={name}
-            control={form.control}
-            name={name}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {name === 'min_amount'
-                    ? t('Minimum recharge (CNY)')
-                    : t('Maximum recharge (CNY)')}
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    inputMode='decimal'
-                    maxLength={10}
-                    disabled={save.isPending}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ))}
-
+        <div className='grid gap-3 sm:grid-cols-2'>
+          {(['min_amount', 'max_amount'] as const).map((name) => (
+            <FormField
+              key={name}
+              control={form.control}
+              name={name}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {name === 'min_amount'
+                      ? t('Minimum recharge (CNY)')
+                      : t('Maximum recharge (CNY)')}
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      inputMode='decimal'
+                      maxLength={10}
+                      disabled={save.isPending}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ))}
+        </div>
         <fieldset className='min-w-0 space-y-3'>
           <legend className='mb-2 text-sm font-medium'>
             {t('USDT networks')}

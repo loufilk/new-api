@@ -127,6 +127,9 @@ describe('USDT wallet rail', () => {
     settle?.()
     expect(await screen.findByText('8.099007000000000005 USDT')).toBeVisible()
     expect(screen.getByText('CNY 60', { exact: true })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Copy USDT amount' })
+    ).not.toBeInTheDocument()
     expect(screen.getByText('60 wallet units')).toBeVisible()
     expect(screen.getByText('1.50 wallet units')).toBeVisible()
     expect(
@@ -142,6 +145,11 @@ describe('USDT wallet rail', () => {
       screen.getByRole('img', { name: 'USDT receiving address QR code' })
     ).toBeVisible()
     expect(screen.getByText(/Do not switch networks or renew/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Copy USDT amount' }))
+    await waitFor(async () =>
+      expect(await navigator.clipboard.readText()).toBe(order.usdt_amount)
+    )
+    expect(calls.post).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 

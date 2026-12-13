@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Gift, ExternalLink, Loader2, Receipt, WalletCards } from 'lucide-react'
-import { useState, useEffect, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -115,19 +115,14 @@ export function RechargeFormCard({
   usdtRecharge,
 }: RechargeFormCardProps) {
   const { t } = useTranslation()
-  const [localAmount, setLocalAmount] = useState(topupAmount.toString())
-
-  useEffect(() => {
-    // Empty string must survive, otherwise the field can never be cleared
-    setLocalAmount((prev) =>
-      prev === '' && topupAmount === 0 ? prev : topupAmount.toString()
-    )
-  }, [topupAmount])
+  const [cleared, setCleared] = useState(false)
+  if (cleared && topupAmount !== 0) setCleared(false)
+  const localAmount = cleared && topupAmount === 0 ? '' : String(topupAmount)
 
   const handleAmountChange = (value: string) => {
-    setLocalAmount(value)
     const numValue = Number.parseInt(value) || 0
     if (numValue >= 0) {
+      setCleared(value === '')
       onTopupAmountChange(numValue)
     }
   }
@@ -225,6 +220,7 @@ export function RechargeFormCard({
       descriptionClassName='sm:text-xs'
       contentClassName='space-y-3 sm:p-3'
     >
+      {usdtRecharge}
       {/* Online Topup Section */}
       {hasAnyTopup ? (
         <div className='space-y-3'>
@@ -498,7 +494,7 @@ export function RechargeFormCard({
           )}
         </div>
       ) : (
-        <Alert>
+        <Alert className='peer-data-[usdt-ready=true]:hidden'>
           <AlertDescription>
             {t(
               'Online topup is not enabled. Please use redemption code or contact administrator.'
@@ -522,8 +518,6 @@ export function RechargeFormCard({
             />
           </div>
         )}
-
-      {usdtRecharge}
 
       {/* Redemption Code Section */}
       {redemptionEnabled ? (

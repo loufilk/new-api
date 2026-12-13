@@ -20,7 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Code2, Eye, ShieldAlert } from 'lucide-react'
 import * as React from 'react'
-import { useForm, type Resolver } from 'react-hook-form'
+import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -276,18 +276,28 @@ export function PaymentSettingsSection({
       productID: waffoPancakeProvisionedProductID ?? '',
     })
 
-  React.useEffect(() => {
+  // Only reset a provider's draft when its own saved values change.
+  const [methodsSource, setMethodsSource] = React.useState(
+    waffoDefaultValues.WaffoPayMethods
+  )
+  if (methodsSource !== waffoDefaultValues.WaffoPayMethods) {
+    setMethodsSource(waffoDefaultValues.WaffoPayMethods)
     setWaffoPayMethods(parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods))
-  }, [waffoDefaultValues.WaffoPayMethods])
-
-  React.useEffect(() => {
-    const nextBinding = {
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    }
+  }
+  const [bindingSource, setBindingSource] = React.useState(
+    waffoPancakeSavedBinding
+  )
+  const storeID = waffoPancakeProvisionedStoreID ?? ''
+  const productID = waffoPancakeProvisionedProductID ?? ''
+  if (
+    bindingSource.storeID !== storeID ||
+    bindingSource.productID !== productID
+  ) {
+    const nextBinding = { storeID, productID }
+    setBindingSource(nextBinding)
     setWaffoPancakeSelection(nextBinding)
     setWaffoPancakeSavedBinding(nextBinding)
-  }, [waffoPancakeProvisionedProductID, waffoPancakeProvisionedStoreID])
+  }
 
   const complianceStatements = React.useMemo(
     () => [
@@ -844,7 +854,12 @@ export function PaymentSettingsSection({
     }
   }
 
-  const currentFormValues = form.watch()
+  const submitPaymentSettings = (event?: React.BaseSyntheticEvent) =>
+    form.handleSubmit(onSubmit)(event)
+  const currentFormValues = {
+    ...initialFormValues,
+    ...useWatch({ control: form.control }),
+  }
   const waffoValues: WaffoSettingsValues = {
     WaffoEnabled: currentFormValues.WaffoEnabled,
     WaffoApiKey: currentFormValues.WaffoApiKey,
@@ -934,9 +949,11 @@ export function PaymentSettingsSection({
         onConfirm={() => confirmComplianceMutation.mutate()}
       />
 
+      <UsdtSettingsSection complianceConfirmed={complianceConfirmed} />
+
       <Form {...form}>
         <SettingsForm
-          onSubmit={form.handleSubmit(onSubmit)}
+          onSubmit={submitPaymentSettings}
           className={cn(
             'gap-y-8',
             !complianceConfirmed && 'pointer-events-none opacity-40'
@@ -944,7 +961,7 @@ export function PaymentSettingsSection({
           data-no-autosubmit='true'
         >
           <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
+            onSave={submitPaymentSettings}
             isSaving={updateOption.isPending || isSubmitting}
             saveLabel='Save all settings'
           />
@@ -1789,7 +1806,6 @@ export function PaymentSettingsSection({
           </Tabs>
         </SettingsForm>
       </Form>
-      <UsdtSettingsSection complianceConfirmed={complianceConfirmed} />
     </SettingsSection>
   )
 }

@@ -73,6 +73,17 @@ the original address, selected chain, exact amount and deadline apply. Do not
 accept off-order transfers.
 
 New API has no automatic payouts, wallet-key custody, or manual-credit button
-for this rail. Review exceptions with the pinned provider’s console and New API
-read-only financial records during staging. No dedicated operator reconciliation
-queue is included.
+for this rail. Root users can compare the local records in Payment Gateway → EPUSDT / GMPay →
+USDT orders with the pinned provider's console. The last 50 matching receipts
+can be filtered by exact order ID, numeric user ID or manual review. The
+manual review filter includes stale creation and expired confirmation states.
+This view does not contact the provider, change orders, reveal receiving
+addresses or manually credit a balance.
+
+The setup panel lists missing server variables and the derived callback URL.
+A configured state confirms only the local configuration format. Before
+activation, verify a signed sandbox callback, a duplicate delivery, a pending
+receipt and a wrong amount against the dedicated installation. Development
+Compose uses the four optional settings with a DEV_ prefix (for example,
+DEV_USDT_GMPAY_ORIGIN) so normal production variables cannot turn on the
+sandbox. Use a separate test merchant.

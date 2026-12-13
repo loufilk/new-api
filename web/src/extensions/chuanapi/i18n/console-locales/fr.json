@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Payment settings": "Paramètres de paiement",
+    "Missing server settings": "Paramètres serveur manquants",
+    "Check the HTTPS origins and merchant credentials.": "Vérifiez les origines HTTPS et les identifiants du marchand.",
+    "Callback URL": "URL de rappel",
+    "Copy order ID": "Copier le numéro de commande",
+    "Copy USDT amount": "Copier le montant en USDT",
+    "Order ID or user ID": "Numéro de commande ou ID utilisateur",
+    "Enter a full order ID or a numeric user ID.": "Saisissez le numéro de commande complet ou un ID utilisateur numérique.",
+    "Latest 50 matching USDT orders. Read only. No automatic credit or retry.": "Les 50 dernières commandes USDT correspondantes, en lecture seule. Aucun crédit ni nouvel essai.",
+    "Could not load USDT orders.": "Impossible de charger les commandes USDT.",
+    "No matching orders": "Aucune commande correspondante",
     "All payment methods": "Tous les modes de paiement",
     "Enter the full order number": "Saisissez le numéro de commande complet",
     "USDT order quote": "Devis de la commande USDT",

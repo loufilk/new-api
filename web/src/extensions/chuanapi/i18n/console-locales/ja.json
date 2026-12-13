@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Payment settings": "決済設定",
+    "Missing server settings": "未設定のサーバー項目",
+    "Check the HTTPS origins and merchant credentials.": "HTTPS の接続先と加盟店の認証情報を確認してください。",
+    "Callback URL": "コールバック URL",
+    "Copy order ID": "注文 ID をコピー",
+    "Copy USDT amount": "USDT 金額をコピー",
+    "Order ID or user ID": "注文 ID またはユーザー ID",
+    "Enter a full order ID or a numeric user ID.": "完全な注文 ID または数字のユーザー ID を入力してください。",
+    "Latest 50 matching USDT orders. Read only. No automatic credit or retry.": "該当する最新 50 件の USDT 注文を表示します。照会による入金や再試行はありません。",
+    "Could not load USDT orders.": "USDT 注文を取得できませんでした。",
+    "No matching orders": "該当する注文はありません",
     "All payment methods": "すべての支払い方法",
     "Enter the full order number": "注文番号をすべて入力",
     "USDT order quote": "USDT 注文の見積額",

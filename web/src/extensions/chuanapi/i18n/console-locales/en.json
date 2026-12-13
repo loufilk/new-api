@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Payment settings": "Payment settings",
+    "Missing server settings": "Missing server settings",
+    "Check the HTTPS origins and merchant credentials.": "Check the HTTPS origins and merchant credentials.",
+    "Callback URL": "Callback URL",
+    "Copy order ID": "Copy order ID",
+    "Copy USDT amount": "Copy USDT amount",
+    "Order ID or user ID": "Order ID or user ID",
+    "Enter a full order ID or a numeric user ID.": "Enter a full order ID or a numeric user ID.",
+    "Latest 50 matching USDT orders. Read only. No automatic credit or retry.": "Latest 50 matching USDT orders. Read only. No automatic credit or retry.",
+    "Could not load USDT orders.": "Could not load USDT orders.",
+    "No matching orders": "No matching orders",
     "All payment methods": "All payment methods",
     "Enter the full order number": "Enter the full order number",
     "USDT order quote": "USDT order quote",

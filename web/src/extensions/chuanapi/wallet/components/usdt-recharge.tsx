@@ -22,6 +22,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CopyButton } from '@/components/copy-button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -267,8 +268,19 @@ export function UsdtRecharge({
   return (
     <section
       aria-label={t('USDT wallet recharge')}
-      className='space-y-2 border-t pt-3'
+      data-usdt-ready={enabled}
+      className='peer bg-muted/20 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border p-3'
     >
+      <div className='min-w-0 space-y-1'>
+        <p className='text-sm font-semibold'>EPUSDT / GMPay</p>
+        {enabled && (
+          <div className='text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs'>
+            {networks.map((item) => (
+              <span key={item.id}>{networkNames[item.id]}</span>
+            ))}
+          </div>
+        )}
+      </div>
       <Button
         type='button'
         variant='outline'
@@ -351,7 +363,13 @@ export function UsdtRecharge({
                   </>
                 ) : null}
                 <dt>{t('Order ID')}</dt>
-                <dd className='font-mono'>{order.id}</dd>
+                <dd className='flex min-w-0 items-center justify-end gap-1'>
+                  <span className='font-mono break-all'>{order.id}</span>
+                  <CopyButton
+                    value={order.id}
+                    aria-label={t('Copy order ID')}
+                  />
+                </dd>
                 {order.tx_id ? (
                   <>
                     <dt>{t('Transaction ID')}</dt>
@@ -422,17 +440,32 @@ export function UsdtRecharge({
                       <p className='font-mono text-xs break-all select-all'>
                         {address}
                       </p>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={() => {
-                          if (payableUsdtOrder(order)) {
-                            void copyToClipboard(address)
-                          }
-                        }}
-                      >
-                        {t('Copy address')}
-                      </Button>
+                      <div className='flex flex-wrap justify-center gap-2'>
+                        <Button
+                          type='button'
+                          variant='outline'
+                          size='sm'
+                          onClick={() => {
+                            if (payableUsdtOrder(order) && order.usdt_amount) {
+                              void copyToClipboard(order.usdt_amount)
+                            }
+                          }}
+                        >
+                          {t('Copy USDT amount')}
+                        </Button>
+                        <Button
+                          type='button'
+                          variant='outline'
+                          size='sm'
+                          onClick={() => {
+                            if (payableUsdtOrder(order)) {
+                              void copyToClipboard(address)
+                            }
+                          }}
+                        >
+                          {t('Copy address')}
+                        </Button>
+                      </div>
                     </>
                   )}
                   <p className='text-muted-foreground text-xs'>

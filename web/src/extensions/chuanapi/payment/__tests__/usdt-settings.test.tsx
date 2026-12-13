@@ -188,3 +188,84 @@ describe('administrator USDT recharge settings', () => {
     expect(minimum).toHaveValue('22.50')
   })
 })
+
+it('shows deployment gaps and the callback without exposing a credential input', async () => {
+  const { user, get } = renderUsdt({ configured: false })
+  get.mockResolvedValueOnce({
+    data: {
+      success: true,
+      data: {
+        ...policy,
+        configured: false,
+        missing_settings: ['USDT_GMPAY_SECRET'],
+        notify_url: 'https://merchant.example/api/user/usdt/notify',
+      },
+    },
+  })
+  await user.click(trigger())
+  const form = within(await settings())
+  expect(form.getByText('USDT_GMPAY_SECRET')).toBeVisible()
+  expect(
+    form.getByText('https://merchant.example/api/user/usdt/notify')
+  ).toBeVisible()
+  expect(
+    form.getByRole('switch', { name: 'Enable USDT recharge' })
+  ).toHaveAttribute('aria-disabled', 'true')
+})
+
+it('keeps the settings draft while looking up receipts without saving or polling a charge', async () => {
+  const { user, get } = renderUsdt()
+  const post = vi.spyOn(api, 'post')
+  const put = vi.spyOn(api, 'put')
+  await user.click(trigger())
+  const field = within(await settings()).getByRole('textbox', {
+    name: 'Minimum recharge (CNY)',
+  })
+  await user.clear(field)
+  await user.type(field, '37.50')
+  const id = 'a'.repeat(32)
+  get.mockResolvedValue({
+    data: {
+      success: true,
+      data: [
+        {
+          id,
+          user_id: 81,
+          network: 'tron',
+          status: 'review',
+          amount: '100.25',
+          usdt_amount: '14.230007',
+          bonus: '1.02',
+          created_at: 1800000000,
+          completed_at: 0,
+        },
+      ],
+    },
+  })
+  await user.click(screen.getByRole('tab', { name: 'USDT orders' }))
+  expect(await screen.findByText('14.230007')).toBeVisible()
+  const query = screen.getByRole('textbox', { name: 'Order ID or user ID' })
+  await user.type(query, '81{Enter}')
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith(
+      '/api/option/usdt/orders',
+      expect.objectContaining({ params: { q: '81', review: undefined } })
+    )
+  )
+  await user.click(screen.getByRole('switch', { name: 'Manual review' }))
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith(
+      '/api/option/usdt/orders',
+      expect.objectContaining({ params: { q: '81', review: '1' } })
+    )
+  )
+  await user.clear(query)
+  await user.type(query, 'invalid{Enter}')
+  expect(query).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled()
+  await user.click(screen.getByRole('tab', { name: 'Payment settings' }))
+  expect(field).toHaveValue('37.50')
+  expect(field).toBeVisible()
+  expect(post).not.toHaveBeenCalled()
+  expect(put).not.toHaveBeenCalled()
+})

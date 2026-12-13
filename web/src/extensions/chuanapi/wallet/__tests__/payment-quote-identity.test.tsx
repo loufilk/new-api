@@ -46,7 +46,7 @@ beforeEach(() => {
       pending.push({ config, resolve, reject })
     )
     return {
-      data: { success: true, data: price },
+      data: { success: true, data: price, epay_gateway: 'a'.repeat(32) },
       status: 200,
       statusText: 'OK',
       headers: {},
@@ -142,6 +142,22 @@ test.each(['not-a-number', 'Infinity', '0', '-1'])(
     expect(result.current.isQuoteCurrent(10, 'alipay')).toBe(false)
   }
 )
+
+test('a price without the gateway identity never authorizes a checkout', async () => {
+  api.defaults.adapter = async (config) => ({
+    data: { success: true, data: '12.34' },
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config,
+  })
+  const { result } = renderHook(() => usePayment())
+  await act(async () => {
+    await result.current.calculatePaymentAmount(10, 'alipay')
+  })
+  expect(result.current.isQuoteCurrent(10, 'alipay')).toBe(false)
+  expect(result.current.amount).toBe(0)
+})
 
 test('unmount invalidates an in-flight quote', async () => {
   const { result, unmount } = renderHook(() => usePayment())

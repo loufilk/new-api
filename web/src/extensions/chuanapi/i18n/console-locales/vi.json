@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Payment settings": "Cài đặt thanh toán",
+    "Missing server settings": "Thiếu cấu hình máy chủ",
+    "Check the HTTPS origins and merchant credentials.": "Kiểm tra địa chỉ HTTPS và thông tin xác thực của người bán.",
+    "Callback URL": "URL gọi lại",
+    "Copy order ID": "Sao chép mã đơn hàng",
+    "Copy USDT amount": "Sao chép số USDT",
+    "Order ID or user ID": "Mã đơn hàng hoặc ID người dùng",
+    "Enter a full order ID or a numeric user ID.": "Nhập mã đơn hàng đầy đủ hoặc ID người dùng dạng số.",
+    "Latest 50 matching USDT orders. Read only. No automatic credit or retry.": "Hiển thị 50 đơn USDT phù hợp gần nhất. Chỉ xem, không ghi có hay thử lại.",
+    "Could not load USDT orders.": "Không thể tải đơn hàng USDT.",
+    "No matching orders": "Không có đơn hàng phù hợp",
     "All payment methods": "Tất cả phương thức thanh toán",
     "Enter the full order number": "Nhập đầy đủ mã đơn hàng",
     "USDT order quote": "Báo giá đơn hàng USDT",

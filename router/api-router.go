@@ -286,6 +286,7 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 			optionRoute.POST("/model_pricing/preview", controller.PreviewModelPricing)
 			optionRoute.POST("/payment_compliance", controller.ConfirmPaymentCompliance)
 			optionRoute.GET("/usdt", middleware.DisableCache(), controller.GetUSDTConfig)
+			optionRoute.GET("/usdt/orders", middleware.DisableCache(), controller.ListUSDTReceipts)
 			optionRoute.PUT("/usdt", middleware.DisableCache(), middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), controller.PutUSDTConfig)
 			optionRoute.GET("/new-user-benefit", middleware.DisableCache(), controller.GetNewUserBenefitSettings)
 			optionRoute.PUT("/new-user-benefit", middleware.DisableCache(), middleware.CriticalRateLimit(), controller.UpdateNewUserBenefitSettings)

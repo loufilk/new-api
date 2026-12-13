@@ -78,9 +78,29 @@ type USDTTopUpOrder struct {
 	ReviewReason     string  `gorm:"type:varchar(32);not null"`
 }
 
+const usdtCreationGraceSeconds = 20
+
+// ReadUSDTReceipts projects only the fields needed for reconciliation. The
+// review predicate follows DisplayStatus at the same instant, before LIMIT.
+func ReadUSDTReceipts(ctx context.Context, orderID string, userID int, review bool, now int64) ([]USDTTopUpOrder, error) {
+	rows := make([]USDTTopUpOrder, 0)
+	q := DB.WithContext(ctx).Model(&USDTTopUpOrder{}).Select("id", "user_id", "created_at", "network", "amount_minor", "usdt_amount", "bonus_minor", "status", "expires_at", "completed_at")
+	if orderID != "" {
+		q = q.Where("id = ?", orderID)
+	}
+	if userID > 0 {
+		q = q.Where("user_id = ?", userID)
+	}
+	if review {
+		q = q.Where("(status = ? OR (status = ? AND created_at < ?) OR (status = ? AND expires_at > 0 AND expires_at < ?))", USDTReview, USDTCreating, now-usdtCreationGraceSeconds, USDTConfirming, now)
+	}
+	err := q.Order("created_at DESC, id DESC").Limit(50).Find(&rows).Error
+	return rows, err
+}
+
 // DisplayStatus accounts for elapsed checkout time without mutating the order.
 func (o USDTTopUpOrder) DisplayStatus(now int64) string {
-	if o.Status == USDTCreating && now > o.CreatedAt+20 {
+	if o.Status == USDTCreating && now > o.CreatedAt+usdtCreationGraceSeconds {
 		return USDTReview
 	}
 	if o.ExpiresAt > 0 && now > o.ExpiresAt {
