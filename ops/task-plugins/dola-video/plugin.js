@@ -76,7 +76,7 @@ export const meta = {
     en: "FlowNode video generation with Dola, Seedance and MiniMax H3 models",
     zh: "FlowNode 视频生成（Dola、Seedance、MiniMax H3）",
   },
-  version: "1.4.3",
+  version: "1.4.5",
   author: { name: "chuanapi" },
   models: MODELS,
   usageProfiles: [{ models: PER_SECOND_MODELS, schema: PER_SECOND_USAGE_SCHEMA }],
@@ -87,6 +87,17 @@ export const meta = {
 
 // The canvas offers 4 to 30 seconds; the upstream checks what each model takes.
 const MAX_DURATION = 30;
+
+// Models that take only some durations, keyed in lower case. seedance2.0-933-C
+// answered a 6-second request with "视频时长仅支持 5、10、15 秒" (2026-12-12);
+// FlowNode's docs give dola2.5 and seedance2.0-720-js the same three steps. All
+// three are billed per request, so the step sent changes no charge. FlowNode's
+// own canvas moves a duration to the nearest step, the longer one on a tie.
+const DURATION_STEPS = {
+  "dola2.5": [5, 10, 15],
+  "seedance2.0-720-js": [5, 10, 15],
+  "seedance2.0-933-c": [5, 10, 15],
+};
 
 // xAI reports pending, done, failed and expired; another New API gateway
 // reports the OpenAI Videos states.
@@ -245,6 +256,14 @@ function upstreamBody(ctx) {
   delete body.images;
   if (images.length) body.images = images;
   if (billedPerSecond(ctx) && body.duration === undefined) body.duration = DEFAULT_SECONDS;
+  const steps = DURATION_STEPS[String(model).toLowerCase()];
+  if (steps && body.duration !== undefined) {
+    const wanted = body.duration;
+    body.duration = steps.reduce(function (best, step) {
+      const gap = Math.abs(step - wanted) - Math.abs(best - wanted);
+      return gap < 0 || (gap === 0 && step > best) ? step : best;
+    });
+  }
   body.model = model;
   return body;
 }

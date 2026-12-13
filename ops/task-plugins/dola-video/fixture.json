@@ -203,6 +203,50 @@
       }
     },
     {
+      "name": "submit moves seedance2.0-933-C's 6 seconds to its nearest step, 5",
+      "hook": "buildSubmitRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "seedance2.0-933-C", "upstreamModel": "seedance2.0-933-C", "requestBody": {"model": "seedance2.0-933-C", "prompt": "rain", "seconds": "6", "metadata": {"ratio": "16:9"}}}],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "seedance2.0-933-C", "prompt": "rain", "duration": 5, "ratio": "16:9"}
+      }
+    },
+    {
+      "name": "submit moves seedance2.0-933-C's 8 seconds to its nearest step, 10",
+      "hook": "buildSubmitRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "seedance2.0-933-C", "upstreamModel": "seedance2.0-933-C", "requestBody": {"model": "seedance2.0-933-C", "prompt": "rain", "seconds": 8}}],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "seedance2.0-933-C", "prompt": "rain", "duration": 10}
+      }
+    },
+    {
+      "name": "submit moves dola2.5's 13 seconds to its nearest step, 15",
+      "hook": "buildSubmitRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "dola2.5", "upstreamModel": "dola2.5", "requestBody": {"model": "dola2.5", "prompt": "rain", "seconds": 13}}],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "dola2.5", "prompt": "rain", "duration": 15}
+      }
+    },
+    {
+      "name": "submit keeps seedance-933's 6 seconds, which it takes",
+      "hook": "buildSubmitRequest",
+      "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "seedance-933", "upstreamModel": "seedance-933", "requestBody": {"model": "seedance-933", "prompt": "rain", "seconds": 6}}],
+      "expected": {
+        "url": "https://upstream.example/v1/videos",
+        "method": "POST",
+        "headers": {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer test-key"},
+        "body": {"model": "seedance-933", "prompt": "rain", "duration": 6}
+      }
+    },
+    {
       "name": "submit without a prompt is rejected",
       "hook": "buildSubmitRequest",
       "args": [{"baseUrl": "https://upstream.example", "apiKey": "test-key", "model": "dola2.0", "requestBody": {"model": "dola2.0", "prompt": "  "}}],
