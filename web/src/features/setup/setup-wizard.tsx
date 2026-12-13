@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -89,7 +89,10 @@ export function SetupWizard() {
     mode: 'onBlur',
   })
 
-  const watchedValues = form.watch()
+  const watchedValues = useWatch({
+    control: form.control,
+    compute: (values) => values,
+  })
 
   const {
     data: statusResponse,
@@ -101,6 +104,19 @@ export function SetupWizard() {
     queryFn: async () => requireServerSuccess(await getSetupStatus()),
     retry: false,
   })
+  const [previousStatusResponse, setPreviousStatusResponse] =
+    useState<typeof statusResponse>()
+  if (previousStatusResponse !== statusResponse) {
+    setPreviousStatusResponse(statusResponse)
+    if (
+      statusResponse?.success &&
+      statusResponse.data &&
+      !statusResponse.data.status
+    ) {
+      setSetupStatus(statusResponse.data)
+      setCurrentStep(0)
+    }
+  }
 
   const mutation = useMutation({
     mutationKey: ['setup-submit'],
@@ -139,9 +155,6 @@ export function SetupWizard() {
       window.location.assign('/')
       return
     }
-
-    setSetupStatus(status)
-    setCurrentStep(0)
 
     // Pre-fill usage mode if backend echoes it
     if (status.SelfUseModeEnabled) {
