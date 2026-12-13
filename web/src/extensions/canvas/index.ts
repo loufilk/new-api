@@ -25,13 +25,21 @@ export const canvasSidebarNavigationExtension: SidebarNavigationExtension = {
   id: 'canvas/sidebar-navigation',
   apply(sidebar, context) {
     const siteUrl = context.canvasSiteUrl
-    if (!context.isAuthenticated || !siteUrl) return sidebar
+    const userId = context.user?.id
+    if (!context.isAuthenticated || !siteUrl || !userId) return sidebar
+    // The canvas keeps its own session; the entry names the signed-in account
+    // so the canvas relinks instead of reusing a session of another account.
+    const entry = new URL('/api/auth/enter', siteUrl)
+    entry.searchParams.set('user', String(userId))
+    const entryUrl = entry.href
 
     return {
       ...sidebar,
       navGroups: sidebar.navGroups.map((group) => {
         if (group.id !== 'chat') return group
-        if (group.items.some((item) => 'url' in item && item.url === siteUrl)) {
+        if (
+          group.items.some((item) => 'url' in item && item.url === entryUrl)
+        ) {
           return group
         }
         return {
@@ -40,7 +48,7 @@ export const canvasSidebarNavigationExtension: SidebarNavigationExtension = {
             ...group.items,
             {
               title: t('Wanchuan Canvas'),
-              url: siteUrl,
+              url: entryUrl,
               icon: Palette,
               external: true,
             },
