@@ -16,9 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { Loader2, RefreshCw, Trash2, Power, PowerOff } from 'lucide-react'
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import {
+  useState,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -76,6 +83,7 @@ import { ChannelBalanceDetails } from '../channel-balance-details'
 import { useChannels } from '../channels-provider'
 import { StatisticsCard } from './multi-key-statistics-card'
 import { MultiKeyTableRowActions } from './multi-key-table-row-actions'
+import { useDialogRequestOwner } from './use-dialog-request-owner'
 
 type MultiKeyManageDialogProps = {
   open: boolean
@@ -88,6 +96,9 @@ export function MultiKeyManageDialog({
 }: MultiKeyManageDialogProps) {
   const { t, i18n } = useTranslation()
   const { currentRow } = useChannels()
+  const { scope, generation, captureOwner, isCurrent, invalidate } =
+    useDialogRequestOwner(open, currentRow?.id)
+  const statusRequest = useRef(0)
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   // A plugin channel queries the balance of each key.
   const keyBalances =
@@ -103,7 +114,6 @@ export function MultiKeyManageDialog({
   )
 
   // Data state
-  const [isLoading, setIsLoading] = useState(false)
   const [keys, setKeys] = useState<KeyStatus[]>([])
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -118,6 +128,42 @@ export function MultiKeyManageDialog({
   const [confirmAction, setConfirmAction] =
     useState<MultiKeyConfirmAction | null>(null)
   const [isPerformingAction, setIsPerformingAction] = useState(false)
+  const [displayGeneration, setDisplayGeneration] = useState(generation)
+  if (displayGeneration !== generation) {
+    setDisplayGeneration(generation)
+    setCurrentPage(1)
+    setStatusFilter(null)
+    setKeys([])
+    setTotal(0)
+    setTotalPages(0)
+    setEnabledCount(0)
+    setManualDisabledCount(0)
+    setAutoDisabledCount(0)
+    setConfirmAction(null)
+    setIsPerformingAction(false)
+  }
+  const selection = useRef({
+    page: currentPage,
+    size: pageSize,
+    status: statusFilter,
+  })
+  useLayoutEffect(() => {
+    selection.current = {
+      page: currentPage,
+      size: pageSize,
+      status: statusFilter,
+    }
+  }, [currentPage, pageSize, statusFilter])
+  const statusQueryKey = [
+    'channel-multi-key-status',
+    currentRow?.id,
+    scope,
+    generation,
+    currentPage,
+    pageSize,
+    statusFilter,
+  ]
+  const isLoading = useIsFetching({ queryKey: statusQueryKey }) > 0
   // A confirmed action reloads the table, which can remove the button that
   // asked for it. Focus then comes back into this dialog rather than to
   // whatever opened the dialog, so the next Escape closes only this dialog.
@@ -137,50 +183,66 @@ export function MultiKeyManageDialog({
       : bodyRef.current
   }
 
-  // Reset and load data when dialog opens
-  useEffect(() => {
-    if (open && currentRow) {
-      setCurrentPage(1)
-      setStatusFilter(null)
-      loadKeyStatus(1, pageSize, null)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, currentRow?.id])
-
-  const loadKeyStatus = async (
+  const loadKeyStatus = (
     page: number = currentPage,
     size: number = pageSize,
     status: number | null = statusFilter
   ) => {
-    if (!currentRow) return
-
-    setIsLoading(true)
-    try {
-      const response = await getMultiKeyStatus(
-        currentRow.id,
-        page,
-        size,
-        status === null ? undefined : status
-      )
-
-      if (response.success && response.data) {
-        setKeys(response.data.keys || [])
-        setTotal(response.data.total || 0)
-        setCurrentPage(response.data.page || 1)
-        setPageSize(response.data.page_size || 10)
-        setTotalPages(response.data.total_pages || 0)
-        setEnabledCount(response.data.enabled_count || 0)
-        setManualDisabledCount(response.data.manual_disabled_count || 0)
-        setAutoDisabledCount(response.data.auto_disabled_count || 0)
-      } else {
-        handleServerError(response, t('Failed to load key status'))
-      }
-    } catch (error: unknown) {
-      handleServerError(error, t('Failed to load key status'))
-    } finally {
-      setIsLoading(false)
-    }
+    const owner = captureOwner()
+    if (!currentRow || !owner) return
+    const request = ++statusRequest.current
+    return queryClient
+      .fetchQuery({
+        queryKey: [
+          'channel-multi-key-status',
+          currentRow.id,
+          scope,
+          generation,
+          page,
+          size,
+          status,
+        ],
+        queryFn: () =>
+          getMultiKeyStatus(
+            currentRow.id,
+            page,
+            size,
+            status === null ? undefined : status
+          ),
+        staleTime: 0,
+        retry: false,
+        meta: { errorToast: false },
+      })
+      .then((response) => {
+        if (!isCurrent(owner) || request !== statusRequest.current) return
+        if (response.success && response.data) {
+          setKeys(response.data.keys || [])
+          setTotal(response.data.total || 0)
+          setCurrentPage(response.data.page || 1)
+          setPageSize(response.data.page_size || 10)
+          setTotalPages(response.data.total_pages || 0)
+          setEnabledCount(response.data.enabled_count || 0)
+          setManualDisabledCount(response.data.manual_disabled_count || 0)
+          setAutoDisabledCount(response.data.auto_disabled_count || 0)
+        } else {
+          handleServerError(response, t('Failed to load key status'))
+        }
+      })
+      .catch((error: unknown) => {
+        if (!isCurrent(owner) || request !== statusRequest.current) return
+        handleServerError(error, t('Failed to load key status'))
+      })
   }
+
+  const loadStatusOnOpen = useEffectEvent(() => {
+    void loadKeyStatus(1, pageSize, null)
+  })
+  // Reset and load data when dialog opens
+  useEffect(() => {
+    if (open && currentRow?.id) {
+      loadStatusOnOpen()
+    }
+  }, [open, currentRow?.id, generation])
 
   const handleStatusFilterChange = (value: string) => {
     const newFilter = value === 'all' ? null : Number.parseInt(value)
@@ -195,7 +257,9 @@ export function MultiKeyManageDialog({
   }
 
   const performAction = async () => {
-    if (!confirmAction || !currentRow) return
+    const owner = captureOwner()
+    if (!confirmAction || !currentRow || !owner) return
+    const action = confirmAction
     if (
       !canEditSensitive &&
       (confirmAction.type === 'delete' ||
@@ -225,31 +289,53 @@ export function MultiKeyManageDialog({
         response = await deleteDisabledMultiKeys(currentRow.id)
       }
 
+      if (!isCurrent(owner)) return
       if (response?.success) {
         toast.success(getServerMessage(response) || t('Operation successful'))
-        queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
-        // A plugin channel's edit drawer lists the same lines beside this dialog.
-        queryClient.invalidateQueries({
-          queryKey: channelsQueryKeys.pluginCredentials(currentRow.id),
-        })
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: channelsQueryKeys.lists(),
+          }),
+          // The edit drawer lists the same credential lines beside this dialog.
+          queryClient.invalidateQueries({
+            queryKey: channelsQueryKeys.pluginCredentials(currentRow.id),
+          }),
+        ])
+        if (!isCurrent(owner)) return
 
         // Reload data - reset to page 1 for bulk actions
         const isBulkAction = type.includes('all') || type === 'delete-disabled'
+        const currentSelection = selection.current
         if (isBulkAction) {
           setCurrentPage(1)
-          loadKeyStatus(1, pageSize)
+          void loadKeyStatus(1, currentSelection.size, currentSelection.status)
         } else {
-          loadKeyStatus(currentPage, pageSize)
+          void loadKeyStatus(
+            currentSelection.page,
+            currentSelection.size,
+            currentSelection.status
+          )
         }
       } else {
         handleServerError(response, t('Operation failed'))
       }
     } catch (error: unknown) {
+      if (!isCurrent(owner)) return
       handleServerError(error, t('Operation failed'))
     } finally {
-      setIsPerformingAction(false)
+      if (isCurrent(owner)) {
+        setIsPerformingAction(false)
+        setConfirmAction((current) => (current === action ? null : current))
+      }
+    }
+  }
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      invalidate()
       setConfirmAction(null)
     }
+    onOpenChange(nextOpen)
   }
 
   const renderStatusBadge = (status: number) => {
@@ -292,7 +378,7 @@ export function MultiKeyManageDialog({
     <>
       <Dialog
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={handleOpenChange}
         title={
           <>
             {t('Multi-Key Management')}

@@ -148,7 +148,9 @@ export function SyncWizardDialog(props: {
     onError: (error) => handleServerError(error),
   })
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(props.open)
+  if (wasOpen !== props.open) {
+    setWasOpen(props.open)
     if (props.open) {
       setPreview(null)
       setSelection({})
@@ -157,6 +159,11 @@ export function SyncWizardDialog(props: {
       setPage(0)
       setScope('site')
       setOnlySyncable(false)
+    }
+  }
+
+  useEffect(() => {
+    if (props.open) {
       load.reset()
       apply.reset()
     }

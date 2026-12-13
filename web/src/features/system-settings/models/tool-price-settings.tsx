@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Code2, Copy, Eye, Plus, Trash2 } from 'lucide-react'
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -138,19 +138,25 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
   const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
-  const [rows, setRows] = useState<ToolPriceRow[]>([])
-  const [jsonText, setJsonText] = useState('')
+  const [rows, setRows] = useState<ToolPriceRow[]>(() =>
+    objectToRows(parseInitialPrices(defaultValue))
+  )
+  const [jsonText, setJsonText] = useState(() =>
+    JSON.stringify(parseInitialPrices(defaultValue), null, 2)
+  )
   const [jsonError, setJsonError] = useState('')
-  const [nextRowId, setNextRowId] = useState(1)
+  const [nextRowId, setNextRowId] = useState(() => rows.length + 1)
+  const [previousDefault, setPreviousDefault] = useState(defaultValue)
 
-  useEffect(() => {
+  if (previousDefault !== defaultValue) {
+    setPreviousDefault(defaultValue)
     const prices = parseInitialPrices(defaultValue)
     const initialRows = objectToRows(prices)
     setRows(initialRows)
     setJsonText(JSON.stringify(prices, null, 2))
     setJsonError('')
     setNextRowId(initialRows.length + 1)
-  }, [defaultValue])
+  }
 
   const currentPrices = useMemo(() => rowsToObject(rows), [rows])
   const invalidRowIds = useMemo(

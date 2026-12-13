@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { beforeAll, describe, expect, test } from 'vitest'
 
@@ -94,6 +95,39 @@ describe('tool price validation', () => {
       ).toHaveValue(0.75)
     }
 
+    queryClient.clear()
+  })
+
+  test('reloads an external price value and clears a JSON error while keeping JSON mode', async () => {
+    const queryClient = new QueryClient()
+    const user = userEvent.setup()
+    const view = (value: string) => (
+      <QueryClientProvider client={queryClient}>
+        <ToolPriceSettings defaultValue={value} />
+      </QueryClientProvider>
+    )
+    const editor = render(view('{"web_search":10}'))
+    await user.click(screen.getByRole('button', { name: 'Switch to JSON' }))
+    const textarea = screen.getByRole('textbox')
+    fireEvent.input(textarea, { target: { value: '{"web_search":-1}' } })
+    expect(screen.getByText('Please enter a valid number')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Save tool prices' })
+    ).toBeDisabled()
+
+    editor.rerender(view('{"web_search":7}'))
+    expect(
+      screen.getByRole('button', { name: 'Switch to Visual' })
+    ).toBeVisible()
+    expect(JSON.parse((textarea as HTMLTextAreaElement).value).web_search).toBe(
+      7
+    )
+    expect(
+      screen.queryByText('Please enter a valid number')
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Save tool prices' })
+    ).toBeEnabled()
     queryClient.clear()
   })
 })

@@ -2456,6 +2456,63 @@ test.each(['append', 'replace'])(
   }
 )
 
+test('closing and reopening an edited channel restores saved values and clears the typed key', async () => {
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} clearRowOnClose />)
+  await screen.findByDisplayValue('Existing channel')
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'Unsaved name' },
+  })
+  fireEvent.change(screen.getByLabelText('API Key *'), {
+    target: { value: 'unsaved-key' },
+  })
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
+
+  await user.click(screen.getByRole('button', { name: 'Open channel' }))
+  expect(await screen.findByDisplayValue('Existing channel')).toBeVisible()
+  expect(screen.getByLabelText('API Key *')).toHaveValue('')
+  expect(screen.queryByDisplayValue('Unsaved name')).not.toBeInTheDocument()
+})
+
+test('a background detail refresh keeps unsaved model-picker changes in the saved payload', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  await user.type(
+    screen.getByRole('combobox', { name: 'Select models or add custom ones' }),
+    'unsaved-model,'
+  )
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('button', { name: 'unsaved-model' })).toBeVisible()
+  editingChannel = {
+    ...editingChannel,
+    name: 'Refreshed name',
+    models: 'server-model',
+  }
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['channels'] })
+  })
+
+  expect(screen.getByDisplayValue('Existing channel')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'unsaved-model' })).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'server-model' })
+  ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(put.mock.calls[0]?.[1]).toMatchObject({
+    id: 42,
+    name: 'Existing channel',
+    models: 'custom-model,unsaved-model',
+  })
+})
+
 test('a failed update retains the draft through a background detail refetch', async () => {
   vi.spyOn(api, 'put').mockResolvedValue({
     data: { success: false, message: 'Update failed' },

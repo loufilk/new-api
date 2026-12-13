@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -784,4 +785,57 @@ describe('metadata sync preview', () => {
     expect(post).not.toHaveBeenCalled()
     client.clear()
   })
+})
+
+it('closing and reopening metadata sync clears the previous preview and selected fields', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: preview },
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  function ReopenMetadataSync() {
+    const [open, setOpen] = useState(true)
+    return (
+      <QueryClientProvider client={client}>
+        <button type='button' onClick={() => setOpen(true)}>
+          Open metadata sync
+        </button>
+        <SyncWizardDialog open={open} onOpenChange={setOpen} />
+      </QueryClientProvider>
+    )
+  }
+  const user = userEvent.setup()
+  render(<ReopenMetadataSync />)
+  await user.click(
+    screen.getByRole('button', { name: 'Load metadata preview' })
+  )
+  await user.click(
+    await screen.findByRole('checkbox', { name: 'Select new-model' })
+  )
+  await user.click(
+    screen.getByRole('button', { name: 'Preview selected changes' })
+  )
+  expect(
+    screen.getByRole('button', { name: 'Review confirmation' })
+  ).toBeEnabled()
+  await user.keyboard('{Escape}')
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
+  await user.click(screen.getByRole('button', { name: 'Open metadata sync' }))
+  expect(screen.getByText('0 selected models')).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Preview selected changes' })
+  ).toBeDisabled()
+  expect(
+    screen.queryByRole('checkbox', { name: 'Select new-model' })
+  ).not.toBeInTheDocument()
+  await user.click(
+    screen.getByRole('button', { name: 'Load metadata preview' })
+  )
+  expect(
+    await screen.findByRole('checkbox', { name: 'Select new-model' })
+  ).not.toBeChecked()
+  client.clear()
 })

@@ -16,9 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, AlertCircle } from 'lucide-react'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -43,6 +43,7 @@ import { channelsQueryKeys } from '../../lib'
 import type { TagOperationParams } from '../../types'
 import { useChannels } from '../channels-provider'
 import { ModelMappingEditor } from '../model-mapping-editor'
+import { useDialogRequestOwner } from './use-dialog-request-owner'
 
 type TagBatchEditDialogProps = {
   open: boolean
@@ -56,14 +57,27 @@ export function TagBatchEditDialog({
   const { t } = useTranslation()
   const { currentTag } = useChannels()
   const queryClient = useQueryClient()
-  const [isLoading, setIsLoading] = useState(false)
+  const { scope, generation, captureOwner, isCurrent, invalidate } =
+    useDialogRequestOwner(open, currentTag)
+  const tagReadRequest = useRef(0)
+  const tagQueryKey = ['channel-tag-models', currentTag, scope, generation]
+  const isLoading = useIsFetching({ queryKey: tagQueryKey }) > 0
   const [isSaving, setIsSaving] = useState(false)
 
   // Form fields
-  const [newTag, setNewTag] = useState('')
+  const [newTag, setNewTag] = useState(currentTag ?? '')
   const [models, setModels] = useState('')
   const [modelMapping, setModelMapping] = useState('')
   const [groups, setGroups] = useState<string[]>([])
+  const [draftGeneration, setDraftGeneration] = useState(generation)
+  if (draftGeneration !== generation) {
+    setDraftGeneration(generation)
+    setNewTag(currentTag ?? '')
+    setModels('')
+    setModelMapping('')
+    setGroups([])
+    setIsSaving(false)
+  }
 
   // Fetch available groups
   const { data: groupsData, isLoading: isLoadingGroups } = useQuery({
@@ -81,42 +95,48 @@ export function TagBatchEditDialog({
     }))
   }, [groupsData, groups])
 
-  useEffect(() => {
-    if (open && currentTag) {
-      loadTagData()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, currentTag])
-
-  const loadTagData = async () => {
-    if (!currentTag) return
-
-    setIsLoading(true)
-    try {
-      // Fetch current tag models
-      const tagModelsResponse = await getTagModels(currentTag)
-      requireServerSuccess(tagModelsResponse)
-      if (tagModelsResponse.success && tagModelsResponse.data) {
-        setModels(tagModelsResponse.data)
-      }
-
-      // Fetch all available models (for future use if needed)
-      const allModelsResponse = requireServerSuccess(await getAllModels())
-      if (allModelsResponse.success && allModelsResponse.data) {
-        // Available models could be used for autocomplete in the future
-      }
-
-      // Initialize new tag with current tag name
-      setNewTag(currentTag)
-    } catch (_error: unknown) {
-      handleServerError(_error, t('Failed to load tag data'))
-    } finally {
-      setIsLoading(false)
-    }
+  const loadTagData = () => {
+    const owner = captureOwner()
+    if (!currentTag || !owner) return
+    const request = ++tagReadRequest.current
+    return queryClient
+      .fetchQuery({
+        queryKey: tagQueryKey,
+        queryFn: async () =>
+          requireServerSuccess(await getTagModels(currentTag)),
+        staleTime: 0,
+        retry: false,
+        meta: { errorToast: false },
+      })
+      .then((response) => {
+        if (!isCurrent(owner) || request !== tagReadRequest.current) return
+        setModels(response.data ?? '')
+        return queryClient.fetchQuery({
+          queryKey: [...tagQueryKey, 'available'],
+          queryFn: async () => requireServerSuccess(await getAllModels()),
+          staleTime: 0,
+          retry: false,
+          meta: { errorToast: false },
+        })
+      })
+      .catch((error: unknown) => {
+        if (!isCurrent(owner) || request !== tagReadRequest.current) return
+        handleServerError(error, t('Failed to load tag data'))
+      })
   }
 
+  const loadTagOnOpen = useEffectEvent(() => {
+    void loadTagData()
+  })
+  useEffect(() => {
+    if (open && currentTag) {
+      loadTagOnOpen()
+    }
+  }, [open, currentTag, generation])
+
   const handleSave = async () => {
-    if (!currentTag) return
+    const owner = captureOwner()
+    if (!currentTag || !owner) return
 
     // Validate model mapping JSON if provided
     if (modelMapping.trim()) {
@@ -159,21 +179,28 @@ export function TagBatchEditDialog({
       const response = await editTagChannels(
         params as unknown as TagOperationParams
       )
+      if (!isCurrent(owner)) return
       if (response.success) {
         toast.success(t('Tag updated successfully'))
-        queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+        await queryClient.invalidateQueries({
+          queryKey: channelsQueryKeys.lists(),
+        })
+        if (!isCurrent(owner)) return
         handleClose()
       } else {
         handleServerError(response, t('Failed to update tag'))
       }
     } catch (error: unknown) {
+      if (!isCurrent(owner)) return
       handleServerError(error, t('Failed to update tag'))
     } finally {
-      setIsSaving(false)
+      if (isCurrent(owner)) setIsSaving(false)
     }
   }
 
   const handleClose = () => {
+    invalidate()
+    setIsSaving(false)
     setNewTag('')
     setModels('')
     setModelMapping('')
