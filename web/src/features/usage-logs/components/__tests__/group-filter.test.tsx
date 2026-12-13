@@ -76,7 +76,8 @@ async function renderFilter(
   groups: Record<string, { desc: string; ratio: number }> | null = {
     default: { desc: '', ratio: 1 },
     premium: { desc: '', ratio: 2 },
-  }
+  },
+  openFilters = true
 ) {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/user/self/groups' || url === '/api/group/') {
@@ -110,6 +111,7 @@ async function renderFilter(
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
+  if (!openFilters) return router
   if (window.matchMedia('(max-width: 640px)').matches) {
     await userEvent.click(
       await screen.findByRole('button', { name: /^Filter/ })
@@ -346,4 +348,31 @@ it('dismisses the mobile group list on Escape before dismissing the filter drawe
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   )
+})
+
+it('opens request lookup without expanding filters and preserves the active group', async () => {
+  const router = await renderFilter('/usage-logs/common?group=premium&page=3')
+  const input = await screen.findByRole('textbox', { name: 'Request ID' })
+  await userEvent.type(input, '  request-1024  {Enter}')
+  await waitFor(() =>
+    expect(router.state.location.search).toMatchObject({
+      page: 1,
+      requestId: 'request-1024',
+      group: 'premium',
+    })
+  )
+  expect(
+    screen.queryByPlaceholderText('Upstream Request ID')
+  ).not.toBeInTheDocument()
+})
+
+it('keeps mobile request search accessible outside the advanced drawer', async () => {
+  setMobileViewport()
+  const router = await renderFilter(undefined, undefined, false)
+  const input = await screen.findByRole('textbox', { name: 'Request ID' })
+  await userEvent.type(input, 'req-7{Enter}')
+  await waitFor(() =>
+    expect(router.state.location.search).toHaveProperty('requestId', 'req-7')
+  )
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

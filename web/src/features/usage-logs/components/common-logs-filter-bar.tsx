@@ -225,7 +225,10 @@ export function CommonLogsFilterBar<TData extends object>(
   const handleApply = useCallback(
     (nextFilters: CommonLogFilters = filters) => {
       if (isAdmin && !isValidLogUserId(nextFilters.userId)) return false
-      const filterParams = buildSearchParams(nextFilters, 'common')
+      const filterParams = buildSearchParams(
+        { ...nextFilters, requestId: nextFilters.requestId?.trim() },
+        'common'
+      )
       navigate({
         to: '/usage-logs/$section',
         params: { section: 'common' },
@@ -280,19 +283,21 @@ export function CommonLogsFilterBar<TData extends object>(
     !!filters.username ||
     (isAdmin && !!filters.userId) ||
     !!filters.channel ||
-    !!filters.requestId ||
     !!filters.upstreamRequestId
 
   const hasTypeFilter = logType !== LOG_TYPE_ALL_VALUE
   const hasAdditionalFilters =
-    !!filters.model || !!filters.group || hasTypeFilter || hasExpandedFilters
+    !!filters.requestId ||
+    !!filters.model ||
+    !!filters.group ||
+    hasTypeFilter ||
+    hasExpandedFilters
 
   const expandedFilterCount = [
     filters.token,
     isAdmin ? filters.username : undefined,
     isAdmin ? filters.userId : undefined,
     isAdmin ? filters.channel : undefined,
-    filters.requestId,
     filters.upstreamRequestId,
   ].filter(Boolean).length
   const sensitiveInputClass = sensitiveVisible
@@ -454,6 +459,17 @@ export function CommonLogsFilterBar<TData extends object>(
       </Select>
     </LogsFilterField>
   )
+  const requestIdFilter = (
+    <LogsFilterField>
+      <LogsFilterInput
+        aria-label={t('Request ID')}
+        placeholder={t('Request ID')}
+        value={filters.requestId || ''}
+        onChange={(event) => handleChange('requestId', event.target.value)}
+        onKeyDown={handleKeyDown}
+      />
+    </LogsFilterField>
+  )
   const advancedFilters = (
     <>
       <LogsFilterField>
@@ -510,14 +526,6 @@ export function CommonLogsFilterBar<TData extends object>(
       )}
       <LogsFilterField>
         <LogsFilterInput
-          placeholder={t('Request ID')}
-          value={filters.requestId || ''}
-          onChange={(e) => handleChange('requestId', e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-      </LogsFilterField>
-      <LogsFilterField>
-        <LogsFilterInput
           placeholder={t('Upstream Request ID')}
           value={filters.upstreamRequestId || ''}
           onChange={(e) => handleChange('upstreamRequestId', e.target.value)}
@@ -537,13 +545,19 @@ export function CommonLogsFilterBar<TData extends object>(
       primaryFilters={
         <>
           {dateRangeFilter}
+          {requestIdFilter}
           {modelFilter}
           {groupFilter}
           {typeFilter}
         </>
       }
       advancedFilters={advancedFilters}
-      mobilePinnedFilters={dateRangeFilter}
+      mobilePinnedFilters={
+        <div className='grid gap-2'>
+          {dateRangeFilter}
+          {requestIdFilter}
+        </div>
+      }
       mobileFilters={
         <>
           {modelFilter}

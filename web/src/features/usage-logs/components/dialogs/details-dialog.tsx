@@ -75,7 +75,6 @@ import { cn } from '@/lib/utils'
 
 import { AuditDetailFields } from '../../audit/components/audit-detail-fields'
 import type { UsageLog } from '../../data/schema'
-import { getLogGroupPrice } from '../../lib/group-price'
 import {
   parseLogOther,
   getParamOverrideActionLabel,
@@ -91,6 +90,7 @@ import {
   renderAuditContent,
   renderLogContent,
 } from '../../lib/format'
+import { getLogGroupPrice } from '../../lib/group-price'
 import { buildQuotaAuditOperation } from '../../lib/quota-audit-operation'
 import {
   getLogTypeConfig,
@@ -105,6 +105,7 @@ import {
   RequestPluginRecord,
 } from '../request-plugin-record'
 import { DetailRow, DetailSection } from './log-detail-layout'
+import { LogRelatedLinks } from './log-related-links'
 
 // Maps a channel-update changed-field token (as recorded by the backend audit)
 // to its i18n label key for display in the audit details.
@@ -126,8 +127,9 @@ function timingTextColorClass(
 }
 
 function formatRatio(ratio: number | undefined): string {
-  if (typeof ratio === 'number' && ratio > 0 && ratio < 0.0001)
+  if (typeof ratio === 'number' && ratio > 0 && ratio < 0.0001) {
     return String(ratio)
+  }
   if (ratio == null) return '-'
   return ratio.toFixed(4)
 }
@@ -729,6 +731,12 @@ export function DetailsDialog(props: DetailsDialogProps) {
       bodyClassName='pr-2 sm:pr-4'
     >
       <div className='w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden py-1 sm:space-y-3'>
+        {props.isAdmin && (
+          <LogRelatedLinks
+            userId={props.log.user_id}
+            channelId={props.log.channel}
+          />
+        )}
         {/* Overview section - key identifiers */}
         <div className='min-w-0 space-y-1'>
           {props.log.request_id && (
