@@ -33,6 +33,8 @@
 | `metadata.generate_audio` | 不发送 |
 | `metadata.content` 中的首帧、尾帧、参考图，以及 `image`、`input_reference`、`last_frame`、`reference_images`、`images` | `images`：图片直链列表，依次为首帧、尾帧、参考图 |
 
+`seedance2.0-933-C`、`dola2.5`、`seedance2.0-720-js` 只接受 5、10、15 秒。插件把时长换成最近的一档，距离相同时取较长的一档，FlowNode 自己的画布也是这样做的。2026-12-12，`seedance2.0-933-C` 收到 6 秒请求时回「视频时长仅支持 5、10、15 秒」。这三个模型按次计费，换档不改变扣费。
+
 不发送 `size`、`metadata.watermark` 和其他字段。参考视频、参考音频在 FlowNode 上没有对应字段，请求会在计费前以 400 拒绝，所以画布的视频编辑、视频续写和带视频或音频的全能参考用不了这些模型。只接受 JSON 请求体，不接受 multipart。
 
 ## 计费
