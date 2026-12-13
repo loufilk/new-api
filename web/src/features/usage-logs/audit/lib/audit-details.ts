@@ -81,123 +81,68 @@ export function isAuditDetailObject(
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+const AUDIT_FIELD_LABELS = new Map<string, (t: TFunction) => string>([
+  ['status', (t) => t('Status')],
+  ['role', (t) => t('Role')],
+  ['changed_fields', (t) => t('Changed Fields')],
+  ['changed', (t) => t('State changed')],
+  ['count', (t) => t('Count')],
+  ['total', (t) => t('Total')],
+  ['requested_redemption_ids', (t) => t('Requested redemption code IDs')],
+  ['requested_ids', (t) => t('Requested token IDs')],
+  ['returned_ids', (t) => t('Returned token IDs')],
+  ['requested_ids_truncated', (t) => t('Requested token IDs truncated')],
+  ['expired_time', (t) => t('Expiration Time')],
+  ['remain_quota', (t) => t('Remaining quota')],
+  ['unlimited_quota', (t) => t('Unlimited Quota')],
+  ['model_limits_enabled', (t) => t('Model limits enabled')],
+  ['model_limits', (t) => t('Model Limits')],
+  ['allow_ips', (t) => t('IP Whitelist (supports CIDR)')],
+  ['allow_user_quota_query', (t) => t('Allow querying user quota')],
+  ['auto_groups', (t) => t('Auto Group Chain')],
+  ['cross_group_retry', (t) => t('Cross-group retry')],
+  ['sourceId', (t) => t('Source ID')],
+  ['id', () => 'ID'],
+  ['name', (t) => t('Name')],
+  ['username', (t) => t('Username')],
+  ['target_user_id', (t) => t('User ID')],
+  ['plan_id', (t) => t('Plan ID')],
+  ['plan_title', (t) => t('Plan Title')],
+  ['reset_count', (t) => t('Reset Count')],
+  ['user_count', (t) => t('User Count')],
+  ['advance_reset_time', (t) => t('Advance next reset time')],
+  ['bindingType', (t) => t('Binding Type')],
+  ['from', (t) => t('Previous value')],
+  ['to', (t) => t('New value')],
+  ['action', (t) => t('Operation')],
+  ['method', (t) => t('Authentication Method')],
+  ['key', (t) => t('Key')],
+  ['tag', (t) => t('Tag')],
+  ['group', (t) => t('Group')],
+  ['models', (t) => t('Models')],
+  ['type', (t) => t('Type')],
+  ['base_url', (t) => t('Base URL')],
+  ['quota', (t) => t('Quota')],
+  ['admin_info', (t) => t('Operator Admin')],
+  ['audit_info', (t) => t('Request')],
+  ['token_id', (t) => t('Token ID')],
+  ['token_ref', (t) => t('Token identifier')],
+  ['scopes', (t) => t('Permissions')],
+  ['previous_scopes', (t) => t('Previous permissions')],
+  ['expires_at', (t) => t('Expiration')],
+  ['required_scope', (t) => t('Required permission')],
+  ['failure_reason', (t) => t('Failure reason')],
+  ['legacy', (t) => t('Legacy token')],
+  ['revoked_access_tokens', (t) => t('Revoked access tokens')],
+  ['verification_method', (t) => t('Verification method')],
+  ['password_reset', (t) => t('Reset password')],
+  ['admin_permissions_updated', (t) => t('Admin permissions updated')],
+  ['provider_id', (t) => t('Provider ID')],
+])
+
 export function auditFieldLabel(key: string, t: TFunction): string {
-  switch (key) {
-    case 'status':
-      return t('Status')
-    case 'role':
-      return t('Role')
-    case 'changed_fields':
-      return t('Changed Fields')
-    case 'changed':
-      return t('State changed')
-    case 'count':
-      return t('Count')
-    case 'total':
-      return t('Total')
-    case 'requested_redemption_ids':
-      return t('Requested redemption code IDs')
-    case 'requested_ids':
-      return t('Requested token IDs')
-    case 'returned_ids':
-      return t('Returned token IDs')
-    case 'requested_ids_truncated':
-      return t('Requested token IDs truncated')
-    case 'expired_time':
-      return t('Expiration Time')
-    case 'remain_quota':
-      return t('Remaining quota')
-    case 'unlimited_quota':
-      return t('Unlimited Quota')
-    case 'model_limits_enabled':
-      return t('Model limits enabled')
-    case 'model_limits':
-      return t('Model Limits')
-    case 'allow_ips':
-      return t('IP Whitelist (supports CIDR)')
-    case 'allow_user_quota_query':
-      return t('Allow querying user quota')
-    case 'auto_groups':
-      return t('Auto Group Chain')
-    case 'cross_group_retry':
-      return t('Cross-group retry')
-    case 'sourceId':
-      return t('Source ID')
-    case 'id':
-      return 'ID'
-    case 'name':
-      return t('Name')
-    case 'username':
-      return t('Username')
-    case 'target_user_id':
-      return t('User ID')
-    case 'plan_id':
-      return t('Plan ID')
-    case 'plan_title':
-      return t('Plan Title')
-    case 'reset_count':
-      return t('Reset Count')
-    case 'user_count':
-      return t('User Count')
-    case 'advance_reset_time':
-      return t('Advance next reset time')
-    case 'bindingType':
-      return t('Binding Type')
-    case 'from':
-      return t('Previous value')
-    case 'to':
-      return t('New value')
-    case 'action':
-      return t('Operation')
-    case 'method':
-      return t('Authentication Method')
-    case 'key':
-      return t('Key')
-    case 'tag':
-      return t('Tag')
-    case 'group':
-      return t('Group')
-    case 'models':
-      return t('Models')
-    case 'type':
-      return t('Type')
-    case 'base_url':
-      return t('Base URL')
-    case 'quota':
-      return t('Quota')
-    case 'admin_info':
-      return t('Operator Admin')
-    case 'audit_info':
-      return t('Request')
-    case 'token_id':
-      return t('Token ID')
-    case 'token_ref':
-      return t('Token identifier')
-    case 'scopes':
-      return t('Permissions')
-    case 'previous_scopes':
-      return t('Previous permissions')
-    case 'expires_at':
-      return t('Expiration')
-    case 'required_scope':
-      return t('Required permission')
-    case 'failure_reason':
-      return t('Failure reason')
-    case 'legacy':
-      return t('Legacy token')
-    case 'revoked_access_tokens':
-      return t('Revoked access tokens')
-    case 'verification_method':
-      return t('Verification method')
-    case 'password_reset':
-      return t('Reset password')
-    case 'admin_permissions_updated':
-      return t('Admin permissions updated')
-    case 'provider_id':
-      return t('Provider ID')
-    default:
-      return key
-  }
+  const label = AUDIT_FIELD_LABELS.get(key)
+  return label ? label(t) : key
 }
 
 // Groups stored access token scopes by resource. Scopes missing from the
