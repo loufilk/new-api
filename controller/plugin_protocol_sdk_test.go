@@ -15,10 +15,10 @@ import (
 	builtinplugins "github.com/QuantumNous/new-api/plugins"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/gin-gonic/gin"
-	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/option"
-	"github.com/openai/openai-go/v3/responses"
-	"github.com/openai/openai-go/v3/shared"
+	"github.com/openai/openai-go/v4"
+	"github.com/openai/openai-go/v4/option"
+	"github.com/openai/openai-go/v4/responses"
+	"github.com/openai/openai-go/v4/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -61,6 +61,7 @@ func TestTaskPluginResponsesNonStreamDecodesWithOfficialGoSDK(t *testing.T) {
 	client := openai.NewClient(
 		option.WithAPIKey("test-key"),
 		option.WithBaseURL(server.URL+"/v1/"),
+		option.WithHTTPClient(server.Client()),
 		option.WithMaxRetries(0),
 	)
 	requestContext, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -107,6 +108,7 @@ func TestTaskPluginResponsesStreamDecodesWithOfficialGoSDK(t *testing.T) {
 	client := openai.NewClient(
 		option.WithAPIKey("test-key"),
 		option.WithBaseURL(server.URL+"/v1/"),
+		option.WithHTTPClient(server.Client()),
 		option.WithMaxRetries(0),
 	)
 	requestContext, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -153,6 +155,7 @@ func TestBuiltInKlingResponsesNonStreamDecodesWithOfficialGoSDK(t *testing.T) {
 	client := openai.NewClient(
 		option.WithAPIKey("test-key"),
 		option.WithBaseURL(server.URL+"/v1/"),
+		option.WithHTTPClient(server.Client()),
 		option.WithMaxRetries(0),
 	)
 	requestContext, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -181,6 +184,7 @@ func TestBuiltInKlingResponsesStreamDecodesWithOfficialGoSDK(t *testing.T) {
 	client := openai.NewClient(
 		option.WithAPIKey("test-key"),
 		option.WithBaseURL(server.URL+"/v1/"),
+		option.WithHTTPClient(server.Client()),
 		option.WithMaxRetries(0),
 	)
 	requestContext, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -271,7 +275,7 @@ func newPluginProtocolSDKTestServer(
 	deps pluginProtocolBridgeDeps,
 ) *httptest.Server {
 	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	return httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost || request.URL.Path != "/v1/responses" {
 			http.NotFound(writer, request)
 			return

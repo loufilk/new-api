@@ -43,3 +43,6 @@ electron/** linguist-vendored
 
 # TanStack Router regenerates this manifest from the route source files.
 web/src/routeTree.gen.ts linguist-generated
+
+# Keep the bundled SDK byte-for-byte reproducible for its checksum manifest.
+tools/fingerprint-service/third_party/lmfpd/** text eol=lf

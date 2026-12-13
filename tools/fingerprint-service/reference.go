@@ -12,7 +12,7 @@ import (
 	"strings"
 	"syscall"
 
-	lmfpd "github.com/Ikaleio/lm-detector/sdk/go"
+	lmfpd "github.com/Ikaleio/dubias/sdk/go"
 )
 
 const referenceBankSHA256 = "dc478b8eb023ba5aa14718b7633fda3695bb7c9f5485add0c4c02417a953ebc0"

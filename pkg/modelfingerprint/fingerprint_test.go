@@ -28,7 +28,7 @@ func testService(t *testing.T, handler http.Handler) {
 	previous := serviceTransport
 	t.Cleanup(func() { serviceTransport = previous })
 	serviceTransport = func(socket string) http.RoundTripper { return handlerTransport{handler: handler} }
-	t.Setenv("MODEL_FINGERPRINT_SOCKET", "/test-only/fingerprint.sock")
+	t.Setenv("MODEL_FINGERPRINT_SOCKET", filepath.Join(t.TempDir(), "fingerprint.sock"))
 }
 
 func TestProductionTransportHasNoProxyAndUsesBoundedHeaders(t *testing.T) {
