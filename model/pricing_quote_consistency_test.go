@@ -116,8 +116,13 @@ func TestPricingCatalogueSnapshotRetainsOneGeneration(t *testing.T) {
 	old := GetPricingCatalogSnapshot()
 	require.NoError(t, DB.Model(&Vendor{}).Where("id = ?", vendorID).Update("name", "audit-new").Error)
 	require.NoError(t, DB.Model(&Model{}).Where("model_name = ?", "audit-snapshot").Updates(map[string]any{"description": "new", "endpoints": `{"audit-protocol":"/v1/new"}`}).Error)
+	insertPricingEndpointAbility(t, 902, "audit-new-route")
 	RefreshPricing()
 	current := GetPricingCatalogSnapshot()
+	require.NotContains(t, old.QuotaByModel, "audit-new-route")
+	require.NotContains(t, old.EndpointsByModel, "audit-new-route")
+	require.Contains(t, current.QuotaByModel, "audit-new-route")
+	require.NotEmpty(t, current.EndpointsByModel["audit-new-route"])
 	for _, tc := range []struct {
 		snapshot PricingCatalogSnapshot
 		version  string

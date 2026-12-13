@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"math"
 	"net/http"
 	"net/url"
@@ -101,9 +102,22 @@ func limitLogTimeRangeWithMax(startTimestamp, endTimestamp, maxRange int64) (int
 // and index arithmetic (including the synthetic IDs in a self response).
 func logPageQuery(c *gin.Context) *common.PageInfo {
 	page := common.GetPageQuery(c)
-	if page.PageSize < 1 || page.Page < 1 || page.Page > math.MaxInt/page.PageSize {
+	// Validate explicitly supplied values before relying on the common parser's
+	// defaults and clamps. An overflowing or negative request is not a valid page.
+	if page.PageSize < 1 {
 		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
 		return nil
+	}
+	for _, key := range []string{"p", "page_size", "ps", "size"} {
+		raw := c.Query(key)
+		if raw == "" {
+			continue
+		}
+		n, err := strconv.Atoi(raw)
+		if errors.Is(err, strconv.ErrRange) || n < 0 || (key == "p" && n > math.MaxInt/page.PageSize) {
+			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
+			return nil
+		}
 	}
 	return page
 }
@@ -154,7 +168,7 @@ func GetUserLogs(c *gin.Context) {
 		filter.StartTimestamp = startTimestamp
 	}
 	filter.SkipTotal = c.Query("skip_total") == "1"
-	logs, total, err := model.GetUserLogs(c.GetInt("id"), filter, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	logs, total, err := model.GetUserLogsWithContext(c.Request.Context(), c.GetInt("id"), filter, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
 	if err != nil {
 		common.ApiError(c, err)
 		return

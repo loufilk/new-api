@@ -2,6 +2,8 @@ package model
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -91,24 +93,82 @@ func (mi *Model) MatchesName(name string) bool {
 	}
 }
 
-// resolveModelMetadata preserves catalog precedence: exact, prefix, suffix,
-// then contains. The first matching record within a rule type wins.
-func resolveModelMetadata(records []Model, names []string) map[string]*Model {
-	resolved := make(map[string]*Model)
-	for i := range records {
-		if records[i].NameRule == NameRuleExact {
-			resolved[records[i].ModelName] = &records[i]
+// Index prefix or suffix rules by byte length. The stored index preserves record
+// order when a name matches several patterns of different lengths.
+type modelAffixBucket struct {
+	length   int
+	patterns map[string]int
+}
+
+type modelAffixes []modelAffixBucket
+
+func (rules modelAffixes) add(pattern string, index int) modelAffixes {
+	for _, bucket := range rules {
+		if bucket.length == len(pattern) {
+			if _, exists := bucket.patterns[pattern]; !exists {
+				bucket.patterns[pattern] = index
+			}
+			return rules
 		}
 	}
-	for _, rule := range []int{NameRulePrefix, NameRuleSuffix, NameRuleContains} {
-		for i := range records {
-			metadata := &records[i]
-			if metadata.NameRule != rule {
-				continue
-			}
-			for _, name := range names {
-				if _, exists := resolved[name]; !exists && metadata.MatchesName(name) {
-					resolved[name] = metadata
+	return append(rules, modelAffixBucket{length: len(pattern), patterns: map[string]int{pattern: index}})
+}
+
+func (rules modelAffixes) first(name string, suffix bool) int {
+	best := -1
+	for _, bucket := range rules {
+		length := bucket.length
+		if length > len(name) {
+			continue
+		}
+		part := name[:length]
+		if suffix {
+			part = name[len(name)-length:]
+		}
+		if index, ok := bucket.patterns[part]; ok && (best == -1 || index < best) {
+			best = index
+		}
+	}
+	return best
+}
+
+// Exact records are always included. For unmatched names, prefix precedes
+// suffix, then contains. The first record in each wildcard class wins.
+func resolveModelMetadata(records []Model, names []string) map[string]*Model {
+	resolved := make(map[string]*Model, min(len(records), len(names)))
+	// Keep the common single-width bucket for each rule class on the stack.
+	var prefixBuckets, suffixBuckets [1]modelAffixBucket
+	prefixes, suffixes := modelAffixes(prefixBuckets[:0]), modelAffixes(suffixBuckets[:0])
+	var contains []*Model
+	for i := range records {
+		row := &records[i]
+		switch row.NameRule {
+		case NameRuleExact:
+			resolved[row.ModelName] = row
+		case NameRulePrefix:
+			prefixes = prefixes.add(row.ModelName, i)
+		case NameRuleSuffix:
+			suffixes = suffixes.add(row.ModelName, i)
+		case NameRuleContains:
+			contains = append(contains, row)
+		}
+	}
+	if len(prefixes)+len(suffixes)+len(contains) == 0 {
+		return resolved
+	}
+	for _, name := range names {
+		if resolved[name] != nil {
+			continue
+		}
+		if i := prefixes.first(name, false); i >= 0 {
+			resolved[name] = &records[i]
+		} else if i := suffixes.first(name, true); i >= 0 {
+			resolved[name] = &records[i]
+		} else {
+			for _, row := range contains {
+				if strings.Contains(name, row.ModelName) {
+					resolved[name] = row
+					break
 				}
 			}
 		}
@@ -120,36 +180,28 @@ func resolveModelMetadata(records []Model, names []string) map[string]*Model {
 // to live routes, then aggregates concrete models for metadata rule rows.
 func FillModelSquareStates(rows []*Model, configured map[string][]int, connections []ModelConnection) error {
 	var metadata []Model
-	if err := DB.Find(&metadata).Error; err != nil {
+	if err := DB.Select("model_name", "name_rule", "status").Find(&metadata).Error; err != nil {
 		return err
 	}
-	nameSet := make(map[string]struct{}, len(configured))
+	states := make(map[string]ModelSquareState, len(configured))
 	for name := range configured {
-		nameSet[name] = struct{}{}
+		states[name] = ModelSquareUnavailable
 	}
 	for _, row := range rows {
 		if row != nil && row.NameRule == NameRuleExact {
-			nameSet[row.ModelName] = struct{}{}
+			states[row.ModelName] = ModelSquareUnavailable
 		}
 	}
-	names := make([]string, 0, len(nameSet))
-	for name := range nameSet {
-		names = append(names, name)
-	}
-	resolved := resolveModelMetadata(metadata, names)
-	available := make(map[string]bool)
 	for _, connection := range connections {
-		available[connection.Model] = true
-	}
-	states := make(map[string]ModelSquareState, len(names))
-	for _, name := range names {
-		state := ModelSquareUnavailable
-		if policy := resolved[name]; policy != nil && policy.Status != 1 {
-			state = ModelSquareHidden
-		} else if available[name] {
-			state = ModelSquareVisible
+		if _, known := states[connection.Model]; known {
+			states[connection.Model] = ModelSquareVisible
 		}
-		states[name] = state
+	}
+	resolved := resolveModelMetadata(metadata, slices.Collect(maps.Keys(states)))
+	for name := range states {
+		if policy := resolved[name]; policy != nil && policy.Status != 1 {
+			states[name] = ModelSquareHidden
+		}
 	}
 	for _, row := range rows {
 		if row == nil {

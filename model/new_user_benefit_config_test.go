@@ -24,7 +24,7 @@ func newUserBenefitTestConfig(enabled bool, payCents, creditCents int64) NewUser
 	return config
 }
 
-func newUserBenefitConfigFixture(t *testing.T) *gorm.DB {
+func newUserBenefitConfigFixture(t testing.TB) *gorm.DB {
 	t.Helper()
 	dsn := os.Getenv("TEST_MODEL_POSTGRES_DSN")
 	if dsn == "" {

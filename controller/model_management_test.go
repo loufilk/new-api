@@ -2,8 +2,10 @@ package controller
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -30,7 +32,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func modelManagementDB(t *testing.T, kind, dsn string) *gorm.DB {
+func modelManagementDB(t testing.TB, kind, dsn string) *gorm.DB {
 	t.Helper()
 	database, isolatedDSN := newAuditTestDatabase(t, kind, dsn)
 	previousDB, previousLogDB := model.DB, model.LOG_DB
@@ -668,7 +670,7 @@ export function parseTaskResult() { return {}; }
 						assert.Equal(t, http.StatusBadRequest, recorder.Code)
 						assert.False(t, result.Success)
 					}
-					for _, query := range []string{"p=-1", "page_size=-1"} {
+					for _, query := range []string{"p=-1", "page_size=-1", "ps=-1", "size=-1"} {
 						recorder := modelManagementRequest(t, SearchModelsMeta, "GET", "/api/models/search?square_state=visible&"+query, nil, nil)
 						assert.Equal(t, http.StatusBadRequest, recorder.Code)
 					}
@@ -1738,5 +1740,65 @@ export function parseTaskResult(){return {};}
 			assert.Empty(t, final.Entries[0].Configured)
 			assert.Equal(t, "{}", final.Options[billing_setting.PluginBillingExprOption])
 		})
+	}
+}
+
+func BenchmarkModelSquareListHTTPPostgres(b *testing.B) {
+	dsn := os.Getenv("TEST_POSTGRES_DSN")
+	if dsn == "" {
+		b.Skip("set TEST_POSTGRES_DSN to a loopback test instance")
+	}
+	db := modelManagementDB(b, "postgres", dsn)
+	const count = 2048
+	names := make([]string, count)
+	rows := make([]model.Model, count)
+	for i := range names {
+		names[i] = fmt.Sprintf("metadata-bench-%04d", i)
+		rows[i] = model.Model{ModelName: names[i], Status: 1, CreatedTime: 1, UpdatedTime: 1}
+	}
+	require.NoError(b, db.CreateInBatches(&rows, 100).Error)
+	for i := 0; i < 4; i++ {
+		channel := model.Channel{Name: fmt.Sprintf("Catalog %d", i), Type: 1, Key: "fixture", Group: "default", Status: common.ChannelStatusEnabled, Models: strings.Join(names, ",")}
+		require.NoError(b, channel.Insert())
+	}
+	model.RefreshPricing()
+	require.NotEmpty(b, model.GetPricing())
+	router := gin.New()
+	router.GET("/api/models/search", SearchModelsMeta)
+	server := httptest.NewServer(router)
+	b.Cleanup(server.Close)
+	url := server.URL + "/api/models/search?keyword=metadata-bench-&square_state=visible&page_size=100"
+	fetch := func() []byte {
+		resp, err := server.Client().Get(url)
+		require.NoError(b, err)
+		defer resp.Body.Close()
+		require.Equal(b, http.StatusOK, resp.StatusCode)
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(b, err)
+		return body
+	}
+	sample := fetch()
+	var result struct {
+		Success bool
+		Data    struct {
+			Total int
+			Items []model.Model
+		}
+	}
+	require.NoError(b, common.Unmarshal(sample, &result))
+	require.True(b, result.Success)
+	require.Equal(b, count, result.Data.Total)
+	require.Len(b, result.Data.Items, 100)
+	for _, row := range result.Data.Items {
+		require.Equal(b, 4, row.ConfiguredChannelCount)
+		require.Len(b, row.BoundChannels, 4)
+		require.Equal(b, model.ModelSquareVisible, row.SquareState)
+	}
+	b.Logf("HTTP response SHA-256 %x", sha256.Sum256(sample))
+	b.ReportAllocs()
+	for b.Loop() {
+		if body := fetch(); !bytes.Equal(body, sample) {
+			b.Fatal("catalog response changed")
+		}
 	}
 }
