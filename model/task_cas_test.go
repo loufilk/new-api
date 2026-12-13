@@ -29,7 +29,17 @@ import (
 // bypasses every generic migration/fixture branch below.
 var scopedOriginalPGTestMain func(*testing.M) int
 
+const clickHouseDisplayMetadataQAEnv = "TEST_MODEL_CH_DISPLAY_METADATA_QA"
+
+func refuseClickHouseDisplayMetadataQA() (bool, int) {
+	_, _ = os.Stderr.WriteString("ClickHouse model metadata QA refused\n")
+	return true, 2
+}
+
 func TestMain(m *testing.M) {
+	if handled, code := tryClickHouseDisplayMetadataQA(m); handled {
+		os.Exit(code)
+	}
 	laneOptIn, laneOptInSet := os.LookupEnv(laneKeyFenceQAOptInEnvironment)
 	switch laneKeyFenceQASelection(laneKeyFenceQATestMain != nil, laneOptInSet, laneOptIn, os.Getenv(scopedoriginalpgqa.OptInEnvironment)) {
 	case scopedoriginalpgqa.Refuse:
