@@ -11,9 +11,9 @@
 # Stop:
 #   docker compose -f docker-compose.dev.yml down
 #
-# PostgreSQL 18 starts with a fresh dev_pg18_data volume. If the old PG15
-# dev_pg_data matters, dump it with PG15 and restore into PG18; never mount it
-# directly or delete it as part of this upgrade.
+# PostgreSQL 19 uses a fresh dev_pg19_data volume. Previous volumes, including
+# dev_pg18_data, remain untouched. Use the matching old server to export any
+# data you need and restore the logical backup into PostgreSQL 19.
 #
 # Reset CURRENT development data (destructive):
 #   docker compose -f docker-compose.dev.yml down -v
@@ -49,14 +49,14 @@ services:
       - dev-network
 
   redis:
-    image: redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     container_name: new-api-dev-redis
     restart: unless-stopped
     networks:
       - dev-network
 
   postgres:
-    image: postgres:18.7-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+    image: postgres:19.0-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     container_name: new-api-dev-pg
     restart: unless-stopped
     environment:
@@ -64,7 +64,7 @@ services:
       POSTGRES_PASSWORD: 123456
       POSTGRES_DB: new-api
     volumes:
-      - dev_pg18_data:/var/lib/postgresql
+      - dev_pg19_data:/var/lib/postgresql
     networks:
       - dev-network
     healthcheck:
@@ -75,7 +75,7 @@ services:
 
 volumes:
   dev_data:
-  dev_pg18_data:
+  dev_pg19_data:
 
 networks:
   dev-network:
