@@ -4879,6 +4879,7 @@
     "Last Seen": "最終報告",
     "Last successful check": "前回の正常な確認",
     "Last successful export": "最終エクスポート成功時刻",
+    "Last successful log page query duration": "ログページの最終成功クエリの所要時間",
     "Last Tested": "最終テスト日時",
     "Last updated": "最終更新",
     "Last updated:": "最終更新日:",

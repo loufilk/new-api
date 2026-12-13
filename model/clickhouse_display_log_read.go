@@ -13,13 +13,18 @@ import (
 
 const displayLogPageReadMaxAge = 5 * time.Minute
 
+type displayLogPageReadObservation struct {
+	at      time.Time
+	elapsed time.Duration
+}
+
 // One epoch per successfully initialized local display-log pool. A request that
 // started in a previous epoch cannot publish a result in the new one.
 type displayLogPageReadEpoch struct {
 	db         *gorm.DB
 	pool       *sql.DB
-	last       atomic.Pointer[time.Time]
-	lastFailed atomic.Pointer[time.Time]
+	last       atomic.Pointer[displayLogPageReadObservation]
+	lastFailed atomic.Pointer[displayLogPageReadObservation]
 }
 
 var displayLogPageReads atomic.Pointer[displayLogPageReadEpoch]
@@ -37,9 +42,9 @@ func currentDisplayLogPageReadEpoch(db *gorm.DB) *displayLogPageReadEpoch {
 
 // observe follows a successful existing admin log-page read. There is no
 // additional query, or attempt to store the returned rows or any error.
-func (epoch *displayLogPageReadEpoch) observe(ctx context.Context, at time.Time) {
-	if ctx.Err() == nil {
-		epoch.observeTime(at, &epoch.last)
+func (epoch *displayLogPageReadEpoch) observe(ctx context.Context, at time.Time, elapsed time.Duration) {
+	if ctx.Err() == nil && elapsed >= 0 {
+		epoch.observeTime(at, elapsed, &epoch.last)
 	}
 }
 
@@ -52,19 +57,20 @@ func (epoch *displayLogPageReadEpoch) observeFailure(ctx context.Context, err er
 		(!errors.Is(ctxErr, context.DeadlineExceeded) && errors.Is(err, context.Canceled)) {
 		return
 	}
-	epoch.observeTime(at, &epoch.lastFailed)
+	epoch.observeTime(at, 0, &epoch.lastFailed)
 }
 
-func (epoch *displayLogPageReadEpoch) observeTime(at time.Time, slot *atomic.Pointer[time.Time]) {
+func (epoch *displayLogPageReadEpoch) observeTime(at time.Time, elapsed time.Duration, slot *atomic.Pointer[displayLogPageReadObservation]) {
 	if epoch != currentDisplayLogPageReadEpoch(epoch.db) {
 		return
 	}
+	observation := displayLogPageReadObservation{at: at, elapsed: elapsed}
 	for {
 		previous := slot.Load()
-		if previous != nil && !at.After(*previous) {
+		if previous != nil && !at.After(previous.at) {
 			return
 		}
-		if slot.CompareAndSwap(previous, &at) {
+		if slot.CompareAndSwap(previous, &observation) {
 			return
 		}
 	}
@@ -80,31 +86,43 @@ func LastSuccessfulClickHouseDisplayLogPageRead(now time.Time) *time.Time {
 // RecentClickHouseDisplayLogPageReads returns historical success and failure
 // from one current local pool epoch. Neither time diagnoses connectivity.
 func RecentClickHouseDisplayLogPageReads(now time.Time) (success, failure *time.Time) {
+	success, failure, _ = RecentClickHouseDisplayLogPageReadStatus(now)
+	return success, failure
+}
+
+// RecentClickHouseDisplayLogPageReadStatus adds the successful page's SQL elapsed
+// milliseconds (including pool waits and optional count), not a live health check.
+// Timestamp and duration always come from one observation.
+func RecentClickHouseDisplayLogPageReadStatus(now time.Time) (success, failure *time.Time, durationMS *int64) {
 	epoch := currentDisplayLogPageReadEpoch(LOG_DB)
 	if epoch == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	return epoch.recentTimes(now, epoch.last.Load(), epoch.lastFailed.Load())
 }
 
-func (epoch *displayLogPageReadEpoch) recentTimes(now time.Time, lastSuccess, lastFailure *time.Time) (success, failure *time.Time) {
+func (epoch *displayLogPageReadEpoch) recentTimes(now time.Time, lastSuccess, lastFailure *displayLogPageReadObservation) (success, failure *time.Time, durationMS *int64) {
 	success = recentDisplayLogPageReadTime(now, lastSuccess)
 	failure = recentDisplayLogPageReadTime(now, lastFailure)
 	if epoch != currentDisplayLogPageReadEpoch(epoch.db) {
-		return nil, nil
+		return nil, nil, nil
 	}
-	return success, failure
+	if success != nil {
+		ms := lastSuccess.elapsed.Milliseconds()
+		durationMS = &ms
+	}
+	return success, failure, durationMS
 }
 
-func recentDisplayLogPageReadTime(now time.Time, last *time.Time) *time.Time {
+func recentDisplayLogPageReadTime(now time.Time, last *displayLogPageReadObservation) *time.Time {
 	if last == nil {
 		return nil
 	}
 	// Use the original in-process time (including its monotonic reading)
 	// for expiry; convert to a separate UTC value only for serialization.
-	if age := now.Sub(*last); age < 0 || age >= displayLogPageReadMaxAge {
+	if age := now.Sub(last.at); age < 0 || age >= displayLogPageReadMaxAge {
 		return nil
 	}
-	at := last.UTC()
+	at := last.at.UTC()
 	return &at
 }

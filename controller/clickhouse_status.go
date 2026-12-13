@@ -14,12 +14,13 @@ import (
 type clickHouseStatus struct {
 	SampledAt   *time.Time `json:"sampled_at"`
 	DisplayLogs struct {
-		Backend                  common.DatabaseType `json:"backend"`
-		SeparateDatabase         bool                `json:"separate_database"`
-		RetentionDays            *int                `json:"retention_days"`
-		ConnectionState          string              `json:"connection_state"`
-		LastSuccessfulPageReadAt *time.Time          `json:"last_successful_page_read_at"`
-		LastFailedPageReadAt     *time.Time          `json:"last_failed_page_read_at"`
+		Backend                          common.DatabaseType `json:"backend"`
+		SeparateDatabase                 bool                `json:"separate_database"`
+		RetentionDays                    *int                `json:"retention_days"`
+		ConnectionState                  string              `json:"connection_state"`
+		LastSuccessfulPageReadAt         *time.Time          `json:"last_successful_page_read_at"`
+		LastSuccessfulPageReadDurationMS *int64              `json:"last_successful_page_read_duration_ms"`
+		LastFailedPageReadAt             *time.Time          `json:"last_failed_page_read_at"`
 	} `json:"display_logs"`
 	AnalyticsExport struct {
 		PGProducerEnabled bool       `json:"pg_producer_enabled"`
@@ -49,8 +50,9 @@ func GetClickHouseStatus(c *gin.Context) {
 		}
 		status.DisplayLogs.RetentionDays = &days
 		status.DisplayLogs.ConnectionState = "unknown"
-		status.DisplayLogs.LastSuccessfulPageReadAt, status.DisplayLogs.LastFailedPageReadAt =
-			model.RecentClickHouseDisplayLogPageReads(time.Now())
+		logs := &status.DisplayLogs
+		logs.LastSuccessfulPageReadAt, logs.LastFailedPageReadAt, logs.LastSuccessfulPageReadDurationMS =
+			model.RecentClickHouseDisplayLogPageReadStatus(time.Now())
 	}
 	status.AnalyticsExport.PGProducerEnabled = os.Getenv("BILLING_SHADOW_PROJECTION_ENABLED") == "true"
 	status.AnalyticsExport.WorkerState = "unknown"

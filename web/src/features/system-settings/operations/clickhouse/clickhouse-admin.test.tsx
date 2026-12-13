@@ -115,7 +115,7 @@ describe('ClickHouse admin status', () => {
   })
 
   it('shows a passive log read without upgrading connection or billing status', async () => {
-    const payload = (readAt: string | null) => ({
+    const payload = (readAt: string | null, duration?: number | null) => ({
       data: {
         success: true,
         data: {
@@ -124,26 +124,61 @@ describe('ClickHouse admin status', () => {
             backend: 'clickhouse',
             connection_state: 'unknown',
             last_successful_page_read_at: readAt,
+            ...(duration === undefined
+              ? {}
+              : { last_successful_page_read_duration_ms: duration }),
           },
           analytics_export: { worker_state: 'unknown', last_success_at: null },
           reconciliation: { state: 'unknown', last_checked_at: null },
         },
       },
     })
-    vi.spyOn(api, 'get')
-      .mockResolvedValueOnce(payload(null))
-      .mockResolvedValueOnce(payload(sampledAt))
+    const oldServer = payload(sampledAt)
+    expect(oldServer.data.data.display_logs).not.toHaveProperty(
+      'last_successful_page_read_duration_ms'
+    )
+    const get = vi
+      .spyOn(api, 'get')
+      .mockResolvedValueOnce(payload(null, 42))
+      .mockResolvedValueOnce(payload(sampledAt, 0))
+      .mockResolvedValueOnce(payload(sampledAt, 42))
+      .mockResolvedValueOnce(payload(null, null))
+      .mockResolvedValueOnce(oldServer)
     queryPage()
     await screen.findByRole('heading', { name: 'Usage log storage' })
     const label = 'Last observed successful read for the admin logs page'
+    const durationLabel = 'Last successful log page query duration'
     expectFact(label, 'Unknown')
+    expectFact(durationLabel, 'Unknown')
     expectFact('Last observed failed read for the admin logs page', 'Unknown')
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))
+    const refresh = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))
+    const shownTime = () => screen.getByText(label).nextElementSibling
+    refresh()
+    await waitFor(() => expectFact(durationLabel, '<1 ms'))
+    refresh()
     await waitFor(() => {
-      expect(
-        screen.getByText(label).nextElementSibling?.firstElementChild
-      ).toHaveAttribute('datetime', sampledAt)
+      expect(shownTime()?.firstElementChild).toHaveAttribute(
+        'datetime',
+        sampledAt
+      )
+      expectFact(durationLabel, '42 ms')
     })
+    refresh()
+    await waitFor(() => {
+      expectFact(label, 'Unknown')
+      expectFact(durationLabel, 'Unknown')
+      expect(shownTime()?.firstElementChild).toBeNull()
+    })
+    refresh()
+    await waitFor(() => {
+      expect(shownTime()?.firstElementChild).toHaveAttribute(
+        'datetime',
+        sampledAt
+      )
+      expectFact(durationLabel, 'Unknown')
+    })
+    expect(get.mock.calls.map(([url]) => url)).toEqual(Array(5).fill(endpoint))
     expectFact('Log connection status', 'Unknown')
     expectFact('Last log connection check', 'Unknown')
     expectFact('Export worker status', 'Unknown')
@@ -224,6 +259,8 @@ describe('ClickHouse admin status', () => {
           display_logs: {
             backend: 'postgresql',
             connection_state: 'not_configured',
+            last_successful_page_read_at: sampledAt,
+            last_successful_page_read_duration_ms: 42,
           },
           analytics_export: {},
         },
@@ -233,6 +270,12 @@ describe('ClickHouse admin status', () => {
     await screen.findByRole('heading', { name: 'Usage log storage' })
     expectFact('Log database', 'PostgreSQL')
     expectFact('Log connection status', 'Not configured')
+    for (const label of [
+      'Last observed successful read for the admin logs page',
+      'Last successful log page query duration',
+    ]) {
+      expect(screen.queryByText(label, { selector: 'dt' })).toBeNull()
+    }
     expectFact('Configured retention (days)', 'Unknown')
     expectFact('Pending exports', 'Unknown')
     expectFact('Reconciliation status', 'Unknown')

@@ -34,6 +34,7 @@ const responseSchema = z.object({
         retention_days: count,
         connection_state: z.string().nullish(),
         last_successful_page_read_at: timestamp,
+        last_successful_page_read_duration_ms: count,
         last_failed_page_read_at: timestamp,
       })
       .nullish(),

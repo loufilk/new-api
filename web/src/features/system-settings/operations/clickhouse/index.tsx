@@ -96,10 +96,20 @@ function ClickHouseStatus({ userId }: { userId: number }) {
     value == null ? unknown : value ? yes : no
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const formatNumber = new Intl.NumberFormat(locale)
+  const formatDuration = new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: 'millisecond',
+  })
   const formatDate = new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'medium',
   })
+  function showDuration(milliseconds?: number | null) {
+    if (milliseconds == null) return unknown
+    return milliseconds === 0
+      ? `<${formatDuration.format(1)}`
+      : formatDuration.format(milliseconds)
+  }
   function showTime(value?: string | null) {
     return value ? (
       <time dateTime={value}>{formatDate.format(new Date(value))}</time>
@@ -176,6 +186,11 @@ function ClickHouseStatus({ userId }: { userId: number }) {
                     label={t('Last observed successful read for the admin logs page')}
                   >
                     {showTime(logs.last_successful_page_read_at)}
+                  </Fact>
+                  <Fact label={t('Last successful log page query duration')}>
+                    {logs.last_successful_page_read_at
+                      ? showDuration(logs.last_successful_page_read_duration_ms)
+                      : unknown}
                   </Fact>
                   <Fact
                     label={t('Last observed failed read for the admin logs page')}

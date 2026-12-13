@@ -702,6 +702,10 @@ func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (l
 	if err != nil {
 		return nil, 0, err
 	}
+	var startedAt time.Time
+	if epoch != nil {
+		startedAt = time.Now()
+	}
 	logs, total, err = readLogPage(tx, filter, "logs.created_at desc, logs.id desc", startIdx, num)
 	if err != nil {
 		if epoch != nil {
@@ -746,7 +750,7 @@ func getAllLogs(ctx context.Context, filter LogFilter, startIdx int, num int) (l
 	}
 
 	if epoch != nil && err == nil {
-		epoch.observe(ctx, readAt)
+		epoch.observe(ctx, readAt, readAt.Sub(startedAt))
 	}
 	return logs, total, err
 }
