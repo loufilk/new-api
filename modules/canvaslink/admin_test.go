@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -207,6 +209,65 @@ func TestConfigCASDoesNotOverwriteConcurrentSecretRotation(t *testing.T) {
 	require.NoError(t, common.Unmarshal(rotation.Body.Bytes(), &result))
 	assert.True(t, cfg.secretMatches(result.Data.Secret))
 	assert.True(t, cfg.secretMatches(testSecret))
+}
+
+// A reload that read the options before a save committed must not publish
+// its older record over the saved one.
+func TestSavedConfigSurvivesReloadHoldingEarlierSnapshot(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"token_name":"Before"}`))
+	var before model.Option
+	require.NoError(t, f.db.Where("key = ?", configOptionKey).First(&before).Error)
+	cfg, err := decodeConfig(before.Value)
+	require.NoError(t, err)
+	cfg.TokenName = "After"
+	after, err := encodeConfig(cfg)
+	require.NoError(t, err)
+
+	read := make(chan struct{})
+	release := make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	var workers sync.WaitGroup
+	defer func() {
+		unblock()
+		workers.Wait()
+	}()
+	var reloadRead sync.Once
+	require.NoError(t, f.db.Callback().Query().After("gorm:query").Register("test:hold_option_snapshot", func(tx *gorm.DB) {
+		if _, filtered := tx.Statement.Clauses["WHERE"]; tx.Statement.Table != "options" || filtered {
+			return
+		}
+		reloadRead.Do(func() {
+			close(read)
+			<-release
+		})
+	}))
+
+	reloaded := make(chan error, 1)
+	workers.Go(func() { reloaded <- model.LoadOptionsFromDatabase() })
+	select {
+	case <-read:
+	case <-time.After(10 * time.Second):
+		require.FailNow(t, "reload did not read the options")
+	}
+	saved := make(chan error, 1)
+	workers.Go(func() {
+		saved <- model.CompareAndSwapPrivateOption(t.Context(), configOptionKey, &before.Value, after)
+	})
+	// The save has to wait for the reload. The bounded wait only gives a save
+	// that does not wait the time to commit and publish first.
+	var saveErr error
+	select {
+	case saveErr = <-saved:
+		unblock()
+	case <-time.After(500 * time.Millisecond):
+		unblock()
+		saveErr = <-saved
+	}
+	require.NoError(t, saveErr)
+	require.NoError(t, <-reloaded)
+	assert.Equal(t, "After", decodeConfigView(t, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", "")).TokenName)
 }
 
 func TestAdminTextTokenSettingsPersistAndApplyToExchange(t *testing.T) {

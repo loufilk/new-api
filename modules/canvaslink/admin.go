@@ -12,7 +12,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -195,19 +194,11 @@ func (h *handler) putConfig(c *gin.Context) {
 		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", err.Error()})
 		return
 	}
-	for _, group := range cfg.CanvasGroups {
-		if slices.Contains(previousGroups, group) {
-			continue
-		}
-		if !ratio_setting.ContainsGroupRatio(group) {
-			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Each canvas-only group must exist in the group ratio table"})
-			return
-		}
-		if !model.IsExclusiveGroup(group) {
-			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Only exclusive groups can be added to canvas-only groups"})
-			return
-		}
-	}
+	// Groups already saved stay, so removing one or turning the feature off
+	// always saves. The save checks each added group as it commits.
+	addedGroups := slices.DeleteFunc(slices.Clone(cfg.CanvasGroups), func(group string) bool {
+		return slices.Contains(previousGroups, group)
+	})
 	if cfg.Enabled && len(cfg.missingFields()) > 0 {
 		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Complete the site URL and shared secret before enabling canvas link"})
 		return
@@ -219,7 +210,7 @@ func (h *handler) putConfig(c *gin.Context) {
 			return
 		}
 	}
-	if err := saveConfig(c, cfg, expected); err != nil {
+	if err := saveConfig(c, cfg, expected, addedGroups...); err != nil {
 		respondConfigSaveError(c, err)
 		return
 	}
@@ -301,14 +292,16 @@ func revokeTextTokens(db *gorm.DB) *textTokenRevocation {
 	return result
 }
 
-func saveConfig(c *gin.Context, cfg Config, expected *string) error {
+// saveConfig commits cfg while the stored record is still expected.
+// addedCanvasGroups must have a group ratio and be exclusive at that moment.
+func saveConfig(c *gin.Context, cfg Config, expected *string, addedCanvasGroups ...string) error {
 	raw, err := encodeConfig(cfg)
 	if err != nil {
 		return err
 	}
 	// This publishes the local option and bumps the host sync revision; Redis
 	// notification and periodic polling both converge other nodes.
-	return model.CompareAndSwapPrivateOption(c.Request.Context(), configOptionKey, expected, raw)
+	return model.CompareAndSwapPrivateOption(c.Request.Context(), configOptionKey, expected, raw, addedCanvasGroups...)
 }
 
 func (h *handler) rotateSecret(c *gin.Context) {
@@ -372,9 +365,16 @@ func (h *handler) auditConfig(c *gin.Context, action string, cfg Config, revocat
 }
 
 func respondConfigSaveError(c *gin.Context, err error) {
-	if errors.Is(err, model.ErrOptionChanged) {
+	switch {
+	case errors.Is(err, model.ErrOptionChanged):
 		respondError(c, &apiError{http.StatusConflict, "CANVAS_LINK_CONFIG_CHANGED", "Canvas link configuration changed. Reload the page and try again."})
-		return
+	case errors.Is(err, model.ErrOptionBusy):
+		respondError(c, &apiError{http.StatusServiceUnavailable, "CANVAS_LINK_CONFIG_BUSY", "Group settings are being changed. Try again shortly."})
+	case errors.Is(err, model.ErrGroupRatioMissing):
+		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Each canvas-only group must exist in the group ratio table"})
+	case errors.Is(err, model.ErrGroupNotExclusive):
+		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Only exclusive groups can be added to canvas-only groups"})
+	default:
+		respondError(c, errInternal)
 	}
-	respondError(c, errInternal)
 }

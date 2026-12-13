@@ -216,3 +216,30 @@ func TestCanvasGroupValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestStoredGroupsFollowRename(t *testing.T) {
+	cfg := Config{AllowedGroups: []string{"vip", "default"}, CanvasGroups: []string{"video", "studio"}, TextTokenEnabled: true, TextModels: defaultTextModels()}
+	require.NoError(t, cfg.normalize(nil))
+	raw, err := encodeConfig(cfg)
+	require.NoError(t, err)
+
+	renamed, err := renameStoredGroups(raw, map[string]string{"vip": "pro", "video": "film"})
+	require.NoError(t, err)
+	cfg, err = decodeConfig(renamed)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"pro", "default"}, cfg.AllowedGroups)
+	assert.Equal(t, []string{"film", "studio"}, cfg.CanvasGroups)
+
+	// A group name may be longer than this record accepts. Storing it would
+	// leave a record no node can decode, so the rename has to fail instead.
+	_, err = renameStoredGroups(raw, map[string]string{"video": strings.Repeat("界", 43)})
+	require.Error(t, err)
+
+	for name, stored := range map[string]string{"no renamed group": raw, "undecodable record": `{"version":2}`} {
+		t.Run(name, func(t *testing.T) {
+			unchanged, err := renameStoredGroups(stored, map[string]string{"other": "another"})
+			require.NoError(t, err)
+			assert.Equal(t, stored, unchanged)
+		})
+	}
+}

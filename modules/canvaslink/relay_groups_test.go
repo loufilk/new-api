@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -145,6 +147,69 @@ func TestAdminCanvasGroupChanges(t *testing.T) {
 		assert.Contains(t, rec.Body.String(), tc.message)
 	}
 	assert.Empty(t, decodeConfigView(t, put(`{"canvas_groups":[]}`)).CanvasGroups)
+}
+
+// A node that has not applied the newest group settings yet must not accept a
+// group those settings no longer allow.
+func TestCanvasGroupSaveChecksCommittedGroupSettings(t *testing.T) {
+	f := newCanvasGroupFixture(t)
+	put := func(body string) *httptest.ResponseRecorder {
+		return f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", body)
+	}
+	require.Empty(t, decodeConfigView(t, put(`{"canvas_groups":[]}`)).CanvasGroups)
+	for _, tc := range []struct{ name, key, committed, message string }{
+		{"exclusivity cleared", "GroupCatalogMetadata", `{"canvas-video":{"exclusive":false}}`, "Only exclusive groups"},
+		{"ratio removed", "GroupRatio", `{"default":1}`, "group ratio table"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var previous model.Option
+			require.NoError(t, f.db.Where("key = ?", tc.key).First(&previous).Error)
+			t.Cleanup(func() { require.NoError(t, f.db.Save(&previous).Error) })
+			require.NoError(t, f.db.Model(&model.Option{}).Where("key = ?", tc.key).Update("value", tc.committed).Error)
+			require.True(t, model.IsExclusiveGroup(canvasGroup), "this node still runs on the earlier settings")
+			require.True(t, ratio_setting.ContainsGroupRatio(canvasGroup), "this node still runs on the earlier settings")
+
+			rec := put(`{"canvas_groups":["canvas-video"]}`)
+			assert.Equal(t, http.StatusBadRequest, rec.Code)
+			assert.Contains(t, rec.Body.String(), tc.message)
+		})
+	}
+	assert.Equal(t, []string{canvasGroup}, decodeConfigView(t, put(`{"canvas_groups":["canvas-video"]}`)).CanvasGroups)
+}
+
+// A renamed canvas-only group keeps admitting canvas requests under its new
+// name, and the old name stops being listed.
+func TestCanvasGroupFollowsGroupRename(t *testing.T) {
+	// A rename advances the process-wide group settings version, which the
+	// later fixtures of this package cannot reset, so it runs in a child.
+	if os.Getenv("CANVAS_GROUP_RENAME_CHILD") == "" {
+		if os.Getenv("TEST_POSTGRES_DSN") == "" && os.Getenv("TEST_MODEL_POSTGRES_DSN") == "" {
+			t.Skip("requires disposable PostgreSQL TEST_POSTGRES_DSN")
+		}
+		cmd := exec.Command(os.Args[0], "-test.run=^TestCanvasGroupFollowsGroupRename$", "-test.v", "-test.timeout=2m")
+		cmd.Env = append(os.Environ(), "CANVAS_GROUP_RENAME_CHILD=1")
+		output, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(output))
+		return
+	}
+	f := newCanvasGroupFixture(t)
+	t.Setenv(common.IM21RolloutModeEnv, "active")
+	require.NoError(t, f.db.AutoMigrate(&model.ModelTestGate{}, &model.ModelFingerprintSiteConfig{}, &model.UserSubscription{},
+		&model.UserGroupEntitlement{}, &model.UserGroupPricing{}, &model.GroupRenameOperation{}))
+	const renamed = "canvas-film"
+
+	_, err := model.RenameGroups([]model.GroupRenameMapping{{From: canvasGroup, To: renamed}})
+	require.NoError(t, err)
+
+	view := decodeConfigView(t, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", ""))
+	assert.Equal(t, []string{renamed}, view.CanvasGroups)
+	engine := gin.New()
+	engine.GET("/route", middleware.TokenAuth(), func(c *gin.Context) {
+		assert.Equal(t, []string{"default", renamed}, service.GetRequestAutoGroups(c, f.user.Group))
+		c.Status(http.StatusNoContent)
+	})
+	rec := canvasRequest(engine, "/route", f.smart, testSecret)
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 }
 
 func TestCanvasGroupAdmission(t *testing.T) {

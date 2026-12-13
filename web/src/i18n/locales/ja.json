@@ -10335,6 +10335,7 @@
     "Wanchuan Canvas": "万川 Canvas",
     "Your sign-in session has expired. Sign in again to continue.": "ログインの有効期限が切れました。再度ログインしてください。",
     "Canvas link configuration changed. Reload the page and try again.": "Canvas 連携の設定が変更されました。ページを再読み込みしてから再試行してください。",
+    "Group settings are being changed. Try again shortly.": "グループ設定を変更中です。しばらくしてから再試行してください。",
     "Deactivate previous secret": "前のシークレットを無効化",
     "Deactivate previous shared secret": "前の共有シークレットを無効化",
     "Previous shared secret deactivated": "前の共有シークレットを無効にしました",

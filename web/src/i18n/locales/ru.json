@@ -10335,6 +10335,7 @@
     "Wanchuan Canvas": "Wanchuan Canvas",
     "Your sign-in session has expired. Sign in again to continue.": "Сеанс входа истёк. Войдите снова, чтобы продолжить.",
     "Canvas link configuration changed. Reload the page and try again.": "Настройки подключения Canvas изменились. Обновите страницу и повторите попытку.",
+    "Group settings are being changed. Try again shortly.": "Настройки групп сейчас изменяются. Повторите попытку чуть позже.",
     "Deactivate previous secret": "Отключить старый секрет",
     "Deactivate previous shared secret": "Отключить предыдущий общий секрет",
     "Previous shared secret deactivated": "Предыдущий общий секрет отключён",
