@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { TooltipIconButton } from '@/components/TooltipIconButton'
@@ -95,6 +96,33 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     ADMIN_PERMISSION_RESOURCES.CHANNEL,
     ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
   )
+
+  const canOperate = hasPermission(
+    currentUser,
+    ADMIN_PERMISSION_RESOURCES.CHANNEL,
+    ADMIN_PERMISSION_ACTIONS.OPERATE
+  )
+  const deniedReason = t('No permission to perform this action')
+
+  // Keep the explanation available to focus, hover and touch, without
+  // forwarding denied activations to the action or its parent row.
+  function operationProps(
+    label: string,
+    onClick: React.MouseEventHandler<HTMLButtonElement>,
+    className?: string
+  ) {
+    if (canOperate) return { 'aria-label': label, onClick, className }
+    return {
+      'aria-disabled': true,
+      'aria-label': `${label}: ${deniedReason}`,
+      className: 'text-muted-foreground cursor-not-allowed opacity-50',
+      onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+        event.preventDefault()
+        event.stopPropagation()
+        toast.info(deniedReason, { id: 'channel-operation-denied' })
+      },
+    }
+  }
 
   const handleEdit = () => {
     setCurrentRow(channel)
@@ -177,9 +205,8 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
       )}
 
       <TooltipIconButton
-        onClick={handleDirectTest}
+        {...operationProps(t('Test Connection'), handleDirectTest)}
         disabled={isTesting}
-        aria-label={t('Test Connection')}
       >
         {isTesting ? (
           <Loader2 className='size-4 animate-spin' />
@@ -190,25 +217,24 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
       {layout === 'card' && (
         <TooltipIconButton
-          onClick={(e) => {
+          {...operationProps(t('Test Channel Connection'), (e) => {
             e.stopPropagation()
             handleTest()
-          }}
-          aria-label={t('Test Channel Connection')}
+          })}
         >
           <PlugZap className='size-4' />
         </TooltipIconButton>
       )}
 
       <TooltipIconButton
-        onClick={handleToggleStatus}
-        disabled={isTogglingStatus}
-        aria-label={isEnabled ? t('Disable') : t('Enable')}
-        className={
+        {...operationProps(
+          isEnabled ? t('Disable') : t('Enable'),
+          handleToggleStatus,
           isEnabled
             ? 'text-destructive hover:text-destructive'
             : 'text-success hover:text-success'
-        }
+        )}
+        disabled={isTogglingStatus}
       >
         {statusIcon}
       </TooltipIconButton>
@@ -236,7 +262,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           )}
 
           {/* Test Connection */}
-          <DropdownMenuItem onClick={handleTest}>
+          <DropdownMenuItem
+            disabled={!canOperate}
+            aria-description={canOperate ? undefined : deniedReason}
+            onClick={canOperate ? handleTest : undefined}
+          >
             {t('Test Connection')}
             <DropdownMenuShortcut>
               <PlugZap size={16} />
@@ -299,7 +329,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           </DropdownMenuItem>
           {!canEditSensitive && (
             <DropdownMenuItem disabled className='text-xs normal-case'>
-              {t('No permission to perform this action')}
+              {deniedReason}
             </DropdownMenuItem>
           )}
 

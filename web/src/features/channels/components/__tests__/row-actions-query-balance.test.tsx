@@ -29,7 +29,8 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import type { TaskPluginOption } from '../../api'
 import { channelSchema, type Channel } from '../../types'
-import { ChannelsProvider } from '../channels-provider'
+import { ChannelRowActionsLayoutContext } from '../channel-row-actions-context'
+import { ChannelsProvider, useChannels } from '../channels-provider'
 import { DataTableRowActions } from '../data-table-row-actions'
 
 const originalAuth = useAuthStore.getState().auth
@@ -187,5 +188,113 @@ test.each([
     expect(api.get).not.toHaveBeenCalled()
     view.unmount()
     client.clear()
+  }
+)
+
+function DialogState() {
+  const { open, currentRow } = useChannels()
+  return (
+    <output data-testid='channel-dialog'>
+      {open}:{currentRow?.id}
+    </output>
+  )
+}
+
+test.each([
+  { layout: 'table', status: 1, operate: false, write: false, root: false },
+  { layout: 'card', status: 2, operate: false, write: false, root: false },
+  { layout: 'card', status: 1, operate: false, write: true, root: false },
+  { layout: 'table', status: 2, operate: true, write: false, root: false },
+  { layout: 'card', status: 1, operate: true, write: false, root: false },
+  { layout: 'card', status: 3, operate: false, write: false, root: true },
+] as const)(
+  '$layout row actions: status=$status, operate=$operate, write=$write, root=$root',
+  async ({ layout, status, operate, write, root }) => {
+    const allowed = root || operate
+    if (!root) {
+      useAuthStore.setState({
+        auth: {
+          ...originalAuth,
+          user: {
+            id: 2,
+            username: 'admin',
+            role: ROLE.ADMIN,
+            permissions: {
+              admin_permissions: { channel: { read: true, operate, write } },
+            },
+          },
+        },
+      })
+    }
+    const get = vi
+      .spyOn(api, 'get')
+      .mockResolvedValue({ data: { success: true, time: 0.4 } })
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValue({ data: { success: true } })
+    const user = userEvent.setup()
+    const channel = channelSchema.parse({
+      id: 3,
+      name: 'Channel',
+      type: 1,
+      key: '',
+      status,
+      created_time: 1,
+      test_time: 0,
+      response_time: 0,
+      balance_updated_time: 0,
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChannelsProvider>
+          <TooltipProvider>
+            <ChannelRowActionsLayoutContext.Provider value={layout}>
+              <DataTableRowActions
+                row={{ original: channel } as Row<Channel>}
+              />
+            </ChannelRowActionsLayoutContext.Provider>
+          </TooltipProvider>
+          <DialogState />
+        </ChannelsProvider>
+      </QueryClientProvider>
+    )
+    const reason = 'No permission to perform this action'
+    const actions = ['Test Connection', status === 1 ? 'Disable' : 'Enable']
+    if (layout === 'card') actions.push('Test Channel Connection')
+    for (const label of actions) {
+      const name = allowed ? label : `${label}: ${reason}`
+      const button = screen.getByRole('button', { name })
+      if (!allowed) expect(button).toHaveAttribute('aria-disabled', 'true')
+      await user.click(button)
+      if (!allowed) {
+        expect(button).toHaveFocus()
+        await user.keyboard('{Enter}[Space]')
+      }
+    }
+    expect(get).toHaveBeenCalledTimes(allowed ? 1 : 0)
+    expect(post).toHaveBeenCalledTimes(allowed ? 1 : 0)
+    if (allowed) {
+      expect(get).toHaveBeenCalledWith('/api/channel/test/3', expect.anything())
+      expect(post).toHaveBeenCalledWith(
+        '/api/channel/3/status',
+        { status: status === 1 ? 2 : 1 },
+        expect.anything()
+      )
+    }
+    const selected = screen.getByTestId('channel-dialog')
+    expect(selected).toHaveTextContent(
+      allowed && layout === 'card' ? /^test-channel:3$/ : /^:$/
+    )
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    const item = await screen.findByRole('menuitem', {
+      name: 'Test Connection',
+    })
+    if (allowed) {
+      await user.click(item)
+      expect(selected).toHaveTextContent(/^test-channel:3$/)
+    } else {
+      expect(item).toHaveAttribute('aria-disabled', 'true')
+      expect(item).toHaveAttribute('aria-description', reason)
+    }
   }
 )

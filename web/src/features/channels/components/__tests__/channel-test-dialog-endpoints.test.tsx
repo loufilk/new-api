@@ -130,3 +130,59 @@ test('a built-in channel offers every endpoint', async () => {
   expect(options).toContain('OpenAI (/v1/chat/completions)')
   expect(api.get).not.toHaveBeenCalledWith('/api/task_plugin_options')
 })
+
+function TestDialogTrigger() {
+  const { open, setOpen, setCurrentRow } = useChannels()
+  return (
+    <>
+      <button
+        type='button'
+        onClick={() => {
+          setCurrentRow(channel(1))
+          setOpen('test-channel')
+        }}
+      >
+        Open channel test
+      </button>
+      <ChannelTestDialog
+        open={open === 'test-channel'}
+        onOpenChange={(next) => !next && setOpen(null)}
+      />
+    </>
+  )
+}
+
+test.each([false, true])(
+  'Escape closes the innermost surface and restores focus (expanded: %s)',
+  async (expanded) => {
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChannelsProvider>
+          <TestDialogTrigger />
+        </ChannelsProvider>
+      </QueryClientProvider>
+    )
+    const trigger = screen.getByRole('button', { name: 'Open channel test' })
+    await user.click(trigger)
+    const input = await screen.findByRole('combobox', { name: 'Endpoint Type' })
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    if (expanded) {
+      await user.keyboard('{ArrowDown}')
+      await screen.findByRole('listbox')
+      expect(input).toHaveAttribute('aria-expanded', 'true')
+      await user.keyboard('{Escape}')
+      expect(input).toHaveAttribute('aria-expanded', 'false')
+      expect(input).toHaveValue('Auto detect (default)')
+      expect(input).toHaveFocus()
+      expect(screen.getByRole('dialog')).toBeVisible()
+    }
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => {
+      expect(trigger).toHaveFocus()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(api.get).not.toHaveBeenCalled()
+  }
+)

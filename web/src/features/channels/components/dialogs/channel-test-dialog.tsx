@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import {
   type ChangeEvent,
+  type KeyboardEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -96,6 +97,19 @@ import type {
   SearchChannelsResponse,
 } from '../../types'
 import { useChannels } from '../channels-provider'
+
+// For a closed, required selection, let the dialog own Escape instead of
+// clearing the selection. An expanded list still handles its first Escape.
+function onEndpointKeyDown(
+  event: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler?: () => void }
+) {
+  if (
+    event.key === 'Escape' &&
+    event.currentTarget.getAttribute('aria-expanded') === 'false'
+  ) {
+    event.preventBaseUIHandler?.()
+  }
+}
 
 type ChannelTestDialogProps = {
   open: boolean
@@ -1029,6 +1043,7 @@ function ChannelTestDialogContent({
                 options={endpointSelectItems}
                 value={endpointType}
                 onValueChange={handleEndpointTypeChange}
+                onKeyDown={onEndpointKeyDown}
                 id='endpoint-type'
                 className='w-full min-w-0'
                 placeholder={t('Auto detect (default)')}
