@@ -38,6 +38,8 @@ im.26 支持全局固定速度优先：显式配置 `BILLING_MODE=speed_first` �
 
 首次部署或更换镜像时先运行 `docker compose --env-file .env -f ops/upgrade/soleapi-speed-first.compose.yml run --rm migrate`，成功后再更新三种服务。新库首次管理员初始化从 admin 的初始设置页面完成。每个 worker 必须使用唯一且重启后稳定的 `SPEED_BILLING_CONSUMER`。`core-v1` 保留给 `BILLING_MODE=strict`；速度模式分角色使用 `speed-v1`。
 
+**可选 USDT 充值**：仅 `admin` 接收 `USDT_GMPAY_ORIGIN`、`USDT_GMPAY_PID`、`USDT_GMPAY_SECRET`、`USDT_CALLBACK_ORIGIN`。分角色时用户下单、查单、回调和 Root 管理接口均走 admin；gateway 返回 404。仓库 Caddy 示例默认仍走 combined 的 3000，需在 **Caddy 进程**显式设置 `NEWAPI_USDT_ADMIN_PORT` 为 admin 的宿主机端口（默认 3001）。此项仅切换 USDT 路由，控制台、登录等其他接口仍需按角色分流。先完成 IM21 迁移，再单独验证[回执索引](usdt-epusdt.md#receipt-indexes)，并按[分角色验收步骤](usdt-epusdt.md#split-role-ingress)核对，不能只看 `/api/readyz`。
+
 未设置 managed mode 的 combined/master 保留自动迁移以兼容现有单进程启动。生产切换、旧分片资金排空、模式回退和上游差异说明见 `soleapi-speed-review-20261208.md`。
 
 示例主库连接预算为 gateway 32、admin 12、worker 32，共 76；独立日志池每进程 8，共 24。主库与日志库共用 PG 实例时合计上限为 100，再为维护和其他服务预留连接。新增实例需要同步重算总预算。

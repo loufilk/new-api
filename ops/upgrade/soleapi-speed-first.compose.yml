@@ -102,6 +102,12 @@ services:
     environment:
       <<: *speed-environment
       NEWAPI_PROCESS_ROLE: admin
+      # Only admin handles USDT checkout, callbacks and root settings.
+      # Keep these optional and out of the shared environment.
+      USDT_GMPAY_ORIGIN: ${USDT_GMPAY_ORIGIN:-}
+      USDT_GMPAY_PID: ${USDT_GMPAY_PID:-}
+      USDT_GMPAY_SECRET: ${USDT_GMPAY_SECRET:-}
+      USDT_CALLBACK_ORIGIN: ${USDT_CALLBACK_ORIGIN:-}
       NODE_NAME: speed-admin-1
       NODE_TYPE: slave
       SQL_MAX_OPEN_CONNS: 12

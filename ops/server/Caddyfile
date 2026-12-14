@@ -203,6 +203,21 @@ http://:8081 {
 			header X-Accel-Buffering "no"
 		}
 
+		# Combined by default. In speed-v1, set NEWAPI_USDT_ADMIN_PORT in
+		# Caddy's environment to the admin listener, not the relay gateway.
+		@new_api_usdt {
+			path /api/user/usdt/options /api/user/usdt/orders /api/user/usdt/orders/* /api/user/usdt/order-requests/* /api/user/usdt/notify
+			path /api/option/usdt /api/option/usdt/orders
+		}
+		handle @new_api_usdt {
+			reverse_proxy http://127.0.0.1:{$NEWAPI_USDT_ADMIN_PORT:3000} {
+				header_up Host {host}
+				header_up X-Forwarded-Host {host}
+				header_up X-Forwarded-Proto https
+				header_down Cache-Control "private, no-store"
+			}
+		}
+
 		@new_api {
 			# backend / relay API (non-streaming)
 			path /api/* /mj/* /suno/* /kling/v1/*
