@@ -127,7 +127,7 @@ async function renderLogs(
     } else if (url === '/api/subscription/self') {
       data = { subscriptions: [], all_subscriptions: [] }
     } else if (
-      url.startsWith('/api/log?') ||
+      url.startsWith('/api/log/?') ||
       url.startsWith('/api/log/self?')
     ) {
       const params = new URL(url, 'http://localhost').searchParams
@@ -186,7 +186,7 @@ it('keeps numeric usernames separate and sends the applied ID to both logs and s
       page: 1,
     })
   )
-  for (const path of ['/api/log', '/api/log/stat']) {
+  for (const path of ['/api/log/', '/api/log/stat']) {
     await waitFor(() => {
       const request = get.mock.calls
         .map(([url]) => new URL(url, 'http://localhost'))
@@ -219,7 +219,7 @@ it('retains the exact ID and other filters when paginating the log table', async
       .map(([url]) => new URL(url, 'http://localhost'))
       .find(
         (url) =>
-          url.pathname === '/api/log' && url.searchParams.get('p') === '2'
+          url.pathname === '/api/log/' && url.searchParams.get('p') === '2'
       )
     expect(request?.searchParams.get('user_id')).toBe('9007199254740993')
     expect(request?.searchParams.get('username')).toBe('alice')
@@ -244,7 +244,7 @@ it('refreshes stale counts and statistics on navigation without polling while id
       ([url]) => new URL(url, 'http://localhost')
     )
     const page = requests.find(
-      (url) => url.pathname === '/api/log' && url.searchParams.get('p') === '2'
+      (url) => url.pathname === '/api/log/' && url.searchParams.get('p') === '2'
     )
     expect(page).toBeDefined()
     expect(page?.searchParams.has('skip_total')).toBe(false)
@@ -473,7 +473,7 @@ it.each([
     )
     const request = get.mock.calls
       .map(([url]) => new URL(url, 'http://localhost'))
-      .find((url) => url.pathname === '/api/log')
+      .find((url) => url.pathname === '/api/log/')
     expect(request?.searchParams.get('user_id')).toBe(expectedId)
   }
 )
