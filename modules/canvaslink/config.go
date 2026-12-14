@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -50,6 +51,9 @@ type Config struct {
 	TextModels       []string
 	secretDigests    [][sha256.Size]byte
 	redirectURLs     map[string]*url.URL
+	// Storage only. A legacy relay grant is not a member allowlist.
+	// nil means omitted; a non-nil empty slice must round-trip as [].
+	legacyCanvasGroups []string
 }
 
 // defaultTextModels is the initial text-model allowlist for the text token.
@@ -68,7 +72,8 @@ type storedConfig struct {
 	SecretDigests  []string `json:"secret_digests"`
 	// Optional so configurations saved before the text token keep version 1
 	// and decode with its defaults; older binaries ignore the field.
-	TextToken *storedTextToken `json:"text_token,omitempty"`
+	TextToken    *storedTextToken  `json:"text_token,omitempty"`
+	CanvasGroups common.RawMessage `json:"canvas_groups,omitempty"`
 }
 
 type storedTextToken struct {
@@ -266,11 +271,37 @@ func (cfg Config) missingFields() []string {
 	return fields
 }
 
+// Only accept the canonical arrays written by the previous V1 admin.
+// Unknown shapes must not be treated as an absent grant on a later save.
+func decodeLegacyCanvasGroups(raw common.RawMessage) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var groups []string
+	if common.Unmarshal(raw, &groups) != nil || groups == nil || len(groups) > 20 {
+		return nil, errors.New("invalid stored canvas link configuration")
+	}
+	for i, group := range groups {
+		if group == "" || group == "auto" || group == "all" || len(group) > 128 ||
+			group != strings.TrimSpace(group) || slices.Contains(groups[:i], group) {
+			return nil, errors.New("invalid stored canvas link configuration")
+		}
+	}
+	return groups, nil
+}
+
 func encodeConfig(cfg Config) (string, error) {
 	stored := storedConfig{Version: 1, Enabled: cfg.Enabled, SiteURL: cfg.SiteURL,
 		RedirectURIs: cfg.redirects(), AllowedGroups: cfg.AllowedGroups,
 		TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds,
 		TextToken: &storedTextToken{Enabled: cfg.TextTokenEnabled, Name: cfg.TextTokenName, Models: cfg.TextModels}}
+	if cfg.legacyCanvasGroups != nil {
+		groups, err := common.Marshal(cfg.legacyCanvasGroups)
+		if err != nil {
+			return "", err
+		}
+		stored.CanvasGroups = groups
+	}
 	for _, digest := range cfg.secretDigests {
 		stored.SecretDigests = append(stored.SecretDigests, hex.EncodeToString(digest[:]))
 	}
@@ -286,6 +317,11 @@ func decodeConfig(raw string) (Config, error) {
 	cfg := Config{Enabled: stored.Enabled, SiteURL: stored.SiteURL, AllowedGroups: stored.AllowedGroups,
 		TokenName: stored.TokenName, CodeTTLSeconds: stored.CodeTTLSeconds,
 		TextTokenEnabled: true, TextModels: defaultTextModels()}
+	groups, err := decodeLegacyCanvasGroups(stored.CanvasGroups)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.legacyCanvasGroups = groups
 	if stored.TextToken != nil {
 		cfg.TextTokenEnabled, cfg.TextTokenName, cfg.TextModels = stored.TextToken.Enabled, stored.TextToken.Name, stored.TextToken.Models
 	}

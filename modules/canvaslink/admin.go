@@ -47,6 +47,7 @@ func requestConfig(c *gin.Context) Config {
 }
 
 type configView struct {
+	CanvasGroups         []string `json:"canvas_groups,omitempty"`
 	Enabled              bool     `json:"enabled"`
 	SiteURL              string   `json:"site_url"`
 	RedirectURIs         []string `json:"redirect_uris"`
@@ -61,6 +62,7 @@ type configView struct {
 	SuggestedRedirectURI string   `json:"suggested_redirect_uri"`
 	AuthorizePath        string   `json:"authorize_path"`
 	ExchangePath         string   `json:"exchange_path"`
+	ValidationCode       string   `json:"validation_code,omitempty"`
 	ValidationError      string   `json:"validation_error,omitempty"`
 	TextTokenEnabled     bool     `json:"text_token_enabled"`
 	TextTokenName        string   `json:"text_token_name"`
@@ -85,9 +87,18 @@ func viewConfig(cfg Config, source string, configErr error) configView {
 		ConfigurationSource: source, Status: status, MissingFields: missing,
 		SuggestedRedirectURI: cfg.suggestedRedirectURI(), AuthorizePath: "/canvas-link", ExchangePath: "/api/canvas-link/exchange",
 		TextTokenEnabled: cfg.TextTokenEnabled, TextTokenName: cfg.TextTokenName, TextModels: append([]string{}, cfg.TextModels...)}
+	if len(cfg.legacyCanvasGroups) != 0 {
+		view.CanvasGroups = slices.Clone(cfg.legacyCanvasGroups)
+		view.ValidationCode = "CANVAS_LINK_LEGACY_GROUPS"
+		view.ValidationError = "Existing canvas-only groups require a compatible gateway"
+		if cfg.Enabled {
+			view.Status = "incomplete"
+		}
+	}
 	if configErr != nil {
 		view.MissingFields = append(view.MissingFields, "configuration")
-		view.ValidationError = configErr.Error()
+		view.ValidationCode = "CANVAS_LINK_CONFIG_REVIEW_REQUIRED"
+		view.ValidationError = "Invalid canvas link configuration"
 	}
 	return view
 }
@@ -98,6 +109,8 @@ func (h *handler) getConfig(c *gin.Context) {
 }
 
 type updateConfigRequest struct {
+	CanvasGroups common.RawMessage `json:"canvas_groups"`
+
 	Enabled              *bool     `json:"enabled"`
 	SiteURL              *string   `json:"site_url"`
 	RedirectURIs         *[]string `json:"redirect_uris"`
@@ -128,7 +141,7 @@ func (h *handler) configForWrite(c *gin.Context) (Config, *string, error) {
 
 func (h *handler) putConfig(c *gin.Context) {
 	var req updateConfigRequest
-	if err := common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 32<<10), &req); err != nil {
+	if !decodeCanvasEdit(http.MaxBytesReader(c.Writer, c.Request.Body, 32<<10), &req) {
 		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Invalid canvas link configuration"})
 		return
 	}
@@ -137,6 +150,16 @@ func (h *handler) putConfig(c *gin.Context) {
 	cfg, expected, err := h.configForWrite(c)
 	if err != nil {
 		respondError(c, errInternal)
+		return
+	}
+	// Old dashboards may echo the list. Never let an unsupported edit,
+	// stale echo or implicit clear change access when rolling back to V1.
+	echoed, err := decodeLegacyCanvasGroups(req.CanvasGroups)
+	changedPolicy := req.CanvasGroups != nil && !slices.Equal(echoed, cfg.legacyCanvasGroups)
+	reactivating := req.Enabled != nil && *req.Enabled && !cfg.Enabled
+	changedMembers := req.AllowedGroups != nil && !slices.Equal(cleanList(*req.AllowedGroups), cfg.AllowedGroups)
+	if err != nil || changedPolicy || len(cfg.legacyCanvasGroups) != 0 && (reactivating || changedMembers) {
+		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Invalid canvas link configuration"})
 		return
 	}
 	previousSite, previousDefault := cfg.SiteURL, cfg.suggestedRedirectURI()
@@ -285,6 +308,12 @@ func saveConfig(c *gin.Context, cfg Config, expected *string) error {
 	if err != nil {
 		return err
 	}
+	if expected != nil {
+		raw, err = preserveCanvasExtensions(*expected, raw)
+		if err != nil {
+			return err
+		}
+	}
 	// This publishes the local option and bumps the host sync revision; Redis
 	// notification and periodic polling both converge other nodes.
 	return model.CompareAndSwapPrivateOption(c.Request.Context(), configOptionKey, expected, raw)
@@ -295,7 +324,7 @@ func (h *handler) rotateSecret(c *gin.Context) {
 		KeepPrevious *bool `json:"keep_previous"`
 	}
 	if c.Request.ContentLength != 0 {
-		if err := common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 1024), &req); err != nil {
+		if !decodeCanvasEdit(http.MaxBytesReader(c.Writer, c.Request.Body, 1024), &req) {
 			respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", "Invalid secret rotation request"})
 			return
 		}
@@ -350,6 +379,10 @@ func (h *handler) auditConfig(c *gin.Context, action string, cfg Config, revocat
 }
 
 func respondConfigSaveError(c *gin.Context, err error) {
+	if errors.Is(err, errCanvasDocument) {
+		respondError(c, &apiError{http.StatusConflict, "CANVAS_LINK_CONFIG_REVIEW_REQUIRED", "Invalid canvas link configuration"})
+		return
+	}
 	if errors.Is(err, model.ErrOptionChanged) {
 		respondError(c, &apiError{http.StatusConflict, "CANVAS_LINK_CONFIG_CHANGED", "Canvas link configuration changed. Reload the page and try again."})
 		return

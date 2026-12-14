@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -34,7 +35,11 @@ import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { CanvasIntegrationPanel } from '..'
-import type { CanvasIntegrationConfig, CanvasIntegrationUpdate } from '../api'
+import {
+  canvasWriteIssue,
+  type CanvasIntegrationConfig,
+  type CanvasIntegrationUpdate,
+} from '../api'
 
 const initial: CanvasIntegrationConfig = {
   enabled: true,
@@ -311,5 +316,138 @@ test.each([
         'Settings saved, but some issued text API keys could not be deleted yet. Save again to retry.'
       )
     }
+  }
+)
+
+const reviewMessage =
+  'Review the saved Canvas configuration before making changes.'
+const changedMessage =
+  'Canvas link configuration changed. Reload the page and try again.'
+
+test.each([
+  [true, 'incomplete'],
+  [false, 'disabled'],
+] as const)(
+  'reports legacy compatibility even when enabled=%s',
+  async (enabled, status) => {
+    const data = {
+      ...initial,
+      enabled,
+      status,
+      validation_code: 'CANVAS_LINK_LEGACY_GROUPS' as const,
+      validation_error: 'private-marker',
+      canvas_groups: ['private-marker'],
+    }
+    const { client } = renderPanel(data)
+    const warning = await screen.findByText(
+      'Legacy Canvas groups need a compatible gateway. New authorizations are blocked.'
+    )
+    expect(warning.closest('[role="alert"]')).toBeVisible()
+    expect(screen.queryByText(/private-marker/)).not.toBeInTheDocument()
+    expect(
+      JSON.stringify(client.getQueryData(['canvas-integration', 7]))
+    ).not.toContain('private-marker')
+  }
+)
+
+test('uses a fixed review notice for unknown configuration warnings', async () => {
+  const { get, client } = renderPanel()
+  await screen.findByLabelText('Canvas website')
+  get.mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        ...initial,
+        validation_code: 'private-marker',
+        missing_fields: ['private-marker'],
+      },
+    },
+  })
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['canvas-integration', 7] })
+  })
+  expect(await screen.findByText(reviewMessage)).toBeVisible()
+  expect(
+    screen.queryByText('Ready for new authorizations')
+  ).not.toBeInTheDocument()
+  expect(
+    JSON.stringify(client.getQueryData(['canvas-integration', 7]))
+  ).not.toContain('private-marker')
+  expect(screen.queryByText(/private-marker/)).not.toBeInTheDocument()
+})
+
+test.each([
+  [400, 'CANVAS_LINK_INVALID_CONFIG', 'invalid'],
+  [409, 'CANVAS_LINK_INVALID_CONFIG', undefined],
+  [400, 'CANVAS_LINK_CONFIG_CHANGED', undefined],
+  [409, 'private-marker', undefined],
+  [500, 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED', undefined],
+] as const)(
+  'accepts only the expected status/code pair %s / %s',
+  (status, code, issue) => {
+    expect(
+      canvasWriteIssue({
+        response: { status, data: { code, message: 'private-marker' } },
+      })
+    ).toBe(issue)
+  }
+)
+
+test.each([
+  ['save', 'CANVAS_LINK_CONFIG_CHANGED', changedMessage],
+  ['save', 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED', reviewMessage],
+  ['rotate', 'CANVAS_LINK_CONFIG_CHANGED', changedMessage],
+  ['rotate', 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED', reviewMessage],
+  ['retire', 'CANVAS_LINK_CONFIG_CHANGED', changedMessage],
+  ['retire', 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED', reviewMessage],
+] as const)(
+  'shows a fixed notice on %s / %s without replay',
+  async (action, code, message) => {
+    const failure = {
+      response: {
+        status: 409,
+        data: {
+          code,
+          message: 'private-marker',
+          message_key: 'private-marker',
+        },
+      },
+    }
+    const put = vi.spyOn(api, 'put').mockRejectedValue(failure)
+    const post = vi.spyOn(api, 'post').mockRejectedValue(failure)
+    const toastError = vi.spyOn(toast, 'error').mockReturnValue(1)
+    const { client, user } = renderPanel({ ...initial, secret_slots: 2 })
+    const field = await screen.findByLabelText('Canvas API key name')
+    await user.clear(field)
+    await user.type(field, 'Draft name')
+    if (action === 'save') {
+      await user.click(screen.getByRole('button', { name: /Save/ }))
+    } else {
+      const rotate = action === 'rotate'
+      const retireLabel = 'Deactivate previous secret'
+      await user.click(
+        screen.getByRole('button', {
+          name: rotate ? 'Rotate secret' : retireLabel,
+        })
+      )
+      const confirm = await screen.findByRole('alertdialog')
+      await user.click(
+        within(confirm).getByRole('button', {
+          name: rotate ? 'Generate secret' : retireLabel,
+        })
+      )
+    }
+    expect(await screen.findByText(message)).toBeVisible()
+    expect(toastError.mock.calls).toEqual([[message]])
+    expect(field).toHaveValue('Draft name')
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    )
+    expect(screen.queryByText(/private-marker/)).not.toBeInTheDocument()
+    expect(
+      JSON.stringify(client.getQueryData(['canvas-integration', 7]))
+    ).not.toContain('private-marker')
+    expect(put).toHaveBeenCalledTimes(action === 'rotate' ? 0 : 1)
+    expect(post).toHaveBeenCalledTimes(action === 'rotate' ? 1 : 0)
   }
 )

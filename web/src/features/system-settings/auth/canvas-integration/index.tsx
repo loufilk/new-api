@@ -53,7 +53,6 @@ import { canvasLinkConfigKey } from '@/features/canvas-link/hooks/use-canvas-sit
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
-import { getServerErrorMessage } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { SettingsCard } from '../../components/settings-card'
@@ -67,6 +66,7 @@ import { SettingsPageFormActions } from '../../components/settings-page-context'
 import { useResetForm } from '../../hooks/use-reset-form'
 import {
   canvasCallbackUrl,
+  canvasWriteIssue,
   deactivatePreviousCanvasSecret,
   getCanvasIntegration,
   isCanvasCallbackUrl,
@@ -144,6 +144,7 @@ function CanvasIntegrationForm(props: {
   const [confirmRetirement, setConfirmRetirement] = useState(false)
   const [keepPrevious, setKeepPrevious] = useState(true)
   const [newSecret, setNewSecret] = useState('')
+  const [conflict, setConflict] = useState<'changed' | 'review'>()
   const pending = useRef(false)
   const formSchema = useMemo(
     () =>
@@ -234,8 +235,29 @@ function CanvasIntegrationForm(props: {
   const busy = saving || rotating || retiring
 
   const updateConfig = (config: CanvasIntegrationConfig) => {
+    setConflict(undefined)
     queryClient.setQueryData(['canvas-integration', props.userId], config)
     void queryClient.invalidateQueries({ queryKey: canvasLinkConfigKey })
+  }
+
+  const conflictText = (issue: 'changed' | 'review') =>
+    issue === 'changed'
+      ? t('Canvas link configuration changed. Reload the page and try again.')
+      : t('Review the saved Canvas configuration before making changes.')
+
+  const reportFailure = (error: unknown, fallback: string) => {
+    const issue = canvasWriteIssue(error)
+    if (issue === 'review' || issue === 'changed') {
+      // Preserve the draft; never retry rotation or retirement automatically.
+      setConfirmRotation(false)
+      setConfirmRetirement(false)
+      setConflict(issue)
+      toast.error(conflictText(issue))
+      return
+    }
+    toast.error(
+      issue === 'invalid' ? t('Invalid canvas link configuration') : fallback
+    )
   }
 
   // Credentials stay in this form's memory; never retain mutation variables or
@@ -273,7 +295,7 @@ function CanvasIntegrationForm(props: {
         toast.success(t('Settings saved successfully'))
       }
     } catch (error) {
-      toast.error(getServerErrorMessage(error, t('Failed to save settings')))
+      reportFailure(error, t('Failed to save settings'))
     } finally {
       pending.current = false
       setSaving(false)
@@ -292,9 +314,7 @@ function CanvasIntegrationForm(props: {
       setConfirmRotation(false)
       setNewSecret(result.secret)
     } catch (error) {
-      toast.error(
-        getServerErrorMessage(error, t('Could not generate a shared secret'))
-      )
+      reportFailure(error, t('Could not generate a shared secret'))
     } finally {
       pending.current = false
       setRotating(false)
@@ -310,7 +330,7 @@ function CanvasIntegrationForm(props: {
       setConfirmRetirement(false)
       toast.success(t('Previous shared secret deactivated'))
     } catch (error) {
-      toast.error(getServerErrorMessage(error, t('Failed to save settings')))
+      reportFailure(error, t('Failed to save settings'))
     } finally {
       pending.current = false
       setRetiring(false)
@@ -320,6 +340,11 @@ function CanvasIntegrationForm(props: {
   return (
     <div className='flex min-w-0 flex-col gap-6'>
       <CanvasSavedStatus config={props.config} />
+      {conflict && (
+        <Alert variant='destructive'>
+          <AlertDescription>{conflictText(conflict)}</AlertDescription>
+        </Alert>
+      )}
       <Form {...form}>
         <form
           onSubmit={(event) => void form.handleSubmit(save)(event)}
@@ -546,7 +571,11 @@ function CanvasIntegrationForm(props: {
 function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
   const { t, i18n } = useTranslation()
   const config = props.config
-  const StatusIcon = config.status === 'ready' ? CheckCircle2 : Info
+  const warning =
+    config.validation_code || config.missing_fields.includes('configuration')
+  const status =
+    warning && config.status === 'ready' ? 'incomplete' : config.status
+  const StatusIcon = status === 'ready' ? CheckCircle2 : Info
   const statusLabels = {
     ready: 'Ready for new authorizations',
     disabled: 'New authorizations disabled',
@@ -563,11 +592,22 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
       <StatusIcon />
       <AlertTitle className='flex flex-wrap items-center gap-2'>
         {t('Saved configuration')}
-        <Badge variant={config.status === 'ready' ? 'secondary' : 'outline'}>
-          {t(statusLabels[config.status])}
+        <Badge variant={status === 'ready' ? 'secondary' : 'outline'}>
+          {t(statusLabels[status])}
         </Badge>
       </AlertTitle>
       <AlertDescription className='space-y-1'>
+        {warning && (
+          <p className='text-destructive font-medium'>
+            {config.validation_code === 'CANVAS_LINK_LEGACY_GROUPS'
+              ? t(
+                  'Legacy Canvas groups need a compatible gateway. New authorizations are blocked.'
+                )
+              : t(
+                  'Review the saved Canvas configuration before making changes.'
+                )}
+          </p>
+        )}
         <p>
           {config.secret_configured
             ? t('Active shared secrets: {{secrets}}', {
@@ -582,7 +622,7 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
           <p>
             {t('Complete these fields: {{fields}}', {
               fields: config.missing_fields
-                .map((field) => t(fieldLabels[field] || field))
+                .map((field) => t(fieldLabels[field]))
                 .join(', '),
             })}
           </p>

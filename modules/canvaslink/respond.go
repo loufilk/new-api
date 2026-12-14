@@ -47,7 +47,9 @@ func respondSuccess(c *gin.Context, data any) {
 // module.
 func (h *handler) requireEnabled(c *gin.Context) {
 	cfg, _, err := h.runtimeConfig()
-	if err != nil || !cfg.Enabled || len(cfg.missingFields()) > 0 {
+	// Do not issue ordinary credentials in place of the old relay policy.
+	// Already-issued keys require the separate, pre-cutover deployment gate.
+	if err != nil || !cfg.Enabled || len(cfg.legacyCanvasGroups) != 0 || len(cfg.missingFields()) > 0 {
 		respondError(c, errDisabled)
 		return
 	}

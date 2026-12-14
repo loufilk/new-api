@@ -35,7 +35,16 @@ const configSchema = z.object({
   secret_slots: z.number().int(),
   configuration_source: z.enum(['database', 'environment', 'default']),
   status: z.enum(['disabled', 'incomplete', 'ready']),
-  missing_fields: z.array(z.string()),
+  missing_fields: z.array(
+    z
+      .enum(['site_url', 'redirect_uris', 'secret', 'configuration'])
+      .catch('configuration')
+  ),
+  // Never cache the free-form validation_error or legacy group names.
+  validation_code: z
+    .enum(['CANVAS_LINK_LEGACY_GROUPS', 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED'])
+    .catch('CANVAS_LINK_CONFIG_REVIEW_REQUIRED')
+    .optional(),
   suggested_redirect_uri: z.string(),
   authorize_path: z.string(),
   exchange_path: z.string(),
@@ -58,6 +67,27 @@ export type CanvasIntegrationUpdate = Pick<
   | 'text_token_name'
   | 'text_models'
 > & { secret?: string }
+
+// Match only the status and the stable code on the actual HTTP response.
+const writeError = z.object({
+  response: z.object({
+    status: z.number(),
+    data: z.object({ code: z.string() }),
+  }),
+})
+
+export function canvasWriteIssue(error: unknown) {
+  const result = writeError.safeParse(error)
+  if (!result.success) return
+  const {
+    status,
+    data: { code },
+  } = result.data.response
+  if (status === 400 && code === 'CANVAS_LINK_INVALID_CONFIG') return 'invalid'
+  if (status !== 409) return
+  if (code === 'CANVAS_LINK_CONFIG_CHANGED') return 'changed'
+  if (code === 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED') return 'review'
+}
 
 const requestOptions = { skipErrorHandler: true }
 
