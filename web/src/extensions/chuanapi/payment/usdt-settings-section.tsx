@@ -194,7 +194,12 @@ function UsdtSettingsEditor(props: {
     mutationFn: saveUsdtSettings,
     retry: false,
     meta: { errorToast: false },
-    onSuccess: (saved) => {
+    onSuccess: async (saved) => {
+      // A background refresh started on reopen can still contain the old policy.
+      await queryClient.cancelQueries({
+        queryKey: USDT_ADMIN_QUERY_KEY,
+        exact: true,
+      })
       queryClient.setQueryData(USDT_ADMIN_QUERY_KEY, saved)
       reset(toUsdtSettingsForm(saved))
       toast.success(t('USDT settings saved.'))
