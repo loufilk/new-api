@@ -34,6 +34,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import '@/extensions/bootstrap'
@@ -42,13 +43,12 @@ import { Route as WalletRoute } from '@/routes/_authenticated/wallet/index'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { Wallet } from '../index'
+import type { TopupInfo } from '../types'
 
 const historyName = { name: 'Recharge history' }
 const currentUser = { id: 8, username: 'wallet-owner', role: 1 }
 
-beforeEach(() => {
-  useAuthStore.getState().auth.setUser(currentUser)
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+function mockWalletInfo(info: Partial<TopupInfo>, usdt = false) {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
     let data: unknown = { items: [], total: 0, methods: [] }
     if (url === '/api/user/self') data = currentUser
@@ -57,14 +57,25 @@ beforeEach(() => {
       data = { paid: 0, bonus: 0, reward: 0, total: 0, rules: {} }
     }
     if (url === '/api/user/aff') data = 'self'
-    if (url === '/api/user/topup/info') {
+    if (url === '/api/user/topup/info') data = info
+    if (url === '/api/user/usdt/options') {
       data = {
-        enable_online_topup: true,
-        min_topup: 1,
-        pay_methods: [{ type: 'epay', name: 'Epay' }],
+        enabled: usdt,
+        networks: usdt ? [{ id: 'tron', name: 'TRC20', bonus_bps: 0 }] : [],
       }
     }
+    if (url === '/api/user/usdt/orders') data = []
     return { data: { success: true, data } }
+  })
+}
+
+beforeEach(() => {
+  useAuthStore.getState().auth.setUser(currentUser)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  mockWalletInfo({
+    enable_online_topup: true,
+    min_topup: 1,
+    pay_methods: [{ type: 'epay', name: 'Epay' }],
   })
   vi.spyOn(api, 'post').mockResolvedValue({
     data: { success: true, data: '1' },
@@ -103,6 +114,89 @@ function renderWallet(entry: string) {
   )
   return router
 }
+
+test.each([
+  { entry: '/wallet', usdt: false, methods: [] },
+  {
+    entry: '/wallet?show_history=true',
+    usdt: true,
+    methods: [{ type: 'alipay', name: 'Alipay' }],
+  },
+])(
+  'opening $entry without an enabled amount provider never quotes or creates an order',
+  async ({ entry, usdt, methods }) => {
+    const error = vi.spyOn(toast, 'error')
+    mockWalletInfo(
+      {
+        enable_online_topup: false,
+        enable_stripe_topup: false,
+        pay_methods: methods,
+        min_topup: 1,
+      },
+      usdt
+    )
+    renderWallet(entry)
+    if (usdt) {
+      const history = await screen.findByRole('dialog', historyName)
+      await userEvent
+        .setup()
+        .click(within(history).getByRole('button', { name: 'Close' }))
+      expect(
+        await screen.findByRole('button', { name: 'Pay with USDT' })
+      ).toBeVisible()
+    } else {
+      expect(
+        await screen.findByText(
+          'Online topup is not enabled. Please use redemption code or contact administrator.'
+        )
+      ).toBeVisible()
+    }
+    expect(api.post).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+  }
+)
+
+test.each([
+  {
+    provider: 'stripe',
+    settings: { enable_stripe_topup: true, stripe_min_topup: 5 },
+    method: 'stripe',
+  },
+  {
+    provider: 'waffo-pancake',
+    settings: { enable_waffo_pancake_topup: true, waffo_pancake_min_topup: 5 },
+    method: 'waffo_pancake',
+  },
+  {
+    provider: 'waffo',
+    settings: {
+      enable_waffo_topup: true,
+      waffo_min_topup: 5,
+      waffo_pay_methods: [{ name: 'Card' }],
+    },
+    method: 'waffo',
+  },
+])(
+  'wallet quotes only the enabled $provider provider ahead of stale EPay entries',
+  async ({ provider, settings, method }) => {
+    mockWalletInfo({
+      enable_online_topup: false,
+      pay_methods: [
+        { type: 'alipay', name: 'Alipay' },
+        { type: method, name: provider },
+      ],
+      ...settings,
+    })
+    renderWallet('/wallet')
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(
+      vi.mocked(api.post).mock.calls.map(([url, body]) => [url, body])
+    ).toEqual([[`/api/user/${provider}/amount`, { amount: 5 }]])
+    expect(
+      screen.queryByRole('button', { name: 'Alipay' })
+    ).not.toBeInTheDocument()
+  }
+)
 
 test('the payment return URL opens only personal recharge history and dismisses to a reload-safe wallet URL', async () => {
   const user = userEvent.setup()

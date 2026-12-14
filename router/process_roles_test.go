@@ -51,6 +51,14 @@ func TestStandaloneProcessesMountTheirActualRouteFamilies(t *testing.T) {
 			assert.Equal(t, role == extension.ProcessAdmin, routes["POST /api/canvas-link/exchange"])
 			assert.Equal(t, role == extension.ProcessAdmin, routes["GET /api/billing/speed/mode"])
 			assert.Equal(t, role == extension.ProcessAdmin, routes["PUT /api/billing/speed/mode"])
+			for _, endpoint := range []string{
+				"GET /api/user/usdt/options", "GET /api/user/usdt/orders",
+				"GET /api/user/usdt/orders/:id", "GET /api/user/usdt/order-requests/:key",
+				"POST /api/user/usdt/orders", "POST /api/user/usdt/notify",
+				"GET /api/option/usdt", "PUT /api/option/usdt", "GET /api/option/usdt/orders",
+			} {
+				assert.Equal(t, role == extension.ProcessAdmin, routes[endpoint], endpoint)
+			}
 			if role == extension.ProcessWorker {
 				assert.Len(t, routes, 4)
 			}

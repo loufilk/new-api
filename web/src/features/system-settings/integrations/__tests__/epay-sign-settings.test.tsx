@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ComponentProps } from 'react'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PaymentSettingsSection } from '@/extensions/chuanapi/payment/payment-settings-section'
@@ -57,8 +58,13 @@ const defaults: PaymentValues = {
 
 function PaymentFixture(props: { values: PaymentValues }) {
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
+  const [status, setStatus] = useState<HTMLSpanElement | null>(null)
   return (
-    <SettingsPageProvider actionsContainer={actions}>
+    <SettingsPageProvider
+      actionsContainer={actions}
+      titleStatusContainer={status}
+    >
+      <span ref={setStatus} />
       <div ref={setActions} />
       <PaymentSettingsSection
         defaultValues={props.values}
@@ -113,22 +119,58 @@ async function openEpayTab(values: Partial<PaymentValues> = {}) {
 afterEach(() => vi.restoreAllMocks())
 
 describe('payment gateway settings', () => {
+  const policy = {
+    configured: false,
+    enabled: false,
+    min_amount: '10.00',
+    max_amount: '10000.00',
+    networks: [
+      { id: 'bsc', enabled: false, bonus_bps: 0 },
+      { id: 'polygon', enabled: false, bonus_bps: 0 },
+      { id: 'tron', enabled: false, bonus_bps: 0 },
+    ],
+  }
+
+  it('keeps USDT edits pending until their separate save is used', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: policy },
+    })
+    const put = vi.spyOn(api, 'put').mockResolvedValue({
+      data: { success: true, data: { ...policy, min_amount: '15.67' } },
+    })
+    const info = vi.spyOn(toast, 'info')
+    const user = await openEpayTab()
+    await user.click(screen.getByRole('button', { name: 'USDT recharge' }))
+    const minimum = await screen.findByRole('textbox', {
+      name: 'Minimum recharge (CNY)',
+    })
+    await user.clear(minimum)
+    await user.type(minimum, '15.67')
+    expect(screen.getByText('USDT unsaved')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Save except USDT' }))
+    await waitFor(() =>
+      expect(info).toHaveBeenCalledWith(
+        'No other changes. Save USDT settings separately.'
+      )
+    )
+    expect(put).not.toHaveBeenCalled()
+    expect(minimum).toHaveValue('15.67')
+    expect(screen.getByText('USDT unsaved')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Save USDT settings' }))
+    await waitFor(() =>
+      expect(screen.queryByText('USDT unsaved')).not.toBeInTheDocument()
+    )
+    expect(put).toHaveBeenCalledExactlyOnceWith('/api/option/usdt', {
+      enabled: false,
+      min_amount: '15.67',
+      max_amount: '10000.00',
+      networks: policy.networks,
+    })
+  })
+
   it('opens USDT without replacing the active Epay tab', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({
-      data: {
-        success: true,
-        data: {
-          configured: false,
-          enabled: false,
-          min_amount: '10.00',
-          max_amount: '10000.00',
-          networks: [
-            { id: 'bsc', enabled: false, bonus_bps: 0 },
-            { id: 'polygon', enabled: false, bonus_bps: 0 },
-            { id: 'tron', enabled: false, bonus_bps: 0 },
-          ],
-        },
-      },
+      data: { success: true, data: policy },
     })
     const user = await openEpayTab()
     expect(screen.getByText(/EPUSDT . GMPay/)).toBeVisible()
@@ -186,7 +228,7 @@ describe('Epay signature type', () => {
       'platform-public-key'
     )
 
-    await user.click(screen.getByRole('button', { name: 'Save all settings' }))
+    await user.click(screen.getByRole('button', { name: 'Save except USDT' }))
 
     await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
     expect(request.mock.calls.map((call) => call[1])).toEqual([
@@ -219,7 +261,7 @@ describe('Epay signature type', () => {
 
     await user.click(screen.getByRole('combobox', { name: 'Signature type' }))
     await user.click(screen.getByRole('option', { name: 'MD5' }))
-    await user.click(screen.getByRole('button', { name: 'Save all settings' }))
+    await user.click(screen.getByRole('button', { name: 'Save except USDT' }))
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/api/option/', {

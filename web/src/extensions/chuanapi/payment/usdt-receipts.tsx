@@ -75,10 +75,12 @@ export function UsdtReceipts() {
   const { t, i18n } = useTranslation()
   const userId = useAuthStore((state) => state.auth.user?.id)
   const [draft, setDraft] = useState('')
-  const [search, setSearch] = useState('')
-  const [review, setReview] = useState(false)
-  const valid =
-    !draft.trim() || /^(?:[a-f0-9]{32}|[1-9]\d{0,18})$/i.test(draft.trim())
+  const [{ search, review }, setFilters] = useState({
+    search: '',
+    review: false,
+  })
+  const query = draft.trim()
+  const valid = !query || /^(?:[a-f0-9]{32}|[1-9]\d{0,18})$/i.test(query)
   const receipts = useQuery({
     queryKey: ['usdt-receipts', userId, search, review],
     queryFn: async ({ signal }) => {
@@ -92,6 +94,14 @@ export function UsdtReceipts() {
     gcTime: 0,
     meta: { errorToast: false },
   })
+  function applyFilters(nextReview: boolean) {
+    if (!valid) return
+    if (query === search && nextReview === review) {
+      void receipts.refetch()
+      return
+    }
+    setFilters({ search: query, review: nextReview })
+  }
   const status = {
     creating: t('Preparing USDT order'),
     pending: t('Awaiting transfer'),
@@ -111,9 +121,7 @@ export function UsdtReceipts() {
         className='flex flex-wrap items-center gap-2'
         onSubmit={(event) => {
           event.preventDefault()
-          if (!valid) return
-          if (search === draft.trim()) void receipts.refetch()
-          else setSearch(draft.trim())
+          applyFilters(review)
         }}
       >
         <Input
@@ -130,7 +138,7 @@ export function UsdtReceipts() {
           size='sm'
           disabled={!valid || receipts.isFetching}
         >
-          {search === draft.trim() ? t('Refresh') : t('Search')}
+          {search === query ? t('Refresh') : t('Search')}
         </Button>
         <Button
           type='button'
@@ -138,8 +146,7 @@ export function UsdtReceipts() {
           variant='outline'
           onClick={() => {
             setDraft('')
-            setSearch('')
-            setReview(false)
+            setFilters({ search: '', review: false })
           }}
         >
           {t('Reset')}
@@ -148,7 +155,8 @@ export function UsdtReceipts() {
           <Switch
             aria-label={t('Manual review')}
             checked={review}
-            onCheckedChange={setReview}
+            disabled={!valid}
+            onCheckedChange={applyFilters}
           />
           {t('Manual review')}
         </label>
@@ -166,7 +174,7 @@ export function UsdtReceipts() {
       {receipts.isError && (
         <ErrorState
           title={t('Could not load USDT orders.')}
-          onRetry={() => void receipts.refetch()}
+          onRetry={valid ? () => applyFilters(review) : undefined}
         />
       )}
       {receipts.isPending && <LoadingState inline />}

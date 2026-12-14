@@ -59,3 +59,33 @@ func TestServingComposePassesRoleToFailFastGuard(t *testing.T) {
 		}
 	}
 }
+
+func TestSpeedComposePassesOptionalUSDTSettingsOnlyToAdmin(t *testing.T) {
+	data, err := os.ReadFile("ops/upgrade/soleapi-speed-first.compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compose struct {
+		Services map[string]struct {
+			Environment map[string]string `yaml:"environment"`
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal(data, &compose); err != nil {
+		t.Fatal(err)
+	}
+	if compose.Services["admin"].Environment["NEWAPI_PROCESS_ROLE"] != "admin" {
+		t.Fatal("missing admin service or incorrect process role")
+	}
+	for name, service := range compose.Services {
+		for _, key := range []string{"USDT_GMPAY_ORIGIN", "USDT_GMPAY_PID", "USDT_GMPAY_SECRET", "USDT_CALLBACK_ORIGIN"} {
+			value, present := service.Environment[key]
+			if name == "admin" {
+				if value != "${"+key+":-}" {
+					t.Errorf("admin must pass through %s with an empty default", key)
+				}
+			} else if present {
+				t.Errorf("%s must not receive %s", name, key)
+			}
+		}
+	}
+}

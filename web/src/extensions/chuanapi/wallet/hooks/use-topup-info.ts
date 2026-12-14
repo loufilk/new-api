@@ -21,6 +21,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { getTopupInfo } from '../api'
+import { PAYMENT_TYPES } from '../constants'
 import {
   generatePresetAmounts,
   mergePresetAmounts,
@@ -55,11 +56,8 @@ function parseJsonArray(data: unknown): unknown[] {
   return []
 }
 
-function parsePaymentMethods(
-  data: unknown,
-  stripeMinTopup: number
-): PaymentMethod[] {
-  return parseJsonArray(data)
+function parsePaymentMethods(info: TopupInfo): PaymentMethod[] {
+  return parseJsonArray(info.pay_methods)
     .filter(
       (item): item is Record<string, unknown> =>
         !!item && typeof item === 'object'
@@ -75,12 +73,26 @@ function parsePaymentMethods(
         color: typeof item.color === 'string' ? item.color : undefined,
         icon: typeof item.icon === 'string' ? item.icon : undefined,
         min_topup:
-          type === 'stripe' && normalizedMinTopup <= 0
-            ? stripeMinTopup
+          type === PAYMENT_TYPES.STRIPE && normalizedMinTopup <= 0
+            ? info.stripe_min_topup
             : normalizedMinTopup,
       }
     })
-    .filter((item) => item.name && item.type && item.type !== 'waffo')
+    .filter(({ name, type }) => {
+      // Configured EPay entries can outlive the gateway's credentials.
+      if (!name || !type) return false
+      switch (type) {
+        case PAYMENT_TYPES.STRIPE:
+          return info.enable_stripe_topup === true
+        case PAYMENT_TYPES.WAFFO_PANCAKE:
+          return info.enable_waffo_pancake_topup === true
+        case PAYMENT_TYPES.WAFFO:
+        case PAYMENT_TYPES.CREEM:
+          return false // Separate method and product lists.
+        default:
+          return info.enable_online_topup === true
+      }
+    })
 }
 
 function parseWaffoPayMethods(data: unknown): WaffoPayMethod[] {
@@ -183,10 +195,7 @@ export function useTopupInfo() {
 
       const processedData: TopupInfo = {
         ...response.data,
-        pay_methods: parsePaymentMethods(
-          response.data.pay_methods,
-          response.data.stripe_min_topup
-        ),
+        pay_methods: parsePaymentMethods(response.data),
         amount_options: parseAmountOptions(response.data.amount_options),
         discount: parseDiscountMap(response.data.discount),
         creem_products: parseCreemProducts(response.data.creem_products),

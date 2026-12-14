@@ -66,6 +66,36 @@ index maintenance on status changes. It does not freeze time: recent creates
 and unexpired confirmations are still filtered before the 50-row limit.
 Recheck both plans with representative data. Limit 50 does not bound reads.
 
+## Split-role ingress
+
+The [speed-v1 sample](soleapi-speed-first.compose.yml) injects the four optional
+USDT settings below into **admin only**. Use the same protected inputs for
+every admin replica. Do not pass the whole env file to containers or Caddy,
+or print rendered Compose secrets. Missing or invalid settings block new
+checkout and prevent callback verification, even when `/api/readyz` returns
+200. Check the saved switch **before** restoring credentials: an existing
+enabled policy may resume admissions immediately. To pause new orders, turn
+off the switch; keep the credentials and callback route for pending orders.
+
+- Route `/api/user/usdt/...` (including `POST /api/user/usdt/notify`),
+  `/api/option/usdt` and `/api/option/usdt/orders` to admin, not the gateway
+  (404) or worker. Preserve methods, request bodies and paths; do not cache,
+  redirect or retry payment POSTs. On a dedicated callback host expose only
+  the exact notify POST, not the console or management API.
+- The [same-origin Caddy example](../server/Caddyfile) defaults to combined
+  on loopback port 3000. For split roles, set `NEWAPI_USDT_ADMIN_PORT` in
+  **Caddy's** environment to the published `SPEED_ADMIN_PORT` (default 3001),
+  validate the rendered config and apply through the normal change process.
+  Compose does not set this for Caddy. This override only selects the USDT
+  upstream. Keep the rest of the [role routing](core-process-roles.md#ownership)
+  in place, including sign-in, console assets and other control APIs on admin.
+- After IM21, verify the [separate indexes](#receipt-indexes). Through the
+  intended ingress, check Root's `GET /api/option/usdt` for `configured: true`,
+  no missing settings, the exact notify URL and the intended switch state.
+  Check signed-in `GET /api/user/usdt/options` against the expected networks.
+  Test signed callbacks in staging as below; HTTP readiness alone checks
+  neither configuration nor delivery.
+
 ## Provider and staging
 
 Pin [EPUSDT v2.1.5](https://github.com/GMWalletApp/epusdt/releases/tag/v2.1.5),

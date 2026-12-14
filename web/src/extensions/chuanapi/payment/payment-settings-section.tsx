@@ -787,7 +787,7 @@ export function PaymentSettingsSection({
       waffoPancakeSelection.productID !== waffoPancakeSavedBinding.productID
 
     if (updates.length === 0 && !hasWaffoPancakeChanges) {
-      toast.info(t('No changes to save'))
+      toast.info(t('No other changes. Save USDT settings separately.'))
       return
     }
 
@@ -963,7 +963,7 @@ export function PaymentSettingsSection({
           <SettingsPageFormActions
             onSave={submitPaymentSettings}
             isSaving={updateOption.isPending || isSubmitting}
-            saveLabel='Save all settings'
+            saveLabel='Save except USDT'
           />
           <Tabs defaultValue='general' className='min-w-0'>
             <div className='overflow-x-auto pb-1'>

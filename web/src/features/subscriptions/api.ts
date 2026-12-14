@@ -36,6 +36,17 @@ import type {
 // Admin Plan Management
 // ============================================================================
 
+// The self-service response exposes the compliance verdict without root options.
+export async function getSubscriptionCompliance() {
+  const res = await api.get<
+    ApiResponse<{
+      payment_compliance_confirmed: boolean
+      payment_compliance_terms_version: string
+    }>
+  >('/api/user/topup/info')
+  return res.data
+}
+
 export async function getAdminPlans(): Promise<ApiResponse<PlanRecord[]>> {
   const res = await api.get('/api/subscription/admin/plans')
   return res.data
