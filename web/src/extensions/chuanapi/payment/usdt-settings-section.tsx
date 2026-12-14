@@ -46,6 +46,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { FormDirtyIndicator } from '@/features/system-settings/components/form-dirty-indicator'
 import {
   SettingsControlGroup,
   SettingsForm,
@@ -216,6 +217,7 @@ function UsdtSettingsEditor(props: {
           save.mutate(values)
         })}
       >
+        <FormDirtyIndicator isDirty={isDirty} message='USDT unsaved' />
         <div className='space-y-2'>
           <Badge variant={props.settings.configured ? 'secondary' : 'outline'}>
             {props.settings.configured

@@ -317,3 +317,48 @@ it('keeps the settings draft while looking up receipts without saving or polling
   expect(post).not.toHaveBeenCalled()
   expect(put).not.toHaveBeenCalled()
 })
+
+it('applies the current order input and review filter together, even before Search', async () => {
+  const { user, get } = renderUsdt()
+  await user.click(trigger())
+  await settings()
+  get.mockResolvedValue({ data: { success: true, data: [] } })
+  await user.click(screen.getByRole('tab', { name: 'USDT orders' }))
+  await screen.findByText('No matching orders')
+  const query = screen.getByRole('textbox', { name: 'Order ID or user ID' })
+  const review = screen.getByRole('switch', { name: 'Manual review' })
+  await user.type(query, '81{Enter}')
+  await waitFor(() =>
+    expect(get).toHaveBeenLastCalledWith(
+      '/api/option/usdt/orders',
+      expect.objectContaining({ params: { q: '81', review: undefined } })
+    )
+  )
+  get.mockClear()
+  const id = 'b'.repeat(32)
+  await user.clear(query)
+  await user.type(query, ` ${id} `)
+  await user.click(review)
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledExactlyOnceWith(
+      '/api/option/usdt/orders',
+      expect.objectContaining({ params: { q: id, review: '1' } })
+    )
+  )
+  expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible()
+  await user.clear(query)
+  await user.type(query, 'invalid')
+  expect(review).toHaveAttribute('aria-disabled', 'true')
+  await user.click(review)
+  expect(review).toBeChecked()
+  expect(get).toHaveBeenCalledTimes(1)
+  await user.click(screen.getByRole('button', { name: 'Reset' }))
+  await waitFor(() =>
+    expect(get).toHaveBeenLastCalledWith(
+      '/api/option/usdt/orders',
+      expect.objectContaining({ params: { q: undefined, review: undefined } })
+    )
+  )
+  expect(query).toHaveValue('')
+  expect(review).not.toBeChecked()
+})
