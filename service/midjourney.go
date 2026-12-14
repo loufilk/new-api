@@ -165,7 +165,7 @@ func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.M
 		model.RefreshUserQuotaCache(task.UserId, receipt.TotalAfter)
 	}
 	if applied {
-		checkAndSendQuotaNotify(relayInfo, task.Quota, 0)
+		checkAndSendQuotaNotify(relayInfo)
 	}
 	return applied, nil
 }

@@ -1223,6 +1223,9 @@ func isDuplicateKeyError(err error) bool {
 // 不直接异步写 totalQuota：并发事务的回调执行顺序不等于提交顺序，旧值可能覆盖
 // 新值；删除缓存后由下一次读取从数据库回填，可避免余额缓存倒退。
 func RefreshUserQuotaCache(userId int, _ int) {
+	if common.QuotaRemindEnabled && userId > 0 && DB != nil {
+		rearmWalletQuotaReminderIfRecovered(userId)
+	}
 	InvalidateSpeedBillingAccount(userId)
 	if !common.RedisEnabled {
 		return

@@ -96,6 +96,9 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 			channels[id] += quota
 		}
 		publishSpeedBillingCommit(ctx, committed)
+		if notify := OnSpeedWalletSettlement; notify != nil && common.QuotaRemindEnabled && committed.walletUse > 0 && committed.result.Applied > 0 {
+			notify(committed.user, int64(committed.user.Quota)+committed.walletUse)
+		}
 		// Duplicate deliveries also release an old hold left behind by a
 		// successful commit whose Redis reply was lost.
 		releaseSpeedBillingCommittedHolds(userID, batch)
@@ -125,7 +128,11 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 
 func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEvent) (speedBillingCommittedUser, error) {
 	out := speedBillingCommittedUser{tokenUse: make(map[int]int64), channels: make(map[int]int64)}
-	if err := lockForUpdate(tx.Unscoped()).Select("id", "quota", "quota_paid", "quota_bonus", "quota_reward").First(&out.user, userID).Error; err != nil {
+	cols := []string{"id", "quota", "quota_paid", "quota_bonus", "quota_reward"}
+	if common.QuotaRemindEnabled && OnSpeedWalletSettlement != nil {
+		cols = append(cols, "setting", "email")
+	}
+	if err := lockForUpdate(tx.Unscoped()).Select(cols).First(&out.user, userID).Error; err != nil {
 		return out, err
 	}
 	if err := normalizeLegacyQuotaTx(tx, &out.user); err != nil {
