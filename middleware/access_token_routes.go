@@ -137,6 +137,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/user/usdt/order-requests/:key": accessTokenSessionRule,
 	"POST /api/user/usdt/orders":             accessTokenSessionRule,
 	"GET /api/option/usdt":                   accessTokenSessionRule,
+	"GET /api/option/usdt/orders":            accessTokenSessionRule,
 	"PUT /api/option/usdt":                   accessTokenSessionRule,
 
 	// router/api-router.go: /api/user (self)

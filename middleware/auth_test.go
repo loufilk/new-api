@@ -606,6 +606,7 @@ func TestFinancialAndFingerprintRoutesRequireBrowserSessions(t *testing.T) {
 		{http.MethodGet, "/api/user/usdt/order-requests/:key"},
 		{http.MethodPost, "/api/user/usdt/orders"},
 		{http.MethodGet, "/api/option/usdt"},
+		{http.MethodGet, "/api/option/usdt/orders"},
 		{http.MethodPut, "/api/option/usdt"},
 	} {
 		t.Run(route.method+" "+route.path, func(t *testing.T) {
