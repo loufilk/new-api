@@ -31,13 +31,8 @@ import {
   useDataTable,
   useDataTableViewMode,
 } from '@/components/data-table'
-import { Button } from '@/components/ui/button'
+import { TooltipIconButton } from '@/components/TooltipIconButton'
 import { Input } from '@/components/ui/input'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { hasPermission } from '@/lib/admin-permissions'
@@ -591,48 +586,30 @@ export function ChannelsTable() {
             ],
             preActions: (
               <>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        onClick={() => setSensitiveVisible(!sensitiveVisible)}
-                        aria-label={sensitiveVisible ? t('Hide') : t('Show')}
-                        className='text-muted-foreground hover:text-foreground size-8'
-                      />
-                    }
-                  >
-                    {sensitiveVisible ? (
-                      <Eye aria-hidden />
-                    ) : (
-                      <EyeOff aria-hidden />
-                    )}
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {sensitiveVisible ? t('Hide') : t('Show')}
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        onClick={() => void refetch()}
-                        aria-label={t('Refresh')}
-                        aria-busy={isFetching}
-                        className='text-muted-foreground hover:text-foreground size-8'
-                      />
-                    }
-                  >
-                    <RefreshCw
-                      aria-hidden
-                      className={cn(isFetching && 'animate-spin')}
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent>{t('Refresh')}</TooltipContent>
-                </Tooltip>
+                <TooltipIconButton
+                  size='icon'
+                  onClick={() => setSensitiveVisible(!sensitiveVisible)}
+                  aria-label={sensitiveVisible ? t('Hide') : t('Show')}
+                  className='text-muted-foreground hover:text-foreground size-8'
+                >
+                  {sensitiveVisible ? (
+                    <Eye aria-hidden />
+                  ) : (
+                    <EyeOff aria-hidden />
+                  )}
+                </TooltipIconButton>
+                <TooltipIconButton
+                  size='icon'
+                  onClick={() => void refetch()}
+                  aria-label={t('Refresh')}
+                  aria-busy={isFetching}
+                  className='text-muted-foreground hover:text-foreground size-8'
+                >
+                  <RefreshCw
+                    aria-hidden
+                    className={cn(isFetching && 'animate-spin')}
+                  />
+                </TooltipIconButton>
               </>
             ),
           }}

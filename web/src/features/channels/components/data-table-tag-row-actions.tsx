@@ -21,17 +21,12 @@ import { Power, PowerOff, Pencil, Edit } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
-import { Button } from '@/components/ui/button'
+import { TooltipIconButton } from '@/components/TooltipIconButton'
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import type { Row } from '@/lib/console-table'
 
 import { handleEnableTagChannels, handleDisableTagChannels } from '../lib'
@@ -70,21 +65,9 @@ export function DataTableTagRowActions({ row }: DataTableTagRowActionsProps) {
 
   return (
     <div className='-ml-1.5 flex items-center gap-1'>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={handleEditTag}
-              aria-label={t('Edit Tag')}
-            />
-          }
-        >
-          <Edit />
-        </TooltipTrigger>
-        <TooltipContent>{t('Edit Tag')}</TooltipContent>
-      </Tooltip>
+      <TooltipIconButton onClick={handleEditTag} aria-label={t('Edit Tag')}>
+        <Edit />
+      </TooltipIconButton>
 
       <DataTableRowActionMenu ariaLabel={t('Open menu')}>
         {/* Batch Edit */}
