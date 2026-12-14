@@ -300,6 +300,38 @@ func TestAdaptorSwitchesGeminiGenerateContentURLForStream(t *testing.T) {
 	assert.Equal(t, "sk-test", parsedURL.Query().Get("key"))
 }
 
+func TestAdaptorNativeGeminiStreamingURL(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		a := &Adaptor{}
+		info := advancedCustomRelayInfo(&dto.AdvancedCustomConfig{Routes: []dto.AdvancedCustomRoute{{
+			IncomingPath: "/v1beta/models/{model}:generateContent",
+			UpstreamPath: "https://upstream.example/v1beta/models/{model}:generateContent?existing=1",
+			Converter:    relayconvert.ConverterNone,
+		}}})
+		info.RelayMode = relayconstant.RelayModeGemini
+		info.RelayFormat = types.RelayFormatGemini
+		info.RequestURLPath = "/v1beta/models/gemini-2.5-flash:generateContent"
+		info.UpstreamModelName = "gemini-2.5-flash"
+		info.IsStream = stream
+		if stream {
+			info.RequestURLPath = "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"
+		}
+		raw, err := a.GetRequestURL(info)
+		require.NoError(t, err)
+		u, err := url.Parse(raw)
+		require.NoError(t, err)
+		require.Equal(t, "1", u.Query().Get("existing"))
+		require.Equal(t, stream, info.DisablePing)
+		if stream {
+			require.Equal(t, "/v1beta/models/gemini-2.5-flash:streamGenerateContent", u.Path)
+			require.Equal(t, "sse", u.Query().Get("alt"))
+		} else {
+			require.Equal(t, "/v1beta/models/gemini-2.5-flash:generateContent", u.Path)
+			require.Empty(t, u.Query().Get("alt"))
+		}
+	}
+}
+
 func TestAdaptorMatchesGeminiIncomingPathTemplate(t *testing.T) {
 	tests := []struct {
 		name            string
