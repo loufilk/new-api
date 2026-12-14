@@ -57,10 +57,11 @@ func TestOaiResponsesStreamHandlerReportsUpstreamFailure(t *testing.T) {
 		name, event, message, code, clientMessage string
 		wantEvents                                int
 	}{
-		{"grok model error with null code", `{"code":null,"message":"Internal server error from model.","param":null,"type":"error"}`, "Internal server error from model.", "server_error", "upstream request failed (request id: responses-stream-regression)", 2},
-		{"provider error code", `{"type":"error","code":"rate_limit_exceeded","message":"Slow down"}`, "Slow down", "rate_limit_exceeded", "too many requests (request id: responses-stream-regression)", 2},
-		{"native failed without error type", `{"type":"response.failed","response":{"id":"resp_failed","status":"failed","error":{"code":"server_error","message":"Generation failed"}}}`, "Generation failed", "server_error", "upstream request failed (request id: responses-stream-regression)", 1},
-		{"response error", `{"type":"response.error","message":"Generation failed"}`, "Generation failed", "server_error", "upstream request failed (request id: responses-stream-regression)", 2},
+		{"grok model error with null code", `{"code":null,"message":"Internal server error from model.","param":null,"type":"error"}`, "Internal server error from model.", "server_error", "Internal server error from model. (request id: responses-stream-regression)", 2},
+		{"provider error code", `{"type":"error","code":"rate_limit_exceeded","message":"Slow down"}`, "Slow down", "rate_limit_exceeded", "Slow down (request id: responses-stream-regression)", 2},
+		{"native failed without error type", `{"type":"response.failed","response":{"id":"resp_failed","status":"failed","error":{"code":"server_error","message":"Generation failed"}}}`, "Generation failed", "server_error", "Generation failed (request id: responses-stream-regression)", 1},
+		{"response error", `{"type":"response.error","message":"Generation failed"}`, "Generation failed", "server_error", "Generation failed (request id: responses-stream-regression)", 2},
+		{"transport details", `{"type":"response.failed","response":{"status":"failed","error":{"code":"server_error","message":"dial tcp 192.0.2.24:8443: i/o timeout","metadata":{"provider":"unknown-merchant"}}}}`, "dial tcp 192.0.2.24:8443: i/o timeout", "server_error", "Network connection failed or server not responding (request id: responses-stream-regression)", 1},
 		{"cancelled response", `{"type":"response.cancelled","response":{"status":"cancelled"}}`, "upstream response stream failed: response.cancelled", "server_error", "", 1},
 	}
 	for _, tc := range cases {
@@ -81,9 +82,11 @@ func TestOaiResponsesStreamHandlerReportsUpstreamFailure(t *testing.T) {
 			assert.NotContains(t, w.Body.String(), "event: response.completed")
 			events := responsesStreamEvents(t, w.Body.String())
 			require.Len(t, events, tc.wantEvents)
-			assert.NotContains(t, w.Body.String(), "Internal server error from model.")
-			assert.NotContains(t, w.Body.String(), "Slow down")
-			assert.NotContains(t, w.Body.String(), "Generation failed")
+			assert.NotContains(t, w.Body.String(), "192.0.2.24")
+			assert.NotContains(t, w.Body.String(), "unknown-merchant")
+			if tc.clientMessage != "" {
+				assert.Equal(t, tc.wantEvents, strings.Count(w.Body.String(), tc.clientMessage), "each error event carries the diagnostic and exactly one local ID")
+			}
 			if tc.wantEvents == 2 {
 				last := events[1]
 				assert.Equal(t, "response.failed", last.Type)
@@ -124,7 +127,7 @@ func TestOaiResponsesStreamHandlerRejectsFailedResponseStatus(t *testing.T) {
 					wantType = "response.cancelled"
 				}
 				assert.Equal(t, wantType, events[0].Type)
-				assert.NotContains(t, w.Body.String(), "Generation failed")
+				assert.Contains(t, w.Body.String(), "Generation failed (request id: responses-stream-regression)")
 			})
 		}
 	}

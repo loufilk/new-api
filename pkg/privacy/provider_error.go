@@ -82,7 +82,10 @@ func restoreProviderFrame(c *gin.Context, raw, clean []byte) []byte {
 		typ := gjson.GetBytes(raw, path+"type").Str
 		code := gjson.GetBytes(raw, path+"code").Str
 		_, ok := clientSafeErrorTypes[typ]
-		if !ok && !isProviderCategory(typ) && !isProviderCategory(code) && !IsSafeErrorCode(code) && typ != "<nil>" {
+		// A Responses error can be flat and contain no code. The caller
+		// already checked the server-owned explicit-rejection marker.
+		flatError := path == "" && isErrorEventType(typ)
+		if !flatError && !ok && !isProviderCategory(typ) && !isProviderCategory(code) && !IsSafeErrorCode(code) && typ != "<nil>" {
 			continue
 		}
 		if v, err := sjson.SetBytes(clean, path+"message", providerText(c, msg.Str, old.Str)); err == nil {
