@@ -19,9 +19,9 @@ For commercial licensing, please contact support@quantumnous.com
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
+import { Button } from '@/components/ui/button'
 import type { WalletPageProps } from '@/extensions/wallet'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
@@ -63,7 +63,7 @@ export function Wallet(props: WalletPageProps) {
   const { t } = useTranslation()
   const [user, setUser] = useState<UserWalletData | null>(null)
   const [userLoading, setUserLoading] = useState(true)
-  const [topupAmount, setTopupAmount] = useState(0)
+  const [enteredAmount, setTopupAmount] = useState<number | null>(null)
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
   const [selectedPaymentMethod, setSelectedPaymentMethod] =
     useState<PaymentMethod>()
@@ -169,16 +169,16 @@ export function Wallet(props: WalletPageProps) {
   }, [fetchUser])
 
   const paymentSelectionRef = useRef(0)
-  const topupAmountInitializedRef = useRef(false)
+  const initialQuoteRequested = useRef(false)
   const refreshBalancesPromiseRef = useRef<Promise<void> | null>(null)
+  const topupAmount = enteredAmount ?? getMinTopupAmount(topupInfo)
+  const paymentType =
+    selectedPaymentMethod?.type || getDefaultPaymentType(topupInfo)
   useEffect(() => {
-    if (!topupInfo || topupAmountInitializedRef.current) return
-
-    topupAmountInitializedRef.current = true
-    const minTopup = getMinTopupAmount(topupInfo)
-    setTopupAmount(minTopup)
-    void calculatePaymentAmount(minTopup, getDefaultPaymentType(topupInfo))
-  }, [topupInfo, calculatePaymentAmount])
+    if (!paymentType || initialQuoteRequested.current) return
+    initialQuoteRequested.current = true
+    void calculatePaymentAmount(topupAmount, paymentType)
+  }, [topupAmount, paymentType, calculatePaymentAmount])
 
   const refreshBalances = useCallback(async () => {
     if (refreshBalancesPromiseRef.current) {
@@ -213,17 +213,12 @@ export function Wallet(props: WalletPageProps) {
     }
   }, [refreshBalances])
 
-  const getCurrentPaymentType = useCallback(
-    () => selectedPaymentMethod?.type || getDefaultPaymentType(topupInfo),
-    [selectedPaymentMethod, topupInfo]
-  )
-
   const handleSelectPreset = (preset: PresetAmount) => {
     paymentSelectionRef.current += 1
     setPaymentLoading(null)
     setTopupAmount(preset.value)
     setSelectedPreset(preset.value)
-    void calculatePaymentAmount(preset.value, getCurrentPaymentType())
+    if (paymentType) void calculatePaymentAmount(preset.value, paymentType)
   }
 
   const handleTopupAmountChange = (amount: number) => {
@@ -231,7 +226,7 @@ export function Wallet(props: WalletPageProps) {
     setPaymentLoading(null)
     setTopupAmount(amount)
     setSelectedPreset(null)
-    void calculatePaymentAmount(amount, getCurrentPaymentType())
+    if (paymentType) void calculatePaymentAmount(amount, paymentType)
   }
 
   const handlePaymentMethodSelect = async (method: PaymentMethod) => {
