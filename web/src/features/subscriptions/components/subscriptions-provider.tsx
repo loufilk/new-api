@@ -16,14 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
+import { Navigate } from '@tanstack/react-router'
 import React, { useState } from 'react'
 
-import {
-  getOptionValue,
-  useSystemOptions,
-} from '@/features/system-settings/hooks/use-system-options'
 import useDialogState from '@/hooks/use-dialog'
+import { ROLE } from '@/lib/roles'
+import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
+import { getSubscriptionCompliance } from '../api'
 import type { PlanRecord, SubscriptionsDialogType } from '../types'
 
 const CURRENT_COMPLIANCE_TERMS_VERSION = 'v1'
@@ -49,15 +51,25 @@ export function SubscriptionsProvider({
   const [open, setOpen] = useDialogState<SubscriptionsDialogType>(null)
   const [currentRow, setCurrentRow] = useState<PlanRecord | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
-  const { data } = useSystemOptions()
-  const complianceOptions = getOptionValue(data?.data, {
-    'payment_setting.compliance_confirmed': false,
-    'payment_setting.compliance_terms_version': '',
+  const user = useAuthStore((state) => state.auth.user)
+  const isAdmin = (user?.role ?? ROLE.GUEST) >= ROLE.ADMIN
+  const compliance = useQuery({
+    queryKey: ['admin-subscription-compliance', user?.id],
+    enabled: isAdmin,
+    meta: { redirectOnInternalServerError: false },
+    queryFn: async () => {
+      const result = requireServerSuccess(await getSubscriptionCompliance())
+      return (
+        result.success === true &&
+        result.data?.payment_compliance_confirmed === true &&
+        result.data.payment_compliance_terms_version ===
+          CURRENT_COMPLIANCE_TERMS_VERSION
+      )
+    },
   })
-  const complianceConfirmed =
-    complianceOptions['payment_setting.compliance_confirmed'] &&
-    complianceOptions['payment_setting.compliance_terms_version'] ===
-      CURRENT_COMPLIANCE_TERMS_VERSION
+  if (!isAdmin) return <Navigate to='/403' replace />
+
+  const complianceConfirmed = compliance.isSuccess && compliance.data === true
 
   const triggerRefresh = () => setRefreshTrigger((prev) => prev + 1)
 
