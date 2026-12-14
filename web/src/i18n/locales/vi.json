@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Users are not charged when the upstream returns nothing. If the upstream still bills, you pay.": "Không tính phí người dùng khi upstream không trả về gì. Nếu upstream vẫn tính phí, bạn sẽ phải trả.",
+    "The upstream may still bill; you cover the loss yourself": "Upstream có thể vẫn tính phí; bạn phải tự chịu khoản lỗ",
+    "OK, I understand the risk of loss": "Đồng ý, tôi đã hiểu rủi ro thua lỗ",
+    "No-output failure": "Lỗi không có đầu ra",
+    "Don't charge failures without output?": "Không tính phí các yêu cầu lỗi không có đầu ra?",
+    "Don't charge failures without output": "Không tính phí lỗi không có đầu ra",
     "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "Mỗi yêu cầu chỉ tính phí một lần, kể cả khi tạo nhiều ảnh. Để tính phí theo từng ảnh, hãy nhân giá với image_count.",
     "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.": "Giới hạn tính theo tổng số lần mua của mỗi người dùng, kể cả khi gói đã hết hạn. Đặt 0 để không giới hạn.",
     "OpenAI Responses to Anthropic Messages": "OpenAI Responses sang Anthropic Messages",

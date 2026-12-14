@@ -75,7 +75,6 @@ import { cn } from '@/lib/utils'
 
 import { AuditDetailFields } from '../../audit/components/audit-detail-fields'
 import type { UsageLog } from '../../data/schema'
-import { getLogGroupPrice } from '../../lib/group-price'
 import {
   parseLogOther,
   getParamOverrideActionLabel,
@@ -91,6 +90,7 @@ import {
   renderAuditContent,
   renderLogContent,
 } from '../../lib/format'
+import { getLogGroupPrice } from '../../lib/group-price'
 import { buildQuotaAuditOperation } from '../../lib/quota-audit-operation'
 import {
   getLogTypeConfig,
@@ -126,8 +126,9 @@ function timingTextColorClass(
 }
 
 function formatRatio(ratio: number | undefined): string {
-  if (typeof ratio === 'number' && ratio > 0 && ratio < 0.0001)
+  if (typeof ratio === 'number' && ratio > 0 && ratio < 0.0001) {
     return String(ratio)
+  }
   if (ratio == null) return '-'
   return ratio.toFixed(4)
 }
@@ -541,7 +542,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
   const firstTimingMs =
     other?.first_downstream_content_ms ??
     (other?.frt != null && other.frt > 0 ? other.frt : null)
-  const typeConfig = getLogTypeConfig(props.log.type)
+  const typeConfig = getLogTypeConfig(props.log.type, other)
 
   const isViolation = isViolationFeeLog(other)
   const isRefund = props.log.type === 6

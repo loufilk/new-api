@@ -341,6 +341,7 @@ const SENSITIVE_FORM_FIELDS = [
   'http_protocol',
   'http2_connection_shards',
   'tls_insecure_skip_verify',
+  'no_charge_empty_failure',
   'pass_through_body_enabled',
   'responses_websocket_enabled',
   'system_prompt',
@@ -4370,14 +4371,18 @@ export function ChannelMutateDrawer({
                           : []),
                         {
                           value: 'https://ark.cn-beijing.volces.com',
-                          label: t('https://ark.cn-beijing.volces.com'),
+                          label: 'https://ark.cn-beijing.volces.com',
                         },
                         {
                           value: 'https://ark.ap-southeast.bytepluses.com',
-                          label: t('https://ark.ap-southeast.bytepluses.com'),
+                          label: 'https://ark.ap-southeast.bytepluses.com',
                         },
                       ]}
-                      onValueChange={field.onChange}
+                      onValueChange={(value) => {
+                        // Removing the legacy Coding Plan option also fires a
+                        // null change. Keep the newly selected HTTPS endpoint.
+                        if (value) field.onChange(value)
+                      }}
                       value={field.value || 'https://ark.cn-beijing.volces.com'}
                     >
                       <FormControl>
@@ -4393,10 +4398,10 @@ export function ChannelMutateDrawer({
                             </SelectItem>
                           )}
                           <SelectItem value='https://ark.cn-beijing.volces.com'>
-                            {t('https://ark.cn-beijing.volces.com')}
+                            https://ark.cn-beijing.volces.com
                           </SelectItem>
                           <SelectItem value='https://ark.ap-southeast.bytepluses.com'>
-                            {t('https://ark.ap-southeast.bytepluses.com')}
+                            https://ark.ap-southeast.bytepluses.com
                           </SelectItem>
                         </SelectGroup>
                       </SelectContent>

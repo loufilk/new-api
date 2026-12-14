@@ -73,7 +73,7 @@ export function CommonLogMobileCard<TData extends object>(props: {
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
   const model = formatModelName(log, isAdminView)
-  const config = getLogTypeConfig(log.type)
+  const config = getLogTypeConfig(log.type, other)
   const group = log.group || other?.group || ''
   const { ratio: groupRatio, label: groupRatioLabel } = getLogGroupPrice(other)
   const fields: Record<FieldName, LogField> = {

@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Users are not charged when the upstream returns nothing. If the upstream still bills, you pay.": "上游什么都没返回时不向用户扣费。上游照样收费的话，由你承担。",
+    "The upstream may still bill; you cover the loss yourself": "上游可能收费，你需要自行承担亏损",
+    "OK, I understand the risk of loss": "确定，我已知晓亏损风险",
+    "No-output failure": "无输出失败",
+    "Don't charge failures without output?": "开启无输出失败不扣费？",
+    "Don't charge failures without output": "无输出失败不扣费",
     "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "一次请求生成多张图片也只计费一次。如需按张计费，请将价格乘以 image_count。",
     "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.": "按用户累计限购，套餐过期后仍计入。0 表示不限。",
     "OpenAI Responses to Anthropic Messages": "OpenAI Responses 转 Anthropic Messages",

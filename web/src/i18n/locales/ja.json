@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Users are not charged when the upstream returns nothing. If the upstream still bills, you pay.": "上流が何も返さない場合、ユーザーには課金しません。それでも上流が課金する場合はあなたの負担です。",
+    "The upstream may still bill; you cover the loss yourself": "上流が課金する可能性があり、その損失はご自身の負担になります",
+    "OK, I understand the risk of loss": "OK、損失のリスクを理解しました",
+    "No-output failure": "出力なしの失敗",
+    "Don't charge failures without output?": "出力なしで失敗したリクエストを課金しないようにしますか？",
+    "Don't charge failures without output": "出力なしの失敗は課金しない",
     "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "複数の画像を生成しても、1 リクエストにつき 1 回分の料金です。画像ごとに課金するには、価格に image_count を掛けてください。",
     "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.": "ユーザーごとの累計購入回数です。期限切れのプランも含みます。0 は無制限です。",
     "OpenAI Responses to Anthropic Messages": "OpenAI Responses から Anthropic Messages",
