@@ -25,6 +25,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -137,18 +138,19 @@ afterEach(async () => {
     await client.cancelQueries()
     client.clear()
   }
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   setViewportWidth(originalInnerWidth)
 })
 
 describe('AppHeader mobile navigation entry', () => {
-  test('the entry is mobile-only and opens the navigation drawer', async () => {
+  test('the entry opens the navigation drawer before its width is known', async () => {
     const user = userEvent.setup()
     await renderHeader()
 
     const trigger = screen.getByRole('button', { name: 'Open menu' })
-    expect(trigger.className).toContain('lg:hidden')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('navigation')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
 
     await user.click(trigger)
 
@@ -157,6 +159,67 @@ describe('AppHeader mobile navigation entry', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     // The desktop navigation stays in the document for large viewports.
     expect(document.querySelector('nav')).toBeInTheDocument()
+  })
+
+  test('restores focus after the drawer grows into an inline menu', async () => {
+    const callbacks = new Set<() => void>()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe(target: Element) {
+          if (target.contains(document.querySelector('header nav'))) {
+            callbacks.add(this.callback)
+          }
+        }
+        disconnect() {
+          callbacks.delete(this.callback)
+        }
+        unobserve() {}
+      }
+    )
+    const user = userEvent.setup()
+    await renderHeader()
+    const trigger = screen.getByRole('button', { name: 'Open menu' })
+    const row = screen.getByRole('navigation', { hidden: true }).parentElement
+    const slot = trigger.parentElement
+    const logo = screen.getByRole('link', { name: 'Go to home' })
+    const brand = logo.parentElement
+    if (!brand || !slot || !row) {
+      throw new Error('Missing header measurement boxes')
+    }
+    brand.style.minWidth = '80px'
+    vi.spyOn(brand, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 80, 28)
+    )
+    vi.spyOn(slot, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 320, 28)
+    )
+    const rect = vi.spyOn(row, 'getBoundingClientRect')
+    const resize = (width: number) => {
+      rect.mockReturnValue(new DOMRect(0, 0, width, 28))
+      act(() => {
+        for (const callback of callbacks) callback()
+      })
+    }
+    resize(320.5)
+    await user.click(trigger)
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() =>
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    )
+    resize(320)
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    )
+    const first = within(screen.getByRole('navigation')).getAllByRole('link')[0]
+    expect(first).toHaveFocus()
+    resize(320.5)
+    expect(trigger).toHaveFocus()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    resize(320)
+    expect(first).toHaveFocus()
   })
 
   test('the drawer keeps focus inside while open and restores it on Escape', async () => {

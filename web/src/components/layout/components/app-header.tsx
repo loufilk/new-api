@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Menu } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -130,9 +130,54 @@ export function AppHeader({
   const { systemName, loading } = useSystemConfig()
   const user = useAuthStore((state) => state.auth.user)
 
+  const brandRef = useRef<HTMLDivElement>(null)
+  const slotRef = useRef<HTMLDivElement>(null)
+  const linksRef = useRef<HTMLDivElement>(null)
+  const [compact, setCompact] = useState(true)
+  const moveFocus = useRef(false)
+  const hasNav = showTopNav && rightContent == null
+
   useEffect(() => {
-    if (openMobile) setMobileNavOpen(false)
-  }, [openMobile])
+    const brand = brandRef.current
+    const slot = slotRef.current
+    const row = linksRef.current
+    if (!hasNav || !brand || !slot || !row) return
+    if (moveFocus.current && !mobileNavOpen && !openMobile) {
+      const target = compact
+        ? slot.querySelector<HTMLElement>('[data-slot="mobile-nav-trigger"]')
+        : row.querySelector<HTMLElement>(
+            'nav a[href]:not([aria-disabled="true"])'
+          )
+      const fallback = target ?? brand.querySelector('a')
+      fallback?.focus({ preventScroll: true })
+    }
+    moveFocus.current = false
+    if (typeof ResizeObserver === 'undefined') return
+
+    // Brand and slot exchange space. Their sum does not change when the
+    // drawer trigger replaces the links, so folding cannot cause a resize loop.
+    const observer = new ResizeObserver(() => {
+      const reserve = Number.parseFloat(getComputedStyle(brand).minWidth) || 0
+      const available =
+        brand.getBoundingClientRect().width +
+        slot.getBoundingClientRect().width -
+        reserve
+      const needed = row.getBoundingClientRect().width
+      // Leave a fractional dead band when zoom rounds the two layouts differently.
+      const next = needed === 0 || needed > available + (compact ? 0 : 0.125)
+      if (next === compact) return
+      moveFocus.current =
+        !mobileNavOpen && slot.contains(document.activeElement)
+      setCompact(next)
+    })
+    observer.observe(brand)
+    observer.observe(slot)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [hasNav, compact, mobileNavOpen, openMobile, user?.role])
+
+  if (openMobile && mobileNavOpen) setMobileNavOpen(false)
+  const showDrawerTrigger = compact || mobileNavOpen
 
   const openMobileNavigation = () => {
     setOpenMobile(false)
@@ -141,8 +186,11 @@ export function AppHeader({
 
   return (
     <>
-      <Header>
-        <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1'>
+      <Header className='[--header-unit:var(--spacing)] max-[24rem]:[&>div]:[--spacing:min(var(--header-unit),1.25vw)]'>
+        <div
+          ref={brandRef}
+          className='@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-10 lg:has-[button]:min-w-19'
+        >
           <SystemBrand variant='inline' />
           <SystemUpdateAction presentation='version' />
         </div>
@@ -152,14 +200,14 @@ export function AppHeader({
         ) : null}
 
         {rightContent ?? (
-          <div className='ms-auto flex shrink-0 items-center gap-1 sm:gap-2'>
+          <div className='ms-auto flex min-w-0 items-center gap-1 sm:gap-2'>
             {showTopNav && (
-              <>
+              <div ref={slotRef} className='flex min-w-0 items-center'>
                 <Button
                   type='button'
                   variant='ghost'
                   size='icon-sm'
-                  className='lg:hidden'
+                  className={showDrawerTrigger ? undefined : 'lg:hidden'}
                   onClick={openMobileNavigation}
                   aria-label={t('Open menu')}
                   aria-expanded={mobileNavOpen}
@@ -168,13 +216,26 @@ export function AppHeader({
                 >
                   <Menu className='size-4' aria-hidden='true' />
                 </Button>
-                <div className='me-1 hidden lg:block'>
-                  <TopNav links={links} />
+                <div
+                  inert={showDrawerTrigger}
+                  aria-hidden={showDrawerTrigger}
+                  className={
+                    showDrawerTrigger
+                      ? 'invisible w-0 overflow-clip'
+                      : 'min-w-0 overflow-clip [overflow-clip-margin:4px]'
+                  }
+                >
+                  <div ref={linksRef} className='hidden w-max pe-1 lg:block'>
+                    <TopNav
+                      links={links}
+                      className='xl:space-x-4 2xl:space-x-6'
+                    />
+                  </div>
                 </div>
-              </>
+              </div>
             )}
             {showSearch && (
-              <Search className='w-8 flex-none [&>span]:hidden sm:[&>span]:inline' />
+              <Search className='w-8 flex-none xl:w-52 2xl:w-64 [&>span]:hidden sm:[&>span]:inline' />
             )}
             {showNotifications && (
               <NotificationPopover
@@ -199,7 +260,11 @@ export function AppHeader({
       {showTopNav && (
         <MobileDrawer
           isOpen={mobileNavOpen}
-          onClose={() => setMobileNavOpen(false)}
+          onClose={() => {
+            // A wide layout can replace the trigger before Drawer restores focus.
+            moveFocus.current = !compact
+            setMobileNavOpen(false)
+          }}
           homeUrl={extensionPublicHomeUrl()}
           displayLogo={
             <HeaderLogo
