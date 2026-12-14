@@ -8,7 +8,8 @@ receiving address never belongs in New API.
 - Managed migration adds only `usdt_top_up_configs` and `usdt_top_up_orders`.
   No historical wallet or fiat orders are rebuilt. Keep these tables on
   rollback. Drain/reconcile admitted orders before rolling back to a binary
-  without the USDT webhook.
+  without the USDT webhook. **After migration and before enabling or upgrading
+  receipt lookup, complete the [PostgreSQL index step](#receipt-indexes).**
 - Orders and limits are in CNY. Each CNY of principal yields one internal wallet unit
   (`common.QuotaPerUnit` stored quota). The exact conversion is frozen in the
   order. Displayed units depend on site currency/quota settings; ensure staging
@@ -40,6 +41,30 @@ receiving address never belongs in New API.
   request reference for support, and do not send another payment. This lookup
   also works after the payment network is disabled and beyond the latest 50
   entries shown in history.
+
+## Receipt indexes
+
+For PostgreSQL, use a separate psql session against the approved **primary**
+database after the order table exists. Set the expected database and schema
+explicitly. First verify; on a new installation or upgrade, inspect existing
+index definitions and obtain approval for the install command if missing:
+
+```sh
+psql -X -v usdt_db="$EXPECTED_DB" -v usdt_schema="$EXPECTED_SCHEMA" -f ops/upgrade/usdt-receipt-indexes.sql
+psql -X -v usdt_db="$EXPECTED_DB" -v usdt_schema="$EXPECTED_SCHEMA" -v usdt_install=on -f ops/upgrade/usdt-receipt-indexes.sql
+```
+
+Require successful verification for rollout. Never use a transaction wrapper
+or IM21/AutoMigrate: ordinary index builds block order writes. Run one installer
+at a time, budget disk and I/O, monitor lock waits and replication lag. Failed
+concurrent builds can leave invalid indexes; inspect and repair separately,
+never drop by name automatically. Leave both indexes in place on app rollback.
+
+The existing user-leading index cannot order all users. The second, partial
+tree skips settled history when review candidates are sparse, at the cost of
+index maintenance on status changes. It does not freeze time: recent creates
+and unexpired confirmations are still filtered before the 50-row limit.
+Recheck both plans with representative data. Limit 50 does not bound reads.
 
 ## Provider and staging
 
