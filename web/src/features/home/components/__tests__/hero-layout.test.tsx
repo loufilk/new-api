@@ -23,11 +23,12 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { Hero } from '../sections/hero'
 
 it('keeps mobile CJK phrases together but allows overlong translations to wrap', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   const router = createRouter({
     routeTree: createRootRoute({ component: () => <Hero docsUrl='/help' /> }),
     history: createMemoryHistory({ initialEntries: ['/'] }),

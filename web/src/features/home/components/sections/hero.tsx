@@ -109,7 +109,7 @@ export function Hero(props: HeroProps) {
           </div>
 
           <h1
-            className='landing-animate-fade-up text-[clamp(2.25rem,4.5vw,3.25rem)] leading-[1.15] font-bold tracking-tight max-sm:break-keep max-sm:wrap-anywhere'
+            className='landing-animate-fade-up text-[clamp(2.25rem,4.5vw,3.25rem)] leading-[1.15] font-bold tracking-tight max-sm:wrap-anywhere max-sm:break-keep'
             style={{ animationDelay: '60ms' }}
           >
             {t('Unified API Gateway for')}
