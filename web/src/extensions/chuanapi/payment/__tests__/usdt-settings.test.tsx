@@ -17,12 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
+import { USDT_ADMIN_QUERY_KEY } from '../usdt-settings-api'
 import { UsdtSettingsSection } from '../usdt-settings-section'
 
 const policy = {
@@ -54,7 +55,7 @@ function renderUsdt(
       <UsdtSettingsSection complianceConfirmed={options.compliance ?? true} />
     </QueryClientProvider>
   )
-  return { user: userEvent.setup(), get }
+  return { user: userEvent.setup(), get, client }
 }
 
 const trigger = () => screen.getByRole('button', { name: 'USDT recharge' })
@@ -110,6 +111,53 @@ describe('administrator USDT recharge settings', () => {
     await user.click(save)
     await waitFor(() => expect(save).toBeDisabled())
     expect(put).toHaveBeenCalledExactlyOnceWith('/api/option/usdt', expected)
+  })
+
+  it('keeps a saved policy when an older refresh finishes after the write', async () => {
+    const { user, get, client } = renderUsdt()
+    const saved = { ...policy, min_amount: '22.50' }
+    const put = vi.spyOn(api, 'put').mockResolvedValue({
+      data: { success: true, data: saved },
+    })
+    await user.click(trigger())
+    const form = within(await settings())
+    const minimum = form.getByRole('textbox', {
+      name: 'Minimum recharge (CNY)',
+    })
+    await user.clear(minimum)
+    await user.type(minimum, '22.5')
+    await user.click(trigger())
+
+    // Emulate a transport that delivers its old snapshot even after cancellation.
+    let finishRefresh!: () => void
+    get.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRefresh = () =>
+            resolve({ data: { success: true, data: policy } })
+        })
+    )
+    await user.click(trigger())
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+    const save = form.getByRole('button', { name: 'Save USDT settings' })
+    await user.click(save)
+    await waitFor(() => expect(minimum).toHaveValue('22.50'))
+    expect(put).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      finishRefresh()
+    })
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(client.getQueryData(USDT_ADMIN_QUERY_KEY)).toEqual(saved)
+    expect(minimum).toHaveValue('22.50')
+    expect(save).toBeDisabled()
+
+    // Only the obsolete refresh was discarded, not subsequent server changes.
+    get.mockResolvedValueOnce({
+      data: { success: true, data: { ...saved, min_amount: '31.00' } },
+    })
+    await user.click(trigger())
+    await user.click(trigger())
+    await waitFor(() => expect(minimum).toHaveValue('31.00'))
   })
 
   it.each([

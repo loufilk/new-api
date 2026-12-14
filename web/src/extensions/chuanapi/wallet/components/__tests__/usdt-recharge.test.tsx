@@ -381,6 +381,68 @@ describe('USDT wallet rail', () => {
     }
   )
 
+  test.each([
+    ['paid', 'Credited'],
+    ['confirming', 'Confirming on chain'],
+    ['review', 'Manual review'],
+    ['expired', 'Expired'],
+    ['failed', 'Failed'],
+  ] as const)(
+    'history reporting %s overrides an older pending detail for the selected order',
+    async (status, label) => {
+      const pending: UsdtOrder = {
+        ...order,
+        network: 'bsc',
+        expires_at: new Date(Date.now() + 900_000).toISOString(),
+      }
+      const other: UsdtOrder = {
+        ...pending,
+        id: 'other-order',
+        amount: '70',
+        status: 'paid',
+      }
+      setServer(true, [other, pending], pending)
+      const { user } = mount()
+      await user.click(
+        await screen.findByRole('button', { name: 'Pay with USDT' })
+      )
+      // Pin the order, so it stays selected even when it stops being live.
+      await user.click(
+        await screen.findByRole('button', { name: /BSC .*CNY 60/ })
+      )
+      await user.click(await screen.findByRole('checkbox'))
+      expect(
+        screen.getByRole('button', { name: 'Copy USDT amount' })
+      ).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Copy address' })).toBeVisible()
+      expect(screen.getByRole('img')).toBeVisible()
+
+      setServer(true, [other, { ...pending, status }], pending)
+      await user.click(screen.getByRole('button', { name: 'Refresh' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      )
+      expect(screen.getByText(label, { selector: 'p' })).toBeVisible()
+      expect(screen.queryByRole('img')).not.toBeInTheDocument()
+      expect(screen.queryByText('Receiving address')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /Copy USDT amount|Copy address/ })
+      ).not.toBeInTheDocument()
+      expect(calls.post).not.toHaveBeenCalled()
+    }
+  )
+
+  test('a pending history row cannot override a credited detail', async () => {
+    setServer(true, [order], { ...order, status: 'paid' })
+    const { user } = mount()
+    await user.click(
+      await screen.findByRole('button', { name: 'Pay with USDT' })
+    )
+    expect(await screen.findByText('Credited')).toBeVisible()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(calls.post).not.toHaveBeenCalled()
+  })
+
   test('validates exact two-decimal principal bounds', () => {
     expect(withinCnyLimits('10.00', '10', '25.50')).toBe(true)
     expect(withinCnyLimits('25.51', '10', '25.50')).toBe(false)
