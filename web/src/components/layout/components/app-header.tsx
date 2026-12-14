@@ -207,7 +207,7 @@ export function AppHeader({
                   type='button'
                   variant='ghost'
                   size='icon-sm'
-                  className={showDrawerTrigger ? undefined : 'lg:hidden'}
+                  className={showDrawerTrigger ? undefined : 'hidden'}
                   onClick={openMobileNavigation}
                   aria-label={t('Open menu')}
                   aria-expanded={mobileNavOpen}
@@ -225,10 +225,15 @@ export function AppHeader({
                       : 'min-w-0 overflow-clip [overflow-clip-margin:4px]'
                   }
                 >
-                  <div ref={linksRef} className='hidden w-max pe-1 lg:block'>
+                  {/* Signal the mobile breakpoint with width, not display:none:
+                      hiding a focused link would blur it before ResizeObserver. */}
+                  <div
+                    ref={linksRef}
+                    className='w-0 lg:w-max lg:pe-1 [&>div]:hidden'
+                  >
                     <TopNav
                       links={links}
-                      className='xl:space-x-4 2xl:space-x-6'
+                      className='flex xl:space-x-4 2xl:space-x-6'
                     />
                   </div>
                 </div>

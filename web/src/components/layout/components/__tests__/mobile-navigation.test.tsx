@@ -220,6 +220,10 @@ describe('AppHeader mobile navigation entry', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     resize(320)
     expect(first).toHaveFocus()
+    resize(0)
+    expect(trigger).toHaveFocus()
+    resize(320)
+    expect(first).toHaveFocus()
   })
 
   test('the drawer keeps focus inside while open and restores it on Escape', async () => {
