@@ -1156,7 +1156,8 @@ func (info *RelayInfo) SetFirstResponseTime() {
 }
 
 func (info *RelayInfo) HasSendResponse() bool {
-	return info.FirstResponseTime.After(info.StartTime)
+	// The first event may arrive in the same clock tick as the request.
+	return !info.FirstResponseTime.IsZero() && !info.FirstResponseTime.Before(info.StartTime)
 }
 
 type OriginTaskRef struct {

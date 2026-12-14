@@ -215,6 +215,10 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 	}
 
 	usage, newApiErr := adaptor.DoResponse(c, httpResp, info)
+	if emptyErr := WaiveEmptyStreamFailure(c, info); emptyErr != nil {
+		service.ResetStatusCode(emptyErr, statusCodeMappingStr)
+		return emptyErr
+	}
 	if newApiErr != nil {
 		consumePartialTextStreamQuota(c, info, usage)
 		// reset status code 重置状态码

@@ -111,7 +111,8 @@ func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *t
 // RecordRelayErrorLog writes the error log of a failed relay request when
 // error logs are on. channelId is 0 for a request that reached no channel.
 func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo) {
-	if c == nil || err == nil || !constant.ErrorLogEnabled || !types.IsRecordErrorLog(err) || (err.GetErrorType() == types.ErrorTypeNewAPIError && err.GetErrorCode() == ClientGoneErrorCode) {
+	emptyFailure := relayInfo != nil && relayInfo.StreamStatus.EndedWithoutEvent()
+	if c == nil || err == nil || (!constant.ErrorLogEnabled && !emptyFailure) || !types.IsRecordErrorLog(err) || (err.GetErrorType() == types.ErrorTypeNewAPIError && err.GetErrorCode() == ClientGoneErrorCode) {
 		return
 	}
 	userId := c.GetInt("id")
@@ -120,6 +121,9 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 	tokenId := c.GetInt("token_id")
 	userGroup := c.GetString("group")
 	other := model.NewLogOther()
+	if emptyFailure {
+		other.SetPublic("empty_failure", true)
+	}
 	if c.Request != nil && c.Request.URL != nil {
 		other.SetPublic("request_path", c.Request.URL.Path)
 	}

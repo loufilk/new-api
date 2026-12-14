@@ -106,3 +106,40 @@ func TestSpeedClaudeInterruptedInputIsMeasured(t *testing.T) {
 	assert.Equal(t, 3, usage.PromptTokensDetails.CachedTokens)
 	assert.Zero(t, usage.CompletionTokens)
 }
+
+type failedClaudeWrite struct{ gin.ResponseWriter }
+
+func (failedClaudeWrite) WriteString(string) (int, error) { return 0, io.ErrClosedPipe }
+func (failedClaudeWrite) Write([]byte) (int, error)       { return 0, io.ErrClosedPipe }
+
+func TestClaudeStreamDeliveryMetering(t *testing.T) {
+	for _, frame := range []string{
+		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"not delivered"}}`,
+		`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","name":"not_delivered","id":"t1","input":{}}}`,
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		c.Writer = failedClaudeWrite{c.Writer}
+		info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}, StreamStatus: relaycommon.NewStreamStatus(), RelayFormat: types.RelayFormatClaude, IsStream: true}
+		observed := &ClaudeResponseInfo{}
+		failure := HandleStreamResponseData(c, info, observed, frame)
+		require.NotNil(t, failure)
+		require.Equal(t, service.ClientGoneErrorCode, failure.GetErrorCode())
+		require.Empty(t, observed.ResponseText.String())
+		require.Zero(t, observed.ToolUseCount)
+	}
+}
+func TestClaudeStreamFirstRejectionCanUseNormalRouting(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}, StreamStatus: relaycommon.NewStreamStatus(), RelayFormat: types.RelayFormatClaude, IsStream: true}
+	observed := &ClaudeResponseInfo{}
+	err := HandleStreamResponseData(c, info, observed, `{"type":"error","error":{"type":"overloaded_error","message":"busy"}}`)
+	require.NotNil(t, err)
+	require.True(t, canReturnClaudeFailure(c, info, observed, err))
+	_, returned := FailStream(c, info, observed, err)
+	require.Same(t, err, returned)
+	require.False(t, c.Writer.Written())
+	_, _ = c.Writer.Write([]byte("data: hello\n\n"))
+	require.False(t, canReturnClaudeFailure(c, info, observed, err))
+}

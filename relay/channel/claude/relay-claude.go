@@ -89,6 +89,27 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 	return relayconvert.FormatClaudeResponseInfo(claudeResponse, oaiResponse, claudeInfo)
 }
 
+// Keep provider token counters independent from the output observed by the
+// client. Text, tool arguments and tool counts enter fallback metering only
+// after their protocol frame was written and flushed successfully.
+func prepareClaudeFrame(info *relaycommon.RelayInfo, frame *dto.ClaudeResponse, chat *dto.ChatCompletionsStreamResponse, observed *ClaudeResponseInfo) bool {
+	if frame.Type == "content_block_start" || frame.Type == "content_block_delta" {
+		if chat != nil {
+			chat.Id, chat.Created, chat.Model = observed.ResponseId, observed.Created, observed.Model
+		}
+		return true
+	}
+	countClaudeStreamBillableTools(info, frame)
+	return FormatClaudeResponseInfo(frame, chat, observed)
+}
+
+func deliveredClaudeFrame(info *relaycommon.RelayInfo, frame *dto.ClaudeResponse, observed *ClaudeResponseInfo) {
+	if frame.Type == "content_block_start" || frame.Type == "content_block_delta" {
+		FormatClaudeResponseInfo(frame, nil, observed)
+		countClaudeStreamBillableTools(info, frame)
+	}
+}
+
 func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo, data string) *types.NewAPIError {
 	var claudeResponse dto.ClaudeResponse
 	err := common.UnmarshalJsonStr(data, &claudeResponse)
@@ -113,7 +134,7 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		info.StreamStatus.MarkCompleted()
 	}
 	if info.RelayFormat == types.RelayFormatClaude {
-		FormatClaudeResponseInfo(&claudeResponse, nil, claudeInfo)
+		prepareClaudeFrame(info, &claudeResponse, nil, claudeInfo)
 
 		if claudeResponse.Type == "message_start" {
 			// message_start, 获取usage
@@ -127,7 +148,6 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 				data = patchClaudeMessageDeltaUsageData(data, buildMessageDeltaPatchUsage(&claudeResponse, claudeInfo))
 			}
 		}
-		countClaudeStreamBillableTools(info, &claudeResponse)
 		if err := helper.ClaudeChunkData(c, claudeResponse, data); err != nil {
 			return service.NewRelayClientGoneError(err)
 		}
@@ -141,11 +161,9 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 			return types.NewError(err, types.ErrorCodeBadResponseBody)
 		}
 
-		if !FormatClaudeResponseInfo(&claudeResponse, response, claudeInfo) {
+		if !prepareClaudeFrame(info, &claudeResponse, response, claudeInfo) {
 			return nil
 		}
-
-		countClaudeStreamBillableTools(info, &claudeResponse)
 
 		if response == nil {
 			return nil
@@ -166,14 +184,19 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeBadResponseBody)
 		}
-		if !FormatClaudeResponseInfo(&claudeResponse, nil, claudeInfo) {
+		if !prepareClaudeFrame(info, &claudeResponse, nil, claudeInfo) {
 			return nil
 		}
-		countClaudeStreamBillableTools(info, &claudeResponse)
+		if len(results) == 0 {
+			return nil
+		}
 		if sendErr := sendGeminiStreamResults(c, results); sendErr != nil {
 			return sendErr
 		}
+	} else {
+		return nil
 	}
+	deliveredClaudeFrame(info, &claudeResponse, claudeInfo)
 	return nil
 }
 
@@ -407,6 +430,9 @@ func InterruptedStreamUsage(c *gin.Context, info *relaycommon.RelayInfo, observe
 // FailStream accounts for an interrupted SSE or Bedrock Chat/Messages stream
 // and writes at most one protocol-shaped failure; it never sends a normal end.
 func FailStream(c *gin.Context, info *relaycommon.RelayInfo, observed *ClaudeResponseInfo, failure *types.NewAPIError) (*dto.Usage, *types.NewAPIError) {
+	if canReturnClaudeFailure(c, info, observed, failure) {
+		return nil, failure
+	}
 	usage := InterruptedStreamUsage(c, info, observed, failure)
 	common.SetContextKey(c, constant.ContextKeyStreamErrorHandled, true)
 	if service.RelayRequestCancellation(c) == nil && !info.StreamStatus.ClientGone() {
@@ -554,4 +580,13 @@ func ClaudeHandler(c *gin.Context, resp *http.Response, info *relaycommon.RelayI
 		return nil, handleErr
 	}
 	return claudeInfo.Usage, nil
+}
+
+// A rejection before the first write can still use normal routing. Never
+// retry an ambiguous submission or a stream with native usage evidence.
+func canReturnClaudeFailure(c *gin.Context, info *relaycommon.RelayInfo, observed *ClaudeResponseInfo, failure *types.NewAPIError) bool {
+	if c == nil || c.Writer == nil || c.Writer.Written() || info == nil || observed == nil || observed.StreamStarted || observed.ResponseText.Len() != 0 || dto.HasOpenAIUsageTokens(observed.Usage) || failure == nil || failure.GetErrorCode() == service.ClientGoneErrorCode || service.RelayRequestCancellation(c) != nil || info.StreamStatus.ClientGone() {
+		return false
+	}
+	return common.GetContextKeyBool(c, constant.ContextKeyUpstreamExplicitRejection) || (info.ChannelMeta != nil && info.ChannelSetting.NoChargeEmptyFailure && info.StreamStatus.EndedWithoutEvent())
 }

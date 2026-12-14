@@ -7,6 +7,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/pkg/privacy"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -92,8 +93,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 			info.ObserveResponseModel(claudeResponse.Message.Model)
 			info.UpstreamModelName = claudeResponse.Message.Model
 		}
-		FormatClaudeResponseInfo(&claudeResponse, nil, claudeInfo)
-		countClaudeStreamBillableTools(info, &claudeResponse)
+		prepareClaudeFrame(info, &claudeResponse, nil, claudeInfo)
 		hostedEvents, consumed, err := hostedBridge.Convert(&claudeResponse, state)
 		if err != nil {
 			streamErr = types.NewOpenAIError(err, types.ErrorCodeBadResponse, http.StatusInternalServerError)
@@ -107,6 +107,9 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 			}
 		}
 		if consumed {
+			if len(hostedEvents) > 0 {
+				deliveredClaudeFrame(info, &claudeResponse, claudeInfo)
+			}
 			return
 		}
 
@@ -122,15 +125,21 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 				return
 			}
 		}
+		if len(results) > 0 || len(hostedEvents) > 0 {
+			deliveredClaudeFrame(info, &claudeResponse, claudeInfo)
+		}
 		if claudeResponse.Type == "message_stop" {
 			sr.Done()
 		}
 	})
 	info.StreamStatus.RequireTerminal()
 	failed := func(apiErr *types.NewAPIError) (*dto.Usage, *types.NewAPIError) {
+		if canReturnClaudeFailure(c, info, claudeInfo, apiErr) {
+			return nil, apiErr
+		}
 		failure := apiErr
 		if failure.GetErrorCode() != service.ClientGoneErrorCode && service.RelayRequestCancellation(c) == nil && !info.StreamStatus.ClientGone() {
-			results, _ := state.FailResponsesStream("server_error", failure.Error(), "")
+			results, _ := state.FailResponsesStream("server_error", privacy.ClientOpenAIError(c, failure).Message, "")
 			for _, result := range results {
 				if !sendResult(result) {
 					failure = streamErr

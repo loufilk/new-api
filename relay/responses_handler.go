@@ -77,6 +77,10 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 
 	common.SetContextKey(c, constant.ContextKeyResponsesPartialUsage, false)
 	usage, newAPIError := adaptor.DoResponse(c, httpResp, info)
+	if emptyErr := WaiveEmptyStreamFailure(c, info); emptyErr != nil {
+		service.ResetStatusCode(emptyErr, statusCodeMappingStr)
+		return emptyErr
+	}
 	if newAPIError != nil {
 		partialUsage, _ := usage.(*dto.Usage)
 		if service.IsSpeedBillingSession(info) {

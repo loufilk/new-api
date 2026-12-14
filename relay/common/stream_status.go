@@ -43,9 +43,12 @@ type StreamErrorEntry struct {
 }
 
 type StreamStatus struct {
-	EndReason StreamEndReason
-	EndError  error
-	endOnce   sync.Once
+	noEvent        bool
+	nonEventText   string
+	noEventWritten int
+	EndReason      StreamEndReason
+	EndError       error
+	endOnce        sync.Once
 
 	mu         sync.Mutex
 	Errors     []StreamErrorEntry
@@ -275,4 +278,53 @@ func (s *StreamStatus) Summary() string {
 	}
 	s.mu.Unlock()
 	return b.String()
+}
+
+// MarkNoEvent records that the stream carried no data event, with the start
+// of any other text the upstream sent, such as a JSON error body, and the
+// size of the client response when the stream ended.
+func (s *StreamStatus) MarkNoEvent(nonEventText string, written int) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noEvent = true
+	s.nonEventText = nonEventText
+	s.noEventWritten = written
+}
+
+// WroteAfterNoEvent reports whether the client response grew after a stream
+// without events ended, as when a converting handler closes the client's
+// stream with its own final chunk.
+func (s *StreamStatus) WroteAfterNoEvent(written int) bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.noEvent && written > s.noEventWritten
+}
+
+// EndedWithoutEvent reports whether the upstream ended the stream before
+// sending a single data event. A client that left first does not count,
+// because the upstream may still have been working on the request.
+func (s *StreamStatus) EndedWithoutEvent() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.noEvent && (s.EndReason == StreamEndReasonEOF || s.EndReason == StreamEndReasonDone) && s.response != ResponseOutcomeCancelled
+}
+
+// NonEventText returns what the upstream sent outside SSE events in a stream
+// that carried none.
+func (s *StreamStatus) NonEventText() string {
+	if s == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.nonEventText
 }

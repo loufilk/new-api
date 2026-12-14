@@ -256,6 +256,9 @@ func RefundFailedRequestBilling(c *gin.Context, info *relaycommon.RelayInfo, api
 	if info.Billing != nil {
 		info.Billing.Refund(c)
 	}
+	if apiErr.GetErrorCode() == types.ErrorCodeEmptyResponse && info.ChannelMeta != nil && info.ChannelSetting.NoChargeEmptyFailure && info.StreamStatus.EndedWithoutEvent() {
+		return apiErr
+	}
 	// An unmeasured speed rejection must remain free after the refund, even
 	// when the channel has an optional rejection fee. Keep strict's policy.
 	if !service.IsSpeedBillingSession(info) || c.GetBool(requestBillingUsageObservedKey) {
@@ -444,4 +447,21 @@ func preserveUnknownRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) 
 	// The service logs any failed durable admission with the frozen request ID.
 	// This diagnostic describes a review requirement, never a successful close.
 	logger.LogError(c, "billing usage unavailable after upstream delivery; manual reconciliation required")
+}
+
+// WaiveEmptyStreamFailure applies only to a clean upstream end with no data
+// events. Timeouts, cancellations and pending submissions stay on the existing
+// reconciliation path. Never forward an untrusted non-SSE body to clients.
+func WaiveEmptyStreamFailure(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	if c == nil || info == nil || info.ChannelMeta == nil || !info.ChannelSetting.NoChargeEmptyFailure || !info.StreamStatus.EndedWithoutEvent() || info.StreamStatus.ClientGone() ||
+		service.RelayRequestCancellation(c) != nil || common.GetContextKeyBool(c, constant.ContextKeyUpstreamSubmissionPending) ||
+		common.GetContextKeyBool(c, constant.ContextKeyUpstreamResponseUsageIncomplete) || c.GetBool(requestBillingDeliveryUnknownKey) || c.GetBool(requestBillingUsageObservedKey) {
+		return nil
+	}
+	common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+	var opts []types.NewAPIErrorOptions
+	if info.StreamStatus.WroteAfterNoEvent(c.Writer.Size()) || common.GetContextKeyBool(c, constant.ContextKeyStreamErrorHandled) || common.GetContextKeyBool(c, constant.ContextKeyResponsesStreamErrorHandled) {
+		opts = append(opts, types.ErrOptionWithSkipRetry())
+	}
+	return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgRelayUpstreamNoOutput)), types.ErrorCodeEmptyResponse, http.StatusBadGateway, opts...)
 }
