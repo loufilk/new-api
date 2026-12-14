@@ -299,8 +299,12 @@ func TestResponsesStreamEventToChatChunksCustomToolAndReasoning(t *testing.T) {
 
 	require.Len(t, chunks, 5)
 	assert.Equal(t, "thinking", chunks[1].Choices[0].Delta.GetReasoningContent())
-	assert.Equal(t, "apply_patch", chunks[2].Choices[0].Delta.ToolCalls[0].Function.Name)
-	assert.Equal(t, "patch body", chunks[3].Choices[0].Delta.ToolCalls[0].Function.Arguments)
+	assert.Equal(t, dto.CustomType, chunks[2].Choices[0].Delta.ToolCalls[0].Type)
+	require.NotNil(t, chunks[2].Choices[0].Delta.ToolCalls[0].Custom)
+	assert.Equal(t, "apply_patch", chunks[2].Choices[0].Delta.ToolCalls[0].Custom.Name)
+	assert.Equal(t, dto.CustomType, chunks[3].Choices[0].Delta.ToolCalls[0].Type)
+	require.NotNil(t, chunks[3].Choices[0].Delta.ToolCalls[0].Custom)
+	assert.Equal(t, "patch body", chunks[3].Choices[0].Delta.ToolCalls[0].Custom.Input)
 	require.NotNil(t, chunks[4].Choices[0].FinishReason)
 	assert.Equal(t, "content_filter", *chunks[4].Choices[0].FinishReason)
 }
@@ -601,7 +605,12 @@ func TestResponsesCustomToolSnapshotsPreserveInput(t *testing.T) {
 			require.NoError(t, err)
 			calls := chat.Choices[0].Message.ParseToolCalls()
 			require.Len(t, calls, 1)
-			assert.Equal(t, input, calls[0].Function.Arguments)
+			require.Equal(t, dto.CustomType, calls[0].Type)
+			require.NotNil(t, calls[0].Custom)
+			custom, err := kitutil.Any2Type[dto.CustomToolCallResponse](calls[0].Custom)
+			require.NoError(t, err)
+			assert.Equal(t, "exec", custom.Name)
+			assert.Equal(t, input, custom.Input)
 			claude, _, err := ResponsesResponseToClaudeMessagesResponse(response)
 			require.NoError(t, err)
 			require.Len(t, claude.Content, 1)
@@ -647,7 +656,9 @@ func TestResponsesCustomToolStreamSnapshotsPreserveInputOnce(t *testing.T) {
 						for _, chunk := range chunks {
 							for _, choice := range chunk.Choices {
 								for _, call := range choice.Delta.ToolCalls {
-									chatInput.WriteString(call.Function.Arguments)
+									require.Equal(t, dto.CustomType, call.Type)
+									require.NotNil(t, call.Custom)
+									chatInput.WriteString(call.Custom.Input)
 								}
 							}
 						}

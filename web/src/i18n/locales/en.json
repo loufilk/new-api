@@ -1,5 +1,8 @@
 {
   "translation": {
+    "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.",
+    "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.": "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.",
+    "OpenAI Responses to Anthropic Messages": "OpenAI Responses to Anthropic Messages",
     "Global speed-first mode": "Global speed-first mode",
     "All accounts use speed-first billing for new requests, including the first request from a new account.": "All accounts use speed-first billing for new requests, including the first request from a new account.",
     "Show the channel status link in the header.": "Show the channel status link in the header.",
@@ -7406,7 +7409,7 @@
     "Reset Passkey for {{username}}? The user will need to register a new Passkey before using passwordless login.": "Reset Passkey for {{username}}? The user will need to register a new Passkey before using passwordless login.",
     "Reset password": "Reset password",
     "Reset Period": "Reset Period",
-    "Reset prices": "Reset prices",
+    "Reset prices": "Reset all model prices",
     "Reset quota": "Reset quota",
     "Reset ratios": "Reset ratios",
     "Reset Stats": "Reset Stats",

@@ -1,5 +1,8 @@
 {
   "translation": {
+    "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "Mỗi yêu cầu chỉ tính phí một lần, kể cả khi tạo nhiều ảnh. Để tính phí theo từng ảnh, hãy nhân giá với image_count.",
+    "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.": "Giới hạn tính theo tổng số lần mua của mỗi người dùng, kể cả khi gói đã hết hạn. Đặt 0 để không giới hạn.",
+    "OpenAI Responses to Anthropic Messages": "OpenAI Responses sang Anthropic Messages",
     "Global speed-first mode": "Chế độ ưu tiên tốc độ cho mọi tài khoản",
     "All accounts use speed-first billing for new requests, including the first request from a new account.": "Mọi tài khoản đều dùng cơ chế tính phí ưu tiên tốc độ cho yêu cầu mới, kể cả yêu cầu đầu tiên của tài khoản mới.",
     "Show the channel status link in the header.": "Hiển thị liên kết trạng thái kênh trên thanh điều hướng.",
@@ -1701,7 +1704,7 @@
     "Chat": "Trò chuyện",
     "Chat area": "Khu vực trò chuyện",
     "Chat Area": "Khu vực trò chuyện",
-    "ChatCompletions -> Responses Compatibility": "Tương thích ChatCompletions -> Phản hồi",
+    "ChatCompletions -> Responses Compatibility": "Tương thích ChatCompletions → Responses",
     "ChatGPT Subscription (Codex)": "ChatGPT Subscription (Codex)",
     "Check": "Kiểm tra",
     "Check again": "Kiểm tra lại",
@@ -7406,7 +7409,7 @@
     "Reset Passkey for {{username}}? The user will need to register a new Passkey before using passwordless login.": "Đặt lại Passkey cho {{username}}? Người dùng cần đăng ký Passkey mới trước khi dùng đăng nhập không mật khẩu.",
     "Reset password": "Đặt lại mật khẩu",
     "Reset Period": "Chu kỳ đặt lại",
-    "Reset prices": "Đặt lại giá",
+    "Reset prices": "Đặt lại giá của tất cả mô hình",
     "Reset quota": "Đặt lại hạn mức",
     "Reset ratios": "Đặt lại tỷ lệ",
     "Reset Stats": "Đặt lại thống kê",

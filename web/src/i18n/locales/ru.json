@@ -1,5 +1,8 @@
 {
   "translation": {
+    "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "Цена взимается один раз за запрос, даже если создано несколько изображений. Для оплаты за каждое изображение умножьте цену на image_count.",
+    "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.": "В лимит каждого пользователя входят и покупки с истёкшим сроком действия. Укажите 0, чтобы снять ограничение.",
+    "OpenAI Responses to Anthropic Messages": "OpenAI Responses в Anthropic Messages",
     "Global speed-first mode": "Режим приоритета скорости для всех аккаунтов",
     "All accounts use speed-first billing for new requests, including the first request from a new account.": "Все аккаунты используют режим приоритета скорости для новых запросов, включая первый запрос нового аккаунта.",
     "Show the channel status link in the header.": "Показывать ссылку на состояние каналов в верхнем меню.",
@@ -1701,7 +1704,7 @@
     "Chat": "Чат",
     "Chat area": "Область чата",
     "Chat Area": "Область чата",
-    "ChatCompletions -> Responses Compatibility": "Совместимость ChatCompletions → Ответы",
+    "ChatCompletions -> Responses Compatibility": "Совместимость ChatCompletions → Responses",
     "ChatGPT Subscription (Codex)": "ChatGPT Subscription (Codex)",
     "Check": "Проверка",
     "Check again": "Проверить снова",
@@ -7406,7 +7409,7 @@
     "Reset Passkey for {{username}}? The user will need to register a new Passkey before using passwordless login.": "Сбросить Passkey для {{username}}? Пользователю нужно будет зарегистрировать новый Passkey перед входом без пароля.",
     "Reset password": "Сбросить пароль",
     "Reset Period": "Период сброса",
-    "Reset prices": "Сбросить цены",
+    "Reset prices": "Сбросить цены всех моделей",
     "Reset quota": "Сбросить квоту",
     "Reset ratios": "Сбросить соотношения",
     "Reset Stats": "Сбросить статистику",

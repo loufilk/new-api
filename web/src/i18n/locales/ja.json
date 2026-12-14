@@ -1,5 +1,8 @@
 {
   "translation": {
+    "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "複数の画像を生成しても、1 リクエストにつき 1 回分の料金です。画像ごとに課金するには、価格に image_count を掛けてください。",
+    "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.": "ユーザーごとの累計購入回数です。期限切れのプランも含みます。0 は無制限です。",
+    "OpenAI Responses to Anthropic Messages": "OpenAI Responses から Anthropic Messages",
     "Global speed-first mode": "全アカウントで速度優先",
     "All accounts use speed-first billing for new requests, including the first request from a new account.": "すべてのアカウントの新しいリクエストに速度優先の課金を適用します。新規アカウントの最初のリクエストも対象です。",
     "Show the channel status link in the header.": "ヘッダーにチャネルの状態へのリンクを表示します。",
@@ -1701,7 +1704,7 @@
     "Chat": "チャット",
     "Chat area": "チャットエリア",
     "Chat Area": "チャットエリア",
-    "ChatCompletions -> Responses Compatibility": "ChatCompletions → レスポンス互換",
+    "ChatCompletions -> Responses Compatibility": "ChatCompletions → Responses 互換性",
     "ChatGPT Subscription (Codex)": "ChatGPT Subscription (Codex)",
     "Check": "確認",
     "Check again": "再確認",
@@ -7406,7 +7409,7 @@
     "Reset Passkey for {{username}}? The user will need to register a new Passkey before using passwordless login.": "{{username}} の Passkey をリセットしますか？パスワードレスログインを使用するには、新しい Passkey の登録が必要です。",
     "Reset password": "パスワードをリセット",
     "Reset Period": "リセット期間",
-    "Reset prices": "価格をリセット",
+    "Reset prices": "全モデルの価格をリセット",
     "Reset quota": "クォータをリセット",
     "Reset ratios": "比率をリセット",
     "Reset Stats": "統計をリセット",

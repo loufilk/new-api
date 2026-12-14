@@ -1,5 +1,8 @@
 {
   "translation": {
+    "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "一次請求產生多張圖片也只計費一次。如需按張計費，請將價格乘以 image_count。",
+    "Purchases count toward each user’s limit even after expiry. Set to 0 for unlimited purchases.": "依使用者累計限購次數，方案到期後仍計入。0 表示不限。",
+    "OpenAI Responses to Anthropic Messages": "OpenAI Responses 轉 Anthropic Messages",
     "Global speed-first mode": "全域速度優先",
     "All accounts use speed-first billing for new requests, including the first request from a new account.": "所有帳戶的新請求直接使用速度優先計費，包括新帳戶的首個請求。",
     "Show the channel status link in the header.": "在頂部導覽列顯示渠道狀態入口。",
@@ -1723,7 +1726,7 @@
     "Chat": "聊天",
     "Chat area": "聊天區域",
     "Chat Area": "聊天區域",
-    "ChatCompletions -> Responses Compatibility": "ChatCompletions → 回應兼容",
+    "ChatCompletions -> Responses Compatibility": "ChatCompletions → Responses 相容性",
     "ChatGPT Subscription (Codex)": "ChatGPT Subscription (Codex)",
     "Check": "檢查",
     "Check again": "重新檢查",
@@ -7436,7 +7439,7 @@
     "Reset Passkey for {{username}}? The user will need to register a new Passkey before using passwordless login.": "要重置 {{username}} 的 Passkey 嗎？該用戶需要重新註冊 Passkey 後才能使用無密碼登入。",
     "Reset password": "重設密碼",
     "Reset Period": "重置週期",
-    "Reset prices": "重置價格",
+    "Reset prices": "重設所有模型價格",
     "Reset quota": "重置額度",
     "Reset ratios": "重置比例",
     "Reset Stats": "重置統計",
