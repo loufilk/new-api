@@ -458,7 +458,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			if strings.TrimSpace(upstreamError.Message) == "" {
 				upstreamError.Message = "responses stream error: " + streamResp.Type
 			}
-			streamErr = types.WithOpenAIError(upstreamError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
+			streamErr = types.WithProviderOpenAIError(upstreamError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 			stopStream(sr, streamErr)
 			return
 		}

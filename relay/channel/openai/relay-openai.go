@@ -255,7 +255,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 					(upstreamError.Type != "" || upstreamError.Message != "" || upstreamError.Code != nil) {
 					providerRejected = true
 					common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-					streamFailure = types.WithOpenAIError(*upstreamError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
+					streamFailure = types.WithProviderOpenAIError(*upstreamError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 				}
 			}
 
@@ -500,7 +500,7 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 
 	if oaiError := simpleResponse.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
+		return nil, types.WithProviderOpenAIError(*oaiError, resp.StatusCode)
 	}
 
 	info.ObserveResponseModel(simpleResponse.Model)

@@ -18,7 +18,22 @@ func ClientOpenAIError(c *gin.Context, apiErr *types.NewAPIError) types.OpenAIEr
 		source.Message = message
 		return source
 	}
-	return SanitizeClientOpenAIError(c, apiErr.StatusCode, source)
+	safe := SanitizeClientOpenAIError(c, apiErr.StatusCode, source)
+	if c != nil && Restricted(c) && apiErr.ProviderMessage() != "" {
+		safe.Message = providerText(c, apiErr.ProviderMessage(), safe.Message)
+		if isProviderCategory(source.Type) {
+			safe.Type = source.Type
+		}
+		if code, ok := source.Code.(string); ok && isProviderCategory(code) {
+			safe.Code = code
+		} else if hint := apiErr.ProviderCodeHint(); isProviderCategory(hint) {
+			safe.Code = hint
+			if source.Type == string(types.ErrorCodeBadResponseStatusCode) || source.Type == "upstream_error" {
+				safe.Type = hint
+			}
+		}
+	}
+	return safe
 }
 
 // ClientClaudeError applies the same boundary to the native Claude envelope.
@@ -28,7 +43,16 @@ func ClientClaudeError(c *gin.Context, apiErr *types.NewAPIError) types.ClaudeEr
 		source.Message = message
 		return source
 	}
-	return SanitizeClientClaudeError(c, apiErr.StatusCode, source)
+	safe := SanitizeClientClaudeError(c, apiErr.StatusCode, source)
+	if c != nil && Restricted(c) && apiErr.ProviderMessage() != "" {
+		safe.Message = providerText(c, apiErr.ProviderMessage(), safe.Message)
+		if isProviderCategory(source.Type) {
+			safe.Type = source.Type
+		} else if hint := apiErr.ProviderCodeHint(); isProviderCategory(hint) && (source.Type == string(types.ErrorCodeBadResponseStatusCode) || source.Type == "api_error" || source.Type == "invalid_request_error") {
+			safe.Type = hint
+		}
+	}
+	return safe
 }
 
 // ClientGeminiError returns the native Google JSON error envelope and shares

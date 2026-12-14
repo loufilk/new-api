@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	rootcommon "github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	hostreasoning "github.com/QuantumNous/new-api/setting/reasoning"
@@ -16,6 +17,7 @@ func ModelMappedHelper(c *gin.Context, info *relaycommon.RelayInfo, request dto.
 		info.ChannelMeta = &relaycommon.ChannelMeta{}
 	}
 
+	rootcommon.SetContextKey(c, constant.ContextKeyErrorUpstreamModel, "")
 	// map model name
 	modelMapping := c.GetString("model_mapping")
 	if modelMapping != "" && modelMapping != "{}" {
@@ -59,6 +61,7 @@ func ModelMappedHelper(c *gin.Context, info *relaycommon.RelayInfo, request dto.
 		}
 		if info.IsModelMapped {
 			info.UpstreamModelName = currentModel
+			rootcommon.SetContextKey(c, constant.ContextKeyErrorUpstreamModel, currentModel)
 		}
 	}
 

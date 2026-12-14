@@ -1,0 +1,145 @@
+package helper_test
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/pkg/privacy"
+	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
+	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
+	"github.com/tidwall/gjson"
+)
+
+func responseError(t *testing.T, status int, body string) (*gin.Context, *types.NewAPIError) {
+	t.Helper()
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+	c.Set(common.RequestIdKey, "local-01")
+	common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://provider.example")
+	r := &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}
+	e := service.RelayErrorHandler(c.Request.Context(), r, false)
+	require.NotNil(t, e)
+	e.SetMessage(common.MessageWithRequestId(e.Error(), "local-01"))
+	return c, e
+}
+
+func TestProviderDiagnosticHTTP(t *testing.T) {
+	for _, tc := range []struct{ name, body, typ, want string }{
+		{"nil", "{\"error\":{\"type\":\"<nil>\",\"message\":\"max_tokens: Field required (request id: raw-11)\"}}", "invalid_request_error", "max_tokens: Field required"},
+		{"missing", `{"error":{"message":"temperature is deprecated for this model"}}`, "invalid_request_error", "temperature is deprecated for this model"},
+		{"tool", `{"error":{"type":"invalid_request_error","code":null,"message":"Tool 'nope' not found in provided tools"}}`, "invalid_request_error", "Tool 'nope' not found in provided tools"},
+		{"metadata", `{"error":{"message":"Invalid signature in thinking block","metadata":{"provider":"private"}}}`, "invalid_request_error", "Invalid signature in thinking block"},
+		{"flat", `{"code":"vendor-extra","message":"Input file must be a valid PDF"}`, "invalid_request_error", "Input file must be a valid PDF"},
+		{"opaque", `{"error":{"internal":"never-publish"}}`, "invalid_request_error", "invalid request"},
+		{"network", `{"error":{"message":"dial tcp 192.0.2.1:443: connect: connection refused"}}`, "invalid_request_error", kitutil.NetworkErrorMessage},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, e := responseError(t, 400, tc.body)
+			for _, role := range []int{common.RoleCommonUser, common.RoleRootUser} {
+				c.Set("role", role)
+				v := privacy.ClientClaudeError(c, e)
+				require.Equal(t, tc.typ, v.Type)
+				require.Equal(t, tc.want+" (request id: local-01)", v.Message)
+				chat := privacy.ClientOpenAIError(c, e)
+				require.Equal(t, v.Message, chat.Message)
+				require.Empty(t, chat.Metadata)
+				require.Empty(t, chat.Param)
+			}
+		})
+	}
+}
+
+func TestProviderDiagnosticMerchant(t *testing.T) {
+	for _, code := range []string{"fixed_merchant_unavailable", "fixed_merchant_circuit_open", "invalid_request", "capability_not_supported", "token_quota_exhausted"} {
+		for _, status := range []int{400, 403, 429, 502, 503, 504} {
+			body, err := common.Marshal(gin.H{"error": gin.H{"message": "请求未完成。 request_id: abc-99 上游说明：请检查参数", "type": code, "code": code, "param": "internal-only"}})
+			require.NoError(t, err)
+			c, e := responseError(t, status, string(body))
+			chat := privacy.ClientOpenAIError(c, e)
+			require.Equal(t, code, chat.Code)
+			require.Equal(t, code, chat.Type)
+			require.Equal(t, code, privacy.ClientClaudeError(c, e).Type)
+			require.Contains(t, chat.Message, "上游说明：请检查参数")
+			require.NotContains(t, chat.Message, "abc-99")
+			require.Equal(t, status, e.StatusCode)
+			require.Equal(t, code, string(e.GetErrorCode()))
+			require.Contains(t, e.Error(), "abc-99")
+		}
+	}
+}
+
+func TestProviderDiagnosticMerchantShapes(t *testing.T) {
+	const merchant = "fixed_merchant_unavailable"
+	for _, tc := range []struct {
+		shape, body string
+		code        any
+		internal    string
+	}{
+		{"type only", `{"error":{"type":"fixed_merchant_unavailable","message":"商家不可用"}}`, nil, "unknown_error"},
+		{"code only", `{"error":{"code":"fixed_merchant_unavailable","message":"商家不可用"}}`, merchant, merchant},
+		{"flat", `{"code":"fixed_merchant_unavailable","message":"商家不可用"}`, merchant, "bad_response_status_code"},
+		{"outer code", `{"code":"fixed_merchant_unavailable","error":{"message":"商家不可用"}}`, merchant, "unknown_error"},
+	} {
+		t.Run(tc.shape, func(t *testing.T) {
+			c, e := responseError(t, 503, tc.body)
+			require.Equal(t, tc.code, privacy.ClientOpenAIError(c, e).Code)
+			require.Equal(t, merchant, privacy.ClientClaudeError(c, e).Type)
+			require.Equal(t, tc.internal, string(e.GetErrorCode()))
+		})
+	}
+}
+
+func TestProviderDiagnosticPrivacy(t *testing.T) {
+	c, e := responseError(t, 400, `{"error":{"type":"tenant-secret","code":"private-code","message":"unrecognized model vendor-model via site-123 credential123 sk-testabcd","metadata":{"trace":"notpublic"}}}`)
+	common.SetContextKey(c, constant.ContextKeyChannelKey, "credential123")
+	common.SetContextKey(c, constant.ContextKeyChannelName, "site-123")
+	common.SetContextKey(c, constant.ContextKeyErrorUpstreamModel, "vendor-model")
+	v := privacy.ClientOpenAIError(c, e)
+	require.Equal(t, "invalid_request_error", v.Type)
+	require.Nil(t, v.Code)
+	require.Contains(t, v.Message, "unrecognized model")
+	for _, s := range []string{"vendor-model", "site-123", "credential123", "sk-testabcd", "notpublic"} {
+		require.NotContains(t, v.Message, s)
+	}
+	local := types.NewOpenAIError(errors.New("non-provider diagnostic"), types.ErrorCodeDoRequestFailed, 500)
+	require.Equal(t, "upstream request failed (request id: local-01)", privacy.ClientClaudeError(c, local).Message)
+	for _, s := range []string{`{"error":{"message":"Authorization: Bearer should-not-be-public"}}`, "not json with hidden detail", `{"error":{"message":"provider: internal-server credentials"}}`, `{"error":{"message":"<html>private page</html>"}}`} {
+		c, e := responseError(t, 502, s)
+		require.Equal(t, "upstream request failed (request id: local-01)", privacy.ClientClaudeError(c, e).Message)
+	}
+}
+
+func TestProviderDiagnosticSSE(t *testing.T) {
+	for _, format := range []types.RelayFormat{types.RelayFormatClaude, types.RelayFormatOpenAI, types.RelayFormatOpenAIResponses, types.RelayFormatGemini} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		c.Set(common.RequestIdKey, "local-02")
+		helper.SetEventStreamHeaders(c)
+		require.NoError(t, helper.PingData(c))
+		e := types.WithProviderClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "Invalid signature in thinking block (request id: upstream-123)"}, 400)
+		require.NoError(t, helper.RelayErrorData(c, format, e))
+		wire := w.Body.String()
+		require.Equal(t, http.StatusOK, w.Code)
+		require.Contains(t, wire, "Invalid signature in thinking block")
+		require.Equal(t, 1, strings.Count(wire, "local-02"))
+		require.NotContains(t, wire, "upstream-123")
+	}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+	frame := []byte(`{"type":"response.failed","response":{"error":{"code":"fixed_merchant_circuit_open","message":"暂不可用","metadata":{"provider":"hidden"}}}}`)
+	raw := privacy.SanitizeClientPayload(c, frame)
+	require.Equal(t, "暂不可用", gjson.GetBytes(raw, "response.error.message").Str)
+	require.Equal(t, "fixed_merchant_circuit_open", gjson.GetBytes(raw, "response.error.code").Str)
+	require.NotContains(t, string(raw), "hidden")
+}

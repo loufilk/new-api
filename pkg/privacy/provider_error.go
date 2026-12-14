@@ -1,0 +1,101 @@
+package privacy
+
+import (
+	"regexp"
+	"strings"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
+	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
+)
+
+// These are public classifications, not arbitrary merchant or channel IDs.
+// Keep this separate from the log and plugin allowlists.
+func isProviderCategory(name string) bool {
+	switch name {
+	case "fixed_merchant_unavailable", "fixed_merchant_circuit_open", "invalid_request", "capability_not_supported", "token_quota_exhausted", "model_not_found":
+		return true
+	}
+	return false
+}
+
+var (
+	providerRequestID = regexp.MustCompile(`(?i)\(?\b(?:x[-_ ]?)?request[-_ ]?id\s*[:：=]\s*[a-z0-9_.:-]+\)?`)
+	providerSecrets   = regexp.MustCompile(`(?i)\b(?:bearer\s+|sk-(?:ant-)?|(?:api[-_ ]?key|token|password|secret|access[-_ ]?key|credential|signature)\s*["']?\s*[:=]\s*["']?)[^\s"',;{}]+`)
+	sensitiveHeader   = regexp.MustCompile(`(?i)\b(?:authorization|cookie|proxy-authorization|x-api-key)\s*["']?\s*[:=]`)
+	privateDiagnostic = regexp.MustCompile(`(?i)(?:\b(?:traceback|stack trace|panic:|sqlstate|private[-_]|org-[a-z0-9]|secret\b|internal[-_](?:id|host|key|channel))|\b(?:channel|provider|merchant|account|organization|workspace|upstream|supplier|vendor)[-_ ]?(?:id|name)?\s*[:=#]\s*\S|(?:渠道|供应商|商家|服务商|账户)(?:编号|名称|ID)?\s*[#：:=]\s*\S|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?://[^\s]+|\b[a-z0-9_-]{36,}\b)`)
+)
+
+// Preserve actionable provider messages. Never append raw metadata, client
+// credentials, the upstream request ID, or gateway-generated diagnostic dumps.
+func providerText(c *gin.Context, raw, fallback string) string {
+	if c == nil || len(raw) > 4096 {
+		return fallback
+	}
+	text := strings.TrimSpace(raw)
+	if text == "" || strings.HasPrefix(text, "{") || strings.HasPrefix(text, "<") ||
+		(strings.HasPrefix(text, "[") && gjson.Valid(text)) || strings.ContainsAny(text, "\x00\r") ||
+		sensitiveHeader.MatchString(text) {
+		return fallback
+	}
+	if kitutil.PublicErrorText(text) != text {
+		return scopedErrorText(kitutil.NetworkErrorMessage, localRequestID(c))
+	}
+	text = providerRequestID.ReplaceAllString(text, "")
+	for _, value := range []string{common.GetContextKeyString(c, constant.ContextKeyChannelKey), c.GetString("token_key"), common.GetContextKeyString(c, constant.ContextKeyChannelName)} {
+		if value != "" {
+			text = strings.ReplaceAll(text, value, "***")
+		}
+	}
+	if upstream := common.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel); upstream != "" && upstream != RequestedModel(c) {
+		text = strings.ReplaceAll(text, upstream, "***")
+	}
+	// Strip credentials before projecting the message, including provider keys
+	// echoed without their usual prefix. Preserve structured parameter paths.
+	text = providerSecrets.ReplaceAllString(text, "***")
+	text = strings.TrimSpace(kitutil.MaskSensitiveInfo(text, clientErrorUpstreamAddresses(c)...))
+	if text == "" || privateDiagnostic.MatchString(text) {
+		return fallback
+	}
+	return scopedErrorText(text, localRequestID(c))
+}
+
+// Reinsert only the projected message and known categories into the sanitized
+// frame. The original envelope is not forwarded. Normal tokens and tools are
+// never passed through a JSON round trip.
+func restoreProviderFrame(c *gin.Context, raw, clean []byte) []byte {
+	if !Restricted(c) || c == nil || !gjson.ValidBytes(raw) {
+		return clean
+	}
+	for _, path := range []string{"error.", "response.error.", ""} {
+		if path == "" && !isErrorEventType(gjson.GetBytes(raw, "type").Str) {
+			continue
+		}
+		msg := gjson.GetBytes(raw, path+"message")
+		old := gjson.GetBytes(clean, path+"message")
+		if msg.Type != gjson.String || old.Type != gjson.String {
+			continue
+		}
+		typ := gjson.GetBytes(raw, path+"type").Str
+		code := gjson.GetBytes(raw, path+"code").Str
+		_, ok := clientSafeErrorTypes[typ]
+		if !ok && !isProviderCategory(typ) && !isProviderCategory(code) && !IsSafeErrorCode(code) && typ != "<nil>" {
+			continue
+		}
+		if v, err := sjson.SetBytes(clean, path+"message", providerText(c, msg.Str, old.Str)); err == nil {
+			clean = v
+		}
+		for _, field := range []string{"type", "code"} {
+			value := gjson.GetBytes(raw, path+field)
+			if value.Type == gjson.String && isProviderCategory(value.Str) {
+				if v, err := sjson.SetBytes(clean, path+field, value.Str); err == nil {
+					clean = v
+				}
+			}
+		}
+	}
+	return clean
+}

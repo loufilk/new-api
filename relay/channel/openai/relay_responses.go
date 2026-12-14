@@ -361,7 +361,7 @@ func newResponsesFailureError(event *dto.ResponsesStreamResponse) *types.NewAPIE
 	if strings.TrimSpace(upstreamError.Message) == "" {
 		upstreamError.Message = "upstream response stream failed: " + event.Type
 	}
-	return types.WithOpenAIError(upstreamError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
+	return types.WithProviderOpenAIError(upstreamError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 }
 
 func rewriteSGLangResponsesCreatedAt(info *relaycommon.RelayInfo, payload []byte, path string, createdAt dto.IntValue) []byte {

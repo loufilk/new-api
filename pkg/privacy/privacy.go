@@ -1,6 +1,5 @@
-// Package privacy contains the client-facing output boundary. It rewrites the
-// client-requested model name and replaces upstream diagnostics with generic,
-// allowlisted error categories for ordinary API callers. All patching works on
+// Package privacy protects model identity and internal diagnostics while
+// preserving masked, structured upstream error messages for API callers. All patching works on
 // the raw JSON text with gjson/sjson so unknown fields, tool arguments, user
 // content, and numeric lexemes survive unchanged.
 package privacy
@@ -18,7 +17,7 @@ import (
 )
 
 // Restricted reports whether c is a public relay request whose response must
-// only contain the client-requested model and generic errors. It is true for
+// only contain the client-requested model and public errors. It is true for
 // every relay caller regardless of role, because administrator diagnostics
 // live in the log's admin_info scope rather than in the API response. The only
 // exception is an administrator channel test: its synthetic probe has no
@@ -40,13 +39,18 @@ func RequestedModel(c *gin.Context) string {
 }
 
 // SanitizeClientPayload sanitizes a client-bound payload using the current
-// request context. Error messages are rebuilt from the safe category and the
-// local request id; upstream text is never preserved by inspection.
+// request context. Unknown shapes keep the original strict projection.
 func SanitizeClientPayload(c *gin.Context, payload []byte) []byte {
 	if c == nil {
 		return SanitizePayload(payload, "", true)
 	}
-	return sanitizePayload(payload, RequestedModel(c), Restricted(c), c.GetString(common.RequestIdKey))
+	clean := sanitizePayload(payload, RequestedModel(c), Restricted(c), c.GetString(common.RequestIdKey))
+	// A generic frame may have been synthesized locally. Only a confirmed
+	// upstream rejection is eligible to supply a customer-facing diagnostic.
+	if common.GetContextKeyBool(c, constant.ContextKeyUpstreamExplicitRejection) {
+		return restoreProviderFrame(c, payload, clean)
+	}
+	return clean
 }
 
 // SanitizePayload rewrites recognized protocol identity fields to requested

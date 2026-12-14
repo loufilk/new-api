@@ -330,7 +330,7 @@ func geminiEnvelopeError(c *gin.Context, body []byte) *types.NewAPIError {
 	}
 	common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
 	if providerError := envelope.TryToOpenAIError(); providerError != nil {
-		return types.WithOpenAIError(*providerError, status)
+		return types.WithProviderOpenAIError(*providerError, status)
 	}
 	return types.NewOpenAIError(errors.New("Gemini returned an error envelope"), types.ErrorCodeBadResponseStatusCode, status)
 }

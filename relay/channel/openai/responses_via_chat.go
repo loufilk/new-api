@@ -35,7 +35,7 @@ func OaiChatToResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	}
 	if oaiError := chatResp.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
+		return nil, types.WithProviderOpenAIError(*oaiError, resp.StatusCode)
 	}
 
 	info.ObserveResponseModel(chatResp.Model)
@@ -186,7 +186,7 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			}
 			if oaiError := errorResp.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 				common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-				streamErr = types.WithOpenAIError(*oaiError, http.StatusBadGateway)
+				streamErr = types.WithProviderOpenAIError(*oaiError, http.StatusBadGateway)
 				if failResponsesStream(fmt.Errorf("%s", oaiError.Message)) {
 					sr.Stop(streamErr)
 					return

@@ -98,7 +98,7 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	}
 	if claudeError := claudeResponse.GetClaudeError(); claudeError != nil && claudeError.Type != "" {
 		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-		return types.WithClaudeError(*claudeError, http.StatusInternalServerError)
+		return types.WithProviderClaudeError(*claudeError, http.StatusInternalServerError)
 	}
 	if claudeResponse.Type == "message_start" && claudeResponse.Message != nil {
 		info.ObserveResponseModel(claudeResponse.Message.Model)
@@ -457,7 +457,7 @@ func HandleClaudeResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	}
 	if claudeError := claudeResponse.GetClaudeError(); claudeError != nil && claudeError.Type != "" {
 		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-		return types.WithClaudeError(*claudeError, http.StatusInternalServerError)
+		return types.WithProviderClaudeError(*claudeError, http.StatusInternalServerError)
 	}
 	info.ObserveResponseModel(claudeResponse.Model)
 	maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason)

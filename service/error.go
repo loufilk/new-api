@@ -16,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/tidwall/gjson"
 )
 
 func MidjourneyErrorWrapper(code int, desc string) *taskdto.MidjourneyResponse {
@@ -113,11 +114,20 @@ func RelayErrorHandler(ctx context.Context, resp *http.Response, showBodyWhenFai
 		return
 	}
 
+	// Some providers put their classification alongside "error" or "message".
+	// Use it only as a display hint, never as a decision input.
+	hint := ""
+	if code := gjson.GetBytes(responseBody, "code"); code.Type == gjson.String && len(code.Str) <= 64 {
+		hint = code.Str
+	}
 	if common.GetJsonType(errResponse.Error) == "object" {
 		// General format error (OpenAI, Anthropic, Gemini, etc.)
 		oaiError := errResponse.TryToOpenAIError()
 		if oaiError != nil {
-			newApiErr = types.WithOpenAIError(*oaiError, resp.StatusCode)
+			if oaiError.Code != nil {
+				hint = ""
+			}
+			newApiErr = types.WithProviderOpenAIError(*oaiError, resp.StatusCode, types.ErrOptionWithProviderCodeHint(hint))
 			if showBodyWhenFail {
 				newApiErr.Err = buildErrWithBody(newApiErr.Error())
 			}
@@ -130,7 +140,15 @@ func RelayErrorHandler(ctx context.Context, resp *http.Response, showBodyWhenFai
 		// raw body so the upstream failure remains diagnosable.
 		logger.LogError(ctx, common.LogText("bad response status code %d with empty error message, body: %s", resp.StatusCode, responseBodyPreview))
 	}
-	newApiErr = types.NewOpenAIError(errors.New(message), types.ErrorCodeBadResponseStatusCode, resp.StatusCode)
+	// Do not publish the raw JSON fallback for an opaque error object.
+	if message != "" && (message == errResponse.Message || message == errResponse.Msg ||
+		message == errResponse.ErrorMsg || message == errResponse.Detail || common.GetJsonType(errResponse.Error) == "string") {
+		newApiErr = types.WithProviderOpenAIError(types.OpenAIError{
+			Type: string(types.ErrorCodeBadResponseStatusCode), Code: types.ErrorCodeBadResponseStatusCode, Message: message,
+		}, resp.StatusCode, types.ErrOptionWithProviderCodeHint(hint))
+	} else {
+		newApiErr = types.NewOpenAIError(errors.New(message), types.ErrorCodeBadResponseStatusCode, resp.StatusCode)
+	}
 	if showBodyWhenFail {
 		newApiErr.Err = buildErrWithBody(newApiErr.Error())
 	}

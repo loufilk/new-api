@@ -74,7 +74,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		}
 		if claudeError := claudeResponse.GetClaudeError(); claudeError != nil && claudeError.Type != "" {
 			common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-			streamErr = types.WithClaudeError(*claudeError, http.StatusBadGateway)
+			streamErr = types.WithProviderClaudeError(*claudeError, http.StatusBadGateway)
 			sr.Stop(streamErr)
 			return
 		}

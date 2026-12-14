@@ -333,7 +333,9 @@ func RelayErrorData(c *gin.Context, format types.RelayFormat, apiErr *types.NewA
 	if err != nil {
 		return fmt.Errorf("error marshalling stream error: %w", err)
 	}
-	if !privacy.IsNativeGatewayClientError(apiErr) && format != types.RelayFormatGemini && format != types.RelayFormatOpenAIResponses {
+	// Typed provider errors above have already been projected. Running the raw
+	// frame sanitizer again would replace their masked diagnostic.
+	if apiErr.ProviderMessage() == "" && !privacy.IsNativeGatewayClientError(apiErr) && format != types.RelayFormatGemini && format != types.RelayFormatOpenAIResponses {
 		encoded = privacy.SanitizeClientPayload(c, encoded)
 	}
 	return writeEventStreamFrame(c, prefix+string(encoded)+"\n\n")

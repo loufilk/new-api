@@ -91,14 +91,16 @@ const (
 )
 
 type NewAPIError struct {
-	Err            error
-	RelayError     any
-	skipRetry      bool
-	recordErrorLog *bool
-	errorType      ErrorType
-	errorCode      ErrorCode
-	StatusCode     int
-	Metadata       json.RawMessage
+	Err              error
+	RelayError       any
+	providerMessage  string
+	providerCodeHint string
+	skipRetry        bool
+	recordErrorLog   *bool
+	errorType        ErrorType
+	errorCode        ErrorCode
+	StatusCode       int
+	Metadata         json.RawMessage
 }
 
 // Unwrap enables errors.Is / errors.As to work with NewAPIError by exposing the underlying error.
@@ -266,6 +268,36 @@ func (e *NewAPIError) ToOpenAIError(upstreamURLs ...string) OpenAIError {
 	return result
 }
 
+// Prefer a provider's actual type over formatting a missing code as "<nil>".
+// This projection does not change the original code used by the retry policy.
+func claudeErrorType(source OpenAIError, status int) string {
+	code, _ := source.Code.(string)
+	for _, value := range []string{source.Type, code} {
+		value = strings.TrimSpace(value)
+		switch strings.ToLower(value) {
+		case "", "<nil>", "null", "upstream_error":
+			continue
+		}
+		return value
+	}
+	switch status {
+	case http.StatusUnauthorized:
+		return "authentication_error"
+	case http.StatusForbidden:
+		return "permission_error"
+	case http.StatusNotFound:
+		return "not_found_error"
+	case http.StatusRequestEntityTooLarge:
+		return "request_too_large"
+	case http.StatusTooManyRequests:
+		return "rate_limit_error"
+	}
+	if status >= 400 && status < 500 {
+		return "invalid_request_error"
+	}
+	return "api_error"
+}
+
 // ToClaudeError masks the upstream addresses like ToOpenAIError.
 func (e *NewAPIError) ToClaudeError(upstreamURLs ...string) ClaudeError {
 	var result ClaudeError
@@ -274,7 +306,7 @@ func (e *NewAPIError) ToClaudeError(upstreamURLs ...string) ClaudeError {
 		if openAIError, ok := e.RelayError.(OpenAIError); ok {
 			result = ClaudeError{
 				Message: e.Error(),
-				Type:    fmt.Sprintf("%v", openAIError.Code),
+				Type:    claudeErrorType(openAIError, e.StatusCode),
 			}
 			if containsNetworkErrorDetail(openAIError.Code) {
 				result.Type = string(ErrorTypeUpstreamError)
@@ -291,6 +323,9 @@ func (e *NewAPIError) ToClaudeError(upstreamURLs ...string) ClaudeError {
 		}
 	}
 	result.Message = e.publicMessage(result.Message, upstreamURLs)
+	if result.Type == "" || result.Type == "<nil>" || result.Type == "null" {
+		result.Type = claudeErrorType(OpenAIError{}, e.StatusCode)
+	}
 	if kitutil.PublicErrorText(result.Type) != result.Type {
 		result.Type = string(ErrorTypeUpstreamError)
 	}
@@ -372,6 +407,40 @@ func NewErrorWithStatusCode(err error, errorCode ErrorCode, statusCode int, ops 
 		op(e)
 	}
 
+	return e
+}
+
+// ProviderMessage returns only the parsed upstream diagnostic. A local error,
+// an unparsed HTTP body or a plugin must not acquire this provenance just by
+// setting a familiar error code. Do not use the decorated log text as input.
+func (e *NewAPIError) ProviderMessage() string {
+	if e == nil {
+		return ""
+	}
+	return e.providerMessage
+}
+
+// A top-level provider code is a presentation hint only. In particular it must
+// never change the retry or settlement classification of an existing response.
+func (e *NewAPIError) ProviderCodeHint() string {
+	if e == nil {
+		return ""
+	}
+	return e.providerCodeHint
+}
+func ErrOptionWithProviderCodeHint(code string) NewAPIErrorOptions {
+	return func(e *NewAPIError) { e.providerCodeHint = code }
+}
+
+func WithProviderOpenAIError(source OpenAIError, status int, ops ...NewAPIErrorOptions) *NewAPIError {
+	e := WithOpenAIError(source, status, ops...)
+	e.providerMessage = source.Message
+	return e
+}
+
+func WithProviderClaudeError(source ClaudeError, status int, ops ...NewAPIErrorOptions) *NewAPIError {
+	e := WithClaudeError(source, status, ops...)
+	e.providerMessage = source.Message
 	return e
 }
 
