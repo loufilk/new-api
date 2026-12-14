@@ -49,7 +49,7 @@ import {
   type DashboardSectionId,
   DASHBOARD_DEFAULT_SECTION,
   DASHBOARD_SECTION_IDS,
-  isAdminDashboardSection,
+  ADMIN_ONLY_DASHBOARD_SECTIONS,
 } from './section-registry'
 import type {
   DashboardChartPreferences,
@@ -254,7 +254,7 @@ export function Dashboard() {
       DASHBOARD_SECTION_IDS.filter(
         (section) =>
           section !== 'overview' &&
-          (isAdmin || !isAdminDashboardSection(section))
+          (isAdmin || !ADMIN_ONLY_DASHBOARD_SECTIONS.has(section))
       ),
     [isAdmin]
   )
@@ -324,7 +324,7 @@ export function Dashboard() {
   const sectionActions = modelActions ?? flowActions
 
   // A refreshed session can lose its role while this section is mounted.
-  if (!isAdmin && isAdminDashboardSection(activeSection)) {
+  if (!isAdmin && ADMIN_ONLY_DASHBOARD_SECTIONS.has(activeSection)) {
     return <Navigate to='/403' replace />
   }
 

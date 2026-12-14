@@ -22,7 +22,7 @@ import { Dashboard } from '@/features/dashboard'
 import {
   DASHBOARD_SECTION_IDS,
   DASHBOARD_DEFAULT_SECTION,
-  isAdminDashboardSection,
+  ADMIN_ONLY_DASHBOARD_SECTIONS,
 } from '@/features/dashboard/section-registry'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
@@ -37,7 +37,10 @@ export const Route = createFileRoute('/_authenticated/dashboard/$section')({
       })
     }
     const role = useAuthStore.getState().auth.user?.role ?? ROLE.GUEST
-    if (isAdminDashboardSection(params.section) && role < ROLE.ADMIN) {
+    if (
+      ADMIN_ONLY_DASHBOARD_SECTIONS.has(params.section) &&
+      role < ROLE.ADMIN
+    ) {
       throw redirect({ to: '/403', replace: true })
     }
   },

@@ -98,7 +98,7 @@ async function renderManagement(
       case catalogPath:
         return { data: { message: 'success', data: { products: [] } } }
       default:
-        throw new Error('Unexpected GET ' + url)
+        throw new Error(`Unexpected GET ${url}`)
     }
   })
   render(
@@ -131,7 +131,7 @@ test('an admin can edit a plan without global options or losing its Pancake ID',
   fireEvent.change(title, { target: { value: 'New title' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
   await waitFor(() =>
-    expect(put).toHaveBeenCalledWith(plansPath + '/8', {
+    expect(put).toHaveBeenCalledWith(`${plansPath}/8`, {
       plan: expect.objectContaining({
         title: 'New title',
         waffo_pancake_product_id: 'PROD_8',
@@ -147,7 +147,15 @@ test('root keeps the Pancake catalog and product controls when creating a plan',
   fireEvent.click(create)
   expect(await screen.findByText('Waffo Pancake Product ID')).toBeVisible()
   expect(requests).toContain(catalogPath)
-  expect(screen.getByRole('button', { name: '+ Create' })).toBeDisabled()
+  const product = screen.getByRole('button', { name: '+ Create' })
+  expect(product).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Plan Title'), {
+    target: { value: 'Annual' },
+  })
+  fireEvent.change(screen.getByLabelText('Plan Price'), {
+    target: { value: '24' },
+  })
+  expect(product).toBeEnabled()
 })
 
 test.each([false, null])(
