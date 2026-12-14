@@ -18,6 +18,11 @@ func ClientOpenAIError(c *gin.Context, apiErr *types.NewAPIError) types.OpenAIEr
 		source.Message = message
 		return source
 	}
+	if apiErr.ProviderMessage() != "" {
+		if projected, ok := a6Projection(c, apiErr.ProviderMessage(), source.Type, string(apiErr.GetErrorCode()), apiErr.ProviderCodeHint()); ok {
+			return projected
+		}
+	}
 	safe := SanitizeClientOpenAIError(c, apiErr.StatusCode, source)
 	if c != nil && Restricted(c) && apiErr.ProviderMessage() != "" {
 		safe.Message = providerText(c, apiErr.ProviderMessage(), safe.Message)
@@ -42,6 +47,15 @@ func ClientClaudeError(c *gin.Context, apiErr *types.NewAPIError) types.ClaudeEr
 	if message, ok := nativeGatewayMessage(c, apiErr, source.Message); ok {
 		source.Message = message
 		return source
+	}
+	if apiErr.ProviderMessage() != "" {
+		if projected, ok := a6Projection(c, apiErr.ProviderMessage(), source.Type, string(apiErr.GetErrorCode()), apiErr.ProviderCodeHint()); ok {
+			typ := projected.Type
+			if typ == "server_error" {
+				typ = "api_error"
+			}
+			return types.ClaudeError{Type: typ, Message: projected.Message}
+		}
 	}
 	safe := SanitizeClientClaudeError(c, apiErr.StatusCode, source)
 	if c != nil && Restricted(c) && apiErr.ProviderMessage() != "" {

@@ -81,6 +81,15 @@ func restoreProviderFrame(c *gin.Context, raw, clean []byte) []byte {
 		}
 		typ := gjson.GetBytes(raw, path+"type").Str
 		code := gjson.GetBytes(raw, path+"code").Str
+		if projected, hide := a6Projection(c, msg.Str, typ, code, gjson.GetBytes(raw, "code").Str); hide {
+			// Keep flat Responses event names and sequence IDs intact.
+			if path != "" {
+				clean, _ = sjson.SetBytes(clean, path+"type", projected.Type)
+			}
+			clean, _ = sjson.SetBytes(clean, path+"code", projected.Code)
+			clean, _ = sjson.SetBytes(clean, path+"message", projected.Message)
+			continue
+		}
 		_, ok := clientSafeErrorTypes[typ]
 		// A Responses error can be flat and contain no code. The caller
 		// already checked the server-owned explicit-rejection marker.
