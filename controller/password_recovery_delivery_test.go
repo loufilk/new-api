@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"html"
 	"io"
 	"net/http"
@@ -69,6 +70,7 @@ func TestPasswordRecoveryDeliveryUsesStoredMailboxAndRevokesOnlyFailedFlow(t *te
 			c, _ := gin.CreateTestContext(response)
 			c.Request = httptest.NewRequest(http.MethodGet, "/api/reset_password?email="+url.QueryEscape(strings.ToUpper(email)), nil)
 			SendPasswordResetEmail(c)
+			waitForAccountMail(t)
 			assert.Equal(t, http.StatusOK, response.Code)
 			assert.JSONEq(t, `{"success":true,"message":""}`, response.Body.String())
 			require.Equal(t, 1, calls)
@@ -101,4 +103,55 @@ func TestPasswordRecoveryRejectsLookAlikeAndExpiredProof(t *testing.T) {
 		Update("expires_at", time.Now().Add(-time.Second)).Error)
 	_, err = model.FinishPasswordRecovery(email, delivery.Token, "Fixture-password-12")
 	require.ErrorIs(t, err, model.ErrAuthFlowExpired)
+}
+
+func waitForAccountMail(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	require.NoError(t, accountEmailSlots.Acquire(ctx, accountEmailCapacity))
+	accountEmailSlots.Release(accountEmailCapacity)
+}
+
+func TestAccountMailAdmissionAndPolicies(t *testing.T) {
+	reg, signup, verify, login := common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled, common.PasswordLoginEnabled
+	t.Cleanup(func() {
+		common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled, common.PasswordLoginEnabled = reg, signup, verify, login
+	})
+	common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled, common.PasswordLoginEnabled = false, true, true, false
+	for _, fn := range []gin.HandlerFunc{SendEmailVerification, SendPasswordResetEmail, ResetPassword} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest("GET", "/?email=someone@example.com", nil)
+		fn(c)
+		require.Contains(t, w.Body.String(), `"success":false`)
+	}
+	common.RegisterEnabled = true
+	common.PasswordRegisterEnabled = false
+	require.False(t, registrationEmailAllowed())
+	common.PasswordRegisterEnabled = true
+	common.EmailVerificationEnabled = false
+	require.False(t, registrationEmailAllowed())
+	require.True(t, accountEmailSlots.TryAcquire(accountEmailCapacity))
+	defer accountEmailSlots.Release(accountEmailCapacity)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	dispatchAccountEmail(c, "blocked@example.invalid", func(context.Context, string) { t.Error("queue overflow") })
+	require.Equal(t, http.StatusServiceUnavailable, w.Code)
+}
+
+func TestAccountMailRespondsBeforeDelivery(t *testing.T) {
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	done := make(chan struct{})
+	dispatchAccountEmail(c, "test@example.invalid", func(ctx context.Context, email string) {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			t.Error("response waited for delivery")
+		}
+	})
+	close(done)
+	waitForAccountMail(t)
+	require.JSONEq(t, `{"success":true,"message":""}`, w.Body.String())
 }

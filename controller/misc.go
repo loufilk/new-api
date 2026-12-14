@@ -1,8 +1,10 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"golang.org/x/sync/semaphore"
 	"net/http"
 	"net/url"
 	"strings"
@@ -235,23 +237,73 @@ func GetHomePageContent(c *gin.Context) {
 	serveRevalidatedJSON(c, homePageContent)
 }
 
+// Keep account lookups and mail transport off the public response path.
+// Admission is bounded independently of whether the mailbox exists.
+const accountEmailCapacity = 8
+
+var accountEmailSlots = semaphore.NewWeighted(accountEmailCapacity)
+
+func dispatchAccountEmail(c *gin.Context, email string, deliver func(context.Context, string)) {
+	if !accountEmailSlots.TryAcquire(1) {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"success": false, "message": "Please try again later."})
+		return
+	}
+	go func() {
+		defer accountEmailSlots.Release(1)
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		defer func() {
+			if recover() != nil {
+				logger.LogWarn(ctx, "account email delivery unavailable")
+			}
+		}()
+		deliver(ctx, email)
+	}()
+	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+}
+
+func registrationEmailAllowed() bool {
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	return common.RegisterEnabled && common.PasswordRegisterEnabled && common.EmailVerificationEnabled
+}
+
+func passwordRecoveryAllowed() bool {
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	return common.PasswordLoginEnabled
+}
+
 func SendEmailVerification(c *gin.Context) {
 	setAuthNoStore(c)
+	if !registrationEmailAllowed() {
+		common.ApiErrorT(c, "Email verification for registration is disabled")
+		return
+	}
 	email, err := service.ValidateAccountEmail(c.Query("email"))
 	if err != nil {
 		writeSecurityOperationError(c, err)
 		return
 	}
 
+	dispatchAccountEmail(c, email, deliverRegistrationEmail)
+}
+
+func deliverRegistrationEmail(ctx context.Context, email string) {
+	if !registrationEmailAllowed() {
+		return
+	}
 	code := common.GenerateVerificationCode(8)
-	err = model.CreateRegistrationEmailCode(c.Request.Context(), email, code, time.Duration(common.VerificationValidMinutes)*time.Minute)
+	err := model.CreateRegistrationEmailCode(ctx, email, code, time.Duration(common.VerificationValidMinutes)*time.Minute)
 	if errors.Is(err, model.ErrEmailAlreadyTaken) {
-		c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
 		return
 	}
 	if err != nil {
-		logger.LogWarn(c.Request.Context(), "registration email issuance unavailable")
-		common.ApiErrorT(c, "Please try again later.")
+		logger.LogWarn(ctx, "registration email issuance unavailable")
+		return
+	}
+	if !registrationEmailAllowed() {
+		model.RevokeRegistrationEmailCode(email, code)
 		return
 	}
 	subject := fmt.Sprintf("【%s】邮箱验证码", common.SystemName)
@@ -267,13 +319,9 @@ func SendEmailVerification(c *gin.Context) {
 	})
 	err = common.SendEmailWithPlainText(subject, email, plainText, content)
 	if err != nil {
-		logger.LogWarn(c.Request.Context(), "registration email delivery unavailable")
+		model.RevokeRegistrationEmailCode(email, code)
+		logger.LogWarn(ctx, "registration email delivery unavailable")
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-	})
-	return
 }
 
 func passwordRecoveryURL(address, email, token string) (string, error) {
@@ -289,14 +337,28 @@ func passwordRecoveryURL(address, email, token string) (string, error) {
 
 func SendPasswordResetEmail(c *gin.Context) {
 	setAuthNoStore(c)
+	if !passwordRecoveryAllowed() {
+		common.ApiErrorT(c, "Password login has been disabled by administrator")
+		return
+	}
 	email := model.NormalizeEmail(c.Query("email"))
 	if err := common.Validate.Var(email, "required,email"); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	delivery, err := model.IssuePasswordRecovery(c.Request.Context(), email, time.Duration(common.VerificationValidMinutes)*time.Minute)
+	dispatchAccountEmail(c, email, deliverPasswordRecovery)
+}
+
+func deliverPasswordRecovery(ctx context.Context, email string) {
+	if !passwordRecoveryAllowed() {
+		return
+	}
+	delivery, err := model.IssuePasswordRecovery(ctx, email, time.Duration(common.VerificationValidMinutes)*time.Minute)
 	if err == nil {
 		link, err := passwordRecoveryURL(system_setting.ServerAddress, model.NormalizeEmail(delivery.Email), delivery.Token)
+		if err == nil && !passwordRecoveryAllowed() {
+			err = model.ErrAuthFlowInvalid
+		}
 		if err == nil {
 			subject := fmt.Sprintf("【%s】密码重置", common.SystemName)
 			plainText, content := renderAuthEmail(authEmailContent{
@@ -316,14 +378,14 @@ func SendPasswordResetEmail(c *gin.Context) {
 			// its own link. The same atomic flow operation prevents replay.
 			if _, revokeErr := model.ConsumeAuthFlow(delivery.Token, model.AuthFlowMatch{Purpose: model.AuthFlowPurposePasswordRecovery}); revokeErr != nil &&
 				!errors.Is(revokeErr, model.ErrAuthFlowConsumed) && !errors.Is(revokeErr, model.ErrAuthFlowExpired) {
-				logger.LogWarn(c.Request.Context(), "password recovery delivery cleanup unavailable")
+				logger.LogWarn(ctx, "password recovery delivery cleanup unavailable")
 			}
-			logger.LogWarn(c.Request.Context(), "password recovery email delivery unavailable")
+			logger.LogWarn(ctx, "password recovery email delivery unavailable")
 		}
 	} else if !errors.Is(err, model.ErrAuthFlowInvalid) {
-		logger.LogWarn(c.Request.Context(), "password recovery issuance unavailable")
+		logger.LogWarn(ctx, "password recovery issuance unavailable")
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+
 }
 
 type PasswordResetRequest struct {
@@ -333,6 +395,10 @@ type PasswordResetRequest struct {
 
 func ResetPassword(c *gin.Context) {
 	setAuthNoStore(c)
+	if !passwordRecoveryAllowed() {
+		common.ApiErrorT(c, "Password login has been disabled by administrator")
+		return
+	}
 	var req PasswordResetRequest
 	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")

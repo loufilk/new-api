@@ -60,3 +60,9 @@ func (user *User) InsertWithRegistrationEmail(inviterID int, code string) error 
 	user.finishInsert(user.InviterId)
 	return nil
 }
+
+// Only invalidate this failed delivery. A concurrent resend owns its own proof.
+func RevokeRegistrationEmailCode(email, code string) {
+	email = NormalizeEmail(email)
+	_, _ = ConsumeAuthFlow("register:"+email+":"+code, AuthFlowMatch{Purpose: AuthFlowPurposeRegistrationEmail, SessionId: authFlowTokenHash("register-email:" + email)})
+}
