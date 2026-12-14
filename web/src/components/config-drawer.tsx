@@ -303,6 +303,51 @@ function PresetConfig() {
   )
 }
 
+function renderPreviewItem(
+  option: { value: string; label: string },
+  preview: React.ReactElement,
+  {
+    ariaLabel = option.label,
+    truncate = false,
+  }: { ariaLabel?: string; truncate?: boolean }
+) {
+  return (
+    <Item
+      key={option.value}
+      value={option.value}
+      className='group flex flex-col items-stretch outline-none'
+      aria-label={ariaLabel}
+    >
+      <div
+        className={cn(
+          'ring-border relative h-12 rounded-md ring-[1px] transition',
+          'group-data-checked:ring-primary group-data-checked:shadow-md',
+          'group-focus-visible:ring-2',
+          'group-hover:ring-primary/60'
+        )}
+      >
+        <CircleCheck
+          className={cn(
+            'fill-primary absolute top-0 right-0 z-10 size-5 translate-x-1/2 -translate-y-1/2 stroke-white',
+            'group-data-unchecked:hidden'
+          )}
+          aria-hidden='true'
+        />
+        {preview}
+      </div>
+      <div
+        className={
+          truncate
+            ? 'mt-1.5 truncate text-center text-xs'
+            : 'mt-1.5 text-center text-xs'
+        }
+      >
+        {option.label}
+      </div>
+    </Item>
+  )
+}
+
 /**
  * Font options shown in the theme drawer.
  *
@@ -339,41 +384,22 @@ function FontConfig() {
         className='grid w-full grid-cols-3 gap-4'
         aria-label={t('Select body font')}
       >
-        {FONT_OPTIONS.map((option) => (
-          <Item
-            key={option.value}
-            value={option.value}
-            className='group flex flex-col items-stretch outline-none'
-            aria-label={
-              option.value === 'default' ? t('System default') : option.label
-            }
-          >
-            <div
-              className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
-                'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
-              )}
+        {FONT_OPTIONS.map((option) =>
+          renderPreviewItem(
+            option,
+            <span
+              aria-hidden='true'
+              className='text-foreground absolute inset-0 flex items-center justify-center text-lg leading-none font-medium'
+              style={{ fontFamily: option.preview ?? autoFontFamily }}
             >
-              <CircleCheck
-                className={cn(
-                  'fill-primary absolute top-0 right-0 z-10 size-5 translate-x-1/2 -translate-y-1/2 stroke-white',
-                  'group-data-unchecked:hidden'
-                )}
-                aria-hidden='true'
-              />
-              <span
-                aria-hidden='true'
-                className='text-foreground absolute inset-0 flex items-center justify-center text-lg leading-none font-medium'
-                style={{ fontFamily: option.preview ?? autoFontFamily }}
-              >
-                Aa
-              </span>
-            </div>
-            <div className='mt-1.5 text-center text-xs'>{option.label}</div>
-          </Item>
-        ))}
+              Aa
+            </span>,
+            {
+              ariaLabel:
+                option.value === 'default' ? t('System default') : option.label,
+            }
+          )
+        )}
       </Radio>
     </div>
   )
@@ -409,39 +435,20 @@ function RadiusConfig() {
         className='grid w-full grid-cols-6 gap-2'
         aria-label={t('Select border radius')}
       >
-        {RADIUS_OPTIONS.map((option) => (
-          <Item
-            key={option.value}
-            value={option.value}
-            className='group flex flex-col items-stretch outline-none'
-            aria-label={
-              option.value === 'default' ? t('System default') : option.label
+        {RADIUS_OPTIONS.map((option) =>
+          renderPreviewItem(
+            option,
+            <span
+              aria-hidden='true'
+              className='border-foreground/70 absolute top-2.5 left-2.5 size-3.5 border-t-[1.5px] border-l-[1.5px]'
+              style={{ borderTopLeftRadius: option.preview }}
+            />,
+            {
+              ariaLabel:
+                option.value === 'default' ? t('System default') : option.label,
             }
-          >
-            <div
-              className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
-                'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
-              )}
-            >
-              <CircleCheck
-                className={cn(
-                  'fill-primary absolute top-0 right-0 z-10 size-5 translate-x-1/2 -translate-y-1/2 stroke-white',
-                  'group-data-unchecked:hidden'
-                )}
-                aria-hidden='true'
-              />
-              <span
-                aria-hidden='true'
-                className='border-foreground/70 absolute top-2.5 left-2.5 size-3.5 border-t-[1.5px] border-l-[1.5px]'
-                style={{ borderTopLeftRadius: option.preview }}
-              />
-            </div>
-            <div className='mt-1.5 text-center text-xs'>{option.label}</div>
-          </Item>
-        ))}
+          )
+        )}
       </Radio>
     </div>
   )
@@ -498,35 +505,13 @@ function ScaleConfig() {
         className='grid w-full grid-cols-4 gap-3'
         aria-label={t('Select interface density')}
       >
-        {scaleOptions.map((option) => (
-          <Item
-            key={option.value}
-            value={option.value}
-            className='group flex flex-col items-stretch outline-none'
-            aria-label={option.label}
-          >
-            <div
-              className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
-                'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
-              )}
-            >
-              <CircleCheck
-                className={cn(
-                  'fill-primary absolute top-0 right-0 z-10 size-5 translate-x-1/2 -translate-y-1/2 stroke-white',
-                  'group-data-unchecked:hidden'
-                )}
-                aria-hidden='true'
-              />
-              <ScalePreview rows={option.rows} rowGap={option.rowGap} />
-            </div>
-            <div className='mt-1.5 truncate text-center text-xs'>
-              {option.label}
-            </div>
-          </Item>
-        ))}
+        {scaleOptions.map((option) =>
+          renderPreviewItem(
+            option,
+            <ScalePreview rows={option.rows} rowGap={option.rowGap} />,
+            { truncate: true }
+          )
+        )}
       </Radio>
     </div>
   )
@@ -639,35 +624,13 @@ function ContentLayoutConfig() {
         {[
           { value: 'full', label: t('Full width') },
           { value: 'centered', label: t('Centered') },
-        ].map((option) => (
-          <Item
-            key={option.value}
-            value={option.value}
-            className='group flex flex-col items-stretch outline-none'
-            aria-label={option.label}
-          >
-            <div
-              className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
-                'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
-              )}
-            >
-              <CircleCheck
-                className={cn(
-                  'fill-primary absolute top-0 right-0 z-10 size-5 translate-x-1/2 -translate-y-1/2 stroke-white',
-                  'group-data-unchecked:hidden'
-                )}
-                aria-hidden='true'
-              />
-              <ContentLayoutPreview centered={option.value === 'centered'} />
-            </div>
-            <div className='mt-1.5 truncate text-center text-xs'>
-              {option.label}
-            </div>
-          </Item>
-        ))}
+        ].map((option) =>
+          renderPreviewItem(
+            option,
+            <ContentLayoutPreview centered={option.value === 'centered'} />,
+            { truncate: true }
+          )
+        )}
       </Radio>
     </div>
   )
