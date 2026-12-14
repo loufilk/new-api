@@ -43,7 +43,7 @@ func a6Channel(c *gin.Context) bool {
 const a6Unavailable = "Service temporarily unavailable. Please try again later."
 
 var (
-	a6Internal       = regexp.MustCompile(`(?i)商家|商户|供应商|供货商|服务商|熔断|智能路由|固定渠道|渠道故障|无可用渠道|上游(?:凭证|账户|账号|余额|额度|令牌)|余额不足|额度(?:不足|耗尽|已用完|上限)|配额(?:不足|耗尽|已用完)|a6api|fixed[_ -]merchant|merchant[_ -](?:is[_ -])?(?:unavailable|disabled|fault|error|circuit|balance|quota)|(?:provider|supplier|vendor)[_ -](?:is[_ -])?(?:unavailable|disabled|fault|error|circuit)|circuit[_ -](?:open|breaker)|(?:insufficient|exhausted)[_ -](?:funds|balance|quota|credits)|(?:token[_ -])?quota[_ -](?:is[_ -])?(?:exhausted|depleted|exceeded)|billing_hard_limit_reached`)
+	a6Internal       = regexp.MustCompile(`(?i)商家|商户|供应商|供货商|服务商|熔断|智能路由|固定渠道|渠道故障|无可用渠道|上游(?:凭证|账户|账号|余额|额度|令牌)|余额(?:不足|耗尽|已用完)|额度(?:不足|耗尽|已用完|上限)|配额(?:不足|耗尽|已用完)|服务暂时不可用|a6api|fixed[_ -]merchant|merchant[_ -](?:is[_ -])?(?:unavailable|disabled|fault|error|circuit|balance|quota)|(?:provider|supplier|vendor)[_ -](?:is[_ -])?(?:unavailable|disabled|fault|error|circuit)|circuit[_ -](?:open|breaker)|(?:insufficient|exhausted)[_ -](?:funds|balance|quota|credits)|(?:token[_ -])?quota[_ -](?:is[_ -])?(?:exhausted|depleted|exceeded)|billing_hard_limit_reached`)
 	a6VendorPrefix   = regexp.MustCompile(`(?i)^(?:[\w*-]+\.)?(?:modelarts|inferhub)\.(?:[0-9]+\.)*[0-9]+\s*[:：]\s*`)
 	a6Detail         = regexp.MustCompile(`(?i)(?:上游说明|上游错误|upstream (?:message|error))\s*[:：]\s*`)
 	a6RequestProblem = regexp.MustCompile(`(?i)\b(?:tool(?:s|_choice|_use|_call|_result)?|temperature|top_p|max_tokens|messages?|parameter|thinking|signature|input|image|pdf|url|range of|param|content type|context length|schema|response_format|json)\b|参数|工具|字段|上下文|图片|文件格式`)
@@ -80,16 +80,20 @@ func a6Projection(c *gin.Context, text string, labels ...string) (types.OpenAIEr
 		return types.OpenAIError{}, false
 	}
 	fallback := scopedErrorText(a6Unavailable, localRequestID(c))
-	if strings.HasPrefix(detail, "{") && gjson.Valid(detail) {
-		// Extract only a scalar description. Embedded provider IDs are private.
-		obj := gjson.Parse(detail)
-		detail = obj.Get("msg").Str
-		if detail == "" {
-			detail = obj.Get("message").Str
+	if strings.HasPrefix(detail, "{") {
+		// A6 truncates the tail of embedded JSON. Keep only a complete quoted
+		// message, never request IDs, retry policy or a partial string.
+		field := gjson.Get(detail, "msg")
+		if !field.Exists() {
+			field = gjson.Get(detail, "message")
+		}
+		detail = ""
+		if field.Type == gjson.String && gjson.Valid(field.Raw) {
+			detail = field.Str
 		}
 	}
 	detail = a6VendorPrefix.ReplaceAllString(detail, "")
-	if detail != "" && !a6Internal.MatchString(detail) && a6RequestProblem.MatchString(detail) {
+	if detail != "" && !a6Internal.MatchString(detail) && (a6RequestProblem.MatchString(detail) || (invalid && !hidden)) {
 		if message := providerText(c, detail, fallback); message != fallback {
 			code := "invalid_request_error"
 			if capability {

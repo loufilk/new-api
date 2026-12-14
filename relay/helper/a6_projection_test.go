@@ -49,6 +49,7 @@ func TestA6ProviderDiagnosticPreservesActionableCause(t *testing.T) {
 		{"invalid_request", "请求参数有误。 request_id: xyz 上游说明：Input file must be a valid PDF", "Input file must be a valid PDF"},
 		{"capability_not_supported", "当前模型或商家不支持请求中的能力。请切换固定商家。 上游说明：Parameter 'temperature' is not supported", "Parameter 'temperature' is not supported"},
 		{"invalid_request", `上游说明：{"msg":"Parse message failed: unsupported content type","request_id":"upstream"}`, "Parse message failed: unsupported content type"},
+		{"invalid_request", `上游说明：{"msg":"unsupported content type at index 1: input_audio","requestId":"upstream","displayMsg":{"en":"Invalid …`, "unsupported content type at index 1: input_audio"},
 		{"invalid_request", "上游说明：InferHub.100.400: The request param is invalid", "The request param is invalid"},
 		{"invalid_request", "max_tokens: Field required", "max_tokens: Field required"},
 		{"invalid_request_error", "Invalid signature in thinking block", "Invalid signature in thinking block"},
