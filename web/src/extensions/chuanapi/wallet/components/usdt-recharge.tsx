@@ -64,6 +64,18 @@ const networkNames: Record<UsdtNetwork, string> = {
   tron: 'TRON (TRC-20)',
 }
 
+// The two polls finish independently. Neither may revive a stopped transfer.
+function currentUsdtOrder(
+  detail: UsdtOrder | undefined,
+  listed: UsdtOrder | undefined
+) {
+  if (!detail || !listed) return detail ?? listed
+  if (listed.status === 'paid') return listed
+  if (!liveUsdtOrder(detail)) return detail
+  if (!liveUsdtOrder(listed) || listed.status === 'confirming') return listed
+  return detail
+}
+
 export function UsdtRecharge({
   userId,
   onPaid,
@@ -127,7 +139,10 @@ export function UsdtRecharge({
     refetchInterval: (query) =>
       query.state.data && liveUsdtOrder(query.state.data) ? 5_000 : false,
   })
-  const order = detail.data ?? history.find((item) => item.id === id)
+  const order = currentUsdtOrder(
+    detail.data,
+    history.find((item) => item.id === id)
+  )
   const expiry = order?.expires_at
   useEffect(() => {
     if (!open || !expiry) return
@@ -188,6 +203,7 @@ export function UsdtRecharge({
         address,
       ])
     : ''
+  if (confirmed && confirmed !== quote) setConfirmed('')
 
   async function submitOrder() {
     if (lock.current || (!attempt && !createAllowed)) return
