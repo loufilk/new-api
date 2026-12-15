@@ -980,7 +980,7 @@ test.each(['manual cache success', 'superseding read'] as const)(
     expect(screen.queryByText(readyMessage)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
     expect(screen.getByLabelText('Canvas API key name')).toHaveValue(
-      initial.token_name + ' draft'
+      `${initial.token_name} draft`
     )
     const before = get.mock.calls.length
     await user.click(button())
@@ -1018,6 +1018,54 @@ test.each(['save', 'retire'] as const)(
     expect(screen.getByText(unknownMessage)).toBeVisible()
     expect(get).toHaveBeenCalledTimes(2)
     expect(put).toHaveBeenCalledTimes(1)
+  }
+)
+
+test('read denial revokes the previous proof even if a cache entry reappears', async () => {
+  const { client, get, user } = renderPanel()
+  await screen.findByLabelText('Canvas website')
+  get.mockRejectedValueOnce({ response: { status: 403 } })
+  await act(async () => {
+    await client.refetchQueries({ queryKey: adminKey, exact: true })
+  })
+  expect(await screen.findByText('Permission denied')).toBeVisible()
+  act(() => {
+    client.setQueryData(adminKey, { ...initial, token_name: 'Cached' })
+  })
+  const retry = await screen.findByRole('button', { name: 'Retry' })
+  expect(screen.queryByLabelText('Canvas website')).not.toBeInTheDocument()
+  await user.click(retry)
+  expect(await screen.findByLabelText('Canvas API key name')).toHaveValue(
+    initial.token_name
+  )
+  expect(get).toHaveBeenCalledTimes(3)
+})
+
+test.each(['Rotate secret', 'Deactivate previous secret'])(
+  'a transient read closes %s and recovery cannot reopen it',
+  async (name) => {
+    const { client, get, user } = renderPanel({ ...initial, secret_slots: 2 })
+    const post = vi.spyOn(api, 'post')
+    const put = vi.spyOn(api, 'put')
+    await user.click(await screen.findByRole('button', { name }))
+    await screen.findByRole('alertdialog')
+    get.mockRejectedValueOnce({ response: { status: 503 } })
+    await act(async () => {
+      await client.refetchQueries({ queryKey: adminKey, exact: true })
+    })
+    const refresh = await screen.findByRole('button', {
+      name: 'Refresh status',
+    })
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name })).toBeDisabled()
+    await user.click(refresh)
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name })).toBeEnabled()
+    )
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(get).toHaveBeenCalledTimes(3)
+    expect(post).not.toHaveBeenCalled()
+    expect(put).not.toHaveBeenCalled()
   }
 )
 

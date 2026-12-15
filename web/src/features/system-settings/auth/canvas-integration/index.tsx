@@ -139,7 +139,9 @@ export function CanvasIntegrationPanel() {
 function CanvasIntegrationLoader(props: { userId: number; epoch: number }) {
   const { t } = useTranslation()
   const request = useRef<AdminRead | null>(null)
-  const [verifiedHere, setVerifiedHere] = useState<boolean | null>(null)
+  const [verification, setVerification] = useState<
+    AdminRead | 'verified' | null
+  >(null)
   const query = useQuery({
     queryKey: ['canvas-integration', props.userId],
     queryFn: async ({ signal }) => {
@@ -147,7 +149,12 @@ function CanvasIntegrationLoader(props: { userId: number; epoch: number }) {
       request.current = read
       try {
         const config = await getCanvasIntegration(signal)
-        if (!signal.aborted) read.data = config
+        if (!signal.aborted && request.current === read) {
+          read.data = config
+          // A response alone is not authorization: wait for this exact object
+          // to reach the observer. Keep the mounted form across later reads.
+          setVerification((old) => (old === 'verified' ? old : read))
+        }
         return config
       } catch (error) {
         const status = getServerErrorStatus(error)
@@ -169,22 +176,17 @@ function CanvasIntegrationLoader(props: { userId: number; epoch: number }) {
     meta: { errorToast: false, redirectOnInternalServerError: false },
   })
   const transient = query.isRefetchError && isTransientRead(query.error)
-  useEffect(() => {
-    const read = request.current
-    if (query.data === null || (query.isError && !transient)) {
-      setVerifiedHere(false)
-    } else if (
+  const verifiedHere = verification === 'verified'
+  if (verifiedHere && (query.data === null || (query.isError && !transient))) {
+    setVerification(null)
+  } else if (verification && !verifiedHere && !query.isFetching) {
+    // Discard a cancelled or superseded first read, including cache writes.
+    const matches =
       query.isSuccess &&
-      read &&
-      read.data === query.data &&
-      !read.signal.aborted
-    ) {
-      setVerifiedHere(true)
-    } else if (!query.isFetching) {
-      // A cancelled first GET must not admit an old or manually set snapshot.
-      setVerifiedHere((verified) => verified ?? false)
-    }
-  }, [query.data, query.isError, query.isFetching, query.isSuccess, transient])
+      verification.data === query.data &&
+      !verification.signal.aborted
+    setVerification(matches ? 'verified' : null)
+  }
 
   const refresh = async () => {
     // refetch may return a reverted or superseding snapshot on cancellation.
@@ -206,7 +208,7 @@ function CanvasIntegrationLoader(props: { userId: number; epoch: number }) {
   if (query.data === null) return <ErrorState title={t('Permission denied')} />
   if (
     (query.isError && !(transient && verifiedHere)) ||
-    (verifiedHere === false && !query.isFetching)
+    (!verifiedHere && !query.isFetching)
   ) {
     return <ErrorState onRetry={() => void query.refetch()} />
   }
@@ -344,22 +346,21 @@ function CanvasIntegrationForm(props: {
     props.readFailed || (notice !== undefined && notice !== 'unconfirmed')
   const writeBlocked = busy || stale || props.reading
 
-  useEffect(() => {
-    if (!props.readFailed) return
+  // Close outstanding confirmations before commit, without clearing a
+  // one-time value already received in the live copy dialog.
+  if (props.readFailed && (confirmRotation || confirmRetirement)) {
     setConfirmRotation(false)
     setConfirmRetirement(false)
-    // A one-time value already received stays only in the live copy dialog.
-  }, [props.readFailed])
+  }
 
-  useEffect(() => {
-    // Never lift the warning against the old props before the query observer
-    // delivers the new snapshot. A read does not confirm a lost write receipt.
-    if (!received || props.config !== received) return
+  // Consume this refresh once, only after the observer adopts its exact GET.
+  // A read does not confirm a lost write receipt.
+  if (received && props.config === received) {
     setNotice((old) =>
       old === 'unknown' || old === 'unconfirmed' ? 'unconfirmed' : undefined
     )
     setReceived(null)
-  }, [props.config, received])
+  }
 
   const key = ['canvas-integration', props.userId]
   const authorized = () => {
