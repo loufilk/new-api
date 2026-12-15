@@ -112,8 +112,16 @@ function ClickHouseStatus({ userId }: { userId: number }) {
       ? logs?.last_failed_page_read_at
       : undefined
   const unknown = t('Unknown')
-  const showFlag = (value: boolean | null | undefined, yes: string, no: string) =>
-    value == null ? unknown : value ? yes : no
+  const showFlag = (
+    value: boolean | null | undefined,
+    yes: string,
+    no: string
+  ) => {
+    if (value == null) {
+      return unknown
+    }
+    return value ? yes : no
+  }
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const formatNumber = new Intl.NumberFormat(locale)
   const formatDuration = new Intl.NumberFormat(locale, {
@@ -124,6 +132,13 @@ function ClickHouseStatus({ userId }: { userId: number }) {
     dateStyle: 'medium',
     timeStyle: 'medium',
   })
+  function showRetention(days?: number | null) {
+    if (days == null) {
+      return unknown
+    }
+    return days === 0 ? t('Disabled') : formatNumber.format(days)
+  }
+
   function showDuration(milliseconds?: number | null) {
     if (milliseconds == null) return unknown
     return milliseconds === 0
@@ -220,11 +235,7 @@ function ClickHouseStatus({ userId }: { userId: number }) {
                 </>
               )}
               <Fact label={t('Configured retention (days)')}>
-                {logs?.retention_days == null
-                  ? unknown
-                  : logs.retention_days === 0
-                    ? t('Disabled')
-                    : formatNumber.format(logs.retention_days)}
+                {showRetention(logs?.retention_days)}
               </Fact>
             </dl>
           </CardContent>
