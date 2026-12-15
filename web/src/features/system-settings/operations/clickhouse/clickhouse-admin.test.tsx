@@ -180,7 +180,9 @@ describe('ClickHouse admin status', () => {
     refresh()
     await waitFor(() => expect(get).toHaveBeenCalledTimes(5))
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Refresh status' })).toBeEnabled()
+      expect(
+        screen.getByRole('button', { name: 'Refresh status' })
+      ).toBeEnabled()
       expectFact(label, 'Unknown')
       expectFact(durationLabel, 'Unknown')
       expect(shownTime()?.firstElementChild).toBeNull()
@@ -210,8 +212,8 @@ describe('ClickHouse admin status', () => {
               connection_state: 'unknown',
               last_successful_page_read_at: successAt,
               last_failed_page_read_at: failureAt,
-            successful_page_read_remaining_ms: 60_000,
-            failed_page_read_remaining_ms: 60_000,
+              successful_page_read_remaining_ms: 60_000,
+              failed_page_read_remaining_ms: 60_000,
               last_error: 'SYNTHETIC-PRIVATE-QUERY-ERROR',
             },
           },

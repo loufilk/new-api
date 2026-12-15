@@ -63,9 +63,9 @@ describe('ClickHouse passive page-read freshness', () => {
     expect(pageReadResponseFreshness(started, 1000, 60_000).getSnapshot()).toBe(
       FAILED_PAGE_READ
     )
-    expect(pageReadResponseFreshness(started, null, 300_001).getSnapshot()).toBe(
-      0
-    )
+    expect(
+      pageReadResponseFreshness(started, null, 300_001).getSnapshot()
+    ).toBe(0)
   })
 
   it('keeps the first request valid across an ordinary pageshow and focus', () => {
@@ -85,10 +85,14 @@ describe('ClickHouse passive page-read freshness', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get')
     visibility.mockReturnValue('hidden')
     const hidden = beginPageReadFreshness()
-    expect(pageReadResponseFreshness(hidden, 60_000, null).getSnapshot()).toBe(0)
+    expect(pageReadResponseFreshness(hidden, 60_000, null).getSnapshot()).toBe(
+      0
+    )
     visibility.mockReturnValue('visible')
     document.dispatchEvent(new Event('visibilitychange'))
-    expect(pageReadResponseFreshness(hidden, 60_000, null).getSnapshot()).toBe(0)
+    expect(pageReadResponseFreshness(hidden, 60_000, null).getSnapshot()).toBe(
+      0
+    )
   })
 
   it('invalidates pending and displayed results across freeze or BFCache', () => {
@@ -114,7 +118,9 @@ describe('ClickHouse passive page-read freshness', () => {
         new PageTransitionEvent('pageshow', { persisted: true })
       )
       expect(renewed.getSnapshot()).toBe(0)
-      expect(pageReadResponseFreshness(next, 60_000, null).getSnapshot()).toBe(0)
+      expect(pageReadResponseFreshness(next, 60_000, null).getSnapshot()).toBe(
+        0
+      )
     } finally {
       stop()
     }

@@ -113,10 +113,13 @@ export function pageReadResponseFreshness(
         failure > now ? failure : Infinity
       )
       if (Number.isFinite(next)) {
-        timer = window.setTimeout(() => {
-          arm()
-          listener()
-        }, Math.ceil(next - now))
+        timer = window.setTimeout(
+          () => {
+            arm()
+            listener()
+          },
+          Math.ceil(next - now)
+        )
       }
     }
     function onInvalidation() {

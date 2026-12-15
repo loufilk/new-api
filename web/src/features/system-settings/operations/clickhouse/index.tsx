@@ -218,7 +218,9 @@ function ClickHouseStatus({ userId }: { userId: number }) {
               {logs?.backend === 'clickhouse' && (
                 <>
                   <Fact
-                    label={t('Last observed successful read for the admin logs page')}
+                    label={t(
+                      'Last observed successful read for the admin logs page'
+                    )}
                   >
                     {showTime(successAt)}
                   </Fact>
@@ -228,7 +230,9 @@ function ClickHouseStatus({ userId }: { userId: number }) {
                       : unknown}
                   </Fact>
                   <Fact
-                    label={t('Last observed failed read for the admin logs page')}
+                    label={t(
+                      'Last observed failed read for the admin logs page'
+                    )}
                   >
                     {showTime(failureAt)}
                   </Fact>
