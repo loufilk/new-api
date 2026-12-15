@@ -177,12 +177,24 @@ func validateBillingSourceTx(tx *gorm.DB, r *BillingFinalization) error {
 }
 
 func validateBillingSourceWithWalletTimingTx(tx *gorm.DB, r *BillingFinalization, timing *walletLockTiming) error {
+	return validateBillingSourceWithQuotaTx(tx, r, timing, nil, 0)
+}
+
+func validateBillingSourceWithQuotaTx(tx *gorm.DB, r *BillingFinalization, timing *walletLockTiming, reminder *walletQuotaWindow, actual int) error {
 	// Unsupported sources have no ordinary held-evidence contract. Do not take
 	// a root-wallet lock or inspect its ledger on behalf of another owner.
 	if r.Source != "wallet" && r.Source != "subscription" {
 		return billingRefundReviewError("source_evidence", "unsupported billing finalization source")
 	}
-	if err := timing.lockFinancialUser(tx, r.UserID); err != nil {
+	if reminder != nil && r.Source == "wallet" && actual > 0 && projectWalletQuota(tx) {
+		// Same financial lock and ordering. Only the already-locked row's own
+		// columns are safe to read here; open holds need a post-lock snapshot.
+		user, err := timing.lockFinancialUserRecord(tx.Select("id", "quota", "setting", "email"), r.UserID)
+		if err != nil {
+			return err
+		}
+		reminder.observeOwner(user, r, actual)
+	} else if err := timing.lockFinancialUser(tx, r.UserID); err != nil {
 		return err
 	}
 	if r.Source == "subscription" {
@@ -329,6 +341,7 @@ func settleBillingFinalization(ctx context.Context, receipt BillingFinalization,
 		operation = "recovery_settlement"
 	}
 	timing := beginWalletLockTiming(DB, receipt.Source, operation)
+	var reminder walletQuotaWindow
 	applied := false
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		timing.enterTransaction()
@@ -358,12 +371,12 @@ func settleBillingFinalization(ctx context.Context, receipt BillingFinalization,
 			if apply != nil || recovery == nil {
 				return errors.New("wallet refund settlement cannot accept a callback")
 			}
-			*walletRefund, err = settleMeasuredWalletRefundTx(tx, r, actual, *recovery, timing)
+			*walletRefund, err = settleMeasuredWalletRefundTx(tx, r, actual, *recovery, timing, &reminder)
 			if err != nil {
 				return err
 			}
 		} else {
-			if err = validateBillingSourceWithWalletTimingTx(tx, r, timing); err != nil {
+			if err = validateBillingSourceWithQuotaTx(tx, r, timing, &reminder, actual); err != nil {
 				return err
 			}
 			if err = apply(tx); err != nil {
@@ -378,13 +391,18 @@ func settleBillingFinalization(ctx context.Context, receipt BillingFinalization,
 		if recovering && recovery != nil && recovery.LogExpected {
 			updates["settlement_log_retry_at"] = common.GetTimestamp() + 2
 		}
-		if err := tx.Model(r).Updates(updates).Error; err != nil {
+		if err := reminder.updateOwners(tx, r, updates).Error; err != nil {
 			return err
 		}
 		r.State = BillingSettled
 		return enqueueBillingProjectionTx(tx, r, actual)
 	})
 	timing.finish(err)
+	// Normal execution and the recovery worker share this sole post-commit
+	// gate, including a zero-delta charge that only closes a strict hold.
+	if applied && err == nil {
+		reminder.publish(nil)
+	}
 	return applied && err == nil, err
 }
 

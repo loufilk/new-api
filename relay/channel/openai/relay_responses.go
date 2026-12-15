@@ -81,6 +81,7 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	// compute usage
 	usage := &dto.Usage{}
 	service.ApplyResponsesUsage(usage, responsesResponse.Usage)
+	estimateCompletedResponses(c, info, &responsesResponse, usage, true)
 	tools := relaycommon.NewResponsesToolUsageObserver(info)
 	tools.ObserveResponse(&responsesResponse, responseBody)
 	tools.Finish()
@@ -277,7 +278,7 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 				}
 			}
 		}
-		return accumulator.Finish(), streamErr
+		return accumulator.FinishInterrupted(), streamErr
 	}
 
 	return accumulator.Finish(), nil

@@ -3,10 +3,14 @@ package model
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const quotaReminderMarkTTL = 30 * 24 * time.Hour
@@ -34,6 +38,8 @@ func GetSettledUserQuota(userId int) (int, error) {
 	return account.Quota, err
 }
 
+// The latch is retained only for non-PostgreSQL and custom funding adapters.
+// Ordinary PostgreSQL settlements do not consult, clear or wait for it.
 // ClaimWalletQuotaReminder updates the low-balance reminder latch for userId.
 // While below is true, only the first call of a drop returns true; calls with
 // below false clear the latch so the next drop reminds again. With Redis, all
@@ -90,8 +96,183 @@ func rearmWalletQuotaReminderIfRecovered(userId int) {
 	}
 }
 
-// OnSpeedWalletSettlement is installed at startup by the notification service.
+// OnSpeedWalletSettlement is the compatibility callback for drivers without a projection.
 // The post-commit callback sees the serialized spendable before/after pair,
 // which may include retained strict holds during a hot mode handover. Duplicate
 // events, failed transactions and subscription charges do not trigger it.
 var OnSpeedWalletSettlement func(user User, before int64)
+
+// WalletQuotaDrop is a committed threshold crossing, not a request to sample
+// the latest balance. Its owner is the unique newly applied financial receipt.
+// Replays, rollbacks, credits and subsequent below-to-below charges emit none.
+// No per-user mark exists for another delivery (or an old Redis TTL) to erase.
+type WalletQuotaDrop struct {
+	UserID  int
+	Email   string
+	Setting dto.UserSetting
+	Balance int
+}
+
+// Installed once at startup. The callback must only queue delivery.
+var OnWalletQuotaDrop func(WalletQuotaDrop)
+
+func usesWalletQuotaProjection(tx *gorm.DB) bool {
+	return tx != nil && tx.Config != nil && tx.Dialector != nil && tx.Dialector.Name() == "postgres"
+}
+
+// UsesWalletQuotaProjection distinguishes the transactional PostgreSQL path
+// from the compatibility notifier on other database drivers.
+func UsesWalletQuotaProjection() bool {
+	return usesWalletQuotaProjection(DB)
+}
+
+func projectWalletQuota(tx *gorm.DB) bool {
+	return usesWalletQuotaProjection(tx) && common.QuotaRemindEnabled && OnWalletQuotaDrop != nil
+}
+
+// Use the locked user's settings, not a possibly stale request/cache. A credit
+// needs no callback: the next serialized debit observes the recovered balance.
+// Before the lower-bound check, only spendable quota is known: open holds are
+// non-negative. Above that bound use the original UPDATE, with no subquery.
+type walletQuotaWindow struct {
+	drop      WalletQuotaDrop
+	threshold float64
+	projected string
+	closed    int64
+	spent     int64
+}
+
+func (w *walletQuotaWindow) prepare(user *User, minSpendable, spent, closed int64) {
+	*w = walletQuotaWindow{spent: spent}
+	var setting dto.UserSetting
+	if user == nil || user.Id <= 0 || user.DeletedAt.Valid ||
+		user.Setting != "" && common.Unmarshal([]byte(user.Setting), &setting) != nil ||
+		setting.QuotaWarningEnabled != nil && !*setting.QuotaWarningEnabled {
+		return
+	}
+	threshold := setting.QuotaWarningThreshold
+	if threshold == 0 {
+		threshold = float64(common.QuotaRemindThreshold)
+	}
+	if float64(minSpendable) >= threshold {
+		return
+	}
+	*w = walletQuotaWindow{
+		drop:      WalletQuotaDrop{UserID: user.Id, Email: user.Email, Setting: setting},
+		threshold: threshold, spent: spent, closed: closed,
+	}
+}
+
+func (w *walletQuotaWindow) observeOwner(user *User, r *BillingFinalization, actual int) {
+	delta := int64(actual) - int64(r.PreConsumed)
+	// Only the source hold was in this projection. A token hold can differ.
+	w.prepare(user, int64(user.Quota)-delta, int64(r.SourceHeld)+delta, int64(r.SourceHeld))
+}
+
+// Only attach the projection to a statement AFTER acquiring the user lock.
+// At READ COMMITTED the earlier SELECT FOR UPDATE may have waited on a writer,
+// in which case its pre-wait snapshot of other tables would be stale. The
+// aggregate never locks additional owners. SUM(bigint) is numeric; project text so even an
+// out-of-range historical aggregate cannot abort a financial write on scan.
+const walletOpenHoldsSQL = `(SELECT COALESCE(SUM(f.source_held),0)
+	FROM billing_finalizations AS f
+	WHERE f.user_id = users.id AND f.source = 'wallet'
+	AND f.state IN ('` + BillingHeld + `','` + BillingDeliveryUnknown + `','` +
+	BillingSettlementReview + `','` + BillingRefundReady + `','` + BillingRefundReview + `'))`
+
+// A parameterized RETURNING expression keeps the one-user batch projection
+// uncorrelated (one InitPlan, not a per-owner history scan). No IDs enter SQL.
+type walletQuotaReturning struct{ clause.Expr }
+
+func (walletQuotaReturning) Name() string                   { return "RETURNING" }
+func (r walletQuotaReturning) MergeClause(c *clause.Clause) { c.Expression = r.Expr }
+
+func returnWalletQuota(sql string, args ...any) walletQuotaReturning {
+	return walletQuotaReturning{clause.Expr{SQL: sql + " AS reminder_quota", Vars: args}}
+}
+
+// The projection is deliberately not a field of User or BillingFinalization:
+// the private scan targets below must not affect migration, JSON or receipts.
+func (w *walletQuotaWindow) updateWallet(tx *gorm.DB, updates map[string]any) *gorm.DB {
+	if w == nil || w.drop.UserID == 0 {
+		return tx.Updates(updates)
+	}
+	var row struct {
+		User
+		ReminderQuota string `gorm:"->"`
+	}
+	result := tx.Table("users").Model(&row).
+		Clauses(returnWalletQuota("(users.quota + " + walletOpenHoldsSQL + ")::text")).Updates(updates)
+	w.projected = row.ReminderQuota
+	return result
+}
+
+// A nested SELECT in RETURNING sees the pre-statement owner states, while
+// users.quota already includes this transaction's preceding wallet writes.
+// Subtract only the holds closed by this very statement, once per fresh owner.
+func (w *walletQuotaWindow) updateOwners(tx *gorm.DB, owner *BillingFinalization, updates map[string]any) *gorm.DB {
+	if w.drop.UserID == 0 {
+		return tx.Model(owner).Updates(updates)
+	}
+	if owner.RequestID != "" {
+		tx = tx.Where("request_id = ?", owner.RequestID)
+	}
+	type ownerQuota struct {
+		BillingFinalization
+		ReminderQuota string `gorm:"->"`
+	}
+	rows := make([]ownerQuota, 0, 1)
+	result := tx.Table("billing_finalizations").Model(&rows).
+		Clauses(returnWalletQuota("(SELECT (users.quota + "+walletOpenHoldsSQL+")::text FROM users WHERE users.id = ?)", w.drop.UserID)).Updates(updates)
+	if len(rows) > 0 {
+		w.projected = rows[0].ReminderQuota
+	}
+	return result
+}
+
+// This is called only after an acknowledged COMMIT. Strict batches only
+// consume quota; speed batches may also contain refunds. Replay their actual
+// newly applied wallet entries in ledger order, never duplicate/subscription
+// entries, to preserve a refund followed by another drop in the same batch.
+func (w *walletQuotaWindow) publish(events []SpeedBillingEvent) {
+	if w == nil || w.drop.UserID == 0 || OnWalletQuotaDrop == nil || !common.QuotaRemindEnabled {
+		return
+	}
+	value, err := strconv.ParseInt(w.projected, 10, 64)
+	if err != nil {
+		common.SysError(fmt.Sprintf("wallet quota projection unavailable: user=%d", w.drop.UserID))
+		return
+	}
+	after := value - w.closed
+	before := after + w.spent
+	emit := func(next int64) {
+		if float64(before) >= w.threshold && float64(next) < w.threshold {
+			drop := w.drop
+			drop.Balance = int(next)
+			OnWalletQuotaDrop(drop)
+		}
+		before = next
+	}
+	if len(events) == 0 {
+		emit(after)
+		return
+	}
+	for _, event := range events {
+		if event.FundingSource == "wallet" {
+			emit(before - int64(event.Quota))
+		}
+	}
+}
+
+// CollectWalletQuotaDrop is for legacy standalone charges without a v2 owner.
+// Recreate the observer for each SQL attempt. Only call its returned publisher
+// after a newly applied and acknowledged COMMIT. Reserved and recovered charges
+// already publish at the terminal owner and must not call this helper.
+func (e *LedgerEntry) CollectWalletQuotaDrop(actual int) func() {
+	if actual <= 0 || !projectWalletQuota(DB) {
+		return nil
+	}
+	w := &walletQuotaWindow{spent: int64(actual)}
+	e.reminder = w
+	return func() { w.publish(nil) }
+}

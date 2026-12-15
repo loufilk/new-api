@@ -793,6 +793,8 @@ func clearChannelEgressContext(c *gin.Context) {
 }
 
 func clearChannelEgressSelectors(c *gin.Context) {
+	common.SetContextKey(c, constant.ContextKeyErrorUpstreamModel, "")
+	common.SetContextKey(c, constant.ContextKeyErrorModelVariants, []string(nil))
 	common.SetContextKey(c, constant.ContextKeyUpstreamRequestOrigin, "")
 	// These optional provider selectors are meaningful only for the attempt
 	// that set them. "platform" describes the request's pinned task route.

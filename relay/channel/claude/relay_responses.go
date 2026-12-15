@@ -39,6 +39,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		Usage:        &dto.Usage{},
 	}
 	var streamErr *types.NewAPIError
+	var finalUsage *dto.Usage
 
 	sendResponsesEvent := func(eventType string, payload dto.ResponsesStreamResponse) bool {
 		payload.Type = eventType
@@ -86,9 +87,6 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		if claudeResponse.Delta != nil && claudeResponse.Delta.StopReason != nil {
 			maybeMarkClaudeRefusal(c, info, *claudeResponse.Delta.StopReason)
 		}
-		if claudeResponse.Type == "message_stop" {
-			info.StreamStatus.MarkCompleted()
-		}
 		if claudeResponse.Type == "message_start" && claudeResponse.Message != nil {
 			info.ObserveResponseModel(claudeResponse.Message.Model)
 			info.UpstreamModelName = claudeResponse.Message.Model
@@ -129,6 +127,23 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 			deliveredClaudeFrame(info, &claudeResponse, claudeInfo)
 		}
 		if claudeResponse.Type == "message_stop" {
+			// The completion event needs a usage preview, not a settled receipt.
+			finalUsage = finalClaudeStreamUsage(info, claudeInfo)
+			openAIUsage := buildOpenAIStyleUsageFromClaudeUsage(finalUsage)
+			state.SetUsage(&openAIUsage)
+			finalResults, err := service.FinalizeStreamResponse(c, info, state)
+			if err != nil {
+				streamErr = types.NewOpenAIError(err, types.ErrorCodeBadResponse, http.StatusInternalServerError)
+				sr.Stop(streamErr)
+				return
+			}
+			for _, result := range finalResults {
+				if !sendResult(result) {
+					sr.Stop(streamErr)
+					return
+				}
+			}
+			info.StreamStatus.MarkCompleted()
 			sr.Done()
 		}
 	})
@@ -157,17 +172,6 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		return failed(terminalErr)
 	}
 
-	HandleStreamFinalResponse(c, info, claudeInfo)
-	openAIUsage := buildOpenAIStyleUsageFromClaudeUsage(claudeInfo.Usage)
-	state.SetUsage(&openAIUsage)
-	finalResults, err := service.FinalizeStreamResponse(c, info, state)
-	if err != nil {
-		return failed(types.NewOpenAIError(err, types.ErrorCodeBadResponse, http.StatusInternalServerError))
-	}
-	for _, result := range finalResults {
-		if !sendResult(result) {
-			return failed(streamErr)
-		}
-	}
+	commitClaudeStreamUsage(c, claudeInfo, finalUsage)
 	return claudeInfo.Usage, nil
 }

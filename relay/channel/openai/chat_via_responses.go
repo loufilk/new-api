@@ -274,15 +274,28 @@ func responsesBufferedBillingItem(item *dto.ResponsesOutput, raw gjson.Result) *
 	return &projected
 }
 
+// estimateCompletedResponses is shared by successful JSON and buffered
+// conversions. Native passthrough keeps its non-custom missing-usage policy.
+func estimateCompletedResponses(c *gin.Context, info *relaycommon.RelayInfo, response *dto.OpenAIResponsesResponse, usage *dto.Usage, native bool) bool {
+	if service.ResponsesUsageUnpriced(usage) || usage.PromptTokens > 0 && usage.CompletionTokens > 0 {
+		return false
+	}
+	text, custom := service.ResponsesEstimatedOutput(response)
+	if !custom && (native || usage.TotalTokens != 0) {
+		return false
+	}
+	estimate := service.ResponseText2Usage(c, text, info.GetUpstreamModelName(), info.GetEstimatePromptTokens())
+	service.ApplyResponsesEstimate(usage, estimate.PromptTokens, estimate.CompletionTokens)
+	return true
+}
+
 func convertResponsesResponseForClient(c *gin.Context, info *relaycommon.RelayInfo, response *dto.OpenAIResponsesResponse) (any, *dto.Usage, error) {
 	if responseID := helper.GetResponseID(c); responseID != "" {
 		response.ID = responseID
 	}
 
 	usage := relayconvert.UsageFromResponsesUsage(response.Usage)
-	if usage == nil || usage.TotalTokens == 0 {
-		text := service.ExtractOutputTextFromResponses(response)
-		usage = service.ResponseText2Usage(c, text, info.UpstreamModelName, info.GetEstimatePromptTokens())
+	if estimateCompletedResponses(c, info, response, usage, false) {
 		response.Usage = relayconvert.UsageFromChatUsage(usage)
 	}
 
@@ -320,7 +333,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		estimator = service.NewStreamingEstimateByModel(info.UpstreamModelName)
 	}
 	terminalSeen := false
-	var failedUsage *dto.Usage
+	var custom service.ResponsesCustomOutput
 	speed := info.IsSpeedBilling(c)
 	var measured *dto.Usage
 	tools := relaycommon.NewResponsesToolUsageObserver(info)
@@ -360,12 +373,9 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			}
 			for j := range delta.ToolCalls {
 				tool := &delta.ToolCalls[j]
-				if tool.Custom != nil {
-					estimator.WriteString(tool.Custom.Input)
-					estimator.WriteString(tool.Custom.Name)
-				} else {
-					estimator.WriteString(tool.Function.Arguments)
+				if tool.Custom == nil {
 					estimator.WriteString(tool.Function.Name)
+					estimator.WriteString(tool.Function.Arguments)
 				}
 			}
 		}
@@ -430,7 +440,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			info.ObserveResponseModel(streamResp.Response.Model)
 			// Some in-progress usage events produce no converted output.
 			// Retain them even if a later event or downstream write fails.
-			if speed && streamResp.Response.Usage != nil {
+			if streamResp.Response.Usage != nil {
 				measured = dto.MergeUsageNonZero(measured, relayconvert.UsageFromResponsesUsage(streamResp.Response.Usage))
 			}
 		}
@@ -445,7 +455,6 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			responseStatus == "failed" || responseStatus == "cancelled" || responseStatus == "canceled" {
 			upstreamError := types.OpenAIError{Type: "server_error", Code: streamResp.Code, Message: streamResp.Message, Param: streamResp.Param}
 			if streamResp.Response != nil {
-				failedUsage = streamResp.Response.Usage
 				if oaiErr := streamResp.Response.GetOpenAIError(); oaiErr != nil {
 					upstreamError = *oaiErr
 				}
@@ -470,6 +479,9 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			streamErr = types.NewOpenAIError(err, types.ErrorCodeBadResponse, http.StatusInternalServerError)
 			stopStream(sr, streamErr)
 			return
+		}
+		if estimator != nil {
+			custom.Observe(&streamResp)
 		}
 		// The converter has observed the entire source event. A single event
 		// can produce a role prelude followed by content, so account for the
@@ -517,11 +529,11 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		streamErr = types.NewOpenAIError(err, types.ErrorCodeBadResponse, status, types.ErrOptionWithSkipRetry())
 	}
 
-	usage := dto.MergeUsageNonZero(nil, state.Usage())
+	// Include cumulative snapshots that produced no converted chunk. The
+	// last nonzero measurement wins; never mutate it with local estimates.
+	usage := dto.MergeUsageNonZero(dto.MergeUsageNonZero(nil, state.Usage()), measured)
 	tools.Finish()
-	if failedUsage != nil {
-		usage = dto.MergeUsageNonZero(usage, relayconvert.UsageFromResponsesUsage(failedUsage))
-	}
+	estimated := false
 	if streamErr != nil && speed {
 		usage = info.InterruptedStreamUsage(measured, state.HasUsageText())
 	} else if streamErr != nil && !state.HasUsageText() && !dto.HasOpenAIUsageTokens(usage) {
@@ -531,31 +543,16 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		if !tools.HasCalls() {
 			usage = nil
 		}
-	} else if !dto.HasOpenAIUsageTokens(usage) || usage.PromptTokens == 0 || usage.CompletionTokens == 0 && state.HasUsageText() {
+	} else if !service.ResponsesUsageUnpriced(usage) && (usage.PromptTokens == 0 || usage.CompletionTokens == 0 && state.HasUsageText()) {
+		estimated = true
 		var estimate *dto.Usage
 		if estimator != nil {
+			estimator.WriteString(custom.Text(true))
 			estimate = service.StreamingEstimate2Usage(c, estimator, info.UpstreamModelName, info.GetEstimatePromptTokens())
 		} else {
 			estimate = service.ResponseText2Usage(c, state.UsageText(), info.UpstreamModelName, info.GetEstimatePromptTokens())
 		}
-		if usage.CompletionTokens == 0 {
-			usage.CompletionTokens = estimate.CompletionTokens
-		}
-		if usage.PromptTokens == 0 {
-			usage.PromptTokens = estimate.PromptTokens
-		}
-		usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
-		if usage.BillingUsage != nil {
-			usage.BillingUsage = dto.CloneBillingUsageWithEstimatedCompletion(usage.BillingUsage, usage.CompletionTokens)
-			// Settlement prefers the original provider snapshot. Fill its missing
-			// Responses input count too, without replacing cache/modality facts.
-			if original := usage.BillingUsage.OpenAIUsage; original != nil && original.InputTokens == 0 && original.PromptTokens == 0 && usage.PromptTokens > 0 {
-				original.InputTokens = usage.PromptTokens
-				original.PromptTokens = usage.PromptTokens
-				original.TotalTokens = max(original.TotalTokens, usage.PromptTokens+usage.CompletionTokens)
-				usage.BillingUsage.Estimated = true
-			}
-		}
+		service.ApplyResponsesEstimate(usage, estimate.PromptTokens, estimate.CompletionTokens)
 	}
 	state.SetUsage(usage)
 	if info.RelayFormat == types.RelayFormatClaude && info.ClaudeConvertInfo != nil {
@@ -584,6 +581,12 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		}
 	}
 	if streamErr != nil {
+		if speed && estimated {
+			// Final conversion, usage or DONE writes can fail after a successful
+			// estimate. Never settle that estimate on interrupted speed billing.
+			usage = info.InterruptedStreamUsage(measured, state.HasUsageText())
+			common.SetContextKey(c, constant.ContextKeyLocalCountTokens, false)
+		}
 		common.SetContextKey(c, constant.ContextKeyStreamErrorHandled, true)
 		info.StreamStatus.SetAPIError(streamErr)
 		clientGone := streamErr.GetErrorType() == types.ErrorTypeNewAPIError && streamErr.GetErrorCode() == service.ClientGoneErrorCode

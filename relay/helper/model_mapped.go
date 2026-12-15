@@ -3,6 +3,7 @@ package helper
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	rootcommon "github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -12,12 +13,34 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// RecordErrorModel binds only identifiers selected by the current mapped
+// attempt. Keep earlier forms for diagnostic redaction, not routing or billing.
+// Never infer a model from the request body, headers or a URL.
+func RecordErrorModel(c *gin.Context, info *relaycommon.RelayInfo, model string) {
+	if c == nil || !info.HasChannelMeta() || !info.IsModelMapped || model == "" {
+		return
+	}
+	current := rootcommon.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel)
+	if current == model {
+		return
+	}
+	if current != "" {
+		previous := c.GetStringSlice(string(constant.ContextKeyErrorModelVariants))
+		if !slices.Contains(previous, current) {
+			// The context can be copied by a stream reader. Never mutate a published slice.
+			rootcommon.SetContextKey(c, constant.ContextKeyErrorModelVariants, append(slices.Clone(previous), current))
+		}
+	}
+	rootcommon.SetContextKey(c, constant.ContextKeyErrorUpstreamModel, model)
+}
+
 func ModelMappedHelper(c *gin.Context, info *relaycommon.RelayInfo, request dto.Request) error {
 	if info.ChannelMeta == nil {
 		info.ChannelMeta = &relaycommon.ChannelMeta{}
 	}
 
 	rootcommon.SetContextKey(c, constant.ContextKeyErrorUpstreamModel, "")
+	rootcommon.SetContextKey(c, constant.ContextKeyErrorModelVariants, []string(nil))
 	// map model name
 	modelMapping := c.GetString("model_mapping")
 	if modelMapping != "" && modelMapping != "{}" {

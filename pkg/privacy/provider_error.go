@@ -2,6 +2,7 @@ package privacy
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -29,6 +30,35 @@ var (
 	privateDiagnostic = regexp.MustCompile(`(?i)(?:\b(?:traceback|stack trace|panic:|sqlstate|private[-_]|org-[a-z0-9]|secret\b|internal[-_](?:id|host|key|channel))|\b(?:channel|provider|merchant|account|organization|workspace|upstream|supplier|vendor)[-_ ]?(?:id|name)?\s*[:=#]\s*\S|(?:渠道|供应商|商家|服务商|账户)(?:编号|名称|ID)?\s*[#：:=]\s*\S|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?://[^\s]+|\b[a-z0-9_-]{36,}\b)`)
 )
 
+// Replace overlapping display labels and model names in one pass. A longer
+// deployment wins over a shorter alias, and a public alias wins over a label
+// embedded in it. Credential values are masked independently of this exception.
+func maskProviderNames(c *gin.Context, text string) string {
+	requested := RequestedModel(c)
+	names := []string{
+		requested,
+		common.GetContextKeyString(c, constant.ContextKeyChannelName),
+		common.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel),
+	}
+	names = append(names, c.GetStringSlice(string(constant.ContextKeyErrorModelVariants))...)
+	slices.SortFunc(names, func(a, b string) int { return len(b) - len(a) })
+	var pairs []string
+	for _, name := range names {
+		if name == "" || !strings.Contains(text, name) {
+			continue
+		}
+		replacement := "***"
+		if name == requested {
+			replacement = requested
+		}
+		pairs = append(pairs, name, replacement)
+	}
+	if len(pairs) == 0 {
+		return text
+	}
+	return strings.NewReplacer(pairs...).Replace(text)
+}
+
 // Preserve actionable provider messages. Never append raw metadata, client
 // credentials, the upstream request ID, or gateway-generated diagnostic dumps.
 func providerText(c *gin.Context, raw, fallback string) string {
@@ -45,20 +75,12 @@ func providerText(c *gin.Context, raw, fallback string) string {
 		return scopedErrorText(kitutil.NetworkErrorMessage, localRequestID(c))
 	}
 	text = providerRequestID.ReplaceAllString(text, "")
-	for _, value := range []string{common.GetContextKeyString(c, constant.ContextKeyChannelKey), c.GetString("token_key"), common.GetContextKeyString(c, constant.ContextKeyChannelName)} {
+	for _, value := range []string{common.GetContextKeyString(c, constant.ContextKeyChannelKey), c.GetString("token_key")} {
 		if value != "" {
 			text = strings.ReplaceAll(text, value, "***")
 		}
 	}
-	requested := RequestedModel(c)
-	if upstream := common.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel); upstream != "" && upstream != requested {
-		if strings.Contains(requested, upstream) {
-			// The public alias may contain the private base model as a prefix.
-			text = strings.NewReplacer(requested, requested, upstream, "***").Replace(text)
-		} else {
-			text = strings.ReplaceAll(text, upstream, "***")
-		}
-	}
+	text = maskProviderNames(c, text)
 	// Strip credentials before projecting the message, including provider keys
 	// echoed without their usual prefix. Preserve structured parameter paths.
 	text = providerSecrets.ReplaceAllString(text, "***")

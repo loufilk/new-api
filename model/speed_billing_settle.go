@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -27,6 +28,7 @@ type speedBillingCommittedUser struct {
 	tokenUse  map[int]int64
 	channels  map[int]int64
 	walletUse int64
+	reminder  walletQuotaWindow
 	result    SpeedBillingBatchResult
 }
 
@@ -96,16 +98,20 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 			channels[id] += quota
 		}
 		publishSpeedBillingCommit(ctx, committed)
-		if common.QuotaRemindEnabled && committed.walletUse < 0 && committed.result.Applied > 0 {
-			rearmWalletQuotaReminderIfRecovered(userID)
-		}
-		if notify := OnSpeedWalletSettlement; notify != nil && common.QuotaRemindEnabled && committed.walletUse > 0 && committed.result.Applied > 0 {
-			notify(committed.user, int64(committed.user.Quota)+committed.walletUse)
-		}
 		// Duplicate deliveries also release an old hold left behind by a
 		// successful commit whose Redis reply was lost.
 		releaseSpeedBillingCommittedHolds(userID, batch)
 		releaseBillingModeCommittedEvents(userID, batch)
+		// Never put reminder SQL, Redis or delivery on the path to release/ACK.
+		if UsesWalletQuotaProjection() && OnWalletQuotaDrop != nil {
+			committed.reminder.publish(committed.events)
+		} else if common.QuotaRemindEnabled && committed.result.Applied > 0 && OnSpeedWalletSettlement != nil {
+			if committed.walletUse < 0 {
+				gopool.Go(func() { rearmWalletQuotaReminderIfRecovered(userID) })
+			} else if committed.walletUse > 0 {
+				OnSpeedWalletSettlement(committed.user, int64(committed.user.Quota)+committed.walletUse)
+			}
+		}
 	}
 	// Channel totals are a derived statistic. Their failure must never retry
 	// the acknowledged wallet transaction or keep the user's hold alive.
@@ -132,8 +138,8 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEvent) (speedBillingCommittedUser, error) {
 	out := speedBillingCommittedUser{tokenUse: make(map[int]int64), channels: make(map[int]int64)}
 	cols := []string{"id", "quota", "quota_paid", "quota_bonus", "quota_reward"}
-	if common.QuotaRemindEnabled && OnSpeedWalletSettlement != nil {
-		cols = append(cols, "setting", "email")
+	if common.QuotaRemindEnabled && (OnSpeedWalletSettlement != nil || OnWalletQuotaDrop != nil) {
+		cols = append(cols, "setting", "email", "deleted_at")
 	}
 	if err := lockForUpdate(tx.Unscoped()).Select(cols).First(&out.user, userID).Error; err != nil {
 		return out, err
@@ -252,6 +258,8 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 	var allocations []BonusSourceAllocation
 	var allocationRows []int
 	var bonusRefundRows []int
+	lowest := common.MaxWalletQuota
+	charged := false
 	var usedQuota int64
 	var requestCount int64
 	var bucketRows = make(map[string]*SpeedBillingUsageBucket)
@@ -388,6 +396,10 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 			}
 		}
 		out.walletUse += int64(event.Quota)
+		if event.Quota > 0 {
+			charged = true
+			lowest = min(lowest, out.user.Quota)
+		}
 	}
 	if len(operations) > 0 {
 		if err := tx.CreateInBatches(&operations, 256).Error; err != nil {
@@ -438,7 +450,10 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 	if out.user.Quota != out.user.QuotaPaid+out.user.QuotaBonus+out.user.QuotaReward {
 		return out, errors.New("speed billing wallet totals disagree")
 	}
-	if err := tx.Table("users").Where("id = ?", userID).Updates(map[string]any{
+	if charged && projectWalletQuota(tx) {
+		out.reminder.prepare(&out.user, int64(lowest), out.walletUse, 0)
+	}
+	if err := out.reminder.updateWallet(tx.Unscoped().Table("users").Where("id = ?", userID), map[string]any{
 		"quota": out.user.Quota, "quota_paid": out.user.QuotaPaid, "quota_bonus": out.user.QuotaBonus, "quota_reward": out.user.QuotaReward,
 		"used_quota": gorm.Expr("used_quota + ?", usedQuota), "request_count": gorm.Expr("request_count + ?", requestCount),
 	}).Error; err != nil {

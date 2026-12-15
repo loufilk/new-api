@@ -11,7 +11,14 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/pkg/privacy"
+	"github.com/QuantumNous/new-api/relay/channel"
+	"github.com/QuantumNous/new-api/relay/channel/deepseek"
+	"github.com/QuantumNous/new-api/relay/channel/openai"
+	"github.com/QuantumNous/new-api/relay/channel/vertex"
+	"github.com/QuantumNous/new-api/relay/channel/volcengine"
+	"github.com/QuantumNous/new-api/relay/channel/xai"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
@@ -77,6 +84,73 @@ func TestProviderDiagnosticMappedModelAfterNormalization(t *testing.T) {
 			require.NoError(t, helper.ApplyReasoningModelSuffix(c, info, request))
 			e = types.WithProviderClaudeError(types.ClaudeError{Type: "not_found_error", Message: "model: " + tc.requested}, http.StatusNotFound)
 			assert.Equal(t, "model: "+tc.requested+" (request id: mapped-01)", privacy.ClientClaudeError(c, e).Message)
+		})
+	}
+}
+
+func TestProviderDiagnosticAdaptorModelNames(t *testing.T) {
+	for _, tc := range []struct {
+		name, requested, mapped, wire, label string
+		channelType                          int
+		adaptor                              channel.Adaptor
+		urlModel                             bool
+	}{
+		{"DeepSeek", "deepseek-v4-pro-site", "deepseek-v4-pro-low", "deepseek-v4-pro", "deepseek", constant.ChannelTypeDeepSeek, &deepseek.Adaptor{}, false},
+		{"xAI", "grok-site", "grok-3-mini-high", "grok-3-mini", "grok", constant.ChannelTypeXai, &xai.Adaptor{}, false},
+		{"Volcengine", "deepseek-site", "deepseek-chat-thinking", "deepseek-chat", "deepseek", constant.ChannelTypeVolcEngine, &volcengine.Adaptor{}, false},
+		{"Azure", "gpt-4", "gpt-4.1", "gpt-41", "gpt", constant.ChannelTypeAzure, &openai.Adaptor{}, true},
+		{"Vertex", "claude-site", "claude-sonnet-4-20250514", "claude-sonnet-4@20250514", "claude", constant.ChannelTypeVertexAi, &vertex.Adaptor{}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			c.Set(common.RequestIdKey, "mapped-02")
+			common.SetContextKey(c, constant.ContextKeyOriginalModel, tc.requested)
+			common.SetContextKey(c, constant.ContextKeyChannelName, tc.label)
+			mapping, err := common.Marshal(map[string]string{tc.requested: tc.mapped})
+			require.NoError(t, err)
+			common.SetContextKey(c, constant.ContextKeyChannelModelMapping, string(mapping))
+			request := &dto.GeneralOpenAIRequest{Model: tc.requested}
+			info := &relaycommon.RelayInfo{
+				OriginModelName: tc.requested, Request: request,
+				RelayMode: relayconstant.RelayModeChatCompletions, RequestURLPath: c.Request.URL.Path,
+				ChannelMeta: &relaycommon.ChannelMeta{
+					ChannelType: tc.channelType, ChannelBaseUrl: "https://provider.example",
+					UpstreamModelName: tc.requested,
+				},
+			}
+			info.ChannelOtherSettings.VertexKeyType = dto.VertexKeyTypeAPIKey
+			require.NoError(t, helper.ModelMappedHelper(c, info, request))
+			tc.adaptor.Init(info)
+			if tc.urlModel {
+				target, err := tc.adaptor.GetRequestURL(info)
+				require.NoError(t, err)
+				require.Contains(t, target, "/"+tc.wire)
+			} else {
+				_, err := tc.adaptor.ConvertOpenAIRequest(c, info, request)
+				require.NoError(t, err)
+				require.Equal(t, tc.wire, request.Model)
+			}
+			headers := make(http.Header)
+			require.NoError(t, tc.adaptor.SetupRequestHeader(c, &headers, info))
+			require.Equal(t, tc.wire, common.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel))
+			message := "model: " + tc.wire + "; requested: " + tc.requested + "; mapped: " + tc.mapped
+			e := types.WithProviderClaudeError(types.ClaudeError{Type: "not_found_error", Message: message}, http.StatusNotFound)
+			want := "model: ***; requested: " + tc.requested + "; mapped: *** (request id: mapped-02)"
+			require.Equal(t, want, privacy.ClientOpenAIError(c, e).Message)
+			require.Equal(t, want, privacy.ClientClaudeError(c, e).Message)
+			require.Equal(t, http.StatusNotFound, e.StatusCode)
+			require.Equal(t, message, e.ProviderMessage())
+			common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+			frame, err := common.Marshal(gin.H{"type": "error", "error": gin.H{"type": "not_found_error", "message": message}})
+			require.NoError(t, err)
+			require.Equal(t, want, gjson.GetBytes(privacy.SanitizeClientPayload(c, frame), "error.message").Str)
+
+			common.SetContextKey(c, constant.ContextKeyChannelModelMapping, "{}")
+			info.InitChannelMeta(c)
+			require.NoError(t, helper.ModelMappedHelper(c, info, request))
+			require.Empty(t, common.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel))
+			require.Empty(t, c.GetStringSlice(string(constant.ContextKeyErrorModelVariants)))
 		})
 	}
 }

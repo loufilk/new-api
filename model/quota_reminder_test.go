@@ -2,13 +2,16 @@ package model
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestWalletQuotaReminderConcurrentClaim(t *testing.T) {
@@ -131,4 +134,167 @@ func TestSettledUserQuotaIncludesOnlyOpenWalletHolds(t *testing.T) {
 	var stored User
 	require.NoError(t, DB.First(&stored, f.user.Id).Error)
 	assert.Equal(t, 900, stored.Quota, "the reminder projection never changes spendable quota")
+}
+
+func recordWalletDrops(t *testing.T, threshold int) func() []int {
+	t.Helper()
+	hook, on, oldThreshold := OnWalletQuotaDrop, common.QuotaRemindEnabled, common.QuotaRemindThreshold
+	t.Cleanup(func() {
+		OnWalletQuotaDrop, common.QuotaRemindEnabled, common.QuotaRemindThreshold = hook, on, oldThreshold
+	})
+	common.QuotaRemindEnabled, common.QuotaRemindThreshold = true, threshold
+	var mu sync.Mutex
+	var drops []int
+	OnWalletQuotaDrop = func(drop WalletQuotaDrop) {
+		mu.Lock()
+		defer mu.Unlock()
+		drops = append(drops, drop.Balance)
+	}
+	return func() []int {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]int(nil), drops...)
+	}
+}
+
+func TestWalletQuotaReminderPostgresUpgradeAndProjectionGate(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 900, 0, 0)
+	require.NoError(t, DB.AutoMigrate(&BillingFinalization{}))
+	drops := recordWalletDrops(t, 1000)
+	var projected []bool
+	const hook = "wallet-reminder-projection-gate"
+	require.NoError(t, DB.Callback().Update().After("gorm:update").Register(hook, func(tx *gorm.DB) {
+		if tx.Statement.Table == "users" && strings.Contains(tx.Statement.SQL.String(), "used_quota") {
+			projected = append(projected, strings.Contains(tx.Statement.SQL.String(), "reminder_quota"))
+		}
+	}))
+	t.Cleanup(func() { require.NoError(t, DB.Callback().Update().Remove(hook)) })
+	settle := func(id string, amount int) {
+		t.Helper()
+		_, err := SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{f.event(id, amount)})
+		require.NoError(t, err)
+	}
+	settle("already-low-before-upgrade", 10)
+	require.Empty(t, drops(), "an old low balance is not a fresh crossing, even with no Redis mark")
+	common.QuotaRemindThreshold = 800
+	settle("high", 10)
+	common.QuotaRemindEnabled = false
+	settle("site-off", 100)
+	common.QuotaRemindEnabled = true
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", f.user.Id).Update("setting", `{"quota_warning_enabled":false}`).Error)
+	settle("user-off", 10)
+	require.Empty(t, drops())
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", f.user.Id).Update("setting", `{"quota_warning_threshold":760}`).Error)
+	settle("equal", 10)
+	settle("cross", 1)
+	require.Equal(t, []int{759}, drops())
+	require.Equal(t, []bool{true, false, false, false, false, true}, projected, "only potential drops may sum holds under the wallet lock")
+}
+
+func TestWalletQuotaReminderPostgresBatchRearmAndOutOfOrder(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 900, 0, 0)
+	require.NoError(t, DB.AutoMigrate(&BillingFinalization{}))
+	held := BillingFinalization{RequestID: fmt.Sprintf("quota-mixed-%d", f.user.Id), UserID: f.user.Id,
+		Source: "wallet", State: BillingHeld, SourceHeld: 400, Paid: 400, PreConsumed: 400}
+	require.NoError(t, DB.Create(&held).Error)
+	t.Cleanup(func() { require.NoError(t, DB.Delete(&held).Error) })
+	drops := recordWalletDrops(t, 1000)
+	// Simulate the first post-commit handler pausing. Its spendable 700
+	// appears low, but this snapshot's effective balance is still 1100.
+	var first speedBillingCommittedUser
+	require.NoError(t, DB.Transaction(func(tx *gorm.DB) error {
+		var err error
+		first, err = settleSpeedBillingUserTx(tx, f.user.Id, []SpeedBillingEvent{f.event("delayed-high", 200)})
+		return err
+	}))
+	charge := func(events ...SpeedBillingEvent) {
+		t.Helper()
+		_, err := SettleSpeedBillingBatch(t.Context(), events)
+		require.NoError(t, err)
+	}
+	charge(f.event("first-low", 200))
+	require.Equal(t, []int{900}, drops())
+	first.reminder.publish(first.events)
+	charge(f.event("still-low", 10))
+	require.Equal(t, []int{900}, drops(), "a delayed high must not rearm a newer low")
+
+	_, err := CreditQuota(LedgerEntry{UserId: f.user.Id, Account: AccountPaid, Delta: 210, Reason: LedgerReasonAdminAdd, ReferenceType: "reminder", ReferenceId: fmt.Sprint(f.user.Id)})
+	require.NoError(t, err)
+	// 1100 -> 900 -> 1100 -> 850. Intermediate charges are committed
+	// ledger entries, even when they share one users UPDATE.
+	spend := f.event("second-low", 200)
+	refund, again := spend, spend
+	refund.EventID, refund.Quota, refund.Adjustment = "refund:"+spend.RequestID, -200, true
+	again.EventID, again.Quota, again.Adjustment = "adjust:"+spend.RequestID, 250, true
+	for range 2 {
+		charge(spend, refund, again, again)
+	}
+	require.Equal(t, []int{900, 900, 850}, drops())
+}
+
+func TestWalletQuotaReminderPostgresWaitingOnStrictReservation(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 1100, 0, 0)
+	require.NoError(t, DB.AutoMigrate(&BillingFinalization{}))
+	drops := recordWalletDrops(t, 1000)
+	pool, err := DB.DB()
+	require.NoError(t, err)
+	if pool.Stats().MaxOpenConnections == 1 {
+		pool.SetMaxOpenConns(2)
+		t.Cleanup(func() { pool.SetMaxOpenConns(1) })
+	}
+	owner := BillingFinalization{RequestID: fmt.Sprintf("quota-wait-%d", f.user.Id), UserID: f.user.Id, Source: "wallet", State: BillingHeld, SourceHeld: 400, Paid: 400, PreConsumed: 400}
+	t.Cleanup(func() {
+		require.NoError(t, DB.Where("request_id = ?", owner.RequestID).Delete(&BillingFinalization{}).Error)
+	})
+	writer := DB.Begin()
+	require.NoError(t, writer.Error)
+	defer writer.Rollback()
+	require.NoError(t, writer.Model(&User{}).Where("id = ?", f.user.Id).Updates(map[string]any{"quota": 700, "quota_paid": 700}).Error)
+	require.NoError(t, writer.Create(&owner).Error)
+	done := make(chan error, 1)
+	go func() {
+		_, err := SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{f.event("waited", 200)})
+		done <- err
+	}()
+	// Establish an actual row-lock wait. Reading the hold in the waiting
+	// FOR UPDATE's own statement would miss the just-committed reservation.
+	var waited bool
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); {
+		err = writer.Raw("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND transactionid = pg_current_xact_id()::xid)").Scan(&waited).Error
+		if err != nil || waited {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	commitErr := writer.Commit().Error
+	settleErr := <-done
+	require.NoError(t, err)
+	require.True(t, waited)
+	require.NoError(t, commitErr)
+	require.NoError(t, settleErr)
+	require.Equal(t, []int{900}, drops())
+}
+
+func TestWalletQuotaReminderPostgresMeasuredRefunds(t *testing.T) {
+	t.Run("single", func(t *testing.T) {
+		f := measuredRefundPostgresFixture(t, false)
+		drops := recordWalletDrops(t, 950)
+		for range 2 {
+			_, err := SettleMeasuredWalletRefund(t.Context(), f.owner, 70, f.recovery)
+			require.NoError(t, err)
+		}
+		require.Equal(t, []int{930}, drops())
+	})
+	t.Run("batch including replay", func(t *testing.T) {
+		_, items := measuredRefundBatchPostgresFixture(t, 70, 0, 50)
+		drops := recordWalletDrops(t, 900)
+		_, err := SettleMeasuredWalletRefund(t.Context(), items[0].Receipt, 70, items[0].Recovery)
+		require.NoError(t, err)
+		require.Empty(t, drops(), "930 with two outstanding holds")
+		for range 2 {
+			_, err := SettleMeasuredWalletRefundBatch(t.Context(), items)
+			require.NoError(t, err)
+		}
+		require.Equal(t, []int{880}, drops(), "subtract only fresh holds, not a replay in the same batch")
+	})
 }

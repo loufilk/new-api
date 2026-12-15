@@ -111,8 +111,21 @@ func TestWalletQuotaReminderExcludesConcurrentStrictHolds(t *testing.T) {
 	userID := a.relayInfo.UserId
 	previousEnabled, previousThreshold := common.QuotaRemindEnabled, common.QuotaRemindThreshold
 	common.QuotaRemindEnabled, common.QuotaRemindThreshold = true, 1000
+	previousHook := model.OnWalletQuotaDrop
+	var received []int
+	model.OnWalletQuotaDrop = func(drop model.WalletQuotaDrop) {
+		assert.Equal(t, userID, drop.UserID)
+		received = append(received, drop.Balance)
+	}
+	check := func(wantBalance int, want ...int) {
+		t.Helper()
+		balance, err := model.GetSettledUserQuota(userID)
+		require.NoError(t, err)
+		assert.Equal(t, wantBalance, balance)
+		assert.Equal(t, want, received)
+	}
 	t.Cleanup(func() {
-		require.NoError(t, model.ClearWalletQuotaReminder(userID))
+		model.OnWalletQuotaDrop = previousHook
 		common.QuotaRemindEnabled, common.QuotaRemindThreshold = previousEnabled, previousThreshold
 	})
 	_, err := model.CreditQuota(model.LedgerEntry{UserId: userID, Account: model.AccountPaid,
@@ -129,9 +142,7 @@ func TestWalletQuotaReminderExcludesConcurrentStrictHolds(t *testing.T) {
 	b := startRequest("quota-notice-b", 600)
 	require.NoError(t, a.Settle(100))
 	assertUserBalances(t, userID, 0, 800, 0)
-	balance, due := walletQuotaReminderDue(userID, 1000)
-	assert.Equal(t, 1400, balance, "B's temporary debit is not settled spending")
-	assert.False(t, due)
+	check(1400) // B's temporary debit is not settled spending.
 
 	owner := lifecycleOwner(t, b.relayInfo.RequestId)
 	_, err = model.RequestBillingRefund(t.Context(), owner)
@@ -140,20 +151,14 @@ func TestWalletQuotaReminderExcludesConcurrentStrictHolds(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, applied)
 	assertUserBalances(t, userID, 0, 1400, 0)
-	balance, due = walletQuotaReminderDue(userID, 1000)
-	assert.Equal(t, 1400, balance, "refund does not change the settled balance")
-	assert.False(t, due)
+	check(1400) // Refunding an open hold does not change settled quota.
 
 	c := startRequest("quota-notice-c", 500)
-	balance, due = walletQuotaReminderDue(userID, 1000)
-	assert.Equal(t, 1400, balance)
-	assert.False(t, due, "reserving below the threshold does not send a reminder")
-	require.NoError(t, c.Settle(500))
-	balance, due = walletQuotaReminderDue(userID, 1000)
-	assert.Equal(t, 900, balance)
-	assert.True(t, due, "settlement below the threshold claims the reminder")
-	_, due = walletQuotaReminderDue(userID, 1000)
-	assert.False(t, due, "one reminder per drop")
+	check(1400)
+	for range 2 {
+		require.NoError(t, c.Settle(500))
+		check(900, 900) // Only the new terminal owner earns a reminder.
+	}
 
 	d := startRequest("quota-notice-d", 400)
 	_, err = model.CreditQuota(model.LedgerEntry{UserId: userID, Account: model.AccountPaid,
@@ -161,9 +166,7 @@ func TestWalletQuotaReminderExcludesConcurrentStrictHolds(t *testing.T) {
 	require.NoError(t, err)
 	assertUserBalances(t, userID, 0, 700, 0)
 	require.NoError(t, d.Settle(400))
-	balance, due = walletQuotaReminderDue(userID, 1000)
-	assert.Equal(t, 700, balance)
-	assert.True(t, due, "credit rearms at settled balance 1100 while D still holds 400")
+	check(700, 900, 700) // Credit crossed 1100 while D held 400.
 }
 
 func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
@@ -173,7 +176,7 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 	s := currentRefundSession(t, "quota-notice-retained-strict", 400)
 	userID := s.relayInfo.UserId
 	require.NoError(t, model.MigrateSpeedBilling(model.DB))
-	// Use the shared Redis latch and avoid the process-lifetime cleanup worker
+	// Exercise legacy Redis data and avoid the process-lifetime cleanup worker
 	// of the in-memory notification rate limiter in this finite callback test.
 	previousRedis, previousRDB := common.RedisEnabled, common.RDB
 	redisServer := miniredis.RunT(t)
@@ -203,16 +206,36 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 
 	var mutex sync.Mutex
 	var received []WebhookPayload
+	var delayNext bool
+	failed, release := make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload WebhookPayload
 		if err := common.DecodeJson(r.Body, &payload); err == nil {
 			mutex.Lock()
+			if delayNext {
+				delayNext = false
+				mutex.Unlock()
+				close(failed)
+				select {
+				case <-release:
+				case <-time.After(5 * time.Second):
+					t.Error("notification blocked billing progress")
+				}
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			received = append(received, payload)
 			mutex.Unlock()
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	t.Cleanup(server.Close)
+	t.Cleanup(func() {
+		unblock()
+		require.Eventually(t, func() bool { return gopool.WorkerCount() == 0 }, 5*time.Second, time.Millisecond)
+	})
 	httpClient, system_setting.WorkerUrl = server.Client(), ""
 	setting, err := common.Marshal(dto.UserSetting{NotifyType: dto.NotifyTypeWebhook, WebhookUrl: server.URL, Language: "en"})
 	require.NoError(t, err)
@@ -248,10 +271,44 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 		mutex.Unlock()
 	}
 	mutex.Lock()
+	delayNext = true
+	mutex.Unlock()
+	credit := func() {
+		t.Helper()
+		_, err := model.CreditQuota(model.LedgerEntry{UserId: userID, Account: model.AccountPaid, Delta: 110, Reason: model.LedgerReasonAdminAdd, ReferenceType: "quota-reminder-test", ReferenceId: "speed-failure-credit"})
+		require.NoError(t, err)
+	}
+	settle := func(name, request string, amount int) {
+		t.Helper()
+		event := model.SpeedBillingEvent{EventID: "quota-notice:" + name, RequestID: "quota-notice-" + request,
+			UserID: userID, TokenID: s.relayInfo.TokenId, ChannelID: channel.Id, FundingSource: "wallet",
+			Quota: amount, Adjustment: amount < 0, ModelName: s.relayInfo.OriginModelName, Group: "default", CreatedAt: common.GetTimestamp()}
+		result, err := model.SettleSpeedBillingBatch(t.Context(), []model.SpeedBillingEvent{event})
+		require.NoError(t, err)
+		require.Equal(t, 1, result.Applied)
+	}
+	credit() // 890 -> 1000
+	// A stale legacy latch must not block a genuine drop on upgrade.
+	require.NoError(t, redisServer.Set(fmt.Sprintf("quota_reminded:%d", userID), "1"))
+	settle("held-send", "held-send", 50)
+	select {
+	case <-failed:
+	case <-time.After(3 * time.Second):
+		t.Fatal("missing asynchronous notification")
+	}
+	settle("refund-held", "held-send", -50)
+	settle("newer-drop", "newer-drop", 60)
+	require.Eventually(t, func() bool { mutex.Lock(); defer mutex.Unlock(); return len(received) == 3 }, 3*time.Second, time.Millisecond)
+	unblock()
+	require.Eventually(t, func() bool { return gopool.WorkerCount() == 0 }, 5*time.Second, time.Millisecond)
+	settle("remain-low-after-retry", "remain-low-after-retry", 10)
+	require.Eventually(t, func() bool { return gopool.WorkerCount() == 0 }, 5*time.Second, time.Millisecond)
+	mutex.Lock()
 	defer mutex.Unlock()
-	require.Len(t, received, 2)
-	assert.Contains(t, received[0].Content, logger.FormatQuota(850), "the notice shows settled quota, excluding the retained strict hold")
-	assert.Contains(t, received[1].Content, logger.FormatQuota(890), "a speed refund rearms the next settled drop")
+	require.Len(t, received, 4)
+	for i, want := range []int{850, 890, 940, 950} {
+		assert.Contains(t, received[i].Content, logger.FormatQuota(want), "only the failed event may be retried")
+	}
 }
 
 // Channel notices go to every enabled administrator whose channel switch is
@@ -348,4 +405,75 @@ func TestChannelNoticesFollowEachAdministratorsSwitch(t *testing.T) {
 			"channel_test 通道测试完成",
 		},
 	}, received)
+}
+
+func TestWalletQuotaReminderRecoveryPostgres(t *testing.T) {
+	if os.Getenv("TEST_SERVICE_POSTGRES_DSN") == "" {
+		t.Skip("requires disposable loopback PostgreSQL 18.6/18.7")
+	}
+	s := currentRefundSession(t, "quota-notice-recovery", 100)
+	on, threshold, hook := common.QuotaRemindEnabled, common.QuotaRemindThreshold, model.OnWalletQuotaDrop
+	t.Cleanup(func() {
+		common.QuotaRemindEnabled, common.QuotaRemindThreshold, model.OnWalletQuotaDrop = on, threshold, hook
+	})
+	common.QuotaRemindEnabled, common.QuotaRemindThreshold = true, 1000
+	var mu sync.Mutex
+	var received []int
+	model.OnWalletQuotaDrop = func(drop model.WalletQuotaDrop) {
+		mu.Lock()
+		defer mu.Unlock()
+		received = append(received, drop.Balance)
+	}
+
+	// Fail after the owner UPDATE (including RETURNING) but before COMMIT.
+	// The original hold remains, including the exact zero-delta case.
+	const fail = "quota-recovery-terminal-rollback"
+	require.NoError(t, model.DB.Callback().Update().After("gorm:update").Register(fail, func(tx *gorm.DB) {
+		if tx.Statement.Table == "billing_finalizations" && strings.Contains(tx.Statement.SQL.String(), "reminder_quota") {
+			tx.AddError(fmt.Errorf("synthetic quota notice rollback"))
+		}
+	}))
+	owned, err := settleObservedTextBilling(testGinContext(t), s.relayInfo, 100, true)
+	require.NoError(t, model.DB.Callback().Update().Remove(fail))
+	require.True(t, owned)
+	require.ErrorContains(t, err, "synthetic quota notice rollback")
+	require.Empty(t, received)
+	owner := makeRecoveryDue(t, s.relayInfo.RequestId)
+	require.Equal(t, model.BillingSettlementReview, owner.State)
+	balance, err := model.GetSettledUserQuota(owner.UserID)
+	require.NoError(t, err)
+	require.Equal(t, 1000, balance)
+
+	var wg sync.WaitGroup
+	results := make(chan error, 4)
+	for range 4 {
+		wg.Go(func() { results <- recoverBillingSettlement(t.Context(), owner) })
+	}
+	wg.Wait()
+	close(results)
+	for err := range results {
+		require.NoError(t, err)
+	}
+	require.Equal(t, model.BillingSettled, lifecycleOwner(t, owner.RequestID).State)
+	require.NoError(t, SettleBilling(testGinContext(t), s.relayInfo, 100), "normal replay cannot re-notify")
+	require.Equal(t, []int{900}, received)
+}
+
+func TestWalletQuotaReminderLegacyStandalonePostgres(t *testing.T) {
+	if os.Getenv("TEST_SERVICE_POSTGRES_DSN") == "" {
+		t.Skip("requires disposable loopback PostgreSQL 18.6/18.7")
+	}
+	s := currentRefundSession(t, "quota-notice-legacy-hold", 100)
+	on, threshold, hook := common.QuotaRemindEnabled, common.QuotaRemindThreshold, model.OnWalletQuotaDrop
+	t.Cleanup(func() {
+		common.QuotaRemindEnabled, common.QuotaRemindThreshold, model.OnWalletQuotaDrop = on, threshold, hook
+	})
+	common.QuotaRemindEnabled, common.QuotaRemindThreshold = true, 950
+	var received []int
+	model.OnWalletQuotaDrop = func(drop model.WalletQuotaDrop) { received = append(received, drop.Balance) }
+	_, info := lifecycleRequest(t, s, "quota-notice-legacy")
+	for range 2 {
+		require.NoError(t, PostConsumeQuota(info, 70, 0, true))
+	}
+	require.Equal(t, []int{930}, received, "direct debit excludes an unrelated 100-unit hold and cannot replay")
 }

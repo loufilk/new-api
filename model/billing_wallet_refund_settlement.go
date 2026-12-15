@@ -89,7 +89,7 @@ func (snapshot *billingWalletLedgerSnapshot) operation(tx *gorm.DB, key string) 
 	return header, details, nil
 }
 
-func settleMeasuredWalletRefundTx(tx *gorm.DB, owner *BillingFinalization, actual int, recovery BillingSettlementRecovery, timing *walletLockTiming) (BillingWalletRefundSettlement, error) {
+func settleMeasuredWalletRefundTx(tx *gorm.DB, owner *BillingFinalization, actual int, recovery BillingSettlementRecovery, timing *walletLockTiming, reminder *walletQuotaWindow) (BillingWalletRefundSettlement, error) {
 	var result BillingWalletRefundSettlement
 	native, err := billingAccountAdmissionNativeTx(tx)
 	if err != nil || owner == nil || owner.Source != "wallet" || owner.State != BillingSettlementReview ||
@@ -107,6 +107,9 @@ func settleMeasuredWalletRefundTx(tx *gorm.DB, owner *BillingFinalization, actua
 	user, err := timing.lockFinancialUserRecord(tx, owner.UserID)
 	if err != nil {
 		return result, err
+	}
+	if actual > 0 && projectWalletQuota(tx) {
+		reminder.observeOwner(user, owner, actual)
 	}
 	var rows []BalanceLedger
 	if err := lockForUpdate(tx).Where("user_id = ? AND reference_type = ? AND reference_id = ?", owner.UserID, "relay", owner.RequestID).

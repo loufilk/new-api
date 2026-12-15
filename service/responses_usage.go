@@ -12,6 +12,90 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+// ResponsesCustomOutput buffers only custom tool input. Interleaved deltas,
+// item snapshots and the final output array are three views of the same calls.
+// Reuse the conversion buffer's index/ID matching, without retaining prose.
+type ResponsesCustomOutput struct {
+	buffer *relayconvert.ResponsesBufferedAccumulator
+}
+
+func (o *ResponsesCustomOutput) Observe(event *dto.ResponsesStreamResponse) {
+	switch event.Type {
+	case "response.custom_tool_call_input.delta", "response.custom_tool_call_input.done":
+	case dto.ResponsesOutputTypeItemAdded, dto.ResponsesOutputTypeItemDone:
+		if event.Item == nil || event.Item.Type != "custom_tool_call" {
+			return
+		}
+	case "response.completed", "response.done", "response.incomplete", "response.failed", "response.cancelled", "response.canceled", "response.error", "error":
+		if event.Response != nil {
+			for i := range event.Response.Output {
+				item := &event.Response.Output[i]
+				if item.Type == "custom_tool_call" {
+					o.Observe(&dto.ResponsesStreamResponse{Type: dto.ResponsesOutputTypeItemDone, Item: item, OutputIndex: &i})
+				}
+			}
+		}
+		return
+	default:
+		return
+	}
+	if o.buffer == nil {
+		o.buffer = relayconvert.NewResponsesBufferedAccumulator()
+	}
+	o.buffer.ProcessEvent(event)
+}
+
+func (o *ResponsesCustomOutput) Text(includeName bool) string {
+	if o.buffer == nil {
+		return ""
+	}
+	return responsesCustomText(o.buffer.BuildOutput(), includeName)
+}
+
+func responsesCustomText(output []dto.ResponsesOutput, includeName bool) string {
+	var text strings.Builder
+	for i := range output {
+		item := &output[i]
+		if item.Type == "custom_tool_call" {
+			if includeName {
+				text.WriteString(strings.TrimSpace(item.Name))
+			}
+			text.WriteString(item.InputString())
+		}
+	}
+	return text.String()
+}
+
+func responsesNonCustomText(response *dto.OpenAIResponsesResponse) string {
+	var text strings.Builder
+	for i := range response.Output {
+		item := &response.Output[i]
+		switch item.Type {
+		case "message":
+			for _, content := range item.Content {
+				if content.Type == "output_text" {
+					text.WriteString(content.Text)
+				}
+			}
+		case "reasoning":
+			text.WriteString(relayconvert.ExtractReasoningTextFromResponses(&dto.OpenAIResponsesResponse{Output: response.Output[i : i+1]}))
+		case dto.BuildInCallFunctionCall:
+			text.WriteString(strings.TrimSpace(item.Name))
+			text.WriteString(item.ArgumentsString())
+		}
+	}
+	return text.String()
+}
+
+// ResponsesEstimatedOutput keeps the existing no-tool fallback. Custom calls
+// always follow prose, in name+input order, regardless of chunk boundaries.
+func ResponsesEstimatedOutput(response *dto.OpenAIResponsesResponse) (string, bool) {
+	if custom := responsesCustomText(response.Output, true); custom != "" {
+		return responsesNonCustomText(response) + custom, true
+	}
+	return relayconvert.ExtractOutputTextFromResponses(response), false
+}
+
 // ResponsesUsageAccumulator owns the accounting facts for one Responses stream.
 // HTTP SSE and WebSocket transports feed the same events into it, then settle
 // Finish's usage through the normal text billing path, including interrupted
@@ -20,6 +104,7 @@ type ResponsesUsageAccumulator struct {
 	info       *relaycommon.RelayInfo
 	usage      *dto.Usage
 	outputText strings.Builder
+	custom     ResponsesCustomOutput
 	tools      *relaycommon.ResponsesToolUsageObserver
 	started    bool
 	finished   bool
@@ -59,6 +144,7 @@ func (a *ResponsesUsageAccumulator) ObserveWithOutcome(event *dto.ResponsesStrea
 	a.cancelled = a.cancelled || outcome == relaycommon.ResponseOutcomeCancelled
 	a.hasOutput = a.hasOutput || responsesEventHasOutput(event, raw, outcome)
 	a.tools.Observe(event, raw)
+	a.custom.Observe(event)
 	if event.Type == "error" && event.Response != nil {
 		a.tools.ObserveResponse(event.Response, raw)
 	}
@@ -67,7 +153,11 @@ func (a *ResponsesUsageAccumulator) ObserveWithOutcome(event *dto.ResponsesStrea
 		if event.Response != nil {
 			if a.outputText.Len() == 0 {
 				// Some upstreams carry the output only on the terminal event.
-				a.outputText.WriteString(relayconvert.ExtractOutputTextFromResponses(event.Response))
+				if a.custom.buffer != nil {
+					a.outputText.WriteString(responsesNonCustomText(event.Response))
+				} else {
+					a.outputText.WriteString(relayconvert.ExtractOutputTextFromResponses(event.Response))
+				}
 			}
 		}
 	case "response.output_text.delta", "response.function_call_arguments.delta",
@@ -95,7 +185,7 @@ func (a *ResponsesUsageAccumulator) FinishBuffered(failed bool, bufferedText str
 			a.hasOutput = a.hasOutput || bufferedText != ""
 			return a.Finish()
 		}
-		if a.usage.CompletionTokens == 0 && bufferedText != "" && !responsesUsageUnpriced(a.usage) {
+		if a.usage.CompletionTokens == 0 && bufferedText != "" && !ResponsesUsageUnpriced(a.usage) {
 			// A completed output item may arrive without text deltas. Preserve
 			// the larger observed estimate without double-billing its done item
 			// or discarding reasoning/tool deltas already collected here.
@@ -109,7 +199,17 @@ func (a *ResponsesUsageAccumulator) FinishBuffered(failed bool, bufferedText str
 	return a.usage
 }
 
+// FinishInterrupted also covers a write failure on the terminal event itself:
+// a provider terminal is not proof that downstream delivery succeeded.
+func (a *ResponsesUsageAccumulator) FinishInterrupted() *dto.Usage {
+	return a.finish(true)
+}
+
 func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
+	return a.finish(false)
+}
+
+func (a *ResponsesUsageAccumulator) finish(interrupted bool) *dto.Usage {
 	if a.finished {
 		return a.usage
 	}
@@ -121,8 +221,7 @@ func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
 	// uncompleted transport, do not manufacture prompt usage (or a fixed-price
 	// charge) from that prelude. The transport must distinguish this unknown
 	// result from an explicit provider rejection before refunding any hold.
-	interrupted := false
-	if !a.terminal && a.info != nil && a.info.StreamStatus != nil {
+	if !interrupted && !a.terminal && a.info != nil && a.info.StreamStatus != nil {
 		end := a.info.StreamStatus.OutcomeSnapshot().EndReason
 		interrupted = end != relaycommon.StreamEndReasonNone // A bare [DONE] is not a Responses terminal event.
 	}
@@ -139,11 +238,20 @@ func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
 	// A total/detail-only snapshot proves consumption but lacks the input /
 	// output aggregates required for pricing. Preserve it for the common
 	// unknown-delivery guard instead of clearing it or inventing a prompt.
-	if responsesUsageUnpriced(a.usage) {
+	if ResponsesUsageUnpriced(a.usage) {
 		return a.usage
 	}
 	if a.usage.CompletionTokens == 0 {
-		if output := a.outputText.String(); output != "" {
+		output := a.outputText.String()
+		if custom := a.custom.Text(!a.failed && !a.cancelled && !interrupted); custom != "" {
+			// Use Chat's estimator for the same successful custom output. On
+			// strict interruptions retain only generated input, like buffered SSE.
+			if a.failed || a.cancelled || interrupted {
+				a.usage.CompletionTokens = tokenkit.Count(a.info.GetUpstreamModelName(), output+custom)
+			} else {
+				a.usage.CompletionTokens = tokenkit.Estimate(a.info.GetUpstreamModelName(), output+custom)
+			}
+		} else if output != "" {
 			a.usage.CompletionTokens = tokenkit.Count(a.info.GetUpstreamModelName(), output)
 		}
 	}
@@ -154,20 +262,37 @@ func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
 	if a.usage.PromptTokens == 0 && billsPrompt {
 		a.usage.PromptTokens = a.info.GetEstimatePromptTokens()
 	}
-	a.usage.TotalTokens = a.usage.PromptTokens + a.usage.CompletionTokens
-	if a.usage.BillingUsage != nil {
-		a.usage.BillingUsage = dto.CloneBillingUsageWithEstimatedCompletion(a.usage.BillingUsage, a.usage.CompletionTokens)
-		if original := a.usage.BillingUsage.OpenAIUsage; original != nil && original.InputTokens == 0 && original.PromptTokens == 0 && a.usage.PromptTokens > 0 {
-			original.InputTokens = a.usage.PromptTokens
-			original.PromptTokens = a.usage.PromptTokens
-			original.TotalTokens = max(original.TotalTokens, a.usage.PromptTokens+a.usage.CompletionTokens)
-			a.usage.BillingUsage.Estimated = true
-		}
-	}
+	ApplyResponsesEstimate(a.usage, 0, 0)
 	return a.usage
 }
 
-func responsesUsageUnpriced(usage *dto.Usage) bool {
+// ApplyResponsesEstimate fills only missing aggregates. Settlement prefers the
+// original provider snapshot, so keep its cache and modality details intact.
+func ApplyResponsesEstimate(usage *dto.Usage, prompt, completion int) {
+	if usage == nil || ResponsesUsageUnpriced(usage) {
+		return
+	}
+	if usage.CompletionTokens == 0 {
+		usage.CompletionTokens = completion
+	}
+	if usage.PromptTokens == 0 {
+		usage.PromptTokens = prompt
+	}
+	usage.TotalTokens = max(usage.TotalTokens, usage.PromptTokens+usage.CompletionTokens)
+	if usage.BillingUsage != nil {
+		usage.BillingUsage = dto.CloneBillingUsageWithEstimatedCompletion(usage.BillingUsage, usage.CompletionTokens)
+		if original := usage.BillingUsage.OpenAIUsage; original != nil && original.InputTokens == 0 && original.PromptTokens == 0 && usage.PromptTokens > 0 {
+			original.InputTokens = usage.PromptTokens
+			original.PromptTokens = usage.PromptTokens
+			original.TotalTokens = max(original.TotalTokens, usage.TotalTokens)
+			usage.BillingUsage.Estimated = true
+		}
+	}
+}
+
+// ResponsesUsageUnpriced identifies detail/total-only evidence that must
+// reach the unknown-delivery guard without locally manufactured aggregates.
+func ResponsesUsageUnpriced(usage *dto.Usage) bool {
 	return usage != nil && usage.PromptTokens == 0 && usage.CompletionTokens == 0 && dto.HasOpenAIUsageTokens(usage)
 }
 

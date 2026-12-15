@@ -469,6 +469,7 @@ func postConsumeQuotaWithWalletCommitPurpose(relayInfo *relaycommon.RelayInfo, q
 		return result, nil
 	}
 
+	var publishDrop func()
 	// 1) Consume from wallet quota OR subscription item
 	if relayInfo != nil && relayInfo.BillingSource == BillingSourceSubscription {
 		if commit != nil {
@@ -520,6 +521,9 @@ func postConsumeQuotaWithWalletCommitPurpose(relayInfo *relaycommon.RelayInfo, q
 		var outstanding []model.LedgerShare
 		for attempt := 0; attempt < 2; attempt++ {
 			ledgerResult = nil
+			if sendEmail {
+				publishDrop = entry.CollectWalletQuotaDrop(quota + preConsumedQuota)
+			}
 			err = model.DB.Transaction(func(tx *gorm.DB) error {
 				if quota > 0 {
 					entry.Delta = quota
@@ -574,8 +578,10 @@ func postConsumeQuotaWithWalletCommitPurpose(relayInfo *relaycommon.RelayInfo, q
 		result.TokenApplied = !relayInfo.IsPlayground
 	}
 
-	if sendEmail && !result.Replayed {
-		if (quota + preConsumedQuota) != 0 {
+	if sendEmail && !result.Replayed && quota+preConsumedQuota > 0 && relayInfo.BillingSource != BillingSourceSubscription {
+		if publishDrop != nil {
+			publishDrop()
+		} else if !model.UsesWalletQuotaProjection() {
 			checkAndSendQuotaNotify(relayInfo)
 		}
 	}
@@ -585,9 +591,19 @@ func postConsumeQuotaWithWalletCommitPurpose(relayInfo *relaycommon.RelayInfo, q
 
 func init() {
 	model.OnSpeedWalletSettlement = notifySpeedWalletSettlement
+	model.OnWalletQuotaDrop = notifyWalletQuotaDrop
 }
 
-// A hot handover can leave strict reservations in the spendable balance.
+func notifyWalletQuotaDrop(drop model.WalletQuotaDrop) {
+	if (drop.Setting.NotifyType == "" || drop.Setting.NotifyType == dto.NotifyTypeEmail) && drop.Email == "" && drop.Setting.NotificationEmail == "" {
+		return
+	}
+	gopool.Go(func() {
+		sendWalletQuotaReminder(drop.UserID, drop.Email, drop.Setting, drop.Balance)
+	})
+}
+
+// Compatibility only. A hot handover can leave strict reservations in the spendable balance.
 // Resolve the settled balance after COMMIT, outside the financial row lock,
 // and share the reminder latch with strict settlements.
 func notifySpeedWalletSettlement(user model.User, _ int64) {
@@ -599,7 +615,7 @@ func notifySpeedWalletSettlement(user model.User, _ int64) {
 	gopool.Go(func() {
 		balance, due := walletQuotaReminderDue(user.Id, threshold)
 		if due {
-			sendWalletQuotaReminder(user.Id, user.Email, setting, balance, true)
+			sendWalletQuotaReminder(user.Id, user.Email, setting, balance)
 		}
 	})
 }
@@ -620,23 +636,26 @@ func checkAndSendQuotaNotify(relayInfo *relaycommon.RelayInfo) {
 	gopool.Go(func() {
 		balance, due := walletQuotaReminderDue(userID, threshold)
 		if due {
-			sendWalletQuotaReminder(userID, email, userSetting, balance, true)
+			sendWalletQuotaReminder(userID, email, userSetting, balance)
 		}
 	})
 }
 
-func sendWalletQuotaReminder(userID int, email string, userSetting dto.UserSetting, balanceAfter int, claimed bool) {
+func sendWalletQuotaReminder(userID int, email string, userSetting dto.UserSetting, balanceAfter int) {
 	lang := userSetting.Language
 	prompt := i18n.Translate(lang, i18n.MsgNotifyQuotaLowTitle)
 	content, values := quotaNotifyContent(lang, userSetting.NotifyType, prompt, logger.FormatQuota(balanceAfter))
-	err := NotifyUser(userID, email, userSetting, dto.NewNotify(dto.NotifyTypeQuotaExceed, prompt, content, values))
+	// Retry the same immutable drop once, off the settlement/ACK path. A
+	// failed old attempt never clears another drop's state. The normal rate
+	// limit applies to both attempts; never retry a limit rejection.
+	notice := dto.NewNotify(dto.NotifyTypeQuotaExceed, prompt, content, values)
+	err := NotifyUser(userID, email, userSetting, notice)
+	if err != nil && !errors.Is(err, errNotificationLimitExceeded) {
+		time.Sleep(200 * time.Millisecond)
+		err = NotifyUser(userID, email, userSetting, notice)
+	}
 	if err != nil {
-		if claimed && !errors.Is(err, errNotificationLimitExceeded) {
-			if clearErr := model.ClearWalletQuotaReminder(userID); clearErr != nil {
-				common.SysLog(common.LogText("failed to clear the quota reminder mark of user %d: %s", userID, clearErr.Error()))
-			}
-		}
-		common.SysError(common.LogText("failed to send quota notify to user %d: %s", userID, err.Error()))
+		common.SysError(common.LogText("failed to send quota notify to user %d: %s", userID, common.MaskSensitiveLogInfo(err.Error())))
 	}
 }
 

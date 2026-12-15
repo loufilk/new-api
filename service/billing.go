@@ -110,7 +110,9 @@ func SettleBilling(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, actualQuo
 		if actualQuota != 0 {
 			if relayInfo.BillingSource == BillingSourceSubscription {
 				checkAndSendSubscriptionQuotaNotify(relayInfo)
-			} else {
+			} else if session, ok := relayInfo.Billing.(*BillingSession); !ok || !session.durableTerminalSource() || !model.UsesWalletQuotaProjection() {
+				// Durable PostgreSQL owners (including recovery and replays) own
+				// their notification. Never sample or claim a second time here.
 				checkAndSendQuotaNotify(relayInfo)
 			}
 		}

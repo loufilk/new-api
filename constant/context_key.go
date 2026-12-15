@@ -21,6 +21,7 @@ const (
 
 	ContextKeyOriginalModel      ContextKey = "original_model"
 	ContextKeyErrorUpstreamModel ContextKey = "error_upstream_model"
+	ContextKeyErrorModelVariants ContextKey = "error_model_variants"
 	ContextKeyGatewayIngressTime ContextKey = "gateway_ingress_time"
 	ContextKeyRequestStartTime   ContextKey = "request_start_time"
 	// The Responses handler owns the SSE error response, even when the client

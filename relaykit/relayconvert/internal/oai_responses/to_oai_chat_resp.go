@@ -208,6 +208,14 @@ func usageFromResponsesUsage(src *dto.Usage, createBillingSnapshot bool) *dto.Us
 	if src == nil {
 		return usage
 	}
+	// Native Responses sends output_tokens_details rather than Chat's
+	// completion_tokens_details. Keep detail-only evidence through conversion
+	// without manufacturing missing aggregate counts or changing the source.
+	if src.OutputTokensDetails != nil && *src.OutputTokensDetails != (dto.OutputTokenDetails{}) {
+		normalized := *src
+		normalized.CompletionTokenDetails = *src.OutputTokensDetails
+		src = &normalized
+	}
 	usage.UsageSemantic = src.UsageSemantic
 	usage.UsageSource = src.UsageSource
 	usage.BillingUsage = dto.CloneBillingUsage(src.BillingUsage)

@@ -20,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/model_setting"
+	"github.com/QuantumNous/new-api/tokenkit"
 
 	"github.com/gin-gonic/gin"
 )
@@ -130,7 +131,7 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	if claudeResponse.Delta != nil && claudeResponse.Delta.StopReason != nil {
 		maybeMarkClaudeRefusal(c, info, *claudeResponse.Delta.StopReason)
 	}
-	if claudeResponse.Type == "message_stop" {
+	if claudeResponse.Type == "message_stop" && info.RelayFormat != types.RelayFormatGemini {
 		info.StreamStatus.MarkCompleted()
 	}
 	if info.RelayFormat == types.RelayFormatClaude {
@@ -180,17 +181,29 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeBadResponseBody)
 		}
+		// Preserve provider counters even when conversion or delivery fails.
+		// Only sendGeminiStreamResults records delivered text and tool calls.
+		prepareClaudeFrame(info, &claudeResponse, nil, claudeInfo)
 		results, err := service.ConvertStreamResponseChunk(c, info, state, &claudeResponse)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeBadResponseBody)
 		}
-		if !prepareClaudeFrame(info, &claudeResponse, nil, claudeInfo) {
-			return nil
+		if failure := sendGeminiStreamResults(c, info, claudeInfo, results); failure != nil {
+			return failure
 		}
-		if len(results) == 0 {
-			return nil
+		if claudeResponse.Type == "message_stop" {
+			// A pending functionCall may be the first downstream write.
+			// Do not make completion sticky until it has also flushed.
+			final, err := service.FinalizeStreamResponse(c, info, state)
+			if err != nil {
+				return types.NewError(err, types.ErrorCodeBadResponseBody)
+			}
+			if failure := sendGeminiStreamResults(c, info, claudeInfo, final); failure != nil {
+				return failure
+			}
+			info.StreamStatus.MarkCompleted()
 		}
-		return sendGeminiStreamResults(c, info, claudeInfo, results)
+		return nil
 	} else {
 		return nil
 	}
@@ -319,57 +332,42 @@ func recordClaudeServerToolUse(info *relaycommon.RelayInfo, serverToolUse *dto.C
 	}
 }
 
-func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo) {
-	if info.RelayFormat == types.RelayFormatGemini {
-		// Flush any buffered calls before computing the output-token fallback.
-		state, err := claudeToGeminiStreamState(info)
-		if err == nil {
-			var results []relayconvert.ResponseResult
-			results, err = service.FinalizeStreamResponse(c, info, state)
-			if err == nil {
-				if sendErr := sendGeminiStreamResults(c, info, claudeInfo, results); sendErr != nil {
-					err = sendErr
-				}
-			}
-		}
-		if err != nil {
-			common.SysLog(common.LogText("send final Gemini stream response failed: %s", err.Error()))
-		}
+// Calculate the success-only fallback separately from provider evidence. A
+// protocol that sends a final usage frame may still fail during that write.
+func finalClaudeStreamUsage(info *relaycommon.RelayInfo, observed *ClaudeResponseInfo) *dto.Usage {
+	input, output := observed.Usage.PromptTokens, observed.Usage.CompletionTokens
+	// Cache reads and writes also account for input on fully cached prompts.
+	if buildOpenAIStyleUsageFromClaudeUsage(observed.Usage).PromptTokens == 0 {
+		input = info.GetEstimatePromptTokens()
 	}
-	// A normal message_stop completes the response, but cannot turn the
-	// message_start output count into authoritative final measured usage.
-	// Preserve the legacy charge inputs; only strict consumers use this fact.
-	if !claudeInfo.FinalOutputUsageReported {
+
+	// A message_start count can be just the first token. For delivered tools
+	// only, fill the gap when no cumulative output count followed; never add
+	// the estimate to that count or replace a provider's delta with a guess.
+	missingOutput := output == 0 && observed.ResponseText.Len() > 0
+	if observed.ToolUseCount > 0 {
+		missingOutput = !observed.DeltaOutputUsageReported
+	}
+	if missingOutput || !observed.Done {
+		// The per-tool framing estimate is separate from any per-call price.
+		estimate := tokenkit.Estimate(info.UpstreamModelName, observed.ResponseText.String()) + observed.ToolUseCount*40
+		output = max(output, estimate)
+	}
+	return observed.StreamUsageWithFallback(input, output)
+}
+
+func commitClaudeStreamUsage(c *gin.Context, observed *ClaudeResponseInfo, usage *dto.Usage) {
+	if !observed.FinalOutputUsageReported {
 		common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageUnconfirmed, true)
 	}
-	// Claude input_tokens excludes cache reads and writes, so a fully cached
-	// prompt reports zero input; the prompt is uncounted only when the total
-	// with cache is zero as well. Zero output is uncounted only when content
-	// was streamed, so a refusal before any output keeps its zeros.
-	missingInputUsage := buildOpenAIStyleUsageFromClaudeUsage(claudeInfo.Usage).PromptTokens == 0
-	missingOutputUsage := claudeInfo.Usage.CompletionTokens == 0 && claudeInfo.ResponseText.Len() > 0
-	if missingInputUsage || missingOutputUsage || !claudeInfo.Done {
-		if common.DebugEnabled {
-			common.SysLog(common.LogText("claude response usage is not complete, maybe upstream error"))
-		}
-		// 只补缺失字段，不整份覆盖——保留 message_start 已拿到的 cache 字段
-		fallback := service.ResponseText2Usage(c, claudeInfo.ResponseText.String(), info.UpstreamModelName, info.GetEstimatePromptTokens())
-		// Each tool_use block costs about 40 output tokens beyond its name and JSON
-		// input (measured on Claude Haiku 4.5 and Sonnet 5 agent turns).
-		fallback.CompletionTokens += claudeInfo.ToolUseCount * 40
-		if missingOutputUsage ||
-			(!claudeInfo.Done && fallback.CompletionTokens > claudeInfo.Usage.CompletionTokens) {
-			claudeInfo.Usage.CompletionTokens = fallback.CompletionTokens
-		}
-		if missingInputUsage {
-			claudeInfo.Usage.PromptTokens = fallback.PromptTokens
-		}
-		claudeInfo.Usage.TotalTokens = claudeInfo.Usage.PromptTokens + claudeInfo.Usage.CompletionTokens
+	if usage.PromptTokens != observed.Usage.PromptTokens || usage.CompletionTokens != observed.Usage.CompletionTokens {
+		common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
 	}
-	if claudeInfo.Usage != nil {
-		claudeInfo.Usage.UsageSemantic = "anthropic"
-	}
-	relayconvert.FinalizeClaudeStreamBillingUsage(claudeInfo)
+	observed.Usage = usage
+}
+
+func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo) {
+	commitClaudeStreamUsage(c, claudeInfo, finalClaudeStreamUsage(info, claudeInfo))
 
 	if info.RelayFormat == types.RelayFormatClaude {
 		//

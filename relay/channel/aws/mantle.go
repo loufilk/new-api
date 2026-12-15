@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/relay/channel"
 	"github.com/QuantumNous/new-api/relay/channel/claude"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relay/helper"
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -101,6 +102,7 @@ func (a *Adaptor) newMantleRequest(c *gin.Context, info *relaycommon.RelayInfo, 
 		return nil, fmt.Errorf("create AWS Mantle request: %w", err)
 	}
 	channel.SetupApiRequestHeader(info, c, &req.Header)
+	helper.RecordErrorModel(c, info, model)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("anthropic-version", "2023-06-01")
 	claude.CommonClaudeHeadersOperation(c, &req.Header, info)

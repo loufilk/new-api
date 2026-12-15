@@ -145,6 +145,7 @@ func doAwsClientRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor,
 	if canCrossRegion {
 		awsModelId = awsModelCrossRegion(awsModelId, awsRegionPrefix)
 	}
+	helper.RecordErrorModel(c, info, awsModelId)
 
 	// init empty request.header
 	requestHeader := http.Header{}

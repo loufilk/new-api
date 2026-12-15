@@ -80,6 +80,32 @@ func TestA6ProviderDiagnosticHidesMerchantAndQuotaOnly(t *testing.T) {
 	}
 }
 
+func TestA6ProviderDiagnosticFundingTakesPrecedence(t *testing.T) {
+	const want = "Service temporarily unavailable. Please try again later. (request id: local-01)"
+	for _, tc := range []struct{ code, message string }{
+		{"capability_not_supported", "Your credit balance is too low to access the Anthropic API."},
+		{"capability_not_supported", "当前模型或商家不支持请求中的能力。上游说明：商家余额不足"},
+		{"capability_not_supported", `上游说明：{"msg":"Credit balance depleted."}`},
+		{"insufficient_quota", "The requested capability is unavailable"},
+		{"token_quota_exhausted", "The requested capability is unavailable"},
+	} {
+		body, err := common.Marshal(gin.H{"error": gin.H{"type": "capability_not_supported", "code": tc.code, "message": tc.message}})
+		require.NoError(t, err)
+		c, e := responseError(t, 429, string(body))
+		before := e.Error()
+		common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://api.a6api.vip")
+		got := privacy.ClientOpenAIError(c, e)
+		require.Equal(t, "server_error", got.Code)
+		require.Equal(t, "server_error", got.Type)
+		require.Equal(t, want, got.Message)
+		require.Equal(t, 429, e.StatusCode)
+		require.Equal(t, before, e.Error())
+		require.Equal(t, types.ClaudeError{Type: "api_error", Message: want}, privacy.ClientClaudeError(c, e))
+		common.SetContextKey(c, constant.ContextKeyChannelTest, true)
+		require.Contains(t, privacy.ClientOpenAIError(c, e).Message, tc.message)
+	}
+}
+
 func TestA6ProviderDiagnosticPreservesActionableCause(t *testing.T) {
 	for _, tc := range []struct{ code, msg, detail string }{
 		{"invalid_request", "请求参数有误。 request_id: xyz 上游说明：Input file must be a valid PDF", "Input file must be a valid PDF"},
@@ -88,6 +114,7 @@ func TestA6ProviderDiagnosticPreservesActionableCause(t *testing.T) {
 		{"invalid_request", `上游说明：{"msg":"unsupported content type at index 1: input_audio","requestId":"upstream","displayMsg":{"en":"Invalid …`, "unsupported content type at index 1: input_audio"},
 		{"invalid_request", "上游说明：InferHub.100.400: The request param is invalid", "The request param is invalid"},
 		{"invalid_request", "max_tokens: Field required", "max_tokens: Field required"},
+		{"billing_error", "上游说明：Parameter 'temperature' is not supported", "Parameter 'temperature' is not supported"},
 		{"invalid_request_error", "Invalid signature in thinking block", "Invalid signature in thinking block"},
 		{"invalid_request_error", "Input field 'credit_balance' must be a number", "Input field 'credit_balance' must be a number"},
 		{"fixed_merchant_unavailable", "商家不可用。上游说明：Tool 'nope' not found in provided tools", "Tool 'nope' not found in provided tools"},
@@ -128,6 +155,8 @@ func TestA6ProviderDiagnosticSSE(t *testing.T) {
 		`{"type":"error","code":"fixed_merchant_unavailable","message":"internal vendor error"}`,
 		`{"type":"response.failed","sequence_number":18,"response":{"error":{"type":"fixed_merchant_circuit_open","message":"x"}}}`,
 		`{"type":"error","error":{"type":"token_quota_exhausted","message":"internal"}}`,
+		`{"type":"response.failed","sequence_number":20,"response":{"error":{"type":"capability_not_supported","message":"Credit balance depleted."}}}`,
+		`{"type":"error","code":"capability_not_supported","message":"余额不足"}`,
 		`{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}`,
 		`{"type":"response.failed","sequence_number":19,"response":{"error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}}`,
 	} {
@@ -138,6 +167,7 @@ func TestA6ProviderDiagnosticSSE(t *testing.T) {
 		require.NotContains(t, s, "credit")
 		require.Contains(t, s, "Service temporarily unavailable")
 		require.Equal(t, gjson.Get(frame, "type").Str, gjson.Get(s, "type").Str)
+		require.Equal(t, gjson.Get(frame, "sequence_number").Raw, gjson.Get(s, "sequence_number").Raw)
 		require.Equal(t, 1, strings.Count(s, "edge-1"))
 	}
 	for _, format := range []types.RelayFormat{types.RelayFormatOpenAI, types.RelayFormatClaude, types.RelayFormatOpenAIResponses, types.RelayFormatGemini} {

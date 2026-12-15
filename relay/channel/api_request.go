@@ -64,6 +64,8 @@ func applySingleAttemptTransportPolicy(c *gin.Context, req *http.Request) {
 }
 
 func SetupApiRequestHeader(info *common.RelayInfo, c *gin.Context, req *http.Header) {
+	// Adaptor conversion may normalize the model after the shared suffix pass.
+	helper.RecordErrorModel(c, info, info.GetUpstreamModelName())
 	if info.RelayMode == constant.RelayModeAudioTranscription || info.RelayMode == constant.RelayModeAudioTranslation {
 		// multipart/form-data
 	} else if info.RelayMode == constant.RelayModeRealtime {

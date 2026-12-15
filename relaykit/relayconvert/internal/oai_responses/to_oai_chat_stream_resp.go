@@ -38,16 +38,17 @@ type ResponsesToChatStreamState struct {
 }
 
 type responsesStreamTool struct {
-	Key        string
-	CallID     string
-	ItemID     string
-	Name       string
-	Arguments  string
-	Index      int
-	Custom     bool
-	Sent       bool
-	NameSent   bool
-	ArgsSentAt int
+	Key            string
+	CallID         string
+	ItemID         string
+	Name           string
+	Arguments      string
+	Index          int
+	Custom         bool
+	Sent           bool
+	NameSent       bool
+	ArgsSentAt     int
+	HasOutputIndex bool
 }
 
 func NewResponsesToChatStreamState(model string, includeUsage bool) *ResponsesToChatStreamState {
@@ -245,7 +246,16 @@ func (s *ResponsesToChatStreamState) terminalOutputChunks(response *dto.OpenAIRe
 		case out.Type == responsesOutputTypeReasoning && !hadSentReasoning:
 			chunks = append(chunks, s.reasoningDelta(reasoningOutputText(out))...)
 		case isResponsesToolOutputType(out.Type):
-			chunks = append(chunks, s.toolItem(&dto.ResponsesStreamResponse{Item: out})...)
+			// The position in output is the output_index even if the provider
+			// skipped output_item.added/done. Prefer explicit IDs if the
+			// terminal is a compact snapshot of only some streamed items.
+			event := &dto.ResponsesStreamResponse{Item: out, OutputIndex: &i}
+			if prior := s.toolByKey[s.outputIndexToKey[i]]; prior != nil {
+				if (prior.Sent || prior.ItemID != "") && conflictingToolIDs(prior.ItemID, prior.CallID, out) {
+					event.OutputIndex = nil
+				}
+			}
+			chunks = append(chunks, s.toolItem(event)...)
 		}
 	}
 	return chunks, nil
@@ -334,6 +344,13 @@ func (s *ResponsesToChatStreamState) reasoningDelta(delta string) []dto.ChatComp
 	return chunks
 }
 
+func conflictingToolIDs(itemID, callID string, item *dto.ResponsesOutput) bool {
+	if itemID != "" && item.ID != "" {
+		return itemID != item.ID
+	}
+	return callID != "" && callID != itemID && item.CallId != "" && callID != item.CallId
+}
+
 func (s *ResponsesToChatStreamState) toolItem(event *dto.ResponsesStreamResponse) []dto.ChatCompletionsStreamResponse {
 	tool := s.ensureToolForEvent(event)
 	if tool == nil {
@@ -345,7 +362,7 @@ func (s *ResponsesToChatStreamState) toolItem(event *dto.ResponsesStreamResponse
 	} else {
 		args = event.Item.ArgumentsString()
 	}
-	if args != "" {
+	if args != "" && strings.HasPrefix(args, tool.Arguments[:tool.ArgsSentAt]) {
 		tool.Arguments = args
 	}
 	return s.toolDelta(tool, "")
@@ -356,6 +373,11 @@ func (s *ResponsesToChatStreamState) toolArgumentsDelta(event *dto.ResponsesStre
 		return nil
 	}
 	tool := s.findToolForEvent(event)
+	if event.Type == responsesEventCustomToolInputDelta {
+		// Keep both identifiers and the tool kind without emitting a made-up
+		// function call. Metadata can arrive on the terminal snapshot alone.
+		tool = s.customInputTool(event, tool)
+	}
 	if tool == nil {
 		if event.OutputIndex != nil {
 			s.pendingArgsByOutputIndex[*event.OutputIndex] += event.Delta
@@ -365,12 +387,54 @@ func (s *ResponsesToChatStreamState) toolArgumentsDelta(event *dto.ResponsesStre
 		return nil
 	}
 	tool.Arguments += event.Delta
+	if !tool.Sent {
+		// A typed input is generated output even if metadata never arrives.
+		s.hasUsageText = true
+		return nil
+	}
 	return s.toolDelta(tool, event.Delta)
+}
+
+// A bridge frame can be the first event to carry both identifiers. If
+// separate index-only and ID-only fragments were queued, bind the unsent
+// placeholder to the known item rather than flushing it as a second call.
+func (s *ResponsesToChatStreamState) bindCustomAliases(event *dto.ResponsesStreamResponse, tool *responsesStreamTool) *responsesStreamTool {
+	if event.OutputIndex == nil || !tool.Custom || tool.Sent || tool.ItemID != "" {
+		return tool
+	}
+	known := s.toolByKey[s.itemIDToKey[responseStreamEventItemID(event)]]
+	if known == nil || known == tool || !known.Custom || known.HasOutputIndex {
+		return tool
+	}
+	if !known.Sent && len(tool.Arguments) > len(known.Arguments) {
+		known.Arguments = tool.Arguments
+	}
+	s.toolByKey[tool.Key] = known
+	s.outputIndexToKey[*event.OutputIndex] = known.Key
+	return known
+}
+
+func (s *ResponsesToChatStreamState) customInputTool(event *dto.ResponsesStreamResponse, tool *responsesStreamTool) *responsesStreamTool {
+	if tool == nil {
+		return s.ensureFallbackToolForEvent(event)
+	}
+	tool = s.bindCustomAliases(event, tool)
+	if event.OutputIndex != nil {
+		tool.HasOutputIndex = true
+		s.outputIndexToKey[*event.OutputIndex] = tool.Key
+	}
+	if id := responseStreamEventItemID(event); id != "" {
+		tool.ItemID = id
+		s.itemIDToKey[id] = tool.Key
+	}
+	return tool
 }
 
 func (s *ResponsesToChatStreamState) flushPendingTool(event *dto.ResponsesStreamResponse) []dto.ChatCompletionsStreamResponse {
 	tool := s.findToolForEvent(event)
-	if tool == nil {
+	if event.Type == responsesEventCustomToolInputDone {
+		tool = s.customInputTool(event, tool)
+	} else if tool == nil {
 		tool = s.ensureFallbackToolForEvent(event)
 	}
 	if tool == nil {
@@ -379,8 +443,14 @@ func (s *ResponsesToChatStreamState) flushPendingTool(event *dto.ResponsesStream
 	switch event.Type {
 	case responsesEventCustomToolInputDone:
 		tool.Custom = true
-		if event.Input != nil && len(*event.Input) > len(tool.Arguments) {
+		if event.Input != nil && *event.Input != "" && strings.HasPrefix(*event.Input, tool.Arguments[:tool.ArgsSentAt]) {
 			tool.Arguments = *event.Input
+		}
+		if !tool.Sent {
+			// Wait for the real call ID/name, or flush as custom at EOF.
+			tool.Name = strings.TrimSpace(event.Name)
+			s.hasUsageText = s.hasUsageText || tool.Arguments != "" || tool.Name != ""
+			return nil
 		}
 	case responsesEventFunctionArgsDone:
 		if event.Arguments != nil && len(*event.Arguments) > len(tool.Arguments) {
@@ -403,6 +473,9 @@ func (s *ResponsesToChatStreamState) ensureToolForEvent(event *dto.ResponsesStre
 	}
 
 	tool := s.toolByKey[key]
+	if tool == nil && event.OutputIndex != nil {
+		tool = s.toolByKey[s.outputIndexToKey[*event.OutputIndex]]
+	}
 	if tool == nil {
 		if itemID := responseStreamEventItemID(event); itemID != "" {
 			if existingKey := s.itemIDToKey[itemID]; existingKey != "" {
@@ -421,12 +494,14 @@ func (s *ResponsesToChatStreamState) ensureToolForEvent(event *dto.ResponsesStre
 		}
 	}
 	if tool == nil {
-		tool = &responsesStreamTool{Key: key, Index: s.nextToolIndex}
-		s.nextToolIndex++
+		tool = &responsesStreamTool{Key: key}
 		s.toolByKey[key] = tool
+	} else if event.Item.Type == responsesOutputTypeCustomToolCall {
+		tool = s.bindCustomAliases(event, tool)
 	}
 
 	if event.OutputIndex != nil {
+		tool.HasOutputIndex = true
 		s.outputIndexToKey[*event.OutputIndex] = key
 		if pending := s.pendingArgsByOutputIndex[*event.OutputIndex]; pending != "" {
 			tool.Arguments += pending
@@ -444,8 +519,8 @@ func (s *ResponsesToChatStreamState) ensureToolForEvent(event *dto.ResponsesStre
 	if callID := strings.TrimSpace(event.Item.CallId); callID != "" {
 		tool.CallID = callID
 		s.callIDToKey[callID] = key
-	} else if tool.CallID == "" {
-		tool.CallID = strings.TrimSpace(event.Item.ID)
+	} else if tool.CallID == "" || !tool.Sent && tool.ItemID != "" {
+		tool.CallID = tool.ItemID
 	}
 	if name := strings.TrimSpace(event.Item.Name); name != "" {
 		tool.Name = name
@@ -494,15 +569,11 @@ func (s *ResponsesToChatStreamState) ensureFallbackToolForEvent(event *dto.Respo
 	}
 	tool := s.toolByKey[key]
 	if tool == nil {
-		tool = &responsesStreamTool{
-			Key:    key,
-			Index:  s.nextToolIndex,
-			CallID: fallbackCallID(event),
-		}
-		s.nextToolIndex++
+		tool = &responsesStreamTool{Key: key, CallID: fallbackCallID(event)}
 		s.toolByKey[key] = tool
 	}
 	if event.OutputIndex != nil {
+		tool.HasOutputIndex = true
 		s.outputIndexToKey[*event.OutputIndex] = key
 		if pending := s.pendingArgsByOutputIndex[*event.OutputIndex]; pending != "" {
 			tool.Arguments += pending
@@ -541,6 +612,11 @@ func (s *ResponsesToChatStreamState) toolDelta(tool *responsesStreamTool, explic
 	if callID == "" {
 		callID = tool.Key
 	}
+	// Allocate client indices only for calls that are actually emitted.
+	if !tool.Sent {
+		tool.Index = s.nextToolIndex
+		s.nextToolIndex++
+	}
 	var responseTool dto.ToolCallResponse
 	if tool.Custom {
 		responseTool = dto.ToolCallResponse{
@@ -572,13 +648,14 @@ func (s *ResponsesToChatStreamState) toolDelta(tool *responsesStreamTool, explic
 	if !tool.Sent {
 		tool.Sent = true
 	}
+	if responseTool.Custom != nil {
+		s.appendUsageText(responseTool.Custom.Name)
+	}
 	if argsDelta != "" {
 		tool.ArgsSentAt += len(argsDelta)
 		s.appendUsageText(argsDelta)
 	}
-	if responseTool.Custom != nil && responseTool.Custom.Name != "" {
-		s.appendUsageText(responseTool.Custom.Name)
-	} else if responseTool.Function.Name != "" {
+	if responseTool.Function.Name != "" {
 		s.appendUsageText(responseTool.Function.Name)
 	}
 
@@ -649,12 +726,7 @@ func (s *ResponsesToChatStreamState) flushAllPendingTools() []dto.ChatCompletion
 			if after, ok := strings.CutPrefix(key, "output:"); ok {
 				callID = "call_output_" + after
 			}
-			tool = &responsesStreamTool{
-				Key:    key,
-				Index:  s.nextToolIndex,
-				CallID: callID,
-			}
-			s.nextToolIndex++
+			tool = &responsesStreamTool{Key: key, CallID: callID}
 			s.toolByKey[key] = tool
 		}
 		if strings.HasPrefix(key, "output:") {
@@ -733,10 +805,11 @@ type responsesBufferedItem struct {
 }
 
 type responsesBufferedTool struct {
-	CallID    string
-	ItemID    string
-	Name      string
-	Arguments strings.Builder
+	CallID         string
+	ItemID         string
+	Name           string
+	Arguments      strings.Builder
+	HasOutputIndex bool
 }
 
 func NewResponsesBufferedAccumulator() *ResponsesBufferedAccumulator {
@@ -806,6 +879,16 @@ func (a *ResponsesBufferedAccumulator) ProcessEvent(event *dto.ResponsesStreamRe
 				}
 			}
 		case isResponsesToolOutputType(event.Item.Type):
+			if event.OutputIndex != nil {
+				if idx, ok := a.outputIndexToToolIdx[*event.OutputIndex]; ok {
+					prior := a.tools[idx]
+					if conflictingToolIDs(prior.ItemID, prior.CallID, event.Item) {
+						byID := *event
+						byID.OutputIndex = nil
+						event = &byID
+					}
+				}
+			}
 			tool := a.ensureTool(event)
 			var args string
 			if event.Item.Type == responsesOutputTypeCustomToolCall {
@@ -818,11 +901,20 @@ func (a *ResponsesBufferedAccumulator) ProcessEvent(event *dto.ResponsesStreamRe
 				tool.Arguments.WriteString(args)
 			}
 		}
-	case responsesEventFunctionArgsDone, responsesEventCustomToolInputDone:
-		arguments := event.Arguments
-		if event.Type == responsesEventCustomToolInputDone {
-			arguments = event.Input
+	case responsesEventCustomToolInputDelta, responsesEventCustomToolInputDone:
+		// A typed placeholder keeps both index and item ID available while
+		// waiting for a real output item. A done input replaces its deltas.
+		input := *event
+		input.Item = &dto.ResponsesOutput{Type: responsesOutputTypeCustomToolCall, ID: event.ItemID, Name: event.Name}
+		tool := a.ensureTool(&input)
+		if event.Type == responsesEventCustomToolInputDelta {
+			tool.Arguments.WriteString(event.Delta)
+		} else if event.Input != nil && *event.Input != "" {
+			tool.Arguments.Reset()
+			tool.Arguments.WriteString(*event.Input)
 		}
+	case responsesEventFunctionArgsDone:
+		arguments := event.Arguments
 		if arguments == nil || *arguments == "" {
 			return
 		}
@@ -834,7 +926,7 @@ func (a *ResponsesBufferedAccumulator) ProcessEvent(event *dto.ResponsesStreamRe
 		} else if itemID := strings.TrimSpace(event.ItemID); itemID != "" {
 			a.pendingByItemID[itemID] = *arguments
 		}
-	case responsesEventFunctionArgsDelta, responsesEventCustomToolInputDelta:
+	case responsesEventFunctionArgsDelta:
 		if idx, ok := a.findToolIndex(event); ok {
 			a.tools[idx].Arguments.WriteString(event.Delta)
 			return
@@ -962,10 +1054,44 @@ func (a *ResponsesBufferedAccumulator) findItemIndex(event *dto.ResponsesStreamR
 	return 0, false
 }
 
+func (a *ResponsesBufferedAccumulator) bindCustomAliases(event *dto.ResponsesStreamResponse) {
+	if event.OutputIndex == nil || event.Item.Type != responsesOutputTypeCustomToolCall {
+		return
+	}
+	pos, id := *event.OutputIndex, responseStreamEventItemID(event)
+	pending, hasPos := a.outputIndexToToolIdx[pos]
+	known, hasID := a.itemIDToToolIdx[id]
+	if !hasPos || !hasID || pending == known || a.tools[pending].ItemID != "" || a.tools[known].HasOutputIndex {
+		return
+	}
+	byPos, posFound := a.outputIndexToItemIdx[pos]
+	byID, idFound := a.itemIDToItemIdx[id]
+	if !posFound || !idFound || byPos == byID || a.items[byPos] == nil || a.items[byID] == nil ||
+		a.items[byPos].Type != responsesOutputTypeCustomToolCall || a.items[byID].Type != responsesOutputTypeCustomToolCall {
+		return
+	}
+	// Keep the first logical position. The incoming snapshot supersedes
+	// provisional fragments; never concatenate two views of the same input.
+	if a.tools[pending].Arguments.Len() > a.tools[known].Arguments.Len() {
+		a.tools[known].Arguments.Reset()
+		a.tools[known].Arguments.WriteString(a.tools[pending].Arguments.String())
+	}
+	a.items[max(byPos, byID)] = nil
+	a.outputIndexToItemIdx[pos], a.itemIDToItemIdx[id] = min(byPos, byID), min(byPos, byID)
+	a.outputIndexToToolIdx[pos] = known
+}
+
 func (a *ResponsesBufferedAccumulator) ensureTool(event *dto.ResponsesStreamResponse) *responsesBufferedTool {
+	a.bindCustomAliases(event)
 	if idx, ok := a.findToolIndex(event); ok {
 		tool := a.tools[idx]
 		a.applyToolMetadata(tool, event)
+		if event.OutputIndex != nil {
+			a.outputIndexToToolIdx[*event.OutputIndex] = idx
+		}
+		if tool.ItemID != "" {
+			a.itemIDToToolIdx[tool.ItemID] = idx
+		}
 		item := a.ensureItem(event, event.Item.Type)
 		item.ToolIndex = idx
 		return tool
@@ -997,7 +1123,8 @@ func (a *ResponsesBufferedAccumulator) applyToolMetadata(tool *responsesBuffered
 	if tool == nil || event == nil || event.Item == nil {
 		return
 	}
-	if itemID := strings.TrimSpace(event.Item.ID); itemID != "" {
+	tool.HasOutputIndex = tool.HasOutputIndex || event.OutputIndex != nil
+	if itemID := responseStreamEventItemID(event); itemID != "" {
 		tool.ItemID = itemID
 	}
 	if callID := strings.TrimSpace(event.Item.CallId); callID != "" {

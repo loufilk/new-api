@@ -140,7 +140,30 @@ func TestOaiResponsesToChatStreamCustomToolUsage(t *testing.T) {
 		},
 		{
 			name:         "terminal_snapshot_without_deltas",
-			expectedText: input + "apply_patch",
+			expectedText: "apply_patch" + input,
+		},
+		{
+			name:         "indexed_partial_delta_then_terminal",
+			events:       []string{`data: {"type":"response.custom_tool_call_input.delta","output_index":0,"item_id":"custom_1","delta":"*** Begin Patch"}`},
+			expectedText: "apply_patch" + input,
+		},
+		{
+			name:         "delta_then_terminal_without_item_metadata",
+			events:       []string{delta},
+			expectedText: "apply_patch" + input,
+		},
+		{
+			name: "delta_and_done_linked_only_by_terminal",
+			events: []string{
+				`data: {"type":"response.custom_tool_call_input.delta","output_index":0,"delta":"*** Begin Patch"}`,
+				`data: {"type":"response.custom_tool_call_input.done","item_id":"custom_1","input":"*** Begin Patch\n*** Add File: README.md\n+Hello world\n*** End Patch"}`,
+			},
+			expectedText: "apply_patch" + input,
+		},
+		{
+			name:         "done_then_terminal_without_item_metadata",
+			events:       []string{done},
+			expectedText: "apply_patch" + input,
 		},
 		{
 			name:          "reported_usage_remains_authoritative",
@@ -173,6 +196,10 @@ func TestOaiResponsesToChatStreamCustomToolUsage(t *testing.T) {
 			assert.Equal(t, wantPrompt+wantCompletion, usage.TotalTokens)
 			assert.Equal(t, !tc.reportedUsage, common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens))
 			assert.Contains(t, recorder.Body.String(), `"type":"custom"`)
+			assert.NotContains(t, recorder.Body.String(), `"type":"function"`)
+			assert.NotContains(t, recorder.Body.String(), "call_output_")
+			assert.Contains(t, recorder.Body.String(), `"id":"call_1"`)
+			assert.Equal(t, 1, strings.Count(recorder.Body.String(), "*** Begin Patch"))
 			assert.Contains(t, recorder.Body.String(), `"name":"apply_patch"`)
 			assert.Equal(t, 1, strings.Count(recorder.Body.String(), "Hello world"), "snapshots must not repeat delivered custom input")
 		})

@@ -43,7 +43,8 @@ func a6Channel(c *gin.Context) bool {
 const a6Unavailable = "Service temporarily unavailable. Please try again later."
 
 var (
-	a6Internal       = regexp.MustCompile(`(?i)商家|商户|供应商|供货商|服务商|熔断|智能路由|固定渠道|渠道故障|无可用渠道|上游(?:凭证|账户|账号|余额|额度|令牌)|余额(?:不足|耗尽|已用完)|额度(?:不足|耗尽|已用完|上限)|配额(?:不足|耗尽|已用完)|服务暂时不可用|a6api|fixed[_ -]merchant|merchant[_ -](?:is[_ -])?(?:unavailable|disabled|fault|error|circuit|balance|quota)|(?:provider|supplier|vendor)[_ -](?:is[_ -])?(?:unavailable|disabled|fault|error|circuit)|circuit[_ -](?:open|breaker)|(?:insufficient|exhausted)[_ -](?:funds|balance|quota|credits)|\bcredit[_ -]balance[_ -](?:is[_ -])?(?:too[_ -]low|insufficient|exhausted|depleted)\b|(?:token[_ -])?quota[_ -](?:is[_ -])?(?:exhausted|depleted|exceeded)|billing_hard_limit_reached`)
+	a6Internal       = regexp.MustCompile(`(?i)商家|商户|供应商|供货商|服务商|熔断|智能路由|固定渠道|渠道故障|无可用渠道|上游(?:凭证|账户|账号|余额|额度|令牌)|服务暂时不可用|a6api|fixed[_ -]merchant|merchant[_ -](?:is[_ -])?(?:unavailable|disabled|fault|error|circuit|balance|quota)|(?:provider|supplier|vendor)[_ -](?:is[_ -])?(?:unavailable|disabled|fault|error|circuit)|circuit[_ -](?:open|breaker)`)
+	a6Billing        = regexp.MustCompile(`(?i)余额(?:不足|耗尽|已用完)|额度(?:不足|耗尽|已用完|上限)|配额(?:不足|耗尽|已用完)|(?:insufficient|exhausted)[_ -](?:funds|balance|quota|credits)|\bcredit[_ -]balance[_ -](?:is[_ -])?(?:too[_ -]low|insufficient|exhausted|depleted)\b|(?:token[_ -])?quota[_ -](?:is[_ -])?(?:exhausted|depleted|exceeded)|billing_hard_limit_reached`)
 	a6VendorPrefix   = regexp.MustCompile(`(?i)^(?:[\w*-]+\.)?(?:modelarts|inferhub)\.(?:[0-9]+\.)*[0-9]+\s*[:：]\s*`)
 	a6Detail         = regexp.MustCompile(`(?i)(?:上游说明|上游错误|upstream (?:message|error))\s*[:：]\s*`)
 	a6RequestProblem = regexp.MustCompile(`(?i)\b(?:tool(?:s|_choice|_use|_call|_result)?|temperature|top_p|max_tokens|messages?|parameter|thinking|signature|input|image|pdf|url|range of|param|content type|context length|schema|response_format|json)\b|参数|工具|字段|上下文|图片|文件格式`)
@@ -56,6 +57,7 @@ func a6Projection(c *gin.Context, text string, labels ...string) (types.OpenAIEr
 		return types.OpenAIError{}, false
 	}
 	hidden := a6Internal.MatchString(text)
+	billing := a6Billing.MatchString(text)
 	capability, invalid := false, false
 	for _, label := range labels {
 		switch strings.ToLower(strings.TrimSpace(label)) {
@@ -63,20 +65,23 @@ func a6Projection(c *gin.Context, text string, labels ...string) (types.OpenAIEr
 			capability = true
 		case "invalid_request", "invalid_request_error":
 			invalid = true
-		case "billing_error", "insufficient_quota", "token_quota_exhausted", "raccoon_upstream":
+		case "insufficient_quota", "token_quota_exhausted":
+			billing = true
+		case "billing_error", "raccoon_upstream":
 			hidden = true
 		default:
 			hidden = hidden || a6Internal.MatchString(label)
+			billing = billing || a6Billing.MatchString(label)
 		}
 	}
-	if !hidden && !capability && !invalid {
+	if !billing && !hidden && !capability && !invalid {
 		return types.OpenAIError{}, false
 	}
 	detail := text
 	if loc := a6Detail.FindStringIndex(text); loc != nil {
 		// A6 often prefixes the useful parameter error with routing advice.
 		detail = strings.TrimSpace(text[loc[1]:])
-	} else if !hidden {
+	} else if !billing && !hidden {
 		return types.OpenAIError{}, false
 	}
 	fallback := scopedErrorText(a6Unavailable, localRequestID(c))
@@ -91,6 +96,11 @@ func a6Projection(c *gin.Context, text string, labels ...string) (types.OpenAIEr
 		if field.Type == gjson.String && gjson.Valid(field.Raw) {
 			detail = field.Str
 		}
+	}
+	// A definite funding failure is not a model capability or a bad input,
+	// even when the upstream wrapper uses one of those classifications.
+	if billing || a6Billing.MatchString(detail) {
+		return types.OpenAIError{Type: "server_error", Code: "server_error", Message: fallback}, true
 	}
 	detail = a6VendorPrefix.ReplaceAllString(detail, "")
 	if detail != "" && !a6Internal.MatchString(detail) && (a6RequestProblem.MatchString(detail) || (invalid && !hidden)) {

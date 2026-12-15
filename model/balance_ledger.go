@@ -399,6 +399,8 @@ func CreditWalletRefundTx(tx *gorm.DB, entry LedgerEntry, amount int) (*LedgerRe
 //
 // 对 OverrideQuota，Delta 表示目标绝对余额（覆盖值）而非变动量。
 type LedgerEntry struct {
+	// Opt-in only for legacy direct charges; never part of financial identity.
+	reminder *walletQuotaWindow
 	// Set only by the approved historical-maintenance transaction.
 	approvedHistoricalPaidDebt bool
 	bonusGrant                 *bonusSourceGrant
@@ -1145,7 +1147,10 @@ func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, k
 	}
 
 	updates["quota"] = totalAfter
-	if err := tx.Model(&User{}).Where("id = ?", entry.UserId).Updates(updates).Error; err != nil {
+	if entry.reminder != nil && projectWalletQuota(tx) {
+		entry.reminder.prepare(user, int64(totalAfter), entry.reminder.spent, 0)
+	}
+	if err := entry.reminder.updateWallet(tx.Model(&User{}).Where("id = ?", entry.UserId), updates).Error; err != nil {
 		return nil, err
 	}
 
@@ -1223,7 +1228,7 @@ func isDuplicateKeyError(err error) bool {
 // 不直接异步写 totalQuota：并发事务的回调执行顺序不等于提交顺序，旧值可能覆盖
 // 新值；删除缓存后由下一次读取从数据库回填，可避免余额缓存倒退。
 func RefreshUserQuotaCache(userId int, _ int) {
-	if common.QuotaRemindEnabled && userId > 0 && DB != nil {
+	if common.QuotaRemindEnabled && userId > 0 && DB != nil && !UsesWalletQuotaProjection() {
 		rearmWalletQuotaReminderIfRecovered(userId)
 	}
 	InvalidateSpeedBillingAccount(userId)

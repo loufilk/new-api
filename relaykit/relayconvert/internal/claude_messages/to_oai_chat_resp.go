@@ -28,6 +28,9 @@ type ClaudeResponseInfo struct {
 	// FinalOutputUsageReported requires a terminal message_delta with an
 	// explicit output count, including zero. message_start counts are partial.
 	FinalOutputUsageReported bool
+	// A delta can report a usable cumulative count without a stop reason.
+	// Unlike the initial snapshot, it should not be replaced by a tool estimate.
+	DeltaOutputUsageReported bool
 
 	// Only snapshots synthesized from partial display usage may be refreshed by
 	// later display deltas. Serialized BillingUsage always remains authoritative.
@@ -458,12 +461,30 @@ func FinalizeClaudeStreamBillingUsage(claudeInfo *ClaudeResponseInfo) {
 		return
 	}
 
-	billingUsage := claudeBillingUsageFromSemanticUsage(claudeInfo.Usage)
-	if billingUsage != nil && !claudeInfo.Done {
-		billingUsage.Estimated = true
+	claudeInfo.Usage.BillingUsage = synthesizedClaudeBillingUsage(claudeInfo.Usage, !claudeInfo.Done)
+	claudeInfo.billingUsageSynthesized = claudeInfo.Usage.BillingUsage != nil
+}
+
+func synthesizedClaudeBillingUsage(usage *dto.Usage, estimated bool) *dto.BillingUsage {
+	snapshot := claudeBillingUsageFromSemanticUsage(usage)
+	if snapshot != nil {
+		snapshot.Estimated = estimated
 	}
-	claudeInfo.Usage.BillingUsage = billingUsage
-	claudeInfo.billingUsageSynthesized = billingUsage != nil
+	return snapshot
+}
+
+// StreamUsageWithFallback builds a success candidate without changing the
+// measured counters needed if a terminal write fails. A provider billing
+// snapshot still wins; only a synthesized snapshot can become estimated.
+func (s *ClaudeResponseInfo) StreamUsageWithFallback(input, output int) *dto.Usage {
+	usage := *s.Usage
+	usage.UsageSemantic = dto.BillingUsageSemanticAnthropic
+	usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens = input, output, input+output
+	if usage.BillingUsage == nil || s.billingUsageSynthesized {
+		estimated := input != s.Usage.PromptTokens || output != s.Usage.CompletionTokens
+		usage.BillingUsage = synthesizedClaudeBillingUsage(&usage, estimated)
+	}
+	return &usage
 }
 
 func PatchClaudeMessageDeltaUsageData(data string, usage *dto.ClaudeUsage) string {
@@ -562,6 +583,9 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 			}
 			if claudeResponse.Usage.OutputTokens > 0 {
 				claudeInfo.Usage.CompletionTokens = claudeResponse.Usage.OutputTokens
+			}
+			if usage := claudeResponse.Usage; usage.OutputTokens > 0 || usage.OutputTokensReported && usage.OutputTokens == 0 {
+				claudeInfo.DeltaOutputUsageReported = true
 			}
 			// message_delta usage is cumulative: a reported breakdown (even 0)
 			// replaces the earlier count; an absent one keeps it.

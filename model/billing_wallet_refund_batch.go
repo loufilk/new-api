@@ -100,6 +100,7 @@ func SettleMeasuredWalletRefundBatch(ctx context.Context, items []BillingWalletR
 	timing := beginWalletLockTiming(DB, "wallet", "settlement_batch")
 	db := billingWalletRefundBatchObservedDB(ctx, ids)
 	commitAttempted := false
+	var reminder walletQuotaWindow
 	err := db.Transaction(func(tx *gorm.DB) error {
 		timing.enterTransaction()
 		defer timing.leaveTransaction()
@@ -157,8 +158,18 @@ func SettleMeasuredWalletRefundBatch(ctx context.Context, items []BillingWalletR
 		if err := applyBillingWalletRefundBatchTx(tx, user, fresh, result); err != nil {
 			return err
 		}
-		updated := tx.Model(&BillingFinalization{}).Where("request_id IN ? AND state = ?", freshIDs, BillingSettlementReview).
-			Updates(map[string]any{"state": BillingSettled, "next_retry_at": 0, "last_error_code": "", "last_error_class": "", "escalated_at": 0})
+		if projectWalletQuota(tx) {
+			var spent, closed int64
+			for _, plan := range fresh {
+				spent += int64(plan.item.Actual)
+				closed += int64(plan.owner.SourceHeld)
+			}
+			if spent > 0 {
+				reminder.prepare(user, int64(fresh[len(fresh)-1].row.TotalAfter), spent, closed)
+			}
+		}
+		updated := reminder.updateOwners(tx.Where("request_id IN ? AND state = ?", freshIDs, BillingSettlementReview),
+			&BillingFinalization{}, map[string]any{"state": BillingSettled, "next_retry_at": 0, "last_error_code": "", "last_error_class": "", "escalated_at": 0})
 		if updated.Error != nil {
 			return updated.Error
 		}
@@ -187,6 +198,7 @@ func SettleMeasuredWalletRefundBatch(ctx context.Context, items []BillingWalletR
 	})
 	timing.finish(err)
 	if err == nil {
+		reminder.publish(nil)
 		for id, item := range result {
 			item.Applied = item.Ledger != nil
 			result[id] = item
