@@ -3164,120 +3164,60 @@ type SyncFieldsEditorProps = {
 
 function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
   const { t } = useTranslation()
+
+  function renderEndpoint(
+    field: 'from' | 'to',
+    label: string,
+    placeholder: string
+  ) {
+    const { syncFromTarget, syncToTarget, updateOperation, operationId } =
+      syncFieldsEditorProps
+    const target = field === 'from' ? syncFromTarget : syncToTarget
+    const update = (type: string, key: string) =>
+      updateOperation(operationId, { [field]: buildSyncTargetSpec(type, key) })
+
+    return (
+      <div className='space-y-1.5'>
+        <label className='text-[10px] font-medium'>{label}</label>
+        <div className='flex gap-2'>
+          <Select
+            items={SYNC_TARGET_TYPE_OPTIONS.map((o) => ({
+              value: o.value,
+              label: t(o.label),
+            }))}
+            value={target.type || 'json'}
+            onValueChange={(v) => v !== null && update(v, target.key)}
+          >
+            <SelectTrigger className='h-8 w-[110px] text-xs'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              <SelectGroup>
+                {SYNC_TARGET_TYPE_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {t(o.label)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Input
+            value={target.key}
+            onChange={(e) => update(target.type, e.target.value)}
+            placeholder={placeholder}
+            className='h-8 text-xs'
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className='space-y-3'>
       <label className='text-xs font-medium'>{t('Sync Endpoints')}</label>
       <div className='grid gap-3 sm:grid-cols-2'>
-        <div className='space-y-1.5'>
-          <label className='text-[10px] font-medium'>
-            {t('Source Endpoint')}
-          </label>
-          <div className='flex gap-2'>
-            <Select
-              items={SYNC_TARGET_TYPE_OPTIONS.map((o) => ({
-                value: o.value,
-                label: t(o.label),
-              }))}
-              value={syncFieldsEditorProps.syncFromTarget.type || 'json'}
-              onValueChange={(v) =>
-                v !== null &&
-                syncFieldsEditorProps.updateOperation(
-                  syncFieldsEditorProps.operationId,
-                  {
-                    from: buildSyncTargetSpec(
-                      v,
-                      syncFieldsEditorProps.syncFromTarget.key
-                    ),
-                  }
-                )
-              }
-            >
-              <SelectTrigger className='h-8 w-[110px] text-xs'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {SYNC_TARGET_TYPE_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {t(o.label)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <Input
-              value={syncFieldsEditorProps.syncFromTarget.key}
-              onChange={(e) =>
-                syncFieldsEditorProps.updateOperation(
-                  syncFieldsEditorProps.operationId,
-                  {
-                    from: buildSyncTargetSpec(
-                      syncFieldsEditorProps.syncFromTarget.type,
-                      e.target.value
-                    ),
-                  }
-                )
-              }
-              placeholder='session_id'
-              className='h-8 text-xs'
-            />
-          </div>
-        </div>
-        <div className='space-y-1.5'>
-          <label className='text-[10px] font-medium'>
-            {t('Target Endpoint')}
-          </label>
-          <div className='flex gap-2'>
-            <Select
-              items={SYNC_TARGET_TYPE_OPTIONS.map((o) => ({
-                value: o.value,
-                label: t(o.label),
-              }))}
-              value={syncFieldsEditorProps.syncToTarget.type || 'json'}
-              onValueChange={(v) =>
-                v !== null &&
-                syncFieldsEditorProps.updateOperation(
-                  syncFieldsEditorProps.operationId,
-                  {
-                    to: buildSyncTargetSpec(
-                      v,
-                      syncFieldsEditorProps.syncToTarget.key
-                    ),
-                  }
-                )
-              }
-            >
-              <SelectTrigger className='h-8 w-[110px] text-xs'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {SYNC_TARGET_TYPE_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {t(o.label)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <Input
-              value={syncFieldsEditorProps.syncToTarget.key}
-              onChange={(e) =>
-                syncFieldsEditorProps.updateOperation(
-                  syncFieldsEditorProps.operationId,
-                  {
-                    to: buildSyncTargetSpec(
-                      syncFieldsEditorProps.syncToTarget.type,
-                      e.target.value
-                    ),
-                  }
-                )
-              }
-              placeholder='prompt_cache_key'
-              className='h-8 text-xs'
-            />
-          </div>
-        </div>
+        {renderEndpoint('from', t('Source Endpoint'), 'session_id')}
+        {renderEndpoint('to', t('Target Endpoint'), 'prompt_cache_key')}
       </div>
       <div className='flex flex-wrap gap-1'>
         {[

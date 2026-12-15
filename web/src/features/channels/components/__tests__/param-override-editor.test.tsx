@@ -472,3 +472,96 @@ test('prune-object conditions offer Regex and preserve literal and empty pattern
     ],
   })
 })
+
+async function renderSyncFields() {
+  const props = {
+    value: JSON.stringify({
+      operations: [
+        { mode: 'sync_fields', from: 'json:source', to: 'header:target' },
+      ],
+    }),
+    onOpenChange: vi.fn(),
+    onSave: vi.fn(),
+  }
+  const view = render(<ParamOverrideEditorDialog open {...props} />)
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Visual' })).toHaveFocus()
+  )
+  return { ...props, view }
+}
+
+test.each([
+  ['header:session_id', 'json:prompt_cache_key'],
+  ['json:prompt_cache_key', 'header:session_id'],
+])(
+  'sync_fields keeps the %s to %s preset through JSON and visual editing',
+  async (from, to) => {
+    const user = userEvent.setup()
+    const { onSave } = await renderSyncFields()
+    await user.click(screen.getByRole('button', { name: `${from} -> ${to}` }))
+    await user.click(screen.getByRole('button', { name: 'JSON Text' }))
+    await user.click(screen.getByRole('button', { name: 'Visual' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).toHaveBeenCalledOnce()
+    expect(JSON.parse(onSave.mock.calls[0][0])).toEqual({
+      operations: [{ mode: 'sync_fields', from, to }],
+    })
+  }
+)
+
+test.each([
+  [
+    'session_id',
+    'Request Body Field',
+    'Request Header Field',
+    'header:source42',
+    'header:target',
+  ],
+  [
+    'prompt_cache_key',
+    'Request Header Field',
+    'Request Body Field',
+    'json:source',
+    'json:target42',
+  ],
+])(
+  'sync_fields edits only %s and preserves its input during typing',
+  async (placeholder, initial, next, from, to) => {
+    const user = userEvent.setup()
+    const { onSave } = await renderSyncFields()
+    const input = screen.getByPlaceholderText(placeholder)
+    await user.click(screen.getByText(initial))
+    await user.click(await screen.findByRole('option', { name: next }))
+    await user.click(input)
+    await user.keyboard('{End}42')
+    expect(screen.getByPlaceholderText(placeholder)).toBe(input)
+    expect(input).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).toHaveBeenCalledOnce()
+    expect(JSON.parse(onSave.mock.calls[0][0])).toEqual({
+      operations: [{ mode: 'sync_fields', from, to }],
+    })
+  }
+)
+
+test.each(['session_id', 'prompt_cache_key'])(
+  'sync_fields rejects a cleared %s and discards the cancelled draft',
+  async (placeholder) => {
+    const user = userEvent.setup()
+    const { view, ...props } = await renderSyncFields()
+    await user.clear(screen.getByPlaceholderText(placeholder))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(props.onSave).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(props.onOpenChange).toHaveBeenCalledWith(false)
+    view.rerender(<ParamOverrideEditorDialog open={false} {...props} />)
+    view.rerender(<ParamOverrideEditorDialog open {...props} />)
+    expect(await screen.findByPlaceholderText('session_id')).toHaveValue(
+      'source'
+    )
+    expect(screen.getByPlaceholderText('prompt_cache_key')).toHaveValue(
+      'target'
+    )
+    expect(props.onSave).not.toHaveBeenCalled()
+  }
+)
