@@ -10,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -210,6 +211,7 @@ func TestBufferedOpenAIDeliveryFailureKeepsOnlyObservedUsage(t *testing.T) {
 }
 
 func TestResponsesEmptyFailurePrecedesTerminalWrites(t *testing.T) {
+	require.NoError(t, i18n.Init())
 	for _, route := range []string{"native_responses", "chat_to_responses"} {
 		for _, body := range []string{"", "data: [DONE]\n\n"} {
 			c, w, info, resp := responsesStreamFixture(t, strings.NewReader(body))
@@ -227,6 +229,42 @@ func TestResponsesEmptyFailurePrecedesTerminalWrites(t *testing.T) {
 			require.True(t, info.StreamStatus.EndedWithoutEvent(), route)
 			require.Empty(t, w.Body.String(), route)
 			require.False(t, common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens), route)
+		}
+	}
+}
+
+func TestNativeChatFailedFrameIsNotAnEstimate(t *testing.T) {
+	for _, failure := range []string{"write", "flush"} {
+		for _, prior := range []string{"", "already delivered"} {
+			for _, actual := range []bool{true, false} {
+				body := ""
+				if prior != "" {
+					body = deliveryChatChunk(`{"content":"already delivered"}`)
+				}
+				frame := `{"id":"drop-this","choices":[{"index":0,"delta":{"content":"not delivered","tool_calls":[{"index":0,"type":"custom","custom":{"name":"draft","input":"do not count"}},{"index":1,"type":"function","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"stop"}]`
+				if actual {
+					frame += `,"usage":{"prompt_tokens":20,"completion_tokens":12,"total_tokens":32}`
+				}
+				body += "data: " + frame + "}\n\n"
+				c, _, info, resp := responsesStreamFixture(t, strings.NewReader(body))
+				info.RelayFormat, info.RelayMode = types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions
+				pinResponsesBillingMode(t, c, info, common.BillingModeStrict)
+				info.SetEstimatePromptTokens(17)
+				writer := attachStreamDeliveryFailure(c, `"id":"drop-this"`, failure)
+				usage, apiErr := OaiStreamHandler(c, info, resp)
+				assertStreamDeliveryFailure(t, apiErr, writer)
+				require.False(t, info.HasObservedToolCalls())
+				if actual {
+					require.NotNil(t, usage)
+					require.Equal(t, 32, usage.TotalTokens)
+				} else if prior == "" {
+					require.Nil(t, usage)
+				} else {
+					require.NotNil(t, usage)
+					require.Equal(t, 17, usage.PromptTokens)
+					require.Equal(t, tokenkit.Estimate(info.UpstreamModelName, prior), usage.CompletionTokens)
+				}
+			}
 		}
 	}
 }

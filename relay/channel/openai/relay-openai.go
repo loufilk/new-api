@@ -236,6 +236,8 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		previousPending := pendingData
 		pendingData = ""
 		deferFrame := info.RelayFormat != types.RelayFormatOpenAI // protocol converters own final-chunk processing
+		var frame dto.ChatCompletionsStreamResponse
+		var frameErr error
 		if len(data) > 0 {
 			var streamResponse struct {
 				Usage *dto.Usage         `json:"usage"`
@@ -261,28 +263,51 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 			}
 
 			lastStreamData = data
-			choiceCount, finish := observeStreamChoices(info, data, seenStreamToolCalls, &streamFunctionCallNames, &terminal)
-			var frameOutput bool
+			frameErr = common.UnmarshalJsonStr(data, &frame)
+			if !deferFrame && frameErr == nil {
+				deferFrame = streamResponse.Usage != nil && len(frame.Choices) == 0
+				for _, choice := range frame.Choices {
+					if choice.FinishReason != nil && *choice.FinishReason != "" {
+						// Never defer a mixed output/finish frame.
+						output, _ := inspectChatOutput(data, nil)
+						deferFrame = !output
+						break
+					}
+				}
+			}
+		}
+		observe := func() {
+			if len(data) == 0 {
+				return
+			}
+			if frameErr == nil {
+				observeStreamChoices(info, &frame, seenStreamToolCalls, &streamFunctionCallNames, &terminal)
+			}
+			var err error
 			if info.RelayMode == relayconstant.RelayModeChatCompletions {
-				var frameAudio bool
-				frameOutput, frameAudio = inspectChatOutput(data, &responseTextBuilder)
-				wireOutput = wireOutput || frameOutput
-				audioOutput = audioOutput || frameAudio
-			} else if finish && !deferFrame {
-				frameOutput, _ = inspectChatOutput(data, nil)
+				output, audio := inspectChatOutput(data, &responseTextBuilder)
+				wireOutput = wireOutput || output
+				audioOutput = audioOutput || audio
+				err = frameErr
+				if err == nil {
+					info.ObserveResponseModel(frame.Model)
+					err = ProcessStreamResponse(frame, &responseTextBuilder, &toolCount)
+				}
+			} else {
+				err = processTokenData(info, data, &responseTextBuilder, &toolCount)
 			}
-			if !deferFrame {
-				// Never hold back the only output just because the provider combined
-				// it with its finish_reason. The normal terminal still requires success.
-				deferFrame = (finish && !frameOutput) || (streamResponse.Usage != nil && choiceCount == 0)
-			}
-			if err := processTokenData(info, data, &responseTextBuilder, &toolCount); err != nil {
+			if err != nil {
 				logger.LogError(c, common.LogText("error processing stream token data: %s", err.Error()))
 				sr.Error(err)
 			}
 		}
+		// Converters own their lookahead. Native lookahead contains only
+		// choice finishes or usage metadata, never generated output.
+		if deferFrame {
+			observe()
+		}
 		// Preserve wire order if a terminal candidate turns out not to be last.
-		// Accounting above precedes any write that can close the connection.
+		// Provider usage above survives any subsequent delivery failure.
 		if previousPending != "" {
 			if err := HandleStreamFormat(c, info, previousPending, info.ChannelSetting.ForceFormat, info.ChannelSetting.ThinkingToContent); err != nil {
 				common.SysLog(common.LogText("error handling stream format: %s", err.Error()))
@@ -304,7 +329,11 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 			formatFailed = true
 			streamFailure = NewStreamResponseError(info, err)
 			sr.Stop(streamFailure)
+			return
 		}
+		// Native text, custom input and per-tool fees are local evidence
+		// only after the downstream write and flush have both succeeded.
+		observe()
 	}, helper.WithFirstResponsePredicate(hasOpenAIStreamOutput))
 
 	info.StreamStatus.RequireTerminal()
@@ -422,18 +451,11 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 
 // observeStreamChoices collects billable function call names and records the
 // finish reason facts used by health sampling from one parsed chunk.
-func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[string]struct{}, names *[]string, tracking *chatTerminal) (choiceCount int, finish bool) {
-	var streamResponse dto.ChatCompletionsStreamResponse
-	if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
-		return 0, false
-	}
+func observeStreamChoices(info *relaycommon.RelayInfo, streamResponse *dto.ChatCompletionsStreamResponse, seen map[string]struct{}, names *[]string, tracking *chatTerminal) {
 	for _, choice := range streamResponse.Choices {
 		tracking.observe(choice)
-		if choice.FinishReason != nil && *choice.FinishReason != "" {
-			if *choice.FinishReason == constant.FinishReasonContentFilter {
-				info.PerformanceBusinessRejection = true
-			}
-			finish = true
+		if choice.FinishReason != nil && *choice.FinishReason == constant.FinishReasonContentFilter {
+			info.PerformanceBusinessRejection = true
 		}
 		for i, tc := range choice.Delta.ToolCalls {
 			toolIdx := i
@@ -475,7 +497,6 @@ func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[str
 			*names = append(*names, name)
 		}
 	}
-	return len(streamResponse.Choices), finish
 }
 
 func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
