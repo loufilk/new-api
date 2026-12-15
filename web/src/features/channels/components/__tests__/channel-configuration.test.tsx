@@ -3223,6 +3223,56 @@ test('on wide screens the quick options move into the header as a compact toggle
   for (const toggle of all) expect(toggle).toBeChecked()
 })
 
+test('redacted header rules survive unrelated edits and the switch follows saved changes on reopen', async () => {
+  editingChannel.header_override = null
+  editingChannel.header_passthrough_enabled = true
+  const put = vi.spyOn(api, 'put').mockImplementation(async (_, data) => {
+    const patch = data as Partial<Channel>
+    if (patch.header_passthrough_enabled !== undefined) {
+      editingChannel = { ...editingChannel, ...patch }
+    }
+    return { data: { success: true, data: editingChannel } }
+  })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  const toggle = () =>
+    within(screen.getByRole('group', { name: 'Quick options' })).getByRole(
+      'switch',
+      { name: 'Pass Through Request Headers' }
+    )
+  const saveAndReopen = async () => {
+    await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Update Channel' })
+      ).not.toBeInTheDocument()
+    )
+    const payload = put.mock.calls.at(-1)?.[1]
+    expect(payload).not.toHaveProperty('header_override')
+    await user.click(screen.getByRole('button', { name: 'Open channel' }))
+    await screen.findByDisplayValue('Existing channel')
+    return payload
+  }
+  await screen.findByDisplayValue('Existing channel')
+  expect(toggle()).toBeChecked()
+  expect(await saveAndReopen()).not.toHaveProperty('header_passthrough_enabled')
+  expect(toggle()).toBeChecked()
+  await user.click(toggle())
+  expect(toggle()).not.toBeChecked()
+  expect(await saveAndReopen()).toMatchObject({
+    header_passthrough_enabled: false,
+  })
+  expect(toggle()).not.toBeChecked()
+  await user.click(toggle())
+  await user.click(
+    await screen.findByRole('button', { name: 'Enable passthrough' })
+  )
+  expect(await saveAndReopen()).toMatchObject({
+    header_passthrough_enabled: true,
+  })
+  expect(toggle()).toBeChecked()
+})
+
 test('header passthrough quick option confirms before writing the wildcard rule and clears it without asking', async () => {
   const put = vi
     .spyOn(api, 'put')

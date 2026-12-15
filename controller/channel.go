@@ -1186,8 +1186,9 @@ func DeleteChannelBatch(c *gin.Context) {
 
 type PatchChannel struct {
 	model.Channel
-	MultiKeyMode *string `json:"multi_key_mode"`
-	KeyMode      *string `json:"key_mode"` // 多key模式下密钥覆盖或者追加
+	HeaderPassthroughEnabled *bool   `json:"header_passthrough_enabled"`
+	MultiKeyMode             *string `json:"multi_key_mode"`
+	KeyMode                  *string `json:"key_mode"` // 多key模式下密钥覆盖或者追加
 }
 
 type ChannelStatusRequest struct {
@@ -1197,6 +1198,36 @@ type ChannelStatusRequest struct {
 type ChannelStatusBatchRequest struct {
 	Ids    []int `json:"ids"`
 	Status int   `json:"status"`
+}
+
+// Update only the wildcard in the locked row. The editor never receives the
+// other header values, so it cannot safely reconstruct the override object.
+func patchHeaderPassthrough(raw *string, enabled bool) (*string, error) {
+	headers := make(map[string]json.RawMessage)
+	if raw != nil {
+		headers = readChannelConfig(*raw)
+		if headers == nil {
+			return nil, common.NewMessage("Invalid parameters")
+		}
+	}
+	present := false
+	for key := range headers {
+		if strings.TrimSpace(key) == "*" {
+			present = true
+			delete(headers, key)
+		}
+	}
+	if present == enabled {
+		return nil, nil
+	}
+	if enabled {
+		headers["*"] = json.RawMessage("true")
+	}
+	encoded, err := common.Marshal(headers)
+	if err != nil {
+		return nil, err
+	}
+	return new(string(encoded)), nil
 }
 
 func UpdateChannel(c *gin.Context) {
@@ -1240,6 +1271,10 @@ func UpdateChannel(c *gin.Context) {
 		return
 	}
 	preserved := preserveChannelReadOnlySecrets(&channel, originChannel, requestData)
+	if channel.HeaderPassthroughEnabled != nil && channel.HeaderOverride != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
 	baseURLFromPluginDefault := channel.Type == constant.ChannelTypeTaskPlugin &&
 		(channel.BaseURL == nil || strings.TrimSpace(*channel.BaseURL) == "")
 	if err := validateChannel(&channel.Channel, false); err != nil {
@@ -1439,6 +1474,13 @@ func UpdateChannel(c *gin.Context) {
 			return common.NewMessage("Unauthorized, insufficient privileges")
 		}
 
+		if enabled := channel.HeaderPassthroughEnabled; enabled != nil {
+			override, err := patchHeaderPassthrough(stored.HeaderOverride, *enabled)
+			if err != nil {
+				return err
+			}
+			channel.HeaderOverride = override
+		}
 		channel.ChannelInfo = stored.ChannelInfo
 		if channel.MultiKeyMode != nil && *channel.MultiKeyMode != "" {
 			channel.ChannelInfo.MultiKeyMode = constant.MultiKeyMode(*channel.MultiKeyMode)

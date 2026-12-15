@@ -87,6 +87,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   const [
     passthrough,
     headerOverride,
+    headerPassthrough,
     autoBan,
     modelCheck,
     websocket,
@@ -98,6 +99,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
     name: [
       'pass_through_body_enabled',
       'header_override',
+      'header_passthrough_enabled',
       'auto_ban',
       'upstream_model_update_check_enabled',
       'responses_websocket_enabled',
@@ -123,20 +125,28 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   const setOption = (
     name:
       | 'pass_through_body_enabled'
+      | 'header_passthrough_enabled'
       | 'upstream_model_update_check_enabled'
       | 'responses_websocket_enabled'
       | 'no_charge_empty_failure',
     value: boolean
   ) => form.setValue(name, value, { shouldDirty: true, shouldValidate: true })
-  // The header switch is a shortcut for the "*" rule in Request Header
-  // Override, so it reads and writes that JSON instead of a separate flag.
+  // Withheld headers are edited via the flag. A manually supplied JSON
+  // replacement (or a new channel) continues to use the raw editor.
   const headerPassthroughState = getHeaderPassthroughState(headerOverride)
-  const applyHeaderPassthrough = (value: boolean) =>
+  const applyHeaderPassthrough = (value: boolean) => {
+    const raw = form.getValues('header_override')
+    if (!raw?.trim() && headerPassthrough !== undefined) {
+      setOption('header_passthrough_enabled', value)
+      return
+    }
+    const next = setHeaderPassthrough(raw, value)
     form.setValue(
       'header_override',
-      setHeaderPassthrough(form.getValues('header_override'), value),
+      next || (headerPassthrough !== undefined ? '{}' : ''),
       { shouldDirty: true, shouldValidate: true }
     )
+  }
 
   const options: QuickOption[] = []
   if (props.channelType !== CHANNEL_TYPE_TASK_PLUGIN) {
@@ -167,7 +177,10 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
           : t(
               'Enable when the upstream needs client information from Codex or Claude Code headers; may expose client information'
             ),
-      checked: headerPassthroughState === 'enabled',
+      checked:
+        !headerOverride?.trim() && headerPassthrough !== undefined
+          ? headerPassthrough
+          : headerPassthroughState === 'enabled',
       onCheckedChange: (value) => {
         if (!value) {
           applyHeaderPassthrough(false)

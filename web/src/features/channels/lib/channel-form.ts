@@ -247,6 +247,7 @@ export const channelFormSchema = z
       .string()
       .optional()
       .refine(isOptionalJsonObject, ERROR_MESSAGES.INVALID_JSON),
+    header_passthrough_enabled: z.boolean().optional(),
     header_override: z
       .string()
       .optional()
@@ -674,6 +675,7 @@ export function transformChannelToFormDefaults(
     setting: channel.setting || '',
     param_override: channel.param_override || '',
     header_override: channel.header_override || '',
+    header_passthrough_enabled: channel.header_passthrough_enabled,
     settings: channel.settings || '{}',
     other: channel.other || '',
     multi_key_mode: 'single',
@@ -993,7 +995,8 @@ export function transformFormDataToCreatePayload(formData: ChannelFormValues): {
  */
 export function transformFormDataToUpdatePayload(
   formData: ChannelFormValues,
-  channelId: number
+  channelId: number,
+  storedHeaderPassthrough?: boolean
 ): Partial<Channel> {
   const payload: Partial<Channel> = {
     id: channelId,
@@ -1039,7 +1042,19 @@ export function transformFormDataToUpdatePayload(
   payload.model_mapping = formData.model_mapping || ''
   payload.status_code_mapping = formData.status_code_mapping || ''
   payload.param_override = formData.param_override || ''
-  payload.header_override = formData.header_override || ''
+  // A blank editor represents withheld headers. Only submit an explicit
+  // switch change; unrelated edits must not replay a stale wildcard.
+  if (
+    !formData.header_override?.trim() &&
+    formData.header_passthrough_enabled !== undefined
+  ) {
+    delete payload.header_override
+    if (formData.header_passthrough_enabled !== storedHeaderPassthrough) {
+      payload.header_passthrough_enabled = formData.header_passthrough_enabled
+    }
+  } else {
+    payload.header_override = formData.header_override || ''
+  }
 
   return payload
 }

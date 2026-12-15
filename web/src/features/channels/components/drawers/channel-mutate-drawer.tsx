@@ -326,6 +326,7 @@ const SENSITIVE_FORM_FIELDS = [
   'key_mode',
   'param_override',
   'header_override',
+  'header_passthrough_enabled',
   'settings',
   'setting',
   'advanced_custom',
@@ -1735,6 +1736,7 @@ export function ChannelMutateDrawer({
 
   const channelMutation = useChannelMutateForm({
     currentRow,
+    storedHeaderPassthrough: channelData?.data?.header_passthrough_enabled,
     isEditing,
     isMultiKeyChannel,
     onSuccess: handleSuccess,

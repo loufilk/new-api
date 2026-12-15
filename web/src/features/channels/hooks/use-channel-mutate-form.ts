@@ -40,6 +40,7 @@ import type { Channel } from '../types'
 
 type UseChannelMutateFormParams = {
   currentRow?: Channel | null
+  storedHeaderPassthrough?: boolean
   isEditing: boolean
   isMultiKeyChannel: boolean
   onSuccess: () => void
@@ -52,6 +53,7 @@ const SENSITIVE_UPDATE_FIELDS = [
   'openai_organization',
   'param_override',
   'header_override',
+  'header_passthrough_enabled',
   'setting',
   'settings',
   'other',
@@ -73,7 +75,8 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
       if (props.isEditing && props.currentRow) {
         const payload = transformFormDataToUpdatePayload(
           data,
-          props.currentRow.id
+          props.currentRow.id,
+          props.storedHeaderPassthrough
         )
         if (!data.key?.trim()) {
           delete payload.key

@@ -210,7 +210,9 @@ export function getChannelConfigurationState(
       hasConfiguredJson(values.status_code_mapping) ||
       hasConfiguredJson(values.param_override) ||
       Boolean(values.request_plugins?.length) ||
-      hasConfiguredJson(values.header_override),
+      hasConfiguredJson(values.header_override) ||
+      (!values.header_override?.trim() &&
+        values.header_passthrough_enabled === true),
     requestProcessing: Boolean(
       (values.type === 1 && values.force_format) ||
       values.thinking_to_content ||

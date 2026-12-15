@@ -13,37 +13,38 @@ import (
 // channelPublicResponse is an explicit read contract. A new database field
 // must not become part of the channel listing just by being added to Channel.
 type channelPublicResponse struct {
-	Id                 int                         `json:"id"`
-	Type               int                         `json:"type"`
-	Key                string                      `json:"key"` // legacy clients expect this field; always empty
-	OpenAIOrganization *string                     `json:"openai_organization"`
-	TestModel          *string                     `json:"test_model"`
-	Status             int                         `json:"status"`
-	Name               string                      `json:"name"`
-	Weight             *uint                       `json:"weight"`
-	CreatedTime        int64                       `json:"created_time"`
-	TestTime           int64                       `json:"test_time"`
-	ResponseTime       int                         `json:"response_time"`
-	BaseURL            *string                     `json:"base_url"`
-	Other              string                      `json:"other"`
-	Balance            float64                     `json:"balance"`
-	BalanceUpdatedTime int64                       `json:"balance_updated_time"`
-	Models             string                      `json:"models"`
-	Group              string                      `json:"group"`
-	UsedQuota          int64                       `json:"used_quota"`
-	ModelMapping       *string                     `json:"model_mapping"`
-	StatusCodeMapping  *string                     `json:"status_code_mapping"`
-	Priority           *int64                      `json:"priority"`
-	AutoBan            *int                        `json:"auto_ban"`
-	OtherInfo          string                      `json:"other_info"`
-	Tag                *string                     `json:"tag"`
-	Setting            *string                     `json:"setting"`
-	ParamOverride      *string                     `json:"param_override"`  // legacy shape; always null
-	HeaderOverride     *string                     `json:"header_override"` // legacy shape; always null
-	Remark             *string                     `json:"remark"`
-	ChannelInfo        model.ChannelInfo           `json:"channel_info"`
-	OtherSettings      string                      `json:"settings"`
-	BalanceDetail      *model.ChannelBalanceDetail `json:"balance_detail,omitempty"`
+	Id                       int                         `json:"id"`
+	Type                     int                         `json:"type"`
+	Key                      string                      `json:"key"` // legacy clients expect this field; always empty
+	OpenAIOrganization       *string                     `json:"openai_organization"`
+	TestModel                *string                     `json:"test_model"`
+	Status                   int                         `json:"status"`
+	Name                     string                      `json:"name"`
+	Weight                   *uint                       `json:"weight"`
+	CreatedTime              int64                       `json:"created_time"`
+	TestTime                 int64                       `json:"test_time"`
+	ResponseTime             int                         `json:"response_time"`
+	BaseURL                  *string                     `json:"base_url"`
+	Other                    string                      `json:"other"`
+	Balance                  float64                     `json:"balance"`
+	BalanceUpdatedTime       int64                       `json:"balance_updated_time"`
+	Models                   string                      `json:"models"`
+	Group                    string                      `json:"group"`
+	UsedQuota                int64                       `json:"used_quota"`
+	ModelMapping             *string                     `json:"model_mapping"`
+	StatusCodeMapping        *string                     `json:"status_code_mapping"`
+	Priority                 *int64                      `json:"priority"`
+	AutoBan                  *int                        `json:"auto_ban"`
+	OtherInfo                string                      `json:"other_info"`
+	Tag                      *string                     `json:"tag"`
+	Setting                  *string                     `json:"setting"`
+	ParamOverride            *string                     `json:"param_override"`  // legacy shape; always null
+	HeaderOverride           *string                     `json:"header_override"` // legacy shape; always null
+	HeaderPassthroughEnabled bool                        `json:"header_passthrough_enabled"`
+	Remark                   *string                     `json:"remark"`
+	ChannelInfo              model.ChannelInfo           `json:"channel_info"`
+	OtherSettings            string                      `json:"settings"`
+	BalanceDetail            *model.ChannelBalanceDetail `json:"balance_detail,omitempty"`
 }
 
 var channelSettingReadSecrets = []string{"proxy"}
@@ -74,9 +75,24 @@ func publicChannel(channel *model.Channel) *channelPublicResponse {
 		UsedQuota: channel.UsedQuota, ModelMapping: channel.ModelMapping, StatusCodeMapping: channel.StatusCodeMapping,
 		Priority: channel.Priority, AutoBan: channel.AutoBan, OtherInfo: publicChannelOtherInfo(channel),
 		Tag: channel.Tag, Setting: setting, Remark: channel.Remark, ChannelInfo: info,
-		OtherSettings: publicChannelConfig(channel.OtherSettings, channelOtherSettingReadSecrets, hiddenChannelOtherSetting),
-		BalanceDetail: publicChannelBalanceDetail(channel.GetBalanceDetail()),
+		OtherSettings:            publicChannelConfig(channel.OtherSettings, channelOtherSettingReadSecrets, hiddenChannelOtherSetting),
+		BalanceDetail:            publicChannelBalanceDetail(channel.GetBalanceDetail()),
+		HeaderPassthroughEnabled: headerPassthroughEnabled(channel.HeaderOverride),
 	}
+}
+
+// The relay treats the presence of a trimmed "*" key as pass-all, regardless
+// of its value. Regex rules and individual overrides do not enable this switch.
+func headerPassthroughEnabled(raw *string) bool {
+	if raw == nil {
+		return false
+	}
+	for key := range readChannelConfig(*raw) {
+		if strings.TrimSpace(key) == "*" {
+			return true
+		}
+	}
+	return false
 }
 
 func publicChannels(channels []*model.Channel) []*channelPublicResponse {
