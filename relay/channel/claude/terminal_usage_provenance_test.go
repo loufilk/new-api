@@ -67,7 +67,7 @@ func TestClaudeTerminalUsageProvenance(t *testing.T) {
 				usage, apiErr := handler(c, resp, info)
 				if tc.failed {
 					require.NotNil(t, apiErr)
-					assert.True(t, types.IsSkipRetryError(apiErr))
+					assert.Equal(t, tc.wantOutput >= 0, types.IsSkipRetryError(apiErr), "a rejection before generation leaves normal channel retry available")
 					assert.True(t, info.StreamStatus.ResponseFailed())
 					assert.NotContains(t, rec.Body.String(), "[DONE]")
 					assert.NotContains(t, rec.Body.String(), "event: message_stop")
@@ -86,6 +86,7 @@ func TestClaudeTerminalUsageProvenance(t *testing.T) {
 				assert.Equal(t, tc.incomplete, common.GetContextKeyBool(c, constant.ContextKeyUpstreamResponseUsageIncomplete))
 				if tc.wantOutput < 0 {
 					assert.Nil(t, usage)
+					assert.False(t, c.Writer.Written())
 					return
 				}
 				require.NotNil(t, usage)

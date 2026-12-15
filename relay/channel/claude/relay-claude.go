@@ -190,9 +190,7 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		if len(results) == 0 {
 			return nil
 		}
-		if sendErr := sendGeminiStreamResults(c, results); sendErr != nil {
-			return sendErr
-		}
+		return sendGeminiStreamResults(c, info, claudeInfo, results)
 	} else {
 		return nil
 	}
@@ -235,7 +233,7 @@ func claudeToGeminiStreamState(info *relaycommon.RelayInfo) (*relayconvert.Respo
 	return state, nil
 }
 
-func sendGeminiStreamResults(c *gin.Context, results []relayconvert.ResponseResult) *types.NewAPIError {
+func sendGeminiStreamResults(c *gin.Context, info *relaycommon.RelayInfo, observed *ClaudeResponseInfo, results []relayconvert.ResponseResult) *types.NewAPIError {
 	for _, result := range results {
 		geminiResponse, ok := result.Value.(*dto.GeminiChatResponse)
 		if !ok {
@@ -250,6 +248,22 @@ func sendGeminiStreamResults(c *gin.Context, results []relayconvert.ResponseResu
 		}
 		if err := helper.StringData(c, string(data)); err != nil {
 			return service.NewRelayClientGoneError(err)
+		}
+		// Gemini buffers tool arguments until it can deliver an atomic
+		// functionCall. Meter the emitted parts after the write, rather than
+		// the source Claude frame that happened to flush the converter.
+		for _, candidate := range geminiResponse.Candidates {
+			for _, part := range candidate.Content.Parts {
+				observed.ResponseText.WriteString(part.Text)
+				if call := part.FunctionCall; call != nil {
+					observed.ResponseText.WriteString(call.FunctionName)
+					// These arguments were successfully marshaled in data above.
+					arguments, _ := common.Marshal(call.Arguments)
+					observed.ResponseText.Write(arguments)
+					observed.ToolUseCount++
+					info.CountBillableToolCall(dto.BuildInCallToolUse, call.FunctionName)
+				}
+			}
 		}
 	}
 	return nil
@@ -306,6 +320,22 @@ func recordClaudeServerToolUse(info *relaycommon.RelayInfo, serverToolUse *dto.C
 }
 
 func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo) {
+	if info.RelayFormat == types.RelayFormatGemini {
+		// Flush any buffered calls before computing the output-token fallback.
+		state, err := claudeToGeminiStreamState(info)
+		if err == nil {
+			var results []relayconvert.ResponseResult
+			results, err = service.FinalizeStreamResponse(c, info, state)
+			if err == nil {
+				if sendErr := sendGeminiStreamResults(c, info, claudeInfo, results); sendErr != nil {
+					err = sendErr
+				}
+			}
+		}
+		if err != nil {
+			common.SysLog(common.LogText("send final Gemini stream response failed: %s", err.Error()))
+		}
+	}
 	// A normal message_stop completes the response, but cannot turn the
 	// message_start output count into authoritative final measured usage.
 	// Preserve the legacy charge inputs; only strict consumers use this fact.
@@ -353,20 +383,6 @@ func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, clau
 			}
 		}
 		helper.Done(c)
-	} else if info.RelayFormat == types.RelayFormatGemini {
-		state, err := claudeToGeminiStreamState(info)
-		if err != nil {
-			common.SysLog(common.LogText("error creating Gemini stream state: %s", err.Error()))
-			return
-		}
-		results, err := service.FinalizeStreamResponse(c, info, state)
-		if err != nil {
-			common.SysLog(common.LogText("error finalizing Gemini stream response: %s", err.Error()))
-			return
-		}
-		if sendErr := sendGeminiStreamResults(c, results); sendErr != nil {
-			common.SysLog(common.LogText("send final Gemini stream response failed: %s", sendErr.Error()))
-		}
 	}
 }
 
