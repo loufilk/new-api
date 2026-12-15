@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -62,7 +63,11 @@ const initial: CanvasIntegrationConfig = {
 }
 const clients: QueryClient[] = []
 
-function renderPanel(config = initial, role = 100) {
+function renderPanel(
+  config = initial,
+  role = 100,
+  firstRead?: 'empty-error' | 'cached-error' | ReturnType<typeof deferredReply>
+) {
   useAuthStore.getState().auth.setUser({ id: 7, username: 'qa-owner', role })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -71,16 +76,28 @@ function renderPanel(config = initial, role = 100) {
   const get = vi
     .spyOn(api, 'get')
     .mockResolvedValue({ data: { success: true, data: config } })
-  render(
-    <QueryClientProvider client={client}>
-      <TooltipProvider>
-        <SettingsPageFrame title='Canvas subsite'>
-          <CanvasIntegrationPanel />
-        </SettingsPageFrame>
-      </TooltipProvider>
-    </QueryClientProvider>
-  )
-  return { client, get, user: userEvent.setup() }
+  if (firstRead) {
+    if (firstRead === 'cached-error') {
+      client.setQueryData(['canvas-integration', 7], initial)
+    }
+    if (typeof firstRead === 'object') {
+      get.mockReturnValueOnce(firstRead.promise)
+    } else {
+      get.mockRejectedValueOnce({ response: { status: 503 } })
+    }
+  }
+  const mount = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <SettingsPageFrame title='Canvas subsite'>
+            <CanvasIntegrationPanel />
+          </SettingsPageFrame>
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+  const view = mount()
+  return { client, get, user: userEvent.setup(), mount, unmount: view.unmount }
 }
 
 afterEach(() => {
@@ -322,7 +339,13 @@ test.each([
 const reviewMessage =
   'Review the saved Canvas configuration before making changes.'
 const changedMessage =
-  'Canvas link configuration changed. Reload the page and try again.'
+  'Canvas settings changed. Refresh the saved values without discarding your edits.'
+const unknownMessage =
+  'The change may already have taken effect. Check the saved status before acting again. A generated secret cannot be retrieved.'
+const retainedMessage =
+  'Could not load the settings. Your draft is intact. Try again.'
+const readyMessage = 'Ready for new authorizations'
+const adminKey = ['canvas-integration', 7]
 
 test.each([
   [true, 'incomplete'],
@@ -416,7 +439,7 @@ test.each([
     const put = vi.spyOn(api, 'put').mockRejectedValue(failure)
     const post = vi.spyOn(api, 'post').mockRejectedValue(failure)
     const toastError = vi.spyOn(toast, 'error').mockReturnValue(1)
-    const { client, user } = renderPanel({ ...initial, secret_slots: 2 })
+    const { client, get, user } = renderPanel({ ...initial, secret_slots: 2 })
     const field = await screen.findByLabelText('Canvas API key name')
     await user.clear(field)
     await user.type(field, 'Draft name')
@@ -438,16 +461,639 @@ test.each([
       )
     }
     expect(await screen.findByText(message)).toBeVisible()
-    expect(toastError.mock.calls).toEqual([[message]])
-    expect(field).toHaveValue('Draft name')
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     )
+    expect(toastError).not.toHaveBeenCalled()
+    expect(screen.queryByText(readyMessage)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rotate secret' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Deactivate previous secret' })
+    ).toBeDisabled()
+    expect(field).toHaveValue('Draft name')
+
     expect(screen.queryByText(/private-marker/)).not.toBeInTheDocument()
     expect(
       JSON.stringify(client.getQueryData(['canvas-integration', 7]))
     ).not.toContain('private-marker')
+    const write = action === 'rotate' ? post : put
+    expect(write.mock.calls[0]?.[2]).toMatchObject({
+      timeout: 30_000,
+      singleUseAuthorization: true,
+      skipAuthRefresh: true,
+    })
+    expect(get).toHaveBeenCalledTimes(1)
+    get.mockRejectedValueOnce(
+      message === reviewMessage
+        ? { response: { status: 503 } }
+        : { isAxiosError: true, code: 'ERR_NETWORK' }
+    )
+    const refresh = () => screen.getByRole('button', { name: 'Refresh status' })
+    await user.click(refresh())
+    expect(await screen.findByText(retainedMessage)).toBeVisible()
+    expect(screen.getAllByText(message)).toHaveLength(1)
+    expect(screen.getByLabelText('Canvas API key name')).toBe(field)
+    expect(field).toHaveValue('Draft name')
+    expect(screen.queryByText(readyMessage)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
+    get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          ...initial,
+          enabled: false,
+          status: 'disabled',
+          site_url: 'https://fresh.example.com',
+          token_name: 'Server edit',
+        },
+      },
+    })
+    await user.click(refresh())
+    expect(await screen.findByText('New authorizations disabled')).toBeVisible()
+    await waitFor(() =>
+      expect(screen.getByLabelText('Canvas website')).toHaveValue(
+        'https://fresh.example.com'
+      )
+    )
+    expect(screen.getByLabelText('Canvas API key name')).toBe(field)
+    expect(field).toHaveValue('Draft name')
+    expect(screen.queryByText(readyMessage)).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText(message)).not.toBeInTheDocument()
+    )
+    expect(screen.queryByText(retainedMessage)).not.toBeInTheDocument()
+    expect(get.mock.calls.map(([url]) => url)).toEqual(
+      Array(3).fill('/api/option/canvas-link')
+    )
     expect(put).toHaveBeenCalledTimes(action === 'rotate' ? 0 : 1)
     expect(post).toHaveBeenCalledTimes(action === 'rotate' ? 1 : 0)
+  }
+)
+
+test.each(['empty-error', 'cached-error'] as const)(
+  'an initial %s never renders a cached form until a successful read',
+  async (mode) => {
+    const { get, user } = renderPanel(initial, 100, mode)
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    expect(screen.queryByLabelText('Canvas website')).not.toBeInTheDocument()
+    expect(screen.queryByText(readyMessage)).not.toBeInTheDocument()
+    await user.click(retry)
+    expect(await screen.findByLabelText('Canvas website')).toHaveValue(
+      initial.site_url
+    )
+    expect(get).toHaveBeenCalledTimes(2)
+  }
+)
+
+test.each([
+  'CANVAS_LINK_CONFIG_REVIEW_REQUIRED',
+  'CANVAS_LINK_LEGACY_GROUPS',
+] as const)(
+  'one review warning after review conflict with prior %s',
+  async (validation_code) => {
+    const put = vi.spyOn(api, 'put').mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { code: 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED' },
+      },
+    })
+    const { user } = renderPanel({
+      ...initial,
+      enabled: false,
+      status: 'disabled',
+      validation_code,
+    })
+    const field = await screen.findByLabelText('Canvas API key name')
+    await user.type(field, ' draft')
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    expect(
+      await screen.findByRole('button', { name: 'Refresh status' })
+    ).toBeVisible()
+    expect(screen.getAllByText('New authorizations disabled')).toHaveLength(1)
+    expect(
+      screen.getAllByText(
+        validation_code === 'CANVAS_LINK_LEGACY_GROUPS'
+          ? 'Legacy Canvas groups need a compatible gateway. New authorizations are blocked.'
+          : reviewMessage
+      )
+    ).toHaveLength(1)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(put).toHaveBeenCalledTimes(1)
+  }
+)
+
+async function requestRotation(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Rotate secret' }))
+  const dialog = await screen.findByRole('alertdialog')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Generate secret' })
+  )
+}
+
+test('an unanswered rotation only permits a redacted read before further changes', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockRejectedValueOnce({ isAxiosError: true, code: 'ETIMEDOUT' })
+  const put = vi.spyOn(api, 'put')
+  const { get, user } = renderPanel()
+  await requestRotation(user)
+  expect(await screen.findByText(unknownMessage)).toBeVisible()
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  )
+  expect(screen.queryByText(readyMessage)).not.toBeInTheDocument()
+  expect(
+    screen.queryByText('Copy your new shared secret')
+  ).not.toBeInTheDocument()
+  expect(get).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: 'Rotate secret' })).toBeDisabled()
+  get.mockResolvedValueOnce({
+    data: { success: true, data: { ...initial, secret_slots: 2 } },
+  })
+  await user.click(screen.getByRole('button', { name: 'Refresh status' }))
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Deactivate previous secret' })
+    ).toBeEnabled()
+  )
+  expect(screen.getByText(unknownMessage)).toBeVisible()
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(post.mock.calls[0]?.[2]).toMatchObject({ timeout: 30_000 })
+  expect(put).not.toHaveBeenCalled()
+})
+
+test.each([
+  'read denial',
+  'role loss',
+  'owner change',
+  'new session',
+  'dismiss',
+] as const)(
+  'a temporary read outage preserves the live copy dialog until %s',
+  async (end) => {
+    const secret = 'fixture-only-shared-value'
+    const post = vi.spyOn(api, 'post').mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { secret, config: { ...initial, secret_slots: 2 } },
+      },
+    })
+    const { client, get, user } = renderPanel()
+    await requestRotation(user)
+    const value = await screen.findByText(secret)
+    get.mockRejectedValueOnce({ response: { status: 503 } })
+    await act(async () => {
+      await client.refetchQueries({ queryKey: adminKey, exact: true })
+    })
+    await screen.findByText(retainedMessage)
+    expect(screen.getByText(secret)).toBe(value)
+    expect(value).toBeVisible()
+    expect(JSON.stringify(client.getQueryData(adminKey))).not.toContain(secret)
+    expect(client.getMutationCache().getAll()).toHaveLength(0)
+    if (end === 'read denial') {
+      get.mockRejectedValueOnce({ response: { status: 403 } })
+      await act(async () => {
+        await client.refetchQueries({ queryKey: adminKey, exact: true })
+      })
+      expect(await screen.findByText('Permission denied')).toBeVisible()
+      expect(client.getQueryData(adminKey)).toBeNull()
+    } else if (end === 'role loss') {
+      act(() => {
+        useAuthStore
+          .getState()
+          .auth.setUser({ id: 7, username: 'qa-owner', role: 10 })
+      })
+      expect(await screen.findByText('Permission denied')).toBeVisible()
+    } else if (end === 'owner change' || end === 'new session') {
+      get.mockRejectedValueOnce({ response: { status: 503 } })
+      act(() => {
+        const { auth } = useAuthStore.getState()
+        if (end === 'new session') auth.reset()
+        auth.setUser({
+          id: end === 'new session' ? 7 : 8,
+          username: 'qa-other',
+          role: 100,
+        })
+      })
+      expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible()
+    } else {
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+      await user.click(
+        await screen.findByRole('button', { name: 'Refresh status' })
+      )
+      expect(await screen.findByText(readyMessage)).toBeVisible()
+    }
+    await waitFor(() =>
+      expect(screen.queryByText(secret)).not.toBeInTheDocument()
+    )
+    if (end !== 'dismiss') {
+      expect(screen.queryByLabelText('Canvas website')).not.toBeInTheDocument()
+    }
+    expect(post).toHaveBeenCalledTimes(1)
+  }
+)
+
+test.each([401, 403])(
+  'write denial %i revokes the mounted form without another write',
+  async (status) => {
+    const put = vi
+      .spyOn(api, 'put')
+      .mockRejectedValueOnce({ response: { status } })
+    const { user, client } = renderPanel()
+    await user.type(
+      await screen.findByLabelText('Canvas API key name'),
+      ' draft'
+    )
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    expect(await screen.findByText('Permission denied')).toBeVisible()
+    expect(
+      screen.queryByLabelText('Canvas API key name')
+    ).not.toBeInTheDocument()
+    expect(client.getQueryData(adminKey)).toBeNull()
+    expect(put).toHaveBeenCalledTimes(1)
+  }
+)
+
+test('a cancelled read cannot acknowledge a conflicting save', async () => {
+  const put = vi.spyOn(api, 'put').mockRejectedValueOnce({
+    response: { status: 409, data: { code: 'CANVAS_LINK_CONFIG_CHANGED' } },
+  })
+  const { client, user, get } = renderPanel()
+  await user.type(
+    await screen.findByLabelText('Canvas API key name'),
+    ' unsaved'
+  )
+  await user.click(screen.getByRole('button', { name: /Save/ }))
+  get.mockImplementationOnce(
+    (_url, config) =>
+      new Promise((_resolve, reject) => {
+        config?.signal?.addEventListener?.('abort', () =>
+          reject(new Error('read cancelled'))
+        )
+      })
+  )
+  await user.click(
+    await screen.findByRole('button', { name: 'Refresh status' })
+  )
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+  await act(async () => {
+    await client.cancelQueries({ queryKey: adminKey, exact: true })
+  })
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Refresh status' })).toBeEnabled()
+  )
+  expect(screen.getByText(changedMessage)).toBeVisible()
+  expect(screen.queryByText(readyMessage)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
+  expect(put).toHaveBeenCalledTimes(1)
+})
+
+function deferredReply() {
+  let resolve: (reply: { data: { success: boolean; data: unknown } }) => void
+  let reject: (reason: unknown) => void
+  const promise = new Promise<{ data: { success: boolean; data: unknown } }>(
+    (ok, fail) => {
+      resolve = ok
+      reject = fail
+    }
+  )
+  return {
+    promise,
+    respond: (data: unknown) => resolve({ data: { success: true, data } }),
+    fail: (status: number) => reject({ response: { status } }),
+  }
+}
+
+async function requestEdit(
+  user: ReturnType<typeof userEvent.setup>,
+  action: 'save' | 'rotate' | 'retire'
+) {
+  if (action === 'rotate') return requestRotation(user)
+  if (action === 'save') {
+    await user.type(
+      await screen.findByLabelText('Canvas API key name'),
+      ' draft'
+    )
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    return
+  }
+  const label = 'Deactivate previous secret'
+  await user.click(await screen.findByRole('button', { name: label }))
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: label,
+    })
+  )
+}
+
+// Let a response arrive even after abort; a cancelled transport isn't a
+// substitute for guarding callbacks belonging to the old panel.
+test.each([
+  ['save', 200],
+  ['save', 403],
+  ['save', 400],
+  ['save', 409],
+  ['rotate', 200],
+  ['rotate', 403],
+  ['retire', 200],
+  ['retire', 400],
+] as const)(
+  'a late %s %i cannot replace this session’s remounted panel',
+  async (action, status) => {
+    const reply = deferredReply()
+    const put = vi.spyOn(api, 'put')
+    const post = vi.spyOn(api, 'post')
+    if (action === 'rotate') post.mockReturnValueOnce(reply.promise)
+    else put.mockReturnValueOnce(reply.promise)
+    const success = vi.spyOn(toast, 'success').mockReturnValue(1)
+    const error = vi.spyOn(toast, 'error').mockReturnValue(1)
+    const warning = vi.spyOn(toast, 'warning').mockReturnValue(1)
+    const { get, user, client, unmount, mount } = renderPanel({
+      ...initial,
+      secret_slots: 2,
+    })
+    await requestEdit(user, action)
+    const write = action === 'rotate' ? post : put
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+    const signal = write.mock.calls[0]?.[2]?.signal
+    expect(signal?.aborted).toBe(false)
+    unmount()
+    expect(signal?.aborted).toBe(true)
+    const fresh = { ...initial, token_name: 'Fresh panel' }
+    get.mockResolvedValueOnce({ data: { success: true, data: fresh } })
+    mount()
+    const field = await screen.findByLabelText('Canvas API key name')
+    expect(field).toHaveValue('Fresh panel')
+    const saved = client.getQueryData(adminKey)
+    const next = deferredReply()
+    get.mockReturnValueOnce(next.promise)
+    let reading = Promise.resolve()
+    act(() => {
+      reading = client.refetchQueries({ queryKey: adminKey, exact: true })
+    })
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3))
+    const readSignal = get.mock.calls[2]?.[1]?.signal
+    const cancel = vi.spyOn(client, 'cancelQueries')
+    const putCache = vi.spyOn(client, 'setQueryData')
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    await act(async () => {
+      if (status !== 200) reply.fail(status)
+      else if (action === 'rotate') {
+        reply.respond({ secret: 'mock-only-value', config: initial })
+      } else reply.respond(initial)
+      await reply.promise.catch(() => undefined)
+    })
+    expect(readSignal?.aborted).toBe(false)
+    expect(cancel).not.toHaveBeenCalled()
+    expect(putCache).not.toHaveBeenCalled()
+    expect(invalidate).not.toHaveBeenCalled()
+    expect(client.getQueryData(adminKey)).toBe(saved)
+    expect(field).toHaveValue('Fresh panel')
+    expect(success).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+    expect(warning).not.toHaveBeenCalled()
+    expect(
+      screen.queryByText('Copy your new shared secret')
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(unknownMessage)).not.toBeInTheDocument()
+    expect(screen.queryByText(changedMessage)).not.toBeInTheDocument()
+    await act(async () => {
+      next.respond({ ...initial, token_name: 'Latest panel' })
+      await reading
+    })
+    await waitFor(() => expect(field).toHaveValue('Latest panel'))
+    expect(post.mock.calls.length + put.mock.calls.length).toBe(1)
+  }
+)
+
+test('unmounting during save validation cannot dispatch a late write', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true, data: initial } })
+  const { user, mount, unmount } = renderPanel()
+  const field = await screen.findByLabelText('Canvas API key name')
+  await user.type(field, ' edited')
+  const form = field.closest('form')
+  if (!form) throw new Error('expected form')
+  fireEvent.submit(form)
+  unmount()
+  mount()
+  expect(await screen.findByLabelText('Canvas API key name')).toHaveValue(
+    initial.token_name
+  )
+  expect(put).not.toHaveBeenCalled()
+})
+
+test.each(['role loss', 'new owner', 'same user signs in again'] as const)(
+  'pending rotation after %s cannot publish the old one-time response',
+  async (change) => {
+    const old = deferredReply()
+    const post = vi.spyOn(api, 'post').mockReturnValueOnce(old.promise)
+    const { client, user, get } = renderPanel()
+    await requestRotation(user)
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    const denied = change === 'role loss'
+    if (!denied) {
+      get.mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: { ...initial, token_name: 'New session' },
+        },
+      })
+    }
+    act(() => {
+      const { auth } = useAuthStore.getState()
+      if (change === 'same user signs in again') auth.reset()
+      auth.setUser({
+        id: change === 'new owner' ? 9 : 7,
+        username: 'qa-return',
+        role: denied ? 10 : 100,
+      })
+    })
+    if (denied) {
+      expect(await screen.findByText('Permission denied')).toBeVisible()
+    } else {
+      expect(await screen.findByLabelText('Canvas API key name')).toHaveValue(
+        'New session'
+      )
+    }
+    expect(post.mock.calls[0]?.[2]?.signal?.aborted).toBe(true)
+    const changeCache = vi.spyOn(client, 'setQueryData')
+    await act(async () => {
+      old.respond({
+        secret: 'fixture-response-only',
+        config: { ...initial, secret_slots: 2 },
+      })
+      await old.promise
+    })
+    expect(changeCache).not.toHaveBeenCalled()
+    expect(
+      screen.queryByText('Copy your new shared secret')
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('fixture-response-only')).not.toBeInTheDocument()
+    expect(client.getMutationCache().getAll()).toHaveLength(0)
+    expect(post).toHaveBeenCalledTimes(1)
+    if (denied) {
+      expect(screen.queryByLabelText('Canvas website')).not.toBeInTheDocument()
+    } else {
+      expect(screen.getByLabelText('Canvas API key name')).toHaveValue(
+        'New session'
+      )
+    }
+  }
+)
+
+test.each(['manual cache success', 'superseding read'] as const)(
+  'a cancelled conflict read is not acknowledged by %s',
+  async (mode) => {
+    const put = vi.spyOn(api, 'put').mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'CANVAS_LINK_CONFIG_CHANGED' } },
+    })
+    const { client, user, get } = renderPanel()
+    await requestEdit(user, 'save')
+    const button = () => screen.getByRole('button', { name: 'Refresh status' })
+    await screen.findByText(changedMessage)
+    const delayed = deferredReply()
+    get.mockReturnValueOnce(delayed.promise)
+    await user.click(button())
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+    const signal = get.mock.calls[1]?.[1]?.signal
+    await act(async () => {
+      if (mode === 'manual cache success') {
+        const cancelled = client.cancelQueries({
+          queryKey: adminKey,
+          exact: true,
+        })
+        client.setQueryData(adminKey, { ...initial })
+        await cancelled
+      } else {
+        await client.refetchQueries({ queryKey: adminKey, exact: true })
+      }
+      delayed.respond({ ...initial, token_name: 'Obsolete response' })
+      await delayed.promise
+    })
+    expect(signal?.aborted).toBe(true)
+    await waitFor(() => expect(button()).toBeEnabled())
+    expect(screen.getByText(changedMessage)).toBeVisible()
+    expect(screen.queryByText(readyMessage)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
+    expect(screen.getByLabelText('Canvas API key name')).toHaveValue(
+      initial.token_name + ' draft'
+    )
+    const before = get.mock.calls.length
+    await user.click(button())
+    expect(await screen.findByText(readyMessage)).toBeVisible()
+    expect(get).toHaveBeenCalledTimes(before + 1)
+    expect(screen.queryByText(changedMessage)).not.toBeInTheDocument()
+    expect(put).toHaveBeenCalledTimes(1)
+  }
+)
+
+test.each(['save', 'retire'] as const)(
+  'a transport timeout on %s only offers a status read',
+  async (action) => {
+    const put = vi
+      .spyOn(api, 'put')
+      .mockRejectedValueOnce({ isAxiosError: true, code: 'ECONNABORTED' })
+    const { get, user } = renderPanel({ ...initial, secret_slots: 2 })
+    await requestEdit(user, action)
+    expect(await screen.findByText(unknownMessage)).toBeVisible()
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    )
+    expect(put.mock.calls[0]?.[2]).toMatchObject({
+      timeout: 30000,
+      skipAuthRefresh: true,
+      singleUseAuthorization: true,
+    })
+    expect(screen.getByRole('button', { name: 'Rotate secret' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Refresh status' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Rotate secret' })
+      ).toBeEnabled()
+    )
+    expect(screen.getByText(unknownMessage)).toBeVisible()
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(put).toHaveBeenCalledTimes(1)
+  }
+)
+
+test('a cache write cannot authorize the panel when the first read was cancelled', async () => {
+  const late = deferredReply()
+  const { get, client, user } = renderPanel(initial, 100, late)
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(1))
+  await act(async () => {
+    const cancelled = client.cancelQueries({ queryKey: adminKey, exact: true })
+    client.setQueryData(adminKey, { ...initial, token_name: 'Not verified' })
+    await cancelled
+    late.respond({ ...initial, token_name: 'Obsolete response' })
+    await late.promise
+  })
+  const retry = await screen.findByRole('button', { name: 'Retry' })
+  expect(screen.queryByLabelText('Canvas API key name')).not.toBeInTheDocument()
+  expect(get.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+  await user.click(retry)
+  expect(await screen.findByLabelText('Canvas API key name')).toHaveValue(
+    initial.token_name
+  )
+  expect(get).toHaveBeenCalledTimes(2)
+})
+
+test('leaving during cancellation prevents the subsequent cache write and toast', async () => {
+  const saved = deferredReply()
+  const put = vi.spyOn(api, 'put').mockReturnValueOnce(saved.promise)
+  const success = vi.spyOn(toast, 'success').mockReturnValue(1)
+  const { user, client, unmount, mount } = renderPanel()
+  await requestEdit(user, 'save')
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  const putCache = vi.spyOn(client, 'setQueryData')
+  const cancel = vi
+    .spyOn(client, 'cancelQueries')
+    .mockImplementationOnce(() => {
+      unmount()
+      return Promise.resolve()
+    })
+  await act(async () => {
+    saved.respond({ ...initial, token_name: 'Old reply' })
+    await saved.promise
+  })
+  expect(cancel).toHaveBeenCalledTimes(1)
+  expect(putCache).not.toHaveBeenCalled()
+  expect(success).not.toHaveBeenCalled()
+  mount()
+  expect(await screen.findByLabelText('Canvas API key name')).toHaveValue(
+    initial.token_name
+  )
+  expect(put).toHaveBeenCalledTimes(1)
+})
+
+test.each([401, 403])(
+  'read denial %i while rotation is pending cannot be undone by its response',
+  async (status) => {
+    const late = deferredReply()
+    const post = vi.spyOn(api, 'post').mockReturnValueOnce(late.promise)
+    const { user, client, get } = renderPanel()
+    await requestRotation(user)
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    get.mockRejectedValueOnce({ response: { status } })
+    await act(async () => {
+      await client.refetchQueries({ queryKey: adminKey, exact: true })
+    })
+    expect(await screen.findByText('Permission denied')).toBeVisible()
+    expect(post.mock.calls[0]?.[2]?.signal?.aborted).toBe(true)
+    await act(async () => {
+      late.respond({ secret: 'fixture-response-only', config: initial })
+      await late.promise
+    })
+    expect(client.getQueryData(adminKey)).toBeNull()
+    expect(
+      screen.queryByText('Copy your new shared secret')
+    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Canvas website')).not.toBeInTheDocument()
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(post).toHaveBeenCalledTimes(1)
   }
 )

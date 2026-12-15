@@ -18,8 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import { CheckCircle2, ChevronDown, Info, KeyRound } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -51,8 +52,10 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { canvasLinkConfigKey } from '@/features/canvas-link/hooks/use-canvas-site-url'
 import { toIntlLocale } from '@/i18n/languages'
+import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { formatNumber } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
+import { getServerErrorStatus } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { SettingsCard } from '../../components/settings-card'
@@ -107,45 +110,149 @@ function canvasFormValues(config: CanvasIntegrationConfig) {
   }
 }
 
+function isTransientRead(error: unknown) {
+  const status = getServerErrorStatus(error)
+  if (status !== undefined) {
+    return status === 408 || status === 429 || (status >= 500 && status < 600)
+  }
+  return (
+    isAxiosError(error) &&
+    ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '')
+  )
+}
+
+type WriteNotice = 'changed' | 'review' | 'unknown' | 'unconfirmed'
+
+type PanelAction = 'save' | 'rotate' | 'retire' | 'refresh'
+type AdminRead = { signal: AbortSignal; data?: CanvasIntegrationConfig }
+
 export function CanvasIntegrationPanel() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.auth.user)
+  const epoch = useAuthStore(getAuthSessionEpoch)
   if (user?.role !== ROLE.SUPER_ADMIN) {
     return <ErrorState title={t('Permission denied')} />
   }
-  return <CanvasIntegrationLoader key={user.id} userId={user.id} />
+  return <CanvasIntegrationLoader key={epoch} userId={user.id} epoch={epoch} />
 }
 
-function CanvasIntegrationLoader(props: { userId: number }) {
+function CanvasIntegrationLoader(props: { userId: number; epoch: number }) {
+  const { t } = useTranslation()
+  const request = useRef<AdminRead | null>(null)
+  const [verifiedHere, setVerifiedHere] = useState<boolean | null>(null)
   const query = useQuery({
     queryKey: ['canvas-integration', props.userId],
-    queryFn: ({ signal }) => getCanvasIntegration(signal),
+    queryFn: async ({ signal }) => {
+      const read: AdminRead = { signal }
+      request.current = read
+      try {
+        const config = await getCanvasIntegration(signal)
+        if (!signal.aborted) read.data = config
+        return config
+      } catch (error) {
+        const status = getServerErrorStatus(error)
+        // Replace, rather than retain, the last snapshot after losing access.
+        if (status === 401 || status === 403) return null
+        throw error
+      }
+    },
+    // Match the actual parsed response by identity, even for equal values.
+    structuralSharing: false,
+    // A manual refresh should report a transport failure, not queue a write
+    // unlock for an unspecified future reconnect.
+    networkMode: 'offlineFirst',
     retry: false,
+    gcTime: 0,
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     meta: { errorToast: false, redirectOnInternalServerError: false },
   })
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />
-  if (!query.data || !query.isFetchedAfterMount) return <LoadingState />
-  return <CanvasIntegrationForm config={query.data} userId={props.userId} />
+  const transient = query.isRefetchError && isTransientRead(query.error)
+  useEffect(() => {
+    const read = request.current
+    if (query.data === null || (query.isError && !transient)) {
+      setVerifiedHere(false)
+    } else if (
+      query.isSuccess &&
+      read &&
+      read.data === query.data &&
+      !read.signal.aborted
+    ) {
+      setVerifiedHere(true)
+    } else if (!query.isFetching) {
+      // A cancelled first GET must not admit an old or manually set snapshot.
+      setVerifiedHere((verified) => verified ?? false)
+    }
+  }, [query.data, query.isError, query.isFetching, query.isSuccess, transient])
+
+  const refresh = async () => {
+    // refetch may return a reverted or superseding snapshot on cancellation.
+    // Accept only the GET started by this call, never a cache write.
+    const previous = request.current
+    const pending = query.refetch()
+    const read = request.current
+    const result = await pending
+    return read &&
+      read !== previous &&
+      read === request.current &&
+      !read.signal.aborted &&
+      result.isSuccess &&
+      read.data === result.data
+      ? result.data
+      : null
+  }
+
+  if (query.data === null) return <ErrorState title={t('Permission denied')} />
+  if (
+    (query.isError && !(transient && verifiedHere)) ||
+    (verifiedHere === false && !query.isFetching)
+  ) {
+    return <ErrorState onRetry={() => void query.refetch()} />
+  }
+  if (!query.data || !verifiedHere) return <LoadingState />
+  return (
+    <CanvasIntegrationForm
+      config={query.data}
+      userId={props.userId}
+      epoch={props.epoch}
+      readFailed={transient}
+      reading={query.isFetching}
+      refresh={refresh}
+    />
+  )
 }
 
 function CanvasIntegrationForm(props: {
   config: CanvasIntegrationConfig
   userId: number
+  epoch: number
+  readFailed: boolean
+  reading: boolean
+  refresh: () => Promise<CanvasIntegrationConfig | null>
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [saving, setSaving] = useState(false)
-  const [rotating, setRotating] = useState(false)
-  const [retiring, setRetiring] = useState(false)
+  const [action, setAction] = useState<PanelAction>()
+  const saving = action === 'save'
+  const rotating = action === 'rotate'
+  const retiring = action === 'retire'
+  // Each operation belongs to this mounted form, not just this account.
+  const active = useRef<AbortController | 'idle' | null>(null)
+  useLayoutEffect(() => {
+    active.current = 'idle'
+    return () => {
+      const operation = active.current
+      active.current = null
+      if (operation && operation !== 'idle') operation.abort()
+    }
+  }, [])
   const [confirmRotation, setConfirmRotation] = useState(false)
   const [confirmRetirement, setConfirmRetirement] = useState(false)
   const [keepPrevious, setKeepPrevious] = useState(true)
   const [newSecret, setNewSecret] = useState('')
-  const [conflict, setConflict] = useState<'changed' | 'review'>()
-  const pending = useRef(false)
+  const [notice, setNotice] = useState<WriteNotice>()
+  const [received, setReceived] = useState<CanvasIntegrationConfig | null>(null)
   const formSchema = useMemo(
     () =>
       z
@@ -233,26 +340,84 @@ function CanvasIntegrationForm(props: {
   const siteUrl = useWatch({ control: form.control, name: 'site_url' })
   const callback = canvasCallbackUrl(siteUrl)
   const busy = saving || rotating || retiring
+  const stale =
+    props.readFailed || (notice !== undefined && notice !== 'unconfirmed')
+  const writeBlocked = busy || stale || props.reading
 
-  const updateConfig = (config: CanvasIntegrationConfig) => {
-    setConflict(undefined)
-    queryClient.setQueryData(['canvas-integration', props.userId], config)
-    void queryClient.invalidateQueries({ queryKey: canvasLinkConfigKey })
+  useEffect(() => {
+    if (!props.readFailed) return
+    setConfirmRotation(false)
+    setConfirmRetirement(false)
+    // A one-time value already received stays only in the live copy dialog.
+  }, [props.readFailed])
+
+  useEffect(() => {
+    // Never lift the warning against the old props before the query observer
+    // delivers the new snapshot. A read does not confirm a lost write receipt.
+    if (!received || props.config !== received) return
+    setNotice((old) =>
+      old === 'unknown' || old === 'unconfirmed' ? 'unconfirmed' : undefined
+    )
+    setReceived(null)
+  }, [props.config, received])
+
+  const key = ['canvas-integration', props.userId]
+  const authorized = () => {
+    const user = useAuthStore.getState().auth.user
+    return (
+      user?.id === props.userId &&
+      user.role === ROLE.SUPER_ADMIN &&
+      getAuthSessionEpoch() === props.epoch &&
+      queryClient.getQueryData(key) != null
+    )
   }
 
-  const conflictText = (issue: 'changed' | 'review') =>
-    issue === 'changed'
-      ? t('Canvas link configuration changed. Reload the page and try again.')
-      : t('Review the saved Canvas configuration before making changes.')
+  const canWrite = () => {
+    const state = queryClient.getQueryState(key)
+    return (
+      !writeBlocked &&
+      state?.status === 'success' &&
+      state.fetchStatus === 'idle' &&
+      state.data === props.config
+    )
+  }
 
-  const reportFailure = (error: unknown, fallback: string) => {
+  const updateConfig = (
+    current: () => boolean,
+    config: CanvasIntegrationConfig | null
+  ) => {
+    if (!current()) return false
+    // Discard reads started before this write result.
+    void queryClient.cancelQueries({ queryKey: key, exact: true })
+    if (!current()) return false
+    queryClient.setQueryData(key, config)
+    if (!config || !current()) return false
+    setNotice(undefined)
+    void queryClient.invalidateQueries({ queryKey: canvasLinkConfigKey })
+    return current()
+  }
+
+  const reportFailure = (
+    current: () => boolean,
+    error: unknown,
+    fallback: string
+  ) => {
+    const status = getServerErrorStatus(error)
+    if (status === 401 || status === 403) {
+      updateConfig(current, null)
+      return
+    }
     const issue = canvasWriteIssue(error)
-    if (issue === 'review' || issue === 'changed') {
-      // Preserve the draft; never retry rotation or retirement automatically.
+    if (
+      status === 409 ||
+      status === undefined ||
+      status === 408 ||
+      status >= 500
+    ) {
+      // One persistent alert; never ask the admin to reload the entire page.
       setConfirmRotation(false)
       setConfirmRetirement(false)
-      setConflict(issue)
-      toast.error(conflictText(issue))
+      setNotice(issue === 'review' || issue === 'changed' ? issue : 'unknown')
       return
     }
     toast.error(
@@ -260,100 +425,130 @@ function CanvasIntegrationForm(props: {
     )
   }
 
-  // Credentials stay in this form's memory; never retain mutation variables or
-  // one-time secret responses in the shared query/mutation cache.
-  const save = async (values: FormValues) => {
-    if (pending.current) return
-    pending.current = true
-    setSaving(true)
+  // Acquire before async form validation. A late callback cannot act on
+  // another mount's cache, dialog, notifications or busy state.
+  const run = async (
+    kind: PanelAction,
+    perform: (current: () => boolean, signal: AbortSignal) => Promise<void>
+  ) => {
+    if (
+      active.current !== 'idle' ||
+      !authorized() ||
+      (kind === 'refresh' ? props.reading : !canWrite())
+    ) {
+      return
+    }
+    const operation = new AbortController()
+    active.current = operation
+    const current = () => active.current === operation && authorized()
+    setAction(kind)
     try {
-      const suggested = canvasCallbackUrl(values.site_url)
-      const config = await updateCanvasIntegration({
-        enabled: values.enabled,
-        site_url: values.site_url,
-        token_name: values.token_name,
-        redirect_uris: [
-          ...new Set(
-            [suggested, ...splitLines(values.extra_callbacks)].filter(Boolean)
-          ),
-        ],
-        allowed_groups: splitLines(values.allowed_groups),
-        secret: values.secret.trim() || undefined,
-        text_token_enabled: values.text_token_enabled,
-        text_token_name: values.text_token_name,
-        text_models: splitLines(values.text_models),
-      })
-      form.reset(canvasFormValues(config))
-      updateConfig(config)
-      if (config.text_tokens_pending_revocation) {
-        toast.warning(
-          t(
-            'Settings saved, but some issued text API keys could not be deleted yet. Save again to retry.'
-          )
-        )
-      } else {
-        toast.success(t('Settings saved successfully'))
-      }
+      await perform(current, operation.signal)
     } catch (error) {
-      reportFailure(error, t('Failed to save settings'))
+      if (!current() || kind === 'refresh') return
+      reportFailure(
+        current,
+        error,
+        kind === 'rotate'
+          ? t('Could not generate a shared secret')
+          : t('Failed to save settings')
+      )
     } finally {
-      pending.current = false
-      setSaving(false)
+      if (current()) {
+        active.current = 'idle'
+        setAction(undefined)
+      }
     }
   }
 
-  const rotate = async () => {
-    if (pending.current) return
-    pending.current = true
-    setRotating(true)
-    try {
-      const result = await rotateCanvasSecret(keepPrevious)
-      updateConfig(result.config)
+  const refresh = () =>
+    run('refresh', async (current) => {
+      const data = await props.refresh()
+      if (current() && data === queryClient.getQueryData(key)) setReceived(data)
+    })
+
+  // No credentials or one-time replies in the query/mutation cache.
+  const save = () =>
+    run('save', (current, signal) =>
+      form.handleSubmit(async (values) => {
+        if (!current() || !canWrite()) return
+        const suggested = canvasCallbackUrl(values.site_url)
+        const config = await updateCanvasIntegration(
+          {
+            enabled: values.enabled,
+            site_url: values.site_url,
+            token_name: values.token_name,
+            redirect_uris: [
+              ...new Set(
+                [suggested, ...splitLines(values.extra_callbacks)].filter(
+                  Boolean
+                )
+              ),
+            ],
+            allowed_groups: splitLines(values.allowed_groups),
+            secret: values.secret.trim() || undefined,
+            text_token_enabled: values.text_token_enabled,
+            text_token_name: values.text_token_name,
+            text_models: splitLines(values.text_models),
+          },
+          signal
+        )
+        if (!updateConfig(current, config)) return
+        form.reset(canvasFormValues(config))
+        if (!current()) return
+        if (config.text_tokens_pending_revocation) {
+          toast.warning(
+            t(
+              'Settings saved, but some issued text API keys could not be deleted yet. Save again to retry.'
+            )
+          )
+        } else {
+          toast.success(t('Settings saved successfully'))
+        }
+      })()
+    )
+
+  const rotate = () =>
+    run('rotate', async (current, signal) => {
+      const result = await rotateCanvasSecret(keepPrevious, signal)
+      if (!updateConfig(current, result.config)) return
       form.setValue('secret', '', { shouldDirty: true })
       form.clearErrors('secret')
+      if (!current()) return
       setConfirmRotation(false)
-      setNewSecret(result.secret)
-    } catch (error) {
-      reportFailure(error, t('Could not generate a shared secret'))
-    } finally {
-      pending.current = false
-      setRotating(false)
-    }
-  }
+      if (current()) setNewSecret(result.secret)
+    })
 
-  const retirePrevious = async () => {
-    if (pending.current) return
-    pending.current = true
-    setRetiring(true)
-    try {
-      updateConfig(await deactivatePreviousCanvasSecret())
+  const retirePrevious = () =>
+    run('retire', async (current, signal) => {
+      const config = await deactivatePreviousCanvasSecret(signal)
+      if (!updateConfig(current, config)) return
       setConfirmRetirement(false)
-      toast.success(t('Previous shared secret deactivated'))
-    } catch (error) {
-      reportFailure(error, t('Failed to save settings'))
-    } finally {
-      pending.current = false
-      setRetiring(false)
-    }
-  }
+      if (current()) toast.success(t('Previous shared secret deactivated'))
+    })
 
   return (
     <div className='flex min-w-0 flex-col gap-6'>
-      <CanvasSavedStatus config={props.config} />
-      {conflict && (
-        <Alert variant='destructive'>
-          <AlertDescription>{conflictText(conflict)}</AlertDescription>
-        </Alert>
-      )}
+      <CanvasSavedStatus
+        config={props.config}
+        notice={notice}
+        stale={stale}
+        readFailed={props.readFailed}
+        refreshing={props.reading || action !== undefined}
+        onRefresh={() => void refresh()}
+      />
       <Form {...form}>
         <form
-          onSubmit={(event) => void form.handleSubmit(save)(event)}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save()
+          }}
           className='min-w-0 space-y-6'
         >
           <SettingsPageFormActions
-            onSave={() => void form.handleSubmit(save)()}
+            onSave={() => void save()}
             isSaving={saving}
-            isSaveDisabled={busy || !form.formState.isDirty}
+            isSaveDisabled={writeBlocked || !form.formState.isDirty}
           />
           <fieldset disabled={busy} className='min-w-0 space-y-6'>
             <SettingsCard
@@ -436,6 +631,7 @@ function CanvasIntegrationForm(props: {
                         </FormControl>
                         <Button
                           type='button'
+                          disabled={writeBlocked}
                           variant='outline'
                           onClick={() => {
                             setKeepPrevious(true)
@@ -450,6 +646,7 @@ function CanvasIntegrationForm(props: {
                         {props.config.secret_slots > 1 && (
                           <Button
                             type='button'
+                            disabled={writeBlocked}
                             variant='outline'
                             onClick={() => setConfirmRetirement(true)}
                           >
@@ -500,7 +697,7 @@ function CanvasIntegrationForm(props: {
           </fieldset>
         </form>
       </Form>
-      <CanvasDeployment config={props.config} />
+      {!stale && <CanvasDeployment config={props.config} />}
       <ConfirmDialog
         open={confirmRotation}
         onOpenChange={(open) => {
@@ -515,6 +712,7 @@ function CanvasIntegrationForm(props: {
           'The new secret is shown once. Copy it to the Canvas server before closing the next dialog.'
         )}
         confirmText={t('Generate secret')}
+        disabled={writeBlocked}
         isLoading={rotating}
         handleConfirm={() => void rotate()}
       >
@@ -561,6 +759,7 @@ function CanvasIntegrationForm(props: {
           'Confirm Canvas Studio is using the new secret. Connections using the previous secret will stop working.'
         )}
         confirmText={t('Deactivate previous secret')}
+        disabled={writeBlocked}
         isLoading={retiring}
         handleConfirm={() => void retirePrevious()}
       />
@@ -568,16 +767,34 @@ function CanvasIntegrationForm(props: {
   )
 }
 
-function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
+function CanvasSavedStatus(props: {
+  config: CanvasIntegrationConfig
+  notice?: WriteNotice
+  stale: boolean
+  readFailed: boolean
+  refreshing: boolean
+  onRefresh: () => void
+}) {
   const { t, i18n } = useTranslation()
+  const banner = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (props.stale && props.notice) {
+      banner.current?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [props.stale, props.notice])
   const config = props.config
-  const warning =
-    config.validation_code || config.missing_fields.includes('configuration')
-  const status =
-    warning && config.status === 'ready' ? 'incomplete' : config.status
+  const legacy = config.validation_code === 'CANVAS_LINK_LEGACY_GROUPS'
+  const review =
+    config.validation_code === 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED' ||
+    config.missing_fields.includes('configuration') ||
+    props.notice === 'review'
+  let status: CanvasIntegrationConfig['status'] | 'unknown' = config.status
+  if (status === 'ready' && (legacy || review)) status = 'incomplete'
+  if (props.stale && status === 'ready') status = 'unknown'
   const StatusIcon = status === 'ready' ? CheckCircle2 : Info
   const statusLabels = {
     ready: 'Ready for new authorizations',
+    unknown: 'Unknown',
     disabled: 'New authorizations disabled',
     incomplete: 'Configuration incomplete',
   } as const
@@ -588,7 +805,7 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
     configuration: 'Configuration',
   }
   return (
-    <Alert>
+    <Alert ref={banner}>
       <StatusIcon />
       <AlertTitle className='flex flex-wrap items-center gap-2'>
         {t('Saved configuration')}
@@ -597,42 +814,77 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
         </Badge>
       </AlertTitle>
       <AlertDescription className='space-y-1'>
-        {warning && (
+        {legacy && (
           <p className='text-destructive font-medium'>
-            {config.validation_code === 'CANVAS_LINK_LEGACY_GROUPS'
-              ? t(
-                  'Legacy Canvas groups need a compatible gateway. New authorizations are blocked.'
-                )
-              : t(
-                  'Review the saved Canvas configuration before making changes.'
-                )}
-          </p>
-        )}
-        <p>
-          {config.secret_configured
-            ? t('Active shared secrets: {{secrets}}', {
-                secrets: formatNumber(
-                  config.secret_slots,
-                  toIntlLocale(i18n.resolvedLanguage || i18n.language)
-                ),
-              })
-            : t('Shared secret not configured')}
-        </p>
-        {config.missing_fields.length > 0 && (
-          <p>
-            {t('Complete these fields: {{fields}}', {
-              fields: config.missing_fields
-                .map((field) => t(fieldLabels[field]))
-                .join(', '),
-            })}
-          </p>
-        )}
-        {config.configuration_source === 'environment' && (
-          <p>
             {t(
-              'Current values come from environment variables. Saving here makes the database settings authoritative.'
+              'Legacy Canvas groups need a compatible gateway. New authorizations are blocked.'
             )}
           </p>
+        )}
+        {review && (!legacy || props.notice === 'review') && (
+          <p className='text-destructive font-medium'>
+            {t('Review the saved Canvas configuration before making changes.')}
+          </p>
+        )}
+        {props.notice === 'changed' && (
+          <p>
+            {t(
+              'Canvas settings changed. Refresh the saved values without discarding your edits.'
+            )}
+          </p>
+        )}
+        {(props.notice === 'unknown' || props.notice === 'unconfirmed') && (
+          <p>
+            {t(
+              'The change may already have taken effect. Check the saved status before acting again. A generated secret cannot be retrieved.'
+            )}
+          </p>
+        )}
+        {props.readFailed && (
+          <p>
+            {t('Could not load the settings. Your draft is intact. Try again.')}
+          </p>
+        )}
+        {props.stale && (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={props.refreshing}
+            onClick={props.onRefresh}
+          >
+            {t('Refresh status')}
+          </Button>
+        )}
+        {!props.stale && (
+          <>
+            <p>
+              {config.secret_configured
+                ? t('Active shared secrets: {{secrets}}', {
+                    secrets: formatNumber(
+                      config.secret_slots,
+                      toIntlLocale(i18n.resolvedLanguage || i18n.language)
+                    ),
+                  })
+                : t('Shared secret not configured')}
+            </p>
+            {config.missing_fields.length > 0 && (
+              <p>
+                {t('Complete these fields: {{fields}}', {
+                  fields: config.missing_fields
+                    .map((field) => t(fieldLabels[field]))
+                    .join(', '),
+                })}
+              </p>
+            )}
+            {config.configuration_source === 'environment' && (
+              <p>
+                {t(
+                  'Current values come from environment variables. Saving here makes the database settings authoritative.'
+                )}
+              </p>
+            )}
+          </>
         )}
       </AlertDescription>
     </Alert>

@@ -90,6 +90,14 @@ export function canvasWriteIssue(error: unknown) {
 }
 
 const requestOptions = { skipErrorHandler: true }
+// Refresh credentials before a write if needed; never replay the write on 401.
+const writeOptions = {
+  ...requestOptions,
+  // Bounds transport only, not credential refresh or server commit.
+  timeout: 30_000,
+  singleUseAuthorization: true,
+  skipAuthRefresh: true,
+}
 
 function responseData(response: unknown): unknown {
   requireServerSuccess(response)
@@ -105,36 +113,42 @@ function responseData(response: unknown): unknown {
 export async function getCanvasIntegration(signal?: AbortSignal) {
   const response = await api.get('/api/option/canvas-link', {
     ...requestOptions,
+    timeout: 15_000,
     signal,
   })
   return configSchema.parse(responseData(response.data))
 }
 
-export async function updateCanvasIntegration(values: CanvasIntegrationUpdate) {
-  const response = await api.put(
-    '/api/option/canvas-link',
-    values,
-    requestOptions
-  )
+export async function updateCanvasIntegration(
+  values: CanvasIntegrationUpdate,
+  signal: AbortSignal
+) {
+  const response = await api.put('/api/option/canvas-link', values, {
+    ...writeOptions,
+    signal,
+  })
   return configSchema.parse(responseData(response.data))
 }
 
-export async function rotateCanvasSecret(keepPrevious: boolean) {
+export async function rotateCanvasSecret(
+  keepPrevious: boolean,
+  signal: AbortSignal
+) {
   const response = await api.post(
     '/api/option/canvas-link/rotate-secret',
     { keep_previous: keepPrevious },
-    { ...requestOptions, skipAuthRefresh: true }
+    { ...writeOptions, signal }
   )
   return z
     .object({ secret: z.string().min(1), config: configSchema })
     .parse(responseData(response.data))
 }
 
-export async function deactivatePreviousCanvasSecret() {
+export async function deactivatePreviousCanvasSecret(signal: AbortSignal) {
   const response = await api.put(
     '/api/option/canvas-link',
     { remove_previous_secret: true },
-    requestOptions
+    { ...writeOptions, signal }
   )
   return configSchema.parse(responseData(response.data))
 }
