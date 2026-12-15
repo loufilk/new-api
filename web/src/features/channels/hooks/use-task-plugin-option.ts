@@ -81,8 +81,9 @@ type PluginQuery = Pick<
 >
 
 function readRelayPaths(key: string, query?: PluginQuery) {
-  if (!query || query.fetchStatus !== 'idle' || query.status === 'pending')
+  if (!query || query.fetchStatus !== 'idle' || query.status === 'pending') {
     return 'pending'
+  }
   if (query.status === 'error') return 'error'
   if (!Array.isArray(query.data)) return 'invalid'
   const matches = query.data.filter((item) => item?.key === key)
@@ -94,8 +95,9 @@ function readRelayPaths(key: string, query?: PluginQuery) {
     !Array.isArray(paths) ||
     !paths.every((path) => typeof path === 'string' && path.startsWith('/')) ||
     (paths.length > 0 && plugin.provider !== true)
-  )
+  ) {
     return 'invalid'
+  }
   return paths
 }
 
@@ -126,8 +128,9 @@ export function useChannelTestRoutes(
       query.isStale &&
       query.status === 'success' &&
       client.getQueryState(pluginOptionsKey)?.isInvalidated
-    )
+    ) {
       return 'pending'
+    }
     return readRelayPaths(pluginKey, query)
   }
 

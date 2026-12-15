@@ -173,8 +173,9 @@ function holdMetadata() {
     release = resolve
   })
   vi.mocked(api.get).mockImplementationOnce(async (url) => {
-    if (url !== '/api/task_plugin_options')
+    if (url !== '/api/task_plugin_options') {
       throw new Error(`Unexpected GET ${url}`)
+    }
     return { data: { success: true, data: await pending } }
   })
   return release
@@ -234,11 +235,13 @@ test.each([
   },
   { reason: 'error', items: null, hint: 'Failed to load plugins' },
 ])('does not infer plugin endpoints from $reason', async ({ items, hint }) => {
-  if (items)
+  if (items) {
     vi.mocked(api.get).mockResolvedValueOnce({
       data: { success: true, data: items },
     })
-  else vi.mocked(api.get).mockRejectedValueOnce(new Error('unavailable'))
+  } else {
+    vi.mocked(api.get).mockRejectedValueOnce(new Error('unavailable'))
+  }
   await pluginDialog()
   await screen.findByText(hint)
   expect(await endpointOptions()).toEqual([auto])

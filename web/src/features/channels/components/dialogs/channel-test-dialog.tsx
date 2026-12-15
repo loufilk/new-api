@@ -475,12 +475,14 @@ function ChannelTestDialogContent({
   )
   if (routes === 'pending') endpointHint = t('Loading plugins...')
   else if (routes === 'error') endpointHint = t('Failed to load plugins')
-  else if (routes === 'restricted')
+  else if (routes === 'restricted') {
     endpointHint = `${t('Endpoints')} · ${t('Required permission')}: ${t('Bind task plugins')}`
-  else if (routes === 'unbound') endpointHint = t('Not configured')
-  else if (routes === 'missing' || routes === 'invalid')
+  } else if (routes === 'unbound') endpointHint = t('Not configured')
+  else if (routes === 'missing' || routes === 'invalid') {
     endpointHint = t('Information unavailable')
-  else if (routes?.length === 0) endpointHint = t('Not declared by this plugin')
+  } else if (routes?.length === 0) {
+    endpointHint = t('Not declared by this plugin')
+  }
 
   // Keep the draft through refetches; never silently switch to Auto or
   // expose an unavailable ID as an option. A removed route needs a choice.
@@ -490,11 +492,12 @@ function ChannelTestDialogContent({
   const waiting = routes === 'pending' || routes === 'error'
   // An unmatched display string leaves the primitive's selection null while
   // keeping a focused, closed input (and its selection range) intact.
-  const displayValue = endpointAllowed
-    ? endpointType
-    : waiting && selectedLabel
-      ? t(selectedLabel)
-      : null
+  let displayValue: string | null = null
+  if (endpointAllowed) {
+    displayValue = endpointType
+  } else if (waiting && selectedLabel) {
+    displayValue = t(selectedLabel)
+  }
   if (!endpointAllowed && selectedLabel && !waiting) {
     endpointHint = `${t(selectedLabel)}: ${t('Unavailable')}. ${t('Select an option')}`
   }
