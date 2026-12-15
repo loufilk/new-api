@@ -868,6 +868,37 @@ export function PaymentSettingsSection({
     WaffoPancakeReturnURL: currentFormValues.WaffoPancakeReturnURL,
   }
 
+  function renderEditorHeader(
+    label: string,
+    visualMode: boolean,
+    setVisualMode: (visual: boolean) => void
+  ) {
+    return (
+      <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
+        <FormLabel>{label}</FormLabel>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          onClick={() => setVisualMode(!visualMode)}
+          className='w-full sm:w-auto'
+        >
+          {visualMode ? (
+            <>
+              <Code2 className='mr-2 h-3 w-3' />
+              {t('JSON Editor')}
+            </>
+          ) : (
+            <>
+              <Eye className='mr-2 h-3 w-3' />
+              {t('Visual Editor')}
+            </>
+          )}
+        </Button>
+      </div>
+    )
+  }
+
   return (
     <SettingsSection title={t('Payment Gateway')}>
       {!complianceConfirmed ? (
@@ -1011,30 +1042,11 @@ export function PaymentSettingsSection({
                   name='PayMethods'
                   render={({ field }) => (
                     <FormItem>
-                      <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-                        <FormLabel>{t('Payment methods')}</FormLabel>
-                        <Button
-                          type='button'
-                          variant='outline'
-                          size='sm'
-                          onClick={() =>
-                            setPayMethodsVisualMode(!payMethodsVisualMode)
-                          }
-                          className='w-full sm:w-auto'
-                        >
-                          {payMethodsVisualMode ? (
-                            <>
-                              <Code2 className='mr-2 h-3 w-3' />
-                              {t('JSON Editor')}
-                            </>
-                          ) : (
-                            <>
-                              <Eye className='mr-2 h-3 w-3' />
-                              {t('Visual Editor')}
-                            </>
-                          )}
-                        </Button>
-                      </div>
+                      {renderEditorHeader(
+                        t('Payment methods'),
+                        payMethodsVisualMode,
+                        setPayMethodsVisualMode
+                      )}
                       <FormControl>
                         {payMethodsVisualMode ? (
                           <PaymentMethodsVisualEditor
@@ -1074,32 +1086,11 @@ export function PaymentSettingsSection({
                     name='AmountOptions'
                     render={({ field }) => (
                       <FormItem>
-                        <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-                          <FormLabel>{t('Top-up amount options')}</FormLabel>
-                          <Button
-                            type='button'
-                            variant='outline'
-                            size='sm'
-                            onClick={() =>
-                              setAmountOptionsVisualMode(
-                                !amountOptionsVisualMode
-                              )
-                            }
-                            className='w-full sm:w-auto'
-                          >
-                            {amountOptionsVisualMode ? (
-                              <>
-                                <Code2 className='mr-2 h-3 w-3' />
-                                {t('JSON Editor')}
-                              </>
-                            ) : (
-                              <>
-                                <Eye className='mr-2 h-3 w-3' />
-                                {t('Visual Editor')}
-                              </>
-                            )}
-                          </Button>
-                        </div>
+                        {renderEditorHeader(
+                          t('Top-up amount options'),
+                          amountOptionsVisualMode,
+                          setAmountOptionsVisualMode
+                        )}
                         <FormControl>
                           {amountOptionsVisualMode ? (
                             <AmountOptionsVisualEditor
@@ -1134,32 +1125,11 @@ export function PaymentSettingsSection({
                     name='AmountDiscount'
                     render={({ field }) => (
                       <FormItem>
-                        <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-                          <FormLabel>{t('Amount discount')}</FormLabel>
-                          <Button
-                            type='button'
-                            variant='outline'
-                            size='sm'
-                            onClick={() =>
-                              setAmountDiscountVisualMode(
-                                !amountDiscountVisualMode
-                              )
-                            }
-                            className='w-full sm:w-auto'
-                          >
-                            {amountDiscountVisualMode ? (
-                              <>
-                                <Code2 className='mr-2 h-3 w-3' />
-                                {t('JSON Editor')}
-                              </>
-                            ) : (
-                              <>
-                                <Eye className='mr-2 h-3 w-3' />
-                                {t('Visual Editor')}
-                              </>
-                            )}
-                          </Button>
-                        </div>
+                        {renderEditorHeader(
+                          t('Amount discount'),
+                          amountDiscountVisualMode,
+                          setAmountDiscountVisualMode
+                        )}
                         <FormControl>
                           {amountDiscountVisualMode ? (
                             <AmountDiscountVisualEditor
@@ -1569,30 +1539,11 @@ export function PaymentSettingsSection({
                   name='CreemProducts'
                   render={({ field }) => (
                     <FormItem>
-                      <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-                        <FormLabel>{t('Products')}</FormLabel>
-                        <Button
-                          type='button'
-                          variant='outline'
-                          size='sm'
-                          onClick={() =>
-                            setCreemProductsVisualMode(!creemProductsVisualMode)
-                          }
-                          className='w-full sm:w-auto'
-                        >
-                          {creemProductsVisualMode ? (
-                            <>
-                              <Code2 className='mr-2 h-3 w-3' />
-                              {t('JSON Editor')}
-                            </>
-                          ) : (
-                            <>
-                              <Eye className='mr-2 h-3 w-3' />
-                              {t('Visual Editor')}
-                            </>
-                          )}
-                        </Button>
-                      </div>
+                      {renderEditorHeader(
+                        t('Products'),
+                        creemProductsVisualMode,
+                        setCreemProductsVisualMode
+                      )}
                       <FormControl>
                         {creemProductsVisualMode ? (
                           <CreemProductsVisualEditor

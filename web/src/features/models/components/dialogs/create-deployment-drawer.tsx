@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { type FieldPathByValue, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -344,6 +344,27 @@ export function CreateDeploymentDrawer({
   }, [priceData])
   void priceSummary
 
+  const numBox = (
+    name: FieldPathByValue<z.output<typeof schema>, number>,
+    label: string,
+    fallback: number
+  ) => (
+    <LabeledFormField
+      control={form.control}
+      name={name}
+      label={label}
+      render={({ field }) => (
+        <Input
+          type='number'
+          value={toNumber(field.value, fallback)}
+          onChange={(e) =>
+            field.onChange(e.target.value === '' ? 0 : Number(e.target.value))
+          }
+        />
+      )}
+    />
+  )
+
   return (
     <Sheet
       open={open}
@@ -468,75 +489,13 @@ export function CreateDeploymentDrawer({
               />
 
               <div className='grid gap-4 sm:grid-cols-2'>
-                <LabeledFormField
-                  control={form.control}
-                  name='gpus_per_container'
-                  label={t('GPU count')}
-                  render={({ field }) => (
-                    <Input
-                      type='number'
-                      value={toNumber(field.value, gpuCount)}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value === '' ? 0 : Number(e.target.value)
-                        )
-                      }
-                    />
-                  )}
-                />
-
-                <LabeledFormField
-                  control={form.control}
-                  name='replica_count'
-                  label={t('Replica count')}
-                  render={({ field }) => (
-                    <Input
-                      type='number'
-                      value={toNumber(field.value, replicaCount)}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value === '' ? 0 : Number(e.target.value)
-                        )
-                      }
-                    />
-                  )}
-                />
+                {numBox('gpus_per_container', t('GPU count'), gpuCount)}
+                {numBox('replica_count', t('Replica count'), replicaCount)}
               </div>
 
               <div className='grid gap-4 sm:grid-cols-2'>
-                <LabeledFormField
-                  control={form.control}
-                  name='duration_hours'
-                  label={t('Duration (hours)')}
-                  render={({ field }) => (
-                    <Input
-                      type='number'
-                      value={toNumber(field.value, durationHours)}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value === '' ? 0 : Number(e.target.value)
-                        )
-                      }
-                    />
-                  )}
-                />
-
-                <LabeledFormField
-                  control={form.control}
-                  name='traffic_port'
-                  label={t('Port')}
-                  render={({ field }) => (
-                    <Input
-                      type='number'
-                      value={toNumber(field.value, trafficPort)}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value === '' ? 0 : Number(e.target.value)
-                        )
-                      }
-                    />
-                  )}
-                />
+                {numBox('duration_hours', t('Duration (hours)'), durationHours)}
+                {numBox('traffic_port', t('Port'), trafficPort)}
               </div>
             </SideDrawerSection>
 
