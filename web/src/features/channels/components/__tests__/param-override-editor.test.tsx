@@ -16,7 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 
@@ -594,7 +600,13 @@ test('sync_fields keeps the focused draft across the mobile Select portal bounda
       expect(source.selectionStart).toBe(2)
     }
 
-    await user.click(screen.getByText('Request Body Field'))
+    const sourceRow = source.parentElement
+    if (!sourceRow) {
+      throw new Error('Source endpoint controls were not rendered')
+    }
+    const sourceType = within(sourceRow).getByRole('combobox')
+    expect(sourceType).toHaveTextContent(/^Request Body Field$/)
+    await user.click(sourceType)
     await user.click(
       await screen.findByRole('option', { name: 'Request Header Field' })
     )
