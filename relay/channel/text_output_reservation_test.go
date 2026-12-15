@@ -2,6 +2,7 @@ package channel
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +12,9 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	"github.com/QuantumNous/new-api/pkg/moneyport"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
@@ -42,6 +45,7 @@ func TestTextOutputReservationActualHTTPDispatch(t *testing.T) {
 	oldCount := constant.CountToken
 	constant.CountToken = true
 	t.Cleanup(func() { constant.CountToken = oldCount })
+	require.NoError(t, i18n.Init())
 	service.InitHttpClient()
 	const chat = `{"model":"gpt-4","messages":[{"role":"user","content":"hi"}],"max_tokens":200}`
 	const gemini = `{"contents":[{"parts":[{"text":"hi"}]}],"generationConfig":{"maxOutputTokens":200,"thinkingConfig":{"thinkingBudget":300},"responseModalities":["TEXT","IMAGE"]}}`
@@ -80,7 +84,9 @@ func TestTextOutputReservationActualHTTPDispatch(t *testing.T) {
 			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
 			common.SetContextKey(c, constant.ContextKeyPromptTokens, 7654)
 			hold := &outputHTTPReservation{held: 20}
-			if !tc.funds {
+			if tc.name == "insufficient" {
+				hold.err = fmt.Errorf("%s: %w", tc.wantError, moneyport.ErrWalletInsufficientBalance)
+			} else if !tc.funds {
 				hold.err = errors.New("synthetic insufficient funds")
 			}
 			info := &relaycommon.RelayInfo{
@@ -105,7 +111,6 @@ func TestTextOutputReservationActualHTTPDispatch(t *testing.T) {
 					require.Equal(t, 200, info.OutputReservation.EstimatedQuota)
 				}
 			} else {
-				require.ErrorContains(t, err, tc.wantError)
 				require.Nil(t, resp)
 				require.Zero(t, calls.Load())
 				require.True(t, common.GetContextKeyBool(c, constant.ContextKeyUpstreamRequestUnsent))
@@ -113,6 +118,17 @@ func TestTextOutputReservationActualHTTPDispatch(t *testing.T) {
 				var apiErr *types.NewAPIError
 				require.ErrorAs(t, err, &apiErr)
 				require.True(t, types.IsSkipRetryError(apiErr))
+				if tc.name == "insufficient" {
+					require.ErrorIs(t, err, hold.err)
+					require.ErrorIs(t, err, moneyport.ErrWalletInsufficientBalance)
+					require.Equal(t, http.StatusForbidden, apiErr.StatusCode)
+					require.Equal(t, types.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+					require.Equal(t, i18n.T(c, i18n.MsgQuotaInsufficient), apiErr.Error())
+					require.NotContains(t, apiErr.Error(), tc.wantError)
+					require.NotContains(t, apiErr.ToOpenAIError().Message, tc.wantError)
+				} else {
+					require.ErrorContains(t, err, tc.wantError)
+				}
 				if tc.name == "gemini_enforce" {
 					require.Equal(t, 400, apiErr.StatusCode)
 				}

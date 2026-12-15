@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -121,13 +122,56 @@ func usesWalletQuotaProjection(tx *gorm.DB) bool {
 }
 
 // UsesWalletQuotaProjection distinguishes the transactional PostgreSQL path
-// from the compatibility notifier on other database drivers.
+// from the compatibility notifier on other database drivers. This remains
+// true on PostgreSQL even when the optional projection is disabled: never
+// fall back to a stale cache/latch or resample balances after COMMIT.
 func UsesWalletQuotaProjection() bool {
 	return usesWalletQuotaProjection(DB)
 }
 
+// No request-path readiness SQL. Only the serving pool explicitly qualified
+// at startup may project. Pool identities, role, search_path and privileges
+// must stay homogeneous and stable for the process lifetime.
+var walletQuotaProjectionDB atomic.Pointer[gorm.DB]
+
+const walletQuotaReadinessSQL = `
+WITH required(rel, names) AS (VALUES
+	(pg_catalog.to_regclass('users'), ARRAY['id','quota','setting','email','deleted_at']),
+	(pg_catalog.to_regclass('billing_finalizations'), ARRAY['user_id','source','state','source_held'])
+)
+SELECT COALESCE(bool_and(
+	COALESCE(pg_catalog.has_column_privilege(rel, col, 'SELECT'), false)
+	AND NOT COALESCE(pg_catalog.row_security_active(rel), true)
+), false)
+FROM required CROSS JOIN LATERAL pg_catalog.unnest(names) AS needed(col)`
+
+// ConfigureWalletQuotaProjection is called once per serving process, before
+// normal or recovery writers. A denied or uncertain read disables reminders
+// only, until restart. No grants, customer rows, or transaction retries.
+func ConfigureWalletQuotaProjection(ctx context.Context) bool {
+	walletQuotaProjectionDB.Store(nil)
+	db := DB
+	if !usesWalletQuotaProjection(db) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	pool, err := db.DB()
+	var ready bool
+	if err == nil {
+		err = pool.QueryRowContext(ctx, walletQuotaReadinessSQL).Scan(&ready)
+	}
+	if err != nil || !ready || ctx.Err() != nil {
+		common.SysError("PostgreSQL wallet reminders disabled for this process: verify serving role read access, schema and row visibility, then restart")
+		return false
+	}
+	walletQuotaProjectionDB.Store(db)
+	return true
+}
+
 func projectWalletQuota(tx *gorm.DB) bool {
-	return usesWalletQuotaProjection(tx) && common.QuotaRemindEnabled && OnWalletQuotaDrop != nil
+	return usesWalletQuotaProjection(tx) && common.QuotaRemindEnabled && OnWalletQuotaDrop != nil &&
+		DB != nil && walletQuotaProjectionDB.Load() == DB
 }
 
 // Use the locked user's settings, not a possibly stale request/cache. A credit

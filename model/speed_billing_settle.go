@@ -103,7 +103,7 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 		releaseSpeedBillingCommittedHolds(userID, batch)
 		releaseBillingModeCommittedEvents(userID, batch)
 		// Never put reminder SQL, Redis or delivery on the path to release/ACK.
-		if UsesWalletQuotaProjection() && OnWalletQuotaDrop != nil {
+		if UsesWalletQuotaProjection() {
 			committed.reminder.publish(committed.events)
 		} else if common.QuotaRemindEnabled && committed.result.Applied > 0 && OnSpeedWalletSettlement != nil {
 			if committed.walletUse < 0 {
@@ -138,8 +138,10 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEvent) (speedBillingCommittedUser, error) {
 	out := speedBillingCommittedUser{tokenUse: make(map[int]int64), channels: make(map[int]int64)}
 	cols := []string{"id", "quota", "quota_paid", "quota_bonus", "quota_reward"}
-	if common.QuotaRemindEnabled && (OnSpeedWalletSettlement != nil || OnWalletQuotaDrop != nil) {
+	if projectWalletQuota(tx) {
 		cols = append(cols, "setting", "email", "deleted_at")
+	} else if !usesWalletQuotaProjection(tx) && common.QuotaRemindEnabled && OnSpeedWalletSettlement != nil {
+		cols = append(cols, "setting", "email")
 	}
 	if err := lockForUpdate(tx.Unscoped()).Select(cols).First(&out.user, userID).Error; err != nil {
 		return out, err

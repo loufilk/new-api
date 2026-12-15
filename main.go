@@ -273,6 +273,9 @@ func runApplication(mode string) error {
 			return err
 		}
 	}
+	// Probe the serving role, never the migrator. A missing optional read
+	// capability must not block financial writers or enter their transactions.
+	model.ConfigureWalletQuotaProjection(context.Background())
 	// Both engines keep their original recovery owners. Changing an account's
 	// target mode never stops an event consumer or starts runtime resources.
 	app.speedBillingStop, err = model.StartSpeedBilling(context.Background(), processPolicy.sharedWorkers())

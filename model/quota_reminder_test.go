@@ -1,7 +1,10 @@
 package model
 
 import (
+	"context"
 	"fmt"
+	"net"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -9,8 +12,12 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -41,27 +48,28 @@ func TestWalletQuotaReminderConcurrentClaim(t *testing.T) {
 func TestWalletQuotaReminderPostgresCommit(t *testing.T) {
 	f := newSpeedBillingPostgresFixture(t, 200, 0, 0)
 	require.NoError(t, DB.AutoMigrate(&BillingFinalization{}))
-	beforeHook, enabled, threshold := OnSpeedWalletSettlement, common.QuotaRemindEnabled, common.QuotaRemindThreshold
+	beforeHook, enabled, threshold := OnWalletQuotaDrop, common.QuotaRemindEnabled, common.QuotaRemindThreshold
+	qualifyWalletProjection(t)
 	t.Cleanup(func() {
 		_ = ClearWalletQuotaReminder(f.user.Id)
-		OnSpeedWalletSettlement, common.QuotaRemindEnabled, common.QuotaRemindThreshold = beforeHook, enabled, threshold
+		OnWalletQuotaDrop, common.QuotaRemindEnabled, common.QuotaRemindThreshold = beforeHook, enabled, threshold
 	})
 	common.QuotaRemindEnabled = true
 	common.QuotaRemindThreshold = 100
-	var changes [][2]int64
-	OnSpeedWalletSettlement = func(u User, before int64) {
-		require.Equal(t, f.user.Id, u.Id)
-		after, err := GetSettledUserQuota(u.Id)
+	var changes []int
+	OnWalletQuotaDrop = func(drop WalletQuotaDrop) {
+		require.Equal(t, f.user.Id, drop.UserID)
+		after, err := GetSettledUserQuota(drop.UserID)
 		require.NoError(t, err)
-		require.Equal(t, after, u.Quota)
-		changes = append(changes, [2]int64{before, int64(u.Quota)})
+		require.Equal(t, after, drop.Balance)
+		changes = append(changes, drop.Balance)
 	}
 	events := []SpeedBillingEvent{f.event("notice-a", 55), f.event("notice-b", 65)}
 	for range 2 {
 		_, err := SettleSpeedBillingBatch(t.Context(), events)
 		require.NoError(t, err)
 	}
-	require.Equal(t, [][2]int64{{200, 80}}, changes)
+	require.Equal(t, []int{80}, changes)
 	ok, err := ClaimWalletQuotaReminder(f.user.Id, true)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -136,8 +144,16 @@ func TestSettledUserQuotaIncludesOnlyOpenWalletHolds(t *testing.T) {
 	assert.Equal(t, 900, stored.Quota, "the reminder projection never changes spendable quota")
 }
 
+func qualifyWalletProjection(t *testing.T) {
+	t.Helper()
+	previous := walletQuotaProjectionDB.Load()
+	t.Cleanup(func() { walletQuotaProjectionDB.Store(previous) })
+	require.True(t, ConfigureWalletQuotaProjection(t.Context()))
+}
+
 func recordWalletDrops(t *testing.T, threshold int) func() []int {
 	t.Helper()
+	qualifyWalletProjection(t)
 	hook, on, oldThreshold := OnWalletQuotaDrop, common.QuotaRemindEnabled, common.QuotaRemindThreshold
 	t.Cleanup(func() {
 		OnWalletQuotaDrop, common.QuotaRemindEnabled, common.QuotaRemindThreshold = hook, on, oldThreshold
@@ -297,4 +313,102 @@ func TestWalletQuotaReminderPostgresMeasuredRefunds(t *testing.T) {
 		}
 		require.Equal(t, []int{880}, drops(), "subtract only fresh holds, not a replay in the same batch")
 	})
+}
+
+// Exercise a disabled projection at the financial entry point, without
+// granting any rights, using a real wallet and observing a real rollback.
+func checkWalletProjectionDisabled(t *testing.T, f speedBillingFixture, drops func() []int) {
+	t.Helper()
+	legacy := OnSpeedWalletSettlement
+	defer func() { OnSpeedWalletSettlement = legacy }()
+	var fallback atomic.Int32
+	OnSpeedWalletSettlement = func(User, int64) { fallback.Add(1) }
+	charge := func(id string) (SpeedBillingBatchResult, error) {
+		e := f.event(id, 150)
+		e.TokenID, e.ChannelID = 0, 0
+		return SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{e})
+	}
+	require.True(t, UsesWalletQuotaProjection(), "PostgreSQL cannot revert to the old latch")
+	require.False(t, projectWalletQuota(DB))
+	first, err := charge("unqualified")
+	require.NoError(t, err)
+	require.Equal(t, 1, first.Applied)
+	second, err := charge("unqualified")
+	require.NoError(t, err)
+	require.Equal(t, 1, second.Duplicates)
+
+	// Real financial errors must never be treated as optional read errors,
+	// swallowed or retried even if they have an insufficient-privilege code.
+	errWrite := &pgconn.PgError{Code: "42501", Message: "synthetic financial write rejection"}
+	calls := 0
+	const hook = "quota-no-retry-financial-denial"
+	cb := DB.Callback().Update()
+	require.NoError(t, cb.Before("gorm:update").Register(hook, func(tx *gorm.DB) {
+		if tx.Statement.Table == "users" {
+			calls++
+			tx.AddError(errWrite)
+		}
+	}))
+	defer cb.Remove(hook)
+	_, err = charge("unqualified-financial-failure")
+	require.ErrorIs(t, err, errWrite)
+	require.Equal(t, 1, calls)
+	var quota int
+	require.NoError(t, DB.Raw("SELECT quota FROM users WHERE id = ?", f.user.Id).Scan(&quota).Error)
+	require.Equal(t, 950, quota)
+	require.Empty(t, drops())
+	require.Zero(t, fallback.Load())
+}
+
+func TestWalletQuotaReminderPostgresUnready(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 1100, 0, 0)
+	require.NoError(t, DB.AutoMigrate(&BillingFinalization{}))
+	drops := recordWalletDrops(t, 1000)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.False(t, ConfigureWalletQuotaProjection(ctx))
+	checkWalletProjectionDisabled(t, f, drops)
+}
+
+// Explicit opt-in only. The isolated test owner must provision this ordinary,
+// non-login role separately. No production DSN or grant is accepted here.
+func TestWalletQuotaReminderPostgresRestrictedRole(t *testing.T) {
+	if os.Getenv("TEST_WALLET_REMINDER_ROLE") != "isolated" {
+		t.Skip("requires a dedicated disposable role fixture")
+	}
+	cfg, err := pgx.ParseConfig(os.Getenv("TEST_MODEL_POSTGRES_DSN"))
+	require.NoError(t, err)
+	require.Equal(t, "newapi_wallet_fixture", cfg.Database)
+	require.True(t, net.ParseIP(cfg.Host).IsLoopback())
+	for _, fallback := range cfg.Fallbacks {
+		require.Equal(t, cfg.Host, fallback.Host)
+		require.Equal(t, cfg.Port, fallback.Port)
+	}
+	f := newSpeedBillingPostgresFixture(t, 1100, 0, 0)
+	require.NoError(t, DB.AutoMigrate(&BillingFinalization{}))
+	drops := recordWalletDrops(t, 1000)
+
+	// A dedicated pool, not a session leaked back into the fixture owner's pool.
+	pool := stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(func(ctx context.Context, c *pgx.Conn) error {
+		_, err := c.Exec(ctx, "SET ROLE newapi_wallet_reminder_fixture")
+		return err
+	}))
+	defer pool.Close()
+	restricted, err := gorm.Open(postgres.New(postgres.Config{Conn: pool, PreferSimpleProtocol: true}), &gorm.Config{})
+	require.NoError(t, err)
+	var roleOK bool
+	require.NoError(t, pool.QueryRowContext(t.Context(), `
+		SELECT current_user = 'newapi_wallet_reminder_fixture'
+		   AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolcanlogin)
+		   AND NOT has_column_privilege('users','email','SELECT')
+		   AND NOT has_column_privilege('billing_finalizations','source_held','SELECT')
+		   AND has_column_privilege('users','quota','UPDATE')
+		  FROM pg_roles WHERE rolname = current_user`).Scan(&roleOK))
+	require.True(t, roleOK)
+	owner := DB
+	defer func() { DB = owner }()
+	DB = restricted
+	require.False(t, projectWalletQuota(DB), "a replacement pool cannot inherit the owner's readiness")
+	require.False(t, ConfigureWalletQuotaProjection(t.Context()))
+	checkWalletProjectionDisabled(t, f, drops)
 }

@@ -224,6 +224,9 @@ func (r *firstResponseProbeReader) Read(p []byte) (int, error) {
 }
 
 func TestOaiStreamHandler_FirstResponseContentWithFinishReasonIsNotLost(t *testing.T) {
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = oldTimeout })
 	for _, terminated := range []bool{true, false} {
 		name := "missing_terminal"
 		if terminated {

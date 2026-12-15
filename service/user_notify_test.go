@@ -107,6 +107,7 @@ func TestWalletQuotaReminderExcludesConcurrentStrictHolds(t *testing.T) {
 	if os.Getenv("TEST_SERVICE_POSTGRES_DSN") == "" {
 		t.Skip("requires disposable loopback PostgreSQL 18.6/18.7")
 	}
+	require.True(t, model.ConfigureWalletQuotaProjection(t.Context()))
 	a := currentRefundSession(t, "quota-notice-a", 100)
 	userID := a.relayInfo.UserId
 	previousEnabled, previousThreshold := common.QuotaRemindEnabled, common.QuotaRemindThreshold
@@ -173,6 +174,7 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 	if os.Getenv("TEST_SERVICE_POSTGRES_DSN") == "" {
 		t.Skip("requires disposable loopback PostgreSQL 18.6/18.7")
 	}
+	require.True(t, model.ConfigureWalletQuotaProjection(t.Context()))
 	s := currentRefundSession(t, "quota-notice-retained-strict", 400)
 	userID := s.relayInfo.UserId
 	require.NoError(t, model.MigrateSpeedBilling(model.DB))
@@ -411,6 +413,7 @@ func TestWalletQuotaReminderRecoveryPostgres(t *testing.T) {
 	if os.Getenv("TEST_SERVICE_POSTGRES_DSN") == "" {
 		t.Skip("requires disposable loopback PostgreSQL 18.6/18.7")
 	}
+	require.True(t, model.ConfigureWalletQuotaProjection(t.Context()))
 	s := currentRefundSession(t, "quota-notice-recovery", 100)
 	on, threshold, hook := common.QuotaRemindEnabled, common.QuotaRemindThreshold, model.OnWalletQuotaDrop
 	t.Cleanup(func() {
@@ -463,6 +466,7 @@ func TestWalletQuotaReminderLegacyStandalonePostgres(t *testing.T) {
 	if os.Getenv("TEST_SERVICE_POSTGRES_DSN") == "" {
 		t.Skip("requires disposable loopback PostgreSQL 18.6/18.7")
 	}
+	require.True(t, model.ConfigureWalletQuotaProjection(t.Context()))
 	s := currentRefundSession(t, "quota-notice-legacy-hold", 100)
 	on, threshold, hook := common.QuotaRemindEnabled, common.QuotaRemindThreshold, model.OnWalletQuotaDrop
 	t.Cleanup(func() {
