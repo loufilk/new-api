@@ -21,6 +21,8 @@ type clickHouseStatus struct {
 		LastSuccessfulPageReadAt         *time.Time          `json:"last_successful_page_read_at"`
 		LastSuccessfulPageReadDurationMS *int64              `json:"last_successful_page_read_duration_ms"`
 		LastFailedPageReadAt             *time.Time          `json:"last_failed_page_read_at"`
+		SuccessfulPageReadRemainingMS    *int64              `json:"successful_page_read_remaining_ms"`
+		FailedPageReadRemainingMS        *int64              `json:"failed_page_read_remaining_ms"`
 	} `json:"display_logs"`
 	AnalyticsExport struct {
 		PGProducerEnabled bool       `json:"pg_producer_enabled"`
@@ -51,8 +53,12 @@ func GetClickHouseStatus(c *gin.Context) {
 		status.DisplayLogs.RetentionDays = &days
 		status.DisplayLogs.ConnectionState = "unknown"
 		logs := &status.DisplayLogs
-		logs.LastSuccessfulPageReadAt, logs.LastFailedPageReadAt, logs.LastSuccessfulPageReadDurationMS =
-			model.RecentClickHouseDisplayLogPageReadStatus(time.Now())
+		evidence := model.RecentClickHouseDisplayLogPageReadEvidence(time.Now())
+		logs.LastSuccessfulPageReadAt = evidence.SuccessAt
+		logs.LastSuccessfulPageReadDurationMS = evidence.DurationMS
+		logs.LastFailedPageReadAt = evidence.FailureAt
+		logs.SuccessfulPageReadRemainingMS = evidence.SuccessRemainingMS
+		logs.FailedPageReadRemainingMS = evidence.FailureRemainingMS
 	}
 	status.AnalyticsExport.PGProducerEnabled = os.Getenv("BILLING_SHADOW_PROJECTION_ENABLED") == "true"
 	status.AnalyticsExport.WorkerState = "unknown"

@@ -20,6 +20,11 @@ import { z } from 'zod'
 
 import { api } from '@/lib/api'
 
+import {
+  beginPageReadFreshness,
+  pageReadResponseFreshness,
+} from './page-read-freshness'
+
 const count = z.number().int().nonnegative().nullish()
 const timestamp = z.iso.datetime({ offset: true }).nullish()
 
@@ -36,6 +41,8 @@ const responseSchema = z.object({
         last_successful_page_read_at: timestamp,
         last_successful_page_read_duration_ms: count,
         last_failed_page_read_at: timestamp,
+        successful_page_read_remaining_ms: count,
+        failed_page_read_remaining_ms: count,
       })
       .nullish(),
     analytics_export: z
@@ -56,10 +63,19 @@ const responseSchema = z.object({
 })
 
 export async function getClickHouseStatus(signal: AbortSignal) {
+  const started = beginPageReadFreshness()
   const response = await api.get<unknown>('/api/option/clickhouse/status', {
     signal,
     skipBusinessError: true,
     skipErrorHandler: true,
   })
-  return responseSchema.parse(response.data).data
+  const data = responseSchema.parse(response.data).data
+  return {
+    ...data,
+    readFreshness: pageReadResponseFreshness(
+      started,
+      data.display_logs?.successful_page_read_remaining_ms,
+      data.display_logs?.failed_page_read_remaining_ms
+    ),
+  }
 }

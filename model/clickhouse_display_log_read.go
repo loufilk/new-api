@@ -94,35 +94,55 @@ func RecentClickHouseDisplayLogPageReads(now time.Time) (success, failure *time.
 // milliseconds (including pool waits and optional count), not a live health check.
 // Timestamp and duration always come from one observation.
 func RecentClickHouseDisplayLogPageReadStatus(now time.Time) (success, failure *time.Time, durationMS *int64) {
+	return RecentClickHouseDisplayLogPageReadEvidence(now).status()
+}
+
+// Each lifetime is the remaining freshness of its own local observation, not
+// a fresh five-minute allowance from the time the status response is sent.
+type ClickHouseDisplayLogPageReadEvidence struct {
+	SuccessAt          *time.Time
+	FailureAt          *time.Time
+	DurationMS         *int64
+	SuccessRemainingMS *int64
+	FailureRemainingMS *int64
+}
+
+func RecentClickHouseDisplayLogPageReadEvidence(now time.Time) ClickHouseDisplayLogPageReadEvidence {
 	epoch := currentDisplayLogPageReadEpoch(LOG_DB)
 	if epoch == nil {
-		return nil, nil, nil
+		return ClickHouseDisplayLogPageReadEvidence{}
 	}
-	return epoch.recentTimes(now, epoch.last.Load(), epoch.lastFailed.Load())
+	return epoch.recentEvidence(now, epoch.last.Load(), epoch.lastFailed.Load())
 }
 
-func (epoch *displayLogPageReadEpoch) recentTimes(now time.Time, lastSuccess, lastFailure *displayLogPageReadObservation) (success, failure *time.Time, durationMS *int64) {
-	success = recentDisplayLogPageReadTime(now, lastSuccess)
-	failure = recentDisplayLogPageReadTime(now, lastFailure)
+func (e ClickHouseDisplayLogPageReadEvidence) status() (success, failure *time.Time, durationMS *int64) {
+	return e.SuccessAt, e.FailureAt, e.DurationMS
+}
+
+func (epoch *displayLogPageReadEpoch) recentEvidence(now time.Time, lastSuccess, lastFailure *displayLogPageReadObservation) ClickHouseDisplayLogPageReadEvidence {
+	var evidence ClickHouseDisplayLogPageReadEvidence
+	evidence.SuccessAt, evidence.SuccessRemainingMS = recentDisplayLogPageReadTime(now, lastSuccess)
+	evidence.FailureAt, evidence.FailureRemainingMS = recentDisplayLogPageReadTime(now, lastFailure)
 	if epoch != currentDisplayLogPageReadEpoch(epoch.db) {
-		return nil, nil, nil
+		return ClickHouseDisplayLogPageReadEvidence{}
 	}
-	if success != nil {
+	if evidence.SuccessAt != nil {
 		ms := lastSuccess.elapsed.Milliseconds()
-		durationMS = &ms
+		evidence.DurationMS = &ms
 	}
-	return success, failure, durationMS
+	return evidence
 }
 
-func recentDisplayLogPageReadTime(now time.Time, last *displayLogPageReadObservation) *time.Time {
+func recentDisplayLogPageReadTime(now time.Time, last *displayLogPageReadObservation) (*time.Time, *int64) {
 	if last == nil {
-		return nil
+		return nil, nil
 	}
 	// Use the original in-process time (including its monotonic reading)
 	// for expiry; convert to a separate UTC value only for serialization.
-	if age := now.Sub(last.at); age < 0 || age >= displayLogPageReadMaxAge {
-		return nil
+	if age := now.Sub(last.at); age >= 0 && age < displayLogPageReadMaxAge {
+		at := last.at.UTC()
+		remaining := (displayLogPageReadMaxAge - age).Milliseconds()
+		return &at, &remaining
 	}
-	at := last.at.UTC()
-	return &at
+	return nil, nil
 }

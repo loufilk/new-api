@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { type ReactNode, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
@@ -35,6 +35,11 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { SettingsPageFrame } from '../../components/settings-page'
 import { getClickHouseStatus } from './api'
+import {
+  FAILED_PAGE_READ,
+  SUCCESSFUL_PAGE_READ,
+  noReadFreshness,
+} from './page-read-freshness'
 
 export function ClickHouseAdminPage() {
   const { t } = useTranslation()
@@ -71,6 +76,13 @@ function ClickHouseStatus({ userId }: { userId: number }) {
     meta: { errorToast: false, redirectOnInternalServerError: false },
   })
 
+  const freshness = query.data?.readFreshness ?? noReadFreshness
+  const freshReads = useSyncExternalStore(
+    freshness.subscribe,
+    freshness.getSnapshot,
+    noReadFreshness.getSnapshot
+  )
+
   if (query.isError) {
     return (
       <div role='alert'>
@@ -91,6 +103,14 @@ function ClickHouseStatus({ userId }: { userId: number }) {
     display_logs: logs,
     analytics_export: analytics,
   } = query.data
+  const successAt =
+    (freshReads & SUCCESSFUL_PAGE_READ) !== 0
+      ? logs?.last_successful_page_read_at
+      : undefined
+  const failureAt =
+    (freshReads & FAILED_PAGE_READ) !== 0
+      ? logs?.last_failed_page_read_at
+      : undefined
   const unknown = t('Unknown')
   const showFlag = (value: boolean | null | undefined, yes: string, no: string) =>
     value == null ? unknown : value ? yes : no
@@ -185,17 +205,17 @@ function ClickHouseStatus({ userId }: { userId: number }) {
                   <Fact
                     label={t('Last observed successful read for the admin logs page')}
                   >
-                    {showTime(logs.last_successful_page_read_at)}
+                    {showTime(successAt)}
                   </Fact>
                   <Fact label={t('Last successful log page query duration')}>
-                    {logs.last_successful_page_read_at
+                    {successAt
                       ? showDuration(logs.last_successful_page_read_duration_ms)
                       : unknown}
                   </Fact>
                   <Fact
                     label={t('Last observed failed read for the admin logs page')}
                   >
-                    {showTime(logs.last_failed_page_read_at)}
+                    {showTime(failureAt)}
                   </Fact>
                 </>
               )}
@@ -226,14 +246,9 @@ function ClickHouseStatus({ userId }: { userId: number }) {
                 )}
               </Fact>
               <Fact label={t('Export worker status')}>{unknown}</Fact>
-              <Fact label={t('Pending exports')}>
-                {analytics?.pending == null
-                  ? unknown
-                  : formatNumber.format(analytics.pending)}
-              </Fact>
-              <Fact label={t('Last successful export')}>
-                {showTime(analytics?.last_success_at)}
-              </Fact>
+              {/* No independently bound export observation is available. */}
+              <Fact label={t('Pending exports')}>{unknown}</Fact>
+              <Fact label={t('Last successful export')}>{unknown}</Fact>
               {/* This node has no qualified reconciliation observer. */}
               <Fact label={t('Reconciliation status')}>{unknown}</Fact>
               <Fact label={t('Last reconciliation check')}>{unknown}</Fact>

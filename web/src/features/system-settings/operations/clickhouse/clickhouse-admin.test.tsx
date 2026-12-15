@@ -82,7 +82,7 @@ describe('ClickHouse admin status', () => {
             pg_producer_enabled: true,
             worker_state: 'unknown',
             pending: 0,
-            last_success_at: null,
+            last_success_at: sampledAt,
             password: 'DO-NOT-RENDER',
           },
           reconciliation: { state: 'not_run', last_checked_at: null },
@@ -99,7 +99,7 @@ describe('ClickHouse admin status', () => {
     expectFact('Configured retention (days)', 'Disabled')
     expectFact('PostgreSQL billing event producer', 'Enabled')
     expectFact('Export worker status', 'Unknown')
-    expectFact('Pending exports', '0')
+    expectFact('Pending exports', 'Unknown')
     expectFact('Last successful export', 'Unknown')
     expectFact('Reconciliation status', 'Unknown')
     expectFact('Last reconciliation check', 'Unknown')
@@ -115,7 +115,11 @@ describe('ClickHouse admin status', () => {
   })
 
   it('shows a passive log read without upgrading connection or billing status', async () => {
-    const payload = (readAt: string | null, duration?: number | null) => ({
+    const payload = (
+      readAt: string | null,
+      duration?: number | null,
+      withRemaining = true
+    ) => ({
       data: {
         success: true,
         data: {
@@ -124,6 +128,9 @@ describe('ClickHouse admin status', () => {
             backend: 'clickhouse',
             connection_state: 'unknown',
             last_successful_page_read_at: readAt,
+            ...(withRemaining
+              ? { successful_page_read_remaining_ms: 60_000 }
+              : {}),
             ...(duration === undefined
               ? {}
               : { last_successful_page_read_duration_ms: duration }),
@@ -133,7 +140,7 @@ describe('ClickHouse admin status', () => {
         },
       },
     })
-    const oldServer = payload(sampledAt)
+    const oldServer = payload(sampledAt, undefined, false)
     expect(oldServer.data.data.display_logs).not.toHaveProperty(
       'last_successful_page_read_duration_ms'
     )
@@ -171,12 +178,12 @@ describe('ClickHouse admin status', () => {
       expect(shownTime()?.firstElementChild).toBeNull()
     })
     refresh()
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(5))
     await waitFor(() => {
-      expect(shownTime()?.firstElementChild).toHaveAttribute(
-        'datetime',
-        sampledAt
-      )
+      expect(screen.getByRole('button', { name: 'Refresh status' })).toBeEnabled()
+      expectFact(label, 'Unknown')
       expectFact(durationLabel, 'Unknown')
+      expect(shownTime()?.firstElementChild).toBeNull()
     })
     expect(get.mock.calls.map(([url]) => url)).toEqual(Array(5).fill(endpoint))
     expectFact('Log connection status', 'Unknown')
@@ -203,6 +210,8 @@ describe('ClickHouse admin status', () => {
               connection_state: 'unknown',
               last_successful_page_read_at: successAt,
               last_failed_page_read_at: failureAt,
+            successful_page_read_remaining_ms: 60_000,
+            failed_page_read_remaining_ms: 60_000,
               last_error: 'SYNTHETIC-PRIVATE-QUERY-ERROR',
             },
           },
@@ -282,6 +291,48 @@ describe('ClickHouse admin status', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
     expect(get.mock.calls.map(([url]) => url)).toEqual([endpoint, endpoint])
+  })
+
+  it('does not revive evidence after a failed manual refresh', async () => {
+    const valid = {
+      success: true,
+      data: {
+        display_logs: {
+          backend: 'clickhouse',
+          last_successful_page_read_at: sampledAt,
+          successful_page_read_remaining_ms: 60_000,
+        },
+      },
+    }
+    const get = vi
+      .spyOn(api, 'get')
+      .mockResolvedValueOnce({ data: valid })
+      .mockResolvedValueOnce({ data: { success: false } })
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: {
+            display_logs: {
+              backend: 'clickhouse',
+              last_successful_page_read_at: sampledAt,
+              successful_page_read_remaining_ms: 0,
+            },
+          },
+        },
+      })
+    queryPage()
+    await screen.findByRole('heading', { name: 'Usage log storage' })
+    const label = 'Last observed successful read for the admin logs page'
+    expect(
+      screen.getByText(label).nextElementSibling?.firstElementChild
+    ).toHaveAttribute('datetime', sampledAt)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))
+    await screen.findByRole('alert')
+    expect(screen.queryByText(label)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByRole('heading', { name: 'Usage log storage' })
+    expectFact(label, 'Unknown')
+    expect(get).toHaveBeenCalledTimes(3)
   })
 
   it('keeps failed envelope details off the page and provides retry', async () => {
