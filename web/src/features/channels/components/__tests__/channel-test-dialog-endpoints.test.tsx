@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -152,22 +158,30 @@ function TestDialogTrigger() {
   )
 }
 
+async function focusedEndpoint() {
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ChannelsProvider>
+        <TestDialogTrigger />
+      </ChannelsProvider>
+    </QueryClientProvider>
+  )
+  const trigger = screen.getByRole('button', { name: 'Open channel test' })
+  await user.click(trigger)
+  const input = await screen.findByRole<HTMLInputElement>('combobox', {
+    name: 'Endpoint Type',
+  })
+  await vi.waitFor(() => expect(input).toHaveFocus())
+  expect(input).toHaveAttribute('aria-expanded', 'false')
+  expect(input).toHaveValue('Auto detect (default)')
+  return { user, input, trigger }
+}
+
 test.each([false, true])(
   'Escape closes the innermost surface and restores focus (expanded: %s)',
   async (expanded) => {
-    const user = userEvent.setup()
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <ChannelsProvider>
-          <TestDialogTrigger />
-        </ChannelsProvider>
-      </QueryClientProvider>
-    )
-    const trigger = screen.getByRole('button', { name: 'Open channel test' })
-    await user.click(trigger)
-    const input = await screen.findByRole('combobox', { name: 'Endpoint Type' })
-    await vi.waitFor(() => expect(input).toHaveFocus())
-    expect(input).toHaveAttribute('aria-expanded', 'false')
+    const { user, input, trigger } = await focusedEndpoint()
     if (expanded) {
       await user.keyboard('{ArrowDown}')
       await screen.findByRole('listbox')
@@ -186,3 +200,77 @@ test.each([false, true])(
     expect(api.get).not.toHaveBeenCalled()
   }
 )
+
+test.each(['type', 'paste', 'arrow', 'select-all'])(
+  'starts a new endpoint search from the focused label: %s',
+  async (mode) => {
+    const { user, input, trigger } = await focusedEndpoint()
+    if (mode === 'arrow') await user.keyboard('{ArrowDown}')
+    if (mode === 'select-all') await user.keyboard('{Control>}a{/Control}')
+    if (mode === 'paste') await user.paste('OpenAI')
+    else await user.keyboard('OpenAI')
+    expect(input).toHaveValue('OpenAI')
+    await vi.waitFor(() =>
+      expect(
+        within(screen.getByRole('listbox')).getAllByRole('option')
+      ).toHaveLength(3)
+    )
+    await user.keyboard('{Escape}')
+    expect(input).toHaveValue('Auto detect (default)')
+    expect(input).toHaveFocus()
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+
+    await user.keyboard('Anthropic')
+    expect(input).toHaveValue('Anthropic')
+    await screen.findByRole('option', { name: 'Anthropic (/v1/messages)' })
+    await user.keyboard('{Escape}{Escape}')
+    await vi.waitFor(() => expect(trigger).toHaveFocus())
+    expect(api.get).not.toHaveBeenCalled()
+  }
+)
+
+test('filtering never replaces a committed endpoint on Escape or blur', async () => {
+  const { user, input } = await focusedEndpoint()
+  const selected = 'Anthropic (/v1/messages)'
+  await user.click(input)
+  await user.click(await screen.findByRole('option', { name: selected }))
+  await vi.waitFor(() => expect(input).toHaveValue(selected))
+  expect(input).toHaveFocus()
+
+  await user.keyboard('OpenAI')
+  expect(input).toHaveValue('OpenAI')
+  await user.keyboard('{Escape}')
+  expect(input).toHaveValue(selected)
+  await user.keyboard('Gemini')
+  expect(input).toHaveValue('Gemini')
+  await user.keyboard('{Escape}')
+  await user.tab()
+  expect(input).toHaveValue(selected)
+  expect(input).not.toHaveFocus()
+  expect(api.get).not.toHaveBeenCalled()
+})
+
+test('leaves endpoint composition and the live filter under native control', async () => {
+  const { input, user } = await focusedEndpoint()
+  expect(input.selectionStart).toBe(0)
+  expect(input.selectionEnd).toBe(input.value.length)
+  fireEvent.compositionStart(input)
+  fireEvent.input(input, {
+    target: { value: 'Open' },
+    inputType: 'insertCompositionText',
+    data: 'Open',
+    isComposing: true,
+  })
+  expect(input).toHaveValue('Open')
+  fireEvent.compositionEnd(input, { data: 'Open' })
+  await user.keyboard('AI')
+  expect(input).toHaveValue('OpenAI')
+  await vi.waitFor(() =>
+    expect(
+      within(screen.getByRole('listbox')).getAllByRole('option')
+    ).toHaveLength(3)
+  )
+  await user.keyboard('{Escape}')
+  expect(input).toHaveValue('Auto detect (default)')
+  expect(api.get).not.toHaveBeenCalled()
+})

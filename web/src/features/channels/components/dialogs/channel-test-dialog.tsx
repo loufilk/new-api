@@ -98,6 +98,37 @@ import type {
 } from '../../types'
 import { useChannels } from '../channels-provider'
 
+// A closed endpoint displays the selected label, not the next search. The
+// input keeps focus when the list closes, so focus alone misses that case.
+function selectEndpointLabel(input: HTMLInputElement | null) {
+  if (!input) return
+  let composing = false
+  const trackComposition = (event: CompositionEvent) => {
+    composing = event.type === 'compositionstart'
+  }
+  const select = () => {
+    if (
+      !composing &&
+      input.ownerDocument.activeElement === input &&
+      input.getAttribute('aria-expanded') === 'false'
+    ) {
+      input.setSelectionRange(0, input.value.length)
+    }
+  }
+  const observer = new MutationObserver(select)
+  observer.observe(input, { attributeFilter: ['aria-expanded'] })
+  input.addEventListener('focus', select)
+  input.addEventListener('compositionstart', trackComposition)
+  input.addEventListener('compositionend', trackComposition)
+  select()
+  return () => {
+    observer.disconnect()
+    input.removeEventListener('focus', select)
+    input.removeEventListener('compositionstart', trackComposition)
+    input.removeEventListener('compositionend', trackComposition)
+  }
+}
+
 // For a closed, required selection, let the dialog own Escape instead of
 // clearing the selection. An expanded list still handles its first Escape.
 function onEndpointKeyDown(
@@ -1040,6 +1071,7 @@ function ChannelTestDialogContent({
             <div className='grid gap-2'>
               <Label htmlFor='endpoint-type'>{t('Endpoint Type')}</Label>
               <Combobox
+                ref={selectEndpointLabel}
                 options={endpointSelectItems}
                 value={endpointType}
                 onValueChange={handleEndpointTypeChange}
