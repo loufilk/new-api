@@ -185,7 +185,10 @@ func TestNativeChatExtendedOutputAccounting(t *testing.T) {
 						assert.Equal(t, 9, usage.PromptTokens)
 						assert.Zero(t, usage.CompletionTokens, "keep the native fact and preserve the reservation for review")
 					case "missing":
-						if tc.audio {
+						if broken != nil {
+							require.Nil(t, usage, "failed native output is not an estimate")
+							assert.False(t, common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens))
+						} else if tc.audio {
 							assert.Nil(t, usage, "neither base64 nor a transcript measures audio usage")
 						} else {
 							require.NotNil(t, usage)

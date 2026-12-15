@@ -221,6 +221,17 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	var responseTextBuilder strings.Builder
 	var toolCount int
 	var wireOutput, audioOutput bool
+	// A failed delivery is not local billing evidence. It can still show
+	// that an upstream prompt-only snapshot did not measure all work.
+	var failedOutput, failedAudio bool
+	noteFailedDelivery := func(data string) {
+		if info.RelayFormat != types.RelayFormatOpenAI || info.RelayMode != relayconstant.RelayModeChatCompletions {
+			return
+		}
+		// Scan past initial text for mixed audio, discarding any collected
+		// deltas instead of appending them to the delivered text estimate.
+		failedOutput, failedAudio = inspectChatOutput(data, &strings.Builder{})
+	}
 	var usage = &dto.Usage{}
 	var lastStreamData string
 	var pendingData string // only terminal candidates need native Chat lookahead
@@ -310,6 +321,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		// Provider usage above survives any subsequent delivery failure.
 		if previousPending != "" {
 			if err := HandleStreamFormat(c, info, previousPending, info.ChannelSetting.ForceFormat, info.ChannelSetting.ThinkingToContent); err != nil {
+				noteFailedDelivery(data)
 				common.SysLog(common.LogText("error handling stream format: %s", err.Error()))
 				formatFailed = true
 				streamFailure = NewStreamResponseError(info, err)
@@ -326,6 +338,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 			return
 		}
 		if err := HandleStreamFormat(c, info, data, info.ChannelSetting.ForceFormat, info.ChannelSetting.ThinkingToContent); err != nil {
+			noteFailedDelivery(data)
 			formatFailed = true
 			streamFailure = NewStreamResponseError(info, err)
 			sr.Stop(streamFailure)
@@ -392,7 +405,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		}
 	}
 
-	if (!containStreamUsage && audioOutput) || (containStreamUsage && usage.CompletionTokens == 0 && (usage.PromptTokens == 0 || hasGeneratedOutput)) {
+	if (!containStreamUsage && (audioOutput || failedAudio)) || (containStreamUsage && usage.CompletionTokens == 0 && (usage.PromptTokens == 0 || hasGeneratedOutput || failedOutput)) {
 		// A terminal event or an early prompt snapshot does not measure later
 		// output. Retain every native fact, but do not settle zero or only the
 		// old prompt after observing work whose quantity is still unavailable.

@@ -154,16 +154,17 @@ func TestOaiStreamDeliveryFailureStopsAllFormatsAndKeepsObservedOutput(t *testin
 				usage, apiErr := OaiStreamHandler(c, info, resp)
 
 				assertStreamDeliveryFailure(t, apiErr, w)
-				require.NotNil(t, usage)
-				assert.Equal(t, 8, usage.PromptTokens)
-				observed := "partial output already observed"
 				if format == types.RelayFormatOpenAI {
-					// Native Chat flushes immediately; the next chunk was never handled.
-					observed = "partial output"
+					require.Nil(t, usage, "no native output frame completed both write and flush")
+					assert.False(t, common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens))
 					assert.True(t, info.FirstDownstreamContentTime.IsZero(), "failed output and role preludes are not TTFT")
+				} else {
+					require.NotNil(t, usage)
+					assert.Equal(t, 8, usage.PromptTokens)
+					observed := "partial output already observed"
+					assert.Equal(t, service.ResponseText2Usage(c, observed, info.UpstreamModelName, 8).CompletionTokens, usage.CompletionTokens)
+					assert.Equal(t, usage.PromptTokens+usage.CompletionTokens, usage.TotalTokens)
 				}
-				assert.Equal(t, service.ResponseText2Usage(c, observed, info.UpstreamModelName, 8).CompletionTokens, usage.CompletionTokens)
-				assert.Equal(t, usage.PromptTokens+usage.CompletionTokens, usage.TotalTokens)
 				assert.True(t, common.GetContextKeyBool(c, constant.ContextKeyStreamErrorHandled))
 				assert.NotContains(t, w.Body.String(), "already observed")
 				assert.NotContains(t, w.Body.String(), "unobserved")
