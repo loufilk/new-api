@@ -175,7 +175,7 @@ func TestGetWalletSummaryAndLedgerExposesRewardAccount(t *testing.T) {
 	assert.Contains(t, body, `"bonus":300`)
 	assert.Contains(t, body, `"reward":400`)
 	assert.NotContains(t, body, `"affiliate"`)
-	assert.Contains(t, body, `"referral_bonus_rate":0.03`)
+	assert.Contains(t, body, `"referral_bonus_rate":0.05`)
 	assert.NotContains(t, body, "freeze_days")
 
 	c, recorder = performWalletRequest(t, http.MethodGet, "/api/user/wallet/ledger?p=1&page_size=10", "", user.Id, common.RoleCommonUser)

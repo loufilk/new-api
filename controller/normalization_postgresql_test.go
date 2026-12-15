@@ -350,7 +350,7 @@ func TestWaffoPancakeNormalizationPostgreSQL(t *testing.T) {
 		_, processErr := model.ProcessAgentCommissionOutbox(context.Background(), 200)
 		require.NoError(t, processErr)
 		// The fixture inviter is an ordinary user without active A07 sales eligibility.
-		expectedReward, err := common.WalletQuotaFromDecimalStrict(decimal.NewFromInt(int64(paid)).Mul(decimal.RequireFromString("0.03")))
+		expectedReward, err := common.WalletQuotaFromDecimalStrict(decimal.NewFromInt(int64(paid)).Mul(decimal.RequireFromString("0.05")))
 		require.NoError(t, err)
 		require.Positive(t, expectedReward)
 
@@ -361,7 +361,7 @@ func TestWaffoPancakeNormalizationPostgreSQL(t *testing.T) {
 		assert.Equal(t, buyer.Id, commissions[0].SourceUserId)
 		assert.Equal(t, paid, commissions[0].PaidQuota)
 		assert.Equal(t, expectedReward, commissions[0].RewardQuota)
-		assert.InDelta(t, 0.03, commissions[0].Rate, 0.000001)
+		assert.InDelta(t, 0.05, commissions[0].Rate, 0.000001)
 
 		var refreshedInviter model.User
 		require.NoError(t, db.Where("id = ?", inviter.Id).First(&refreshedInviter).Error)

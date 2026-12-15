@@ -16,7 +16,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// A07: ordinary 3%, active agent 5%, every qualifying top-up, frozen five days.
+// A07: ordinary 5%, active agent 5%, every qualifying top-up, frozen five days.
 // ---------------------------------------------------------------------------
 
 func setReferralRewardConfig(t *testing.T, enabled bool, rate float64) {
@@ -107,8 +107,8 @@ func TestReferralCommissionEveryOnlineTopUpAwardsFrozenReward(t *testing.T) {
 	require.Len(t, commissions, 4, "每笔成功在线充值都产生返佣")
 	for i, commission := range commissions {
 		assert.Equal(t, 1_000_000, commission.PaidQuota)
-		assert.Equal(t, 30_000, commission.RewardQuota, "第 %d 次充值返佣应为 3%%", i+1)
-		assert.Equal(t, 0.03, commission.Rate)
+		assert.Equal(t, 50_000, commission.RewardQuota, "第 %d 次充值返佣应为 5%%", i+1)
+		assert.Equal(t, 0.05, commission.Rate)
 		assert.Equal(t, model.ReferralCommissionStatusFrozen, commission.Status)
 		assert.Equal(t, model.ReferralReferenceTopUp, commission.ReferenceType)
 		assert.Equal(t, tradeNos[i], commission.ReferenceId)
@@ -120,8 +120,8 @@ func TestReferralCommissionEveryOnlineTopUpAwardsFrozenReward(t *testing.T) {
 	assert.EqualValues(t, 1, fourth, "第四次充值也必须生成返佣记录")
 
 	inviter := getUserBalances(t, 601)
-	assert.Equal(t, 120_000, inviter.AffQuota, "奖励进入待使用收益")
-	assert.Equal(t, 120_000, inviter.AffHistoryQuota, "累计收益同步记录")
+	assert.Equal(t, 200_000, inviter.AffQuota, "奖励进入待使用收益")
+	assert.Equal(t, 200_000, inviter.AffHistoryQuota, "累计收益同步记录")
 	assert.Zero(t, inviter.QuotaReward, "未经划转不得进入可消费余额")
 	assert.Zero(t, inviter.Quota)
 	assertQuotaInvariant(t, inviter)
@@ -142,7 +142,7 @@ func TestReferralCommissionReplayedCallbackDoesNotDoubleAward(t *testing.T) {
 
 	assert.EqualValues(t, 1, countReferralCommissions(t, 603))
 	inviter := getUserBalances(t, 603)
-	assert.Equal(t, 30_000, inviter.AffQuota)
+	assert.Equal(t, 50_000, inviter.AffQuota)
 }
 
 func TestReferralCommissionHistoricalOrdersDoNotCapNewRewardsOrBackfill(t *testing.T) {
@@ -164,7 +164,7 @@ func TestReferralCommissionHistoricalOrdersDoNotCapNewRewardsOrBackfill(t *testi
 	require.NoError(t, model.DB.Where("user_id = ?", 605).Find(&commissions).Error)
 	require.Len(t, commissions, 2, "历史订单不补发，但之后每笔新在线充值均返佣")
 	assert.Equal(t, "REF-HISTORY-3", commissions[0].ReferenceId)
-	assert.Equal(t, 60_000, getUserBalances(t, 605).AffQuota)
+	assert.Equal(t, 100_000, getUserBalances(t, 605).AffQuota)
 }
 
 func TestReferralCommissionExcludesSubscriptionAndBalanceSources(t *testing.T) {
@@ -200,7 +200,7 @@ func TestReferralCommissionExcludesSubscriptionAndBalanceSources(t *testing.T) {
 	}
 
 	assert.EqualValues(t, 3, countReferralCommissions(t, 607), "订阅与余额标记订单不得产生返佣")
-	assert.Equal(t, 90_000, getUserBalances(t, 607).AffQuota)
+	assert.Equal(t, 150_000, getUserBalances(t, 607).AffQuota)
 }
 
 // Only positive online wallet payments can qualify, including old-order shapes.
@@ -238,7 +238,7 @@ func TestReferralCommissionExcludesInvalidPaidEvidence(t *testing.T) {
 	}
 
 	assert.EqualValues(t, 3, countReferralCommissions(t, 631), "只有实际在线充值获得奖励")
-	assert.Equal(t, 90_000, getUserBalances(t, 631).AffQuota)
+	assert.Equal(t, 150_000, getUserBalances(t, 631).AffQuota)
 
 	var invalidAwards int64
 	require.NoError(t, model.DB.Model(&model.ReferralCommission{}).
@@ -317,8 +317,8 @@ func TestReferralCommissionTruncatesFractionalReward(t *testing.T) {
 	var commission model.ReferralCommission
 	require.NoError(t, model.DB.Where("user_id = ?", 613).First(&commission).Error)
 	assert.Equal(t, 50, commission.PaidQuota)
-	assert.Equal(t, 1, commission.RewardQuota, "50×3%=1.5 必须向下取整为 1")
-	assert.Equal(t, 1, getUserBalances(t, 613).AffQuota)
+	assert.Equal(t, 2, commission.RewardQuota, "50×5%=2.5 必须向下取整为 2")
+	assert.Equal(t, 2, getUserBalances(t, 613).AffQuota)
 }
 
 func TestReferralCommissionUsesFixedRateRegardlessOfLegacyConfiguration(t *testing.T) {
@@ -335,7 +335,7 @@ func TestReferralCommissionUsesFixedRateRegardlessOfLegacyConfiguration(t *testi
 	seedPendingOnlineTopUp(t, 616, 2, "REF-ZERO-RATE-1")
 	settleOnlineTopUp(t, "REF-ZERO-RATE-1", 2)
 	assert.EqualValues(t, 2, countReferralCommissions(t, 615))
-	assert.Equal(t, 60_000, getUserBalances(t, 615).AffQuota)
+	assert.Equal(t, 100_000, getUserBalances(t, 615).AffQuota)
 }
 
 // Retired global rates do not override the A07 fixed ordinary/agent rates.
@@ -359,7 +359,7 @@ func TestReferralCommissionIgnoresLegacyRateAndKeepsFixedAward(t *testing.T) {
 		require.NoError(t, model.DB.Where("trade_no = ?", trade).First(&order).Error)
 		assert.Equal(t, common.TopUpStatusSuccess, order.Status)
 		assert.EqualValues(t, 1, countReferralCommissions(t, inviterID))
-		assert.Equal(t, 30_000, getUserBalances(t, inviterID).AffQuota)
+		assert.Equal(t, 50_000, getUserBalances(t, inviterID).AffQuota)
 	}
 }
 
@@ -382,7 +382,7 @@ func TestReferralCommissionMalformedEventPreservesPrincipalAndRetriesOriginalSna
 		drainReferralOutbox(t)
 	}
 	assert.EqualValues(t, 1, countReferralCommissions(t, 690))
-	assert.Equal(t, 30_000, getUserBalances(t, 690).AffQuota)
+	assert.Equal(t, 50_000, getUserBalances(t, 690).AffQuota)
 	assert.Equal(t, 1_000_000, getUserBalances(t, 691).QuotaPaid)
 }
 
@@ -400,12 +400,12 @@ func TestReferralCommissionActiveAgentRateIsSnapshottedBeforePause(t *testing.T)
 	assert.Equal(t, 50_000, getUserBalances(t, 692).AffQuota)
 	seedPendingOnlineTopUp(t, 693, 2, "REF-PAUSED-SNAPSHOT")
 	settleOnlineTopUp(t, "REF-PAUSED-SNAPSHOT", 2)
-	assert.Equal(t, 80_000, getUserBalances(t, 692).AffQuota)
+	assert.Equal(t, 100_000, getUserBalances(t, 692).AffQuota)
 	var rewards []model.ReferralCommission
 	require.NoError(t, model.DB.Where("user_id = ?", 692).Order("id").Find(&rewards).Error)
 	require.Len(t, rewards, 2)
 	assert.Equal(t, .05, rewards[0].Rate)
-	assert.Equal(t, .03, rewards[1].Rate)
+	assert.Equal(t, .05, rewards[1].Rate)
 	for _, reward := range rewards {
 		var order model.TopUp
 		require.NoError(t, model.DB.Where("trade_no = ?", reward.ReferenceId).First(&order).Error)
@@ -479,7 +479,7 @@ func TestReferralCommissionNewFrozenRewardRecoversNegativeBalanceOnlyAfterMaturi
 	require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 680).Update("aff_quota", -10_000).Error)
 	seedPendingOnlineTopUp(t, 681, 2, "REF-RECOVERY")
 	settleOnlineTopUp(t, "REF-RECOVERY", 2)
-	assert.Equal(t, 20_000, getUserBalances(t, 680).AffQuota)
+	assert.Equal(t, 40_000, getUserBalances(t, 680).AffQuota)
 	summary, err := model.GetReferralSummary(680)
 	require.NoError(t, err)
 	assert.EqualValues(t, -10_000, summary.AvailableQuota)
@@ -488,7 +488,7 @@ func TestReferralCommissionNewFrozenRewardRecoversNegativeBalanceOnlyAfterMaturi
 	require.NoError(t, model.DB.Model(&model.ReferralCommission{}).Where("user_id = ?", 680).Update("matures_at", common.GetTimestamp()-1).Error)
 	summary, err = model.GetReferralSummary(680)
 	require.NoError(t, err)
-	assert.EqualValues(t, 20_000, summary.AvailableQuota)
+	assert.EqualValues(t, 40_000, summary.AvailableQuota)
 }
 
 func TestReferralCommissionConcurrentInviteesAtAffBoundary(t *testing.T) {
@@ -497,7 +497,7 @@ func TestReferralCommissionConcurrentInviteesAtAffBoundary(t *testing.T) {
 	seedReferralUser(t, 641, 0, common.UserStatusEnabled)
 	seedReferralUser(t, 642, 641, common.UserStatusEnabled)
 	seedReferralUser(t, 643, 641, common.UserStatusEnabled)
-	require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 641).Update("aff_quota", common.MaxWalletQuota-30_000).Error)
+	require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 641).Update("aff_quota", common.MaxWalletQuota-50_000).Error)
 	errs := make(chan error, 2)
 	for i := range 2 {
 		trade := fmt.Sprintf("REF-BOUNDARY-%d", i)
@@ -514,7 +514,7 @@ func TestReferralCommissionConcurrentInviteesAtAffBoundary(t *testing.T) {
 	assert.EqualValues(t, 1, countReferralCommissions(t, 641))
 	inviter := getUserBalances(t, 641)
 	assert.Equal(t, common.MaxWalletQuota, inviter.AffQuota)
-	assert.Equal(t, 30_000, inviter.AffHistoryQuota)
+	assert.Equal(t, 50_000, inviter.AffHistoryQuota)
 	var pending int64
 	require.NoError(t, model.DB.Model(&model.AgentCommissionOutbox{}).Where("status = ?", "failed").Count(&pending).Error)
 	assert.EqualValues(t, 1, pending)
@@ -540,7 +540,7 @@ func TestReferralCommissionManualCompleteTopUpDoesNotAwardOrCount(t *testing.T) 
 		settleOnlineTopUp(t, tradeNo, 2)
 	}
 	assert.EqualValues(t, 3, countReferralCommissions(t, 645), "管理员补单不产生在线邀请返利")
-	assert.Equal(t, 90_000, getUserBalances(t, 645).AffQuota)
+	assert.Equal(t, 150_000, getUserBalances(t, 645).AffQuota)
 }
 
 // 账本幂等重放（例如订单状态被修复后重放历史充值）不得补发返佣。
@@ -570,13 +570,13 @@ func TestReferralCommissionZeroRewardAfterTruncationStillTopsUp(t *testing.T) {
 	seedReferralUser(t, 650, 649, common.UserStatusEnabled)
 
 	previousUnit := common.QuotaPerUnit
-	common.QuotaPerUnit = 20
+	common.QuotaPerUnit = 19
 	t.Cleanup(func() { common.QuotaPerUnit = previousUnit })
 	seedPendingOnlineTopUp(t, 650, 1, "REF-TINY-REWARD")
 	settleOnlineTopUp(t, "REF-TINY-REWARD", 1)
 
 	assert.Zero(t, countReferralCommissions(t, 649), "向下取整为 0 时不生成凭证")
-	assert.Equal(t, 20, getUserBalances(t, 650).QuotaPaid)
+	assert.Equal(t, 19, getUserBalances(t, 650).QuotaPaid)
 	assert.Zero(t, getUserBalances(t, 649).AffQuota)
 }
 
@@ -607,7 +607,7 @@ func TestReferralCommissionConcurrentTopUpsEachAwardOnce(t *testing.T) {
 
 	drainReferralOutbox(t)
 	assert.EqualValues(t, 5, countReferralCommissions(t, 623), "每笔并发订单分别返佣一次")
-	assert.Equal(t, 150_000, getUserBalances(t, 623).AffQuota)
+	assert.Equal(t, 250_000, getUserBalances(t, 623).AffQuota)
 }
 
 func TestReferralCommissionTransferMakesRewardSpendableOnNonBonusModel(t *testing.T) {
@@ -616,14 +616,14 @@ func TestReferralCommissionTransferMakesRewardSpendableOnNonBonusModel(t *testin
 	seedReferralUser(t, 625, 0, common.UserStatusEnabled)
 	seedReferralUser(t, 626, 625, common.UserStatusEnabled)
 
-	// Each $20 ordinary-inviter top-up earns 300,000 quota (3%).
+	// Each $20 ordinary-inviter top-up earns 500,000 quota (5%).
 	for i := 1; i <= 3; i++ {
 		tradeNo := fmt.Sprintf("REF-TRANSFER-%d", i)
 		seedPendingOnlineTopUp(t, 626, 20, tradeNo)
 		settleOnlineTopUp(t, tradeNo, 20)
 	}
 	inviter := getUserBalances(t, 625)
-	require.Equal(t, 900_000, inviter.AffQuota)
+	require.Equal(t, 1_500_000, inviter.AffQuota)
 	_, err := model.TransferAffQuota(625, 500_000, "referral-before-maturity")
 	require.ErrorIs(t, err, model.ErrLedgerInsufficientBalance)
 	require.NoError(t, model.DB.Model(&model.ReferralCommission{}).Where("user_id = ?", 625).Update("matures_at", common.GetTimestamp()-1).Error)
@@ -636,10 +636,10 @@ func TestReferralCommissionTransferMakesRewardSpendableOnNonBonusModel(t *testin
 	require.False(t, result.Replayed)
 
 	inviter = getUserBalances(t, 625)
-	assert.Equal(t, 400_000, inviter.AffQuota)
+	assert.Equal(t, 1_000_000, inviter.AffQuota)
 	assert.Equal(t, 500_000, inviter.QuotaPaid)
 	assert.Zero(t, inviter.QuotaReward)
-	assert.Equal(t, 900_000, inviter.AffHistoryQuota)
+	assert.Equal(t, 1_500_000, inviter.AffHistoryQuota)
 
 	// Transferred paid funds can cover non-bonus models.
 	seedBonusEligibleModel(t, "referral-non-bonus-model", boolPtr(false))

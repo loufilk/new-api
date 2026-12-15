@@ -27,7 +27,7 @@ const (
 	// ReferralReferenceTopUp 是唯一合格返佣来源：成功在线余额充值。
 	ReferralReferenceTopUp                  = "topup"
 	ReferralCommissionFreezeSeconds   int64 = 5 * 24 * 60 * 60
-	ReferralOrdinaryRate                    = 0.03
+	ReferralOrdinaryRate                    = 0.05
 	ReferralAgentRate                       = 0.05
 	ReferralCommissionStatusFrozen          = "frozen"
 	ReferralCommissionStatusReleased        = "released"
@@ -67,8 +67,8 @@ func (ReferralCommission) TableName() string {
 }
 
 // RecordReferralCommissionForTopUpTx creates one five-day frozen reward for a
-// qualifying online top-up. Ordinary inviters receive 3%; active agents receive
-// 5%. Rewards are uncapped and remain in aff_quota until transferred.
+// qualifying online top-up. Ordinary inviters and active agents both receive 5%.
+// Rewards are uncapped and remain in aff_quota until transferred.
 //
 // 只有 reason=LedgerReasonTopup（真实在线支付回调）才产生奖励；管理员补单的
 // admin_topup 直接跳过。奖励计算或邀请人余额异常（负值、超过钱包上限）返回错误，

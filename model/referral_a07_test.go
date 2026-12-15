@@ -39,10 +39,16 @@ func TestReferralA07OnlineTopupsAreUncappedAndSnapshotAgentStatus(t *testing.T) 
 	var rewards []ReferralCommission
 	require.NoError(t, DB.Order("id").Find(&rewards).Error)
 	require.Len(t, rewards, 5)
-	for i, rate := range []float64{0.03, 0.05, 0.03, 0.03, 0.05} {
+	for i, qualification := range []string{"ordinary", "agent", "ordinary", "ordinary", "agent"} {
 		var order TopUp
 		require.NoError(t, DB.Where("trade_no = ?", rewards[i].ReferenceId).First(&order).Error)
-		assert.Equal(t, rate, rewards[i].Rate)
+		var event AgentCommissionOutbox
+		require.NoError(t, DB.Where("kind = ? AND reference_id = ?", "payment", order.TradeNo).First(&event).Error)
+		var snapshot agentCommissionPaymentSnapshot
+		require.NoError(t, common.UnmarshalJsonStr(event.Payload, &snapshot))
+		assert.Equal(t, qualification, snapshot.Qualification)
+		assert.Equal(t, 0.05, rewards[i].Rate)
+		assert.Equal(t, rewards[i].PaidQuota/20, rewards[i].RewardQuota)
 		assert.Equal(t, ReferralCommissionStatusFrozen, rewards[i].Status)
 		assert.Equal(t, order.CompleteTime+ReferralCommissionFreezeSeconds, rewards[i].MaturesAt)
 	}

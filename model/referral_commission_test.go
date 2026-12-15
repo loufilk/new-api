@@ -78,5 +78,5 @@ func TestRecordReferralCommissionRequiresValidPaidEvidence(t *testing.T) {
 	var legacyCommissions int64
 	require.NoError(t, DB.Model(&ReferralCommission{}).Where("user_id = ? AND reference_id = ?", 701, legacyTradeNo).Count(&legacyCommissions).Error)
 	assert.EqualValues(t, 1, legacyCommissions)
-	assert.Equal(t, 30_000, getUserBalances(t, 701).AffQuota)
+	assert.Equal(t, 50_000, getUserBalances(t, 701).AffQuota)
 }

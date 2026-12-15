@@ -143,11 +143,11 @@ func TestReferralPostgreSQLCommissionConcurrentAwardsAndBoundary(t *testing.T) {
 	}
 	drainReferralOutbox(t)
 	assert.EqualValues(t, 5, countReferralPGCommissions(t, 8301), "五笔充值分别奖励一次")
-	assert.Equal(t, 150_000, getUserBalances(t, 8301).AffQuota)
+	assert.Equal(t, 250_000, getUserBalances(t, 8301).AffQuota)
 	assert.Equal(t, 5_000_000, getUserBalances(t, 8302).QuotaPaid, "充值本身必须全部入账")
 
 	// 场景二：两笔本金均成功；邀请人上限只允许一笔返佣，另一笔保留重试。
-	seedReferralPGUser(t, 8303, 0, common.MaxWalletQuota-30_000, 0)
+	seedReferralPGUser(t, 8303, 0, common.MaxWalletQuota-50_000, 0)
 	seedReferralPGUser(t, 8304, 8303, 0, 0)
 	seedReferralPGUser(t, 8305, 8303, 0, 0)
 	seedPendingOnlineTopUp(t, 8304, 2, "PG-BOUNDARY-1")
