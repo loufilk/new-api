@@ -19,11 +19,18 @@ func quotaReminderKey(userId int) string {
 	return fmt.Sprintf("quota_reminded:%d", userId)
 }
 
-// This fork writes every wallet mutation transactionally to the ledger.
-// Redis can still contain an admission snapshot; never add pending estimates.
+// Strict reservations debit users.quota before they become settled spending.
+// Their versioned owners and wallet mutations commit together, so add back
+// only still-open wallet holds. One statement keeps both reads on the same
+// snapshot while another request settles or refunds. Redis admission estimates
+// never enter this balance, and terminal owners no longer contribute a hold.
 func GetSettledUserQuota(userId int) (int, error) {
+	holds := DB.Model(&BillingFinalization{}).Select("COALESCE(SUM(source_held), 0)").
+		Where("user_id = ? AND source = ? AND state IN ?", userId, "wallet", []string{
+			BillingHeld, BillingDeliveryUnknown, BillingSettlementReview, BillingRefundReady, BillingRefundReview,
+		})
 	var account User
-	err := DB.Select("quota").First(&account, userId).Error
+	err := DB.Select("quota + (?) AS quota", holds).First(&account, userId).Error
 	return account.Quota, err
 }
 
@@ -84,6 +91,7 @@ func rearmWalletQuotaReminderIfRecovered(userId int) {
 }
 
 // OnSpeedWalletSettlement is installed at startup by the notification service.
-// The post-commit callback sees the serialized before/after pair, never holds,
-// duplicate events, failed transactions or subscription charges.
+// The post-commit callback sees the serialized spendable before/after pair,
+// which may include retained strict holds during a hot mode handover. Duplicate
+// events, failed transactions and subscription charges do not trigger it.
 var OnSpeedWalletSettlement func(user User, before int64)

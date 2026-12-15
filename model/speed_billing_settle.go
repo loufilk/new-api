@@ -96,6 +96,9 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 			channels[id] += quota
 		}
 		publishSpeedBillingCommit(ctx, committed)
+		if common.QuotaRemindEnabled && committed.walletUse < 0 && committed.result.Applied > 0 {
+			rearmWalletQuotaReminderIfRecovered(userID)
+		}
 		if notify := OnSpeedWalletSettlement; notify != nil && common.QuotaRemindEnabled && committed.walletUse > 0 && committed.result.Applied > 0 {
 			notify(committed.user, int64(committed.user.Quota)+committed.walletUse)
 		}

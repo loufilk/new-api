@@ -587,15 +587,20 @@ func init() {
 	model.OnSpeedWalletSettlement = notifySpeedWalletSettlement
 }
 
-// The PG wallet lock serializes overlapping batches. Exactly one committed
-// batch crosses the threshold, even across multiple settlement processes.
-func notifySpeedWalletSettlement(user model.User, before int64) {
+// A hot handover can leave strict reservations in the spendable balance.
+// Resolve the settled balance after COMMIT, outside the financial row lock,
+// and share the reminder latch with strict settlements.
+func notifySpeedWalletSettlement(user model.User, _ int64) {
 	setting := user.GetSetting()
-	if !quotaReminderDue(setting, before, int64(user.Quota)) {
+	threshold, on := quotaReminderThreshold(setting)
+	if !on || user.Id <= 0 || float64(user.Quota) >= threshold {
 		return
 	}
 	gopool.Go(func() {
-		sendWalletQuotaReminder(user.Id, user.Email, setting, user.Quota, false)
+		balance, due := walletQuotaReminderDue(user.Id, threshold)
+		if due {
+			sendWalletQuotaReminder(user.Id, user.Email, setting, balance, true)
+		}
 	})
 }
 

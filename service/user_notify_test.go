@@ -4,19 +4,25 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/system_setting"
+	"github.com/alicebob/miniredis/v2"
+	"github.com/bytedance/gopkg/util/gopool"
 
 	"github.com/glebarez/sqlite"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -95,6 +101,157 @@ func TestQuotaReminderFiresOncePerDrop(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
+}
+
+func TestWalletQuotaReminderExcludesConcurrentStrictHolds(t *testing.T) {
+	if os.Getenv("TEST_SERVICE_POSTGRES_DSN") == "" {
+		t.Skip("requires disposable loopback PostgreSQL 18.6/18.7")
+	}
+	a := currentRefundSession(t, "quota-notice-a", 100)
+	userID := a.relayInfo.UserId
+	previousEnabled, previousThreshold := common.QuotaRemindEnabled, common.QuotaRemindThreshold
+	common.QuotaRemindEnabled, common.QuotaRemindThreshold = true, 1000
+	t.Cleanup(func() {
+		require.NoError(t, model.ClearWalletQuotaReminder(userID))
+		common.QuotaRemindEnabled, common.QuotaRemindThreshold = previousEnabled, previousThreshold
+	})
+	_, err := model.CreditQuota(model.LedgerEntry{UserId: userID, Account: model.AccountPaid,
+		Delta: 500, Reason: model.LedgerReasonAdminAdd, ReferenceType: "quota-reminder-test", ReferenceId: "initial-credit"})
+	require.NoError(t, err)
+	startRequest := func(request string, amount int) *BillingSession {
+		c, info := lifecycleRequest(t, a, request)
+		info.ForcePreConsume = true
+		s, apiErr := NewBillingSession(c, info, amount)
+		require.Nil(t, apiErr)
+		require.NotNil(t, s)
+		return s
+	}
+	b := startRequest("quota-notice-b", 600)
+	require.NoError(t, a.Settle(100))
+	assertUserBalances(t, userID, 0, 800, 0)
+	balance, due := walletQuotaReminderDue(userID, 1000)
+	assert.Equal(t, 1400, balance, "B's temporary debit is not settled spending")
+	assert.False(t, due)
+
+	owner := lifecycleOwner(t, b.relayInfo.RequestId)
+	_, err = model.RequestBillingRefund(t.Context(), owner)
+	require.NoError(t, err)
+	applied, err := model.ApplyBillingRefund(t.Context(), owner.RequestID)
+	require.NoError(t, err)
+	require.True(t, applied)
+	assertUserBalances(t, userID, 0, 1400, 0)
+	balance, due = walletQuotaReminderDue(userID, 1000)
+	assert.Equal(t, 1400, balance, "refund does not change the settled balance")
+	assert.False(t, due)
+
+	c := startRequest("quota-notice-c", 500)
+	balance, due = walletQuotaReminderDue(userID, 1000)
+	assert.Equal(t, 1400, balance)
+	assert.False(t, due, "reserving below the threshold does not send a reminder")
+	require.NoError(t, c.Settle(500))
+	balance, due = walletQuotaReminderDue(userID, 1000)
+	assert.Equal(t, 900, balance)
+	assert.True(t, due, "settlement below the threshold claims the reminder")
+	_, due = walletQuotaReminderDue(userID, 1000)
+	assert.False(t, due, "one reminder per drop")
+
+	d := startRequest("quota-notice-d", 400)
+	_, err = model.CreditQuota(model.LedgerEntry{UserId: userID, Account: model.AccountPaid,
+		Delta: 200, Reason: model.LedgerReasonAdminAdd, ReferenceType: "quota-reminder-test", ReferenceId: "rearm-credit"})
+	require.NoError(t, err)
+	assertUserBalances(t, userID, 0, 700, 0)
+	require.NoError(t, d.Settle(400))
+	balance, due = walletQuotaReminderDue(userID, 1000)
+	assert.Equal(t, 700, balance)
+	assert.True(t, due, "credit rearms at settled balance 1100 while D still holds 400")
+}
+
+func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
+	if os.Getenv("TEST_SERVICE_POSTGRES_DSN") == "" {
+		t.Skip("requires disposable loopback PostgreSQL 18.6/18.7")
+	}
+	s := currentRefundSession(t, "quota-notice-retained-strict", 400)
+	userID := s.relayInfo.UserId
+	require.NoError(t, model.MigrateSpeedBilling(model.DB))
+	// Use the shared Redis latch and avoid the process-lifetime cleanup worker
+	// of the in-memory notification rate limiter in this finite callback test.
+	previousRedis, previousRDB := common.RedisEnabled, common.RDB
+	redisServer := miniredis.RunT(t)
+	redisClient := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
+	common.RedisEnabled, common.RDB = true, redisClient
+	previousEnabled, previousThreshold := common.QuotaRemindEnabled, common.QuotaRemindThreshold
+	previousClient, previousWorker := httpClient, system_setting.WorkerUrl
+	previousNotifyLimit := constant.NotifyLimitCount
+	fetch := system_setting.GetFetchSetting()
+	previousFetch := *fetch
+	common.QuotaRemindEnabled, common.QuotaRemindThreshold = true, 1000
+	constant.NotifyLimitCount = 100
+	fetch.EnableSSRFProtection = false
+	t.Cleanup(func() {
+		require.NoError(t, model.ClearWalletQuotaReminder(userID))
+		common.RedisEnabled, common.RDB = previousRedis, previousRDB
+		require.NoError(t, redisClient.Close())
+		common.QuotaRemindEnabled, common.QuotaRemindThreshold = previousEnabled, previousThreshold
+		httpClient, system_setting.WorkerUrl = previousClient, previousWorker
+		constant.NotifyLimitCount = previousNotifyLimit
+		*fetch = previousFetch
+		for _, entity := range []any{&model.SpeedBillingReceipt{}, &model.SpeedBillingUsageBucket{}} {
+			require.NoError(t, model.DB.Where("user_id = ?", userID).Delete(entity).Error)
+		}
+		model.InvalidateSpeedBillingAccount(userID)
+	})
+
+	var mutex sync.Mutex
+	var received []WebhookPayload
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload WebhookPayload
+		if err := common.DecodeJson(r.Body, &payload); err == nil {
+			mutex.Lock()
+			received = append(received, payload)
+			mutex.Unlock()
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+	httpClient, system_setting.WorkerUrl = server.Client(), ""
+	setting, err := common.Marshal(dto.UserSetting{NotifyType: dto.NotifyTypeWebhook, WebhookUrl: server.URL, Language: "en"})
+	require.NoError(t, err)
+	require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", userID).Update("setting", string(setting)).Error)
+	_, err = model.CreditQuota(model.LedgerEntry{UserId: userID, Account: model.AccountPaid,
+		Delta: 500, Reason: model.LedgerReasonAdminAdd, ReferenceType: "quota-reminder-test", ReferenceId: "speed-initial-credit"})
+	require.NoError(t, err)
+	channel := model.Channel{Name: "quota-notice-speed"}
+	require.NoError(t, model.DB.Create(&channel).Error)
+
+	for _, step := range []struct {
+		name, request string
+		charge        int
+		adjustment    bool
+		wantReminders int
+	}{
+		{"above-threshold", "above-threshold", 200, false, 0},
+		{"cross-threshold", "cross-threshold", 450, false, 1},
+		{"remain-below", "remain-below", 10, false, 1},
+		{"refund-crossing", "cross-threshold", -450, true, 1},
+		{"cross-again", "cross-again", 400, false, 2},
+	} {
+		event := model.SpeedBillingEvent{EventID: "quota-notice:" + step.name, RequestID: "quota-notice-" + step.request,
+			UserID: userID, TokenID: s.relayInfo.TokenId, ChannelID: channel.Id, FundingSource: "wallet",
+			Quota: step.charge, Adjustment: step.adjustment, ModelName: s.relayInfo.OriginModelName,
+			Group: "default", CreatedAt: common.GetTimestamp()}
+		result, settleErr := model.SettleSpeedBillingBatch(t.Context(), []model.SpeedBillingEvent{event})
+		require.NoError(t, settleErr)
+		require.Equal(t, 1, result.Applied)
+		require.Eventually(t, func() bool { return gopool.WorkerCount() == 0 }, 5*time.Second, time.Millisecond)
+		mutex.Lock()
+		assert.Len(t, received, step.wantReminders, step.name)
+		mutex.Unlock()
+	}
+	mutex.Lock()
+	defer mutex.Unlock()
+	require.Len(t, received, 2)
+	assert.Contains(t, received[0].Content, logger.FormatQuota(850), "the notice shows settled quota, excluding the retained strict hold")
+	assert.Contains(t, received[1].Content, logger.FormatQuota(890), "a speed refund rearms the next settled drop")
 }
 
 // Channel notices go to every enabled administrator whose channel switch is
