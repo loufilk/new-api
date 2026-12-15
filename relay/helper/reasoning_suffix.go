@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/requestplugin"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -62,6 +64,10 @@ func ApplyReasoningModelSuffix(c *gin.Context, info *relaycommon.RelayInfo, outb
 	}
 	if info.ChannelMeta != nil {
 		info.UpstreamModelName = selected.base
+		if c != nil && info.IsModelMapped {
+			// Provider errors refer to the normalized model sent on this attempt.
+			common.SetContextKey(c, constant.ContextKeyErrorUpstreamModel, selected.base)
+		}
 	}
 
 	// A request plugin's reasoning.set applies as an @effort modifier does.

@@ -11,9 +11,45 @@ import (
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
+
+func TestA6ProviderDiagnosticHidesLowCreditBalance(t *testing.T) {
+	for _, message := range []string{
+		"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
+		"Your credit balance is exhausted.",
+		"Credit balance depleted. Please purchase credits.",
+	} {
+		t.Run(message, func(t *testing.T) {
+			body, err := common.Marshal(gin.H{"error": gin.H{"type": "invalid_request_error", "message": message}})
+			require.NoError(t, err)
+			c, e := responseError(t, 400, string(body))
+			original := e.Error()
+			// A generic invalid_request_error from another provider keeps its diagnostic.
+			assert.Equal(t, message+" (request id: local-01)", privacy.ClientOpenAIError(c, e).Message)
+			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://api.a6api.vip")
+			want := "Service temporarily unavailable. Please try again later. (request id: local-01)"
+			chat := privacy.ClientOpenAIError(c, e)
+			assert.Equal(t, "server_error", chat.Type)
+			assert.Equal(t, "server_error", chat.Code)
+			assert.Equal(t, want, chat.Message)
+			assert.Equal(t, types.ClaudeError{Message: want, Type: "api_error"}, privacy.ClientClaudeError(c, e))
+			gemini := privacy.ClientGeminiError(c, e)["error"].(gin.H)
+			assert.Equal(t, want, gemini["message"])
+			assert.Equal(t, 400, gemini["code"])
+			assert.Equal(t, 400, e.StatusCode)
+			assert.Equal(t, original, e.Error())
+
+			common.SetContextKey(c, constant.ContextKeyChannelTest, true)
+			assert.Contains(t, privacy.ClientClaudeError(c, e).Message, message)
+			common.SetContextKey(c, constant.ContextKeyChannelTest, false)
+			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://other.example")
+			assert.Equal(t, message+" (request id: local-01)", privacy.ClientOpenAIError(c, e).Message)
+		})
+	}
+}
 
 func TestA6ProviderDiagnosticHidesMerchantAndQuotaOnly(t *testing.T) {
 	for _, status := range []int{400, 403, 429, 502, 503, 504} {
@@ -53,6 +89,7 @@ func TestA6ProviderDiagnosticPreservesActionableCause(t *testing.T) {
 		{"invalid_request", "上游说明：InferHub.100.400: The request param is invalid", "The request param is invalid"},
 		{"invalid_request", "max_tokens: Field required", "max_tokens: Field required"},
 		{"invalid_request_error", "Invalid signature in thinking block", "Invalid signature in thinking block"},
+		{"invalid_request_error", "Input field 'credit_balance' must be a number", "Input field 'credit_balance' must be a number"},
 		{"fixed_merchant_unavailable", "商家不可用。上游说明：Tool 'nope' not found in provided tools", "Tool 'nope' not found in provided tools"},
 		{"context_length_exceeded", "maximum context length exceeded", "maximum context length exceeded"},
 	} {
@@ -91,11 +128,14 @@ func TestA6ProviderDiagnosticSSE(t *testing.T) {
 		`{"type":"error","code":"fixed_merchant_unavailable","message":"internal vendor error"}`,
 		`{"type":"response.failed","sequence_number":18,"response":{"error":{"type":"fixed_merchant_circuit_open","message":"x"}}}`,
 		`{"type":"error","error":{"type":"token_quota_exhausted","message":"internal"}}`,
+		`{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}`,
+		`{"type":"response.failed","sequence_number":19,"response":{"error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}}`,
 	} {
 		s := string(privacy.SanitizeClientPayload(c, []byte(frame)))
 		require.NotContains(t, s, "merchant")
 		require.NotContains(t, s, "quota")
 		require.NotContains(t, s, "internal")
+		require.NotContains(t, s, "credit")
 		require.Contains(t, s, "Service temporarily unavailable")
 		require.Equal(t, gjson.Get(frame, "type").Str, gjson.Get(s, "type").Str)
 		require.Equal(t, 1, strings.Count(s, "edge-1"))

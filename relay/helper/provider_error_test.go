@@ -11,14 +11,75 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/pkg/privacy"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
+
+func TestProviderDiagnosticMappedModelAfterNormalization(t *testing.T) {
+	global := model_setting.GetGlobalSettings()
+	claude := model_setting.GetClaudeSettings()
+	oldPassThrough, oldAdapter := global.PassThroughRequestEnabled, claude.ThinkingAdapterEnabled
+	t.Cleanup(func() {
+		global.PassThroughRequestEnabled = oldPassThrough
+		claude.ThinkingAdapterEnabled = oldAdapter
+	})
+	claude.ThinkingAdapterEnabled = true
+	for _, tc := range []struct {
+		name, requested, mapped, wire, visible string
+		passThrough                            bool
+	}{
+		{name: "legacy suffix", requested: "public-model", mapped: "claude-3-7-sonnet-thinking", wire: "claude-3-7-sonnet", visible: "***"},
+		{name: "explicit modifier", requested: "public-model", mapped: "claude-sonnet-4-5@effort:high", wire: "claude-sonnet-4-5", visible: "***"},
+		{name: "requested model contains wire model", requested: "claude-3-7-sonnet-custom", mapped: "claude-3-7-sonnet-thinking", wire: "claude-3-7-sonnet", visible: "***"},
+		{name: "requested model is wire model", requested: "claude-3-7-sonnet", mapped: "claude-3-7-sonnet-thinking", wire: "claude-3-7-sonnet", visible: "claude-3-7-sonnet"},
+		{name: "pass through", requested: "public-model", mapped: "claude-3-7-sonnet-thinking", wire: "claude-3-7-sonnet-thinking", visible: "***", passThrough: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			global.PassThroughRequestEnabled = tc.passThrough
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+			c.Set(common.RequestIdKey, "mapped-01")
+			common.SetContextKey(c, constant.ContextKeyOriginalModel, tc.requested)
+			mapping, err := common.Marshal(map[string]string{tc.requested: tc.mapped})
+			require.NoError(t, err)
+			common.SetContextKey(c, constant.ContextKeyChannelModelMapping, string(mapping))
+			request := &dto.ClaudeRequest{Model: tc.requested}
+			info := &relaycommon.RelayInfo{OriginModelName: tc.requested, Request: request, ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: tc.requested}}
+			require.NoError(t, helper.ModelMappedHelper(c, info, request))
+			require.NoError(t, helper.ApplyReasoningModelSuffix(c, info, request))
+			assert.Equal(t, tc.wire, request.Model)
+			message := "model: " + tc.wire + "; requested: " + tc.requested
+			e := types.WithProviderClaudeError(types.ClaudeError{Type: "not_found_error", Message: message}, http.StatusNotFound)
+			want := "model: " + tc.visible + "; requested: " + tc.requested + " (request id: mapped-01)"
+			assert.Equal(t, want, privacy.ClientClaudeError(c, e).Message)
+			assert.Equal(t, want, privacy.ClientOpenAIError(c, e).Message)
+			assert.Contains(t, e.Error(), message)
+			assert.Equal(t, http.StatusNotFound, e.StatusCode)
+
+			common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+			frame, err := common.Marshal(gin.H{"type": "error", "error": gin.H{"type": "not_found_error", "message": message}})
+			require.NoError(t, err)
+			assert.Equal(t, want, gjson.GetBytes(privacy.SanitizeClientPayload(c, frame), "error.message").Str)
+
+			// A reroute rebinds the channel and clears the preceding mapping.
+			common.SetContextKey(c, constant.ContextKeyChannelModelMapping, "{}")
+			info.InitChannelMeta(c)
+			require.NoError(t, helper.ModelMappedHelper(c, info, request))
+			require.NoError(t, helper.ApplyReasoningModelSuffix(c, info, request))
+			e = types.WithProviderClaudeError(types.ClaudeError{Type: "not_found_error", Message: "model: " + tc.requested}, http.StatusNotFound)
+			assert.Equal(t, "model: "+tc.requested+" (request id: mapped-01)", privacy.ClientClaudeError(c, e).Message)
+		})
+	}
+}
 
 func responseError(t *testing.T, status int, body string) (*gin.Context, *types.NewAPIError) {
 	t.Helper()

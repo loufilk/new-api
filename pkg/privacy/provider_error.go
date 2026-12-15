@@ -50,8 +50,14 @@ func providerText(c *gin.Context, raw, fallback string) string {
 			text = strings.ReplaceAll(text, value, "***")
 		}
 	}
-	if upstream := common.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel); upstream != "" && upstream != RequestedModel(c) {
-		text = strings.ReplaceAll(text, upstream, "***")
+	requested := RequestedModel(c)
+	if upstream := common.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel); upstream != "" && upstream != requested {
+		if strings.Contains(requested, upstream) {
+			// The public alias may contain the private base model as a prefix.
+			text = strings.NewReplacer(requested, requested, upstream, "***").Replace(text)
+		} else {
+			text = strings.ReplaceAll(text, upstream, "***")
+		}
 	}
 	// Strip credentials before projecting the message, including provider keys
 	// echoed without their usual prefix. Preserve structured parameter paths.
