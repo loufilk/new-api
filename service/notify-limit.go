@@ -36,7 +36,7 @@ func startCleanupTask() {
 			notifyLimitStore.Range(func(key, value any) bool {
 				if limit, ok := value.(limitCount); ok {
 					if now.Sub(limit.Timestamp) >= getDuration() {
-						notifyLimitStore.Delete(key)
+						notifyLimitStore.CompareAndDelete(key, limit)
 					}
 				}
 				return true
@@ -75,28 +75,26 @@ func checkMemoryLimit(userId int, notifyType string) (bool, error) {
 	cleanupOnce.Do(startCleanupTask)
 
 	key := fmt.Sprintf("%d:%s", userId, notifyType)
-	now := time.Now()
+	return claimNotificationWindow(&notifyLimitStore, key, time.Now(), getDuration(), constant.NotifyLimitCount), nil
+}
 
-	// Get current limit count or initialize new one
-	var currentLimit limitCount
-	if value, ok := notifyLimitStore.Load(key); ok {
-		currentLimit = value.(limitCount)
-		// Check if the entry has expired
-		if now.Sub(currentLimit.Timestamp) >= getDuration() {
-			currentLimit = limitCount{Count: 0, Timestamp: now}
+// Crossings can be published by concurrent post-commit workers. A Load/Store
+// pair loses increments, and cleanup must not delete a freshly rearmed window.
+func claimNotificationWindow(store *sync.Map, key string, now time.Time, duration time.Duration, maxCount int) bool {
+	first := limitCount{Count: 1, Timestamp: now}
+	for {
+		value, loaded := store.LoadOrStore(key, first)
+		if !loaded {
+			return first.Count <= maxCount
 		}
-	} else {
-		currentLimit = limitCount{Count: 0, Timestamp: now}
+		current := value.(limitCount)
+		next := first
+		if now.Sub(current.Timestamp) < duration {
+			next = current
+			next.Count++
+		}
+		if store.CompareAndSwap(key, current, next) {
+			return next.Count <= maxCount
+		}
 	}
-
-	// Increment count
-	currentLimit.Count++
-
-	// Check against limits
-	limit := constant.NotifyLimitCount
-
-	// Store updated count
-	notifyLimitStore.Store(key, currentLimit)
-
-	return currentLimit.Count <= limit, nil
 }

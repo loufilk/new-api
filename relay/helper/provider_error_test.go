@@ -100,6 +100,8 @@ func TestProviderDiagnosticAdaptorModelNames(t *testing.T) {
 		{"Volcengine", "deepseek-site", "deepseek-chat-thinking", "deepseek-chat", "deepseek", constant.ChannelTypeVolcEngine, &volcengine.Adaptor{}, false},
 		{"Azure", "gpt-4", "gpt-4.1", "gpt-41", "gpt", constant.ChannelTypeAzure, &openai.Adaptor{}, true},
 		{"Vertex", "claude-site", "claude-sonnet-4-20250514", "claude-sonnet-4@20250514", "claude", constant.ChannelTypeVertexAi, &vertex.Adaptor{}, true},
+		{"Azure direct", "gpt-4.1", "", "gpt-41", "gpt", constant.ChannelTypeAzure, &openai.Adaptor{}, true},
+		{"Vertex direct", "claude-sonnet-4-20250514", "", "claude-sonnet-4@20250514", "claude", constant.ChannelTypeVertexAi, &vertex.Adaptor{}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -107,9 +109,11 @@ func TestProviderDiagnosticAdaptorModelNames(t *testing.T) {
 			c.Set(common.RequestIdKey, "mapped-02")
 			common.SetContextKey(c, constant.ContextKeyOriginalModel, tc.requested)
 			common.SetContextKey(c, constant.ContextKeyChannelName, tc.label)
-			mapping, err := common.Marshal(map[string]string{tc.requested: tc.mapped})
-			require.NoError(t, err)
-			common.SetContextKey(c, constant.ContextKeyChannelModelMapping, string(mapping))
+			if tc.mapped != "" {
+				mapping, err := common.Marshal(map[string]string{tc.requested: tc.mapped})
+				require.NoError(t, err)
+				common.SetContextKey(c, constant.ContextKeyChannelModelMapping, string(mapping))
+			}
 			request := &dto.GeneralOpenAIRequest{Model: tc.requested}
 			info := &relaycommon.RelayInfo{
 				OriginModelName: tc.requested, Request: request,
@@ -134,9 +138,15 @@ func TestProviderDiagnosticAdaptorModelNames(t *testing.T) {
 			headers := make(http.Header)
 			require.NoError(t, tc.adaptor.SetupRequestHeader(c, &headers, info))
 			require.Equal(t, tc.wire, common.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel))
-			message := "model: " + tc.wire + "; requested: " + tc.requested + "; mapped: " + tc.mapped
+			require.Equal(t, tc.mapped != "", info.IsModelMapped)
+			message := "model: " + tc.wire + "; requested: " + tc.requested
+			want := "model: ***; requested: " + tc.requested
+			if tc.mapped != "" {
+				message += "; mapped: " + tc.mapped
+				want += "; mapped: ***"
+			}
+			want += " (request id: mapped-02)"
 			e := types.WithProviderClaudeError(types.ClaudeError{Type: "not_found_error", Message: message}, http.StatusNotFound)
-			want := "model: ***; requested: " + tc.requested + "; mapped: *** (request id: mapped-02)"
 			require.Equal(t, want, privacy.ClientOpenAIError(c, e).Message)
 			require.Equal(t, want, privacy.ClientClaudeError(c, e).Message)
 			require.Equal(t, http.StatusNotFound, e.StatusCode)

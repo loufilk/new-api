@@ -154,6 +154,14 @@ var AutomaticEnableChannelEnabled = false
 var QuotaRemindEnabled = true
 var QuotaRemindThreshold = 1000
 
+// QuotaReminderSettings reads one published pair using the same lock as
+// updateOptionMap. Never carry the options lock into a database transaction.
+func QuotaReminderSettings() (enabled bool, threshold int) {
+	OptionMapRWMutex.RLock()
+	defer OptionMapRWMutex.RUnlock()
+	return QuotaRemindEnabled, QuotaRemindThreshold
+}
+
 // PreConsumedQuota is retained for old option clients; token reservations now
 // use quota_setting.pre_consume_multiplier and the estimated input cost.
 var PreConsumedQuota = 500

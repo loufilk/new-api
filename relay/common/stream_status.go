@@ -148,6 +148,22 @@ func (s *StreamStatus) MarkCancelled() {
 	s.markTerminal(ResponseOutcomeCancelled, "")
 }
 
+// MarkDeliveryCancelled records a real downstream write or flush failure when
+// a converted stream still owes its terminal frames. A provider completion
+// isn't proof of delivery. Preserve prior failures, incomplete outcomes and
+// the first transport diagnostic; ordinary MarkCancelled remains first-wins.
+func (s *StreamStatus) MarkDeliveryCancelled(err error) {
+	if s == nil || err == nil {
+		return
+	}
+	s.SetEndReason(StreamEndReasonClientGone, err)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.response == ResponseOutcomeUnknown || s.response == ResponseOutcomeCompleted {
+		s.response = ResponseOutcomeCancelled
+	}
+}
+
 func (s *StreamStatus) markTerminal(outcome ResponseOutcome, incompleteReason string) {
 	if s == nil {
 		return

@@ -1417,6 +1417,105 @@ test.each(['stacked', 'inline'])(
   }
 )
 
+test.each(['stacked', 'inline'])(
+  'a provider plugin retains an explicit empty-stream waiver and can revoke it after reload (%s)',
+  async (layout) => {
+    if (layout === 'inline') useWideScreen()
+    pluginOptions = [
+      {
+        ...plugins[0],
+        provider: true,
+        relayPaths: ['/v1/images/generations', '/v1/responses'],
+      },
+    ]
+    const put = vi
+      .spyOn(api, 'put')
+      .mockImplementation(async (_url, payload) => {
+        editingChannel = { ...editingChannel, ...(payload as Partial<Channel>) }
+        return { data: { success: true } }
+      })
+    const user = userEvent.setup()
+    render(<ConfigurationHarness currentRow={editingChannel} />)
+    await screen.findByDisplayValue('Existing channel')
+    const waiver = { name: "Don't charge for verified empty streams" }
+    await user.click(screen.getByRole('switch', waiver))
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'OK, I understand the risk of loss',
+      })
+    )
+    await user.click(screen.getByRole('button', { name: 'Change provider' }))
+    await user.click(await screen.findByRole('option', { name: /Video A/ }))
+    expect(screen.getByRole('switch', waiver)).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(editingChannel.setting ?? '{}')).toMatchObject({
+      task_plugin_key: 'video-a',
+      no_charge_empty_failure: true,
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Update Channel' })
+      ).not.toBeInTheDocument()
+    )
+    await user.click(screen.getByRole('button', { name: 'Open channel' }))
+    await screen.findByDisplayValue('Existing channel')
+    const saved = await screen.findByRole('switch', waiver)
+    expect(saved).toBeChecked()
+    await user.click(saved)
+    await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+    const setting = JSON.parse(editingChannel.setting ?? '{}')
+    expect(setting.task_plugin_key).toBe('video-a')
+    expect(setting).not.toHaveProperty('no_charge_empty_failure')
+  }
+)
+
+test.each([
+  { mode: 'task-only', provider: false, relayPaths: ['/v1/messages'] },
+  { mode: 'unknown routes', provider: true, relayPaths: null },
+  {
+    mode: 'image and WS only',
+    provider: true,
+    relayPaths: ['/v1/images/generations', '/v1/realtime'],
+  },
+])(
+  'switching to a $mode plugin removes the waiver before create',
+  async ({ provider, relayPaths }) => {
+    pluginOptions = [{ ...plugins[0], provider, relayPaths }]
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValue({ data: { success: true } })
+    const info = vi.spyOn(toast, 'info')
+    const user = userEvent.setup()
+    render(<ConfigurationHarness />)
+    await user.click(screen.getByRole('option', { name: 'OpenAI Built-in #1' }))
+    const waiver = { name: "Don't charge for verified empty streams" }
+    await user.click(screen.getByRole('switch', waiver))
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'OK, I understand the risk of loss',
+      })
+    )
+    expect(screen.getByRole('switch', waiver)).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Change provider' }))
+    await user.click(await screen.findByRole('option', { name: /Video A/ }))
+    expect(screen.queryByRole('switch', waiver)).not.toBeInTheDocument()
+    expect(info).toHaveBeenCalledWith(
+      expect.stringContaining('waiver turned off')
+    )
+    fireEvent.change(screen.getByLabelText('API Key *'), {
+      target: { value: 'channel-secret' },
+    })
+    await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+    await waitFor(() => expect(post).toHaveBeenCalled())
+    const payload = post.mock.calls[0][1] as { channel: { setting: string } }
+    const setting = JSON.parse(payload.channel.setting)
+    expect(setting.task_plugin_key).toBe('video-a')
+    expect(setting).not.toHaveProperty('no_charge_empty_failure')
+  }
+)
+
 test('quick options show only applicable shortcuts when the provider changes', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
@@ -1424,7 +1523,9 @@ test('quick options show only applicable shortcuts when the provider changes', a
   let quick = within(screen.getByRole('group', { name: 'Quick options' }))
   expect(quick.getAllByRole('switch')).toHaveLength(6)
   expect(
-    quick.getByRole('switch', { name: "Don't charge failures without output" })
+    quick.getByRole('switch', {
+      name: "Don't charge for verified empty streams",
+    })
   ).not.toBeChecked()
   expect(
     quick.queryByRole('switch', { name: 'Force Format' })
@@ -1591,20 +1692,29 @@ test('an unavailable plugin keeps its identifier and binding when other fields a
   editingChannel = {
     ...editingChannel,
     type: 61,
-    setting: '{"task_plugin_key":"removed-plugin"}',
+    setting:
+      '{"task_plugin_key":"removed-plugin","no_charge_empty_failure":true}',
   }
   const put = vi
     .spyOn(api, 'put')
     .mockResolvedValue({ data: { success: true } })
   render(<ConfigurationHarness currentRow={editingChannel} />)
   expect(await screen.findByText('removed-plugin')).toBeVisible()
+  expect(
+    screen.getByRole('switch', {
+      name: "Don't charge for verified empty streams",
+    })
+  ).toBeChecked()
   fireEvent.change(screen.getByLabelText('Name *'), {
     target: { value: 'Updated name' },
   })
   await userEvent.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   const payload = put.mock.calls[0]?.[1] as { setting: string }
-  expect(JSON.parse(payload.setting).task_plugin_key).toBe('removed-plugin')
+  expect(JSON.parse(payload.setting)).toMatchObject({
+    task_plugin_key: 'removed-plugin',
+    no_charge_empty_failure: true,
+  })
 })
 
 test('a failed detail request blocks updating until retry loads the saved channel', async () => {
@@ -3931,6 +4041,7 @@ test.each([true, false])(
         baseUrl: 'https://relay-x.example',
         models: ['custom-model'],
         provider: relays,
+        relayPaths: ['/v1/messages'],
         responsesWebsocket: relays,
       },
     ]
@@ -3946,6 +4057,19 @@ test.each([true, false])(
     await within(
       await screen.findByRole('button', { name: 'Change provider' })
     ).findByText('Relay X')
+    const waiver = { name: "Don't charge for verified empty streams" }
+    if (relays) {
+      expect(screen.getByRole('switch', waiver)).not.toBeChecked()
+      await user.click(screen.getByRole('switch', waiver))
+      await user.click(
+        await screen.findByRole('button', {
+          name: 'OK, I understand the risk of loss',
+        })
+      )
+      expect(screen.getByRole('switch', waiver)).toBeChecked()
+    } else {
+      expect(screen.queryByRole('switch', waiver)).not.toBeInTheDocument()
+    }
     const requestTab = screen.getByRole('tab', { name: /Request & Response/ })
     if (relays) {
       expect(requestTab).toHaveAccessibleName(/Configured/)

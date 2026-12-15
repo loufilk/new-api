@@ -66,7 +66,7 @@ func responsesCustomText(output []dto.ResponsesOutput, includeName bool) string 
 	return text.String()
 }
 
-func responsesNonCustomText(response *dto.OpenAIResponsesResponse) string {
+func responsesProse(response *dto.OpenAIResponsesResponse) string {
 	var text strings.Builder
 	for i := range response.Output {
 		item := &response.Output[i]
@@ -79,10 +79,21 @@ func responsesNonCustomText(response *dto.OpenAIResponsesResponse) string {
 			}
 		case "reasoning":
 			text.WriteString(relayconvert.ExtractReasoningTextFromResponses(&dto.OpenAIResponsesResponse{Output: response.Output[i : i+1]}))
-		case dto.BuildInCallFunctionCall:
-			text.WriteString(strings.TrimSpace(item.Name))
-			text.WriteString(item.ArgumentsString())
 		}
+	}
+	return text.String()
+}
+
+func responsesFunctionText(output []dto.ResponsesOutput, includeName bool) string {
+	var text strings.Builder
+	for i := range output {
+		if output[i].Type != dto.BuildInCallFunctionCall {
+			continue
+		}
+		if includeName {
+			text.WriteString(strings.TrimSpace(output[i].Name))
+		}
+		text.WriteString(output[i].ArgumentsString())
 	}
 	return text.String()
 }
@@ -91,7 +102,7 @@ func responsesNonCustomText(response *dto.OpenAIResponsesResponse) string {
 // always follow prose, in name+input order, regardless of chunk boundaries.
 func ResponsesEstimatedOutput(response *dto.OpenAIResponsesResponse) (string, bool) {
 	if custom := responsesCustomText(response.Output, true); custom != "" {
-		return responsesNonCustomText(response) + custom, true
+		return responsesProse(response) + responsesFunctionText(response.Output, true) + custom, true
 	}
 	return relayconvert.ExtractOutputTextFromResponses(response), false
 }
@@ -104,14 +115,56 @@ type ResponsesUsageAccumulator struct {
 	info       *relaycommon.RelayInfo
 	usage      *dto.Usage
 	outputText strings.Builder
-	custom     ResponsesCustomOutput
-	tools      *relaycommon.ResponsesToolUsageObserver
-	started    bool
-	finished   bool
-	failed     bool
-	cancelled  bool
-	hasOutput  bool
-	terminal   bool // Observed provider terminal, never inferred from client status.
+	// Only allocate the second view when function arguments and ordinary
+	// text can be interleaved. Plain streams retain their old single builder.
+	prose     *strings.Builder
+	functions *relayconvert.ResponsesBufferedAccumulator
+	estimated bool
+	custom    ResponsesCustomOutput
+	tools     *relaycommon.ResponsesToolUsageObserver
+	started   bool
+	finished  bool
+	failed    bool
+	cancelled bool
+	hasOutput bool
+	terminal  bool // Observed provider terminal, never inferred from client status.
+}
+
+// Estimated reports whether this transport synthesized a token dimension.
+// Do not turn a local count into a provider BillingUsage snapshot.
+func (a *ResponsesUsageAccumulator) Estimated() bool { return a.estimated }
+
+// Buffer function snapshots independently of custom ones. A terminal can
+// contain an entire function even when another item has already sent text.
+// Index and ID matching, rather than string equality, handles identical calls.
+func (a *ResponsesUsageAccumulator) observeFunction(event *dto.ResponsesStreamResponse) {
+	switch event.Type {
+	case dto.ResponsesOutputTypeItemAdded, dto.ResponsesOutputTypeItemDone:
+		if event.Item == nil || event.Item.Type != dto.BuildInCallFunctionCall {
+			return
+		}
+	case "response.function_call_arguments.delta", "response.function_call_arguments.done":
+		if event.OutputIndex == nil && event.ItemID == "" {
+			return // Keep anonymous deltas on the legacy text path.
+		}
+	default:
+		return
+	}
+	if a.functions == nil {
+		a.functions = relayconvert.NewResponsesBufferedAccumulator()
+	}
+	if event.Type == "response.function_call_arguments.delta" && a.prose == nil {
+		a.prose = &strings.Builder{}
+		a.prose.WriteString(a.outputText.String())
+	}
+	if event.Type == "response.function_call_arguments.delta" || event.Type == "response.function_call_arguments.done" {
+		// Preserve generated fragments even if the output item's metadata
+		// never arrives. A later item snapshot replaces, not appends to, them.
+		a.functions.ProcessEvent(&dto.ResponsesStreamResponse{Type: dto.ResponsesOutputTypeItemAdded,
+			OutputIndex: event.OutputIndex, ItemID: event.ItemID,
+			Item: &dto.ResponsesOutput{Type: dto.BuildInCallFunctionCall, ID: event.ItemID, Name: event.Name}})
+	}
+	a.functions.ProcessEvent(event)
 }
 
 func NewResponsesUsageAccumulator(info *relaycommon.RelayInfo) *ResponsesUsageAccumulator {
@@ -145,25 +198,38 @@ func (a *ResponsesUsageAccumulator) ObserveWithOutcome(event *dto.ResponsesStrea
 	a.hasOutput = a.hasOutput || responsesEventHasOutput(event, raw, outcome)
 	a.tools.Observe(event, raw)
 	a.custom.Observe(event)
+	a.observeFunction(event)
 	if event.Type == "error" && event.Response != nil {
 		a.tools.ObserveResponse(event.Response, raw)
 	}
 	switch event.Type {
 	case "response.completed", "response.done", "response.failed", "response.incomplete", "response.cancelled", "response.canceled", "response.error", "error":
 		if event.Response != nil {
-			if a.outputText.Len() == 0 {
-				// Some upstreams carry the output only on the terminal event.
-				if a.custom.buffer != nil {
-					a.outputText.WriteString(responsesNonCustomText(event.Response))
-				} else {
-					a.outputText.WriteString(relayconvert.ExtractOutputTextFromResponses(event.Response))
+			if a.custom.buffer != nil {
+				for i := range event.Response.Output {
+					item := &event.Response.Output[i]
+					if item.Type == dto.BuildInCallFunctionCall {
+						a.observeFunction(&dto.ResponsesStreamResponse{Type: dto.ResponsesOutputTypeItemDone, Item: item, OutputIndex: &i})
+					}
 				}
+				if a.prose == nil {
+					a.prose = &strings.Builder{}
+					a.prose.WriteString(a.outputText.String())
+				}
+				if a.prose.Len() == 0 {
+					a.prose.WriteString(responsesProse(event.Response))
+				}
+			} else if a.outputText.Len() == 0 {
+				a.outputText.WriteString(relayconvert.ExtractOutputTextFromResponses(event.Response))
 			}
 		}
 	case "response.output_text.delta", "response.function_call_arguments.delta",
 		"response.reasoning_summary_text.delta", "response.reasoning_text.delta", "response.refusal.delta":
 		// Every delta kind here is generated output that upstream bills as
 		// output tokens, so all of them feed the missing-usage estimate.
+		if a.prose != nil && (event.Type != "response.function_call_arguments.delta" || event.OutputIndex == nil && event.ItemID == "") {
+			a.prose.WriteString(event.Delta)
+		}
 		a.outputText.WriteString(event.Delta)
 	}
 	return outcome
@@ -191,6 +257,7 @@ func (a *ResponsesUsageAccumulator) FinishBuffered(failed bool, bufferedText str
 			// or discarding reasoning/tool deltas already collected here.
 			model := a.info.GetUpstreamModelName()
 			a.usage.CompletionTokens = max(tokenkit.Count(model, bufferedText), tokenkit.Count(model, a.outputText.String()))
+			a.estimated = a.usage.CompletionTokens > 0
 		}
 		return a.Finish()
 	}
@@ -243,7 +310,14 @@ func (a *ResponsesUsageAccumulator) finish(interrupted bool) *dto.Usage {
 	}
 	if a.usage.CompletionTokens == 0 {
 		output := a.outputText.String()
-		if custom := a.custom.Text(!a.failed && !a.cancelled && !interrupted); custom != "" {
+		complete := !a.failed && !a.cancelled && !interrupted
+		if custom := a.custom.Text(complete); custom != "" {
+			if a.prose != nil {
+				output = a.prose.String()
+				if a.functions != nil {
+					output += responsesFunctionText(a.functions.BuildOutput(), complete)
+				}
+			}
 			// Use Chat's estimator for the same successful custom output. On
 			// strict interruptions retain only generated input, like buffered SSE.
 			if a.failed || a.cancelled || interrupted {
@@ -254,6 +328,7 @@ func (a *ResponsesUsageAccumulator) finish(interrupted bool) *dto.Usage {
 		} else if output != "" {
 			a.usage.CompletionTokens = tokenkit.Count(a.info.GetUpstreamModelName(), output)
 		}
+		a.estimated = a.estimated || a.usage.CompletionTokens > 0
 	}
 	// Upstream bills the prompt as soon as it starts generating, so a stream
 	// that produced any event but no usage still owes its input tokens unless
@@ -261,6 +336,7 @@ func (a *ResponsesUsageAccumulator) finish(interrupted bool) *dto.Usage {
 	billsPrompt := a.usage.CompletionTokens != 0 || (a.started && !a.failed)
 	if a.usage.PromptTokens == 0 && billsPrompt {
 		a.usage.PromptTokens = a.info.GetEstimatePromptTokens()
+		a.estimated = a.estimated || a.usage.PromptTokens > 0
 	}
 	ApplyResponsesEstimate(a.usage, 0, 0)
 	return a.usage

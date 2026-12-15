@@ -98,9 +98,24 @@ func restoreProviderFrame(c *gin.Context, raw, clean []byte) []byte {
 	if !Restricted(c) || c == nil || !gjson.ValidBytes(raw) {
 		return clean
 	}
+	var nestedUnavailable string
 	for _, path := range []string{"error.", "response.error.", ""} {
-		if path == "" && !isErrorEventType(gjson.GetBytes(raw, "type").Str) {
-			continue
+		if path == "" {
+			if !isErrorEventType(gjson.GetBytes(raw, "type").Str) {
+				continue
+			}
+			// The generic scrubber may have kept a standard code or a
+			// duplicate message on the envelope. Do not restore a conflicting
+			// classification after projecting the nested error.
+			if nestedUnavailable != "" {
+				if gjson.GetBytes(clean, "code").Type == gjson.String {
+					clean, _ = sjson.SetBytes(clean, "code", "server_error")
+				}
+				if gjson.GetBytes(clean, "message").Type == gjson.String {
+					clean, _ = sjson.SetBytes(clean, "message", nestedUnavailable)
+				}
+				continue
+			}
 		}
 		msg := gjson.GetBytes(raw, path+"message")
 		old := gjson.GetBytes(clean, path+"message")
@@ -113,6 +128,9 @@ func restoreProviderFrame(c *gin.Context, raw, clean []byte) []byte {
 			// Keep flat Responses event names and sequence IDs intact.
 			if path != "" {
 				clean, _ = sjson.SetBytes(clean, path+"type", projected.Type)
+				if projected.Type == "server_error" {
+					nestedUnavailable = projected.Message
+				}
 			}
 			clean, _ = sjson.SetBytes(clean, path+"code", projected.Code)
 			clean, _ = sjson.SetBytes(clean, path+"message", projected.Message)

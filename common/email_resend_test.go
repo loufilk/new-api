@@ -74,3 +74,34 @@ func TestQueuedResendRequiresOneRecipientAndHonorsContext(t *testing.T) {
 	require.ErrorIs(t, SendQueuedResend(ctx, "test", "from@example.invalid", "safe", "to@example.invalid", "plain", "html", "event"), context.DeadlineExceeded)
 	assert.Equal(t, 1, calls)
 }
+
+func TestAccountMailTransportUsesCallerContext(t *testing.T) {
+	OptionMapRWMutex.Lock()
+	previous := OptionMap
+	OptionMap = map[string]string{
+		"EmailProvider": "resend", "ResendApiKey": "fixture", "ResendFrom": "sender@example.invalid",
+	}
+	OptionMapRWMutex.Unlock()
+	original := resendEmailClient
+	t.Cleanup(func() {
+		resendEmailClient = original
+		OptionMapRWMutex.Lock()
+		OptionMap = previous
+		OptionMapRWMutex.Unlock()
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	calls := 0
+	resendEmailClient = &http.Client{Transport: resendTestTransport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		cancel()
+		assert.ErrorIs(t, req.Context().Err(), context.Canceled)
+		return nil, context.Canceled
+	})}
+	send := func() error {
+		return SendEmailWithPlainTextContext(ctx, "Test", "user@example.invalid", "text", "<p>text</p>")
+	}
+	require.Error(t, send())
+	require.ErrorIs(t, send(), context.Canceled)
+	require.Equal(t, 1, calls)
+}

@@ -1147,7 +1147,7 @@ func applyLedgerToLockedUserPlanTx(tx *gorm.DB, user *User, entry LedgerEntry, k
 	}
 
 	updates["quota"] = totalAfter
-	if entry.reminder != nil && projectWalletQuota(tx) {
+	if entry.reminder != nil && usesWalletQuotaProjection(tx) {
 		entry.reminder.prepare(user, int64(totalAfter), entry.reminder.spent, 0)
 	}
 	if err := entry.reminder.updateWallet(tx.Model(&User{}).Where("id = ?", entry.UserId), updates).Error; err != nil {
@@ -1228,7 +1228,7 @@ func isDuplicateKeyError(err error) bool {
 // 不直接异步写 totalQuota：并发事务的回调执行顺序不等于提交顺序，旧值可能覆盖
 // 新值；删除缓存后由下一次读取从数据库回填，可避免余额缓存倒退。
 func RefreshUserQuotaCache(userId int, _ int) {
-	if common.QuotaRemindEnabled && userId > 0 && DB != nil && !UsesWalletQuotaProjection() {
+	if userId > 0 && DB != nil && !UsesWalletQuotaProjection() {
 		rearmWalletQuotaReminderIfRecovered(userId)
 	}
 	InvalidateSpeedBillingAccount(userId)

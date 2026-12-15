@@ -108,7 +108,7 @@ func settleMeasuredWalletRefundTx(tx *gorm.DB, owner *BillingFinalization, actua
 	if err != nil {
 		return result, err
 	}
-	if actual > 0 && projectWalletQuota(tx) {
+	if actual > 0 && reminder != nil && reminder.policy.notify != nil {
 		reminder.observeOwner(user, owner, actual)
 	}
 	var rows []BalanceLedger

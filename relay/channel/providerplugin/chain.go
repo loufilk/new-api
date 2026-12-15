@@ -19,6 +19,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relay/channel"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/types"
 
 	"github.com/gin-gonic/gin"
@@ -73,6 +74,10 @@ func (a *Adaptor) runChain(c *gin.Context, info *relaycommon.RelayInfo, first js
 		}
 		a.addTools(outcome.tools)
 		if outcome.next == nil {
+			if len(a.tools) != 0 {
+				// A prior hook can report work even for a native final response.
+				c.Set(helper.EmptyStreamUnconfirmedKey, true)
+			}
 			return outcome.response, nil
 		}
 		// A successful submission followed by polls belongs to one billable
@@ -222,6 +227,20 @@ func (a *Adaptor) readStep(c *gin.Context, info *relaycommon.RelayInfo, resp *ht
 		converter := a.newStreamConverter(c, info, state, resp.Body, nil)
 		converter.source = converter.streamSource(resp)
 		response, err := converter.respond(c, resp.Header)
+		if err == nil && response != nil && response.Body == converter && converter.clientStream &&
+			converter.done && !converter.sawSourceEvent && len(a.tools) == 0 &&
+			info.ChannelMeta != nil && info.ChannelSetting.NoChargeEmptyFailure {
+			switch info.RelayFormat {
+			case types.RelayFormatOpenAI, types.RelayFormatOpenAIResponses, types.RelayFormatClaude, types.RelayFormatGemini:
+				// An EOF hook can manufacture a success trailer. Preserve the real
+				// empty HTTP source for the normal scanner and billing checks. An
+				// accepted job is unresolved even when there is no next poll.
+				if resp.StatusCode == http.StatusAccepted {
+					common2.SetContextKey(c, constant.ContextKeyUpstreamSubmissionPending, true)
+				}
+				converter.pending.Reset()
+			}
+		}
 		return stepOutcome{response: response}, err
 	}
 	header := resp.Header.Clone()
@@ -260,6 +279,8 @@ func (a *Adaptor) readStep(c *gin.Context, info *relaycommon.RelayInfo, resp *ht
 	case err != nil:
 		return stepOutcome{}, err
 	}
+	// A body conversion advertised as SSE has no raw event-stream EOF proof.
+	c.Set(helper.EmptyStreamUnconfirmedKey, true)
 	header.Set("Content-Type", converted.ContentType)
 	return stepOutcome{tools: converted.Tools, response: &http.Response{
 		StatusCode:    http.StatusOK,

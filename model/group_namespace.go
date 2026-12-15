@@ -106,14 +106,6 @@ func loadGroupRenameAliasesTx(tx *gorm.DB) (map[string]string, error) {
 
 func loadConfiguredGroupNamesTx(tx *gorm.DB) (map[string]struct{}, error) {
 	values := make(map[string]string, len(groupRenameOptionKeys))
-	for _, key := range groupRenameOptionKeys {
-		// An absent alias is not a second runtime definition. On a node whose
-		// cache still predates a rename, synthesizing it would reintroduce the
-		// retired source despite the canonical row already containing the target.
-		if canonicalGroupOptionKey(key) == key {
-			values[key] = groupRenameMemoryOptionValue(key)
-		}
-	}
 	var options []Option
 	if err := tx.Where(map[string]any{"key": groupRenameOptionKeys}).Find(&options).Error; err != nil {
 		return nil, err
@@ -123,6 +115,20 @@ func loadConfiguredGroupNamesTx(tx *gorm.DB) (map[string]struct{}, error) {
 	}
 	if err := validateGroupOptionAliases(values, nil); err != nil {
 		return nil, err
+	}
+	// Compare only real persisted definitions. A dotted-only row wins over
+	// stale runtime defaults (and their potentially rounded numeric literals).
+	for alias, canonical := range groupOptionAliases {
+		if raw, ok := values[alias]; ok {
+			if _, exists := values[canonical]; !exists {
+				values[canonical] = raw
+			}
+		}
+	}
+	for _, key := range groupRenameOptionKeys {
+		if _, exists := values[key]; !exists && canonicalGroupOptionKey(key) == key {
+			values[key] = groupRenameMemoryOptionValue(key)
+		}
 	}
 	// Policy membership is a reference, not a definition or authorization to
 	// reintroduce a renamed group into subscriptions or other group writers.
@@ -416,7 +422,13 @@ func reloadGroupRuntimeOptions() error {
 	if err := loadGroupCatalogRuntime(values[groupCatalogOptionKey], values[groupCatalogIconsOptionKey], values[groupCatalogBadgesOptionKey]); err != nil {
 		return err
 	}
+	if err := publishGroupRatioRuntime(values); err != nil {
+		return err
+	}
 	for _, option := range options {
+		if groupRatioRuntimeField(option.Key) != "" {
+			continue
+		}
 		if isGroupMarketOption(option.Key) || option.Key == groupRateLimitBucketsOptionKey || isGroupCatalogOption(option.Key) {
 			continue
 		}

@@ -35,6 +35,7 @@ type chatToGeminiStreamTool struct {
 	ID        string
 	Name      string
 	Arguments strings.Builder
+	Custom    bool
 	Emitted   bool
 }
 
@@ -107,13 +108,7 @@ func ResponseOpenAI2Gemini(openAIResponse *dto.OpenAITextResponse, info convmeta
 
 		toolCalls := choice.Message.ParseToolCalls()
 		for _, toolCall := range toolCalls {
-			part := dto.GeminiPart{
-				FunctionCall: &dto.FunctionCall{
-					ID:           toolCall.ID,
-					FunctionName: toolCall.Function.Name,
-					Arguments:    geminiFunctionArguments(toolCall.Function.Arguments),
-				},
-			}
+			part := dto.GeminiPart{FunctionCall: geminiChatToolCall(toolCall.ID, toolCall.Function.Name, toolCall.Function.Arguments, toolCall.CustomCall())}
 			content.Parts = append(content.Parts, part)
 		}
 
@@ -201,13 +196,7 @@ func StreamResponseOpenAI2Gemini(openAIResponse *dto.ChatCompletionsStreamRespon
 		// 处理工具调用
 		if choice.Delta.ToolCalls != nil {
 			for _, toolCall := range choice.Delta.ToolCalls {
-				part := dto.GeminiPart{
-					FunctionCall: &dto.FunctionCall{
-						ID:           toolCall.ID,
-						FunctionName: toolCall.Function.Name,
-						Arguments:    geminiFunctionArguments(toolCall.Function.Arguments),
-					},
-				}
+				part := dto.GeminiPart{FunctionCall: geminiChatToolCall(toolCall.ID, toolCall.Function.Name, toolCall.Function.Arguments, toolCall.Custom)}
 				content.Parts = append(content.Parts, part)
 			}
 		} else {
@@ -438,14 +427,18 @@ func (s *ChatToGeminiStreamState) appendToolCallDelta(choiceIndex int, toolCall 
 		tool.ID = incomingID
 		s.toolByID[chatToGeminiStreamToolIDKey{ChoiceIndex: choiceIndex, ID: incomingID}] = tool
 	}
-	incomingName := strings.TrimSpace(toolCall.Function.Name)
+	incomingName, arguments := strings.TrimSpace(toolCall.Function.Name), toolCall.Function.Arguments
+	if custom := toolCall.Custom; custom != nil {
+		tool.Custom = true
+		incomingName, arguments = strings.TrimSpace(custom.Name), custom.Input
+	}
 	if incomingName != "" {
 		if tool.Name != "" && tool.Name != incomingName {
 			return fmt.Errorf("OpenAI chat choice %d tool-call index %d changed name from %q to %q", choiceIndex, toolIndex, tool.Name, incomingName)
 		}
 		tool.Name = incomingName
 	}
-	tool.Arguments.WriteString(toolCall.Function.Arguments)
+	tool.Arguments.WriteString(arguments)
 	return nil
 }
 
@@ -463,11 +456,11 @@ func (s *ChatToGeminiStreamState) finishChoice(choiceIndex int) ([]dto.GeminiPar
 		if tool.Name == "" {
 			return nil, fmt.Errorf("OpenAI chat choice %d has a tool call without a function name", choiceIndex)
 		}
-		parts = append(parts, dto.GeminiPart{FunctionCall: &dto.FunctionCall{
-			ID:           tool.ID,
-			FunctionName: tool.Name,
-			Arguments:    geminiFunctionArguments(tool.Arguments.String()),
-		}})
+		var custom *dto.CustomToolCallResponse
+		if tool.Custom {
+			custom = &dto.CustomToolCallResponse{Name: tool.Name, Input: tool.Arguments.String()}
+		}
+		parts = append(parts, dto.GeminiPart{FunctionCall: geminiChatToolCall(tool.ID, tool.Name, tool.Arguments.String(), custom)})
 	}
 	for _, tool := range pending {
 		tool.Emitted = true
@@ -520,6 +513,15 @@ func geminiCachedContentTokenCount(usage *dto.Usage) int {
 		return usage.InputTokensDetails.CachedTokens
 	}
 	return 0
+}
+
+// Gemini requires an object. A custom call's input is free-form text, even
+// if that text happens to be valid JSON. Match the request-side input wrapper.
+func geminiChatToolCall(id, name, args string, custom *dto.CustomToolCallResponse) *dto.FunctionCall {
+	if custom != nil {
+		return &dto.FunctionCall{ID: id, FunctionName: custom.Name, Arguments: map[string]any{"input": custom.Input}}
+	}
+	return &dto.FunctionCall{ID: id, FunctionName: name, Arguments: geminiFunctionArguments(args)}
 }
 
 func geminiFunctionArguments(raw string) map[string]any {

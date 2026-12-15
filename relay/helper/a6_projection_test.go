@@ -146,6 +146,72 @@ func TestA6ProviderDiagnosticScopeAndChannelSwitch(t *testing.T) {
 	require.Contains(t, privacy.ClientOpenAIError(c, e).Message, "指定商家")
 }
 
+func TestA6ProviderActualOriginPrecedesChannelDefault(t *testing.T) {
+	const a6 = "https://api.a6api.vip"
+	const other = "https://other.example"
+	const merchant = "fixed_merchant_unavailable"
+	const frame = `{"type":"error","error":{"type":"fixed_merchant_unavailable","code":"fixed_merchant_unavailable","message":"try another route"}}`
+	c, e := responseError(t, 503, frame)
+	common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+	for _, tc := range []struct{ base, origin, want string }{
+		{a6, other, merchant},
+		{other, a6, "server_error"},
+		{a6, "", "server_error"},
+		{other, "", merchant},
+	} {
+		common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, tc.base)
+		common.SetContextKey(c, constant.ContextKeyUpstreamRequestOrigin, tc.origin)
+		chat := privacy.ClientOpenAIError(c, e)
+		wire := privacy.SanitizeClientPayload(c, []byte(frame))
+		require.Equal(t, tc.want, chat.Code, tc)
+		require.Equal(t, tc.want, gjson.GetBytes(wire, "error.code").Str, tc)
+		require.Equal(t, chat.Message, gjson.GetBytes(wire, "error.message").Str, tc)
+		require.Equal(t, merchant, string(e.GetErrorCode()))
+		require.Equal(t, 503, e.StatusCode)
+	}
+}
+
+func TestA6ProviderOuterClassificationDoesNotChangeNestedCode(t *testing.T) {
+	const nested = "capability_not_supported"
+	const message = "The requested capability is unavailable"
+	const want = "Service temporarily unavailable. Please try again later. (request id: local-01)"
+	for _, outer := range []string{"insufficient_quota", "token_quota_exhausted"} {
+		frame, err := common.Marshal(gin.H{
+			"type": "error", "sequence_number": 12, "code": outer,
+			"error": gin.H{"type": nested, "code": nested, "message": message},
+		})
+		require.NoError(t, err)
+		c, e := responseError(t, 429, string(frame))
+		// Wrapping the failure must not promote its classification to a retry
+		// code, a display hint, or a serialized public field.
+		e = types.NewError(e, types.ErrorCodeBadResponseStatusCode)
+		require.Equal(t, outer, e.ProviderOuterCode())
+		require.Empty(t, e.ProviderCodeHint())
+		require.Equal(t, nested, string(e.GetErrorCode()))
+		require.False(t, types.IsSkipRetryError(e))
+		encoded, err := common.Marshal(e)
+		require.NoError(t, err)
+		require.NotContains(t, string(encoded), outer)
+		require.Equal(t, nested, privacy.ClientOpenAIError(c, e).Code)
+		require.Equal(t, nested, privacy.ClientClaudeError(c, e).Type)
+
+		common.SetContextKey(c, constant.ContextKeyUpstreamRequestOrigin, "https://api.a6api.vip")
+		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+		chat := privacy.ClientOpenAIError(c, e)
+		require.Equal(t, "server_error", chat.Code)
+		require.Equal(t, want, chat.Message)
+		require.Equal(t, want, privacy.ClientClaudeError(c, e).Message)
+		wire := privacy.SanitizeClientPayload(c, frame)
+		require.Equal(t, want, gjson.GetBytes(wire, "error.message").Str)
+		require.Equal(t, "server_error", gjson.GetBytes(wire, "error.code").Str)
+		require.NotContains(t, string(wire), outer)
+		require.Equal(t, int64(12), gjson.GetBytes(wire, "sequence_number").Int())
+		require.Equal(t, 429, e.StatusCode)
+		require.Equal(t, nested, string(e.GetErrorCode()))
+		require.Equal(t, message, e.ProviderMessage())
+	}
+}
+
 func TestA6ProviderDiagnosticSSE(t *testing.T) {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://api.a6api.vip")

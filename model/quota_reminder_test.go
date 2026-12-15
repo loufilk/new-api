@@ -207,6 +207,68 @@ func TestWalletQuotaReminderPostgresUpgradeAndProjectionGate(t *testing.T) {
 	require.Equal(t, []bool{true, false, false, false, false, true}, projected, "only potential drops may sum holds under the wallet lock")
 }
 
+func TestWalletQuotaReminderPostgresFrozenPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		startOn, nextOn bool
+		nextThreshold   int
+	}{
+		{"enable_after_select", false, true, 1000},
+		{"disable_after_select", true, false, 1000},
+		{"lower_threshold_after_select", true, true, 900},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newSpeedBillingPostgresFixture(t, 1100, 0, 0)
+			require.NoError(t, DB.AutoMigrate(&BillingFinalization{}))
+			drops := recordWalletDrops(t, 1000)
+			setSite := func(on bool, threshold int) {
+				require.True(t, common.OptionMapRWMutex.TryLock(), "the options lock must not span SQL")
+				common.QuotaRemindEnabled, common.QuotaRemindThreshold = on, threshold
+				common.OptionMapRWMutex.Unlock()
+			}
+			setSite(tc.startOn, 1000)
+
+			// At this point the projection's selected columns can no longer
+			// change. A later option refresh must not change the UPDATE or
+			// suppress a committed drop earned under the captured policy.
+			const hook = "wallet-reminder-hot-refresh"
+			var selected string
+			var projected bool
+			require.NoError(t, DB.Callback().Query().After("gorm:query").Register(hook, func(tx *gorm.DB) {
+				if selected == "" && tx.Statement.Table == "users" && strings.Contains(tx.Statement.SQL.String(), "FOR UPDATE") {
+					selected = tx.Statement.SQL.String()
+					setSite(tc.nextOn, tc.nextThreshold)
+				}
+			}))
+			t.Cleanup(func() { require.NoError(t, DB.Callback().Query().Remove(hook)) })
+			require.NoError(t, DB.Callback().Update().After("gorm:update").Register(hook, func(tx *gorm.DB) {
+				if tx.Statement.Table == "users" && strings.Contains(tx.Statement.SQL.String(), "reminder_quota") {
+					projected = true
+				}
+			}))
+			t.Cleanup(func() { require.NoError(t, DB.Callback().Update().Remove(hook)) })
+			result, err := SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{f.event("policy", 150)})
+			require.NoError(t, err)
+			require.Equal(t, 1, result.Applied)
+			require.NotEmpty(t, selected)
+			for _, col := range []string{"setting", "email", "deleted_at"} {
+				require.Equal(t, tc.startOn, strings.Contains(selected, col), col)
+			}
+			require.Equal(t, tc.startOn, projected)
+			if tc.startOn {
+				require.Equal(t, []int{950}, drops())
+			} else {
+				require.Empty(t, drops())
+			}
+			next := SnapshotWalletQuotaPolicy()
+			require.Equal(t, tc.nextOn, next.notify != nil)
+			if tc.nextOn {
+				require.Equal(t, float64(tc.nextThreshold), next.fallback)
+			}
+		})
+	}
+}
+
 func TestWalletQuotaReminderPostgresBatchRearmAndOutOfOrder(t *testing.T) {
 	f := newSpeedBillingPostgresFixture(t, 900, 0, 0)
 	require.NoError(t, DB.AutoMigrate(&BillingFinalization{}))
@@ -217,10 +279,11 @@ func TestWalletQuotaReminderPostgresBatchRearmAndOutOfOrder(t *testing.T) {
 	drops := recordWalletDrops(t, 1000)
 	// Simulate the first post-commit handler pausing. Its spendable 700
 	// appears low, but this snapshot's effective balance is still 1100.
+	policy := SnapshotWalletQuotaPolicy()
 	var first speedBillingCommittedUser
 	require.NoError(t, DB.Transaction(func(tx *gorm.DB) error {
 		var err error
-		first, err = settleSpeedBillingUserTx(tx, f.user.Id, []SpeedBillingEvent{f.event("delayed-high", 200)})
+		first, err = settleSpeedBillingUserTx(tx, f.user.Id, []SpeedBillingEvent{f.event("delayed-high", 200)}, policy)
 		return err
 	}))
 	charge := func(events ...SpeedBillingEvent) {
@@ -282,8 +345,16 @@ func TestWalletQuotaReminderPostgresWaitingOnStrictReservation(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+	// The waiter has selected its policy and is actually blocked in PostgreSQL.
+	// Updating options here must not deadlock or alter its in-flight threshold.
+	updated := common.OptionMapRWMutex.TryLock()
+	if updated {
+		common.QuotaRemindThreshold = 800
+		common.OptionMapRWMutex.Unlock()
+	}
 	commitErr := writer.Commit().Error
 	settleErr := <-done
+	require.True(t, updated, "a blocked wallet transaction cannot block settings refresh")
 	require.NoError(t, err)
 	require.True(t, waited)
 	require.NoError(t, commitErr)
@@ -329,7 +400,7 @@ func checkWalletProjectionDisabled(t *testing.T, f speedBillingFixture, drops fu
 		return SettleSpeedBillingBatch(t.Context(), []SpeedBillingEvent{e})
 	}
 	require.True(t, UsesWalletQuotaProjection(), "PostgreSQL cannot revert to the old latch")
-	require.False(t, projectWalletQuota(DB))
+	require.Nil(t, SnapshotWalletQuotaPolicy().notify)
 	first, err := charge("unqualified")
 	require.NoError(t, err)
 	require.Equal(t, 1, first.Applied)
@@ -408,7 +479,7 @@ func TestWalletQuotaReminderPostgresRestrictedRole(t *testing.T) {
 	owner := DB
 	defer func() { DB = owner }()
 	DB = restricted
-	require.False(t, projectWalletQuota(DB), "a replacement pool cannot inherit the owner's readiness")
+	require.Nil(t, SnapshotWalletQuotaPolicy().notify, "a replacement pool cannot inherit the owner's readiness")
 	require.False(t, ConfigureWalletQuotaProjection(t.Context()))
 	checkWalletProjectionDisabled(t, f, drops)
 }

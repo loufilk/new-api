@@ -12,10 +12,71 @@ import (
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 )
+
+// The local converter emits each delta once, then repeats it in done items
+// and the terminal output array. Only observe flushed frames. A bare tool
+// announcement is not generated output until arguments or a completed item
+// arrive. The converter assigns each call a stable, unique output index.
+type claudeResponsesDelivery struct {
+	observed     *ClaudeResponseInfo
+	hostedInput  bool
+	pendingNames map[int]string
+}
+
+// Count the name and framing once, even if the tool has no arguments.
+func (d *claudeResponsesDelivery) beginTool(index *int) {
+	if index == nil {
+		return
+	}
+	if name, ok := d.pendingNames[*index]; ok {
+		d.observed.ResponseText.WriteString(name)
+		d.observed.ToolUseCount++
+		delete(d.pendingNames, *index)
+	}
+}
+
+func (d *claudeResponsesDelivery) observe(info *relaycommon.RelayInfo, event *dto.ResponsesStreamResponse) {
+	switch event.Type {
+	case "response.output_text.delta", "response.reasoning_summary_text.delta":
+		d.observed.ResponseText.WriteString(event.Delta)
+	case "response.function_call_arguments.delta", "response.custom_tool_call_input.delta":
+		if event.Delta != "" {
+			d.beginTool(event.OutputIndex)
+			d.observed.ResponseText.WriteString(event.Delta)
+		}
+	case "response.mcp_call_arguments.delta":
+		d.observed.ResponseText.WriteString(event.Delta)
+		d.hostedInput = true
+	case dto.ResponsesOutputTypeItemAdded:
+		if item := event.Item; item != nil {
+			switch item.Type {
+			case dto.BuildInCallFunctionCall, "custom_tool_call":
+				if event.OutputIndex != nil {
+					if d.pendingNames == nil {
+						d.pendingNames = make(map[int]string)
+					}
+					d.pendingNames[*event.OutputIndex] = item.Name
+				}
+			case dto.BuildInCallWebSearchCall:
+				// Hosted inputs have no client-tool framing or per-call fee.
+				// Search result and server_tool_use pricing are separate.
+				d.observed.ResponseText.Write(item.Action)
+				d.hostedInput = true
+			}
+		}
+	case dto.ResponsesOutputTypeItemDone:
+		if item := event.Item; item != nil && item.Status == "completed" &&
+			(item.Type == dto.BuildInCallFunctionCall || item.Type == "custom_tool_call") {
+			d.beginTool(event.OutputIndex)
+			info.CountBillableToolCall(dto.BuildInCallToolUse, convmeta.NamespacedToolName(item.Namespace, item.Name))
+		}
+	}
+}
 
 func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (*dto.Usage, *types.NewAPIError) {
 	responseID := helper.GetResponseID(c)
@@ -38,11 +99,19 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		ResponseText: strings.Builder{},
 		Usage:        &dto.Usage{},
 	}
+	delivered := claudeResponsesDelivery{observed: claudeInfo}
 	var streamErr *types.NewAPIError
 	var finalUsage *dto.Usage
 
 	sendResponsesEvent := func(eventType string, payload dto.ResponsesStreamResponse) bool {
 		payload.Type = eventType
+		if (eventType == "response.completed" || eventType == "response.incomplete") && payload.Response != nil {
+			// Finalize can itself release the last custom input before this
+			// event. Preview usage now, but commit it only after delivery.
+			finalUsage = finalClaudeStreamUsage(info, claudeInfo, delivered.hostedInput)
+			openAIUsage := buildOpenAIStyleUsageFromClaudeUsage(finalUsage)
+			payload.Response.Usage = relayconvert.UsageFromChatUsage(&openAIUsage)
+		}
 		data, err := common.Marshal(payload)
 		if err != nil {
 			streamErr = types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError)
@@ -52,6 +121,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 			streamErr = service.NewRelayClientGoneError(err)
 			return false
 		}
+		delivered.observe(info, &payload)
 		return true
 	}
 	sendResult := func(result relayconvert.ResponseResult) bool {
@@ -106,7 +176,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		}
 		if consumed {
 			if len(hostedEvents) > 0 {
-				deliveredClaudeFrame(info, &claudeResponse, claudeInfo)
+				countClaudeStreamBillableTools(info, &claudeResponse)
 			}
 			return
 		}
@@ -123,14 +193,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 				return
 			}
 		}
-		if len(results) > 0 || len(hostedEvents) > 0 {
-			deliveredClaudeFrame(info, &claudeResponse, claudeInfo)
-		}
 		if claudeResponse.Type == "message_stop" {
-			// The completion event needs a usage preview, not a settled receipt.
-			finalUsage = finalClaudeStreamUsage(info, claudeInfo)
-			openAIUsage := buildOpenAIStyleUsageFromClaudeUsage(finalUsage)
-			state.SetUsage(&openAIUsage)
 			finalResults, err := service.FinalizeStreamResponse(c, info, state)
 			if err != nil {
 				streamErr = types.NewOpenAIError(err, types.ErrorCodeBadResponse, http.StatusInternalServerError)
@@ -142,6 +205,11 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 					sr.Stop(streamErr)
 					return
 				}
+			}
+			if finalUsage == nil {
+				streamErr = types.NewOpenAIError(fmt.Errorf("missing Responses terminal event"), types.ErrorCodeBadResponse, http.StatusBadGateway)
+				sr.Stop(streamErr)
+				return
 			}
 			info.StreamStatus.MarkCompleted()
 			sr.Done()

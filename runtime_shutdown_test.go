@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"testing/synctest"
@@ -46,6 +47,26 @@ func TestShutdownWaitsForWebSocketClose(t *testing.T) {
 			assert.True(t, result, "completed WebSocket closure must allow graceful finalization")
 		default:
 			require.FailNow(t, "shutdown did not finish after the WebSocket close callback")
+		}
+	})
+}
+
+func TestShutdownDoesNotAuthorizePoolCloseUnderStalledWorker(t *testing.T) {
+	t.Setenv("SHUTDOWN_TIMEOUT_SECONDS", "1")
+	synctest.Test(t, func(t *testing.T) {
+		app := newApplicationRuntime()
+		forced, release := make(chan struct{}), make(chan struct{})
+		defer close(release)
+		require.True(t, app.workers.Go("account-email", func(_, work context.Context) {
+			<-work.Done()
+			close(forced)
+			<-release
+		}))
+		require.False(t, app.Shutdown(&http.Server{}))
+		select {
+		case <-forced:
+		default:
+			t.Error("normal drain did not escalate to force cancellation")
 		}
 	})
 }

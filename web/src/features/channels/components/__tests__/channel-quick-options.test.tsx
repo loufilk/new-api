@@ -302,8 +302,8 @@ describe('body passthrough quick option', () => {
   })
 })
 
-describe("don't charge failures without output quick option", () => {
-  const NO_CHARGE_SWITCH = { name: "Don't charge failures without output" }
+describe('verified empty-stream waiver quick option', () => {
+  const NO_CHARGE_SWITCH = { name: "Don't charge for verified empty streams" }
 
   test('enabling warns first, waives the charge only after the user confirms and shows the switch in the warning color', async () => {
     const user = userEvent.setup()
@@ -317,7 +317,13 @@ describe("don't charge failures without output quick option", () => {
     const toggle = screen.getByRole('switch', NO_CHARGE_SWITCH)
     await user.click(toggle)
     const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent("Don't charge failures without output?")
+    expect(dialog).toHaveTextContent(
+      'Waive charges for verified empty streams?'
+    )
+    expect(dialog).toHaveTextContent('confirmed zero upstream event count')
+    expect(dialog).toHaveTextContent(
+      'Timeouts, cancellations and pending tasks are excluded.'
+    )
     expect(dialog).toHaveTextContent(
       'The upstream may still bill; you cover the loss yourself'
     )
@@ -335,6 +341,47 @@ describe("don't charge failures without output quick option", () => {
     expect(saved[0].no_charge_empty_failure).toBe(true)
   })
 
+  test('Bedrock explains the Claude-only scope in the confirmation', async () => {
+    const user = userEvent.setup()
+    render(
+      <QuickOptionsHarness
+        channelType={33}
+        layout='inline'
+        confirm={() => Promise.resolve(true)}
+      />
+    )
+    await user.click(screen.getByRole('switch', NO_CHARGE_SWITCH))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'On Amazon Bedrock, only Claude streams qualify, not Nova.'
+    )
+  })
+
+  test.each([2, 36, 38, 55, CHANNEL_TYPE_TASK_PLUGIN, 999])(
+    'a saved waiver on unsupported or unknown type %s is removable, not silently cleared or offered anew',
+    async (channelType) => {
+      const user = userEvent.setup()
+      const onSave = vi.fn()
+      render(
+        <QuickOptionsHarness
+          channelType={channelType}
+          values={{ no_charge_empty_failure: true }}
+          confirm={() => Promise.resolve(true)}
+          onSave={onSave}
+        />
+      )
+      const toggle = screen.getByRole('switch', NO_CHARGE_SWITCH)
+      expect(toggle).toBeChecked()
+      expect(toggle).toHaveAccessibleDescription(/support is unconfirmed/)
+      await user.click(toggle)
+      expect(
+        screen.queryByRole('switch', NO_CHARGE_SWITCH)
+      ).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+      expect(onSave.mock.calls[0][0].no_charge_empty_failure).toBe(false)
+    }
+  )
+
   test('cancelling the warning keeps charging these failures', async () => {
     const user = userEvent.setup()
     render(<QuickOptionsHarness confirm={() => Promise.resolve(true)} />)
@@ -347,6 +394,31 @@ describe("don't charge failures without output quick option", () => {
     )
     expect(toggle).not.toBeChecked()
   })
+
+  test.each([
+    { path: '/v1/messages', offered: true },
+    { path: '/v1beta/models/{model}:generateContent', offered: true },
+    { path: '/v1/images/generations', offered: false },
+    { path: '/v1/realtime', offered: false },
+  ])(
+    'advanced custom route $path: waiver offered = $offered',
+    ({ path, offered }) => {
+      render(
+        <QuickOptionsHarness
+          channelType={CHANNEL_TYPE_ADVANCED_CUSTOM}
+          values={{
+            advanced_custom: JSON.stringify({
+              advanced_routes: [{ incoming_path: path, upstream_path: path }],
+            }),
+          }}
+          confirm={() => Promise.resolve(true)}
+        />
+      )
+      expect(Boolean(screen.queryByRole('switch', NO_CHARGE_SWITCH))).toBe(
+        offered
+      )
+    }
+  )
 
   test('turning the waiver off takes effect without a warning', async () => {
     const user = userEvent.setup()
@@ -409,7 +481,7 @@ test('task plugin channels hide both passthrough switches', () => {
   expect(screen.queryByRole('switch', HEADERS_SWITCH)).not.toBeInTheDocument()
   expect(
     screen.queryByRole('switch', {
-      name: "Don't charge failures without output",
+      name: "Don't charge for verified empty streams",
     })
   ).not.toBeInTheDocument()
   expect(

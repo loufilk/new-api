@@ -91,16 +91,17 @@ const (
 )
 
 type NewAPIError struct {
-	Err              error
-	RelayError       any
-	providerMessage  string
-	providerCodeHint string
-	skipRetry        bool
-	recordErrorLog   *bool
-	errorType        ErrorType
-	errorCode        ErrorCode
-	StatusCode       int
-	Metadata         json.RawMessage
+	Err               error
+	RelayError        any
+	providerMessage   string
+	providerCodeHint  string
+	providerOuterCode string
+	skipRetry         bool
+	recordErrorLog    *bool
+	errorType         ErrorType
+	errorCode         ErrorCode
+	StatusCode        int
+	Metadata          json.RawMessage
 }
 
 // Unwrap enables errors.Is / errors.As to work with NewAPIError by exposing the underlying error.
@@ -430,6 +431,20 @@ func (e *NewAPIError) ProviderCodeHint() string {
 }
 func ErrOptionWithProviderCodeHint(code string) NewAPIErrorOptions {
 	return func(e *NewAPIError) { e.providerCodeHint = code }
+}
+
+// ProviderOuterCode retains a second classification when the nested error
+// already has its own code. Only provider-specific projection may consult it;
+// it must not replace the displayed code or influence retries or settlement.
+func (e *NewAPIError) ProviderOuterCode() string {
+	if e == nil {
+		return ""
+	}
+	return e.providerOuterCode
+}
+
+func ErrOptionWithProviderOuterCode(code string) NewAPIErrorOptions {
+	return func(e *NewAPIError) { e.providerOuterCode = code }
 }
 
 func WithProviderOpenAIError(source OpenAIError, status int, ops ...NewAPIErrorOptions) *NewAPIError {

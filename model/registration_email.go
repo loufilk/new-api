@@ -63,6 +63,25 @@ func (user *User) InsertWithRegistrationEmail(inviterID int, code string) error 
 
 // Only invalidate this failed delivery. A concurrent resend owns its own proof.
 func RevokeRegistrationEmailCode(email, code string) {
+	_ = RevokeRegistrationEmailCodeContext(context.Background(), email, code)
+}
+
+func RevokeRegistrationEmailCodeContext(ctx context.Context, email, code string) error {
 	email = NormalizeEmail(email)
-	_, _ = ConsumeAuthFlow("register:"+email+":"+code, AuthFlowMatch{Purpose: AuthFlowPurposeRegistrationEmail, SessionId: authFlowTokenHash("register-email:" + email)})
+	return revokeAccountEmailProof(ctx, "register:"+email+":"+code, AuthFlowMatch{
+		Purpose: AuthFlowPurposeRegistrationEmail, SessionId: authFlowTokenHash("register-email:" + email),
+	})
+}
+
+func RevokePasswordRecoveryDelivery(ctx context.Context, token string) error {
+	return revokeAccountEmailProof(ctx, token, AuthFlowMatch{Purpose: AuthFlowPurposePasswordRecovery})
+}
+
+func revokeAccountEmailProof(ctx context.Context, token string, match AuthFlowMatch) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	db := DB.WithContext(ctx).Session(&gorm.Session{Logger: logger.Discard})
+	_, err := consumeAuthFlowWithDB(db, token, match, nil)
+	return err
 }

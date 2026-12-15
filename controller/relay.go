@@ -250,22 +250,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 
 	retryBudget := service.RelayRetryBudget(c)
 	for ; retryParam.GetRetry() <= retryBudget; retryParam.IncreaseRetry() {
-		// Prior attempts eligible for retry are already known not to need a
-		// delivery hold. Their address is diagnostic, not a current send fact.
-		common.SetContextKey(c, constant.ContextKeyUpstreamRequestAttempted, false)
-		common.SetContextKey(c, constant.ContextKeyUpstreamRequestUnsent, false)
-		common.SetContextKey(c, constant.ContextKeyUpstreamSubmissionPending, false)
-		common.SetContextKey(c, constant.ContextKeyUpstreamResponseDecodeFailed, false)
-		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, false)
-		common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageIncomplete, false)
-		// Cancellation may arrive after the previous retry decision. Check again
-		// before selecting an account or clearing the previous stream outcome.
-		if stopped := service.RelayRequestCancellation(c); stopped != nil {
+		if stopped := beginRelayBillingAttempt(c, relayInfo); stopped != nil {
 			newAPIError = stopped
 			break
 		}
-		relayInfo.StreamStatus = nil
-		common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, (*relaycommon.StreamStatus)(nil))
 		relayInfo.PerformanceBusinessRejection = false
 		relayInfo.PerformanceOutputTokens = 0
 		relayInfo.PerformanceCacheMeasured = false
@@ -346,6 +334,25 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		retryLogStr := common.LogText("retry: %s", strings.Trim(strings.Join(strings.Fields(fmt.Sprint(useChannel)), "->"), "[]"))
 		logger.LogInfo(c, retryLogStr)
 	}
+}
+
+// A retry is not a new send until the lifetime check succeeds. Keep the
+// previous stream AND its delivery evidence together on cancellation, so
+// the final refund sees the original rejection (or an unresolved submission).
+func beginRelayBillingAttempt(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	if stopped := service.RelayRequestCancellation(c); stopped != nil {
+		return stopped
+	}
+	common.SetContextKey(c, constant.ContextKeyUpstreamRequestAttempted, false)
+	common.SetContextKey(c, constant.ContextKeyUpstreamRequestUnsent, false)
+	common.SetContextKey(c, constant.ContextKeyUpstreamSubmissionPending, false)
+	common.SetContextKey(c, constant.ContextKeyUpstreamResponseDecodeFailed, false)
+	common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, false)
+	common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageIncomplete, false)
+	c.Set(helper.EmptyStreamUnconfirmedKey, false)
+	info.StreamStatus = nil
+	common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, (*relaycommon.StreamStatus)(nil))
+	return nil
 }
 
 func writeRelayStreamError(c *gin.Context, format types.RelayFormat, apiError *types.NewAPIError) {

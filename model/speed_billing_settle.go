@@ -74,11 +74,12 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 		sort.SliceStable(batch, func(i, j int) bool {
 			return !batch[i].Adjustment && batch[j].Adjustment
 		})
+		policy := SnapshotWalletQuotaPolicy()
 		var committed speedBillingCommittedUser
 		started := time.Now()
 		err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			var err error
-			committed, err = settleSpeedBillingUserTx(tx, userID, batch)
+			committed, err = settleSpeedBillingUserTx(tx, userID, batch, policy)
 			return err
 		})
 		if err != nil {
@@ -103,13 +104,13 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 		releaseSpeedBillingCommittedHolds(userID, batch)
 		releaseBillingModeCommittedEvents(userID, batch)
 		// Never put reminder SQL, Redis or delivery on the path to release/ACK.
-		if UsesWalletQuotaProjection() {
+		if policy.notify != nil {
 			committed.reminder.publish(committed.events)
-		} else if common.QuotaRemindEnabled && committed.result.Applied > 0 && OnSpeedWalletSettlement != nil {
+		} else if committed.result.Applied > 0 && policy.legacy != nil {
 			if committed.walletUse < 0 {
 				gopool.Go(func() { rearmWalletQuotaReminderIfRecovered(userID) })
 			} else if committed.walletUse > 0 {
-				OnSpeedWalletSettlement(committed.user, int64(committed.user.Quota)+committed.walletUse)
+				policy.legacy(committed.user, int64(committed.user.Quota)+committed.walletUse)
 			}
 		}
 	}
@@ -135,12 +136,13 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 	return result, errors.Join(errs...)
 }
 
-func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEvent) (speedBillingCommittedUser, error) {
+func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEvent, policy WalletQuotaPolicy) (speedBillingCommittedUser, error) {
 	out := speedBillingCommittedUser{tokenUse: make(map[int]int64), channels: make(map[int]int64)}
 	cols := []string{"id", "quota", "quota_paid", "quota_bonus", "quota_reward"}
-	if projectWalletQuota(tx) {
+	if policy.notify != nil {
+		out.reminder.policy = policy
 		cols = append(cols, "setting", "email", "deleted_at")
-	} else if !usesWalletQuotaProjection(tx) && common.QuotaRemindEnabled && OnSpeedWalletSettlement != nil {
+	} else if policy.legacy != nil {
 		cols = append(cols, "setting", "email")
 	}
 	if err := lockForUpdate(tx.Unscoped()).Select(cols).First(&out.user, userID).Error; err != nil {
@@ -452,7 +454,7 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 	if out.user.Quota != out.user.QuotaPaid+out.user.QuotaBonus+out.user.QuotaReward {
 		return out, errors.New("speed billing wallet totals disagree")
 	}
-	if charged && projectWalletQuota(tx) {
+	if charged && policy.notify != nil {
 		out.reminder.prepare(&out.user, int64(lowest), out.walletUse, 0)
 	}
 	if err := out.reminder.updateWallet(tx.Unscoped().Table("users").Where("id = ?", userID), map[string]any{

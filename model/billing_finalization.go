@@ -186,7 +186,7 @@ func validateBillingSourceWithQuotaTx(tx *gorm.DB, r *BillingFinalization, timin
 	if r.Source != "wallet" && r.Source != "subscription" {
 		return billingRefundReviewError("source_evidence", "unsupported billing finalization source")
 	}
-	if reminder != nil && r.Source == "wallet" && actual > 0 && projectWalletQuota(tx) {
+	if reminder != nil && r.Source == "wallet" && actual > 0 && reminder.policy.notify != nil {
 		// Same financial lock and ordering. Only the already-locked row's own
 		// columns are safe to read here; open holds need a post-lock snapshot.
 		user, err := timing.lockFinancialUserRecord(tx.Select("id", "quota", "setting", "email"), r.UserID)
@@ -341,7 +341,7 @@ func settleBillingFinalization(ctx context.Context, receipt BillingFinalization,
 		operation = "recovery_settlement"
 	}
 	timing := beginWalletLockTiming(DB, receipt.Source, operation)
-	var reminder walletQuotaWindow
+	reminder := walletQuotaWindow{policy: SnapshotWalletQuotaPolicy()}
 	applied := false
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		timing.enterTransaction()

@@ -434,6 +434,19 @@ type ToolCallRequest struct {
 	raw    json.RawMessage
 }
 
+// CustomCall decodes the free-form Chat call carried by a buffered
+// assistant message. A tool definition or opaque hosted tool is not a call.
+func (t ToolCallRequest) CustomCall() *CustomToolCallResponse {
+	if t.Type != CustomType || len(t.Custom) == 0 {
+		return nil
+	}
+	var call CustomToolCallResponse
+	if kitutil.Unmarshal(t.Custom, &call) != nil {
+		return nil
+	}
+	return &call
+}
+
 func (t *ToolCallRequest) UnmarshalJSON(data []byte) error {
 	type alias ToolCallRequest
 	var decoded alias

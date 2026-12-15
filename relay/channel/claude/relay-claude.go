@@ -95,6 +95,10 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 // after their protocol frame was written and flushed successfully.
 func prepareClaudeFrame(info *relaycommon.RelayInfo, frame *dto.ClaudeResponse, chat *dto.ChatCompletionsStreamResponse, observed *ClaudeResponseInfo) bool {
 	if frame.Type == "content_block_start" || frame.Type == "content_block_delta" {
+		// Provider progress isn't delivery. Some converters hold this frame
+		// until a later event, but the stream has already started.
+		observed.StreamStarted = true
+		observed.FinalOutputUsageReported = false
 		if chat != nil {
 			chat.Id, chat.Created, chat.Model = observed.ResponseId, observed.Created, observed.Model
 		}
@@ -131,7 +135,8 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	if claudeResponse.Delta != nil && claudeResponse.Delta.StopReason != nil {
 		maybeMarkClaudeRefusal(c, info, *claudeResponse.Delta.StopReason)
 	}
-	if claudeResponse.Type == "message_stop" && info.RelayFormat != types.RelayFormatGemini {
+	if claudeResponse.Type == "message_stop" && info.RelayFormat == types.RelayFormatOpenAI {
+		// Chat writes its own terminal after the transport has been checked.
 		info.StreamStatus.MarkCompleted()
 	}
 	if info.RelayFormat == types.RelayFormatClaude {
@@ -151,6 +156,9 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		}
 		if err := helper.ClaudeChunkData(c, claudeResponse, data); err != nil {
 			return service.NewRelayClientGoneError(err)
+		}
+		if claudeResponse.Type == "message_stop" {
+			info.StreamStatus.MarkCompleted()
 		}
 	} else if info.RelayFormat == types.RelayFormatOpenAI {
 		state, err := claudeToChatStreamState(info)
@@ -334,7 +342,7 @@ func recordClaudeServerToolUse(info *relaycommon.RelayInfo, serverToolUse *dto.C
 
 // Calculate the success-only fallback separately from provider evidence. A
 // protocol that sends a final usage frame may still fail during that write.
-func finalClaudeStreamUsage(info *relaycommon.RelayInfo, observed *ClaudeResponseInfo) *dto.Usage {
+func finalClaudeStreamUsage(info *relaycommon.RelayInfo, observed *ClaudeResponseInfo, hostedInput bool) *dto.Usage {
 	input, output := observed.Usage.PromptTokens, observed.Usage.CompletionTokens
 	// Cache reads and writes also account for input on fully cached prompts.
 	if buildOpenAIStyleUsageFromClaudeUsage(observed.Usage).PromptTokens == 0 {
@@ -345,7 +353,7 @@ func finalClaudeStreamUsage(info *relaycommon.RelayInfo, observed *ClaudeRespons
 	// only, fill the gap when no cumulative output count followed; never add
 	// the estimate to that count or replace a provider's delta with a guess.
 	missingOutput := output == 0 && observed.ResponseText.Len() > 0
-	if observed.ToolUseCount > 0 {
+	if observed.ToolUseCount > 0 || hostedInput {
 		missingOutput = !observed.DeltaOutputUsageReported
 	}
 	if missingOutput || !observed.Done {
@@ -366,22 +374,30 @@ func commitClaudeStreamUsage(c *gin.Context, observed *ClaudeResponseInfo, usage
 	observed.Usage = usage
 }
 
-func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo) {
-	commitClaudeStreamUsage(c, claudeInfo, finalClaudeStreamUsage(info, claudeInfo))
-
-	if info.RelayFormat == types.RelayFormatClaude {
-		//
-	} else if info.RelayFormat == types.RelayFormatOpenAI {
+// HandleStreamFinalResponse commits fallback usage only after every required
+// downstream frame has flushed. Failure leaves the provider snapshot intact.
+func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo) *types.NewAPIError {
+	usage := finalClaudeStreamUsage(info, claudeInfo, false)
+	if info.RelayFormat == types.RelayFormatOpenAI {
+		var err error
 		if info.ShouldIncludeUsage {
-			openAIUsage := buildOpenAIStyleUsageFromClaudeUsage(claudeInfo.Usage)
+			openAIUsage := buildOpenAIStyleUsageFromClaudeUsage(usage)
 			response := helper.GenerateFinalUsageResponse(claudeInfo.ResponseId, claudeInfo.Created, info.UpstreamModelName, openAIUsage)
-			err := helper.ObjectData(c, response)
-			if err != nil {
-				common.SysLog(common.LogText("send final response failed: %s", err.Error()))
-			}
+			err = helper.ObjectData(c, response)
 		}
-		helper.Done(c)
+		if err == nil {
+			err = helper.StringData(c, "[DONE]")
+		}
+		if err != nil {
+			if !helper.IsStreamWriteError(err) {
+				return types.NewError(err, types.ErrorCodeJsonMarshalFailed)
+			}
+			info.StreamStatus.MarkDeliveryCancelled(err)
+			return service.NewRelayClientGoneError(err)
+		}
 	}
+	commitClaudeStreamUsage(c, claudeInfo, usage)
+	return nil
 }
 
 // StreamTerminalError validates the Claude protocol independently of how the
@@ -484,7 +500,9 @@ func ClaudeStreamHandler(c *gin.Context, resp *http.Response, info *relaycommon.
 		return FailStream(c, info, claudeInfo, err)
 	}
 
-	HandleStreamFinalResponse(c, info, claudeInfo)
+	if failure := HandleStreamFinalResponse(c, info, claudeInfo); failure != nil {
+		return FailStream(c, info, claudeInfo, failure)
+	}
 	return claudeInfo.Usage, nil
 }
 
@@ -602,5 +620,5 @@ func canReturnClaudeFailure(c *gin.Context, info *relaycommon.RelayInfo, observe
 	if c == nil || c.Writer == nil || c.Writer.Written() || info == nil || observed == nil || observed.StreamStarted || observed.ResponseText.Len() != 0 || dto.HasOpenAIUsageTokens(observed.Usage) || failure == nil || failure.GetErrorCode() == service.ClientGoneErrorCode || service.RelayRequestCancellation(c) != nil || info.StreamStatus.ClientGone() {
 		return false
 	}
-	return common.GetContextKeyBool(c, constant.ContextKeyUpstreamExplicitRejection) || (info.ChannelMeta != nil && info.ChannelSetting.NoChargeEmptyFailure && info.StreamStatus.EndedWithoutEvent())
+	return common.GetContextKeyBool(c, constant.ContextKeyUpstreamExplicitRejection) || helper.ShouldWaiveEmptyStreamFailure(c, info)
 }

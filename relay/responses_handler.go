@@ -160,7 +160,7 @@ func ConsumeResponsesQuota(c *gin.Context, info *relaycommon.RelayInfo, usage *d
 			return
 		}
 	}
-	if preserveUnmeasuredStreamBilling(c, info, usage) {
+	if preserveUnpricedResponseUsage(c, info, usage) || preserveUnmeasuredStreamBilling(c, info, usage) {
 		return
 	}
 	c.Set(requestBillingUsageObservedKey, true)

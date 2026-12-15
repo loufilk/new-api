@@ -83,6 +83,9 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 			return newApiErr
 		}
 
+		if preserveUnpricedResponseUsage(c, info, usage) {
+			return nil
+		}
 		service.PostTextConsumeQuota(c, info, usage, nil)
 		return nil
 	}
@@ -189,6 +192,9 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		return newAPIError
 	}
 
+	if preserveUnpricedResponseUsage(c, info, usage.(*dto.Usage)) {
+		return nil
+	}
 	service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
 	return nil
 }

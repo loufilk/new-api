@@ -58,6 +58,19 @@ func IOCopyBytesGracefully(c *gin.Context, src *http.Response, data []byte) {
 	if c.Writer == nil {
 		return
 	}
+	if err := WriteResponseBytes(c, src, data); err != nil {
+		logger.LogError(c, common.LogText("failed to copy response body: %s", err.Error()))
+	}
+	c.Writer.Flush()
+}
+
+// WriteResponseBytes is the checked copy half of IOCopyBytesGracefully.
+// Delivery-aware callers must also check the final flush; Gin's Flush
+// alone does not propagate socket failures.
+func WriteResponseBytes(c *gin.Context, src *http.Response, data []byte) error {
+	if c == nil || c.Writer == nil {
+		return io.ErrClosedPipe
+	}
 
 	data = privacy.SanitizeClientPayload(c, data)
 	body := io.NopCloser(bytes.NewBuffer(data))
@@ -68,7 +81,7 @@ func IOCopyBytesGracefully(c *gin.Context, src *http.Response, data []byte) {
 	// For example, Postman will report error, and we cannot check the response at all.
 	if src != nil {
 		for k, v := range src.Header {
-			if !ShouldCopyUpstreamHeader(c, k, v) {
+			if len(v) == 0 || !ShouldCopyUpstreamHeader(c, k, v) {
 				continue
 			}
 			c.Writer.Header().Set(k, v[0])
@@ -86,8 +99,5 @@ func IOCopyBytesGracefully(c *gin.Context, src *http.Response, data []byte) {
 	}
 
 	_, err := io.Copy(c.Writer, body)
-	if err != nil {
-		logger.LogError(c, common.LogText("failed to copy response body: %s", err.Error()))
-	}
-	c.Writer.Flush()
+	return err
 }

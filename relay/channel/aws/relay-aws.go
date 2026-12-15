@@ -365,6 +365,7 @@ func awsStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor) (
 		usage, failure := claude.FailStream(c, info, claudeInfo, apiErr)
 		return failure, usage
 	}
+	receivedBefore := info.ReceivedResponseCount
 	events := stream.Events()
 streamLoop:
 	for {
@@ -401,11 +402,31 @@ streamLoop:
 	if sourceErr == nil {
 		sourceErr = stream.Err()
 	}
+	if emptyErr := bedrockEmptyStreamFailure(c, info, receivedBefore, sourceErr); emptyErr != nil {
+		return emptyErr, nil
+	}
 	if apiErr := claude.StreamTerminalError(c, info, sourceErr); apiErr != nil {
 		return failed(apiErr)
 	}
-	claude.HandleStreamFinalResponse(c, info, claudeInfo)
+	if apiErr := claude.HandleStreamFinalResponse(c, info, claudeInfo); apiErr != nil {
+		return failed(apiErr)
+	}
 	return nil, claudeInfo.Usage
+}
+
+// The SDK owns the event reader. A clean close of this attempt's channel,
+// not an error, timeout or previously consumed chunk, is its equivalent of
+// SSE EOF before the first event. Keep the normal policy when disabled.
+func bedrockEmptyStreamFailure(c *gin.Context, info *relaycommon.RelayInfo, receivedBefore int, sourceErr error) *types.NewAPIError {
+	if sourceErr != nil || info.ReceivedResponseCount != receivedBefore || service.RelayRequestCancellation(c) != nil {
+		return nil
+	}
+	info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonEOF, nil)
+	info.StreamStatus.MarkNoEvent("", c.Writer.Size())
+	if helper.ShouldWaiveEmptyStreamFailure(c, info) {
+		return helper.EmptyStreamFailure(c)
+	}
+	return nil
 }
 
 // Nova模型处理函数

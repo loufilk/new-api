@@ -25,7 +25,10 @@ import {
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../constants'
-import { CHANNEL_TYPE_ADVANCED_CUSTOM } from './advanced-custom'
+import {
+  CHANNEL_TYPE_ADVANCED_CUSTOM,
+  parseAdvancedCustomConfig,
+} from './advanced-custom'
 import { channelFormSchema, type ChannelFormValues } from './channel-form'
 import { isBuiltinChannelModelFetchable } from './model-discovery-capability'
 import { supportsResponsesWebSocket } from './responses-websocket'
@@ -33,6 +36,45 @@ import { supportsResponsesWebSocket } from './responses-websocket'
 export type ChannelProviderTarget =
   | { kind: 'builtin'; type: number }
   | { kind: 'plugin'; key: string }
+
+// At least one HTTP text route uses the shared event scanner (or the
+// equivalent Claude stream in Bedrock). This is not a guarantee for every
+// request: the relay alone can verify a clean end with zero upstream events.
+const EMPTY_STREAM_WAIVER_TYPES = new Set([
+  1, 3, 4, 7, 8, 14, 15, 17, 19, 20, 22, 23, 24, 25, 26, 27, 31, 33, 35, 37, 39,
+  40, 41, 42, 43, 45, 46, 47, 48, 53, 57, 59, 60, 62, 63, 64,
+])
+
+const TEXT_STREAM_PATHS = new Set([
+  '/v1/chat/completions',
+  '/v1/completions',
+  '/v1/responses',
+  '/v1/messages',
+  '/v1beta/models/{model}:generateContent',
+  '/v1beta/models/{model}:streamGenerateContent',
+])
+
+export function supportsEmptyStreamWaiver(
+  type: number,
+  plugin?: TaskPluginOption,
+  advancedCustom?: string
+): boolean {
+  if (type === CHANNEL_TYPE_TASK_PLUGIN) {
+    // Task, HTTP relay and WebSocket plugins share the same channel type.
+    return (
+      plugin?.provider === true &&
+      plugin.relayPaths?.some((path) => TEXT_STREAM_PATHS.has(path)) === true
+    )
+  }
+  if (type === CHANNEL_TYPE_ADVANCED_CUSTOM) {
+    return (
+      parseAdvancedCustomConfig(advancedCustom)?.advanced_routes?.some(
+        (route) => TEXT_STREAM_PATHS.has(route.incoming_path?.trim() ?? '')
+      ) === true
+    )
+  }
+  return EMPTY_STREAM_WAIVER_TYPES.has(type)
+}
 
 export type ChannelConfigurationSection =
   | 'connection'

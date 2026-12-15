@@ -51,8 +51,8 @@ func OaiChatToResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		return nil, types.NewOpenAIError(fmt.Errorf("expected OpenAI responses response, got %T", convertResult.Value), types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
 	}
 	usage := convertResult.Usage
-	if usage == nil || usage.TotalTokens == 0 {
-		text := service.ExtractOutputTextFromResponses(responsesResp)
+	if !dto.HasOpenAIUsageTokens(usage) {
+		text, _ := service.ResponsesEstimatedOutput(responsesResp)
 		usage = service.ResponseText2Usage(c, text, info.UpstreamModelName, info.GetEstimatePromptTokens())
 		responsesResp.Usage = relayconvert.UsageFromChatUsage(usage)
 	}
@@ -62,8 +62,7 @@ func OaiChatToResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		return nil, types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError)
 	}
 
-	service.IOCopyBytesGracefully(c, resp, responseBody)
-	return usage, nil
+	return writeBufferedOpenAI(c, info, resp, responseBody, &chatResp.Usage, usage)
 }
 
 // Preserve an untyped nil when a converter stops without an error.
@@ -91,12 +90,13 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponse, http.StatusInternalServerError)
 	}
 	streamErr := (*types.NewAPIError)(nil)
-	upstreamTerminal := false
+	var terminal chatTerminal
+	emptyFailure := false
 	finalizingTerminal := false
 	speed := info.IsSpeedBilling(c)
 	var measured *dto.Usage
 	defer func() {
-		if apiErr == nil {
+		if apiErr == nil || emptyFailure {
 			return
 		}
 		// An upstream [DONE] can precede the final downstream Responses write.
@@ -209,9 +209,7 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		}
 
 		for _, choice := range chunk.Choices {
-			if choice.FinishReason != nil && *choice.FinishReason != "" {
-				upstreamTerminal = true
-			}
+			terminal.observe(choice)
 		}
 		info.ObserveResponseModel(chunk.Model)
 		results, err := service.ConvertStreamResponseChunk(c, info, state, &chunk)
@@ -252,7 +250,15 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	if info.StreamStatus.ClientGone() {
 		return nil, service.NewRelayClientGoneError(info.StreamStatus.EndError)
 	}
-	if !upstreamTerminal && info.StreamStatus.EndReason != relaycommon.StreamEndReasonDone {
+	if helper.ShouldWaiveEmptyStreamFailure(c, info) {
+		emptyFailure = true
+		return nil, helper.EmptyStreamFailure(c)
+	}
+	if helper.UnconfirmedEmptyStream(c, info) {
+		emptyFailure = true
+		return nil, helper.UnconfirmedEmptyStreamError(c)
+	}
+	if !terminal.complete(info) {
 		status := http.StatusBadGateway
 		if info.StreamStatus.EndReason == relaycommon.StreamEndReasonTimeout {
 			status = http.StatusGatewayTimeout
@@ -262,9 +268,9 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		return nil, streamErr
 	}
 
-	finalizingTerminal = upstreamTerminal
+	finalizingTerminal = terminal.allFinished(info)
 	usage = state.Usage()
-	if usage == nil || usage.TotalTokens == 0 {
+	if !dto.HasOpenAIUsageTokens(usage) {
 		usage = service.ResponseText2Usage(c, state.UsageText(), info.UpstreamModelName, info.GetEstimatePromptTokens())
 		state.SetUsage(usage)
 	}

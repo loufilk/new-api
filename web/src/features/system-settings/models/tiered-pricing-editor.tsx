@@ -1185,10 +1185,6 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
   const canUseVisualRules =
     !ruleExpr || tryParseRequestRuleExpr(ruleExpr) !== null
   const effectiveExpr = baseExpr
-  const imagePricing =
-    supportsImages && serialized?.ok
-      ? compileBillingExpression(serialized.source)
-      : null
 
   const handleDocumentChange = useCallback(
     (next: VisualBillingDocument) => {
@@ -1315,10 +1311,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
             key={`${modelName ?? ''}:${visualDocument.source}`}
             modelName={modelName}
             document={visualDocument}
-            showImageRequestHint={
-              imagePricing?.status === 'ready' &&
-              !imagePricing.variables.has('image_count')
-            }
+            showImageRequestHint={supportsImages}
             currency={currency}
             issues={serialized && !serialized.ok ? serialized.issues : []}
             onChange={handleDocumentChange}

@@ -363,10 +363,18 @@ func LoadOptionsFromDatabaseContext(ctx context.Context) (loadErr error) {
 		groupConfigRuntimeInvalid.Store(true)
 		return err
 	}
+	if err := publishGroupRatioRuntime(groupValues); err != nil {
+		groupConfigRuntimeInvalid.Store(true)
+		common.SysError("invalid group ratio settings; runtime refresh rejected")
+		return err
+	}
 	valid := true
 	passkeyOptions := make(map[string]string)
 	modelSquareOptions := make(map[string]string)
 	for _, option := range options {
+		if groupRatioRuntimeField(option.Key) != "" {
+			continue
+		}
 		if option.Key == publicModelLinesOptionKey || isGroupMarketOption(option.Key) || option.Key == groupRateLimitBucketsOptionKey || isGroupCatalogOption(option.Key) {
 			continue
 		}
@@ -436,7 +444,12 @@ func validateOptionValue(key string, value string) error {
 	if key == AccountPoolEnabledKey || key == ModelTestEnabledKey {
 		return validateOptInFeatureEnabled(value)
 	}
-	if key == "group_ratio_setting.group_special_usable_group" {
+	switch canonicalGroupOptionKey(key) {
+	case "GroupRatio":
+		return ratio_setting.CheckGroupRatio(value)
+	case "GroupGroupRatio":
+		return ratio_setting.CheckGroupGroupRatio(value)
+	case "group_ratio_setting.group_special_usable_group":
 		return ratio_setting.ValidateGroupSpecialUsableGroupJSON(value)
 	}
 	if key == "QuotaRemindThreshold" {
@@ -650,6 +663,9 @@ func UpdateOptionsBulk(values map[string]string) error {
 }
 
 func updateOptionMap(key string, value string) (err error) {
+	if groupRatioRuntimeField(key) != "" {
+		return publishGroupRatioRuntime(map[string]string{key: value})
+	}
 	var reminderThreshold int
 	if key == "QuotaRemindThreshold" {
 		reminderThreshold, err = operation_setting.ParseQuotaReminderThreshold(value)
@@ -972,10 +988,6 @@ func updateOptionMap(key string, value string) (err error) {
 		common.DataExportDefaultTime = value
 	case "ModelRatio":
 		err = ratio_setting.UpdateModelRatioByJSONString(value)
-	case "GroupRatio":
-		err = ratio_setting.UpdateGroupRatioByJSONString(value)
-	case "GroupGroupRatio":
-		err = ratio_setting.UpdateGroupGroupRatioByJSONString(value)
 	case "UserUsableGroups":
 		err = setting.UpdateUserUsableGroupsByJSONString(value)
 	case "CompletionRatio":

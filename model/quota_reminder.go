@@ -69,7 +69,8 @@ func ClearWalletQuotaReminder(userId int) error {
 // credit lifts the wallet balance back to or above the reminder threshold.
 // Credits that keep the balance below the threshold leave the latch in place.
 func rearmWalletQuotaReminderIfRecovered(userId int) {
-	if userId <= 0 {
+	enabled, fallback := common.QuotaReminderSettings()
+	if !enabled || userId <= 0 {
 		return
 	}
 	if !common.RedisEnabled || common.RDB == nil {
@@ -86,7 +87,7 @@ func rearmWalletQuotaReminderIfRecovered(userId int) {
 	if err != nil {
 		return
 	}
-	threshold := float64(common.QuotaRemindThreshold)
+	threshold := float64(fallback)
 	if setting, settingErr := GetUserSetting(userId, true); settingErr == nil && setting.QuotaWarningThreshold != 0 {
 		threshold = setting.QuotaWarningThreshold
 	}
@@ -169,9 +170,27 @@ func ConfigureWalletQuotaProjection(ctx context.Context) bool {
 	return true
 }
 
-func projectWalletQuota(tx *gorm.DB) bool {
-	return usesWalletQuotaProjection(tx) && common.QuotaRemindEnabled && OnWalletQuotaDrop != nil &&
-		DB != nil && walletQuotaProjectionDB.Load() == DB
+// WalletQuotaPolicy is captured before acquiring the wallet or owner lock.
+// A hot change takes effect on the next attempt, not halfway through a SELECT,
+// a write, or the callback after COMMIT. Callbacks are installed at startup.
+type WalletQuotaPolicy struct {
+	fallback float64
+	notify   func(WalletQuotaDrop)
+	legacy   func(User, int64)
+}
+
+func SnapshotWalletQuotaPolicy() WalletQuotaPolicy {
+	enabled, threshold := common.QuotaReminderSettings()
+	if !enabled || DB == nil {
+		return WalletQuotaPolicy{}
+	}
+	if !usesWalletQuotaProjection(DB) {
+		return WalletQuotaPolicy{legacy: OnSpeedWalletSettlement}
+	}
+	if walletQuotaProjectionDB.Load() != DB {
+		return WalletQuotaPolicy{}
+	}
+	return WalletQuotaPolicy{fallback: float64(threshold), notify: OnWalletQuotaDrop}
 }
 
 // Use the locked user's settings, not a possibly stale request/cache. A credit
@@ -179,6 +198,7 @@ func projectWalletQuota(tx *gorm.DB) bool {
 // Before the lower-bound check, only spendable quota is known: open holds are
 // non-negative. Above that bound use the original UPDATE, with no subquery.
 type walletQuotaWindow struct {
+	policy    WalletQuotaPolicy
 	drop      WalletQuotaDrop
 	threshold float64
 	projected string
@@ -187,21 +207,22 @@ type walletQuotaWindow struct {
 }
 
 func (w *walletQuotaWindow) prepare(user *User, minSpendable, spent, closed int64) {
-	*w = walletQuotaWindow{spent: spent}
+	*w = walletQuotaWindow{policy: w.policy, spent: spent}
 	var setting dto.UserSetting
-	if user == nil || user.Id <= 0 || user.DeletedAt.Valid ||
+	if w.policy.notify == nil || user == nil || user.Id <= 0 || user.DeletedAt.Valid ||
 		user.Setting != "" && common.Unmarshal([]byte(user.Setting), &setting) != nil ||
 		setting.QuotaWarningEnabled != nil && !*setting.QuotaWarningEnabled {
 		return
 	}
 	threshold := setting.QuotaWarningThreshold
 	if threshold == 0 {
-		threshold = float64(common.QuotaRemindThreshold)
+		threshold = w.policy.fallback
 	}
 	if float64(minSpendable) >= threshold {
 		return
 	}
 	*w = walletQuotaWindow{
+		policy:    w.policy,
 		drop:      WalletQuotaDrop{UserID: user.Id, Email: user.Email, Setting: setting},
 		threshold: threshold, spent: spent, closed: closed,
 	}
@@ -279,7 +300,7 @@ func (w *walletQuotaWindow) updateOwners(tx *gorm.DB, owner *BillingFinalization
 // newly applied wallet entries in ledger order, never duplicate/subscription
 // entries, to preserve a refund followed by another drop in the same batch.
 func (w *walletQuotaWindow) publish(events []SpeedBillingEvent) {
-	if w == nil || w.drop.UserID == 0 || OnWalletQuotaDrop == nil || !common.QuotaRemindEnabled {
+	if w == nil || w.drop.UserID == 0 || w.policy.notify == nil {
 		return
 	}
 	value, err := strconv.ParseInt(w.projected, 10, 64)
@@ -293,7 +314,7 @@ func (w *walletQuotaWindow) publish(events []SpeedBillingEvent) {
 		if float64(before) >= w.threshold && float64(next) < w.threshold {
 			drop := w.drop
 			drop.Balance = int(next)
-			OnWalletQuotaDrop(drop)
+			w.policy.notify(drop)
 		}
 		before = next
 	}
@@ -313,10 +334,20 @@ func (w *walletQuotaWindow) publish(events []SpeedBillingEvent) {
 // after a newly applied and acknowledged COMMIT. Reserved and recovered charges
 // already publish at the terminal owner and must not call this helper.
 func (e *LedgerEntry) CollectWalletQuotaDrop(actual int) func() {
-	if actual <= 0 || !projectWalletQuota(DB) {
+	return SnapshotWalletQuotaPolicy().Collect(e, actual)
+}
+
+// Collect binds a pre-transaction policy to one direct ledger attempt. Clear
+// any previous collector even when this retry is disabled or has no charge.
+func (p WalletQuotaPolicy) Collect(e *LedgerEntry, actual int) func() {
+	if e == nil {
 		return nil
 	}
-	w := &walletQuotaWindow{spent: int64(actual)}
+	e.reminder = nil
+	if actual <= 0 || p.notify == nil {
+		return nil
+	}
+	w := &walletQuotaWindow{policy: p, spent: int64(actual)}
 	e.reminder = w
 	return func() { w.publish(nil) }
 }

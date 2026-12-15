@@ -645,17 +645,17 @@ func sendWalletQuotaReminder(userID int, email string, userSetting dto.UserSetti
 	lang := userSetting.Language
 	prompt := i18n.Translate(lang, i18n.MsgNotifyQuotaLowTitle)
 	content, values := quotaNotifyContent(lang, userSetting.NotifyType, prompt, logger.FormatQuota(balanceAfter))
-	// Retry the same immutable drop once, off the settlement/ACK path. A
-	// failed old attempt never clears another drop's state. The normal rate
-	// limit applies to both attempts; never retry a limit rejection.
+	// One admission per crossing. None of the existing transports guarantees
+	// idempotent delivery or proves that a failed response means no dispatch.
+	// Never replay an ambiguous result, consume the next drop's limit or erase
+	// its state. Keep destination URLs, tokens and provider text out of logs.
 	notice := dto.NewNotify(dto.NotifyTypeQuotaExceed, prompt, content, values)
-	err := NotifyUser(userID, email, userSetting, notice)
-	if err != nil && !errors.Is(err, errNotificationLimitExceeded) {
-		time.Sleep(200 * time.Millisecond)
-		err = NotifyUser(userID, email, userSetting, notice)
-	}
-	if err != nil {
-		common.SysError(common.LogText("failed to send quota notify to user %d: %s", userID, common.MaskSensitiveLogInfo(err.Error())))
+	if err := NotifyUser(userID, email, userSetting, notice); err != nil {
+		reason := "delivery_unconfirmed_no_replay"
+		if errors.Is(err, errNotificationLimitExceeded) {
+			reason = "rate_limited"
+		}
+		common.SysError(common.LogText("failed to send quota notify to user %d: %s", userID, reason))
 	}
 }
 
@@ -718,13 +718,14 @@ func quotaReminderDue(userSetting dto.UserSetting, before int64, after int64) bo
 // quotaReminderThreshold returns the active reminder threshold for a user and
 // whether low-balance reminders are enabled by both the site and the user.
 func quotaReminderThreshold(userSetting dto.UserSetting) (float64, bool) {
-	if !common.QuotaRemindEnabled {
+	enabled, fallback := common.QuotaReminderSettings()
+	if !enabled {
 		return 0, false
 	}
 	if userSetting.QuotaWarningEnabled != nil && !*userSetting.QuotaWarningEnabled {
 		return 0, false
 	}
-	threshold := float64(common.QuotaRemindThreshold)
+	threshold := float64(fallback)
 	if userSetting.QuotaWarningThreshold != 0 {
 		threshold = userSetting.QuotaWarningThreshold
 	}

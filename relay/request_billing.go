@@ -27,8 +27,8 @@ import (
 	"github.com/samber/lo"
 )
 
-const requestBillingUsageObservedKey = "request_billing_usage_observed"
-const requestBillingDeliveryUnknownKey = "request_billing_delivery_unknown"
+const requestBillingUsageObservedKey = helper.RequestBillingUsageObservedKey
+const requestBillingDeliveryUnknownKey = helper.RequestBillingDeliveryUnknownKey
 const requestBillingNotSubmittedKey = "request_billing_not_submitted"
 
 // RequestBillingDeliveryUnknown reports the shared relay's uncertain upstream
@@ -453,15 +453,17 @@ func preserveUnknownRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) 
 // events. Timeouts, cancellations and pending submissions stay on the existing
 // reconciliation path. Never forward an untrusted non-SSE body to clients.
 func WaiveEmptyStreamFailure(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
-	if c == nil || info == nil || info.ChannelMeta == nil || !info.ChannelSetting.NoChargeEmptyFailure || !info.StreamStatus.EndedWithoutEvent() || info.StreamStatus.ClientGone() ||
-		service.RelayRequestCancellation(c) != nil || common.GetContextKeyBool(c, constant.ContextKeyUpstreamSubmissionPending) ||
-		common.GetContextKeyBool(c, constant.ContextKeyUpstreamResponseUsageIncomplete) || c.GetBool(requestBillingDeliveryUnknownKey) || c.GetBool(requestBillingUsageObservedKey) {
+	if !helper.ShouldWaiveEmptyStreamFailure(c, info) {
+		if c != nil && c.GetBool(helper.EmptyStreamUnconfirmedKey) && helper.UnconfirmedEmptyStream(c, info) {
+			// A converter may drop the only upstream event. Never turn that
+			// into a free explicit rejection or a new upstream generation.
+			return helper.UnconfirmedEmptyStreamError(c)
+		}
 		return nil
 	}
-	common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
 	var opts []types.NewAPIErrorOptions
 	if info.StreamStatus.WroteAfterNoEvent(c.Writer.Size()) || common.GetContextKeyBool(c, constant.ContextKeyStreamErrorHandled) || common.GetContextKeyBool(c, constant.ContextKeyResponsesStreamErrorHandled) {
 		opts = append(opts, types.ErrOptionWithSkipRetry())
 	}
-	return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgRelayUpstreamNoOutput)), types.ErrorCodeEmptyResponse, http.StatusBadGateway, opts...)
+	return helper.EmptyStreamFailure(c, opts...)
 }

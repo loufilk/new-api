@@ -53,6 +53,7 @@ func OaiResponsesToChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 			event.Type = "response.cancelled"
 		}
 		accumulator := service.NewResponsesUsageAccumulator(info)
+		defer markResponsesEstimate(c, accumulator)
 		accumulator.Observe(&event, body)
 		usage := accumulator.Finish()
 		common.SetContextKey(c, constant.ContextKeyResponsesPartialUsage, usage != nil)
@@ -63,6 +64,7 @@ func OaiResponsesToChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	tools.Finish()
 
 	info.ObserveResponseModel(responsesResp.Model)
+	measured := responsesResp.Usage
 	responseValue, usage, err := convertResponsesResponseForClient(c, info, &responsesResp)
 	if err != nil {
 		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
@@ -72,8 +74,11 @@ func OaiResponsesToChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		return nil, types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError)
 	}
 
-	service.IOCopyBytesGracefully(c, resp, responseBody)
-	return usage, nil
+	actual := usage
+	if common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens) {
+		actual = relayconvert.UsageFromResponsesUsage(measured)
+	}
+	return writeBufferedOpenAI(c, info, resp, responseBody, actual, usage)
 }
 
 func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
@@ -88,10 +93,12 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	accumulator := relayconvert.NewResponsesBufferedAccumulator()
 	billingOutput := relayconvert.NewResponsesBufferedAccumulator()
 	usageAccumulator := service.NewResponsesUsageAccumulator(info)
+	defer markResponsesEstimate(c, usageAccumulator)
 	var finalResponse *dto.OpenAIResponsesResponse
 	var streamErr *types.NewAPIError
 	terminalSeen := false
 
+	sawData := false
 	reader := newBufferedStreamReader(c.Request.Context(), resp.Body, time.Duration(constant.StreamingTimeout)*time.Second)
 	defer reader.stop()
 	scanner := helper.NewStreamScanner(reader)
@@ -111,6 +118,7 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 			continue
 		}
 
+		sawData = true
 		var streamResp dto.ResponsesStreamResponse
 		if err := common.UnmarshalJsonStr(data, &streamResp); err != nil {
 			logger.LogError(c, common.LogText("failed to unmarshal buffered responses stream event: %s", err.Error()))
@@ -161,6 +169,9 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	}
 	if streamErr == nil && !terminalSeen {
 		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonEOF, nil)
+		if !sawData {
+			info.StreamStatus.MarkNoEvent("", c.Writer.Size())
+		}
 		streamErr = types.NewOpenAIError(fmt.Errorf("upstream Responses stream ended before a terminal event"), types.ErrorCodeBadResponse, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 	}
 	if streamErr != nil {
@@ -206,18 +217,18 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	}
 	responseBody, err := common.Marshal(responseValue)
 	if err != nil {
-		common.SetContextKey(c, constant.ContextKeyResponsesPartialUsage, usage != nil)
+		common.SetContextKey(c, constant.ContextKeyLocalCountTokens, false)
+		common.SetContextKey(c, constant.ContextKeyResponsesPartialUsage, dto.HasOpenAIUsageTokens(observedUsage))
 		apiErr := types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError, types.ErrOptionWithSkipRetry())
 		info.StreamStatus.SetAPIError(apiErr)
 		info.StreamStatus.RecordError(apiErr.Error())
-		return usage, apiErr
+		return observedUsage, apiErr
 	}
 
 	// The source was SSE, but the buffered client response is ordinary JSON.
 	resp.Header.Del("Content-Type")
 	c.Header("Content-Type", "application/json")
-	service.IOCopyBytesGracefully(c, resp, responseBody)
-	return usage, nil
+	return writeBufferedOpenAI(c, info, resp, responseBody, observedUsage, usage)
 }
 
 // The client conversion DTO does not retain refusal text. Project it into
@@ -297,6 +308,9 @@ func convertResponsesResponseForClient(c *gin.Context, info *relaycommon.RelayIn
 	usage := relayconvert.UsageFromResponsesUsage(response.Usage)
 	if estimateCompletedResponses(c, info, response, usage, false) {
 		response.Usage = relayconvert.UsageFromChatUsage(usage)
+		if response.Usage.BillingUsage != nil {
+			response.Usage.BillingUsage.Estimated = true
+		}
 	}
 
 	result, err := service.ConvertResponse(c, info, info.RelayFormat, response)
@@ -334,6 +348,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	}
 	terminalSeen := false
 	var custom service.ResponsesCustomOutput
+	var functions strings.Builder
 	speed := info.IsSpeedBilling(c)
 	var measured *dto.Usage
 	tools := relaycommon.NewResponsesToolUsageObserver(info)
@@ -374,8 +389,8 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			for j := range delta.ToolCalls {
 				tool := &delta.ToolCalls[j]
 				if tool.Custom == nil {
-					estimator.WriteString(tool.Function.Name)
-					estimator.WriteString(tool.Function.Arguments)
+					functions.WriteString(tool.Function.Name)
+					functions.WriteString(tool.Function.Arguments)
 				}
 			}
 		}
@@ -517,6 +532,12 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	if streamErr == nil && info.StreamStatus.EndReason == relaycommon.StreamEndReasonClientGone {
 		streamErr = service.NewRelayClientGoneError(info.StreamStatus.EndError)
 	}
+	if streamErr == nil && helper.ShouldWaiveEmptyStreamFailure(c, info) {
+		return nil, helper.EmptyStreamFailure(c)
+	}
+	if streamErr == nil && helper.UnconfirmedEmptyStream(c, info) {
+		return nil, helper.UnconfirmedEmptyStreamError(c)
+	}
 	if streamErr == nil && !terminalSeen {
 		err := info.StreamStatus.EndError
 		if err == nil {
@@ -547,6 +568,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		estimated = true
 		var estimate *dto.Usage
 		if estimator != nil {
+			estimator.WriteString(functions.String())
 			estimator.WriteString(custom.Text(true))
 			estimate = service.StreamingEstimate2Usage(c, estimator, info.UpstreamModelName, info.GetEstimatePromptTokens())
 		} else {

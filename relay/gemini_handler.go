@@ -167,6 +167,9 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		return openaiErr
 	}
 
+	if preserveUnpricedResponseUsage(c, info, usage.(*dto.Usage)) {
+		return nil
+	}
 	service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
 	return nil
 }

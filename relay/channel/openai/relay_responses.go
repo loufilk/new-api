@@ -60,6 +60,7 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 		}
 		event.Type = "response." + string(outcome)
 		accumulator := service.NewResponsesUsageAccumulator(info)
+		defer markResponsesEstimate(c, accumulator)
 		accumulator.ObserveWithOutcome(&event, responseBody, outcome)
 		usage := accumulator.Finish()
 		common.SetContextKey(c, constant.ContextKeyResponsesPartialUsage, usage != nil)
@@ -75,17 +76,16 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	}
 	responseBody = rewriteSGLangResponsesCreatedAt(info, responseBody, "created_at", responsesResponse.CreatedAt)
 
-	// 写入新的 response body
-	service.IOCopyBytesGracefully(c, resp, responseBody)
-
-	// compute usage
+	// Do not turn a rejected downstream write into a billable estimate.
 	usage := &dto.Usage{}
 	service.ApplyResponsesUsage(usage, responsesResponse.Usage)
-	estimateCompletedResponses(c, info, &responsesResponse, usage, true)
 	tools := relaycommon.NewResponsesToolUsageObserver(info)
 	tools.ObserveResponse(&responsesResponse, responseBody)
 	tools.Finish()
-
+	if actual, apiErr := writeBufferedOpenAI(c, info, resp, responseBody, usage, usage); apiErr != nil {
+		return actual, apiErr
+	}
+	estimateCompletedResponses(c, info, &responsesResponse, usage, true)
 	return usage, nil
 }
 
@@ -98,6 +98,7 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	defer service.CloseResponseBodyGracefully(resp)
 
 	accumulator := service.NewResponsesUsageAccumulator(info)
+	defer markResponsesEstimate(c, accumulator)
 	var streamErr *types.NewAPIError
 	terminalSeen := false
 	writeFailed := false
@@ -237,6 +238,12 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		writeFailed = true
 		info.StreamStatus.MarkCancelled()
 		info.StreamStatus.SetAPIError(streamErr)
+	}
+	if streamErr == nil && helper.ShouldWaiveEmptyStreamFailure(c, info) {
+		return nil, helper.EmptyStreamFailure(c)
+	}
+	if streamErr == nil && helper.UnconfirmedEmptyStream(c, info) {
+		return nil, helper.UnconfirmedEmptyStreamError(c)
 	}
 	if streamErr == nil && !terminalSeen {
 		statusCode := http.StatusBadGateway

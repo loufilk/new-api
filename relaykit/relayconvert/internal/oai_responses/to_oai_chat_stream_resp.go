@@ -805,6 +805,7 @@ type responsesBufferedItem struct {
 }
 
 type responsesBufferedTool struct {
+	Complete       bool
 	CallID         string
 	ItemID         string
 	Name           string
@@ -890,6 +891,7 @@ func (a *ResponsesBufferedAccumulator) ProcessEvent(event *dto.ResponsesStreamRe
 				}
 			}
 			tool := a.ensureTool(event)
+			tool.Complete = tool.Complete || event.Type == responsesEventOutputItemDone || event.Item.Status == "completed"
 			var args string
 			if event.Item.Type == responsesOutputTypeCustomToolCall {
 				args = event.Item.InputString()
@@ -907,6 +909,7 @@ func (a *ResponsesBufferedAccumulator) ProcessEvent(event *dto.ResponsesStreamRe
 		input := *event
 		input.Item = &dto.ResponsesOutput{Type: responsesOutputTypeCustomToolCall, ID: event.ItemID, Name: event.Name}
 		tool := a.ensureTool(&input)
+		tool.Complete = tool.Complete || event.Type == responsesEventCustomToolInputDone
 		if event.Type == responsesEventCustomToolInputDelta {
 			tool.Arguments.WriteString(event.Delta)
 		} else if event.Input != nil && *event.Input != "" {
@@ -940,10 +943,85 @@ func (a *ResponsesBufferedAccumulator) ProcessEvent(event *dto.ResponsesStreamRe
 }
 
 func (a *ResponsesBufferedAccumulator) SupplementResponseOutput(resp *dto.OpenAIResponsesResponse) {
-	if a == nil || resp == nil || len(resp.Output) > 0 {
+	if a == nil || resp == nil {
 		return
 	}
-	resp.Output = a.BuildOutput()
+	if len(resp.Output) == 0 {
+		resp.Output = a.BuildOutput()
+		return
+	}
+	if len(a.tools) == 0 {
+		return
+	}
+
+	// Some compatible providers compact the final output array. Preserve
+	// whole terminal items (including fields the buffer cannot model), and
+	// restore only earlier, independently completed, identifiable calls.
+	byID, byCall, byPosition := make(map[string]int), make(map[string]int), make(map[int]int)
+	for i := range resp.Output {
+		item := &resp.Output[i]
+		if !isResponsesToolOutputType(item.Type) {
+			continue
+		}
+		if item.ID != "" {
+			byID[item.ID] = i
+		}
+		if item.CallId != "" {
+			byCall[item.CallId] = i
+		}
+		if idx, ok := a.outputIndexToToolIdx[i]; ok && (item.ID == "" || item.CallId == "") {
+			prior := a.tools[idx]
+			if !conflictingToolIDs(prior.ItemID, prior.CallID, item) && (item.Name == "" || prior.Name == item.Name) {
+				byPosition[idx] = i
+			}
+		}
+	}
+	for _, item := range a.items {
+		if item == nil || item.ToolIndex < 0 || !isResponsesToolOutputType(item.Type) {
+			continue
+		}
+		tool := a.tools[item.ToolIndex]
+		if !tool.Complete || tool.Name == "" || tool.ItemID == "" && tool.CallID == "" {
+			continue
+		}
+		pos, found := byID[tool.ItemID]
+		if !found {
+			pos, found = byCall[tool.CallID]
+		}
+		if !found {
+			pos, found = byPosition[item.ToolIndex]
+		}
+		if !found {
+			pos = len(resp.Output)
+			resp.Output = append(resp.Output, dto.ResponsesOutput{Type: item.Type, ID: tool.ItemID, CallId: tool.CallID})
+			if tool.ItemID != "" {
+				byID[tool.ItemID] = pos
+			}
+			if tool.CallID != "" {
+				byCall[tool.CallID] = pos
+			}
+		}
+		out := &resp.Output[pos]
+		if out.Type != item.Type {
+			continue
+		}
+		if out.ID == "" {
+			out.ID = tool.ItemID
+		}
+		if out.CallId == "" {
+			out.CallId = tool.CallID
+		}
+		if out.Name == "" {
+			out.Name = tool.Name
+		}
+		// An explicit empty string is a real final input, not a missing field.
+		if item.Type == responsesOutputTypeCustomToolCall && len(out.Input) == 0 {
+			out.Input, _ = kitutil.Marshal(tool.Arguments.String())
+		}
+		if item.Type == responsesOutputTypeFunctionCall && len(out.Arguments) == 0 {
+			out.Arguments, _ = kitutil.Marshal(tool.Arguments.String())
+		}
+	}
 }
 
 func (a *ResponsesBufferedAccumulator) BuildOutput() []dto.ResponsesOutput {
@@ -1076,6 +1154,7 @@ func (a *ResponsesBufferedAccumulator) bindCustomAliases(event *dto.ResponsesStr
 		a.tools[known].Arguments.Reset()
 		a.tools[known].Arguments.WriteString(a.tools[pending].Arguments.String())
 	}
+	a.tools[known].Complete = a.tools[known].Complete || a.tools[pending].Complete
 	a.items[max(byPos, byID)] = nil
 	a.outputIndexToItemIdx[pos], a.itemIDToItemIdx[id] = min(byPos, byID), min(byPos, byID)
 	a.outputIndexToToolIdx[pos] = known

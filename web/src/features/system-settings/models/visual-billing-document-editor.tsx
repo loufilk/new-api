@@ -185,7 +185,11 @@ function PricingRuleCard(
 ) {
   const { t, i18n } = useTranslation()
   const node = props.node
-  const [open, setOpen] = useState(props.first)
+  // An inserted branch has no source node yet. Keep it open after the first
+  // valid keystroke clears the empty condition, including in a fallback tier.
+  const [open, setOpen] = useState(
+    props.first || (node.kind === 'branch' && !node.origin)
+  )
   const tier = node.kind === 'tier' ? node : node.yes
   const [cacheMode, setCacheMode] = useState(() =>
     getCachePricingMode(
@@ -274,11 +278,15 @@ function PricingRuleCard(
                     {formatPricingAmount(tier.fixedPrice, props.currency) ||
                       '—'}
                     /{props.imageCount ? t('image') : t('request')}
-                    {props.showImageRequestHint && (
+                    {!props.imageCount && (
                       <span className='text-muted-foreground mt-1 block'>
-                        {t(
-                          'This price applies once per request, even for multiple images. Multiply by image_count to charge per image.'
-                        )}
+                        {props.showImageRequestHint
+                          ? t(
+                              'This price applies once per request, even for multiple images. Multiply by image_count to charge per image.'
+                            )
+                          : t(
+                              'This fixed price applies once per request, regardless of the number of results.'
+                            )}
                       </span>
                     )}
                   </span>

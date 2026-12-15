@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"golang.org/x/sync/semaphore"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -16,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/oauth"
+	"github.com/QuantumNous/new-api/pkg/lifecycle"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/console_setting"
@@ -23,6 +24,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/sync/semaphore"
 )
 
 func TestStatus(c *gin.Context) {
@@ -242,24 +244,52 @@ func GetHomePageContent(c *gin.Context) {
 const accountEmailCapacity = 8
 
 var accountEmailSlots = semaphore.NewWeighted(accountEmailCapacity)
+var accountEmailWorkers atomic.Pointer[lifecycle.Group]
 
 func dispatchAccountEmail(c *gin.Context, email string, deliver func(context.Context, string)) {
-	if !accountEmailSlots.TryAcquire(1) {
+	if !submitAccountEmail(email, deliver) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"success": false, "message": "Please try again later."})
 		return
 	}
-	go func() {
+	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+}
+
+// Group admission is atomic with BeginDrain. Use the work context, not the
+// request or scheduling context: an accepted delivery survives normal drain.
+func submitAccountEmail(email string, deliver func(context.Context, string)) bool {
+	group := accountEmailWorkers.Load()
+	if group == nil || !accountEmailSlots.TryAcquire(1) {
+		return false
+	}
+	accepted := group.Go("account-email", func(_, work context.Context) {
 		defer accountEmailSlots.Release(1)
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		ctx, cancel := context.WithTimeout(work, 45*time.Second)
 		defer cancel()
 		defer func() {
 			if recover() != nil {
 				logger.LogWarn(ctx, "account email delivery unavailable")
 			}
 		}()
+		if ctx.Err() != nil {
+			logger.LogWarn(ctx, "account email delivery unavailable")
+			return
+		}
 		deliver(ctx, email)
-	}()
-	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+	})
+	if !accepted {
+		accountEmailSlots.Release(1)
+	}
+	return accepted
+}
+
+// Revoke synchronously inside the admitted worker, including after a
+// transport timeout. Never detach a database operation from the shutdown join.
+func cleanupAccountEmail(ctx context.Context, revoke func(context.Context) error) {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := revoke(cleanup); err != nil && !errors.Is(err, model.ErrAuthFlowConsumed) && !errors.Is(err, model.ErrAuthFlowExpired) {
+		logger.LogWarn(cleanup, "account email delivery cleanup unavailable")
+	}
 }
 
 func registrationEmailAllowed() bool {
@@ -302,8 +332,11 @@ func deliverRegistrationEmail(ctx context.Context, email string) {
 		logger.LogWarn(ctx, "registration email issuance unavailable")
 		return
 	}
+	revoke := func(cleanup context.Context) error {
+		return model.RevokeRegistrationEmailCodeContext(cleanup, email, code)
+	}
 	if !registrationEmailAllowed() {
-		model.RevokeRegistrationEmailCode(email, code)
+		cleanupAccountEmail(ctx, revoke)
 		return
 	}
 	subject := fmt.Sprintf("【%s】邮箱验证码", common.SystemName)
@@ -317,9 +350,9 @@ func deliverRegistrationEmail(ctx context.Context, email string) {
 		SystemName:      common.SystemName,
 		PublicHost:      publicHost,
 	})
-	err = common.SendEmailWithPlainText(subject, email, plainText, content)
+	err = common.SendEmailWithPlainTextContext(ctx, subject, email, plainText, content)
 	if err != nil {
-		model.RevokeRegistrationEmailCode(email, code)
+		cleanupAccountEmail(ctx, revoke)
 		logger.LogWarn(ctx, "registration email delivery unavailable")
 	}
 }
@@ -371,15 +404,14 @@ func deliverPasswordRecovery(ctx context.Context, email string) {
 				SystemName:      common.SystemName,
 				PublicHost:      system_setting.PublicSiteDisplayHost(),
 			})
-			err = common.SendEmailWithPlainText(subject, delivery.Email, plainText, content)
+			err = common.SendEmailWithPlainTextContext(ctx, subject, delivery.Email, plainText, content)
 		}
 		if err != nil {
 			// Only revoke this delivery's proof; a concurrent newer request keeps
 			// its own link. The same atomic flow operation prevents replay.
-			if _, revokeErr := model.ConsumeAuthFlow(delivery.Token, model.AuthFlowMatch{Purpose: model.AuthFlowPurposePasswordRecovery}); revokeErr != nil &&
-				!errors.Is(revokeErr, model.ErrAuthFlowConsumed) && !errors.Is(revokeErr, model.ErrAuthFlowExpired) {
-				logger.LogWarn(ctx, "password recovery delivery cleanup unavailable")
-			}
+			cleanupAccountEmail(ctx, func(cleanup context.Context) error {
+				return model.RevokePasswordRecoveryDelivery(cleanup, delivery.Token)
+			})
 			logger.LogWarn(ctx, "password recovery email delivery unavailable")
 		}
 	} else if !errors.Is(err, model.ErrAuthFlowInvalid) {

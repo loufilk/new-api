@@ -88,6 +88,7 @@ func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.M
 	order := WalletDebitOrder(relayInfo)
 	var persisted *model.Midjourney
 	var receipt *model.LedgerResult
+	policy := model.SnapshotWalletQuotaPolicy()
 	var publishDrop func()
 	applied := false
 	err := model.DB.Transaction(func(tx *gorm.DB) error {
@@ -134,7 +135,7 @@ func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.M
 			return err
 		}
 		if persisted.Quota > 0 {
-			publishDrop = entry.CollectWalletQuotaDrop(persisted.Quota)
+			publishDrop = policy.Collect(&entry, persisted.Quota)
 			receipt, err = model.DebitQuotaTx(tx, entry, order...)
 			if err != nil {
 				return err

@@ -364,6 +364,77 @@ test('shows chained tiers as peer rules and edits a later rule without changing 
   ).toMatchObject({ status: 'success', matchedTier: 'mid', cost: 43600 })
 })
 
+test('keeps a new fallback branch expanded and focused through the first valid digit', async () => {
+  const user = userEvent.setup()
+  const onBillingExprChange = vi.fn()
+  render(
+    <TieredPricingEditor
+      billingExpr='len <= 100 ? tier("short", fixed(1)) : tier("long", fixed(2))'
+      requestRuleExpr=''
+      onBillingExprChange={onBillingExprChange}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  const fallback = within(
+    screen.getByRole('group', { name: 'Pricing tier long' })
+  )
+  await user.click(
+    fallback.getByRole('button', { name: 'Edit pricing rule long' })
+  )
+  await user.click(fallback.getByRole('button', { name: 'Add pricing branch' }))
+  const inserted = within(
+    screen.getAllByRole('group', { name: 'Pricing tier long' })[0]
+  )
+  const toggle = inserted.getByRole('button', {
+    name: 'Edit pricing rule long',
+  })
+  const value = inserted.getByRole('textbox', { name: 'Condition value' })
+  expect(onBillingExprChange).not.toHaveBeenCalled()
+  await user.click(value)
+  await user.keyboard('1')
+  expect(value).toHaveValue('1')
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(value).toHaveFocus()
+  await user.keyboard('8')
+  expect(value).toHaveValue('18')
+  expect(value).toHaveFocus()
+  expect(onBillingExprChange.mock.lastCall?.[0]).toContain(
+    'hour("Asia/Shanghai") >= 18'
+  )
+  await user.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+})
+
+test.each([undefined, false, true])(
+  'derives the fixed unit from the expression, even with filtered image metadata (%s)',
+  (supportsImages) => {
+    const props = {
+      supportsImages,
+      billingExpr: 'tier("base", fixed(0.02))',
+      requestRuleExpr: '',
+      onBillingExprChange: vi.fn(),
+      onRequestRuleExprChange: vi.fn(),
+    }
+    const view = render(<TieredPricingEditor {...props} />)
+    const hint = supportsImages
+      ? /This price applies once per request, even for multiple images/
+      : /This fixed price applies once per request/
+    expect(screen.getByText(hint)).toBeVisible()
+    view.unmount()
+    render(
+      <TieredPricingEditor
+        {...props}
+        billingExpr='tier("base", fixed(0.02)) * image_count'
+      />
+    )
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: 'Price per image' })
+    ).toHaveValue('0.02')
+    expect(props.onBillingExprChange).not.toHaveBeenCalled()
+  }
+)
+
 test('retains all pricing inputs and switches inside an expanded rule', async () => {
   const onBillingExprChange = vi.fn()
   render(

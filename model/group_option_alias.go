@@ -5,6 +5,7 @@ import (
 	"maps"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
 
 // Both spellings are accepted by the existing config registry and share runtime
@@ -19,6 +20,50 @@ func canonicalGroupOptionKey(key string) string {
 		return canonical
 	}
 	return key
+}
+
+func groupRatioRuntimeField(key string) string {
+	switch canonicalGroupOptionKey(key) {
+	case "GroupRatio":
+		return "group_ratio"
+	case "GroupGroupRatio":
+		return "group_group_ratio"
+	case "group_ratio_setting.group_special_usable_group":
+		return "group_special_usable_group"
+	}
+	return ""
+}
+
+// Callers validate persisted aliases before merging. Do not synthesize a
+// missing field from defaults, or publish one sibling from a rejected batch.
+func publishGroupRatioRuntime(values map[string]string) error {
+	fields := make(map[string]string, 3)
+	for key, value := range values {
+		if field := groupRatioRuntimeField(key); field != "" {
+			if canonical, ok := values[canonicalGroupOptionKey(key)]; ok {
+				value = canonical
+			}
+			fields[field] = value
+		}
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	// Same order as seedOptionMapDefaults: option map, then config manager.
+	common.OptionMapRWMutex.Lock()
+	defer common.OptionMapRWMutex.Unlock()
+	if err := ratio_setting.UpdateGroupRatioSettings(fields); err != nil {
+		return err
+	}
+	if common.OptionMap == nil {
+		common.OptionMap = make(map[string]string)
+	}
+	for field, raw := range fields {
+		key := "group_ratio_setting." + field
+		common.OptionMap[key] = raw
+		common.OptionMap[canonicalGroupOptionKey(key)] = raw
+	}
+	return nil
 }
 
 func normalizeGroupAliasRequest(request GroupRenameApplyRequest) (GroupRenameApplyRequest, error) {

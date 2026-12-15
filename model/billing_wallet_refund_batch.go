@@ -100,7 +100,7 @@ func SettleMeasuredWalletRefundBatch(ctx context.Context, items []BillingWalletR
 	timing := beginWalletLockTiming(DB, "wallet", "settlement_batch")
 	db := billingWalletRefundBatchObservedDB(ctx, ids)
 	commitAttempted := false
-	var reminder walletQuotaWindow
+	reminder := walletQuotaWindow{policy: SnapshotWalletQuotaPolicy()}
 	err := db.Transaction(func(tx *gorm.DB) error {
 		timing.enterTransaction()
 		defer timing.leaveTransaction()
@@ -158,7 +158,7 @@ func SettleMeasuredWalletRefundBatch(ctx context.Context, items []BillingWalletR
 		if err := applyBillingWalletRefundBatchTx(tx, user, fresh, result); err != nil {
 			return err
 		}
-		if projectWalletQuota(tx) {
+		if reminder.policy.notify != nil {
 			var spent, closed int64
 			for _, plan := range fresh {
 				spent += int64(plan.item.Actual)

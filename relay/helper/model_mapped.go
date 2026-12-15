@@ -13,11 +13,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RecordErrorModel binds only identifiers selected by the current mapped
-// attempt. Keep earlier forms for diagnostic redaction, not routing or billing.
+// RecordErrorModel binds identifiers selected by the current attempt. Even
+// without a mapping, an adaptor may choose a different deployment name.
+// Keep earlier forms for diagnostic redaction, not routing or billing.
 // Never infer a model from the request body, headers or a URL.
 func RecordErrorModel(c *gin.Context, info *relaycommon.RelayInfo, model string) {
-	if c == nil || !info.HasChannelMeta() || !info.IsModelMapped || model == "" {
+	if c == nil || !info.HasChannelMeta() || model == "" {
+		return
+	}
+	if !info.IsModelMapped && model == info.OriginModelName {
 		return
 	}
 	current := rootcommon.GetContextKeyString(c, constant.ContextKeyErrorUpstreamModel)

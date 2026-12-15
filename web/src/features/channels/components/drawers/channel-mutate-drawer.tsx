@@ -191,6 +191,7 @@ import {
 import {
   getChannelConfigurationSection,
   getChannelConfigurationState,
+  supportsEmptyStreamWaiver,
   type ChannelConfigurationStatus,
   type ChannelConfigurationSection,
   type ChannelProviderTarget,
@@ -896,12 +897,14 @@ export function ChannelMutateDrawer({
         setChoosingProvider(false)
         return
       }
+      let canWaive: boolean
       if (target.kind === 'plugin') {
         if (!canBindTaskPlugin) return
         const plugin = taskPluginOptionsQuery.data?.find(
           (item) => item.key === target.key
         )
         if (!plugin) return
+        canWaive = supportsEmptyStreamWaiver(CHANNEL_TYPE_TASK_PLUGIN, plugin)
         const previousKey = form.getValues('task_plugin_key')
         const previousPlugin = taskPluginOptionsQuery.data?.find(
           (item) => item.key === previousKey
@@ -948,6 +951,11 @@ export function ChannelMutateDrawer({
         ) {
           return
         }
+        canWaive = supportsEmptyStreamWaiver(
+          target.type,
+          undefined,
+          form.getValues('advanced_custom')
+        )
         form.setValue('type', target.type, { shouldDirty: true })
         if (!isEditing && !providerTarget && !form.getValues('name').trim()) {
           const label = CHANNEL_TYPE_OPTIONS.find(
@@ -955,6 +963,16 @@ export function ChannelMutateDrawer({
           )?.label
           form.setValue('name', label ? t(label) : `#${target.type}`)
         }
+      }
+      // Only an explicit switch to an incompatible provider resets the draft.
+      // Never clear stored preferences on load or on missing plugin metadata.
+      if (!canWaive && form.getValues('no_charge_empty_failure')) {
+        form.setValue('no_charge_empty_failure', false, { shouldDirty: true })
+        toast.info(
+          t(
+            'Empty-stream waiver turned off in this draft because the new provider has no confirmed support.'
+          )
+        )
       }
       setProviderTarget(target)
       setChoosingProvider(false)
@@ -5058,6 +5076,7 @@ export function ChannelMutateDrawer({
               channelType={currentType}
               modelFetchable={modelFetchable}
               responsesWebsocket={responsesWebsocketSupported}
+              plugin={boundTaskPlugin}
               sensitiveLocked={sensitiveLocked}
               disabled={isSubmitting}
               confirmEnablePassthrough={confirmEnablePassthrough}
@@ -5268,6 +5287,7 @@ export function ChannelMutateDrawer({
                       channelType={currentType}
                       modelFetchable={modelFetchable}
                       responsesWebsocket={responsesWebsocketSupported}
+                      plugin={boundTaskPlugin}
                       sensitiveLocked={sensitiveLocked}
                       disabled={isSubmitting}
                       className='sm:justify-end'

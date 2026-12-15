@@ -1,12 +1,14 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -186,11 +188,11 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 	common.RedisEnabled, common.RDB = true, redisClient
 	previousEnabled, previousThreshold := common.QuotaRemindEnabled, common.QuotaRemindThreshold
 	previousClient, previousWorker := httpClient, system_setting.WorkerUrl
-	previousNotifyLimit := constant.NotifyLimitCount
+	previousNotifyLimit, previousWindow := constant.NotifyLimitCount, constant.NotificationLimitDurationMinute
 	fetch := system_setting.GetFetchSetting()
 	previousFetch := *fetch
 	common.QuotaRemindEnabled, common.QuotaRemindThreshold = true, 1000
-	constant.NotifyLimitCount = 100
+	constant.NotifyLimitCount, constant.NotificationLimitDurationMinute = 2, 10
 	fetch.EnableSSRFProtection = false
 	t.Cleanup(func() {
 		require.NoError(t, model.ClearWalletQuotaReminder(userID))
@@ -198,7 +200,7 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 		require.NoError(t, redisClient.Close())
 		common.QuotaRemindEnabled, common.QuotaRemindThreshold = previousEnabled, previousThreshold
 		httpClient, system_setting.WorkerUrl = previousClient, previousWorker
-		constant.NotifyLimitCount = previousNotifyLimit
+		constant.NotifyLimitCount, constant.NotificationLimitDurationMinute = previousNotifyLimit, previousWindow
 		*fetch = previousFetch
 		for _, entity := range []any{&model.SpeedBillingReceipt{}, &model.SpeedBillingUsageBucket{}} {
 			require.NoError(t, model.DB.Where("user_id = ?", userID).Delete(entity).Error)
@@ -216,6 +218,8 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 		var payload WebhookPayload
 		if err := common.DecodeJson(r.Body, &payload); err == nil {
 			mutex.Lock()
+			// The receiver may have accepted the notification before its ACK fails.
+			received = append(received, payload)
 			if delayNext {
 				delayNext = false
 				mutex.Unlock()
@@ -228,7 +232,6 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
-			received = append(received, payload)
 			mutex.Unlock()
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -272,6 +275,8 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 		assert.Len(t, received, step.wantReminders, step.name)
 		mutex.Unlock()
 	}
+	// Both admissions in the first default window were real drops.
+	redisServer.FastForward(10*time.Minute + time.Second)
 	mutex.Lock()
 	delayNext = true
 	mutex.Unlock()
@@ -300,16 +305,19 @@ func TestWalletQuotaReminderSpeedSettlementWithStrictHold(t *testing.T) {
 	}
 	settle("refund-held", "held-send", -50)
 	settle("newer-drop", "newer-drop", 60)
-	require.Eventually(t, func() bool { mutex.Lock(); defer mutex.Unlock(); return len(received) == 3 }, 3*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { mutex.Lock(); defer mutex.Unlock(); return len(received) == 4 }, 3*time.Second, time.Millisecond)
 	unblock()
 	require.Eventually(t, func() bool { return gopool.WorkerCount() == 0 }, 5*time.Second, time.Millisecond)
-	settle("remain-low-after-retry", "remain-low-after-retry", 10)
+	settle("remain-low-after-ack-error", "remain-low-after-ack-error", 10)
 	require.Eventually(t, func() bool { return gopool.WorkerCount() == 0 }, 5*time.Second, time.Millisecond)
+	count, err := redisServer.Get(fmt.Sprintf("notify_limit:%d:%s", userID, dto.NotifyTypeQuotaExceed))
+	require.NoError(t, err)
+	require.Equal(t, "2", count, "an ambiguous ACK must not claim a second limit slot")
 	mutex.Lock()
 	defer mutex.Unlock()
 	require.Len(t, received, 4)
-	for i, want := range []int{850, 890, 940, 950} {
-		assert.Contains(t, received[i].Content, logger.FormatQuota(want), "only the failed event may be retried")
+	for i, want := range []int{850, 890, 950, 940} {
+		assert.Contains(t, received[i].Content, logger.FormatQuota(want), "each committed crossing dispatched once despite ambiguous ACK")
 	}
 }
 
@@ -407,6 +415,78 @@ func TestChannelNoticesFollowEachAdministratorsSwitch(t *testing.T) {
 			"channel_test 通道测试完成",
 		},
 	}, received)
+}
+
+func TestWalletQuotaReminderUnconfirmedDispatch(t *testing.T) {
+	originalRedis, originalRDB := common.RedisEnabled, common.RDB
+	originalCount, originalWindow := constant.NotifyLimitCount, constant.NotificationLimitDurationMinute
+	originalClient, originalWorker := httpClient, system_setting.WorkerUrl
+	fetch := system_setting.GetFetchSetting()
+	originalFetch := *fetch
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	t.Cleanup(func() {
+		common.RedisEnabled, common.RDB = originalRedis, originalRDB
+		constant.NotifyLimitCount, constant.NotificationLimitDurationMinute = originalCount, originalWindow
+		httpClient, system_setting.WorkerUrl = originalClient, originalWorker
+		*fetch = originalFetch
+		require.NoError(t, client.Close())
+	})
+	common.RedisEnabled, common.RDB = true, client
+	constant.NotifyLimitCount, constant.NotificationLimitDurationMinute = 2, 10
+	fetch.EnableSSRFProtection = false
+	system_setting.WorkerUrl = ""
+
+	// Only an in-memory receiver. An accepted POST whose response is lost
+	// must not be replayed or steal the next genuine drop's slot.
+	const id = 12004832
+	setting := dto.UserSetting{NotifyType: dto.NotifyTypeWebhook, WebhookUrl: "https://quota.example.invalid", Language: "en"}
+	calls := 0
+	httpClient = &http.Client{Transport: notifyErrorTransport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		_ = req.Body.Close()
+		if calls == 1 {
+			return nil, context.DeadlineExceeded
+		}
+		return &http.Response{StatusCode: http.StatusNoContent, Body: http.NoBody}, nil
+	})}
+	for i, expected := range []int{1, 2, 2} {
+		sendWalletQuotaReminder(id, "", setting, 900-i)
+		require.Equal(t, expected, calls)
+		count, err := server.Get(fmt.Sprintf("notify_limit:%d:%s", id, dto.NotifyTypeQuotaExceed))
+		require.NoError(t, err)
+		require.Equal(t, fmt.Sprint(i+1), count)
+	}
+}
+
+func TestWalletQuotaReminderConcurrentNotificationWindow(t *testing.T) {
+	// Isolated state avoids starting the process-lifetime cleanup worker.
+	var store sync.Map
+	const key = "wallet-quota-window"
+	const window = 10 * time.Minute
+	now := time.Unix(1800000000, 0)
+	for range 2 {
+		var sent atomic.Int32
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		previous, seen := store.Load(key)
+		for range 64 {
+			wg.Go(func() {
+				<-start
+				if claimNotificationWindow(&store, key, now, window, 2) {
+					sent.Add(1)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		require.EqualValues(t, 2, sent.Load())
+		if seen {
+			require.False(t, store.CompareAndDelete(key, previous), "stale cleanup cannot clear the new window")
+		}
+		require.False(t, claimNotificationWindow(&store, key, now.Add(window-time.Second), window, 2))
+		now = now.Add(window)
+	}
 }
 
 func TestWalletQuotaReminderRecoveryPostgres(t *testing.T) {

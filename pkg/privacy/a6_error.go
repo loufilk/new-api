@@ -12,29 +12,31 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// Identify the selected attempt, never a customer header, model, channel name,
-// error code or HTTP proxy. The distributor resets both values on rerouting.
+// An absolute custom route may target a different provider from the channel's
+// default. Use the origin recorded at dispatch; only fall back to the base URL
+// when the transport did not record one. Never consult client-supplied headers.
 func a6Channel(c *gin.Context) bool {
 	if c == nil || !Restricted(c) {
 		return false
 	}
-	for _, key := range []constant.ContextKey{constant.ContextKeyChannelBaseUrl, constant.ContextKeyUpstreamRequestOrigin} {
-		address := strings.TrimSpace(common.GetContextKeyString(c, key))
-		if address == "" {
-			continue
-		}
-		if !strings.Contains(address, "://") {
-			address = "//" + address
-		}
-		u, err := url.Parse(address)
-		if err != nil {
-			continue
-		}
-		hostname := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-		for _, domain := range []string{"a6api.vip", "a6api.com", "a6api.cc"} {
-			if hostname == domain || strings.HasSuffix(hostname, "."+domain) {
-				return true
-			}
+	address := strings.TrimSpace(common.GetContextKeyString(c, constant.ContextKeyUpstreamRequestOrigin))
+	if address == "" {
+		address = strings.TrimSpace(common.GetContextKeyString(c, constant.ContextKeyChannelBaseUrl))
+	}
+	if address == "" {
+		return false
+	}
+	if !strings.Contains(address, "://") && !strings.HasPrefix(address, "//") {
+		address = "//" + address
+	}
+	u, err := url.Parse(address)
+	if err != nil {
+		return false
+	}
+	hostname := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	for _, domain := range []string{"a6api.vip", "a6api.com", "a6api.cc"} {
+		if hostname == domain || strings.HasSuffix(hostname, "."+domain) {
+			return true
 		}
 	}
 	return false

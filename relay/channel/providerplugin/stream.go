@@ -47,10 +47,11 @@ type streamConverter struct {
 	// session is the upstream WebSocket, nil for an HTTP stream.
 	session *websocket.Conn
 	// clientStream is set for a streaming client, which gets events.
-	clientStream bool
-	disablePing  bool
-	pending      bytes.Buffer
-	done         bool
+	clientStream   bool
+	disablePing    bool
+	sawSourceEvent bool
+	pending        bytes.Buffer
+	done           bool
 	// chunked is set once the plugin returned chunks, body once it returned
 	// the whole body; contentType is theirs.
 	chunked     bool
@@ -114,6 +115,12 @@ func (s *streamConverter) respond(c *gin.Context, header http.Header) (*http.Res
 		}
 		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
 		return upstreamErrorResponse(upstreamErr, http.StatusInternalServerError), nil
+	}
+	// prime reads until the first output or source EOF. A plugin may discard
+	// every real event, or emit a synthetic [DONE]. Only a completed empty
+	// HTTP source can prove the no-event policy at the outer SSE boundary.
+	if s.session != nil || !s.done || s.sawSourceEvent || len(s.adaptor.tools) != 0 {
+		c.Set(helper.EmptyStreamUnconfirmedKey, true)
 	}
 	header = header.Clone()
 	header.Del("Content-Length")
@@ -243,6 +250,7 @@ func (s *streamConverter) convertNext() (*jsplugin.UpstreamError, error) {
 	var result jsplugin.StreamResult
 	var upstreamErr *jsplugin.UpstreamError
 	if more {
+		s.sawSourceEvent = true
 		result, s.hookCtx.State, upstreamErr, err = plugin.CallConvertStreamEvent(s.ctx, s.hookCtx, &event, false)
 	} else {
 		s.done = true

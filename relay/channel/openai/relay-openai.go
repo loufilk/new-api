@@ -53,7 +53,7 @@ func inspectChatOutput(data string, extraText *strings.Builder) (hasOutput, hasA
 			case "tool_calls":
 				if !hasOutput {
 					value.ForEach(func(_, tool ojson.Result) bool {
-						hasOutput = tool.Get("id").Str != "" || tool.Get("function.name").Str != "" || tool.Get("function.arguments").Str != ""
+						hasOutput = tool.Get("id").Str != "" || tool.Get("function.name").Str != "" || tool.Get("function.arguments").Str != "" || tool.Get("custom.name").Str != "" || tool.Get("custom.input").Str != ""
 						return !hasOutput
 					})
 				}
@@ -227,6 +227,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	var usageFrame string
 	seenStreamToolCalls := make(map[string]struct{})
 	var streamFunctionCallNames []string
+	var terminal chatTerminal
 	var streamFailure *types.NewAPIError
 	formatFailed := false
 	providerRejected := false
@@ -260,7 +261,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 			}
 
 			lastStreamData = data
-			choiceCount, finish := observeStreamChoices(info, data, seenStreamToolCalls, &streamFunctionCallNames)
+			choiceCount, finish := observeStreamChoices(info, data, seenStreamToolCalls, &streamFunctionCallNames, &terminal)
 			var frameOutput bool
 			if info.RelayMode == relayconstant.RelayModeChatCompletions {
 				var frameAudio bool
@@ -316,13 +317,22 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	if streamFailure == nil && info.StreamStatus.EndReason == relaycommon.StreamEndReasonClientGone {
 		streamFailure = service.NewRelayClientGoneError(info.StreamStatus.EndError)
 	}
-	if streamFailure == nil && info.StreamStatus.EndReason != relaycommon.StreamEndReasonDone &&
-		info.StreamStatus.ResponseOutcome() != string(relaycommon.ResponseOutcomeCompleted) {
+	if streamFailure == nil && helper.ShouldWaiveEmptyStreamFailure(c, info) {
+		return nil, helper.EmptyStreamFailure(c)
+	}
+	if streamFailure == nil && helper.UnconfirmedEmptyStream(c, info) {
+		return nil, helper.UnconfirmedEmptyStreamError(c)
+	}
+	if streamFailure == nil && !terminal.complete(info) {
 		status := http.StatusBadGateway
 		if info.StreamStatus.EndReason == relaycommon.StreamEndReasonTimeout {
 			status = http.StatusGatewayTimeout
 		}
 		streamFailure = types.NewOpenAIError(fmt.Errorf("upstream chat stream ended before a terminal event"), types.ErrorCodeBadResponse, status, types.ErrOptionWithSkipRetry())
+	}
+
+	if streamFailure == nil && terminal.allFinished(info) {
+		info.StreamStatus.MarkCompleted()
 	}
 
 	// 处理最后的响应
@@ -342,8 +352,11 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	measured := usage
 	if !containStreamUsage {
 		if !audioOutput && (streamFailure == nil || hasGeneratedOutput && !info.IsSpeedBilling(c)) {
-			usage = service.ResponseText2Usage(c, responseTextBuilder.String(), info.UpstreamModelName, info.GetEstimatePromptTokens())
-			usage.CompletionTokens += toolCount * 7
+			custom := terminal.custom.text()
+			usage = service.ResponseText2Usage(c, responseTextBuilder.String()+custom, info.UpstreamModelName, info.GetEstimatePromptTokens())
+			if len(terminal.custom.order) == 0 {
+				usage.CompletionTokens += toolCount * 7
+			}
 			usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
 		} else {
 			usage = nil
@@ -409,27 +422,31 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 
 // observeStreamChoices collects billable function call names and records the
 // finish reason facts used by health sampling from one parsed chunk.
-func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[string]struct{}, names *[]string) (choiceCount int, finish bool) {
+func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[string]struct{}, names *[]string, tracking *chatTerminal) (choiceCount int, finish bool) {
 	var streamResponse dto.ChatCompletionsStreamResponse
 	if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
 		return 0, false
 	}
 	for _, choice := range streamResponse.Choices {
+		tracking.observe(choice)
 		if choice.FinishReason != nil && *choice.FinishReason != "" {
 			if *choice.FinishReason == constant.FinishReasonContentFilter {
 				info.PerformanceBusinessRejection = true
 			}
-			info.StreamStatus.MarkCompleted()
 			finish = true
 		}
 		for i, tc := range choice.Delta.ToolCalls {
-			name := strings.TrimSpace(tc.Function.Name)
-			if name == "" {
-				continue
-			}
 			toolIdx := i
 			if tc.Index != nil {
 				toolIdx = *tc.Index
+			}
+			if tc.Custom != nil {
+				tracking.custom.observe(choice.Index, toolIdx, tc.ID, tc.Custom)
+				continue
+			}
+			name := strings.TrimSpace(tc.Function.Name)
+			if name == "" {
+				continue
 			}
 			fallbackKey := fmt.Sprintf("index\x00%d\x00%d\x00%s", choice.Index, toolIdx, name)
 			activeKey := fmt.Sprintf("active\x00%d\x00%d\x00%s", choice.Index, toolIdx, name)
@@ -512,9 +529,19 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 		}
 	}
 
+	var custom chatCustomCalls
+	var functionText strings.Builder
 	for _, choice := range simpleResponse.Choices {
-		for _, tc := range choice.Message.ParseToolCalls() {
+		for i, tc := range choice.Message.ParseToolCalls() {
+			if tc.Type == dto.CustomType {
+				custom.observe(choice.Index, i, tc.ID, tc.CustomCall())
+				continue
+			}
 			info.CountBillableToolCall(dto.BuildInCallFunctionCall, tc.Function.Name)
+			if !dto.HasOpenAIUsageTokens(&simpleResponse.Usage) {
+				functionText.WriteString(tc.Function.Name)
+				functionText.WriteString(tc.Function.Arguments)
+			}
 		}
 	}
 	info.ApplyVendorToolUsage(responseBody)
@@ -535,28 +562,31 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 		common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageUnconfirmed, true)
 	}
 
+	applyUsagePostProcessing(info, &simpleResponse.Usage, responseBody)
+	measured := simpleResponse.Usage
 	usageModified := false
-	if simpleResponse.Usage.PromptTokens == 0 {
+	if simpleResponse.Usage.PromptTokens == 0 && !service.ResponsesUsageUnpriced(&simpleResponse.Usage) {
 		// Estimation provenance is needed by strict reservation and recovery too,
 		// not only the diagnostic UI. Legacy-off price calculation stays unchanged.
 		common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
 		completionTokens := simpleResponse.Usage.CompletionTokens
 		if completionTokens == 0 {
-			for _, choice := range simpleResponse.Choices {
-				ctkm := tokenkit.Count(info.UpstreamModelName, choice.Message.StringContent()+choice.Message.GetReasoningContent())
-				completionTokens += ctkm
+			if customText := custom.text(); customText != "" {
+				var prose strings.Builder
+				for _, choice := range simpleResponse.Choices {
+					prose.WriteString(choice.Message.StringContent())
+					prose.WriteString(choice.Message.GetReasoningContent())
+				}
+				completionTokens = tokenkit.Estimate(info.UpstreamModelName, prose.String()+functionText.String()+customText)
+			} else {
+				for _, choice := range simpleResponse.Choices {
+					completionTokens += tokenkit.Count(info.UpstreamModelName, choice.Message.StringContent()+choice.Message.GetReasoningContent())
+				}
 			}
 		}
-		fallbackUsage := &dto.Usage{
-			PromptTokens:     info.GetEstimatePromptTokens(),
-			CompletionTokens: completionTokens,
-			TotalTokens:      info.GetEstimatePromptTokens() + completionTokens,
-		}
-		simpleResponse.Usage = *fallbackUsage
+		service.ApplyResponsesEstimate(&simpleResponse.Usage, info.GetEstimatePromptTokens(), completionTokens)
 		usageModified = true
 	}
-
-	applyUsagePostProcessing(info, &simpleResponse.Usage, responseBody)
 
 	switch info.RelayFormat {
 	case types.RelayFormatOpenAI:
@@ -600,8 +630,7 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 		responseBody = geminiRespStr
 	}
 
-	service.IOCopyBytesGracefully(c, resp, responseBody)
+	usage, apiErr := writeBufferedOpenAI(c, info, resp, responseBody, &measured, &simpleResponse.Usage)
 	info.NativeBufferedOpenAIChatUsage = observedNativeUsage
-
-	return &simpleResponse.Usage, nil
+	return usage, apiErr
 }

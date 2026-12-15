@@ -13,6 +13,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/lifecycle"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -66,6 +67,7 @@ func TestPasswordRecoveryDeliveryUsesStoredMailboxAndRevokesOnlyFailedFlow(t *te
 				}
 				return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"id":"fixture-delivery"}`))}, nil
 			})
+			installAccountMailWorkers(t)
 			response := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(response)
 			c.Request = httptest.NewRequest(http.MethodGet, "/api/reset_password?email="+url.QueryEscape(strings.ToUpper(email)), nil)
@@ -132,6 +134,7 @@ func TestAccountMailAdmissionAndPolicies(t *testing.T) {
 	common.PasswordRegisterEnabled = true
 	common.EmailVerificationEnabled = false
 	require.False(t, registrationEmailAllowed())
+	installAccountMailWorkers(t)
 	require.True(t, accountEmailSlots.TryAcquire(accountEmailCapacity))
 	defer accountEmailSlots.Release(accountEmailCapacity)
 	w := httptest.NewRecorder()
@@ -141,6 +144,7 @@ func TestAccountMailAdmissionAndPolicies(t *testing.T) {
 }
 
 func TestAccountMailRespondsBeforeDelivery(t *testing.T) {
+	installAccountMailWorkers(t)
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 	done := make(chan struct{})
@@ -154,4 +158,123 @@ func TestAccountMailRespondsBeforeDelivery(t *testing.T) {
 	close(done)
 	waitForAccountMail(t)
 	require.JSONEq(t, `{"success":true,"message":""}`, w.Body.String())
+}
+
+func installAccountMailWorkers(t *testing.T) *lifecycle.Group {
+	t.Helper()
+	group := lifecycle.NewGroup()
+	previous := accountEmailWorkers.Swap(group)
+	t.Cleanup(func() {
+		group.BeginDrain()
+		group.ForceCancel()
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		assert.NoError(t, group.Wait(ctx))
+		accountEmailWorkers.Store(previous)
+	})
+	return group
+}
+
+func TestAccountMailOwnerBoundWithAndWithoutDiagnostics(t *testing.T) {
+	previousMail, previousDiagnostics := accountEmailWorkers.Load(), keyDiagnosticWorkers.Load()
+	defer accountEmailWorkers.Store(previousMail)
+	defer keyDiagnosticWorkers.Store(previousDiagnostics)
+	for _, diagnostics := range []bool{false, true} {
+		group := lifecycle.NewGroup()
+		// Close admission first: only check binding, never run plugin sync.
+		group.BeginDrain()
+		group.ForceCancel()
+		StartProcessRuntimeWorkers(group, 0, diagnostics)
+		require.Same(t, group, accountEmailWorkers.Load())
+	}
+}
+
+func TestAccountMailAdmissionFollowsProcessDrain(t *testing.T) {
+	group := installAccountMailWorkers(t)
+	reject := func(email string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		dispatchAccountEmail(c, email, func(context.Context, string) { t.Error("unexpected delivery") })
+		require.Equal(t, http.StatusServiceUnavailable, w.Code)
+		require.JSONEq(t, `{"success":false,"message":"Please try again later."}`, w.Body.String())
+	}
+	accountEmailWorkers.Store(nil)
+	reject("first@example.invalid")
+	accountEmailWorkers.Store(group)
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	request, cancel := context.WithCancel(t.Context())
+	c.Request = httptest.NewRequestWithContext(request, http.MethodGet, "/", nil)
+	started := make(chan context.Context, 1)
+	release := make(chan struct{})
+	dispatchAccountEmail(c, "second@example.invalid", func(ctx context.Context, _ string) {
+		started <- ctx
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+	})
+	cancel()
+	group.BeginDrain()
+	require.Equal(t, http.StatusOK, w.Code)
+	select {
+	case work := <-started:
+		require.NoError(t, work.Err())
+		deadline, ok := work.Deadline()
+		require.True(t, ok)
+		require.LessOrEqual(t, time.Until(deadline), 45*time.Second)
+	case <-time.After(3 * time.Second):
+		t.Fatal("accepted work never started")
+	}
+	reject("second@example.invalid")
+	reject("third@example.invalid")
+	require.ErrorIs(t, group.Wait(request), context.Canceled, "drain must still be waiting")
+	close(release)
+	join, stop := context.WithTimeout(t.Context(), 3*time.Second)
+	defer stop()
+	require.NoError(t, group.Wait(join))
+	require.True(t, accountEmailSlots.TryAcquire(accountEmailCapacity), "refusal leaked a slot")
+	accountEmailSlots.Release(accountEmailCapacity)
+}
+
+func TestAccountMailForcedCancellationJoinsBoundedCleanup(t *testing.T) {
+	group := installAccountMailWorkers(t)
+	started := make(chan struct{})
+	cleaning := make(chan context.Context, 1)
+	release := make(chan struct{})
+	defer close(release)
+	require.True(t, submitAccountEmail("test@example.invalid", func(ctx context.Context, _ string) {
+		close(started)
+		<-ctx.Done()
+		cleanupAccountEmail(ctx, func(cleanup context.Context) error {
+			cleaning <- cleanup
+			select {
+			case <-release:
+				return nil
+			case <-cleanup.Done():
+				return cleanup.Err()
+			}
+		})
+	}))
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("delivery did not start")
+	}
+	group.BeginDrain()
+	group.ForceCancel()
+	select {
+	case cleanup := <-cleaning:
+		require.NoError(t, cleanup.Err())
+		deadline, ok := cleanup.Deadline()
+		require.True(t, ok)
+		require.LessOrEqual(t, time.Until(deadline), 5*time.Second)
+	case <-time.After(3 * time.Second):
+		t.Fatal("force cancel did not reach the delivery")
+	}
+	probe, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.ErrorIs(t, group.Wait(probe), context.Canceled, "cleanup must still be owned")
 }

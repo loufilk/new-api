@@ -29,7 +29,9 @@ import { SettingsSwitchField } from '@/features/system-settings/components/setti
 import { ChannelHealthSource } from '@/features/system-settings/request-policies/related-policy-link'
 import { cn } from '@/lib/utils'
 
+import type { TaskPluginOption } from '../api'
 import { CHANNEL_TYPE_TASK_PLUGIN } from '../constants'
+import { supportsEmptyStreamWaiver } from '../lib/channel-configuration'
 import type { ChannelFormValues } from '../lib/channel-form'
 import {
   getHeaderPassthroughState,
@@ -45,6 +47,8 @@ type ChannelQuickOptionsProps = {
   modelFetchable?: boolean
   /** Overrides the channel type rule, e.g. for a plugin that can serve it. */
   responsesWebsocket?: boolean
+  /** A plugin can serve ordinary relay routes as well as asynchronous tasks. */
+  plugin?: TaskPluginOption
   sensitiveLocked: boolean
   disabled: boolean
   /**
@@ -87,6 +91,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
     modelCheck,
     websocket,
     noChargeEmptyFailure,
+    advancedCustom,
     baseUrl,
   ] = useWatch({
     control: form.control,
@@ -97,11 +102,24 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       'upstream_model_update_check_enabled',
       'responses_websocket_enabled',
       'no_charge_empty_failure',
+      'advanced_custom',
       'base_url',
     ],
   })
   const [noChargeConfirmOpen, setNoChargeConfirmOpen] = useState(false)
   const sensitiveDisabled = props.sensitiveLocked || props.disabled
+  const canWaive = supportsEmptyStreamWaiver(
+    props.channelType,
+    props.plugin,
+    advancedCustom
+  )
+  const waiverScope = t(
+    'Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.'
+  )
+  const waiverDescription =
+    props.channelType === 33
+      ? `${waiverScope} ${t('On Amazon Bedrock, only Claude streams qualify, not Nova.')}`
+      : waiverScope
   const setOption = (
     name:
       | 'pass_through_body_enabled'
@@ -161,17 +179,24 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       },
       disabled: sensitiveDisabled || headerPassthroughState === 'invalid',
     })
+  }
+
+  // Never hide an existing opt-in, even if a plugin is missing or its
+  // capabilities could not be loaded. It can be removed but not newly enabled.
+  if (canWaive || noChargeEmptyFailure === true) {
     options.push({
       key: 'no-charge-empty-failure',
-      label: t("Don't charge failures without output"),
-      description: t(
-        'Users are not charged when the upstream returns nothing. If the upstream still bills, you pay.'
-      ),
+      label: t("Don't charge for verified empty streams"),
+      description: canWaive
+        ? waiverDescription
+        : t(
+            'This waiver is saved, but support is unconfirmed for this provider. Turn it off to remove it.'
+          ),
       checked: noChargeEmptyFailure === true,
       warnWhenOn: true,
       onCheckedChange: (value) => {
         if (value) {
-          setNoChargeConfirmOpen(true)
+          if (canWaive) setNoChargeConfirmOpen(true)
           return
         }
         setOption('no_charge_empty_failure', false)
@@ -189,11 +214,12 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       title={
         <span className='text-destructive flex items-center gap-2'>
           <AlertTriangle className='size-5 shrink-0' aria-hidden='true' />
-          {t("Don't charge failures without output?")}
+          {t('Waive charges for verified empty streams?')}
         </span>
       }
       desc={
         <div className='text-destructive space-y-1 text-sm font-semibold'>
+          <p className='text-foreground font-normal'>{waiverDescription}</p>
           {/* Repeated on purpose so the risk is not skimmed past. */}
           {[0, 1, 2].map((line) => (
             <p key={line} aria-hidden={line > 0 || undefined}>
@@ -205,7 +231,9 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       confirmText={t('OK, I understand the risk of loss')}
       destructive
       handleConfirm={() => {
-        setOption('no_charge_empty_failure', true)
+        if (canWaive && !sensitiveDisabled) {
+          setOption('no_charge_empty_failure', true)
+        }
         setNoChargeConfirmOpen(false)
       }}
     />

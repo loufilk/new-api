@@ -15,6 +15,8 @@ func StartRuntimeWorkers(group *lifecycle.Group, interval time.Duration) {
 }
 
 func StartProcessRuntimeWorkers(group *lifecycle.Group, _ time.Duration, diagnosticDispatch bool) {
+	// Both combined and split HTTP processes must own accepted account mail.
+	accountEmailWorkers.Store(group)
 	if diagnosticDispatch {
 		keyDiagnosticWorkers.Store(group)
 	}

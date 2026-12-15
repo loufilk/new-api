@@ -189,22 +189,26 @@ func relayResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, adaptor 
 		return nil, newApiErr
 	}
 
-	if upstreamStream && clientStream {
-		usage, newApiErr := openaichannel.OaiResponsesToChatStreamHandler(c, info, httpResp)
-		if newApiErr != nil {
-			service.ResetStatusCode(newApiErr, statusCodeMappingStr)
-			return usage, newApiErr
-		}
-		return usage, nil
-	}
 	if upstreamStream {
-		info.IsStream = false
-		usage, newApiErr := openaichannel.OaiResponsesToChatBufferedStreamHandler(c, info, httpResp)
+		var usage *dto.Usage
+		var newApiErr *types.NewAPIError
+		if clientStream {
+			usage, newApiErr = openaichannel.OaiResponsesToChatStreamHandler(c, info, httpResp)
+		} else {
+			info.IsStream = false
+			usage, newApiErr = openaichannel.OaiResponsesToChatBufferedStreamHandler(c, info, httpResp)
+		}
+		// The Chat/Claude conversion route bypasses the standard DoResponse
+		// boundary. Classify a clean empty upstream before the caller can
+		// preserve a missing terminal as unknown, or settle a local estimate.
+		if emptyErr := WaiveEmptyStreamFailure(c, info); emptyErr != nil {
+			service.ResetStatusCode(emptyErr, statusCodeMappingStr)
+			return nil, emptyErr
+		}
 		if newApiErr != nil {
 			service.ResetStatusCode(newApiErr, statusCodeMappingStr)
-			return usage, newApiErr
 		}
-		return usage, nil
+		return usage, newApiErr
 	}
 
 	usage, newApiErr := openaichannel.OaiResponsesToChatHandler(c, info, httpResp)

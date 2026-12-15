@@ -124,10 +124,13 @@ func RelayErrorHandler(ctx context.Context, resp *http.Response, showBodyWhenFai
 		// General format error (OpenAI, Anthropic, Gemini, etc.)
 		oaiError := errResponse.TryToOpenAIError()
 		if oaiError != nil {
+			option := types.ErrOptionWithProviderCodeHint(hint)
 			if oaiError.Code != nil {
-				hint = ""
+				// The nested code remains authoritative. Keep the envelope's
+				// classification separate from ordinary display hints.
+				option = types.ErrOptionWithProviderOuterCode(hint)
 			}
-			newApiErr = types.WithProviderOpenAIError(*oaiError, resp.StatusCode, types.ErrOptionWithProviderCodeHint(hint))
+			newApiErr = types.WithProviderOpenAIError(*oaiError, resp.StatusCode, option)
 			if showBodyWhenFail {
 				newApiErr.Err = buildErrWithBody(newApiErr.Error())
 			}

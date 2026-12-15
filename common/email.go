@@ -212,6 +212,15 @@ func buildEmailMessage(from, subject, receiver, plainText, htmlContent string) (
 }
 
 func SendEmailWithPlainText(subject string, receiver string, plainText string, htmlContent string) error {
+	return SendEmailWithPlainTextContext(context.Background(), subject, receiver, plainText, htmlContent)
+}
+
+// SendEmailWithPlainTextContext bounds the selected provider by the caller's
+// lifetime as well as its own transport deadline.
+func SendEmailWithPlainTextContext(ctx context.Context, subject, receiver, plainText, htmlContent string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	OptionMapRWMutex.RLock()
 	provider := OptionMap["EmailProvider"]
 	resendKey := OptionMap["ResendApiKey"]
@@ -222,7 +231,7 @@ func SendEmailWithPlainText(subject string, receiver string, plainText string, h
 	// a failed response does not prove that the first provider did not send.
 	switch provider {
 	case "resend":
-		return sendResendEmail(resendKey, resendFrom, subject, receiver, plainText, htmlContent)
+		return sendResendEmailContext(ctx, resendKey, resendFrom, subject, receiver, plainText, htmlContent, "")
 	case "", "smtp": // Preserve existing installations without a selector.
 	default:
 		return NewMessage("Email sending method must be SMTP or Resend")
@@ -234,7 +243,7 @@ func SendEmailWithPlainText(subject string, receiver string, plainText string, h
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	addr := net.JoinHostPort(config.Server, strconv.Itoa(config.Port))
 	client, err := newSMTPClient(ctx, addr, config)
