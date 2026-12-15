@@ -145,6 +145,39 @@ func TestResponsesBufferedFailureDeduplicatesCustomInputAndRefusal(t *testing.T)
 	}
 }
 
+func TestResponsesBufferedFailureEstimatesCustomInputDone(t *testing.T) {
+	const input = "print('billing')"
+	for _, tc := range []struct {
+		name, prelude string
+	}{
+		{name: "done_without_item_snapshot"},
+		{
+			name:    "delta_and_done_count_once",
+			prelude: `data: {"type":"response.custom_tool_call_input.delta","item_id":"custom_1","output_index":0,"delta":"print('billing')"}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := sseBody(
+				tc.prelude,
+				`data: {"type":"response.custom_tool_call_input.done","item_id":"custom_1","output_index":0,"input":"print('billing')"}`,
+				`data: {"type":"response.failed","response":{"status":"failed"}}`,
+			)
+			c, recorder, resp, info := newResponsesChatTestContext(t, body, false)
+			info.SetEstimatePromptTokens(23)
+			usage, apiErr := OaiResponsesToChatBufferedStreamHandler(c, info, resp)
+			require.NotNil(t, apiErr)
+			require.NotNil(t, usage)
+			wantCompletion := tokenkit.Count(info.GetUpstreamModelName(), input)
+			assert.Equal(t, 23, usage.PromptTokens)
+			assert.Equal(t, wantCompletion, usage.CompletionTokens)
+			assert.Equal(t, 23+wantCompletion, usage.TotalTokens)
+			assert.True(t, common.GetContextKeyBool(c, constant.ContextKeyResponsesPartialUsage))
+			assert.False(t, service.ShouldRetryRelayError(c, apiErr, 2))
+			assert.Empty(t, recorder.Body.String())
+		})
+	}
+}
+
 // These cases cover the non-streaming client path, not downstream SSE errors.
 // The observed usage predates the ending, so neither error nor EOF may erase it.
 func TestResponsesBufferedFailurePreservesObservedUsage(t *testing.T) {

@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/tokenkit"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -113,4 +114,67 @@ func TestOaiResponsesToChatStreamZeroTotalFallsBackToLocalEstimate(t *testing.T)
 	assert.Equal(t, want.CompletionTokens, usage.CompletionTokens)
 	assert.Equal(t, want.TotalTokens, usage.TotalTokens)
 	assert.True(t, common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens))
+}
+
+func TestOaiResponsesToChatStreamCustomToolUsage(t *testing.T) {
+	const input = "*** Begin Patch\n*** Add File: README.md\n+Hello world\n*** End Patch"
+	const added = `data: {"type":"response.output_item.added","output_index":0,"item":{"type":"custom_tool_call","id":"custom_1","call_id":"call_1","name":"apply_patch","input":""}}`
+	const delta = `data: {"type":"response.custom_tool_call_input.delta","output_index":0,"item_id":"custom_1","delta":"*** Begin Patch\n*** Add File: README.md\n+Hello world\n*** End Patch"}`
+	const done = `data: {"type":"response.custom_tool_call_input.done","output_index":0,"item_id":"custom_1","input":"*** Begin Patch\n*** Add File: README.md\n+Hello world\n*** End Patch"}`
+	const item = `{"type":"custom_tool_call","id":"custom_1","call_id":"call_1","name":"apply_patch","input":"*** Begin Patch\n*** Add File: README.md\n+Hello world\n*** End Patch"}`
+	for _, tc := range []struct {
+		name          string
+		events        []string
+		expectedText  string
+		reportedUsage bool
+	}{
+		{
+			name:         "delta_and_snapshots_count_once",
+			events:       []string{added, delta, done, `data: {"type":"response.output_item.done","output_index":0,"item":` + item + `}`},
+			expectedText: "apply_patch" + input,
+		},
+		{
+			name:         "input_done_without_delta",
+			events:       []string{added, done},
+			expectedText: "apply_patch" + input,
+		},
+		{
+			name:         "terminal_snapshot_without_deltas",
+			expectedText: input + "apply_patch",
+		},
+		{
+			name:          "reported_usage_remains_authoritative",
+			events:        []string{added, delta, done},
+			reportedUsage: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := []string{`data: {"type":"response.created","response":{"id":"resp_1","model":"gpt-test","created_at":1710000000}}`}
+			lines = append(lines, tc.events...)
+			usageJSON := ""
+			if tc.reportedUsage {
+				usageJSON = `,"usage":{"input_tokens":11,"output_tokens":7,"total_tokens":18}`
+			}
+			lines = append(lines, `data: {"type":"response.completed","response":{"status":"completed","output":[`+item+`]`+usageJSON+`}}`, `data: [DONE]`)
+			body := sseBody(lines...)
+			c, recorder, resp := newStreamEstimateTestContext(t, body)
+			_, _, _, info := newResponsesChatTestContext(t, body, true)
+			info.SetEstimatePromptTokens(23)
+
+			usage, apiErr := OaiResponsesToChatStreamHandler(c, info, resp)
+			require.Nil(t, apiErr)
+			require.NotNil(t, usage)
+			wantPrompt, wantCompletion := 11, 7
+			if !tc.reportedUsage {
+				wantPrompt, wantCompletion = 23, tokenkit.Estimate(info.UpstreamModelName, tc.expectedText)
+			}
+			assert.Equal(t, wantPrompt, usage.PromptTokens)
+			assert.Equal(t, wantCompletion, usage.CompletionTokens)
+			assert.Equal(t, wantPrompt+wantCompletion, usage.TotalTokens)
+			assert.Equal(t, !tc.reportedUsage, common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens))
+			assert.Contains(t, recorder.Body.String(), `"type":"custom"`)
+			assert.Contains(t, recorder.Body.String(), `"name":"apply_patch"`)
+			assert.Equal(t, 1, strings.Count(recorder.Body.String(), "Hello world"), "snapshots must not repeat delivered custom input")
+		})
+	}
 }

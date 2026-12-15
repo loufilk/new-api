@@ -220,9 +220,9 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	return usage, nil
 }
 
-// The client conversion DTO does not retain refusal text and custom tools use
-// input rather than function arguments. Project those fields only into this
-// billing buffer; the original response and its conversion remain untouched.
+// The client conversion DTO does not retain refusal text. Project it into
+// the billing buffer and retain custom input snapshots even if the stream
+// fails before its output item arrives. The client conversion stays untouched.
 func observeResponsesBufferedBillingOutput(accumulator *relayconvert.ResponsesBufferedAccumulator, event *dto.ResponsesStreamResponse, raw []byte) {
 	root := gjson.ParseBytes(raw)
 	projected := *event
@@ -235,7 +235,7 @@ func observeResponsesBufferedBillingOutput(accumulator *relayconvert.ResponsesBu
 		projected.Item = &dto.ResponsesOutput{ID: event.ItemID, Type: "message", Content: []dto.ResponsesOutputContent{{Type: "output_text", Text: root.Get("refusal").String()}}}
 	case "response.custom_tool_call_input.done":
 		projected.Type = dto.ResponsesOutputTypeItemDone
-		projected.Item = &dto.ResponsesOutput{ID: event.ItemID, Type: "custom_tool_call", Arguments: []byte(root.Get("input").Raw)}
+		projected.Item = &dto.ResponsesOutput{ID: event.ItemID, Type: "custom_tool_call", Input: []byte(root.Get("input").Raw)}
 	case "response.content_part.added", "response.content_part.done":
 		if part := root.Get("part"); part.Get("type").String() == "refusal" {
 			projected.Type = dto.ResponsesOutputTypeItemDone
@@ -261,9 +261,6 @@ func responsesBufferedBillingItem(item *dto.ResponsesOutput, raw gjson.Result) *
 		return nil
 	}
 	projected := *item
-	if item.Type == "custom_tool_call" {
-		projected.Arguments = item.Input
-	}
 	if item.Type == "message" {
 		projected.Content = append([]dto.ResponsesOutputContent(nil), item.Content...)
 		rawContent := raw.Get("content").Array()
@@ -362,12 +359,13 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 				estimator.WriteString(reasoning)
 			}
 			for j := range delta.ToolCalls {
-				function := &delta.ToolCalls[j].Function
-				if function.Arguments != "" {
-					estimator.WriteString(function.Arguments)
-				}
-				if function.Name != "" {
-					estimator.WriteString(function.Name)
+				tool := &delta.ToolCalls[j]
+				if tool.Custom != nil {
+					estimator.WriteString(tool.Custom.Input)
+					estimator.WriteString(tool.Custom.Name)
+				} else {
+					estimator.WriteString(tool.Function.Arguments)
+					estimator.WriteString(tool.Function.Name)
 				}
 			}
 		}
