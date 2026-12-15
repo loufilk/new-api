@@ -115,15 +115,38 @@ function selectEndpointLabel(input: HTMLInputElement | null) {
       input.setSelectionRange(0, input.value.length)
     }
   }
+  // Erasing the entire closed label cannot clear this required selection.
+  // Otherwise it is restored with the caret at the end and typing appends.
+  const keepSelected = (event: InputEvent) => {
+    if (
+      event.cancelable &&
+      !event.defaultPrevented &&
+      (event.inputType === 'deleteContentBackward' ||
+        event.inputType === 'deleteContentForward') &&
+      !event.isComposing &&
+      !composing &&
+      !input.disabled &&
+      !input.readOnly &&
+      input.ownerDocument.activeElement === input &&
+      input.getAttribute('aria-expanded') === 'false' &&
+      input.value.length > 0 &&
+      input.selectionStart === 0 &&
+      input.selectionEnd === input.value.length
+    ) {
+      event.preventDefault()
+    }
+  }
   const observer = new MutationObserver(select)
   observer.observe(input, { attributeFilter: ['aria-expanded'] })
   input.addEventListener('focus', select)
+  input.addEventListener('beforeinput', keepSelected)
   input.addEventListener('compositionstart', trackComposition)
   input.addEventListener('compositionend', trackComposition)
   select()
   return () => {
     observer.disconnect()
     input.removeEventListener('focus', select)
+    input.removeEventListener('beforeinput', keepSelected)
     input.removeEventListener('compositionstart', trackComposition)
     input.removeEventListener('compositionend', trackComposition)
   }

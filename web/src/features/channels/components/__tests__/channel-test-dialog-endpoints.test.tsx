@@ -229,6 +229,93 @@ test.each(['type', 'paste', 'arrow', 'select-all'])(
   }
 )
 
+test.each(['Backspace', 'Delete'])(
+  'typing after %s replaces a closed, fully selected endpoint label',
+  async (key) => {
+    const { user, input, trigger } = await focusedEndpoint()
+    const selected = 'OpenAI Responses (/v1/responses)'
+    const erase = `{${key}}`
+    await user.keyboard(erase)
+    expect(input).toHaveValue('Auto detect (default)')
+    expect(input.selectionStart).toBe(0)
+    expect(input.selectionEnd).toBe(input.value.length)
+    await user.keyboard('OpenAI')
+    expect(input).toHaveValue('OpenAI')
+    await vi.waitFor(() =>
+      expect(
+        within(screen.getByRole('listbox'))
+          .getAllByRole('option')
+          .map((option) => option.textContent)
+      ).toEqual([
+        'OpenAI (/v1/chat/completions)',
+        selected,
+        'OpenAI Response Compaction (/v1/responses/compact)',
+      ])
+    )
+    await user.click(screen.getByRole('option', { name: selected }))
+    await vi.waitFor(() => expect(input).toHaveValue(selected))
+    await user.keyboard('{ArrowDown}{Escape}')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    await user.keyboard(`${erase}${erase}Anthropic`)
+    expect(input).toHaveValue('Anthropic')
+    await screen.findByRole('option', { name: 'Anthropic (/v1/messages)' })
+    await user.keyboard('{Escape}')
+    expect(input).toHaveValue(selected)
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => expect(trigger).toHaveFocus())
+    expect(api.get).not.toHaveBeenCalled()
+  }
+)
+
+test('does not intercept edits outside an erasable closed full selection', async () => {
+  const { input, user } = await focusedEndpoint()
+  const before = (init: InputEventInit = {}) =>
+    fireEvent(
+      input,
+      new InputEvent('beforeinput', {
+        bubbles: true,
+        cancelable: true,
+        inputType: 'deleteContentBackward',
+        ...init,
+      })
+    )
+  expect(before({ cancelable: false })).toBe(true)
+  expect(before({ inputType: 'deleteByCut' })).toBe(true)
+  expect(before({ inputType: 'insertFromPaste' })).toBe(true)
+  expect(before({ isComposing: true })).toBe(true)
+  const canceled = new InputEvent('beforeinput', {
+    bubbles: true,
+    cancelable: true,
+    inputType: 'deleteContentForward',
+  })
+  canceled.preventDefault()
+  const prevent = vi.spyOn(canceled, 'preventDefault')
+  fireEvent(input, canceled)
+  expect(prevent).not.toHaveBeenCalled()
+  fireEvent.compositionStart(input)
+  expect(before()).toBe(true)
+  fireEvent.compositionEnd(input)
+  input.readOnly = true
+  expect(before()).toBe(true)
+  input.readOnly = false
+  input.disabled = true
+  expect(before()).toBe(true)
+  input.disabled = false
+  input.focus()
+  input.setSelectionRange(1, input.value.length, 'backward')
+  expect(before()).toBe(true)
+  input.setSelectionRange(2, 2)
+  expect(before()).toBe(true)
+  expect(input.selectionStart).toBe(2)
+  input.select()
+  await user.keyboard('OpenAI')
+  expect(input).toHaveAttribute('aria-expanded', 'true')
+  input.select()
+  await user.keyboard('{Delete}')
+  expect(input).toHaveValue('')
+  expect(api.get).not.toHaveBeenCalled()
+})
+
 test('filtering never replaces a committed endpoint on Escape or blur', async () => {
   const { user, input } = await focusedEndpoint()
   const selected = 'Anthropic (/v1/messages)'
