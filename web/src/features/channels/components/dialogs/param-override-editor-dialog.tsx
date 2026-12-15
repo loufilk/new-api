@@ -1741,11 +1741,11 @@ export function ParamOverrideEditorDialog(
       description={t(
         'Create request parameter override rules with a visual editor or raw JSON.'
       )}
-      contentClassName='flex max-h-[min(90dvh,var(--dialog-available-height))] flex-col gap-0 p-0 sm:max-w-5xl'
+      contentClassName='flex h-[min(90dvh,var(--dialog-available-height))] flex-col gap-0 p-0 sm:max-w-5xl'
       headerClassName='border-b px-6 py-4'
-      footerClassName='border-t px-6 py-4'
-      contentHeight='min(72vh, 720px)'
-      bodyClassName='space-y-4'
+      footerClassName='mx-0 mb-0 flex-row flex-wrap justify-end border-t px-6 py-4 sm:mx-0 sm:mb-0'
+      contentHeight='100%'
+      bodyClassName='@container/param-editor flex min-h-full flex-col gap-4 lg:h-full lg:min-h-96'
       footer={
         <>
           <Button
@@ -1762,7 +1762,7 @@ export function ParamOverrideEditorDialog(
       }
     >
       {/* Toolbar */}
-      <div className='bg-muted/30 border-b px-4 py-3'>
+      <div className='bg-muted/30 shrink-0 border-b px-4 py-3'>
         <div className='flex flex-wrap items-center gap-2'>
           <span className='text-muted-foreground text-xs font-medium'>
             {t('Mode')}
@@ -1798,7 +1798,7 @@ export function ParamOverrideEditorDialog(
             onValueChange={(v) =>
               setTemplatePresetKey(v || 'operations_default')
             }
-            className='h-8 w-[220px]'
+            className='h-8 w-[220px] max-w-full'
           />
           <Button
             type='button'
@@ -1827,7 +1827,7 @@ export function ParamOverrideEditorDialog(
         </div>
       </div>
       {/* Content */}
-      <div className='min-h-0 flex-1 overflow-hidden'>
+      <div className='min-w-0 flex-1 @min-[60rem]/param-editor:min-h-0 @min-[60rem]/param-editor:overflow-y-auto'>
         {editMode === 'visual' && visualMode === 'legacy' && (
           <div className='p-4'>
             <p className='text-muted-foreground mb-2 text-sm'>
@@ -1848,10 +1848,10 @@ export function ParamOverrideEditorDialog(
           </div>
         )}
         {editMode === 'visual' && visualMode !== 'legacy' && (
-          <div className='flex h-full'>
+          <div className='flex min-w-0 flex-col @min-[60rem]/param-editor:h-full @min-[60rem]/param-editor:flex-row'>
             {/* Left sidebar */}
-            <div className='flex w-[280px] flex-shrink-0 flex-col border-r'>
-              <div className='flex items-center justify-between border-b px-3 py-2'>
+            <div className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] border-b @min-[60rem]/param-editor:flex @min-[60rem]/param-editor:w-[280px] @min-[60rem]/param-editor:shrink-0 @min-[60rem]/param-editor:flex-col @min-[60rem]/param-editor:border-r @min-[60rem]/param-editor:border-b-0'>
+              <div className='flex items-center justify-between gap-2 px-3 py-2 @min-[60rem]/param-editor:border-b'>
                 <div className='flex items-center gap-2'>
                   <span className='text-sm font-medium'>{t('Rules')}</span>
                   <Badge variant='secondary'>
@@ -1869,7 +1869,7 @@ export function ParamOverrideEditorDialog(
               </div>
 
               {topOperationModes.length > 0 && (
-                <div className='flex flex-wrap gap-1 border-b px-3 py-2'>
+                <div className='col-span-2 row-start-2 flex flex-wrap gap-1 border-b px-3 py-2'>
                   {topOperationModes.map(([mode, count]) => (
                     <span
                       key={`mode_stat_${mode}`}
@@ -1884,7 +1884,7 @@ export function ParamOverrideEditorDialog(
                 </div>
               )}
 
-              <div className='px-3 py-2'>
+              <div className='col-start-2 row-start-1 px-3 py-2'>
                 <div className='relative'>
                   <Search className='text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5' />
                   <Input
@@ -1896,7 +1896,7 @@ export function ParamOverrideEditorDialog(
                 </div>
               </div>
 
-              <ScrollArea className='flex-1'>
+              <ScrollArea className='col-span-2 h-24 @min-[60rem]/param-editor:h-auto @min-[60rem]/param-editor:min-h-0 @min-[60rem]/param-editor:flex-1'>
                 <div className='flex flex-col gap-1 px-3 pb-3'>
                   {filteredOperations.length === 0 ? (
                     <p className='text-muted-foreground py-4 text-center text-xs'>
@@ -1998,7 +1998,7 @@ export function ParamOverrideEditorDialog(
             </div>
 
             {/* Right panel - Rule editor */}
-            <div className='flex min-w-0 flex-1 flex-col overflow-y-auto'>
+            <div className='flex min-w-0 flex-1 flex-col @min-[60rem]/param-editor:min-h-0'>
               {selectedOperation ? (
                 <RuleEditor
                   operation={selectedOperation}
@@ -2148,11 +2148,11 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
     mode !== 'sync_fields'
 
   return (
-    <ScrollArea className='flex-1'>
+    <ScrollArea className='min-h-0 flex-1'>
       <div className='space-y-4 p-4'>
         {/* Header */}
         <div className='flex items-center justify-between'>
-          <div className='flex items-center gap-2'>
+          <div className='flex min-w-0 flex-1 items-center gap-2'>
             <Badge variant='outline'>
               #{ruleEditorProps.operationIndex + 1}
             </Badge>
@@ -2160,7 +2160,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               {getOperationSummary(operation, ruleEditorProps.operationIndex)}
             </span>
           </div>
-          <div className='flex items-center gap-1'>
+          <div className='flex shrink-0 items-center gap-1'>
             <Button
               type='button'
               variant='ghost'
@@ -3177,9 +3177,9 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
       updateOperation(operationId, { [field]: buildSyncTargetSpec(type, key) })
 
     return (
-      <div className='space-y-1.5'>
+      <div className='min-w-0 space-y-1.5'>
         <label className='text-[10px] font-medium'>{label}</label>
-        <div className='flex gap-2'>
+        <div className='flex flex-wrap items-center gap-2 md:gap-x-1'>
           <Select
             items={SYNC_TARGET_TYPE_OPTIONS.map((o) => ({
               value: o.value,
@@ -3188,13 +3188,20 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
             value={target.type || 'json'}
             onValueChange={(v) => v !== null && update(v, target.key)}
           >
-            <SelectTrigger className='h-8 w-[110px] text-xs'>
+            <SelectTrigger className='min-h-8 max-w-full min-w-[min(10.25rem,100%)] shrink-0 py-1 text-xs whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:wrap-anywhere'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
+            <SelectContent
+              alignItemWithTrigger={false}
+              className='w-max max-w-(--available-width) min-w-[min(var(--anchor-width),var(--available-width))]'
+            >
               <SelectGroup>
                 {SYNC_TARGET_TYPE_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
+                  <SelectItem
+                    key={o.value}
+                    value={o.value}
+                    className='[&>[data-slot=select-item-text]]:min-w-0 [&>[data-slot=select-item-text]]:shrink [&>[data-slot=select-item-text]]:wrap-anywhere [&>[data-slot=select-item-text]]:whitespace-normal'
+                  >
                     {t(o.label)}
                   </SelectItem>
                 ))}
@@ -3205,7 +3212,7 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
             value={target.key}
             onChange={(e) => update(target.type, e.target.value)}
             placeholder={placeholder}
-            className='h-8 text-xs'
+            className='h-8 flex-[1_1_11rem] text-xs md:flex-[1_1_9.625rem]'
           />
         </div>
       </div>
@@ -3215,7 +3222,7 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
   return (
     <div className='space-y-3'>
       <label className='text-xs font-medium'>{t('Sync Endpoints')}</label>
-      <div className='grid gap-3 sm:grid-cols-2'>
+      <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-3'>
         {renderEndpoint('from', t('Source Endpoint'), 'session_id')}
         {renderEndpoint('to', t('Target Endpoint'), 'prompt_cache_key')}
       </div>
@@ -3237,7 +3244,7 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
             type='button'
             variant='outline'
             size='sm'
-            className='h-6 text-[10px]'
+            className='h-auto min-h-6 max-w-full py-0.5 text-[10px] wrap-anywhere whitespace-normal'
             onClick={() =>
               syncFieldsEditorProps.updateOperation(
                 syncFieldsEditorProps.operationId,

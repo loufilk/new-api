@@ -565,3 +565,47 @@ test.each(['session_id', 'prompt_cache_key'])(
     expect(props.onSave).not.toHaveBeenCalled()
   }
 )
+
+test('sync_fields keeps the focused draft across the mobile Select portal boundary', async () => {
+  const user = userEvent.setup()
+  const original = window.matchMedia
+  let mobile = true
+  const matchMedia = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((query) =>
+      query === '(max-width: 640px)'
+        ? { ...original(query), matches: mobile }
+        : original(query)
+    )
+  try {
+    const { view, ...props } = await renderSyncFields()
+    const source = screen.getByPlaceholderText<HTMLInputElement>('session_id')
+    const target = screen.getByPlaceholderText('prompt_cache_key')
+    await user.click(source)
+    await user.keyboard('{Home}{ArrowRight}X')
+    expect(source).toHaveValue('sXource')
+
+    for (const isMobile of [false, true]) {
+      mobile = isMobile
+      view.rerender(<ParamOverrideEditorDialog open {...props} />)
+      expect(screen.getByPlaceholderText('session_id')).toBe(source)
+      expect(screen.getByPlaceholderText('prompt_cache_key')).toBe(target)
+      expect(source).toHaveFocus()
+      expect(source.selectionStart).toBe(2)
+    }
+
+    await user.click(screen.getByText('Request Body Field'))
+    await user.click(
+      await screen.findByRole('option', { name: 'Request Header Field' })
+    )
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(props.onSave).toHaveBeenCalledOnce()
+    expect(JSON.parse(props.onSave.mock.calls[0][0])).toEqual({
+      operations: [
+        { mode: 'sync_fields', from: 'header:sXource', to: 'header:target' },
+      ],
+    })
+  } finally {
+    matchMedia.mockRestore()
+  }
+})
