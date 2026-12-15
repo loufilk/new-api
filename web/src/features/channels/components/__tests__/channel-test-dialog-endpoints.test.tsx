@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -29,6 +30,7 @@ import { useEffect } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import { createAppQueryClient } from '@/lib/query-client'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -135,6 +137,303 @@ test('a built-in channel offers every endpoint', async () => {
   expect(options).toHaveLength(9)
   expect(options).toContain('OpenAI (/v1/chat/completions)')
   expect(api.get).not.toHaveBeenCalledWith('/api/task_plugin_options')
+})
+
+const optionsKey = ['task-plugin-options']
+const responses = 'OpenAI Responses (/v1/responses)'
+const auto = 'Auto detect (default)'
+const pluginSetting = '{"task_plugin_key":"relay-x"}'
+const single = () => screen.getByRole('button', { name: 'Test Connection' })
+const batch = () => screen.getByRole('button', { name: 'Test all 1 models' })
+
+async function pluginDialog({
+  cached = false,
+  setting = pluginSetting,
+  models = 'model-a',
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+} = {}) {
+  const user = userEvent.setup()
+  if (cached) client.setQueryData(optionsKey, pluginOptions)
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelsProvider>
+        <OpenDialog channel={{ ...channel(61, setting), models }} />
+      </ChannelsProvider>
+    </QueryClientProvider>
+  )
+  const input = await screen.findByRole<HTMLInputElement>('combobox', {
+    name: 'Endpoint Type',
+  })
+  return { user, input, client }
+}
+
+function holdMetadata() {
+  let release!: (value: TaskPluginOption[]) => void
+  const pending = new Promise<TaskPluginOption[]>((resolve) => {
+    release = resolve
+  })
+  vi.mocked(api.get).mockImplementationOnce(async (url) => {
+    if (url !== '/api/task_plugin_options')
+      throw new Error(`Unexpected GET ${url}`)
+    return { data: { success: true, data: await pending } }
+  })
+  return release
+}
+
+test('pending metadata offers no override and resolves inside the live search', async () => {
+  const release = holdMetadata()
+  const { input, user } = await pluginDialog()
+  await screen.findByText('Loading plugins...')
+  await user.click(input)
+  expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual(
+    [auto]
+  )
+  await user.keyboard('OpenAI')
+  expect(input).toHaveValue('OpenAI')
+  await vi.waitFor(() =>
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  )
+  release(pluginOptions)
+  await screen.findByRole('option', { name: responses })
+  expect(screen.getAllByRole('option')).toHaveLength(1)
+  expect(input).toHaveFocus()
+  expect(input).toHaveValue('OpenAI')
+  await user.keyboard('{Escape}')
+  expect(input).toHaveValue(auto)
+  expect(api.get).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  {
+    reason: 'empty task routes',
+    items: [
+      { ...pluginOptions[0], task: true, provider: false, relayPaths: [] },
+    ],
+    hint: 'Not declared by this plugin',
+  },
+  { reason: 'missing key', items: [], hint: 'Information unavailable' },
+  {
+    reason: 'null routes',
+    items: [{ ...pluginOptions[0], relayPaths: null }],
+    hint: 'Information unavailable',
+  },
+  {
+    reason: 'invalid routes',
+    items: [{ ...pluginOptions[0], relayPaths: ['/v1/responses', 1] }],
+    hint: 'Information unavailable',
+  },
+  {
+    reason: 'duplicate binding',
+    items: [...pluginOptions, ...pluginOptions],
+    hint: 'Information unavailable',
+  },
+  {
+    reason: 'non-provider',
+    items: [{ ...pluginOptions[0], provider: false }],
+    hint: 'Information unavailable',
+  },
+  { reason: 'error', items: null, hint: 'Failed to load plugins' },
+])('does not infer plugin endpoints from $reason', async ({ items, hint }) => {
+  if (items)
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: { success: true, data: items },
+    })
+  else vi.mocked(api.get).mockRejectedValueOnce(new Error('unavailable'))
+  await pluginDialog()
+  await screen.findByText(hint)
+  expect(await endpointOptions()).toEqual([auto])
+  expect(api.get).toHaveBeenCalledTimes(1)
+})
+
+function operateWithoutBind() {
+  useAuthStore.setState({
+    auth: {
+      ...originalAuth,
+      user: {
+        id: 2,
+        username: 'operator',
+        role: ROLE.ADMIN,
+        permissions: {
+          admin_permissions: { channel: { read: true, operate: true } },
+        },
+      },
+    },
+  })
+}
+
+test.each([true, false])(
+  'never reads cached routes or fetches without a usable binding (operator: %s)',
+  async (operator) => {
+    if (operator) operateWithoutBind()
+    await pluginDialog({
+      cached: true,
+      setting: operator ? pluginSetting : '{}',
+    })
+    await screen.findByText(
+      operator ? /Required permission: Bind task plugins/ : 'Not configured'
+    )
+    expect(await endpointOptions()).toEqual([auto])
+    expect(api.get).not.toHaveBeenCalled()
+  }
+)
+
+test('preserves a valid override through pending and failed refreshes without dispatching', async () => {
+  const { client, user, input } = await pluginDialog({ cached: true })
+  await user.click(input)
+  await user.click(await screen.findByRole('option', { name: responses }))
+  const release = holdMetadata()
+  const refreshing = client.invalidateQueries({ queryKey: optionsKey })
+  await screen.findByText('Loading plugins...')
+  expect(input).toHaveValue(responses)
+  expect(single()).toBeDisabled()
+  expect(batch()).toBeDisabled()
+  release(pluginOptions)
+  await refreshing
+  await vi.waitFor(() => expect(single()).toBeEnabled())
+  expect(input).toHaveValue(responses)
+
+  vi.mocked(api.get).mockResolvedValueOnce({
+    data: { success: false, message: 'unavailable' },
+  })
+  await client.invalidateQueries({ queryKey: optionsKey })
+  await screen.findByText('Failed to load plugins')
+  expect(input).toHaveValue(responses)
+  expect(single()).toBeDisabled()
+  expect(batch()).toBeDisabled()
+  fireEvent.click(single())
+  fireEvent.click(batch())
+  expect(api.get).toHaveBeenCalledTimes(2)
+  const restored = holdMetadata()
+  await user.click(screen.getByRole('button', { name: 'Endpoints: Retry' }))
+  await screen.findByText('Loading plugins...')
+  expect(input).toHaveValue(responses)
+  expect(single()).toBeDisabled()
+  expect(batch()).toBeDisabled()
+  expect(api.get).toHaveBeenCalledTimes(3)
+  restored(pluginOptions)
+  await vi.waitFor(() => expect(single()).toBeEnabled())
+  expect(input).toHaveValue(responses)
+  expect(batch()).toBeEnabled()
+  expect(
+    screen.queryByRole('button', { name: 'Endpoints: Retry' })
+  ).not.toBeInTheDocument()
+})
+
+test('the dialog retries a 503 once without re-entry or channel operations', async () => {
+  const redirect = vi.fn()
+  const client = createAppQueryClient(redirect)
+  client.setQueryDefaults(optionsKey, { retryDelay: 0 })
+  const get = vi
+    .mocked(api.get)
+    .mockRejectedValue({ response: { status: 503 } })
+  const { user, input } = await pluginDialog({ client })
+  const retry = await screen.findByRole('button', { name: 'Endpoints: Retry' })
+  const initial = get.mock.calls.length
+  const release = holdMetadata()
+  await user.click(retry)
+  await screen.findByText('Loading plugins...')
+  expect(retry).toBeDisabled()
+  fireEvent.click(retry)
+  expect(get).toHaveBeenCalledTimes(initial + 1)
+  release(pluginOptions)
+  await vi.waitFor(() => expect(retry).not.toBeInTheDocument())
+  expect(input).toHaveValue(auto)
+  expect(await endpointOptions()).toEqual([
+    auto,
+    responses,
+    'Anthropic (/v1/messages)',
+  ])
+  expect(redirect).not.toHaveBeenCalled()
+  expect(
+    get.mock.calls.every(([url]) => url === '/api/task_plugin_options')
+  ).toBe(true)
+})
+
+test('a role change before retry cannot issue a plugin read', async () => {
+  vi.mocked(api.get).mockRejectedValueOnce({ response: { status: 503 } })
+  await pluginDialog()
+  const retry = await screen.findByRole('button', { name: 'Endpoints: Retry' })
+  act(() => {
+    operateWithoutBind()
+    fireEvent.click(retry)
+  })
+  await screen.findByText(/Required permission: Bind task plugins/)
+  expect(retry).not.toBeInTheDocument()
+  expect(api.get).toHaveBeenCalledTimes(1)
+})
+
+test.each([401, 403, 500])(
+  'does not replace the app policy for HTTP %i',
+  async (status) => {
+    const redirect = vi.fn()
+    const client = createAppQueryClient(redirect)
+    client.setQueryDefaults(optionsKey, { retryDelay: 0 })
+    vi.mocked(api.get).mockRejectedValue({ response: { status } })
+    await pluginDialog({ client })
+    await screen.findByText('Failed to load plugins')
+    expect(
+      screen.queryByRole('button', { name: 'Endpoints: Retry' })
+    ).not.toBeInTheDocument()
+    expect(redirect).toHaveBeenCalledTimes(status === 500 ? 1 : 0)
+  }
+)
+
+test('a revoked override requires an explicit choice, including on Escape', async () => {
+  const { client, input, user } = await pluginDialog({ cached: true })
+  await user.click(input)
+  await user.click(await screen.findByRole('option', { name: responses }))
+  act(() => {
+    client.setQueryData(optionsKey, [
+      { ...pluginOptions[0], relayPaths: ['/v1/messages'] },
+    ])
+    fireEvent.click(single())
+  })
+  await screen.findByText(/Unavailable\. Select an option/)
+  expect(input).toHaveAttribute('aria-invalid', 'true')
+  expect(single()).toBeDisabled()
+  expect(batch()).toBeDisabled()
+  expect(await endpointOptions()).toEqual([auto, 'Anthropic (/v1/messages)'])
+  await user.keyboard('{Escape}')
+  expect(input).toHaveValue('')
+  expect(single()).toBeDisabled()
+  expect(api.get).not.toHaveBeenCalled()
+  await user.click(input)
+  await user.click(await screen.findByRole('option', { name: auto }))
+  expect(single()).toBeEnabled()
+  vi.mocked(api.get).mockResolvedValueOnce({
+    data: { success: true, time: 0.1 },
+  })
+  await user.click(single())
+  expect(api.get).toHaveBeenCalledTimes(1)
+  const [url, config] = vi.mocked(api.get).mock.calls[0]
+  expect(url).toBe('/api/channel/test/9')
+  expect(config?.params).toStrictEqual({ model: 'model-a' })
+})
+
+test('does not dispatch or mark an untested model failed after the first batch loses its route', async () => {
+  const { client, user, input } = await pluginDialog({
+    cached: true,
+    models: 'a,b,c,d,e,f',
+  })
+  await user.click(input)
+  await user.click(await screen.findByRole('option', { name: responses }))
+  const get = vi.mocked(api.get)
+  get.mockImplementation(async () => {
+    if (get.mock.calls.length === 5) {
+      client.setQueryData(optionsKey, [{ ...pluginOptions[0], relayPaths: [] }])
+    }
+    return { data: { success: true, time: 0.1 } }
+  })
+  await user.click(screen.getByRole('button', { name: 'Test all 6 models' }))
+  await screen.findByRole('button', { name: 'Select successful models (5)' })
+  expect(get).toHaveBeenCalledTimes(5)
+  for (const [url, config] of get.mock.calls) {
+    expect(url).toBe('/api/channel/test/9')
+    expect(config?.params).toMatchObject({ endpoint_type: 'openai-response' })
+  }
+  expect(
+    screen.queryByRole('button', { name: /Delete failed models/ })
+  ).not.toBeInTheDocument()
 })
 
 function TestDialogTrigger() {

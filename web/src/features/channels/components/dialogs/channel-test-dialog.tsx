@@ -83,13 +83,11 @@ import type {
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { updateChannel } from '../../api'
-import { CHANNEL_TYPE_TASK_PLUGIN } from '../../constants'
-import { useTaskPluginOption } from '../../hooks/use-task-plugin-option'
+import { useChannelTestRoutes } from '../../hooks/use-task-plugin-option'
 import {
   channelsQueryKeys,
   formatResponseTime,
   handleTestChannel,
-  parseChannelSettings,
 } from '../../lib'
 import type {
   Channel,
@@ -445,25 +443,61 @@ function ChannelTestDialogContent({
     pageIndex: 0,
     pageSize: 30,
   })
-  const plugin = useTaskPluginOption(
-    currentRow.type === CHANNEL_TYPE_TASK_PLUGIN
-      ? parseChannelSettings(currentRow.setting)?.task_plugin_key
-      : undefined
-  )
-  const relayPaths = plugin?.relayPaths
+  const { routes, canUsePath, retry } = useChannelTestRoutes(currentRow)
   const endpointSelectItems = useMemo(
     () =>
       endpointTypeOptions
         .filter(
           (option) =>
-            !relayPaths || !option.path || relayPaths.includes(option.path)
+            routes === null ||
+            !option.path ||
+            (Array.isArray(routes) && routes.includes(option.path))
         )
         .map((option) => ({
           value: option.value,
           label: t(option.label),
         })),
-    [relayPaths, t]
+    [routes, t]
   )
+  const endpointAllowed = endpointSelectItems.some(
+    (item) => item.value === endpointType
+  )
+  const canSelectEndpoint = useCallback(
+    (value: string) => {
+      const option = endpointTypeOptions.find((item) => item.value === value)
+      return !!option && canUsePath(option.path)
+    },
+    [canUsePath]
+  )
+
+  let endpointHint = t(
+    'Override the endpoint used for testing. Leave empty to auto detect.'
+  )
+  if (routes === 'pending') endpointHint = t('Loading plugins...')
+  else if (routes === 'error') endpointHint = t('Failed to load plugins')
+  else if (routes === 'restricted')
+    endpointHint = `${t('Endpoints')} · ${t('Required permission')}: ${t('Bind task plugins')}`
+  else if (routes === 'unbound') endpointHint = t('Not configured')
+  else if (routes === 'missing' || routes === 'invalid')
+    endpointHint = t('Information unavailable')
+  else if (routes?.length === 0) endpointHint = t('Not declared by this plugin')
+
+  // Keep the draft through refetches; never silently switch to Auto or
+  // expose an unavailable ID as an option. A removed route needs a choice.
+  const selectedLabel = endpointTypeOptions.find(
+    (item) => item.value === endpointType
+  )?.label
+  const waiting = routes === 'pending' || routes === 'error'
+  // An unmatched display string leaves the primitive's selection null while
+  // keeping a focused, closed input (and its selection range) intact.
+  const displayValue = endpointAllowed
+    ? endpointType
+    : waiting && selectedLabel
+      ? t(selectedLabel)
+      : null
+  if (!endpointAllowed && selectedLabel && !waiting) {
+    endpointHint = `${t(selectedLabel)}: ${t('Unavailable')}. ${t('Select an option')}`
+  }
 
   const dismissBatchProgressToast = useCallback(() => {
     if (batchProgressToastIdRef.current === null) return
@@ -519,14 +553,17 @@ function ChannelTestDialogContent({
   const streamDisabled = STREAM_INCOMPATIBLE_ENDPOINTS.has(endpointType)
   const effectiveStreamTest = !streamDisabled && isStreamTest
 
-  const handleEndpointTypeChange = useCallback((value: string | null) => {
-    if (value === null) return
+  const handleEndpointTypeChange = useCallback(
+    (value: string | null) => {
+      if (value === null || !canSelectEndpoint(value)) return
 
-    setEndpointType(value)
-    if (STREAM_INCOMPATIBLE_ENDPOINTS.has(value)) {
-      setIsStreamTest(false)
-    }
-  }, [])
+      setEndpointType(value)
+      if (STREAM_INCOMPATIBLE_ENDPOINTS.has(value)) {
+        setIsStreamTest(false)
+      }
+    },
+    [canSelectEndpoint]
+  )
 
   const handleSearchTermChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -648,8 +685,9 @@ function ChannelTestDialogContent({
       model: string,
       silent = false,
       refreshList = true
-    ): Promise<TestResult | undefined> => {
+    ): Promise<TestResult | null | undefined> => {
       if (!currentRow) return
+      if (!endpointAllowed || !canSelectEndpoint(endpointType)) return null
 
       markModelTesting(model, true)
       updateTestResult(model, { status: 'testing' })
@@ -698,7 +736,9 @@ function ChannelTestDialogContent({
       return finalResult
     },
     [
+      canSelectEndpoint,
       currentRow,
+      endpointAllowed,
       endpointType,
       effectiveStreamTest,
       markModelTesting,
@@ -777,6 +817,11 @@ function ChannelTestDialogContent({
           const batchPromises = batch.map(async (modelName) => {
             try {
               const result = await testSingleModel(modelName, true, false)
+              if (result === null) {
+                // Not dispatched: never count this as a failed model.
+                batchStopRequestedRef.current = true
+                return
+              }
               const finalResult = result ?? createFallbackResult()
               if (!result) {
                 updateTestResult(modelName, finalResult)
@@ -1027,7 +1072,9 @@ function ChannelTestDialogContent({
                     variant='ghost'
                     size='icon-sm'
                     onClick={() => testSingleModel(model)}
-                    disabled={isTestingModel || isBatchTesting}
+                    disabled={
+                      isTestingModel || isBatchTesting || !endpointAllowed
+                    }
                     aria-label={t('Test Connection')}
                   />
                 }
@@ -1047,6 +1094,7 @@ function ChannelTestDialogContent({
     ],
     [
       defaultTestModel,
+      endpointAllowed,
       isBatchTesting,
       t,
       testResults,
@@ -1096,18 +1144,39 @@ function ChannelTestDialogContent({
               <Combobox
                 ref={selectEndpointLabel}
                 options={endpointSelectItems}
-                value={endpointType}
+                value={displayValue}
+                aria-describedby='endpoint-hint'
+                aria-invalid={(!endpointAllowed && !waiting) || undefined}
                 onValueChange={handleEndpointTypeChange}
                 onKeyDown={onEndpointKeyDown}
                 id='endpoint-type'
                 className='w-full min-w-0'
-                placeholder={t('Auto detect (default)')}
+                placeholder={
+                  endpointAllowed
+                    ? t('Auto detect (default)')
+                    : t('Select an option')
+                }
               />
-              <p className='text-muted-foreground text-xs'>
-                {t(
-                  'Override the endpoint used for testing. Leave empty to auto detect.'
-                )}
+              <p
+                id='endpoint-hint'
+                role='status'
+                className='text-muted-foreground text-xs'
+              >
+                {endpointHint}
               </p>
+              {retry && (
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  className='justify-self-start'
+                  aria-describedby='endpoint-hint'
+                  disabled={routes !== 'error'}
+                  onClick={retry}
+                >
+                  {t('Endpoints')}: {t('Retry')}
+                </Button>
+              )}
             </div>
             <div className='grid gap-2'>
               <Label htmlFor='stream-toggle'>{t('Stream Mode')}</Label>
@@ -1152,7 +1221,11 @@ function ChannelTestDialogContent({
                       <Button
                         size='sm'
                         onClick={() => handleBatchTest(filteredModels)}
-                        disabled={isAnyTesting || filteredModels.length === 0}
+                        disabled={
+                          isAnyTesting ||
+                          !endpointAllowed ||
+                          filteredModels.length === 0
+                        }
                       >
                         {testAllButtonLabel}
                       </Button>
