@@ -21,6 +21,7 @@ import { z } from 'zod'
 import {
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   CHANNEL_TYPE_NEW_API,
+  CLAUDE_NATIVE_CHANNELS,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
@@ -284,6 +285,7 @@ export const channelFormSchema = z
     tls_insecure_skip_verify: z.boolean().optional(),
     no_charge_empty_failure: z.boolean().optional(),
     pass_through_body_enabled: z.boolean().optional(),
+    claude_native_passthrough: z.boolean().optional(),
     responses_websocket_enabled: z.boolean().optional(),
     system_prompt: z.string().optional(),
     system_prompt_override: z.boolean().optional(),
@@ -489,6 +491,7 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   tls_insecure_skip_verify: false,
   no_charge_empty_failure: false,
   pass_through_body_enabled: false,
+  claude_native_passthrough: false,
   responses_websocket_enabled: false,
   system_prompt: '',
   system_prompt_override: false,
@@ -542,6 +545,7 @@ export function transformChannelToFormDefaults(
     tls_insecure_skip_verify: false,
     no_charge_empty_failure: false,
     pass_through_body_enabled: false,
+    claude_native_passthrough: false,
     responses_websocket_enabled: false,
     system_prompt: '',
     system_prompt_override: false,
@@ -574,6 +578,7 @@ export function transformChannelToFormDefaults(
         tls_insecure_skip_verify: parsed.tls_insecure_skip_verify === true,
         no_charge_empty_failure: parsed.no_charge_empty_failure === true,
         pass_through_body_enabled: parsed.pass_through_body_enabled || false,
+        claude_native_passthrough: parsed.claude_native_passthrough === true,
         responses_websocket_enabled:
           parsed.responses_websocket_enabled === true,
         system_prompt: parsed.system_prompt || '',
@@ -755,6 +760,12 @@ export function buildSettingJSON(formData: ChannelFormValues): string {
   }
   if (formData.tls_insecure_skip_verify === true) {
     settingObj.tls_insecure_skip_verify = true
+  }
+  if (
+    formData.claude_native_passthrough === true &&
+    CLAUDE_NATIVE_CHANNELS.includes(formData.type)
+  ) {
+    settingObj.claude_native_passthrough = true
   }
   if (formData.no_charge_empty_failure === true) {
     settingObj.no_charge_empty_failure = true

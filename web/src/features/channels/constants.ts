@@ -31,6 +31,12 @@ export const CHANNEL_TYPE_SUB2API = 59
 
 export const CHANNEL_TYPE_NEW_API = 60
 
+export const CLAUDE_NATIVE_CHANNELS = [
+  14,
+  CHANNEL_TYPE_SUB2API,
+  CHANNEL_TYPE_NEW_API,
+]
+
 export const CHANNEL_TYPE_TASK_PLUGIN = 61
 
 export const CHANNEL_TYPE_VLLM = 62

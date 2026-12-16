@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Claude native passthrough": "Chuyển tiếp gốc Claude",
+    "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "Với lỗi Claude Messages, giữ mã HTTP, loại lỗi, thông báo đã lọc và ID yêu cầu nếu có từ phía nguồn. Cấu hình riêng phần thân và tiêu đề.",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "Chỉ áp dụng cho luồng văn bản HTTP được hỗ trợ, kết thúc bình thường và được xác nhận không có sự kiện dữ liệu từ upstream hay mức sử dụng tính phí. Không áp dụng khi hết thời gian chờ, bị hủy hoặc tác vụ đang chờ xử lý.",
     "On Amazon Bedrock, only Claude streams qualify, not Nova.": "Trên Amazon Bedrock, chỉ áp dụng cho luồng Claude, không áp dụng cho Nova.",
     "This waiver is saved, but support is unconfirmed for this provider. Turn it off to remove it.": "Đã lưu tùy chọn miễn phí này nhưng chưa xác nhận nhà cung cấp hỗ trợ. Tắt tùy chọn để xóa.",

@@ -317,7 +317,11 @@ func RelayErrorData(c *gin.Context, format types.RelayFormat, apiErr *types.NewA
 		data = gin.H{"error": privacy.ClientOpenAIError(c, apiErr)}
 	case types.RelayFormatClaude:
 		prefix = "event: error\ndata: "
-		data = dto.ClaudeResponse{Type: "error", Error: privacy.ClientClaudeError(c, apiErr)}
+		if privacy.ClaudeNativeEnabled(c) {
+			_, data = privacy.ClaudeErrorEnvelope(c, apiErr)
+		} else {
+			data = dto.ClaudeResponse{Type: "error", Error: privacy.ClientClaudeError(c, apiErr)}
+		}
 	case types.RelayFormatGemini:
 		data = privacy.ClientGeminiError(c, apiErr)
 	case types.RelayFormatOpenAIResponses:

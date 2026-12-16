@@ -90,7 +90,15 @@ const (
 	ErrorCodePreConsumeTokenQuotaFailed ErrorCode = "pre_consume_token_quota_failed"
 )
 
+// ClaudeHTTPError belongs to a single upstream attempt. It must not influence
+// retry decisions, billing, logs, or errors returned by a subsequent channel.
+type ClaudeHTTPError struct {
+	Status    int
+	RequestID string
+}
+
 type NewAPIError struct {
+	ClaudeHTTP        *ClaudeHTTPError `json:"-"`
 	Err               error
 	RelayError        any
 	providerMessage   string

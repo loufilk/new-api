@@ -43,6 +43,10 @@ func ClientOpenAIError(c *gin.Context, apiErr *types.NewAPIError) types.OpenAIEr
 
 // ClientClaudeError applies the same boundary to the native Claude envelope.
 func ClientClaudeError(c *gin.Context, apiErr *types.NewAPIError) types.ClaudeError {
+	return clientClaudeError(c, apiErr, false)
+}
+
+func clientClaudeError(c *gin.Context, apiErr *types.NewAPIError, native bool) types.ClaudeError {
 	source := apiErr.ToClaudeError(clientErrorUpstreamAddresses(c)...)
 	if message, ok := nativeGatewayMessage(c, apiErr, source.Message); ok {
 		source.Message = message
@@ -59,7 +63,7 @@ func ClientClaudeError(c *gin.Context, apiErr *types.NewAPIError) types.ClaudeEr
 	}
 	safe := SanitizeClientClaudeError(c, apiErr.StatusCode, source)
 	if c != nil && Restricted(c) && apiErr.ProviderMessage() != "" {
-		safe.Message = providerText(c, apiErr.ProviderMessage(), safe.Message)
+		safe.Message = projectProviderText(c, apiErr.ProviderMessage(), safe.Message, native)
 		if isProviderCategory(source.Type) {
 			safe.Type = source.Type
 		} else if hint := apiErr.ProviderCodeHint(); isProviderCategory(hint) && (source.Type == string(types.ErrorCodeBadResponseStatusCode) || source.Type == "api_error" || source.Type == "invalid_request_error") {

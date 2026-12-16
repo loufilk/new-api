@@ -99,10 +99,61 @@ function QuickOptionsHarness(props: HarnessProps) {
 
 const HEADERS_SWITCH = { name: 'Pass Through Request Headers' }
 const BODY_SWITCH = { name: 'Pass Through Body' }
+const CLAUDE_SWITCH = { name: 'Claude native passthrough' }
 
 beforeEach(() => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: {} },
+  })
+})
+
+describe('Claude native passthrough', () => {
+  test.each([14, CHANNEL_TYPE_SUB2API, CHANNEL_TYPE_NEW_API])(
+    'type %i saves and reloads the opt-in independently of body passthrough',
+    async (channelType) => {
+      const user = userEvent.setup()
+      const saved: ChannelFormValues[] = []
+      render(
+        <QuickOptionsHarness
+          channelType={channelType}
+          onSave={(values) => saved.push(values)}
+          confirm={() => Promise.resolve(true)}
+        />
+      )
+      const toggle = screen.getByRole('switch', CLAUDE_SWITCH)
+      expect(toggle).not.toBeChecked()
+      await user.click(toggle)
+      expect(toggle).toBeChecked()
+      expect(screen.getByRole('switch', BODY_SWITCH)).not.toBeChecked()
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(saved).toHaveLength(1))
+      const update = transformFormDataToUpdatePayload(saved[0], 42)
+      expect(JSON.parse(update.setting ?? '{}').claude_native_passthrough).toBe(
+        true
+      )
+      const channel = channelSchema.parse({
+        setting: update.setting,
+        type: channelType,
+        id: 42,
+        name: 'Claude',
+        key: '',
+        status: 1,
+        created_time: 0,
+        test_time: 0,
+        response_time: 0,
+        balance_updated_time: 0,
+      })
+      expect(
+        transformChannelToFormDefaults(channel).claude_native_passthrough
+      ).toBe(true)
+      await user.click(toggle)
+      expect(toggle).not.toBeChecked()
+    }
+  )
+
+  test('hides the switch on an OpenAI channel', () => {
+    render(<QuickOptionsHarness confirm={() => Promise.resolve(true)} />)
+    expect(screen.queryByRole('switch', CLAUDE_SWITCH)).not.toBeInTheDocument()
   })
 })
 

@@ -30,7 +30,7 @@ import { ChannelHealthSource } from '@/features/system-settings/request-policies
 import { cn } from '@/lib/utils'
 
 import type { TaskPluginOption } from '../api'
-import { CHANNEL_TYPE_TASK_PLUGIN } from '../constants'
+import { CHANNEL_TYPE_TASK_PLUGIN, CLAUDE_NATIVE_CHANNELS } from '../constants'
 import { supportsEmptyStreamWaiver } from '../lib/channel-configuration'
 import type { ChannelFormValues } from '../lib/channel-form'
 import {
@@ -86,6 +86,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   const form = props.form ?? formContext
   const [
     passthrough,
+    claudeNative,
     headerOverride,
     headerPassthrough,
     autoBan,
@@ -98,6 +99,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
     control: form.control,
     name: [
       'pass_through_body_enabled',
+      'claude_native_passthrough',
       'header_override',
       'header_passthrough_enabled',
       'auto_ban',
@@ -125,6 +127,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   const setOption = (
     name:
       | 'pass_through_body_enabled'
+      | 'claude_native_passthrough'
       | 'header_passthrough_enabled'
       | 'upstream_model_update_check_enabled'
       | 'responses_websocket_enabled'
@@ -191,6 +194,19 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
         })
       },
       disabled: sensitiveDisabled || headerPassthroughState === 'invalid',
+    })
+  }
+
+  if (CLAUDE_NATIVE_CHANNELS.includes(props.channelType)) {
+    options.push({
+      key: 'claude-native',
+      label: t('Claude native passthrough'),
+      description: t(
+        'For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.'
+      ),
+      checked: claudeNative === true,
+      onCheckedChange: (value) => setOption('claude_native_passthrough', value),
+      disabled: sensitiveDisabled,
     })
   }
 

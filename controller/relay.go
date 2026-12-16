@@ -153,10 +153,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			case types.RelayFormatOpenAIRealtime:
 				helper.WssError(c, ws, newAPIError)
 			case types.RelayFormatClaude:
-				c.JSON(newAPIError.StatusCode, gin.H{
-					"type":  "error",
-					"error": privacy.ClientClaudeError(c, newAPIError),
-				})
+				status, body := privacy.ClaudeErrorEnvelope(c, newAPIError)
+				if id, ok := body["request_id"].(string); ok {
+					c.Header("Request-Id", id)
+				}
+				c.JSON(status, body)
 			case types.RelayFormatGemini:
 				c.JSON(newAPIError.StatusCode, privacy.ClientGeminiError(c, newAPIError))
 			default:

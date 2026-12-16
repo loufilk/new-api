@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -86,7 +87,22 @@ func ClaudeErrorWrapperLocal(err error, code string, statusCode int) *dto.Claude
 }
 
 func RelayErrorHandler(ctx context.Context, resp *http.Response, showBodyWhenFail bool) (newApiErr *types.NewAPIError) {
+	return parseRelayError(ctx, resp, showBodyWhenFail, false)
+}
+
+var claudeRequestID = regexp.MustCompile(`^req_[A-Za-z0-9]{16,64}$`)
+
+func ClaudeRelayErrorHandler(ctx context.Context, resp *http.Response, native bool) *types.NewAPIError {
+	return parseRelayError(ctx, resp, false, native && resp.StatusCode >= 400 && resp.StatusCode <= 599)
+}
+
+func parseRelayError(ctx context.Context, resp *http.Response, showBodyWhenFail, native bool) (newApiErr *types.NewAPIError) {
 	newApiErr = types.InitOpenAIError(types.ErrorCodeBadResponseStatusCode, resp.StatusCode)
+	var nativeInfo types.ClaudeHTTPError
+	if native {
+		nativeInfo.Status = resp.StatusCode
+		defer func() { newApiErr.ClaudeHTTP = &nativeInfo }()
+	}
 
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -131,6 +147,18 @@ func RelayErrorHandler(ctx context.Context, resp *http.Response, showBodyWhenFai
 				option = types.ErrOptionWithProviderOuterCode(hint)
 			}
 			newApiErr = types.WithProviderOpenAIError(*oaiError, resp.StatusCode, option)
+			if native && gjson.GetBytes(responseBody, "type").Str == "error" {
+				// Accept only a single, consistent provider identifier. Never
+				// substitute another proxy's correlation header or our own ID.
+				id := gjson.GetBytes(responseBody, "request_id").Str
+				headers := resp.Header.Values("Request-Id")
+				if id == "" && len(headers) == 1 {
+					id = headers[0]
+				}
+				if claudeRequestID.MatchString(id) && (len(headers) == 0 || len(headers) == 1 && headers[0] == id) {
+					nativeInfo.RequestID = id
+				}
+			}
 			if showBodyWhenFail {
 				newApiErr.Err = buildErrWithBody(newApiErr.Error())
 			}

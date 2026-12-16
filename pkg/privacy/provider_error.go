@@ -62,6 +62,10 @@ func maskProviderNames(c *gin.Context, text string) string {
 // Preserve actionable provider messages. Never append raw metadata, client
 // credentials, the upstream request ID, or gateway-generated diagnostic dumps.
 func providerText(c *gin.Context, raw, fallback string) string {
+	return projectProviderText(c, raw, fallback, false)
+}
+
+func projectProviderText(c *gin.Context, raw, fallback string, nativeClaude bool) string {
 	if c == nil || len(raw) > 4096 {
 		return fallback
 	}
@@ -85,7 +89,13 @@ func providerText(c *gin.Context, raw, fallback string) string {
 	// echoed without their usual prefix. Preserve structured parameter paths.
 	text = providerSecrets.ReplaceAllString(text, "***")
 	text = strings.TrimSpace(kitutil.MaskSensitiveInfo(text, clientErrorUpstreamAddresses(c)...))
-	if text == "" || privateDiagnostic.MatchString(text) {
+	diagnostic := text
+	if nativeClaude && strings.Contains(text, "Input tag") {
+		// This quoted public discriminator exceeds the opaque credential
+		// length threshold. Keep inspecting every other part of the message.
+		diagnostic = strings.ReplaceAll(text, "'text_editor_code_execution_tool_result'", "'tool_result'")
+	}
+	if text == "" || privateDiagnostic.MatchString(diagnostic) {
 		return fallback
 	}
 	return scopedErrorText(text, localRequestID(c))

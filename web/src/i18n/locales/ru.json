@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Claude native passthrough": "Нативная передача Claude",
+    "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "Для ошибок Claude Messages сохраняются исходный статус HTTP, тип, безопасный текст и доступный ID запроса. Передача тела и заголовков настраивается отдельно.",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "Только для поддерживаемых текстовых HTTP-потоков, завершившихся штатно, если подтверждено отсутствие событий от поставщика и оплачиваемого использования. Тайм-ауты, отмены и ожидающие задачи исключены.",
     "On Amazon Bedrock, only Claude streams qualify, not Nova.": "В Amazon Bedrock учитываются только потоки Claude, не Nova.",
     "This waiver is saved, but support is unconfirmed for this provider. Turn it off to remove it.": "Освобождение от оплаты сохранено, но поддержка у этого поставщика не подтверждена. Отключите его, чтобы удалить настройку.",

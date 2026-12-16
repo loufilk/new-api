@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Claude native passthrough": "Claude 原厂透传",
+    "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "Claude Messages 报错时保留上游 HTTP 状态码、错误类型、脱敏后的消息和可用的请求 ID。请求体和请求头透传需单独设置。",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "仅适用于支持的 HTTP 文本流。须正常结束，并确认上游未发送任何数据事件、没有可计费用量。超时、取消和待处理任务不适用。",
     "On Amazon Bedrock, only Claude streams qualify, not Nova.": "Amazon Bedrock 仅适用于 Claude 流式请求，不含 Nova。",
     "This waiver is saved, but support is unconfirmed for this provider. Turn it off to remove it.": "已保存免扣费设置，但尚未确认此供应商是否支持。关闭即可移除。",
