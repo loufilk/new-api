@@ -274,17 +274,22 @@ func retirePublicModelLinesTx(tx *gorm.DB, retire func(string) bool) error {
 }
 
 func retireChangedPublicModelLinesTx(tx *gorm.DB, change *marketTransition) error {
+	// The editor submits only changed options. Resolve them against the locked
+	// snapshot without turning a visibility edit into a market price update.
+	effective := maps.Clone(change.before)
+	maps.Copy(effective, change.after)
+
 	var ratios map[string]float64
 	var usable map[string]string
 	var rules map[string]map[string]string
-	if common.UnmarshalJsonStr(change.after["GroupRatio"], &ratios) != nil || ratios == nil {
+	if common.UnmarshalJsonStr(effective["GroupRatio"], &ratios) != nil || ratios == nil {
 		return ErrInvalidPublicModelLines
 	}
-	usable = setting.GetUserUsableGroupsCopy()
-	if raw := change.after["UserUsableGroups"]; raw != "" && common.UnmarshalJsonStr(raw, &usable) != nil {
+	// Decode into a fresh map so a revoked group cannot survive from runtime.
+	if raw := effective["UserUsableGroups"]; raw != "" && common.UnmarshalJsonStr(raw, &usable) != nil {
 		return ErrInvalidPublicModelLines
 	}
-	if raw := change.after["group_ratio_setting.group_special_usable_group"]; raw != "" && common.UnmarshalJsonStr(raw, &rules) != nil {
+	if raw := effective["group_ratio_setting.group_special_usable_group"]; raw != "" && common.UnmarshalJsonStr(raw, &rules) != nil {
 		return ErrInvalidPublicModelLines
 	}
 	restricted := publicLineRestrictedGroups(rules)
