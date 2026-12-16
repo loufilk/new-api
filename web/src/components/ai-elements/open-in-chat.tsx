@@ -270,140 +270,56 @@ export const OpenInTrigger = ({ children, ...props }: OpenInTriggerProps) => {
   )
 }
 
-export type OpenInChatGPTProps = ComponentProps<typeof DropdownMenuItem>
-
-export const OpenInChatGPT = (props: OpenInChatGPTProps) => {
-  const { query } = useOpenInContext()
+function renderProviderItem(
+  props: OpenInItemProps,
+  provider: keyof typeof providers,
+  query: string
+) {
   return (
     <DropdownMenuItem
       {...props}
       render={
         <a
           className='flex items-center gap-2'
-          href={providers.chatgpt.createUrl(query)}
+          href={providers[provider].createUrl(query)}
           rel='noopener'
           target='_blank'
         />
       }
     >
-      <span className='shrink-0'>{providers.chatgpt.icon}</span>
-      <span className='flex-1'>{providers.chatgpt.title}</span>
+      <span className='shrink-0'>{providers[provider].icon}</span>
+      <span className='flex-1'>{providers[provider].title}</span>
       <ExternalLinkIcon className='size-4 shrink-0' />
     </DropdownMenuItem>
   )
 }
+
+export type OpenInChatGPTProps = ComponentProps<typeof DropdownMenuItem>
+
+export const OpenInChatGPT = (props: OpenInChatGPTProps) =>
+  renderProviderItem(props, 'chatgpt', useOpenInContext().query)
 
 export type OpenInClaudeProps = ComponentProps<typeof DropdownMenuItem>
 
-export const OpenInClaude = (props: OpenInClaudeProps) => {
-  const { query } = useOpenInContext()
-  return (
-    <DropdownMenuItem
-      {...props}
-      render={
-        <a
-          className='flex items-center gap-2'
-          href={providers.claude.createUrl(query)}
-          rel='noopener'
-          target='_blank'
-        />
-      }
-    >
-      <span className='shrink-0'>{providers.claude.icon}</span>
-      <span className='flex-1'>{providers.claude.title}</span>
-      <ExternalLinkIcon className='size-4 shrink-0' />
-    </DropdownMenuItem>
-  )
-}
+export const OpenInClaude = (props: OpenInClaudeProps) =>
+  renderProviderItem(props, 'claude', useOpenInContext().query)
 
 export type OpenInT3Props = ComponentProps<typeof DropdownMenuItem>
 
-export const OpenInT3 = (props: OpenInT3Props) => {
-  const { query } = useOpenInContext()
-  return (
-    <DropdownMenuItem
-      {...props}
-      render={
-        <a
-          className='flex items-center gap-2'
-          href={providers.t3.createUrl(query)}
-          rel='noopener'
-          target='_blank'
-        />
-      }
-    >
-      <span className='shrink-0'>{providers.t3.icon}</span>
-      <span className='flex-1'>{providers.t3.title}</span>
-      <ExternalLinkIcon className='size-4 shrink-0' />
-    </DropdownMenuItem>
-  )
-}
+export const OpenInT3 = (props: OpenInT3Props) =>
+  renderProviderItem(props, 't3', useOpenInContext().query)
 
 export type OpenInSciraProps = ComponentProps<typeof DropdownMenuItem>
 
-export const OpenInScira = (props: OpenInSciraProps) => {
-  const { query } = useOpenInContext()
-  return (
-    <DropdownMenuItem
-      {...props}
-      render={
-        <a
-          className='flex items-center gap-2'
-          href={providers.scira.createUrl(query)}
-          rel='noopener'
-          target='_blank'
-        />
-      }
-    >
-      <span className='shrink-0'>{providers.scira.icon}</span>
-      <span className='flex-1'>{providers.scira.title}</span>
-      <ExternalLinkIcon className='size-4 shrink-0' />
-    </DropdownMenuItem>
-  )
-}
+export const OpenInScira = (props: OpenInSciraProps) =>
+  renderProviderItem(props, 'scira', useOpenInContext().query)
 
 export type OpenInv0Props = ComponentProps<typeof DropdownMenuItem>
 
-export const OpenInv0 = (props: OpenInv0Props) => {
-  const { query } = useOpenInContext()
-  return (
-    <DropdownMenuItem
-      {...props}
-      render={
-        <a
-          className='flex items-center gap-2'
-          href={providers.v0.createUrl(query)}
-          rel='noopener'
-          target='_blank'
-        />
-      }
-    >
-      <span className='shrink-0'>{providers.v0.icon}</span>
-      <span className='flex-1'>{providers.v0.title}</span>
-      <ExternalLinkIcon className='size-4 shrink-0' />
-    </DropdownMenuItem>
-  )
-}
+export const OpenInv0 = (props: OpenInv0Props) =>
+  renderProviderItem(props, 'v0', useOpenInContext().query)
 
 export type OpenInCursorProps = ComponentProps<typeof DropdownMenuItem>
 
-export const OpenInCursor = (props: OpenInCursorProps) => {
-  const { query } = useOpenInContext()
-  return (
-    <DropdownMenuItem
-      {...props}
-      render={
-        <a
-          className='flex items-center gap-2'
-          href={providers.cursor.createUrl(query)}
-          rel='noopener'
-          target='_blank'
-        />
-      }
-    >
-      <span className='shrink-0'>{providers.cursor.icon}</span>
-      <span className='flex-1'>{providers.cursor.title}</span>
-      <ExternalLinkIcon className='size-4 shrink-0' />
-    </DropdownMenuItem>
-  )
-}
+export const OpenInCursor = (props: OpenInCursorProps) =>
+  renderProviderItem(props, 'cursor', useOpenInContext().query)
