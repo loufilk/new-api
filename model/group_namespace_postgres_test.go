@@ -525,12 +525,14 @@ func testGroupConfigTwoProcessInstances(t *testing.T) {
 	subscriber := startGroupConfigChild(t, "subscriber", prefix)
 	fallback := startGroupConfigChild(t, "fallback", prefix)
 
+	// Both native PostgreSQL children run TestMain migrations before they
+	// subscribe. Allow for startup separately from the 10s convergence bound.
 	for _, mode := range []string{"subscriber", "fallback"} {
 		readyKey := prefix + ":" + mode + ":ready"
 		require.Eventuallyf(t, func() bool {
 			value, err := common.RDB.Get(ctx, readyKey).Result()
 			return err == nil && value == "1"
-		}, 10*time.Second, 10*time.Millisecond, "%s child never became ready", mode)
+		}, 60*time.Second, 10*time.Millisecond, "%s child never became ready", mode)
 	}
 
 	_, err := ApplyGroupRename(GroupRenameApplyRequest{

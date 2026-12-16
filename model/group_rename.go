@@ -1478,5 +1478,5 @@ func renameGroupSubscriptionReferences(tx *gorm.DB, plan *groupRenamePlan, state
 // value is re-read from the database while holding a package mutex, so a late
 // runtime apply cannot overwrite state written by a newer committed change.
 func applyGroupRenameRuntime(state *groupRenameTxState) error {
-	return applyCommittedGroupConfigInvalidation(state.groupConfigVersion)
+	return applyCommittedGroupConfigInvalidation(state.groupConfigVersion, state.result.Renames)
 }

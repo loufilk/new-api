@@ -445,11 +445,11 @@ func applyGroupConfigInvalidation(version int64, mappings []GroupRenameMapping, 
 
 // Only the node that just committed group settings may announce another sync
 // topic. Subscribers and admission/periodic retries use the cache-only path.
-func applyCommittedGroupConfigInvalidation(version int64) error {
-	return applyGroupConfigInvalidationWithRefresh(version, nil, true, true, reloadGroupRuntimeOptions, refreshGroupRuntimeCaches)
+func applyCommittedGroupConfigInvalidation(version int64, mappings []GroupRenameMapping) error {
+	return applyGroupConfigInvalidationWithRefresh(version, mappings, true, true, reloadGroupRuntimeOptions, refreshGroupRuntimeCaches)
 }
 
-func applyGroupConfigInvalidationWithRefresh(version int64, mappings []GroupRenameMapping, reloadOptions, notifyPlanPeers bool, reload func() error, refresh func([]GroupRenameMapping, bool, bool) error) error {
+func applyGroupConfigInvalidationWithRefresh(version int64, mappings []GroupRenameMapping, reloadOptions, committedHere bool, reload func() error, refresh func([]GroupRenameMapping, bool, bool) error) error {
 	if version < 0 {
 		return ErrGroupConfigChanged
 	}
@@ -475,13 +475,18 @@ func applyGroupConfigInvalidationWithRefresh(version int64, mappings []GroupRena
 	// Mappings cover one committed notification, not every missed event or
 	// a partial earlier refresh. Only use them from a known good predecessor.
 	fullRefresh := !canApplyTargetedGroupRefresh(version, current, initialized, invalid, len(mappings))
+	// Only the committing node knows that an empty mapping really was an
+	// options/catalog-only edit. Never infer this from a notification or poll.
+	if committedHere && len(mappings) == 0 && initialized && !invalid && version == current+1 {
+		fullRefresh = false
+	}
 	groupConfigRuntimeInvalid.Store(true)
 	if reloadOptions {
 		if err := reload(); err != nil {
 			return err
 		}
 	}
-	if err := refresh(mappings, fullRefresh, notifyPlanPeers); err != nil {
+	if err := refresh(mappings, fullRefresh, committedHere); err != nil {
 		return err
 	}
 	groupConfigAppliedVersion.Store(version)
@@ -550,62 +555,24 @@ func refreshGroupRuntimeCaches(mappings []GroupRenameMapping, full, notifyPlanPe
 		return err // Do not acknowledge an invalidation whose snapshot was not applied.
 	}
 
-	var userIDs []int
-	var tokenKeys []string
+	if !full && len(mappings) == 0 {
+		return nil // No user, token or subscription references changed.
+	}
+	var targets []string
 	var planIDs []int
 	if full {
-		if err := DB.Model(&User{}).Pluck("id", &userIDs).Error; err != nil {
-			return err
-		}
-		if err := DB.Model(&Token{}).Pluck("key", &tokenKeys).Error; err != nil {
-			return err
-		}
 		if err := DB.Model(&SubscriptionPlan{}).Pluck("id", &planIDs).Error; err != nil {
 			return err
 		}
 	} else {
-		targets := make([]string, 0, len(mappings))
 		for _, mapping := range mappings {
 			targets = append(targets, mapping.To)
-		}
-		if err := DB.Model(&User{}).Where(commonGroupCol+" IN ?", targets).Pluck("id", &userIDs).Error; err != nil {
-			return err
-		}
-		if err := DB.Model(&Token{}).Where(commonGroupCol+" IN ?", targets).Pluck("key", &tokenKeys).Error; err != nil {
-			return err
-		}
-		var autoTokens []Token
-		if err := DB.Select("key", "auto_groups").Where("auto_groups <> ?", "").Find(&autoTokens).Error; err != nil {
-			return err
-		}
-		targetSet := make(map[string]struct{}, len(targets))
-		for _, target := range targets {
-			targetSet[target] = struct{}{}
-		}
-		for _, token := range autoTokens {
-			var groups []string
-			if err := common.UnmarshalJsonStr(token.AutoGroups, &groups); err != nil {
-				continue
-			}
-			for _, group := range groups {
-				if _, ok := targetSet[group]; ok {
-					tokenKeys = append(tokenKeys, token.Key)
-					break
-				}
-			}
 		}
 		if err := DB.Model(&SubscriptionPlan{}).
 			Where("upgrade_group IN ? OR downgrade_group IN ?", targets, targets).
 			Pluck("id", &planIDs).Error; err != nil {
 			return err
 		}
-		var subscriptionUsers []int
-		if err := DB.Model(&UserSubscription{}).Where("status = ?", groupRenameActiveStatus).
-			Where("upgrade_group IN ? OR prev_user_group IN ? OR downgrade_group IN ?", targets, targets, targets).
-			Pluck("user_id", &subscriptionUsers).Error; err != nil {
-			return err
-		}
-		userIDs = append(userIDs, subscriptionUsers...)
 	}
 
 	planIDs = compactSortedInts(planIDs)
@@ -627,15 +594,8 @@ func refreshGroupRuntimeCaches(mappings []GroupRenameMapping, full, notifyPlanPe
 			return err
 		}
 	}
-	for _, userID := range compactSortedInts(userIDs) {
-		if err := RefreshUserGroupCache(userID); err != nil && common.RedisEnabled {
-			return err
-		}
-	}
-	for _, key := range compactSortedStrings(tokenKeys) {
-		if err := invalidateTokenCacheForMutation(key); err != nil {
-			return err
-		}
+	if err := reconcileGroupPermissionCaches(targets); err != nil {
+		return err
 	}
 	if notifyPlanPeers && len(planIDs) != 0 {
 		// A single full plan-topic reload serves every affected plan. Only the
@@ -653,10 +613,66 @@ func compactSortedInts(values []int) []int {
 	return slices.Compact(values)
 }
 
-func compactSortedStrings(values []string) []string {
-	if len(values) == 0 {
-		return nil
+// Rename transactions already fence each changed identity before updating it.
+// Reconcile missed invalidations in batches. Only revoke stale floors here:
+// clearing pending claims or publishing permissions requires a locked DB read.
+// Cold readers do that on demand, preserving live quota counters.
+func reconcileGroupPermissionCaches(targets []string) error {
+	users := DB.Model(&User{}).Select("id", "cache_revision")
+	tokens := DB.Model(&Token{}).Select("id", "key", "cache_revision")
+	if len(targets) != 0 {
+		subscriptions := DB.Model(&UserSubscription{}).Select("user_id").Where("status = ?", groupRenameActiveStatus).
+			Where("upgrade_group IN ? OR prev_user_group IN ? OR downgrade_group IN ?", targets, targets, targets)
+		users = users.Where("("+commonGroupCol+" IN ? OR id IN (?))", targets, subscriptions)
+		tokens = tokens.Where("("+commonGroupCol+" IN ? OR auto_groups <> '')", targets)
 	}
-	sort.Strings(values)
-	return slices.Compact(values)
+
+	const batchSize = 256
+	var userBatch []User
+	err := users.FindInBatches(&userBatch, batchSize, func(_ *gorm.DB, _ int) error {
+		if !common.RedisEnabled {
+			return nil
+		}
+		revisions := make(map[string]int64, len(userBatch))
+		for _, user := range userBatch {
+			_, key := userPermissionKeys(user.Id)
+			revisions[key] = user.CacheRevision
+		}
+		return revokeStaleGroupRevisions(revisions)
+	}).Error
+	if err != nil {
+		return err
+	}
+	var tokenBatch []Token
+	return tokens.FindInBatches(&tokenBatch, batchSize, func(_ *gorm.DB, _ int) error {
+		if !common.RedisEnabled {
+			return nil
+		}
+		revisions := make(map[string]int64, len(tokenBatch))
+		for _, token := range tokenBatch {
+			_, key := tokenPermissionKeys(token.Key)
+			revisions[key] = token.CacheRevision
+		}
+		return revokeStaleGroupRevisions(revisions)
+	}).Error
+}
+
+func revokeStaleGroupRevisions(revisions map[string]int64) error {
+	const script = `
+local current = redis.call('GET', KEYS[1])
+if current and tonumber(current) < tonumber(ARGV[1]) then
+  return redis.call('DEL', KEYS[1])
+end
+return 0`
+	ctx, cancel := context.WithTimeout(context.Background(), permissionCacheTimeout)
+	defer cancel()
+	pipe := common.RDB.Pipeline()
+	for key, revision := range revisions {
+		if revision < 1 || revision > maxPermissionRevision {
+			return ErrPermissionCacheStale
+		}
+		pipe.Eval(ctx, script, []string{key}, revision)
+	}
+	_, err := pipe.Exec(ctx)
+	return err
 }

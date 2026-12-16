@@ -38,6 +38,11 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	} {
 		require.NoError(t, db.Create(&row).Error)
 	}
+	// Resolve the independent schema capability before counting cold user
+	// aggregates. Concurrent first use may otherwise probe once per caller.
+	available, err := model.SpeedBillingUsageAvailable(t.Context())
+	require.NoError(t, err)
+	require.False(t, available)
 	var statements atomic.Int64
 	const callback = "self_log_stat_http_count"
 	require.NoError(t, db.Callback().Row().Before("gorm:row").Register(callback, func(*gorm.DB) { statements.Add(1) }))

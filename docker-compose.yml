@@ -182,6 +182,7 @@ services:
   postgres:
     image: ${POSTGRES_IMAGE:?POSTGRES_IMAGE must be pinned to a digest}
     container_name: postgres
+    shm_size: ${POSTGRES_SHM_SIZE:-1gb}
     restart: always
     logging: *default-logging
     environment:

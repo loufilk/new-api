@@ -310,7 +310,7 @@ func groupRatioKeysTx(tx *gorm.DB) (map[string]float64, error) {
 }
 
 func commitGroupCatalogVersion(version int64) {
-	if err := applyCommittedGroupConfigInvalidation(version); err != nil {
+	if err := applyCommittedGroupConfigInvalidation(version, nil); err != nil {
 		common.SysError("group catalog runtime refresh failed: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
 	if err := PublishGroupConfigInvalidation(version, nil); err != nil {

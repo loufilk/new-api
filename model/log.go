@@ -2,8 +2,12 @@ package model
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -94,9 +98,27 @@ const (
 )
 
 func ensureLogRequestId(log *Log) {
-	if log != nil && log.RequestId == "" {
+	if log == nil {
+		return
+	}
+	if log.RequestId == "" {
 		log.RequestId = common.NewRequestId()
 	}
+	log.UpstreamRequestId = indexedUpstreamRequestID(log.UpstreamRequestId)
+}
+
+// A proxy can return a joined list of IDs in a single header. Preserve valid
+// identifiers verbatim and keep oversized or invalid headers searchable without
+// letting one value abort a whole batch (or the enclosing task transaction).
+func indexedUpstreamRequestID(id string) string {
+	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
+		return id // String columns also contain historical unbounded IDs.
+	}
+	if len(id) <= 128*utf8.UTFMax && !strings.ContainsRune(id, 0) && utf8.ValidString(id) && utf8.RuneCountInString(id) <= 128 {
+		return id
+	}
+	digest := sha256.Sum256([]byte(id))
+	return "sha256:" + hex.EncodeToString(digest[:])
 }
 
 func createLog(log *Log) error {
@@ -629,7 +651,7 @@ func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
 		tx = tx.Where("logs.request_id = ?", f.RequestId)
 	}
 	if f.UpstreamRequestId != "" {
-		tx = tx.Where("logs.upstream_request_id = ?", f.UpstreamRequestId)
+		tx = tx.Where("logs.upstream_request_id = ?", indexedUpstreamRequestID(f.UpstreamRequestId))
 	}
 	if f.StartTimestamp != 0 {
 		tx = tx.Where("logs.created_at >= ?", f.StartTimestamp)
@@ -646,12 +668,43 @@ func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
 	return tx, nil
 }
 
+// PostgreSQL parallel bitmap scans can exhaust a container's /dev/shm when
+// several dashboards refresh at once. Limit only the log aggregate, on the
+// same connection even through transaction pooling. Keep all caller scopes.
+func runLogAggregate(db *gorm.DB, query func(*gorm.DB) error) error {
+	if !common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
+		return query(db)
+	}
+	_, nested := db.Statement.ConnPool.(gorm.TxCommitter)
+	return db.Transaction(func(tx *gorm.DB) error {
+		settings := tx.Session(&gorm.Session{NewDB: true})
+		var previous string
+		if nested {
+			if err := settings.Raw("SHOW max_parallel_workers_per_gather").Scan(&previous).Error; err != nil {
+				return err
+			}
+		}
+		if err := settings.Exec("SET LOCAL max_parallel_workers_per_gather = 0").Error; err != nil {
+			return err
+		}
+		if err := query(tx); err != nil {
+			return err
+		}
+		if nested {
+			return settings.Exec("SELECT set_config('max_parallel_workers_per_gather', ?, true)", previous).Error
+		}
+		return nil
+	}, &sql.TxOptions{ReadOnly: true})
+}
+
 func logPageTotal(tx *gorm.DB, skipTotal bool) (int64, error) {
 	if skipTotal {
 		return -1, nil
 	}
 	var total int64
-	err := tx.Session(&gorm.Session{}).Model(&Log{}).Count(&total).Error
+	err := runLogAggregate(tx.Session(&gorm.Session{}), func(db *gorm.DB) error {
+		return db.Model(&Log{}).Count(&total).Error
+	})
 	return total, err
 }
 
@@ -880,12 +933,15 @@ func sumDisplayLogQuotaAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (s
 	}
 
 	// On PostgreSQL each aggregate produces exactly one row. Keep each
-	// filter and its independent time range intact while using one client
-	// round trip and one read snapshot; the planner can still choose an
+	// filter and its independent time range intact in one aggregate
+	// statement and one read snapshot. The planner can still choose an
 	// index strategy separately for the historical and recent parts.
 	if common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
-		if err := db.Raw(`SELECT historical.quota, recent.rpm, recent.tpm
-			FROM (?) AS historical CROSS JOIN (?) AS recent`, tx, rpmTpmQuery).Scan(&stat).Error; err != nil {
+		err := runLogAggregate(db, func(conn *gorm.DB) error {
+			return conn.Raw(`SELECT historical.quota, recent.rpm, recent.tpm
+				FROM (?) AS historical CROSS JOIN (?) AS recent`, tx, rpmTpmQuery).Scan(&stat).Error
+		})
+		if err != nil {
 			common.SysError(common.LogText("failed to query log stat: %s", err.Error()))
 			return stat, common.NewMessage("Failed to query statistics")
 		}
@@ -927,7 +983,8 @@ func sumRecentDisplayLogRateAt(db *gorm.DB, filter LogFilter, sampledAt time.Tim
 	if err != nil {
 		return stat, err
 	}
-	if err := tx.Scan(&stat).Error; err != nil {
+	err = runLogAggregate(tx, func(db *gorm.DB) error { return db.Scan(&stat).Error })
+	if err != nil {
 		common.SysError(common.LogText("failed to query rpm/tpm stat: %s", err.Error()))
 		return stat, common.NewMessage("Failed to query statistics")
 	}
