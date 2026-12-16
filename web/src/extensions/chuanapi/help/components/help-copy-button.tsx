@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, Copy } from 'lucide-react'
-import { type ReactNode, useLayoutEffect, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -25,7 +25,8 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type Attempt = {
-  mark: (copied: boolean) => void
+  owner: symbol
+  mark: (id: symbol | null) => void
   timer?: number
   error?: string | number
 }
@@ -113,30 +114,37 @@ export function CopyButton({
   'aria-label'?: string
 }) {
   const { t } = useTranslation()
-  const [copied, setCopied] = useState(false)
+  const source = useMemo(
+    () => ({
+      id: Symbol(),
+      write: (attempt: Attempt) => write(value, attempt),
+    }),
+    [value]
+  )
+  const [copiedId, setCopiedId] = useState<symbol | null>(null)
+  const copied = copiedId === source.id
   useLayoutEffect(() => {
-    setCopied(false)
     return () => {
-      if (active?.mark === setCopied) cancel()
+      if (active?.owner === source.id) cancel()
     }
-  }, [value])
+  }, [source.id])
 
   async function copy() {
-    active?.mark(false)
+    active?.mark(null)
     cancel()
-    const attempt: Attempt = { mark: setCopied }
+    const attempt: Attempt = { owner: source.id, mark: setCopiedId }
     active = attempt
-    const ok = await write(value, attempt).catch(() => false)
+    const ok = await source.write(attempt).catch(() => false)
     if (active !== attempt) return
     if (!ok) {
       attempt.error = toast.error(t('Failed to copy to clipboard'))
       return
     }
-    setCopied(true)
+    setCopiedId(source.id)
     attempt.timer = window.setTimeout(() => {
       if (active !== attempt) return
       active = undefined
-      setCopied(false)
+      setCopiedId(null)
     }, 2000)
   }
 
