@@ -119,6 +119,28 @@ export async function getCanvasIntegration(signal?: AbortSignal) {
   return configSchema.parse(responseData(response.data))
 }
 
+// This request never supplies an editor snapshot or populates the config cache.
+export async function reviewCanvasKeyName(signal: AbortSignal) {
+  const response = await api.get('/api/option/canvas-link', {
+    ...requestOptions,
+    params: { review_legacy_name: '1' },
+    skipAuthRefresh: true,
+    timeout: 15_000,
+    signal,
+  })
+  if (response.status !== 200) return null
+  const result = z
+    .strictObject({
+      success: z.literal(true),
+      data: z.strictObject({
+        validation_code: z.literal('CANVAS_LINK_V1_NAME_CONFLICT'),
+        saved_enabled: z.boolean(),
+      }),
+    })
+    .safeParse(response.data)
+  return result.success ? result.data.data.saved_enabled : null
+}
+
 export async function updateCanvasIntegration(
   values: CanvasIntegrationUpdate,
   signal: AbortSignal

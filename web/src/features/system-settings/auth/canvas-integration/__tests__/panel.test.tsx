@@ -1145,3 +1145,238 @@ test.each([401, 403])(
     expect(post).toHaveBeenCalledTimes(1)
   }
 )
+
+const reviewFragment = '#canvas-legacy-name-review'
+const conflict = {
+  validation_code: 'CANVAS_LINK_V1_NAME_CONFLICT',
+  saved_enabled: true,
+}
+const conflictMessage =
+  'The saved Canvas API key name matches the default text key name. This configuration cannot authorize new connections. This view is read-only.'
+const inconclusive = 'The check was inconclusive. It does not change settings.'
+
+function withFragment<T>(mount: () => T) {
+  const url = window.location.href
+  const state = window.history.state
+  try {
+    window.history.replaceState(state, '', reviewFragment)
+    return mount()
+  } finally {
+    // Returning to a plain URL must not turn a mounted check into a form.
+    window.history.replaceState(state, '', url)
+  }
+}
+
+function noEditor() {
+  expect(screen.queryByLabelText('Canvas website')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Shared secret')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', {
+      name: /Save|Rotate secret|Generate secret|Deactivate previous secret/,
+    })
+  ).not.toBeInTheDocument()
+}
+
+test('ordinary review never opts in or replaces a draft after a fragment change', async () => {
+  const { user, get } = renderPanel({
+    ...initial,
+    validation_code: 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED',
+  })
+  const link = await screen.findByRole('link', {
+    name: /Canvas key name check/,
+  })
+  expect(link).toHaveAttribute(
+    'href',
+    '/system-settings/auth/canvas' + reviewFragment
+  )
+  expect(link).toHaveAttribute('target', '_blank')
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  const name = screen.getByLabelText('Canvas API key name')
+  withFragment(() =>
+    fireEvent.change(name, { target: { value: 'ordinary draft' } })
+  )
+  expect(screen.getByLabelText('Canvas API key name')).toBe(name)
+  expect(name).toHaveValue('ordinary draft')
+  expect(link).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Rotate secret' }))
+  expect(await screen.findByRole('alertdialog')).toBeVisible()
+  expect(get).toHaveBeenCalledTimes(1)
+  expect(get.mock.calls[0]?.[1]?.params).toBeUndefined()
+})
+
+test('a live one-time copy dialog and its editor stay put across fragment-only rerenders', async () => {
+  const config: CanvasIntegrationConfig = {
+    ...initial,
+    validation_code: 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED',
+  }
+  const secret = 'fixture-only-once'
+  vi.spyOn(api, 'post').mockResolvedValueOnce({
+    data: { success: true, data: { secret, config } },
+  })
+  const { user, get } = renderPanel(config)
+  const name = await screen.findByLabelText('Canvas API key name')
+  await user.click(screen.getByRole('button', { name: 'Rotate secret' }))
+  const confirm = await screen.findByRole('alertdialog')
+  await user.click(
+    within(confirm).getByRole('button', { name: 'Generate secret' })
+  )
+  const copy = await screen.findByText(secret)
+  withFragment(() =>
+    act(() =>
+      useAuthStore
+        .getState()
+        .auth.setUser({ id: 7, username: 'qa-owner', role: 100 })
+    )
+  )
+  expect(screen.getByText(secret)).toBe(copy)
+  expect(screen.queryByText(/Canvas key name check/)).not.toBeInTheDocument()
+  expect(get).toHaveBeenCalledTimes(1)
+  await user.click(screen.getByRole('button', { name: 'Done' }))
+  expect(screen.getByLabelText('Canvas API key name')).toBe(name)
+})
+
+test.each([true, false])(
+  'isolated check reports saved_enabled=%s without loading or populating the editor',
+  async (enabled) => {
+    const put = vi.spyOn(api, 'put')
+    const post = vi.spyOn(api, 'post')
+    const reply = deferredReply()
+    const { user, get, client } = withFragment(() => renderPanel())
+    get.mockReturnValueOnce(reply.promise.then((r) => ({ ...r, status: 200 })))
+    expect(get).not.toHaveBeenCalled()
+    noEditor()
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(get).toHaveBeenCalledWith(
+      '/api/option/canvas-link',
+      expect.objectContaining({
+        params: { review_legacy_name: '1' },
+        skipAuthRefresh: true,
+        skipErrorHandler: true,
+        timeout: 15000,
+      })
+    )
+    expect(screen.getByText('Checking…')).toBeVisible()
+    noEditor()
+    await act(async () => {
+      reply.respond({ ...conflict, saved_enabled: enabled })
+      await reply.promise
+    })
+    expect(await screen.findByText(conflictMessage)).toBeVisible()
+    expect(
+      screen.getByText(
+        'Saved switch state: ' + (enabled ? 'Enabled' : 'Disabled')
+      )
+    ).toBeVisible()
+    noEditor()
+    expect(
+      screen.queryByRole('button', { name: 'Check' })
+    ).not.toBeInTheDocument()
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+    expect(client.getMutationCache().getAll()).toHaveLength(0)
+    expect(put).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+    noEditor()
+  }
+)
+
+test.each([
+  { data: null },
+  { data: initial },
+  { data: { ...conflict, saved_enabled: 'true' } },
+  { data: { ...conflict, secret: 'fixture-only' } },
+  { data: { validation_code: 'CANVAS_LINK_V1_NAME_UNCONFIRMED' } },
+])('a non-diagnostic reply stays read-only, case %#', async ({ data }) => {
+  const { user, get, client } = withFragment(() => renderPanel())
+  client.setQueryDefaults(adminKey, { gcTime: Infinity })
+  client.setQueryData(adminKey, initial)
+  get.mockResolvedValueOnce({ status: 200, data: { success: true, data } })
+  await user.click(screen.getByRole('button', { name: 'Check' }))
+  expect(await screen.findByText(inconclusive)).toBeVisible()
+  expect(
+    screen.queryByText(/fixture-only|canvas\.example/)
+  ).not.toBeInTheDocument()
+  expect(client.getQueryData(adminKey)).toBe(initial)
+  noEditor()
+})
+
+test.each([
+  { status: 206, data: { success: true, data: conflict } },
+  { status: 200, data: null },
+  { status: 200, data: { success: false, data: conflict } },
+  {
+    status: 200,
+    data: { success: true, data: conflict, secret: 'fixture-only' },
+  },
+])('invalid check envelope stays isolated, case %#', async (response) => {
+  const { user, get } = withFragment(() => renderPanel())
+  get.mockResolvedValueOnce(response)
+  await user.click(screen.getByRole('button', { name: 'Check' }))
+  expect(await screen.findByText(inconclusive)).toBeVisible()
+  expect(screen.queryByText(/fixture-only/)).not.toBeInTheDocument()
+  noEditor()
+})
+
+test.each([401, 403, 409, 503])(
+  'isolated check HTTP %i cannot load an editor',
+  async (status) => {
+    const { user, get } = withFragment(() => renderPanel())
+    get.mockRejectedValueOnce({ response: { status } })
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(
+      await screen.findByText(
+        status === 401 || status === 403 ? 'Permission denied' : inconclusive
+      )
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Check' })
+    ).not.toBeInTheDocument()
+    expect(get).toHaveBeenCalledTimes(1)
+    noEditor()
+  }
+)
+
+test.each([1, 10])('role %i cannot start a standalone check', (role) => {
+  const { get } = withFragment(() => renderPanel(initial, role))
+  expect(screen.getByText('Permission denied')).toBeInTheDocument()
+  expect(get).not.toHaveBeenCalled()
+  noEditor()
+})
+
+test.each(['unmount', 'role loss', 'same-tick role reset', 'new owner'])(
+  'late isolated status after %s is discarded',
+  async (change) => {
+    const reply = deferredReply()
+    const { user, get, unmount } = withFragment(() => renderPanel())
+    get.mockReturnValueOnce(reply.promise.then((r) => ({ ...r, status: 200 })))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    const signal = get.mock.calls[0]?.[1]?.signal
+    expect(signal?.aborted).toBe(false)
+    if (change === 'unmount') {
+      unmount()
+    } else {
+      act(() => {
+        const { setUser } = useAuthStore.getState().auth
+        setUser(
+          change === 'new owner'
+            ? { id: 8, username: 'next-owner', role: 100 }
+            : { id: 7, username: 'qa-owner', role: 10 }
+        )
+        if (change === 'same-tick role reset') {
+          setUser({ id: 7, username: 'qa-owner', role: 100 })
+        }
+      })
+    }
+    expect(signal?.aborted).toBe(true)
+    await act(async () => {
+      reply.respond(conflict)
+      await reply.promise
+    })
+    expect(screen.queryByText(conflictMessage)).not.toBeInTheDocument()
+    if (change === 'role loss' || change === 'same-tick role reset') {
+      expect(screen.getByText('Permission denied')).toBeInTheDocument()
+    }
+    expect(get).toHaveBeenCalledTimes(1)
+    noEditor()
+  }
+)

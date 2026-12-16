@@ -73,6 +73,7 @@ import {
   deactivatePreviousCanvasSecret,
   getCanvasIntegration,
   isCanvasCallbackUrl,
+  reviewCanvasKeyName,
   rotateCanvasSecret,
   updateCanvasIntegration,
   type CanvasIntegrationConfig,
@@ -126,14 +127,96 @@ type WriteNotice = 'changed' | 'review' | 'unknown' | 'unconfirmed'
 type PanelAction = 'save' | 'rotate' | 'retire' | 'refresh'
 type AdminRead = { signal: AbortSignal; data?: CanvasIntegrationConfig }
 
+const reviewHash = '#canvas-legacy-name-review'
+
 export function CanvasIntegrationPanel() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.auth.user)
   const epoch = useAuthStore(getAuthSessionEpoch)
+  // Choose once at mount. A hash change cannot replace a live form or reveal one.
+  const [reviewOnly] = useState(
+    () => typeof window !== 'undefined' && window.location.hash === reviewHash
+  )
   if (user?.role !== ROLE.SUPER_ADMIN) {
     return <ErrorState title={t('Permission denied')} />
   }
+  if (reviewOnly) {
+    return <CanvasNameReview key={epoch} userId={user.id} epoch={epoch} />
+  }
   return <CanvasIntegrationLoader key={epoch} userId={user.id} epoch={epoch} />
+}
+
+function CanvasNameReview(props: { userId: number; epoch: number }) {
+  const { t } = useTranslation()
+  const [result, setResult] = useState<
+    'idle' | 'pending' | 'unknown' | 'denied' | boolean
+  >('idle')
+  const active = useRef<AbortController | null>(null)
+
+  useLayoutEffect(() => {
+    const request = new AbortController()
+    active.current = request
+    // Latch a same-session demotion even if React batches two store updates.
+    const unsubscribe = useAuthStore.subscribe(({ auth }) => {
+      if (
+        auth.user?.role !== ROLE.SUPER_ADMIN ||
+        auth.user.id !== props.userId ||
+        getAuthSessionEpoch() !== props.epoch
+      ) {
+        request.abort()
+        setResult('denied')
+      }
+    })
+    return () => {
+      unsubscribe()
+      request.abort()
+    }
+  }, [props.userId, props.epoch])
+
+  async function check() {
+    const request = active.current
+    if (!request || request.signal.aborted) return
+    active.current = null // one explicit check per mount, never an editor refresh
+    setResult('pending')
+    try {
+      const saved = await reviewCanvasKeyName(request.signal)
+      if (!request.signal.aborted) setResult(saved ?? 'unknown')
+    } catch (error) {
+      if (request.signal.aborted) return
+      const status = getServerErrorStatus(error)
+      setResult(status === 401 || status === 403 ? 'denied' : 'unknown')
+    }
+  }
+
+  if (result === 'denied') return <ErrorState title={t('Permission denied')} />
+  return (
+    <Alert>
+      <Info />
+      <AlertTitle>{t('Canvas key name check (read-only)')}</AlertTitle>
+      <AlertDescription className='space-y-2'>
+        {result === 'idle' && (
+          <Button type='button' onClick={() => void check()}>
+            {t('Check')}
+          </Button>
+        )}
+        {result === 'pending' && t('Checking…')}
+        {result === 'unknown' &&
+          t('The check was inconclusive. It does not change settings.')}
+        {typeof result === 'boolean' && (
+          <>
+            <p>
+              {t(
+                'The saved Canvas API key name matches the default text key name. This configuration cannot authorize new connections. This view is read-only.'
+              )}
+            </p>
+            <p>
+              {t('Saved switch state')}: {result ? t('Enabled') : t('Disabled')}
+            </p>
+          </>
+        )}
+      </AlertDescription>
+    </Alert>
+  )
 }
 
 function CanvasIntegrationLoader(props: { userId: number; epoch: number }) {
@@ -536,6 +619,12 @@ function CanvasIntegrationForm(props: {
         stale={stale}
         readFailed={props.readFailed}
         refreshing={props.reading || action !== undefined}
+        canInspect={
+          !form.formState.isDirty &&
+          !newSecret &&
+          !confirmRotation &&
+          !confirmRetirement
+        }
         onRefresh={() => void refresh()}
       />
       <Form {...form}>
@@ -774,6 +863,7 @@ function CanvasSavedStatus(props: {
   stale: boolean
   readFailed: boolean
   refreshing: boolean
+  canInspect: boolean
   onRefresh: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -827,6 +917,21 @@ function CanvasSavedStatus(props: {
             {t('Review the saved Canvas configuration before making changes.')}
           </p>
         )}
+        {props.canInspect &&
+          !props.stale &&
+          !props.refreshing &&
+          !props.notice &&
+          config.configuration_source === 'database' &&
+          config.validation_code === 'CANVAS_LINK_CONFIG_REVIEW_REQUIRED' && (
+            <a
+              className='underline'
+              href={`/system-settings/auth/canvas${reviewHash}`}
+              target='_blank'
+              rel='noopener noreferrer'
+            >
+              {t('Canvas key name check (read-only)')} · {t('Open in new tab')}
+            </a>
+          )}
         {props.notice === 'changed' && (
           <p>
             {t(

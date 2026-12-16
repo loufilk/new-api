@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 const v1AdminPath = "/api/option/canvas-link"
@@ -241,4 +242,118 @@ func TestCanvasV1FirstSavePostgres(t *testing.T) {
 	_, present := v["canvas_groups"]
 	assert.False(t, present)
 	assert.JSONEq(t, `["default"]`, string(v["allowed_groups"]))
+}
+
+func legacyV1NameFixture() string {
+	return `{"version":1,"enabled":true,"site_url":"` + testSiteURL + `","redirect_uris":["` + testRedirectURI +
+		`"],"allowed_groups":[],"token_name":"万川画布·文本","code_ttl_seconds":60,"secret_digests":["` + hashCode(testSecret) + `"]}`
+}
+
+func TestCanvasV1NameReviewScope(t *testing.T) {
+	raw := legacyV1NameFixture()
+	_, err := decodeConfig(raw)
+	require.Error(t, err)
+	enabled, ok := legacyCanvasNameConflict(raw)
+	require.True(t, enabled && ok)
+	enabled, ok = legacyCanvasNameConflict(strings.Replace(raw, `"enabled":true`, `"enabled":false`, 1))
+	require.True(t, !enabled && ok)
+	for _, other := range []string{
+		v1CanvasOption(""),
+		strings.Replace(raw, "万川画布·文本", "Other", 1),
+		strings.Replace(raw, `"version":1`, `"version":2`, 1),
+		strings.Replace(raw, `"enabled":true,`, "", 1),
+		strings.Replace(raw, `"enabled":true`, `"enabled":null`, 1),
+		strings.Replace(raw, `"allowed_groups":[]`, `"allowed_groups":[null]`, 1),
+		strings.Replace(raw, testSiteURL, "", 1),
+		strings.Replace(raw, testRedirectURI, "", 1),
+		strings.Replace(raw, hashCode(testSecret), "invalid", 1),
+		strings.Replace(raw, `"code_ttl_seconds":60`, `"code_ttl_seconds":5`, 1),
+		strings.TrimSuffix(raw, "}") + `,"text_token":null}`,
+		strings.TrimSuffix(raw, "}") + `,"text_token":{"enabled":false,"models":[],"name":"万川画布·文本"}}`,
+		strings.TrimSuffix(raw, "}") + `,"canvas_groups":["studio"]}`,
+		strings.TrimSuffix(raw, "}") + `,"extra":true}`,
+		strings.TrimSuffix(raw, "}") + `,"enabled":true}`,
+	} {
+		_, matched := legacyCanvasNameConflict(other)
+		assert.False(t, matched)
+	}
+}
+
+func TestCanvasV1NameReviewPostgres(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	raw := legacyV1NameFixture()
+	require.NoError(t, model.CompareAndSwapPrivateOption(t.Context(), configOptionKey, nil, raw))
+	const path = v1AdminPath + "?review_legacy_name=1"
+	require.Equal(t, http.StatusForbidden, f.dashboardRequest(http.MethodGet, path, "").Code)
+	require.NoError(t, f.db.Model(&model.User{}).Where("id = ?", f.user.Id).Update("role", common.RoleAdminUser).Error)
+	require.Equal(t, http.StatusForbidden, f.dashboardRequest(http.MethodGet, path, "").Code)
+	f.makeRoot()
+	reads := 0
+	var unavailable error
+	require.NoError(t, f.db.Callback().Query().Before("gorm:query").Register("test:canvas_name_review", func(tx *gorm.DB) {
+		if _, option := tx.Statement.Dest.(*model.Option); option {
+			reads++
+			if unavailable != nil {
+				tx.AddError(unavailable)
+			}
+		}
+	}))
+	plain := decodeConfigView(t, f.dashboardRequest(http.MethodGet, v1AdminPath, ""))
+	require.Equal(t, "CANVAS_LINK_CONFIG_REVIEW_REQUIRED", plain.ValidationCode)
+	require.Zero(t, reads)
+	get := f.dashboardRequest(http.MethodGet, path, "")
+	require.Equal(t, 1, reads)
+	require.Equal(t, http.StatusOK, get.Code)
+	require.Contains(t, get.Header().Get("Cache-Control"), "no-store")
+	var body struct {
+		Success bool                         `json:"success"`
+		Data    map[string]common.RawMessage `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(get.Body.Bytes(), &body))
+	require.True(t, body.Success && len(body.Data) == 2)
+	require.True(t, string(body.Data["validation_code"]) == `"CANVAS_LINK_V1_NAME_CONFLICT"` && string(body.Data["saved_enabled"]) == "true")
+	require.Equal(t, http.StatusNotFound, f.browserRequest(http.MethodGet, "/api/user/auth/canvas-link/config", "").Code)
+	for _, tc := range []struct {
+		err    error
+		status int
+	}{
+		{gorm.ErrRecordNotFound, http.StatusConflict},
+		{gorm.ErrInvalidDB, http.StatusInternalServerError},
+	} {
+		unavailable = tc.err
+		reply := f.dashboardRequest(http.MethodGet, path, "")
+		unavailable = nil
+		require.Equal(t, tc.status, reply.Code)
+		require.False(t, strings.Contains(reply.Body.String(), "saved_enabled"))
+	}
+	require.True(t, v1StoredValue(t, f) == raw)
+	common.OptionMapRWMutex.RLock()
+	cached := common.OptionMap[configOptionKey]
+	common.OptionMapRWMutex.RUnlock()
+	require.True(t, cached == raw)
+	for _, entity := range []any{&model.Token{}, &Binding{}, &TextBinding{}} {
+		var count int64
+		require.NoError(t, f.db.Model(entity).Count(&count).Error)
+		require.Zero(t, count)
+	}
+
+	// A different saved document cannot confirm the earlier cached diagnosis.
+	current := v1CanvasOption("")
+	require.NoError(t, model.CompareAndSwapPrivateOption(t.Context(), configOptionKey, &raw, current))
+	reads = 0
+	unconfirmed := f.dashboardRequest(http.MethodGet, path, "")
+	require.Zero(t, reads)
+	require.Equal(t, http.StatusOK, unconfirmed.Code)
+	body.Success, body.Data = false, nil
+	require.NoError(t, common.Unmarshal(unconfirmed.Body.Bytes(), &body))
+	require.True(t, body.Success && len(body.Data) == 1 && string(body.Data["validation_code"]) == `"CANVAS_LINK_V1_NAME_UNCONFIRMED"`)
+	require.True(t, v1StoredValue(t, f) == current)
+	common.OptionMapRWMutex.Lock()
+	common.OptionMap[configOptionKey] = raw
+	common.OptionMapRWMutex.Unlock()
+	mismatch := f.dashboardRequest(http.MethodGet, path, "")
+	require.Equal(t, http.StatusConflict, mismatch.Code)
+	require.Equal(t, "CANVAS_LINK_CONFIG_CHANGED", decodeContract(t, mismatch).Code)
+	require.False(t, strings.Contains(mismatch.Body.String(), "CANVAS_LINK_V1_NAME_CONFLICT"))
+	require.True(t, v1StoredValue(t, f) == current)
 }

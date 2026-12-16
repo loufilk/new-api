@@ -105,7 +105,60 @@ func viewConfig(cfg Config, source string, configErr error) configView {
 
 func (h *handler) getConfig(c *gin.Context) {
 	cfg, source, err := h.runtimeConfig()
-	respondSuccess(c, viewConfig(cfg, source, err))
+	if c.Query("review_legacy_name") != "1" {
+		respondSuccess(c, viewConfig(cfg, source, err))
+		return
+	}
+	if err != nil && source == "database" {
+		common.OptionMapRWMutex.RLock()
+		raw := common.OptionMap[configOptionKey]
+		common.OptionMapRWMutex.RUnlock()
+		if enabled, ok := legacyCanvasNameConflict(raw); ok {
+			// The primary read returns the raw value even for a decode error.
+			// Require a byte match at read time; this is not a version fence.
+			_, primary, readErr := h.configForWrite(c)
+			if primary == nil && readErr != nil {
+				respondError(c, errInternal)
+				return
+			}
+			if primary == nil || *primary != raw {
+				respondConfigSaveError(c, model.ErrOptionChanged)
+				return
+			}
+			respondSuccess(c, gin.H{"validation_code": "CANVAS_LINK_V1_NAME_CONFLICT", "saved_enabled": enabled})
+			return
+		}
+	}
+	respondSuccess(c, gin.H{"validation_code": "CANVAS_LINK_V1_NAME_UNCONFIRMED"})
+}
+
+// Recognize only the complete historical eight-field document. Never use the
+// probe as a runtime configuration, draft, or source for a write.
+func legacyCanvasNameConflict(raw string) (bool, bool) {
+	var doc storedConfig
+	var members map[string]common.RawMessage
+	if len(raw) > 64<<10 || common.UnmarshalJsonStr(raw, &doc) != nil ||
+		doc.Version != 1 || doc.TokenName != defaultTextTokenName || doc.TextToken != nil || doc.CanvasGroups != nil ||
+		doc.SiteURL == "" || doc.AllowedGroups == nil || len(doc.RedirectURIs) == 0 || len(doc.SecretDigests) == 0 ||
+		doc.CodeTTLSeconds == 0 || common.UnmarshalJsonStr(raw, &members) != nil ||
+		len(members) != 8 || members["enabled"] == nil {
+		return false, false
+	}
+	// Reuse the original-document checks for nulls, aliases and duplicates.
+	if _, err := preserveCanvasExtensions(raw, raw); err != nil {
+		return false, false
+	}
+	doc.TokenName = defaultTokenName
+	probe, err := common.Marshal(doc)
+	if err != nil {
+		return false, false
+	}
+	cfg, err := decodeConfig(string(probe))
+	if err != nil || len(cfg.missingFields()) != 0 || cfg.SiteURL != doc.SiteURL ||
+		!slices.Equal(cfg.AllowedGroups, doc.AllowedGroups) || !slices.Equal(cfg.redirects(), doc.RedirectURIs) {
+		return false, false
+	}
+	return cfg.Enabled, true
 }
 
 type updateConfigRequest struct {
