@@ -101,14 +101,30 @@ function imageResponses(
 const commonAvailabilityNote =
   '本页是网关路由与协议的静态说明，不代表端点已启用或模型实际可用。实际可用性取决于模型目录、令牌分组、渠道和插件配置及上游能力；请用请求所用的密钥查询 GET /v1/models，再用目标协议发起实际调用。'
 
+type CategoryDefinition = Omit<EndpointCategory, 'endpoints'> & {
+  endpoints: readonly (Omit<EndpointDoc, 'category'> & { category?: never })[]
+}
+
+// Derive the parent category and keep the availability note last.
+function defineCategory(group: CategoryDefinition): EndpointCategory {
+  return {
+    ...group,
+    endpoints: group.endpoints.map(({ id, ...endpoint }) => ({
+      id,
+      category: group.id,
+      ...endpoint,
+      notes: [...endpoint.notes, commonAvailabilityNote],
+    })),
+  }
+}
+
 export const endpointCategories: readonly EndpointCategory[] = [
-  {
+  defineCategory({
     id: 'models',
     title: '模型列表',
     endpoints: [
       {
         id: 'models-list',
-        category: 'models',
         name: '列出模型',
         method: 'GET',
         path: '/v1/models',
@@ -117,7 +133,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseType: 'application/json',
         notes: [
           '列表按密钥分组和模型限制等条件过滤。公开定价目录不能替代这份列表。',
-          commonAvailabilityNote,
         ],
         responses: responses('模型列表', '返回当前密钥可见的模型对象数组。', {
           object: 'list',
@@ -132,7 +147,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'models-retrieve',
-        category: 'models',
         name: '获取模型',
         method: 'GET',
         path: '/v1/models/{model}',
@@ -141,7 +155,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseType: 'application/json',
         notes: [
           '把路径中的 {model} 替换为同一把密钥查询 GET /v1/models 得到的完整 ID；不可见的模型会返回 404。',
-          commonAvailabilityNote,
         ],
         responses: responses('模型详情', '返回单个模型对象。', {
           id: 'MODEL_ID',
@@ -150,14 +163,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         }),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'chat',
     title: '聊天与生成',
     endpoints: [
       {
         id: 'chat-completions',
-        category: 'chat',
         name: '聊天完成',
         method: 'POST',
         path: '/v1/chat/completions',
@@ -178,7 +190,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '这是 OpenAI 兼容聊天客户端的主要端点。',
           'stream=true 时使用 Server-Sent Events，客户端应逐块读取并处理结束标记。',
-          commonAvailabilityNote,
         ],
         responses: responses('聊天完成', '返回一个或多个选择和令牌用量。', {
           id: 'chatcmpl-abc123',
@@ -201,7 +212,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'responses',
-        category: 'chat',
         name: 'Responses',
         method: 'POST',
         path: '/v1/responses',
@@ -218,7 +228,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '适合 Codex CLI 与使用 Responses API 的新客户端。',
           '工具与多模态字段是否生效由所选模型能力决定。',
-          commonAvailabilityNote,
         ],
         responses: responses('Responses 完成', '返回统一 response 对象。', {
           id: 'resp_abc123',
@@ -241,7 +250,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'responses-compact',
-        category: 'chat',
         name: '压缩 Responses 上下文',
         method: 'POST',
         path: '/v1/responses/compact',
@@ -258,10 +266,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
             },
           ],
         }),
-        notes: [
-          '仅在对应上游与模型支持 Responses Compaction 时可用。',
-          commonAvailabilityNote,
-        ],
+        notes: ['仅在对应上游与模型支持 Responses Compaction 时可用。'],
         responses: responses('上下文压缩完成', '返回可复用的压缩上下文。', {
           id: 'cmpct_abc123',
           object: 'response.compaction',
@@ -277,7 +282,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'claude-messages',
-        category: 'chat',
         name: 'Claude Messages',
         method: 'POST',
         path: '/v1/messages',
@@ -297,7 +301,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           'Anthropic SDK 的 base URL 填站点根地址，不追加 /v1。',
           '鉴权使用 x-api-key，同时发送 anthropic-version。',
-          commonAvailabilityNote,
         ],
         responses: responses(
           'Claude 消息完成',
@@ -316,7 +319,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'completions',
-        category: 'chat',
         name: '文本补全',
         method: 'POST',
         path: '/v1/completions',
@@ -329,10 +331,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
           prompt: 'A reliable API client should',
           max_tokens: 64,
         }),
-        notes: [
-          '新项目优先使用 /v1/chat/completions 或 /v1/responses。',
-          commonAvailabilityNote,
-        ],
+        notes: ['新项目优先使用 /v1/chat/completions 或 /v1/responses。'],
         responses: responses('补全完成', '返回文本 choices。', {
           id: 'cmpl-abc123',
           object: 'text_completion',
@@ -347,14 +346,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         }),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'embeddings',
     title: '嵌入',
     endpoints: [
       {
         id: 'embeddings',
-        category: 'embeddings',
         name: '创建嵌入',
         method: 'POST',
         path: '/v1/embeddings',
@@ -366,7 +364,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
           model: 'MODEL_ID',
           input: ['first document', 'second document'],
         }),
-        notes: [commonAvailabilityNote],
+        notes: [],
         responses: responses('嵌入完成', '返回每条输入对应的向量。', {
           object: 'list',
           data: [
@@ -381,14 +379,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         }),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'rerank',
     title: '重排序',
     endpoints: [
       {
         id: 'rerank',
-        category: 'rerank',
         name: '重排序文档',
         method: 'POST',
         path: '/v1/rerank',
@@ -402,7 +399,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
           documents: ['A duplicate-safe operation.', 'A rendering technique.'],
           top_n: 2,
         }),
-        notes: [commonAvailabilityNote],
+        notes: [],
         responses: responses('重排序完成', '返回按相关度排列的索引与分数。', {
           id: 'rerank-abc123',
           results: [
@@ -412,14 +409,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         }),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'moderations',
     title: '内容审查',
     endpoints: [
       {
         id: 'moderations',
-        category: 'moderations',
         name: '内容审查',
         method: 'POST',
         path: '/v1/moderations',
@@ -428,7 +424,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseType: 'application/json',
         requestKind: 'json',
         requestBody: json({ model: 'MODEL_ID', input: 'Text to review.' }),
-        notes: [commonAvailabilityNote],
+        notes: [],
         responses: responses('审查完成', '返回分类标记与分数。', {
           id: 'modr-abc123',
           model: 'MODEL_ID',
@@ -436,14 +432,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         }),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'audio',
     title: '音频',
     endpoints: [
       {
         id: 'audio-transcriptions',
-        category: 'audio',
         name: '音频转写',
         method: 'POST',
         path: '/v1/audio/transcriptions',
@@ -456,14 +451,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
           { name: 'model', value: 'MODEL_ID' },
           { name: 'response_format', value: 'json' },
         ],
-        notes: ['上传大小还受网关请求体限制约束。', commonAvailabilityNote],
+        notes: ['上传大小还受网关请求体限制约束。'],
         responses: responses('转写完成', '返回识别文本。', {
           text: 'Transcribed audio text.',
         }),
       },
       {
         id: 'audio-translations',
-        category: 'audio',
         name: '音频翻译',
         method: 'POST',
         path: '/v1/audio/translations',
@@ -476,14 +470,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
           { name: 'model', value: 'MODEL_ID' },
           { name: 'response_format', value: 'json' },
         ],
-        notes: ['输入语言与格式支持取决于所选模型。', commonAvailabilityNote],
+        notes: ['输入语言与格式支持取决于所选模型。'],
         responses: responses('翻译完成', '返回英文转写文本。', {
           text: 'Translated audio text.',
         }),
       },
       {
         id: 'audio-speech',
-        category: 'audio',
         name: '文本转语音',
         method: 'POST',
         path: '/v1/audio/speech',
@@ -499,10 +492,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
           input: 'Hello from the API.',
           response_format: 'mp3',
         }),
-        notes: [
-          '客户端应把响应按二进制音频保存，不要按 JSON 解析。',
-          commonAvailabilityNote,
-        ],
+        notes: ['客户端应把响应按二进制音频保存，不要按 JSON 解析。'],
         responses: responses(
           '语音合成完成',
           '响应体是二进制音频流。',
@@ -510,14 +500,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         ),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'realtime',
     title: '实时',
     endpoints: [
       {
         id: 'realtime',
-        category: 'realtime',
         name: 'Realtime WebSocket',
         method: 'GET',
         path: '/v1/realtime',
@@ -528,7 +517,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '使用 wss:// 协议并在连接请求中携带 API 令牌。',
           '会话事件与音频能力取决于所选实时模型。',
-          commonAvailabilityNote,
         ],
         responses: responses(
           '连接升级成功',
@@ -541,14 +529,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         ),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'images',
     title: '图片',
     endpoints: [
       {
         id: 'image-generations',
-        category: 'images',
         name: '生成图片',
         method: 'POST',
         path: '/v1/images/generations',
@@ -568,7 +555,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
           '原生图片中继仅在对应模型与上游支持时接受 stream=true，并返回 SSE；本页示例使用非流式响应。',
           '若收到 504 task_timeout 且含 task_id/status_url/retryable:false，请用 API 令牌查询 status_url 指向的已有任务，不要重复提交；X-Should-Retry:false 同样表示不应自动重试创建。错误消息可本地化或附带本地请求 id。',
           '任务插件的 openai_image 是同步等待接口：网关会等待或轮询到终态再返回图片 JSON，不是视频式创建后轮询，也不承诺 SSE。超时或客户端断开不代表任务已取消，避免盲目重提交。',
-          commonAvailabilityNote,
         ],
         responses: imageResponses(
           '图片生成完成',
@@ -581,7 +567,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'image-edits',
-        category: 'images',
         name: '编辑图片',
         method: 'POST',
         path: '/v1/images/edits',
@@ -598,7 +583,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
           '编辑支持 multipart/form-data，或所选上游/插件支持的 JSON 图片输入；JSON 字段并非对所有模型通用。multipart 的 Content-Type 边界应由客户端自动生成。',
           '已持久化任务的等待超时保持 HTTP 504，并携带 task_id/status_url/retryable:false；查询已有任务，不要再次提交编辑。未知提交结果不保证含任务查询字段。',
           '可接受的图片格式、尺寸、数量及 stream=true 由所选模型与中继实现决定；任务插件 openai_image 同步等待到终态，不能当成 SSE 或异步视频接口。',
-          commonAvailabilityNote,
         ],
         responses: imageResponses('图片编辑完成', '返回编辑后的图片数据。', {
           created: 1710000000,
@@ -606,14 +590,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         }),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'video',
     title: '视频与异步任务',
     endpoints: [
       {
         id: 'videos-create',
-        category: 'video',
         name: '创建视频',
         method: 'POST',
         path: '/v1/videos',
@@ -629,7 +612,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '支持 JSON 或模型/插件要求的 multipart。参考图、时长、尺寸等参数须按所选模型填写，不存在通用于所有视频模型的固定参数组合。',
           '创建成功不代表生成完成。请轮询 GET /v1/videos/{task_id}，遇到 failed 等终态应停止轮询并检查 error；不要重新创建同一个任务来查询进度。',
-          commonAvailabilityNote,
         ],
         responses: responses(
           '任务已接受',
@@ -646,7 +628,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'videos-retrieve',
-        category: 'video',
         name: '查询视频任务',
         method: 'GET',
         path: '/v1/videos/{task_id}',
@@ -656,7 +637,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '将 {task_id} 替换为创建结果中的 id。插件任务返回最近持久化的状态快照；不是每次读取都实时请求上游。',
           'completed 后再请求 content；failed 时检查错误并停止轮询。查询需要有权访问该任务的 API 令牌。',
-          commonAvailabilityNote,
         ],
         responses: responses('视频任务状态', '示例为生成完成的任务。', {
           id: 'TASK_ID',
@@ -670,7 +650,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'videos-content',
-        category: 'video',
         name: '下载视频',
         method: 'GET',
         path: '/v1/videos/{task_id}/content',
@@ -682,7 +661,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '使用创建返回的公开 id，并携带 API 令牌。不要按 JSON 解析成功响应；未就绪、失败或不存在时可能返回 JSON 错误。',
           '产物是否存在、保留时间及格式取决于渠道、插件和上游。',
-          commonAvailabilityNote,
         ],
         responses: responses(
           '视频内容',
@@ -692,7 +670,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'videos-content-head',
-        category: 'video',
         name: '检查视频内容',
         method: 'HEAD',
         path: '/v1/videos/{task_id}/content',
@@ -702,7 +679,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseKind: 'none',
         notes: [
           'HEAD 使用与 GET content 相同的任务归属及鉴权检查；不要调用 JSON 解析。',
-          commonAvailabilityNote,
         ],
         responses: responses(
           '内容可访问',
@@ -712,7 +688,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'tasks-retrieve',
-        category: 'video',
         name: '查询通用任务',
         method: 'GET',
         path: '/v1/tasks/{task_id}',
@@ -722,7 +697,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '通用任务 status 使用网关状态（如 SUCCESS、FAILURE、IN_PROGRESS），与视频协议的小写状态不同。',
           '进度是字符串；失败原因在 fail_reason。此接口不返回完整供应商结果。',
-          commonAvailabilityNote,
         ],
         responses: responses('任务状态', '示例为已完成的通用任务。', {
           task_id: 'TASK_ID',
@@ -736,7 +710,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'tasks-artifacts',
-        category: 'video',
         name: '列出任务产物',
         method: 'GET',
         path: '/v1/tasks/{task_id}/artifacts',
@@ -745,7 +718,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseType: 'application/json',
         notes: [
           '优先使用响应中的 content_url，不猜测供应商 URL 或私有任务 id。产物列表可能为空，部分不保留结果的即时任务无法再次获取。',
-          commonAvailabilityNote,
         ],
         responses: responses('产物列表', '产物类型与 key 由任务插件决定。', {
           task_id: 'TASK_ID',
@@ -761,7 +733,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'tasks-artifact-content',
-        category: 'video',
         name: '下载任务产物',
         method: 'GET',
         path: '/v1/tasks/{task_id}/artifacts/{artifact_key}/content',
@@ -772,7 +743,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         outputFilename: 'output.bin',
         notes: [
           '将 artifact_key 替换为列表中真实 key；使用 API 令牌。成功响应为二进制，错误响应可能为 JSON。',
-          commonAvailabilityNote,
         ],
         responses: responses(
           '产物内容',
@@ -782,7 +752,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'tasks-artifact-content-head',
-        category: 'video',
         name: '检查任务产物',
         method: 'HEAD',
         path: '/v1/tasks/{task_id}/artifacts/{artifact_key}/content',
@@ -790,10 +759,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         relayFormat: '网关任务产物代理',
         responseType: '响应头，无响应体',
         responseKind: 'none',
-        notes: [
-          '需要有权访问该任务与产物的令牌；HEAD 不提供 JSON 响应体。',
-          commonAvailabilityNote,
-        ],
+        notes: ['需要有权访问该任务与产物的令牌；HEAD 不提供 JSON 响应体。'],
         responses: responses(
           '产物可访问',
           '媒体类型仅为示例。',
@@ -802,7 +768,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
       },
       {
         id: 'responses-retrieve',
-        category: 'video',
         name: '查询插件 Responses 任务',
         method: 'GET',
         path: '/v1/responses/{response_id}',
@@ -814,7 +779,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
           '仅适用于本地任务插件记录；不承诺查询任意上游原生 Responses id。',
           'background=true 仅在所选插件声明支持时返回待处理响应。无 background/stream 的插件请求同步等待；stream=true 同样需要插件明确支持。',
           '使用创建返回的公开 response id 及有权访问任务的令牌。终态失败应检查 error，不要无限轮询。',
-          commonAvailabilityNote,
         ],
         responses: responses(
           '插件响应状态',
@@ -829,14 +793,13 @@ export const endpointCategories: readonly EndpointCategory[] = [
         ),
       },
     ],
-  },
-  {
+  }),
+  defineCategory({
     id: 'gemini',
     title: 'Gemini 原生',
     endpoints: [
       {
         id: 'gemini-generate-content',
-        category: 'gemini',
         name: 'GenerateContent',
         method: 'POST',
         path: '/v1beta/models/{model}:generateContent',
@@ -856,7 +819,6 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '把 {model} 替换为真实 Gemini model id。',
           '鉴权使用 x-goog-api-key。',
-          commonAvailabilityNote,
         ],
         responses: responses('内容生成完成', '返回 Gemini candidates。', {
           candidates: [
@@ -875,7 +837,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         }),
       },
     ],
-  },
+  }),
 ]
 
 export const allEndpoints: readonly EndpointDoc[] = endpointCategories.flatMap(
