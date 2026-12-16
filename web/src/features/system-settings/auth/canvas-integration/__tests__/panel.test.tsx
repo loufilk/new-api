@@ -1187,7 +1187,7 @@ test('ordinary review never opts in or replaces a draft after a fragment change'
   })
   expect(link).toHaveAttribute(
     'href',
-    '/system-settings/auth/canvas' + reviewFragment
+    `/system-settings/auth/canvas${reviewFragment}`
   )
   expect(link).toHaveAttribute('target', '_blank')
   expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -1264,7 +1264,7 @@ test.each([true, false])(
     expect(await screen.findByText(conflictMessage)).toBeVisible()
     expect(
       screen.getByText(
-        'Saved switch state: ' + (enabled ? 'Enabled' : 'Disabled')
+        `Saved switch state: ${enabled ? 'Enabled' : 'Disabled'}`
       )
     ).toBeVisible()
     noEditor()
