@@ -68,6 +68,34 @@ function renderQuotaCompat(rawQuota: number, digits = 4): string {
   return symbol + fixed
 }
 
+// Each chart owns its marks and callbacks; dimension totals need raw numbers.
+function modelTooltipContent(
+  field: 'rawQuota' | 'Count',
+  format?: (value: number) => string
+) {
+  return [
+    {
+      key: (datum: Record<string, unknown>) => datum?.Model,
+      value: (datum: Record<string, unknown>) => {
+        const raw = Number(datum?.[field]) || 0
+        return format ? format(raw) : raw
+      },
+    },
+  ]
+}
+
+function modelAreaMarks() {
+  return {
+    area: {
+      style: { fillOpacity: 0.08, curveType: 'monotone' },
+    },
+    line: {
+      style: { lineWidth: 2, curveType: 'monotone' },
+    },
+    point: { visible: false },
+  }
+}
+
 /**
  * Process and aggregate chart data
  */
@@ -89,12 +117,10 @@ export function processChartData(
   const isOtherTooltipKey = (key: string) =>
     key === 'Other' || key === otherLabel
 
-  const makeTooltipDimensionUpdateContent = (options?: {
-    collapseOverflow?: boolean
-  }) => {
+  const makeUsageTooltip = (options?: { collapseOverflow?: boolean }) => {
     const collapseOverflow = options?.collapseOverflow ?? true
 
-    return (array: TooltipLineItem[]) => {
+    const updateContent = (array: TooltipLineItem[]) => {
       const modelItems = array.filter((item) => !isOtherTooltipKey(item.key))
       const otherItems = array.filter((item) => isOtherTooltipKey(item.key))
       modelItems.sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))
@@ -143,6 +169,11 @@ export function processChartData(
         value: formatQuotaValue(sum),
       })
       return array
+    }
+
+    return {
+      mark: { content: modelTooltipContent('rawQuota', formatQuotaValue) },
+      dimension: { content: modelTooltipContent('rawQuota'), updateContent },
     }
   }
 
@@ -511,27 +542,7 @@ export function processChartData(
           hover: { stroke: '#000', lineWidth: 1 },
         },
       },
-      tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                formatQuotaValue(Number(datum?.rawQuota) || 0),
-            },
-          ],
-        },
-        dimension: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                Number(datum?.rawQuota) || 0,
-            },
-          ],
-          updateContent: makeTooltipDimensionUpdateContent(),
-        },
-      },
+      tooltip: makeUsageTooltip(),
       background: { fill: 'transparent' },
       animation: true,
     },
@@ -544,42 +555,8 @@ export function processChartData(
       stack: false,
       legends: { visible: true, selectMode: 'single' },
       color: modelColor,
-      tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                formatQuotaValue(Number(datum?.rawQuota) || 0),
-            },
-          ],
-        },
-        dimension: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                Number(datum?.rawQuota) || 0,
-            },
-          ],
-          updateContent: makeTooltipDimensionUpdateContent({
-            collapseOverflow: false,
-          }),
-        },
-      },
-      area: {
-        style: {
-          fillOpacity: 0.08,
-          curveType: 'monotone',
-        },
-      },
-      line: {
-        style: {
-          lineWidth: 2,
-          curveType: 'monotone',
-        },
-      },
-      point: { visible: false },
+      tooltip: makeUsageTooltip({ collapseOverflow: false }),
+      ...modelAreaMarks(),
       background: { fill: 'transparent' },
       animation: true,
     },
@@ -597,23 +574,9 @@ export function processChartData(
         text: tt('Call Trend'),
       },
       tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                formatInt(Number(datum?.Count) || 0),
-            },
-          ],
-        },
+        mark: { content: modelTooltipContent('Count', formatInt) },
         dimension: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                Number(datum?.Count) || 0,
-            },
-          ],
+          content: modelTooltipContent('Count'),
           updateContent: (
             array: Array<{
               key: string
@@ -645,19 +608,7 @@ export function processChartData(
           },
         },
       },
-      area: {
-        style: {
-          fillOpacity: 0.08,
-          curveType: 'monotone',
-        },
-      },
-      line: {
-        style: {
-          lineWidth: 2,
-          curveType: 'monotone',
-        },
-      },
-      point: { visible: false },
+      ...modelAreaMarks(),
       background: { fill: 'transparent' },
       animation: true,
     },
@@ -679,15 +630,7 @@ export function processChartData(
         },
       },
       tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                formatInt(Number(datum?.Count) || 0),
-            },
-          ],
-        },
+        mark: { content: modelTooltipContent('Count', formatInt) },
       },
       background: { fill: 'transparent' },
       animation: true,

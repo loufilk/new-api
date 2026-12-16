@@ -51,6 +51,40 @@ describe('dashboard chart aggregation boundaries', () => {
     expect(result.totalQuotaDisplay.includes('$')).toBe(true)
   })
 
+  test('formats model marks but keeps dimension values numeric for totals', () => {
+    const charts = processChartData([quotaItem()])
+    const row = { Model: 'gpt-4', rawQuota: 1000, Count: 2 }
+
+    for (const spec of [charts.spec_line, charts.spec_area]) {
+      const mark = spec.tooltip.mark.content[0]
+      expect(mark.key(row)).toBe('gpt-4')
+      expect(mark.value(row)).toBe('$0.0020')
+      expect(spec.tooltip.dimension.content[0].value(row)).toBe(1000)
+    }
+    for (const spec of [charts.spec_model_line, charts.spec_rank_bar]) {
+      expect(spec.tooltip.mark.content[0].value(row)).toBe('2')
+    }
+    expect(charts.spec_model_line.tooltip.dimension.content[0].value(row)).toBe(
+      2
+    )
+  })
+
+  test('keeps model chart styles and tooltip templates independent', () => {
+    const charts = processChartData([quotaItem()])
+    const area = charts.spec_area
+    const trend = charts.spec_model_line
+
+    expect(area.area.style).not.toBe(trend.area.style)
+    expect(area.line.style).not.toBe(trend.line.style)
+    expect(area.point).not.toBe(trend.point)
+    expect(area.tooltip.mark.content[0]).not.toBe(
+      charts.spec_line.tooltip.mark.content[0]
+    )
+    expect(trend.tooltip.mark.content[0]).not.toBe(
+      charts.spec_rank_bar.tooltip.mark.content[0]
+    )
+  })
+
   test('returns empty specs for empty input', () => {
     const result = processChartData([], 'day')
 
