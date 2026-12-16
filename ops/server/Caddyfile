@@ -153,7 +153,8 @@ http://:8081 {
 
 		@new_api_static path /static/*
 		handle @new_api_static {
-			import cache_public_success "public, max-age=31536000, immutable"
+			vars static_cache "public, max-age=31536000, immutable"
+			import cache_public_success "{http.vars.static_cache}"
 			route {
 				# Retain immutable chunks across releases for already-open tabs.
 				file_server {
@@ -164,6 +165,12 @@ http://:8081 {
 					header_up Host {host}
 					header_up X-Forwarded-Host {host}
 					header_up X-Forwarded-Proto https
+					# Preserve all cache directives on successful fallback responses.
+					@origin_policy header Cache-Control *
+					handle_response @origin_policy {
+						vars static_cache "{rp.header.Cache-Control}"
+						copy_response
+					}
 				}
 			}
 		}

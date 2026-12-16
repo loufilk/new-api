@@ -155,7 +155,9 @@ class DashboardRouteContractTest(unittest.TestCase):
         self.assertIn("root /opt/middle/new-api-static", handler)
         self.assertIn("pass_thru", handler)
         self.assertLess(handler.index("file_server"), handler.index("reverse_proxy"))
-        self.assertIn('import cache_public_success "public, max-age=31536000, immutable"', handler)
+        self.assertIn('vars static_cache "public, max-age=31536000, immutable"', handler)
+        self.assertIn('import cache_public_success "{http.vars.static_cache}"', handler)
+        self.assertIn('vars static_cache "{rp.header.Cache-Control}"', handler)
 
     def test_only_anonymous_snapshots_and_static_assets_use_success_cache(self) -> None:
         self.assertEqual(self.caddy.count("import cache_public_success "), 3)

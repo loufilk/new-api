@@ -26,6 +26,8 @@ class BackendHandler(BaseHTTPRequestHandler):
         if "X-Fixture-Status" in self.headers:
             self.send_header("Set-Cookie", "fixture=upstream")
             self.send_header("X-Fixture-Auth", str("Authorization" in self.headers))
+        if "X-Fixture-Private" in self.headers:
+            self.send_header("Cache-Control", "private, max-age=30")
         if "X-Fixture-No-Store" in self.headers:
             self.send_header("Cache-Control", "no-store")
         self.send_header("X-Fixture-Owner", "new-api")
@@ -145,6 +147,8 @@ class CanvasConsoleReturnTest(unittest.TestCase):
                 status, headers, _ = self.request(method, path, **request)
                 self.assertEqual(status, code)
                 expected = policies[path] if code in (200, 206, 304) else "no-store"
+                if path.startswith("/static/") and no_store:
+                    expected = "no-store"
                 self.assertEqual(headers.get_all("Cache-Control"), [expected])
                 if path.startswith("/public-api/"):
                     self.assertEqual(headers["X-Fixture-Cookie"], "")
@@ -162,6 +166,17 @@ class CanvasConsoleReturnTest(unittest.TestCase):
                 status, headers, _ = self.request("POST", path)
                 self.assertEqual(status, 405)
                 self.assertEqual(headers.get_all("Cache-Control"), ["no-store"])
+
+    def test_static_fallback_preserves_restrictive_cache_directives(self) -> None:
+        for method, code, multiple in product(("GET", "HEAD"), (200, 206, 304), (False, True)):
+            with self.subTest(method=method, code=code, multiple=multiple):
+                request = {"X-Fixture-Status": str(code), "X-Fixture-Private": "1"}
+                if multiple:
+                    request["X-Fixture-No-Store"] = "1"
+                status, headers, _ = self.request(method, "/static/fallback.js", **request)
+                self.assertEqual(status, code)
+                expected = "private, max-age=30" + (",no-store" if multiple else "")
+                self.assertEqual(headers.get_all("Cache-Control"), [expected])
 
     def test_retained_chunk_uses_local_cache_policy(self) -> None:
         path = "/static/retained.js"
