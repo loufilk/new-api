@@ -66,6 +66,8 @@ services:
     environment:
       <<: *speed-environment
       NEWAPI_PROCESS_ROLE: worker
+      # Scheduled channel tests also resolve the test user's price.
+      USER_GROUP_PRICING_ENABLED: "${USER_GROUP_PRICING_ENABLED:-}"
       NODE_NAME: speed-worker-1
       NODE_TYPE: master
       SQL_MAX_OPEN_CONNS: 32
@@ -87,6 +89,7 @@ services:
     environment:
       <<: *speed-environment
       NEWAPI_PROCESS_ROLE: gateway
+      USER_GROUP_PRICING_ENABLED: "${USER_GROUP_PRICING_ENABLED:-}"
       NODE_NAME: speed-gateway-1
       NODE_TYPE: slave
       SQL_MAX_OPEN_CONNS: 32
@@ -102,6 +105,15 @@ services:
     environment:
       <<: *speed-environment
       NEWAPI_PROCESS_ROLE: admin
+      USER_GROUP_PRICING_ENABLED: "${USER_GROUP_PRICING_ENABLED:-}"
+      # Only the control plane handles invoice and USDT requests/callbacks.
+      CUSTOMER_INVOICE_ENABLED: "${CUSTOMER_INVOICE_ENABLED:-}"
+      CUSTOMER_INVOICE_EPAY_MERCHANT_SCOPE: "${CUSTOMER_INVOICE_EPAY_MERCHANT_SCOPE:-}"
+      CUSTOMER_INVOICE_WALLET_QUOTA_PER_CNY_CENT: "${CUSTOMER_INVOICE_WALLET_QUOTA_PER_CNY_CENT:-}"
+      USDT_GMPAY_ORIGIN: "${USDT_GMPAY_ORIGIN:-}"
+      USDT_GMPAY_PID: "${USDT_GMPAY_PID:-}"
+      USDT_GMPAY_SECRET: "${USDT_GMPAY_SECRET:-}"
+      USDT_CALLBACK_ORIGIN: "${USDT_CALLBACK_ORIGIN:-}"
       NODE_NAME: speed-admin-1
       NODE_TYPE: slave
       SQL_MAX_OPEN_CONNS: 12

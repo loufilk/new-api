@@ -7,7 +7,7 @@ im.26 支持全局固定速度优先：显式配置 `BILLING_MODE=speed_first` �
 ## 从 im.24/25 直接切换
 
 1. 停止旧版本的 HTTP 入口和任务生产者，完成进程退出后再启动固定速度模式。保留现有 PostgreSQL、Redis、Stream、消费组、稳定的 `SPEED_BILLING_CONSUMER`、密钥及数据卷；停止旧节点以实际进程退出为准。
-2. 更新为 im.26，显式设置 `BILLING_MODE=speed_first`、`BILLING_HOT_SWITCH_ENABLED=false`。现有 combined 部署继续使用 combined；分角色部署使用 `NEWAPI_PROCESS_PROFILE=speed-v1`，gateway、admin 和 worker 应用同一配置。按下文部署配置执行迁移并启动服务。
+2. 更新为 im.26，显式设置 `BILLING_MODE=speed_first`、`BILLING_HOT_SWITCH_ENABLED=false`。现有 combined 部署继续使用 combined；分角色部署使用 `NEWAPI_PROCESS_PROFILE=speed-v1`，gateway、admin 和 worker 的共享项保持一致，业务项须按[分角色业务配置](#分角色业务配置)单独注入。按下文部署配置执行迁移并启动服务。
 3. 保留历史账户门闩、Redis 成员、结算凭证和平台承担旧账的审计记录。直接切换不执行历史补扣或结案命令；已有速度队列 pending 事件及持久化任务继续按原凭证恢复和去重结算。
 4. 核验版本、就绪状态以及后台显示的「全局速度优先」。新请求入口不再登记或扫描账户迁移状态，历史 strict 数量不再代表新请求的运行模式。
 
@@ -33,6 +33,14 @@ im.26 支持全局固定速度优先：显式配置 `BILLING_MODE=speed_first` �
 用户总桶和事件去重凭证长期保留；带模型、Key、渠道等维度的明细桶保留 24 个 UTC 月。Worker 每小时最多清理 16 批、每批 1,000 条，使用时间索引和有界删除，避免在转发路径执行归档工作。
 
 ## 部署配置
+
+### 分角色业务配置
+
+- gateway、admin 和 worker 使用同一 `USER_GROUP_PRICING_ENABLED`，未设置时关闭。worker 的渠道巡检也会取测试用户的报价；已留存的任务报价不因此重算。migrate 不接收该开关。
+- 仅 admin 接收根模板中的 3 项 `CUSTOMER_INVOICE_*` 和 4 项 `USDT_*`。按原有策略提供；留空时仍由应用判定。开票入口默认可见不代表可以申请；缺少商户范围不得受理，钱包手续费另需有效的兑换参数。关闭新充值不等于可移除存量订单的回调配置。不得记录或分享带实际值的渲染结果。
+- 此模板只传递配置，不证明可以切换。上线前须独立核验分角色入口与回调、日志库保留期、旧队列计量依据与交接，以及 worker 实际消费就绪；任一未确认时不切换。
+
+### 部署步骤
 
 现有 combined 启动支持新模式。分角色示例见 `soleapi-speed-first.compose.yml`：独立 migrate 作业先完成主库、日志库、速度表和内置权限初始化，然后 worker 承接异步结算和已有后台任务，gateway 承接模型流量，admin 承接控制台。所有服务进程显式使用 `CORE_IM21_MIGRATION_MODE=serve`，只读检查速度表结构，不执行 AutoMigrate；扩容 gateway/admin 不需要数据库 DDL 权限。迁移作业可通过 `SQL_MIGRATION_DSN`、`LOG_SQL_MIGRATION_DSN` 使用专用迁移凭证，运行连接继续使用 `SQL_DSN`、`LOG_SQL_DSN`。
 
