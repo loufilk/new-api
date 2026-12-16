@@ -5060,6 +5060,7 @@
     "Log in to start using this channel.": "Đăng nhập để bắt đầu dùng kênh này.",
     "Log IP address for usage and error logs": "Ghi lại địa chỉ IP cho nhật ký sử dụng và lỗi",
     "Log Maintenance": "Bảo trì Nhật ký",
+    "Log reads and the producer setting do not confirm delivery. Unknown does not mean the queue is empty or reconciliation passed.": "Kết quả đọc nhật ký và cài đặt tạo sự kiện không xác nhận sự kiện tính phí đã được chuyển đến đích. “Không rõ” không có nghĩa là hàng đợi trống hoặc đối soát thành công.",
     "Log recording": "Ghi nhật ký",
     "Log search and export": "Tìm kiếm và xuất nhật ký",
     "Log Type": "Loại nhật ký",

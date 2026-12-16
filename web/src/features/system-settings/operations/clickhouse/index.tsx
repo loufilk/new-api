@@ -249,6 +249,11 @@ function ClickHouseStatus({ userId }: { userId: number }) {
             <h2 className='font-semibold'>{t('Billing analytics export')}</h2>
             <CardDescription>
               {t('PostgreSQL remains the source of truth for billing.')}
+              <span className='block'>
+                {t(
+                  'Log reads and the producer setting do not confirm delivery. Unknown does not mean the queue is empty or reconciliation passed.'
+                )}
+              </span>
             </CardDescription>
           </CardHeader>
           <CardContent>

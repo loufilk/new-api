@@ -5060,6 +5060,7 @@
     "Log in to start using this channel.": "ログインすると、このチャネルを使えるようになります。",
     "Log IP address for usage and error logs": "使用状況およびエラーログのためにIPアドレスを記録する",
     "Log Maintenance": "ログのメンテナンス",
+    "Log reads and the producer setting do not confirm delivery. Unknown does not mean the queue is empty or reconciliation passed.": "ログの読み取り結果や課金イベントの生成設定では、イベントの配信を確認できません。「不明」は、キューが空であることや照合の成功を意味しません。",
     "Log recording": "ログの記録",
     "Log search and export": "ログの検索とエクスポート",
     "Log Type": "ログタイプ",

@@ -5060,6 +5060,7 @@
     "Log in to start using this channel.": "Connectez-vous pour commencer à utiliser ce canal.",
     "Log IP address for usage and error logs": "Enregistrer l'adresse IP pour les journaux d'utilisation et d'erreurs",
     "Log Maintenance": "Maintenance des journaux",
+    "Log reads and the producer setting do not confirm delivery. Unknown does not mean the queue is empty or reconciliation passed.": "Ni la lecture des journaux ni la configuration du producteur ne confirment la livraison des événements. « Inconnu » ne signifie ni que la file est vide ni que le rapprochement a réussi.",
     "Log recording": "Enregistrement des journaux",
     "Log search and export": "Recherche et exportation des journaux",
     "Log Type": "Type de journal",

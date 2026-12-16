@@ -28,6 +28,8 @@ import { ClickHouseAdminPage } from './index'
 
 const endpoint = '/api/option/clickhouse/status'
 const sampledAt = '2026-12-10T08:00:00Z'
+const exportScope =
+  'Log reads and the producer setting do not confirm delivery. Unknown does not mean the queue is empty or reconciliation passed.'
 
 function queryPage() {
   const client = new QueryClient()
@@ -63,6 +65,7 @@ describe('ClickHouse admin status', () => {
       queryPage()
       expect(get).not.toHaveBeenCalled()
       expect(screen.queryByText('ClickHouse')).toBeNull()
+      expect(screen.queryByText(exportScope)).toBeNull()
     }
   )
 
@@ -80,7 +83,7 @@ describe('ClickHouse admin status', () => {
           },
           analytics_export: {
             pg_producer_enabled: true,
-            worker_state: 'unknown',
+            worker_state: 'running',
             pending: 0,
             last_success_at: sampledAt,
             password: 'DO-NOT-RENDER',
@@ -97,6 +100,7 @@ describe('ClickHouse admin status', () => {
     expectFact('Log database', 'ClickHouse')
     expectFact('Log connection status', 'Reachable')
     expectFact('Configured retention (days)', 'Disabled')
+    expect(screen.getByText(exportScope)).toBeVisible()
     expectFact('PostgreSQL billing event producer', 'Enabled')
     expectFact('Export worker status', 'Unknown')
     expectFact('Pending exports', 'Unknown')
@@ -248,11 +252,17 @@ describe('ClickHouse admin status', () => {
       vi.spyOn(api, 'get').mockResolvedValue({
         data: {
           success: true,
-          data: { reconciliation: { state, last_checked_at: sampledAt } },
+          data: {
+            analytics_export: { pg_producer_enabled: false },
+            reconciliation: { state, last_checked_at: sampledAt },
+          },
         },
       })
       queryPage()
       await screen.findByRole('heading', { name: 'Billing analytics export' })
+      expect(screen.getByText(exportScope)).toBeVisible()
+      expectFact('PostgreSQL billing event producer', 'Disabled')
+      expectFact('Pending exports', 'Unknown')
       expectFact('Reconciliation status', 'Unknown')
       expectFact('Last reconciliation check', 'Unknown')
       expect(
@@ -294,6 +304,8 @@ describe('ClickHouse admin status', () => {
       expect(screen.queryByText(label, { selector: 'dt' })).toBeNull()
     }
     expectFact('Configured retention (days)', 'Unknown')
+    expect(screen.getByText(exportScope)).toBeVisible()
+    expectFact('PostgreSQL billing event producer', 'Unknown')
     expectFact('Pending exports', 'Unknown')
     expectFact('Reconciliation status', 'Unknown')
     fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))

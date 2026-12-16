@@ -5060,6 +5060,7 @@
     "Log in to start using this channel.": "登入後即可使用此渠道。",
     "Log IP address for usage and error logs": "記錄用於使用和錯誤日誌的 IP 地址",
     "Log Maintenance": "日誌維護",
+    "Log reads and the producer setting do not confirm delivery. Unknown does not mean the queue is empty or reconciliation passed.": "日誌讀取結果與事件產生設定都無法證明帳務事件已送達。「未知」不代表佇列為空或對帳通過。",
     "Log recording": "日誌記錄",
     "Log search and export": "日誌查詢與匯出",
     "Log Type": "日誌類型",

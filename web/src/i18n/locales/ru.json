@@ -5060,6 +5060,7 @@
     "Log in to start using this channel.": "Войдите, чтобы начать пользоваться этим каналом.",
     "Log IP address for usage and error logs": "Записывать IP-адрес для журналов использования и ошибок",
     "Log Maintenance": "Журнал обслуживания",
+    "Log reads and the producer setting do not confirm delivery. Unknown does not mean the queue is empty or reconciliation passed.": "Ни чтение журналов, ни настройка генерации событий не подтверждают их доставку. «Неизвестно» не означает, что очередь пуста или сверка прошла успешно.",
     "Log recording": "Запись журналов",
     "Log search and export": "Поиск и экспорт журналов",
     "Log Type": "Тип журнала",
