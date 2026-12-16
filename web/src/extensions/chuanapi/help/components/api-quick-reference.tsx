@@ -19,9 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { CopyButton } from '@/components/copy-button'
-
 import { allEndpoints } from '../content/endpoints'
+import { CopyButton } from './help-copy-button'
 
 const quickEndpointIds = [
   'models-list',

@@ -19,11 +19,11 @@ For commercial licensing, please contact support@quantumnous.com
 import { ExternalLink, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { getDocsOrigin } from '../lib/docs-utils'
+import { CopyButton } from './help-copy-button'
 
 /** 「AI 可读文档」呼出框：展示 llms-full.txt 链接并提供复制/打开 */
 export function AiDocsCallout({

@@ -20,12 +20,12 @@ import { Link } from '@tanstack/react-router'
 import { ArrowLeft, FileText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 
 import { ArticleToc } from '../components/article-toc'
 import { DocsShell } from '../components/docs-shell'
 import { DocsMarkdown } from '../components/guide-article'
+import { CopyButton } from '../components/help-copy-button'
 import { PrevNextNav } from '../components/prev-next-nav'
 import { getGuide, getGuideGroup } from '../content/nav'
 import { getDocHeadings } from '../lib/doc-headings'

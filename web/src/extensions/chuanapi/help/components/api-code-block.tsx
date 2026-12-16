@@ -18,8 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
-import { CopyButton } from '@/components/copy-button'
 import { cn } from '@/lib/utils'
+
+import { CopyButton } from './help-copy-button'
 
 export function ApiCodeBlock({
   code,
