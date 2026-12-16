@@ -221,7 +221,7 @@ export function AppHeader({
                   aria-hidden={showDrawerTrigger}
                   className={
                     showDrawerTrigger
-                      ? 'invisible w-0 overflow-clip'
+                      ? 'invisible size-0 overflow-clip'
                       : 'min-w-0 overflow-clip [overflow-clip-margin:4px]'
                   }
                 >
