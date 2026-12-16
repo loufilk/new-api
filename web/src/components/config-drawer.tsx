@@ -136,6 +136,7 @@ function SectionTitle(props: {
   onReset?: () => void
   className?: string
 }) {
+  const { t } = useTranslation()
   return (
     <div
       className={cn(
@@ -150,7 +151,7 @@ function SectionTitle(props: {
           variant='secondary'
           className='size-4'
           onClick={props.onReset}
-          aria-label='Reset'
+          aria-label={`${t('Reset')}: ${props.title}`}
         >
           <RotateCcw className='size-3' aria-hidden='true' />
         </Button>
@@ -167,12 +168,13 @@ function RadioGroupItem(props: {
   }
   isTheme?: boolean
 }) {
+  const { t } = useTranslation()
   const isTheme = props.isTheme ?? false
   return (
     <Item
       value={props.item.value}
       className={cn('group outline-none', 'transition duration-200 ease-in')}
-      aria-label={`Select ${props.item.label.toLowerCase()}`}
+      aria-label={props.item.label}
       aria-describedby={`${props.item.value}-description`}
     >
       <div
@@ -183,7 +185,7 @@ function RadioGroupItem(props: {
         )}
         role='img'
         aria-hidden='false'
-        aria-label={`${props.item.label} option preview`}
+        aria-label={`${t('Preview')}: ${props.item.label}`}
       >
         <CircleCheck
           className={cn(
@@ -532,7 +534,7 @@ function SidebarConfig() {
         onValueChange={setVariant}
         className='grid w-full max-w-md grid-cols-3 gap-4'
         aria-label={t('Select sidebar style')}
-        aria-describedby='sidebar-description'
+        aria-describedby='sidebar-group-description'
       >
         {[
           { value: 'inset', label: t('Inset'), icon: IconSidebarInset },
@@ -546,7 +548,7 @@ function SidebarConfig() {
           <RadioGroupItem key={item.value} item={item} />
         ))}
       </Radio>
-      <div id='sidebar-description' className='sr-only'>
+      <div id='sidebar-group-description' className='sr-only'>
         {t('Choose between inset, floating, or standard sidebar layout')}
       </div>
     </div>
