@@ -725,6 +725,10 @@ function GroupPricingTable({
     [searchDescriptions]
   )
   const query = search.trim().toLowerCase()
+  const showBaseGuide = baseOnly && !query && rows.length === 0
+  const emptyTitle = query
+    ? t('No results found')
+    : t('No groups yet. Add a group to get started.')
   const visibleRows = rows.filter(
     (row) =>
       !query ||
@@ -741,15 +745,13 @@ function GroupPricingTable({
         <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
           <div>
             <CardTitle>{t('Pricing groups')}</CardTitle>
-            <CardDescription>
-              {baseOnly
-                ? t(
-                    'Base group ratios apply to calls billed to this group. Top-up ratios and availability are in Advanced.'
-                  )
-                : t(
-                    'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
-                  )}
-            </CardDescription>
+            {!baseOnly && (
+              <CardDescription>
+                {t(
+                  'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
+                )}
+              </CardDescription>
+            )}
           </div>
           {baseOnly && savedGroupRatio !== undefined && (
             <GroupBaseRateBatch
@@ -810,11 +812,14 @@ function GroupPricingTable({
             emptyClassName='text-muted-foreground h-20 text-sm'
             emptyContent={
               <EmptyState
-                className='min-h-40'
-                title={
-                  query
-                    ? t('No results found')
-                    : t('No groups yet. Add a group to get started.')
+                className={
+                  showBaseGuide ? 'min-h-40 whitespace-normal' : 'min-h-40'
+                }
+                title={showBaseGuide ? t('No groups to show') : emptyTitle}
+                description={
+                  showBaseGuide
+                    ? `${t('Advanced Rules')} (${t('Visual editor')}) → ${t('Group defaults and access')} → ${t('Add group')}`
+                    : undefined
                 }
                 action={
                   query ? (
