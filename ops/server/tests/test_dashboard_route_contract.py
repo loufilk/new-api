@@ -155,7 +155,16 @@ class DashboardRouteContractTest(unittest.TestCase):
         self.assertIn("root /opt/middle/new-api-static", handler)
         self.assertIn("pass_thru", handler)
         self.assertLess(handler.index("file_server"), handler.index("reverse_proxy"))
-        self.assertIn('header Cache-Control "public, max-age=31536000, immutable"', handler)
+        self.assertIn('import cache_public_success "public, max-age=31536000, immutable"', handler)
+
+    def test_only_anonymous_snapshots_and_static_assets_use_success_cache(self) -> None:
+        self.assertEqual(self.caddy.count("import cache_public_success "), 3)
+        for route in ("public_status", "public_pricing"):
+            handler = named_block(self.caddy, f"handle @{route} {{")
+            self.assertIn("import cache_public_success ", handler)
+            self.assertNotIn("header_down Cache-Control", handler)
+            for setting in ("header_up -Cookie", "header_up -Authorization", "header_down -Set-Cookie"):
+                self.assertIn(setting, handler)
 
     def test_legacy_redirects_and_split_dashboard_matcher_are_absent(self) -> None:
         for source in ("/keys*", "/usage-logs*", "/wallet*", "/profile*"):

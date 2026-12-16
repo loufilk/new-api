@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.client
+from itertools import product
 import os
 from pathlib import Path
 import socket
@@ -16,7 +17,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 class BackendHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
-        self.send_response(200)
+        status = self.headers.get("X-Fixture-Status", "200")
+        if status == "disconnect":
+            # No upstream response: Caddy itself must generate the error.
+            self.close_connection = True
+            return
+        self.send_response(int(status))
+        if "X-Fixture-Status" in self.headers:
+            self.send_header("Set-Cookie", "fixture=upstream")
+            self.send_header("X-Fixture-Auth", str("Authorization" in self.headers))
+        if "X-Fixture-No-Store" in self.headers:
+            self.send_header("Cache-Control", "no-store")
         self.send_header("X-Fixture-Owner", "new-api")
         self.send_header("X-Fixture-Path", self.path)
         self.send_header("X-Fixture-Method", self.command)
@@ -48,7 +59,8 @@ class CanvasConsoleReturnTest(unittest.TestCase):
             target = web / page
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("web-home fixture", encoding="utf-8")
-        (root / "new-api-static").mkdir()
+        (root / "new-api-static/static").mkdir(parents=True)
+        (root / "new-api-static/static/retained.js").write_bytes(b"chunk")
 
         backend = ThreadingHTTPServer(("127.0.0.1", 0), BackendHandler)
         cls.addClassCleanup(backend.server_close)
@@ -109,14 +121,62 @@ class CanvasConsoleReturnTest(unittest.TestCase):
                 cls.process.kill()
                 cls.process.wait(timeout=5)
 
-    def request(self, method: str, path: str):
+    def request(self, method: str, path: str, **headers):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
-            connection.request(method, path, headers={"Cookie": "fixture=unused"})
+            connection.request(method, path, headers={"Cookie": "fixture=unused", **headers})
             response = connection.getresponse()
             return response.status, response.headers, response.read()
         finally:
             connection.close()
+
+    def test_cache_policy_depends_on_actual_response_status(self) -> None:
+        policies = {
+            "/public-api/status": "public, max-age=15, stale-while-revalidate=30, stale-if-error=60",
+            "/public-api/pricing": "public, max-age=60, stale-while-revalidate=120, stale-if-error=300",
+            "/static/fallback.js": "public, max-age=31536000, immutable",
+        }
+        codes = (200, 206, 304, 302, 400, 404, 429, 500, 502, 503)
+        for path, method, code, no_store in product(policies, ("GET", "HEAD"), codes, (True, False)):
+            with self.subTest(path=path, method=method, code=code, no_store=no_store):
+                request = {"X-Fixture-Status": str(code), "Authorization": "fixture"}
+                if no_store:
+                    request["X-Fixture-No-Store"] = "1"
+                status, headers, _ = self.request(method, path, **request)
+                self.assertEqual(status, code)
+                expected = policies[path] if code in (200, 206, 304) else "no-store"
+                self.assertEqual(headers.get_all("Cache-Control"), [expected])
+                if path.startswith("/public-api/"):
+                    self.assertEqual(headers["X-Fixture-Cookie"], "")
+                    self.assertEqual(headers["X-Fixture-Auth"], "False")
+                    self.assertIsNone(headers.get("Set-Cookie"))
+
+        for path, method in product(policies, ("GET", "HEAD")):
+            with self.subTest(path=path, method=method, origin="disconnected"):
+                status, headers, _ = self.request(method, path, **{"X-Fixture-Status": "disconnect"})
+                self.assertEqual(status, 502)
+                self.assertEqual(headers.get_all("Cache-Control"), ["no-store"])
+
+        for path in ("/public-api/status", "/public-api/pricing"):
+            with self.subTest(path=path, method="POST"):
+                status, headers, _ = self.request("POST", path)
+                self.assertEqual(status, 405)
+                self.assertEqual(headers.get_all("Cache-Control"), ["no-store"])
+
+    def test_retained_chunk_uses_local_cache_policy(self) -> None:
+        path = "/static/retained.js"
+        policy = ["public, max-age=31536000, immutable"]
+        status, headers, body = self.request("GET", path)
+        self.assertEqual((status, body), (200, b"chunk"))
+        self.assertEqual(headers.get_all("Cache-Control"), policy)
+        self.assertIsNone(headers.get("X-Fixture-Owner"))
+        for request, expected in (({"Range": "bytes=0-2"}, 206),
+                                  ({"If-None-Match": headers["ETag"]}, 304),
+                                  ({"Range": "bytes=10-12"}, 416)):
+            with self.subTest(code=expected):
+                status, response, _ = self.request("GET", path, **request)
+                self.assertEqual(status, expected)
+                self.assertEqual(response.get_all("Cache-Control"), ["no-store"] if status == 416 else policy)
 
     def test_exact_console_returns_preserve_method_query_and_session(self) -> None:
         for method in ("GET", "HEAD"):
