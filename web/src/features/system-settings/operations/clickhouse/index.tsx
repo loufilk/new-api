@@ -163,7 +163,7 @@ function ClickHouseStatus({ userId }: { userId: number }) {
   // The current endpoint does not observe the separate export worker.
   let connection = unknown
   if (logs?.connection_state === 'not_configured') {
-    connection = t('Not configured')
+    connection = t('ClickHouse log storage not configured')
   } else if (sampledAt && logs?.connection_state === 'reachable') {
     connection = t('Reachable')
   } else if (sampledAt && logs?.connection_state === 'unavailable') {

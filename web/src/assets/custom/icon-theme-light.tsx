@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { SVGProps } from 'react'
 
+import { ThemeBars } from './config-preview-shapes'
+
 export function IconThemeLight(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -40,42 +42,7 @@ export function IconThemeLight(props: SVGProps<SVGSVGElement>) {
         fill='#fff'
       />
       <g fill='#c0c4c4'>
-        <rect
-          x={33.36}
-          y={19.73}
-          width={2.75}
-          height={3.42}
-          rx={0.33}
-          ry={0.33}
-          opacity={0.32}
-        />
-        <rect
-          x={29.64}
-          y={16.57}
-          width={2.75}
-          height={6.58}
-          rx={0.33}
-          ry={0.33}
-          opacity={0.44}
-        />
-        <rect
-          x={37.16}
-          y={14.44}
-          width={2.75}
-          height={8.7}
-          rx={0.33}
-          ry={0.33}
-          opacity={0.53}
-        />
-        <rect
-          x={41.19}
-          y={10.75}
-          width={2.75}
-          height={12.4}
-          rx={0.33}
-          ry={0.33}
-          opacity={0.53}
-        />
+        <ThemeBars />
       </g>
       <circle cx={62.74} cy={16.32} r={8} fill='#fff' />
       <g fill='#d9d9d9'>

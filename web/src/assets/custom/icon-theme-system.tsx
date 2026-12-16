@@ -20,6 +20,8 @@ import type { SVGProps } from 'react'
 
 import { cn } from '@/lib/utils'
 
+import { ThemeBars } from './config-preview-shapes'
+
 export function IconThemeSystem({
   className,
   ...props
@@ -71,46 +73,7 @@ export function IconThemeSystem({
         stroke='none'
         opacity={0.67}
       />
-      <rect
-        x={33.36}
-        y={19.73}
-        width={2.75}
-        height={3.42}
-        rx={0.33}
-        ry={0.33}
-        opacity={0.31}
-        stroke='none'
-      />
-      <rect
-        x={29.64}
-        y={16.57}
-        width={2.75}
-        height={6.58}
-        rx={0.33}
-        ry={0.33}
-        opacity={0.4}
-        stroke='none'
-      />
-      <rect
-        x={37.16}
-        y={14.44}
-        width={2.75}
-        height={8.7}
-        rx={0.33}
-        ry={0.33}
-        opacity={0.26}
-        stroke='none'
-      />
-      <rect
-        x={41.19}
-        y={10.75}
-        width={2.75}
-        height={12.4}
-        rx={0.33}
-        ry={0.33}
-        opacity={0.37}
-        stroke='none'
-      />
+      <ThemeBars system />
       <g>
         <circle cx={62.74} cy={16.32} r={8} opacity={0.25} />
         <path

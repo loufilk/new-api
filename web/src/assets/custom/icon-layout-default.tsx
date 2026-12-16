@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { SVGProps } from 'react'
 
+import { LayoutBars } from './config-preview-shapes'
+
 export function IconLayoutDefault(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -52,44 +54,7 @@ export function IconLayoutDefault(props: SVGProps<SVGSVGElement>) {
         ry={2.11}
         opacity={0.4}
       />
-      <g strokeLinecap='round' strokeMiterlimit={10}>
-        <rect
-          x={61.06}
-          y={38.15}
-          width={2.01}
-          height={3.42}
-          rx={0.33}
-          ry={0.33}
-          opacity={0.32}
-        />
-        <rect
-          x={56.78}
-          y={34.99}
-          width={2.01}
-          height={6.58}
-          rx={0.33}
-          ry={0.33}
-          opacity={0.44}
-        />
-        <rect
-          x={65.17}
-          y={32.86}
-          width={2.01}
-          height={8.7}
-          rx={0.33}
-          ry={0.33}
-          opacity={0.53}
-        />
-        <rect
-          x={69.55}
-          y={29.17}
-          width={2.01}
-          height={12.4}
-          rx={0.33}
-          ry={0.33}
-          opacity={0.66}
-        />
-      </g>
+      <LayoutBars sidebar />
       <g opacity={0.5}>
         <circle cx={63.17} cy={18.63} r={7.5} />
         <path d='M63.17 11.63c3.86 0 7 3.14 7 7s-3.14 7-7 7-7-3.14-7-7 3.14-7 7-7m0-1c-4.42 0-8 3.58-8 8s3.58 8 8 8 8-3.58 8-8-3.58-8-8-8z' />

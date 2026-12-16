@@ -262,13 +262,17 @@ describe('ClickHouse admin status', () => {
     }
   )
 
-  it('shows missing observations as unknown and refreshes only the narrow GET', async () => {
+  it.each([
+    { logs: { backend: 'postgres', separate_database: false }, flag: 'No' },
+    { logs: { backend: 'postgres', separate_database: true }, flag: 'Yes' },
+    { logs: { backend: 'postgresql' }, flag: 'Unknown' },
+  ])('scopes ClickHouse: $logs.backend / $flag', async ({ logs, flag }) => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
         success: true,
         data: {
           display_logs: {
-            backend: 'postgresql',
+            ...logs,
             connection_state: 'not_configured',
             last_successful_page_read_at: sampledAt,
             last_successful_page_read_duration_ms: 42,
@@ -280,7 +284,9 @@ describe('ClickHouse admin status', () => {
     queryPage()
     await screen.findByRole('heading', { name: 'Usage log storage' })
     expectFact('Log database', 'PostgreSQL')
-    expectFact('Log connection status', 'Not configured')
+    expectFact('Separate log connection', flag)
+    expectFact('Log connection status', 'ClickHouse log storage not configured')
+    expectFact('Last log connection check', 'Unknown')
     for (const label of [
       'Last observed successful read for the admin logs page',
       'Last successful log page query duration',
