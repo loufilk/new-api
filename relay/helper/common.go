@@ -217,18 +217,20 @@ func ClaudeData(c *gin.Context, resp dto.ClaudeResponse) error {
 	if err != nil {
 		return fmt.Errorf("error marshalling stream response: %w", err)
 	}
-	jsonData = privacy.SanitizeClientPayload(c, jsonData)
-	return writeEventStreamFrame(c, fmt.Sprintf("event: %s\ndata: %s\n\n", resp.Type, jsonData))
+	return writeNamedEventData(c, resp.Type, jsonData)
 }
 
 func ClaudeChunkData(c *gin.Context, resp dto.ClaudeResponse, data string) error {
-	data = string(privacy.SanitizeClientPayload(c, []byte(data)))
-	return writeEventStreamFrame(c, fmt.Sprintf("event: %s\ndata: %s\n\n", resp.Type, data))
+	return writeNamedEventData(c, resp.Type, []byte(data))
 }
 
 func ResponseChunkData(c *gin.Context, resp dto.ResponsesStreamResponse, data string) error {
-	data = string(privacy.SanitizeClientPayload(c, []byte(data)))
-	return writeEventStreamFrame(c, fmt.Sprintf("event: %s\ndata: %s\n\n", resp.Type, data))
+	return writeNamedEventData(c, resp.Type, []byte(data))
+}
+
+func writeNamedEventData(c *gin.Context, eventType string, data []byte) error {
+	data = privacy.SanitizeClientPayload(c, data)
+	return writeEventStreamFrame(c, "event: "+eventType+"\ndata: "+string(data)+"\n\n")
 }
 
 // writeEventStreamFrame preserves the actual write and flush result. Stream
@@ -272,8 +274,8 @@ func writeEventStreamFrame(c *gin.Context, frame string) (err error) {
 }
 
 func StringData(c *gin.Context, str string) error {
-	str = string(privacy.SanitizeClientPayload(c, []byte(str)))
-	return writeEventStreamFrame(c, "data: "+str+"\n\n")
+	data := privacy.SanitizeClientPayload(c, []byte(str))
+	return writeEventStreamFrame(c, "data: "+string(data)+"\n\n")
 }
 
 func PingData(c *gin.Context) error {
