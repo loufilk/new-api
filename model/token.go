@@ -717,14 +717,40 @@ func (token *Token) deleteForOwner(authVersion ...int64) error {
 				return err
 			}
 		}
-		if err := requireBillingLaneV1TokenDeletionDrainedTx(tx, token.UserId, token.Id); err != nil {
-			return err
-		}
-		if err := advanceTokenPermissionRevisionTx(tx, token.Id); err != nil {
-			return err
-		}
-		return tx.Delete(token).Error
+		return token.deleteCheckedTx(tx)
 	})
+}
+
+// DeleteBoundIf is the trusted issuer counterpart of InsertBound. Check the
+// exact issuing policy and binding inside the transaction, never on a second
+// connection. Keep the namespace first, before issuer rows, token and grants.
+func (token *Token) DeleteBoundIf(ctx context.Context, guard func(*gorm.DB) error) error {
+	if token.UserId <= 0 || token.Id <= 0 || guard == nil {
+		return errors.New("invalid bound token deletion")
+	}
+	db := DB.WithContext(ctx).Session(&gorm.Session{Logger: gormlogger.Discard})
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := lockGroupNamespace(tx); err != nil {
+			return err
+		}
+		if err := guard(tx); err != nil {
+			return err
+		}
+		if err := lockForUpdate(tx).Select("id").Where("user_id = ?", token.UserId).First(&Token{}, token.Id).Error; err != nil {
+			return err
+		}
+		return token.deleteCheckedTx(tx)
+	})
+}
+
+func (token *Token) deleteCheckedTx(tx *gorm.DB) error {
+	if err := requireBillingLaneV1TokenDeletionDrainedTx(tx, token.UserId, token.Id); err != nil {
+		return err
+	}
+	if err := advanceTokenPermissionRevisionTx(tx, token.Id); err != nil {
+		return err
+	}
+	return tx.Delete(token).Error
 }
 
 func (token *Token) IsModelLimitsEnabled() bool {

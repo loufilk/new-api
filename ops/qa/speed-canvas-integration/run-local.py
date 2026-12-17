@@ -438,7 +438,8 @@ UPDATE tokens SET remain_quota=499999000,used_quota=1000 WHERE id=5402;
             mode = "same-origin"
         changed = any(current.get(key) != value for key, value in target.items())
         if changed:
-            request = urllib.request.Request(endpoint, method="PUT", data=json.dumps(target).encode(), headers=headers)
+            payload = {**target, "edit_revision": current["edit_revision"]}
+            request = urllib.request.Request(endpoint + "/edit", method="PUT", data=json.dumps(payload).encode(), headers=headers)
             with self.opener.open(request, timeout=10) as response:
                 saved = json.load(response)
             if not saved.get("success"):

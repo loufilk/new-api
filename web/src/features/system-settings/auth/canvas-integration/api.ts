@@ -24,11 +24,21 @@ import {
   requireServerSuccess,
 } from '@/lib/server-error-message'
 
+const invalidConfigSchema = z.object({
+  validation_code: z.enum([
+    'LEGACY_TOKEN_NAME_CONFLICT',
+    'INVALID_CONFIGURATION',
+  ]),
+})
+
 const configSchema = z.object({
+  edit_revision: z.string().regex(/^[a-f0-9]{64}$/),
+  validation_code: z.never().optional(),
+  validation_error: z.never().optional(),
   enabled: z.boolean(),
   site_url: z.string(),
   redirect_uris: z.array(z.string()),
-  canvas_groups: z.array(z.string()).default([]),
+  canvas_groups: z.array(z.string()),
   allowed_groups: z.array(z.string()),
   token_name: z.string(),
   code_ttl_seconds: z.number().int(),
@@ -44,12 +54,17 @@ const configSchema = z.object({
   text_token_name: z.string(),
   text_models: z.array(z.string()),
   /** Issued text keys a save with the text key off could not delete yet. */
-  text_tokens_pending_revocation: z.number().int().optional(),
+  text_tokens_pending_revocation: z.number().int().min(-1).optional(),
+  revocation_revision: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 })
 
 export type CanvasIntegrationConfig = z.infer<typeof configSchema>
 export type CanvasIntegrationUpdate = Pick<
   CanvasIntegrationConfig,
+  | 'edit_revision'
   | 'enabled'
   | 'site_url'
   | 'redirect_uris'
@@ -61,7 +76,11 @@ export type CanvasIntegrationUpdate = Pick<
   | 'text_models'
 > & { secret?: string }
 
-const requestOptions = { skipErrorHandler: true }
+const editOptions = {
+  skipErrorHandler: true,
+  singleUseAuthorization: true,
+  skipAuthRefresh: true,
+}
 
 function responseData(response: unknown): unknown {
   requireServerSuccess(response)
@@ -76,37 +95,48 @@ function responseData(response: unknown): unknown {
 
 export async function getCanvasIntegration(signal?: AbortSignal) {
   const response = await api.get('/api/option/canvas-link', {
-    ...requestOptions,
+    skipErrorHandler: true,
+    disableDuplicate: true,
     signal,
   })
-  return configSchema.parse(responseData(response.data))
+  const data = responseData(response.data)
+  const invalid = invalidConfigSchema.safeParse(data)
+  if (invalid.success) return invalid.data
+  return configSchema.parse(data)
 }
 
-export async function updateCanvasIntegration(values: CanvasIntegrationUpdate) {
+export async function updateCanvasIntegration(
+  values:
+    | CanvasIntegrationUpdate
+    | { edit_revision: string; retry_revocation: string }
+) {
   const response = await api.put(
-    '/api/option/canvas-link',
+    '/api/option/canvas-link/edit',
     values,
-    requestOptions
+    editOptions
   )
   return configSchema.parse(responseData(response.data))
 }
 
-export async function rotateCanvasSecret(keepPrevious: boolean) {
+export async function rotateCanvasSecret(
+  revision: string,
+  keepPrevious: boolean
+) {
   const response = await api.post(
-    '/api/option/canvas-link/rotate-secret',
-    { keep_previous: keepPrevious },
-    { ...requestOptions, skipAuthRefresh: true }
+    '/api/option/canvas-link/edit/rotate-secret',
+    { edit_revision: revision, keep_previous: keepPrevious },
+    editOptions
   )
   return z
     .object({ secret: z.string().min(1), config: configSchema })
     .parse(responseData(response.data))
 }
 
-export async function deactivatePreviousCanvasSecret() {
+export async function deactivatePreviousCanvasSecret(revision: string) {
   const response = await api.put(
-    '/api/option/canvas-link',
-    { remove_previous_secret: true },
-    requestOptions
+    '/api/option/canvas-link/edit',
+    { edit_revision: revision, remove_previous_secret: true },
+    editOptions
   )
   return configSchema.parse(responseData(response.data))
 }

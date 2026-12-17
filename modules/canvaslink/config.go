@@ -35,6 +35,12 @@ const (
 	configOptionKey = "CanvasLinkConfigSecret"
 )
 
+var (
+	errIncomplete         = errors.New("canvas link configuration is incomplete")
+	errNameConflict       = errors.New("text_token_name must differ from token_name")
+	errLegacyNameConflict = errors.New("legacy canvas link token name conflicts with the default text token name")
+)
+
 // Config is an immutable, validated snapshot. Only digests of the server's
 // shared secrets are kept, including during rotation.
 type Config struct {
@@ -59,7 +65,9 @@ func defaultTextModels() []string {
 }
 
 type storedConfig struct {
-	Version        int      `json:"version"`
+	Version int `json:"version"`
+	// Changed on every editor write, including A→B→A. Older readers ignore it.
+	EditID         string   `json:"edit_id,omitempty"`
 	Enabled        bool     `json:"enabled"`
 	SiteURL        string   `json:"site_url"`
 	RedirectURIs   []string `json:"redirect_uris"`
@@ -115,7 +123,7 @@ func LoadConfig() (Config, error) {
 		return cfg, err
 	}
 	if cfg.Enabled && len(cfg.missingFields()) > 0 {
-		return cfg, errors.New("canvas link configuration is incomplete: " + strings.Join(cfg.missingFields(), ", "))
+		return cfg, fmt.Errorf("%w: %s", errIncomplete, strings.Join(cfg.missingFields(), ", "))
 	}
 	return cfg, nil
 }
@@ -163,7 +171,7 @@ func (cfg *Config) normalize(redirects []string) error {
 		return fmt.Errorf("text_token_name must not exceed %d characters", maxTokenNameRunes)
 	}
 	if cfg.TextTokenName == cfg.TokenName {
-		return errors.New("text_token_name must differ from token_name")
+		return errNameConflict
 	}
 	// Token model limits are stored comma-separated, so a name containing a
 	// separator would silently split into different models.
@@ -279,7 +287,11 @@ func (cfg Config) missingFields() []string {
 }
 
 func encodeConfig(cfg Config) (string, error) {
-	stored := storedConfig{Version: 1, Enabled: cfg.Enabled, SiteURL: cfg.SiteURL,
+	return encodeConfigForEditor(cfg, "")
+}
+
+func encodeConfigForEditor(cfg Config, editID string) (string, error) {
+	stored := storedConfig{Version: 1, EditID: editID, Enabled: cfg.Enabled, SiteURL: cfg.SiteURL,
 		RedirectURIs: cfg.redirects(), AllowedGroups: cfg.AllowedGroups, CanvasGroups: cfg.CanvasGroups,
 		TokenName: cfg.TokenName, CodeTTLSeconds: cfg.CodeTTLSeconds,
 		TextToken: &storedTextToken{Enabled: cfg.TextTokenEnabled, Name: cfg.TextTokenName, Models: cfg.TextModels}}
@@ -309,6 +321,9 @@ func decodeConfig(raw string) (Config, error) {
 		cfg.secretDigests = append(cfg.secretDigests, [sha256.Size]byte(digest))
 	}
 	if err := cfg.normalize(stored.RedirectURIs); err != nil {
+		if stored.TextToken == nil && errors.Is(err, errNameConflict) {
+			return Config{}, errLegacyNameConflict
+		}
 		return Config{}, err
 	}
 	return cfg, nil

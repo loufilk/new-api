@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, ChevronDown, Info, KeyRound } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -54,7 +54,11 @@ import { canvasLinkConfigKey } from '@/features/canvas-link/hooks/use-canvas-sit
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
-import { getServerErrorMessage } from '@/lib/server-error-message'
+import {
+  getServerErrorMessage,
+  getServerErrorSources,
+  getServerErrorStatus,
+} from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { SettingsCard } from '../../components/settings-card'
@@ -119,29 +123,58 @@ export function CanvasIntegrationPanel() {
 }
 
 function CanvasIntegrationLoader(props: { userId: number }) {
+  const editorId = useId()
   const query = useQuery({
-    queryKey: ['canvas-integration', props.userId],
+    queryKey: ['canvas-integration', props.userId, editorId],
     queryFn: ({ signal }) => getCanvasIntegration(signal),
     retry: false,
-    staleTime: 0,
-    refetchOnMount: 'always',
+    gcTime: 0,
+    staleTime: 'static',
+    refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     meta: { errorToast: false, redirectOnInternalServerError: false },
   })
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />
-  if (!query.data || !query.isFetchedAfterMount) return <LoadingState />
-  return <CanvasIntegrationForm config={query.data} userId={props.userId} />
+  if (!query.data) {
+    if (query.isError)
+      return <ErrorState onRetry={() => void query.refetch()} />
+    return <LoadingState />
+  }
+  return <CanvasEditorSnapshot initial={query.data} />
+}
+
+// Never silently give a draft the revision of a later query result. Only
+// this editor’s own acknowledged actions are allowed to advance its base.
+function CanvasEditorSnapshot(props: {
+  initial: Awaited<ReturnType<typeof getCanvasIntegration>>
+}) {
+  const { t } = useTranslation()
+  const [snapshot, setSnapshot] = useState(props.initial)
+  if (!('edit_revision' in snapshot)) {
+    return (
+      <ErrorState
+        title={t('Configuration incomplete')}
+        description={
+          snapshot.validation_code === 'LEGACY_TOKEN_NAME_CONFLICT'
+            ? t('Use a different name from the Canvas API key.')
+            : t('Failed to load settings')
+        }
+      />
+    )
+  }
+  return <CanvasIntegrationForm config={snapshot} onSaved={setSnapshot} />
 }
 
 function CanvasIntegrationForm(props: {
   config: CanvasIntegrationConfig
-  userId: number
+  onSaved: (value: CanvasIntegrationConfig) => void
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const [conflict, setConflict] = useState(false)
   const [saving, setSaving] = useState(false)
   const [rotating, setRotating] = useState(false)
   const [retiring, setRetiring] = useState(false)
+  const [confirmRetry, setConfirmRetry] = useState(false)
   const [confirmRotation, setConfirmRotation] = useState(false)
   const [confirmRetirement, setConfirmRetirement] = useState(false)
   const [keepPrevious, setKeepPrevious] = useState(true)
@@ -235,21 +268,44 @@ function CanvasIntegrationForm(props: {
   const siteUrl = useWatch({ control: form.control, name: 'site_url' })
   const callback = canvasCallbackUrl(siteUrl)
   const busy = saving || rotating || retiring
+  const pendingRevocation =
+    !props.config.text_token_enabled &&
+    Boolean(props.config.text_tokens_pending_revocation)
+  const dirty = form.formState.isDirty
+  const revision = props.config.edit_revision
+  const retryRevision =
+    !dirty && pendingRevocation ? props.config.revocation_revision : undefined
+  const writeError = (error: unknown, fallback: string) => {
+    if (
+      getServerErrorStatus(error) === 409 &&
+      getServerErrorSources(error).some(
+        (source) => source.code === 'CANVAS_LINK_CONFIG_CHANGED'
+      )
+    ) {
+      setConflict(true)
+      setConfirmRetry(false)
+      setConfirmRotation(false)
+      setConfirmRetirement(false)
+      return
+    }
+    toast.error(getServerErrorMessage(error, fallback))
+  }
 
   const updateConfig = (config: CanvasIntegrationConfig) => {
-    queryClient.setQueryData(['canvas-integration', props.userId], config)
+    props.onSaved(config)
     void queryClient.invalidateQueries({ queryKey: canvasLinkConfigKey })
   }
 
   // Credentials stay in this form's memory; never retain mutation variables or
   // one-time secret responses in the shared query/mutation cache.
   const save = async (values: FormValues) => {
-    if (pending.current) return
+    if (pending.current || conflict || !dirty) return
     pending.current = true
     setSaving(true)
     try {
       const suggested = canvasCallbackUrl(values.site_url)
       const config = await updateCanvasIntegration({
+        edit_revision: revision,
         enabled: values.enabled,
         site_url: values.site_url,
         token_name: values.token_name,
@@ -267,7 +323,12 @@ function CanvasIntegrationForm(props: {
       })
       form.reset(canvasFormValues(config))
       updateConfig(config)
-      if (config.text_tokens_pending_revocation) {
+      if (
+        config.text_tokens_pending_revocation &&
+        !config.revocation_revision
+      ) {
+        setConflict(true)
+      } else if (config.text_tokens_pending_revocation) {
         toast.warning(
           t(
             'Settings saved, but some issued text API keys could not be deleted yet. Save again to retry.'
@@ -277,7 +338,29 @@ function CanvasIntegrationForm(props: {
         toast.success(t('Settings saved successfully'))
       }
     } catch (error) {
-      toast.error(getServerErrorMessage(error, t('Failed to save settings')))
+      writeError(error, t('Failed to save settings'))
+    } finally {
+      pending.current = false
+      setSaving(false)
+    }
+  }
+
+  const retryRevocation = async () => {
+    if (pending.current || conflict || !retryRevision) return
+    pending.current = true
+    setSaving(true)
+    try {
+      const config = await updateCanvasIntegration({
+        edit_revision: revision,
+        retry_revocation: retryRevision,
+      })
+      props.onSaved(config)
+      setConfirmRetry(false)
+      if (!config.text_tokens_pending_revocation) toast.success(t('Success'))
+      else if (!config.revocation_revision) setConflict(true)
+      else toast.warning(t('Pending'))
+    } catch (error) {
+      writeError(error, t('Failed to save settings'))
     } finally {
       pending.current = false
       setSaving(false)
@@ -285,20 +368,18 @@ function CanvasIntegrationForm(props: {
   }
 
   const rotate = async () => {
-    if (pending.current) return
+    if (pending.current || conflict) return
     pending.current = true
     setRotating(true)
     try {
-      const result = await rotateCanvasSecret(keepPrevious)
+      const result = await rotateCanvasSecret(revision, keepPrevious)
       updateConfig(result.config)
       form.setValue('secret', '', { shouldDirty: true })
       form.clearErrors('secret')
       setConfirmRotation(false)
       setNewSecret(result.secret)
     } catch (error) {
-      toast.error(
-        getServerErrorMessage(error, t('Could not generate a shared secret'))
-      )
+      writeError(error, t('Could not generate a shared secret'))
     } finally {
       pending.current = false
       setRotating(false)
@@ -306,15 +387,15 @@ function CanvasIntegrationForm(props: {
   }
 
   const retirePrevious = async () => {
-    if (pending.current) return
+    if (pending.current || conflict) return
     pending.current = true
     setRetiring(true)
     try {
-      updateConfig(await deactivatePreviousCanvasSecret())
+      updateConfig(await deactivatePreviousCanvasSecret(revision))
       setConfirmRetirement(false)
       toast.success(t('Previous shared secret deactivated'))
     } catch (error) {
-      toast.error(getServerErrorMessage(error, t('Failed to save settings')))
+      writeError(error, t('Failed to save settings'))
     } finally {
       pending.current = false
       setRetiring(false)
@@ -324,15 +405,28 @@ function CanvasIntegrationForm(props: {
   return (
     <div className='flex min-w-0 flex-col gap-6'>
       <CanvasSavedStatus config={props.config} />
+      {(conflict ||
+        (pendingRevocation && !props.config.revocation_revision)) && (
+        <Alert variant='destructive' role='alert'>
+          <AlertDescription>
+            {t(
+              'Could not load or save the settings. Reload them before retrying to avoid overwriting another administrator’s changes.'
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
       <Form {...form}>
         <form
           onSubmit={(event) => void form.handleSubmit(save)(event)}
           className='min-w-0 space-y-6'
         >
           <SettingsPageFormActions
-            onSave={() => void form.handleSubmit(save)()}
+            onSave={() => {
+              if (retryRevision) setConfirmRetry(true)
+              else void form.handleSubmit(save)()
+            }}
             isSaving={saving}
-            isSaveDisabled={busy || !form.formState.isDirty}
+            isSaveDisabled={busy || conflict || (!dirty && !retryRevision)}
           />
           <fieldset disabled={busy} className='min-w-0 space-y-6'>
             <SettingsCard
@@ -445,6 +539,7 @@ function CanvasIntegrationForm(props: {
                         <Button
                           type='button'
                           variant='outline'
+                          disabled={conflict}
                           onClick={() => {
                             setKeepPrevious(true)
                             setConfirmRotation(true)
@@ -459,6 +554,7 @@ function CanvasIntegrationForm(props: {
                           <Button
                             type='button'
                             variant='outline'
+                            disabled={conflict}
                             onClick={() => setConfirmRetirement(true)}
                           >
                             {t('Deactivate previous secret')}
@@ -545,6 +641,20 @@ function CanvasIntegrationForm(props: {
         </form>
       </Form>
       <CanvasDeployment config={props.config} />
+      <ConfirmDialog
+        open={confirmRetry}
+        onOpenChange={(open) => {
+          if (!saving) setConfirmRetry(open)
+        }}
+        title={t('Text API key')}
+        destructive
+        desc={t(
+          "Created on the member's next Canvas authorization. Saving with this off deletes the text keys already issued."
+        )}
+        confirmText={t('Retry')}
+        isLoading={saving}
+        handleConfirm={() => void retryRevocation()}
+      />
       <ConfirmDialog
         open={confirmRotation}
         onOpenChange={(open) => {
@@ -647,6 +757,19 @@ function CanvasSavedStatus(props: { config: CanvasIntegrationConfig }) {
               })
             : t('Shared secret not configured')}
         </p>
+        {!config.text_token_enabled &&
+          Boolean(config.text_tokens_pending_revocation) && (
+            <p>
+              {t('Text API key name')}: {config.text_token_name} ·{' '}
+              {t('Pending')}:{' '}
+              {config.text_tokens_pending_revocation === -1
+                ? t('Unknown')
+                : formatNumber(
+                    config.text_tokens_pending_revocation ?? 0,
+                    toIntlLocale(i18n.resolvedLanguage || i18n.language)
+                  )}
+            </p>
+          )}
         {config.missing_fields.length > 0 && (
           <p>
             {t('Complete these fields: {{fields}}', {

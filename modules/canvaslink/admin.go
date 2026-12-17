@@ -1,12 +1,14 @@
 package canvaslink
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -15,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const configContextKey = "canvaslink.config"
@@ -48,6 +51,8 @@ func requestConfig(c *gin.Context) Config {
 }
 
 type configView struct {
+	EditRevision         string   `json:"edit_revision,omitempty"`
+	ValidationCode       string   `json:"validation_code,omitempty"`
 	Enabled              bool     `json:"enabled"`
 	SiteURL              string   `json:"site_url"`
 	RedirectURIs         []string `json:"redirect_uris"`
@@ -69,7 +74,8 @@ type configView struct {
 	TextModels           []string `json:"text_models"`
 	// TextTokensPendingRevocation counts text tokens a save with the text
 	// token off could not delete yet; -1 when they could not be listed.
-	TextTokensPendingRevocation int `json:"text_tokens_pending_revocation,omitempty"`
+	TextTokensPendingRevocation int    `json:"text_tokens_pending_revocation,omitempty"`
+	RevocationRevision          string `json:"revocation_revision,omitempty"`
 }
 
 func viewConfig(cfg Config, source string, configErr error) configView {
@@ -96,11 +102,17 @@ func viewConfig(cfg Config, source string, configErr error) configView {
 }
 
 func (h *handler) getConfig(c *gin.Context) {
-	cfg, source, err := h.runtimeConfig()
-	respondSuccess(c, viewConfig(cfg, source, err))
+	snapshot, err := h.editorSnapshot(c)
+	if err != nil {
+		respondError(c, errInternal)
+		return
+	}
+	respondSuccess(c, snapshot.currentView(model.DB.WithContext(c.Request.Context())))
 }
 
 type updateConfigRequest struct {
+	RetryRevocation      string    `json:"retry_revocation"`
+	EditRevision         string    `json:"edit_revision"`
 	Enabled              *bool     `json:"enabled"`
 	SiteURL              *string   `json:"site_url"`
 	RedirectURIs         *[]string `json:"redirect_uris"`
@@ -115,19 +127,81 @@ type updateConfigRequest struct {
 	TextModels           *[]string `json:"text_models"`
 }
 
-// configForWrite reads the latest primary option, avoiding stale replica
-// configuration when an admin saves immediately after a different node did.
-func (h *handler) configForWrite(c *gin.Context) (Config, *string, error) {
-	var option model.Option
-	err := model.DB.WithContext(c.Request.Context()).Where("key = ?", configOptionKey).First(&option).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return h.cfg, nil, nil
+// Root editors read the primary, never the replicated option cache. The tag
+// binds one Root to one exact document (including a missing row and its
+// effective environment). It carries neither that document nor a secret hash.
+type editorSnapshot struct {
+	cfg      Config
+	expected *string
+	source   string
+	revision string
+	invalid  string
+}
+
+func editorRevision(id int, source, raw string) string {
+	return common.GenerateHMACWithKey([]byte("canvas-editor-v1:"+common.CryptoSecret),
+		strconv.Itoa(id)+"\x00"+source+"\x00"+raw)
+}
+
+func (s editorSnapshot) view() configView {
+	if s.invalid != "" {
+		view := viewConfig(Config{}, s.source, errors.New("Invalid canvas link configuration"))
+		view.Status, view.ValidationCode = "incomplete", s.invalid
+		return view
 	}
+	view := viewConfig(s.cfg, s.source, nil)
+	view.EditRevision = s.revision
+	return view
+}
+
+func (h *handler) editorSnapshot(c *gin.Context) (editorSnapshot, error) {
+	var option model.Option
+	res := model.DB.WithContext(c.Request.Context()).Where(&model.Option{Key: configOptionKey}).Limit(1).Find(&option)
+	if res.Error != nil || c.GetInt("id") <= 0 || common.CryptoSecret == "" {
+		return editorSnapshot{}, errInternal
+	}
+	s := editorSnapshot{source: "database", expected: &option.Value}
+	var err error
+	if res.RowsAffected == 0 {
+		s.cfg, s.source, s.expected = h.cfg, "default", nil
+		if h.cfg.SiteURL != "" || h.cfg.Enabled || len(h.cfg.secretDigests) != 0 || h.envErr != nil {
+			s.source = "environment"
+		}
+		// A well-formed but incomplete environment can still be configured.
+		if h.envErr != nil && !errors.Is(h.envErr, errIncomplete) {
+			err = h.envErr
+		} else if option.Value, err = encodeConfig(h.cfg); err != nil {
+			return editorSnapshot{}, errInternal
+		}
+	} else {
+		s.cfg, err = decodeConfig(option.Value)
+	}
+	if err != nil {
+		s.invalid = "INVALID_CONFIGURATION"
+		if errors.Is(err, errLegacyNameConflict) {
+			s.invalid = "LEGACY_TOKEN_NAME_CONFLICT"
+		}
+		return s, nil
+	}
+	s.revision = editorRevision(c.GetInt("id"), s.source, option.Value)
+	return s, nil
+}
+
+// Matching this exact snapshot first extends the existing transactional SQL
+// CAS to cover the time the draft spent open in the browser.
+func (h *handler) configForWrite(c *gin.Context, revision string) (Config, *string, error) {
+	s, err := h.editorSnapshot(c)
 	if err != nil {
 		return Config{}, nil, err
 	}
-	cfg, err := decodeConfig(option.Value)
-	return cfg, &option.Value, err
+	if s.revision == "" || !hmac.Equal([]byte(s.revision), []byte(revision)) {
+		return Config{}, nil, model.ErrOptionChanged
+	}
+	return s.cfg, s.expected, nil
+}
+
+func rejectUnversionedWrite(c *gin.Context) {
+	respondConfigSaveError(c, model.ErrOptionChanged)
 }
 
 func (h *handler) putConfig(c *gin.Context) {
@@ -138,11 +212,29 @@ func (h *handler) putConfig(c *gin.Context) {
 	}
 	h.writeMu.Lock()
 	defer h.writeMu.Unlock()
-	cfg, expected, err := h.configForWrite(c)
+	cfg, expected, err := h.configForWrite(c, req.EditRevision)
 	if err != nil {
-		respondError(c, errInternal)
+		respondConfigSaveError(c, err)
 		return
 	}
+	db := model.DB.WithContext(c.Request.Context())
+	if req.RetryRevocation != "" {
+		// Standalone Root action only. Do not save other edits, issue keys,
+		// or alter the policy. The tag is issued only for a disabled snapshot
+		// with pending or unknown work, and is not an authorization token.
+		retry := updateConfigRequest{EditRevision: req.EditRevision, RetryRevocation: req.RetryRevocation}
+		if req != retry || expected == nil || cfg.TextTokenEnabled ||
+			!hmac.Equal([]byte(revocationRevision(req.EditRevision)), []byte(req.RetryRevocation)) {
+			respondConfigSaveError(c, model.ErrOptionChanged)
+			return
+		}
+		snapshot := editorSnapshot{cfg: cfg, expected: expected, source: "database", revision: req.EditRevision}
+		revocation := snapshot.revokeTextTokens(db)
+		h.auditConfig(c, "canvas_link.text_token.retry_revocation", cfg, revocation)
+		respondSuccess(c, snapshot.currentView(db))
+		return
+	}
+	wasTextEnabled := cfg.TextTokenEnabled
 	previousSite, previousDefault := cfg.SiteURL, cfg.suggestedRedirectURI()
 	redirects := cfg.redirects()
 	if req.Enabled != nil {
@@ -219,7 +311,8 @@ func (h *handler) putConfig(c *gin.Context) {
 			return
 		}
 	}
-	if err := saveConfig(c, cfg, expected); err != nil {
+	saved, err := saveConfig(c, cfg, expected)
+	if err != nil {
 		respondConfigSaveError(c, err)
 		return
 	}
@@ -227,15 +320,12 @@ func (h *handler) putConfig(c *gin.Context) {
 	if req.RemovePreviousSecret {
 		action = "canvas_link.secret.retire_previous"
 	}
-	view := viewConfig(cfg, "database", nil)
 	var revocation *textTokenRevocation
-	if !cfg.TextTokenEnabled {
-		// Turning the text token off revokes keys already issued, and every
-		// later save with it off retries any key that could not be deleted.
-		revocation = revokeTextTokens(model.DB.WithContext(c.Request.Context()))
-		view.TextTokensPendingRevocation = revocation.failed
+	if wasTextEnabled && !cfg.TextTokenEnabled {
+		revocation = saved.revokeTextTokens(db)
 	}
 	h.auditConfig(c, action, cfg, revocation)
+	view := saved.currentView(db)
 	respondSuccess(c, view)
 }
 
@@ -277,22 +367,68 @@ type textTokenRevocation struct {
 	failed  int
 }
 
-// revokeTextTokens deletes every token bound in canvas_link_text_bindings. A
-// deleted token no longer authenticates, and the next exchange after the text
-// token is turned on again creates a new one. A token still settling a
-// request is refused by the host and counted as failed.
-func revokeTextTokens(db *gorm.DB) *textTokenRevocation {
+func boundTextTokens(db *gorm.DB) *gorm.DB {
+	bound := db.Model(&TextBinding{}).Select("token_id, user_id")
+	return db.Model(&model.Token{}).Where("(id, user_id) IN (?)", bound)
+}
+
+func revocationRevision(editRevision string) string {
+	return common.GenerateHMACWithKey([]byte("canvas-retry-revocation-v1:"+common.CryptoSecret), editRevision)
+}
+
+// A previous save may have stopped partway through revocation. Never report
+// an unreadable list as empty. The ordinary (enabled) GET does no such scan.
+func (s editorSnapshot) currentView(db *gorm.DB) configView {
+	view := s.view()
+	if s.invalid == "" && !s.cfg.TextTokenEnabled && s.expected != nil {
+		var count int64
+		var current model.Option
+		if err := boundTextTokens(db).Count(&count).Error; err != nil {
+			view.TextTokensPendingRevocation = -1
+		} else {
+			view.TextTokensPendingRevocation = int(count)
+		}
+		// A concurrent switch must never turn another generation's count
+		// into a retryable set for this draft.
+		if err := db.Where(&model.Option{Key: configOptionKey}).Take(&current).Error; err != nil || current.Value != *s.expected {
+			view.TextTokensPendingRevocation = -1
+		} else if view.TextTokensPendingRevocation != 0 {
+			view.RevocationRevision = revocationRevision(s.revision)
+		}
+	}
+	return view
+}
+
+// The initial listing is NOT authority to delete. Re-read the disabled
+// generation and the precise owner/binding inside each deletion transaction.
+// CAS and InsertBound use the same namespace lock, even on other nodes.
+func (s editorSnapshot) revokeTextTokens(db *gorm.DB) *textTokenRevocation {
 	result := &textTokenRevocation{}
 	var tokens []model.Token
-	bound := db.Model(&TextBinding{}).Select("token_id")
-	if err := db.Select("id", "user_id").Where("id IN (?)", bound).Order("id").Find(&tokens).Error; err != nil {
-		common.SysError(common.LogText("canvas link text token revocation lookup failed: %v", err))
+	if s.expected == nil || s.cfg.TextTokenEnabled || s.invalid != "" ||
+		boundTextTokens(db).Select("id", "user_id").Order("id").Find(&tokens).Error != nil {
 		result.failed = -1
 		return result
 	}
 	for i := range tokens {
-		if err := tokens[i].Delete(); err != nil {
-			common.SysError(common.LogText("canvas link text token %d revocation failed: %v", tokens[i].Id, err))
+		token := &tokens[i]
+		err := token.DeleteBoundIf(db.Statement.Context, func(tx *gorm.DB) error {
+			var option model.Option
+			if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).
+				Where(&model.Option{Key: configOptionKey}).Take(&option).Error; err != nil {
+				return err
+			}
+			if option.Value != *s.expected {
+				return model.ErrOptionChanged
+			}
+			return tx.Where("user_id = ? AND token_id = ?", token.UserId, token.Id).Take(&TextBinding{}).Error
+		})
+		if errors.Is(err, model.ErrOptionChanged) || db.Statement.Context.Err() != nil {
+			result.failed = -1
+			return result
+		}
+		if err != nil {
+			common.SysError(common.LogText("canvas link text token %d revocation deferred", token.Id))
 			result.failed++
 			continue
 		}
@@ -301,19 +437,22 @@ func revokeTextTokens(db *gorm.DB) *textTokenRevocation {
 	return result
 }
 
-func saveConfig(c *gin.Context, cfg Config, expected *string) error {
-	raw, err := encodeConfig(cfg)
+func saveConfig(c *gin.Context, cfg Config, expected *string) (editorSnapshot, error) {
+	raw, err := encodeConfigForEditor(cfg, rand.Text())
 	if err != nil {
-		return err
+		return editorSnapshot{}, err
 	}
-	// This publishes the local option and bumps the host sync revision; Redis
-	// notification and periodic polling both converge other nodes.
-	return model.CompareAndSwapPrivateOption(c.Request.Context(), configOptionKey, expected, raw)
+	if err := model.CompareAndSwapPrivateOption(c.Request.Context(), configOptionKey, expected, raw); err != nil {
+		return editorSnapshot{}, err
+	}
+	// Never reload here: another writer may already have advanced the row.
+	return editorSnapshot{cfg: cfg, source: "database", expected: &raw, revision: editorRevision(c.GetInt("id"), "database", raw)}, nil
 }
 
 func (h *handler) rotateSecret(c *gin.Context) {
 	var req struct {
-		KeepPrevious *bool `json:"keep_previous"`
+		EditRevision string `json:"edit_revision"`
+		KeepPrevious *bool  `json:"keep_previous"`
 	}
 	if c.Request.ContentLength != 0 {
 		if err := common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 1024), &req); err != nil {
@@ -323,9 +462,9 @@ func (h *handler) rotateSecret(c *gin.Context) {
 	}
 	h.writeMu.Lock()
 	defer h.writeMu.Unlock()
-	cfg, expected, err := h.configForWrite(c)
+	cfg, expected, err := h.configForWrite(c, req.EditRevision)
 	if err != nil {
-		respondError(c, errInternal)
+		respondConfigSaveError(c, err)
 		return
 	}
 	raw := make([]byte, 32)
@@ -343,14 +482,15 @@ func (h *handler) rotateSecret(c *gin.Context) {
 		respondError(c, &apiError{http.StatusBadRequest, "CANVAS_LINK_INVALID_CONFIG", err.Error()})
 		return
 	}
-	if err := saveConfig(c, cfg, expected); err != nil {
+	saved, err := saveConfig(c, cfg, expected)
+	if err != nil {
 		respondConfigSaveError(c, err)
 		return
 	}
 	h.auditConfig(c, "canvas_link.secret.rotate", cfg, nil)
 	// The secret is never stored in options or audit logs. This response is
 	// the only opportunity to copy it into the Canvas deployment environment.
-	respondSuccess(c, gin.H{"secret": secret, "config": viewConfig(cfg, "database", nil)})
+	respondSuccess(c, gin.H{"secret": secret, "config": saved.currentView(model.DB.WithContext(c.Request.Context()))})
 }
 
 func (h *handler) auditConfig(c *gin.Context, action string, cfg Config, revocation *textTokenRevocation) {

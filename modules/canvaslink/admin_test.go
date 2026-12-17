@@ -31,6 +31,29 @@ func (f *linkFixture) dashboardRequest(method, path, body string) *httptest.Resp
 	return recorder
 }
 
+// Each ordinary fixture write starts from a freshly opened editor. Tests of
+// stale drafts keep the exact original body and use dashboardRequest directly.
+func (f *linkFixture) canvasEditBody(body string) string {
+	f.t.Helper()
+	view := decodeConfigView(f.t, f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", ""))
+	require.NotEmpty(f.t, view.EditRevision)
+	var request map[string]any
+	require.NoError(f.t, common.UnmarshalJsonStr(body, &request))
+	request["edit_revision"] = view.EditRevision
+	payload, err := common.Marshal(request)
+	require.NoError(f.t, err)
+	return string(payload)
+}
+
+func (f *linkFixture) canvasEdit(method, body string) *httptest.ResponseRecorder {
+	f.t.Helper()
+	path := "/api/option/canvas-link/edit"
+	if method == http.MethodPost {
+		path += "/rotate-secret"
+	}
+	return f.dashboardRequest(method, path, f.canvasEditBody(body))
+}
+
 func decodeConfigView(t *testing.T, recorder *httptest.ResponseRecorder) configView {
 	t.Helper()
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -52,7 +75,7 @@ func TestAdminConfigPersistsWithoutExposingSecrets(t *testing.T) {
 
 	body, err := common.Marshal(map[string]any{"site_url": testSiteURL, "enabled": true, "secret": testSecret})
 	require.NoError(t, err)
-	saved := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", string(body))
+	saved := f.canvasEdit(http.MethodPut, string(body))
 	view := decodeConfigView(t, saved)
 	assert.Equal(t, "ready", view.Status)
 	assert.Equal(t, []string{testRedirectURI}, view.RedirectURIs)
@@ -95,7 +118,7 @@ func TestAdminRotationAndDisableApplyWithoutRestart(t *testing.T) {
 	f := newLinkFixture(t, enabledEnv())
 	f.makeRoot()
 	pending := f.issueCode()
-	rotation := f.dashboardRequest(http.MethodPost, "/api/option/canvas-link/rotate-secret", `{}`)
+	rotation := f.canvasEdit(http.MethodPost, `{}`)
 	require.Equal(t, http.StatusOK, rotation.Code, rotation.Body.String())
 	var rotated struct {
 		Data struct {
@@ -113,17 +136,17 @@ func TestAdminRotationAndDisableApplyWithoutRestart(t *testing.T) {
 	assert.Equal(t, http.StatusOK, f.exchange(testSecret, pending, testRedirectURI).Code, "previous primary remains valid during rollover")
 	assert.Equal(t, http.StatusOK, f.exchange(rotated.Data.Secret, f.issueCode(), testRedirectURI).Code)
 	assert.Equal(t, http.StatusUnauthorized, f.exchange(testNextSecret, f.issueCode(), testRedirectURI).Code, "rotation has at most two slots")
-	retired := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"remove_previous_secret":true}`)
+	retired := f.canvasEdit(http.MethodPut, `{"remove_previous_secret":true}`)
 	assert.Equal(t, 1, decodeConfigView(t, retired).SecretSlots)
 	assert.NotContains(t, retired.Body.String(), rotated.Data.Secret)
 	assert.Equal(t, http.StatusOK, f.exchange(rotated.Data.Secret, f.issueCode(), testRedirectURI).Code, "current secret is preserved")
 	assert.Equal(t, http.StatusUnauthorized, f.exchange(testSecret, f.issueCode(), testRedirectURI).Code, "previous secret is retired without a second rotation")
 
-	disable := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"enabled":false}`)
+	disable := f.canvasEdit(http.MethodPut, `{"enabled":false}`)
 	assert.Equal(t, "disabled", decodeConfigView(t, disable).Status)
 	assert.Equal(t, http.StatusNotFound, f.authorize(testRedirectURI, testState).Code)
 	assert.Equal(t, http.StatusNotFound, f.exchange(rotated.Data.Secret, "unused", testRedirectURI).Code)
-	reenable := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"enabled":true,"secret":""}`)
+	reenable := f.canvasEdit(http.MethodPut, `{"enabled":true,"secret":""}`)
 	assert.True(t, decodeConfigView(t, reenable).SecretConfigured, "empty secret input preserves existing configuration")
 	assert.Equal(t, http.StatusOK, f.exchange(rotated.Data.Secret, f.issueCode(), testRedirectURI).Code)
 }
@@ -136,7 +159,7 @@ func TestAdminRejectsIncompleteConfigOriginAndPAT(t *testing.T) {
 		`{"site_url":"https://canvas.example/?redirect=x"}`, `{"secret":"short"}`,
 		`{"site_url":"https://canvas.example","redirect_uris":["https://canvas.example/api/auth/callback?state=fixed"]}`,
 	} {
-		recorder := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", body)
+		recorder := f.canvasEdit(http.MethodPut, body)
 		assert.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
 	}
 	request := httptest.NewRequest(http.MethodPut, testOrigin+"/api/option/canvas-link", strings.NewReader(`{"enabled":false}`))
@@ -154,6 +177,8 @@ func TestAdminRejectsIncompleteConfigOriginAndPAT(t *testing.T) {
 	require.NoError(t, token.SetScopes([]string{"option:read", "option:write"}))
 	require.NoError(t, model.CreateUserAccessToken(f.user.Id, &token, service.AccessTokenMaxPerUser))
 	f.access = pat
+	assert.Equal(t, http.StatusForbidden, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link/edit", `{}`).Code)
+	assert.Equal(t, http.StatusForbidden, f.dashboardRequest(http.MethodPost, "/api/option/canvas-link/edit/rotate-secret", `{}`).Code)
 	for _, path := range []string{"/api/option/canvas-link", "/api/option/canvas-link/rotate-secret"} {
 		recorder := f.dashboardRequest(http.MethodPost, path, `{}`)
 		if path == "/api/option/canvas-link" {
@@ -179,12 +204,12 @@ func TestConfigCASDoesNotOverwriteConcurrentSecretRotation(t *testing.T) {
 	f := newLinkFixture(t, enabledEnv())
 	f.makeRoot()
 	// Seed a database record, then capture the same snapshot on two nodes.
-	require.Equal(t, http.StatusOK, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"token_name":"Canvas Studio"}`).Code)
+	require.Equal(t, http.StatusOK, f.canvasEdit(http.MethodPut, `{"token_name":"Canvas Studio"}`).Code)
 	var before model.Option
 	require.NoError(t, f.db.Where("key = ?", configOptionKey).First(&before).Error)
 	stale, err := decodeConfig(before.Value)
 	require.NoError(t, err)
-	rotation := f.dashboardRequest(http.MethodPost, "/api/option/canvas-link/rotate-secret", `{}`)
+	rotation := f.canvasEdit(http.MethodPost, `{}`)
 	require.Equal(t, http.StatusOK, rotation.Code, rotation.Body.String())
 	stale.TokenName = "old node edit"
 	staleRaw, err := encodeConfig(stale)
@@ -223,13 +248,12 @@ func TestAdminTextTokenSettingsPersistAndApplyToExchange(t *testing.T) {
 		`{"text_token_name":"Canvas Studio"}`,
 		`{"text_models":["text-a","gpt-image-3"]}`,
 	} {
-		recorder := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", body)
+		recorder := f.canvasEdit(http.MethodPut, body)
 		assert.Equal(t, http.StatusBadRequest, recorder.Code, body)
 		assert.Equal(t, "CANVAS_LINK_INVALID_CONFIG", decodeContract(t, recorder).Code, body)
 	}
 
-	saved := decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link",
-		`{"text_token_name":" 画布文本 ","text_models":[" text-a ","text-b","text-a"]}`))
+	saved := decodeConfigView(t, f.canvasEdit(http.MethodPut, `{"text_token_name":" 画布文本 ","text_models":[" text-a ","text-b","text-a"]}`))
 	assert.True(t, saved.TextTokenEnabled)
 	assert.Equal(t, "画布文本", saved.TextTokenName)
 	assert.Equal(t, []string{"text-a", "text-b"}, saved.TextModels)
@@ -247,7 +271,7 @@ func TestAdminTextTokenSettingsPersistAndApplyToExchange(t *testing.T) {
 	assert.Equal(t, "画布文本", payload.Data.TextToken.Name)
 	assert.Equal(t, []string{"text-a", "text-b"}, payload.Data.TextToken.Models)
 
-	disabled := decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`))
+	disabled := decodeConfigView(t, f.canvasEdit(http.MethodPut, `{"text_token_enabled":false}`))
 	assert.False(t, disabled.TextTokenEnabled)
 	assert.Equal(t, []string{"text-a", "text-b"}, disabled.TextModels, "turning the text token off keeps its allowlist")
 	assert.Zero(t, disabled.TextTokensPendingRevocation)
@@ -266,7 +290,7 @@ func TestTurningTheTextTokenOffDeletesIssuedTextTokens(t *testing.T) {
 	_, err := model.ValidateUserToken(textKey)
 	require.NoError(t, err)
 
-	disabled := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`)
+	disabled := f.canvasEdit(http.MethodPut, `{"text_token_enabled":false}`)
 	require.Equal(t, http.StatusOK, disabled.Code, disabled.Body.String())
 	assert.NotContains(t, disabled.Body.String(), "text_tokens_pending_revocation")
 	_, err = model.ValidateUserToken(textKey)
@@ -281,7 +305,7 @@ func TestTurningTheTextTokenOffDeletesIssuedTextTokens(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(encoded), textKey)
 
-	require.Equal(t, http.StatusOK, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":true}`).Code)
+	require.Equal(t, http.StatusOK, f.canvasEdit(http.MethodPut, `{"text_token_enabled":true}`).Code)
 	again := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
 	require.NotNil(t, again.Data.TextToken, "turning it back on issues a new text token")
 	assert.NotEqual(t, first.Data.TextToken.Id, again.Data.TextToken.Id)
@@ -313,4 +337,97 @@ func TestCanvasSchemaRequiresTextBindingTable(t *testing.T) {
 	err := CheckSchema(t.Context(), f.db)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "run CORE_IM21_MIGRATION_MODE=migrate")
+}
+
+func TestCanvasEditorRevisionPrimaryAndConflict(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	const path = "/api/option/canvas-link"
+	read := func() configView { return decodeConfigView(t, f.dashboardRequest(http.MethodGet, path, "")) }
+	initial := read()
+	require.Len(t, initial.EditRevision, 64)
+	assert.NotEqual(t, editorRevision(f.user.Id+1, "environment", "{}"), editorRevision(f.user.Id, "environment", "{}"))
+	assert.NotEqual(t, editorRevision(f.user.Id, "database", "{}"), editorRevision(f.user.Id, "environment", "{}"))
+	for _, route := range []struct{ method, suffix string }{
+		{http.MethodPut, ""}, {http.MethodPost, "/rotate-secret"},
+		{http.MethodPut, "/edit"}, {http.MethodPost, "/edit/rotate-secret"},
+	} {
+		assert.Equal(t, http.StatusConflict, f.dashboardRequest(route.method, path+route.suffix, `{}`).Code)
+	}
+	setup := f.canvasEditBody(`{"token_name":"Published"}`)
+	first := decodeConfigView(t, f.dashboardRequest(http.MethodPut, path+"/edit", setup))
+	require.NotEqual(t, initial.EditRevision, first.EditRevision)
+	require.Equal(t, http.StatusConflict, f.dashboardRequest(http.MethodPut, path+"/edit", setup).Code)
+	f.configure(func(cfg *Config) { cfg.TokenName = "non-authoritative" })
+	assert.Equal(t, first, read(), "the editor reads the primary instead of the option cache")
+	// Even a return to the exact same visible values advances the revision.
+	again := decodeConfigView(t, f.canvasEdit(http.MethodPut, `{"token_name":"Published"}`))
+	require.NotEqual(t, first.EditRevision, again.EditRevision)
+	payload := `{"edit_revision":"` + first.EditRevision + `"`
+	for _, tc := range []struct{ method, suffix, fields string }{
+		{http.MethodPut, "/edit", `,"text_token_enabled":false}`},
+		{http.MethodPut, "/edit", `,"remove_previous_secret":true}`},
+		{http.MethodPost, "/edit/rotate-secret", `,"keep_previous":true}`},
+	} {
+		rec := f.dashboardRequest(tc.method, path+tc.suffix, payload+tc.fields)
+		require.Equal(t, http.StatusConflict, rec.Code)
+		assert.Equal(t, "CANVAS_LINK_CONFIG_CHANGED", decodeContract(t, rec).Code)
+		assert.NotContains(t, rec.Body.String(), first.EditRevision)
+		assert.Equal(t, again, read())
+	}
+}
+
+func TestCanvasLegacyNameConflictReadOnly(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	const raw = `{"version":1,"token_name":"万川画布·文本","secret_digests":[]}`
+	require.NoError(t, f.db.Create(&model.Option{Key: configOptionKey, Value: raw}).Error)
+	rec := f.dashboardRequest(http.MethodGet, "/api/option/canvas-link", "")
+	view := decodeConfigView(t, rec)
+	assert.Equal(t, "LEGACY_TOKEN_NAME_CONFLICT", view.ValidationCode)
+	assert.Empty(t, view.EditRevision)
+	assert.Empty(t, view.RevocationRevision)
+	assert.NotContains(t, rec.Body.String(), "secret_digests")
+	assert.NotContains(t, rec.Body.String(), defaultTextTokenName)
+	var saved model.Option
+	require.NoError(t, f.db.Where("key = ?", configOptionKey).Take(&saved).Error)
+	assert.Equal(t, raw, saved.Value)
+}
+
+func TestCanvasRevocationBoundToDisabledGeneration(t *testing.T) {
+	f := newLinkFixture(t, enabledEnv())
+	f.makeRoot()
+	const path = "/api/option/canvas-link"
+	read := func() configView { return decodeConfigView(t, f.dashboardRequest(http.MethodGet, path, "")) }
+	disabled := decodeConfigView(t, f.canvasEdit(http.MethodPut, `{"text_token_enabled":false}`))
+	require.Empty(t, disabled.RevocationRevision)
+	// Isolated placeholder for an existing pending binding. No exchange,
+	// external key, or customer credential participates.
+	row := model.Token{UserId: f.user.Id, Key: "canvas-qa-only-pending", Name: "pending"}
+	require.NoError(t, f.db.Create(&row).Error)
+	require.NoError(t, f.db.Create(&TextBinding{UserId: f.user.Id, TokenId: row.Id}).Error)
+	pending := read()
+	require.Equal(t, 1, pending.TextTokensPendingRevocation)
+	require.NotEmpty(t, pending.RevocationRevision)
+	var previous model.Option
+	require.NoError(t, f.db.Where("key = ?", configOptionKey).Take(&previous).Error)
+	before := editorSnapshot{expected: &previous.Value, source: "database", revision: pending.EditRevision}
+	retry := func(v configView) *httptest.ResponseRecorder {
+		data, err := common.Marshal(map[string]string{"edit_revision": v.EditRevision, "retry_revocation": v.RevocationRevision})
+		require.NoError(t, err)
+		return f.dashboardRequest(http.MethodPut, path+"/edit", string(data))
+	}
+	edited := decodeConfigView(t, f.canvasEdit(http.MethodPut, `{"token_name":"A new title"}`))
+	require.Equal(t, 1, edited.TextTokensPendingRevocation, "unrelated edits never retry deletion")
+	require.NotEqual(t, pending.RevocationRevision, edited.RevocationRevision)
+	require.Equal(t, http.StatusConflict, retry(pending).Code)
+	assert.Equal(t, -1, before.revokeTextTokens(f.db.WithContext(t.Context())).failed)
+	assert.Equal(t, 1, read().TextTokensPendingRevocation)
+	done := decodeConfigView(t, retry(edited))
+	assert.Zero(t, done.TextTokensPendingRevocation)
+	assert.Empty(t, done.RevocationRevision)
+	assert.Equal(t, edited.EditRevision, done.EditRevision, "a retry does not rewrite configuration")
+	assert.Equal(t, done, decodeConfigView(t, retry(edited)), "retry is idempotent")
+	require.True(t, decodeConfigView(t, f.canvasEdit(http.MethodPut, `{"text_token_enabled":true}`)).TextTokenEnabled)
+	assert.Equal(t, http.StatusConflict, retry(edited).Code)
 }

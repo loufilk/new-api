@@ -76,8 +76,12 @@ func Register(reg *extension.Registry) error {
 			browser.POST("/authorize", middleware.UserCriticalRateLimit("canvas-link"), h.authorize)
 			admin := scopes.RootOptions.Group("/canvas-link", middleware.DisableCache(), middleware.SessionCookieOriginGuard())
 			admin.GET("", h.getConfig)
-			admin.PUT("", middleware.CriticalRateLimit(), h.putConfig)
-			admin.POST("/rotate-secret", middleware.CriticalRateLimit(), h.rotateSecret)
+			// Do not let a mixed rollout silently accept an unguarded write in
+			// either direction. Older servers do not have the new endpoints.
+			admin.PUT("", middleware.CriticalRateLimit(), rejectUnversionedWrite)
+			admin.POST("/rotate-secret", middleware.CriticalRateLimit(), rejectUnversionedWrite)
+			admin.PUT("/edit", middleware.CriticalRateLimit(), h.putConfig)
+			admin.POST("/edit/rotate-secret", middleware.CriticalRateLimit(), h.rotateSecret)
 			// Server-to-server exchange authenticated by the shared secret header.
 			server := scopes.API.Group("/canvas-link", h.requireEnabled)
 			server.POST("/exchange", scopes.AnonymousRequestBodyLimit, h.exchange)

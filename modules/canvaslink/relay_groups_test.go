@@ -64,7 +64,7 @@ func newCanvasGroupFixture(t *testing.T) *canvasGroupFixture {
 	require.NoError(t, err)
 	f.access = session.AccessToken
 
-	view := decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"allowed_groups":["default"],"canvas_groups":["canvas-video"]}`))
+	view := decodeConfigView(t, f.canvasEdit(http.MethodPut, `{"allowed_groups":["default"],"canvas_groups":["canvas-video"]}`))
 	require.Equal(t, []string{canvasGroup}, view.CanvasGroups)
 	return &canvasGroupFixture{f, smart}
 }
@@ -122,7 +122,7 @@ func TestAdminCanvasGroupChanges(t *testing.T) {
 	f := newCanvasGroupFixture(t)
 	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1}`))
 	put := func(body string) *httptest.ResponseRecorder {
-		return f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", body)
+		return f.canvasEdit(http.MethodPut, body)
 	}
 	assert.False(t, decodeConfigView(t, put(`{"enabled":false}`)).Enabled)
 	view := decodeConfigView(t, put(`{"remove_previous_secret":true}`))
@@ -167,7 +167,7 @@ func TestCanvasGroupAdmission(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			body, err := common.Marshal(map[string]any{"allowed_groups": []string{tc.allowed}, "enabled": tc.enabled})
 			require.NoError(t, err)
-			decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", string(body)))
+			decodeConfigView(t, f.canvasEdit(http.MethodPut, string(body)))
 			if tc.name == "ratio removed after save" {
 				ratios := ratio_setting.GroupRatio2JSONString()
 				t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(ratios)) })
@@ -345,7 +345,7 @@ func TestCanvasGroupRetiredSecretOnReauthentication(t *testing.T) {
 	engine, nested := gin.New(), gin.New()
 	engine.GET("/v1/responses", middleware.TokenAuth(), func(c *gin.Context) {
 		require.Contains(t, service.GetRequestAutoGroups(c, f.user.Group), canvasGroup)
-		view := decodeConfigView(t, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"remove_previous_secret":true}`))
+		view := decodeConfigView(t, f.canvasEdit(http.MethodPut, `{"remove_previous_secret":true}`))
 		require.Equal(t, 1, view.SecretSlots)
 		nested.ServeHTTP(c.Writer, c.Request)
 	})

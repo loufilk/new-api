@@ -86,7 +86,7 @@ func TestStoredTextTokenOffWinsOverAStaleNodeSetting(t *testing.T) {
 	f.makeRoot()
 	first := decodeContract(t, f.exchange(testSecret, f.issueCode(), testRedirectURI))
 	require.NotNil(t, first.Data.TextToken)
-	require.Equal(t, http.StatusOK, f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`).Code)
+	require.Equal(t, http.StatusOK, f.canvasEdit(http.MethodPut, `{"text_token_enabled":false}`).Code)
 	// Another node has not yet received the saved setting.
 	f.configure(func(cfg *Config) {})
 
@@ -265,8 +265,7 @@ func TestConcurrentLaterExchangesCreateOneTextTokenForLinkedMember(t *testing.T)
 func TestTextExchangeUsesStoredModelListOnStaleNode(t *testing.T) {
 	f := newLinkFixture(t, enabledEnv())
 	f.makeRoot()
-	save := f.dashboardRequest(http.MethodPut, "/api/option/canvas-link",
-		`{"text_models":["current-text"],"text_token_name":"Current text key"}`)
+	save := f.canvasEdit(http.MethodPut, `{"text_models":["current-text"],"text_token_name":"Current text key"}`)
 	require.Equal(t, http.StatusOK, save.Code)
 	f.configure(func(cfg *Config) { cfg.TextModels = []string{"removed-text"} })
 
@@ -291,6 +290,7 @@ func TestTextExchangeUsesStoredModelListOnStaleNode(t *testing.T) {
 func TestFirstDisablingSaveWaitsForInFlightTextBinding(t *testing.T) {
 	f := newLinkFixture(t, enabledEnv())
 	f.makeRoot()
+	edit := f.canvasEditBody(`{"text_token_enabled":false}`)
 	code := f.issueCode()
 	holding := make(chan int, 1)
 	release := make(chan struct{})
@@ -323,7 +323,7 @@ func TestFirstDisablingSaveWaitsForInFlightTextBinding(t *testing.T) {
 	}
 	saved := make(chan *httptest.ResponseRecorder, 1)
 	workers.Go(func() {
-		saved <- f.dashboardRequest(http.MethodPut, "/api/option/canvas-link", `{"text_token_enabled":false}`)
+		saved <- f.dashboardRequest(http.MethodPut, "/api/option/canvas-link/edit", edit)
 	})
 	// Observe the save waiting for this exact transaction on the database.
 	// No setting exists yet, so locking just the option row cannot pass.

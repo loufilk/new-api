@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -37,6 +38,7 @@ import { CanvasIntegrationPanel } from '..'
 import type { CanvasIntegrationConfig, CanvasIntegrationUpdate } from '../api'
 
 const initial: CanvasIntegrationConfig = {
+  edit_revision: 'a'.repeat(64),
   enabled: true,
   site_url: 'https://canvas.example.com',
   redirect_uris: ['https://canvas.example.com/api/auth/callback'],
@@ -58,7 +60,7 @@ const initial: CanvasIntegrationConfig = {
 }
 const clients: QueryClient[] = []
 
-function renderPanel(config = initial, role = 100) {
+function renderPanel(config: unknown = initial, role = 100) {
   useAuthStore.getState().auth.setUser({ id: 7, username: 'qa-owner', role })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -112,7 +114,7 @@ test('canvas-only groups load and submit as an ordered list', async () => {
   await user.click(screen.getByRole('button', { name: /Save/ }))
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith(
-      '/api/option/canvas-link',
+      '/api/option/canvas-link/edit',
       expect.objectContaining({ canvas_groups: ['film', 'studio'] }),
       expect.any(Object)
     )
@@ -124,7 +126,10 @@ test('rotation preserves edited addresses and keeps the one-time secret out of s
   const post = vi.spyOn(api, 'post').mockResolvedValue({
     data: {
       success: true,
-      data: { secret, config: { ...initial, secret_slots: 2 } },
+      data: {
+        secret,
+        config: { ...initial, edit_revision: 'b'.repeat(64), secret_slots: 2 },
+      },
     },
   })
   const put = vi.spyOn(api, 'put').mockImplementation(async (_url, values) => ({
@@ -148,8 +153,8 @@ test('rotation preserves edited addresses and keeps the one-time secret out of s
   )
   expect(await screen.findByText(secret)).toBeVisible()
   expect(post).toHaveBeenCalledWith(
-    '/api/option/canvas-link/rotate-secret',
-    { keep_previous: true },
+    '/api/option/canvas-link/edit/rotate-secret',
+    { edit_revision: initial.edit_revision, keep_previous: true },
     expect.any(Object)
   )
   expect(website).toHaveValue('https://draft.example.com')
@@ -168,8 +173,9 @@ test('rotation preserves edited addresses and keeps the one-time secret out of s
   await user.click(screen.getByRole('button', { name: /Save/ }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   expect(put).toHaveBeenCalledWith(
-    '/api/option/canvas-link',
+    '/api/option/canvas-link/edit',
     expect.objectContaining({
+      edit_revision: 'b'.repeat(64),
       site_url: 'https://draft.example.com',
       redirect_uris: ['https://draft.example.com/api/auth/callback'],
       secret: undefined,
@@ -178,7 +184,7 @@ test('rotation preserves edited addresses and keeps the one-time secret out of s
   )
 })
 
-test('retiring the previous secret preserves a dirty token name and sends only the retirement flag', async () => {
+test('retiring the previous secret preserves a dirty token name and sends only the revision and retirement flag', async () => {
   const put = vi.spyOn(api, 'put').mockResolvedValue({
     data: { success: true, data: { ...initial, secret_slots: 1 } },
   })
@@ -198,8 +204,8 @@ test('retiring the previous secret preserves a dirty token name and sends only t
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   )
   expect(put).toHaveBeenCalledWith(
-    '/api/option/canvas-link',
-    { remove_previous_secret: true },
+    '/api/option/canvas-link/edit',
+    { edit_revision: initial.edit_revision, remove_previous_secret: true },
     expect.any(Object)
   )
   expect(post).not.toHaveBeenCalled()
@@ -241,7 +247,7 @@ test('disabling Canvas explains the impact on existing members and updates the s
     await screen.findByText('Account linking and Canvas-only groups disabled')
   ).toBeVisible()
   expect(put).toHaveBeenCalledWith(
-    '/api/option/canvas-link',
+    '/api/option/canvas-link/edit',
     expect.objectContaining({ enabled: false, canvas_groups: ['video'] }),
     expect.any(Object)
   )
@@ -273,7 +279,7 @@ test('text key settings load saved values and save a cleaned model list', async 
   await user.click(screen.getByRole('button', { name: /Save/ }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   expect(put).toHaveBeenCalledWith(
-    '/api/option/canvas-link',
+    '/api/option/canvas-link/edit',
     expect.objectContaining({
       text_token_enabled: true,
       text_token_name: '万川画布·文本',
@@ -321,7 +327,7 @@ test('turning the text key off allows an empty model list', async () => {
   await user.click(screen.getByRole('button', { name: /Save/ }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   expect(put).toHaveBeenCalledWith(
-    '/api/option/canvas-link',
+    '/api/option/canvas-link/edit',
     expect.objectContaining({ text_token_enabled: false, text_models: [] }),
     expect.any(Object)
   )
@@ -342,6 +348,7 @@ test.each([
           ...initial,
           ...(values as CanvasIntegrationUpdate),
           text_tokens_pending_revocation: pending || undefined,
+          revocation_revision: pending ? 'd'.repeat(64) : undefined,
         },
       },
     }))
@@ -361,3 +368,99 @@ test.each([
     }
   }
 )
+
+test('a background result cannot rebase the open editor; a 409 keeps the draft', async () => {
+  const put = vi.spyOn(api, 'put').mockRejectedValue({
+    response: { status: 409, data: { code: 'CANVAS_LINK_CONFIG_CHANGED' } },
+  })
+  const { user, client } = renderPanel()
+  const name = await screen.findByLabelText('Canvas API key name')
+  await user.clear(name)
+  await user.type(name, 'Draft title')
+  await act(async () => {
+    client.setQueriesData(
+      { queryKey: ['canvas-integration', 7] },
+      {
+        ...initial,
+        edit_revision: 'b'.repeat(64),
+        token_name: 'Another editor',
+      }
+    )
+  })
+  const save = screen.getByRole('button', { name: /Save/ })
+  await user.click(save)
+  expect(
+    await screen.findByText(/avoid overwriting another administrator/)
+  ).toBeVisible()
+  expect(put).toHaveBeenCalledWith(
+    '/api/option/canvas-link/edit',
+    expect.objectContaining({
+      edit_revision: initial.edit_revision,
+      token_name: 'Draft title',
+    }),
+    expect.objectContaining({ singleUseAuthorization: true })
+  )
+  expect(name).toHaveValue('Draft title')
+  expect(save).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Rotate secret' })).toBeDisabled()
+  expect(put).toHaveBeenCalledTimes(1)
+})
+
+test.each([1, -1])(
+  'pending revocation (%i) requires an explicit confirmation, not a draft rewrite',
+  async (pending) => {
+    const disabled = { ...initial, text_token_enabled: false }
+    const put = vi.spyOn(api, 'put').mockResolvedValue({
+      data: { success: true, data: disabled },
+    })
+    const retry = 'd'.repeat(64)
+    const { user } = renderPanel({
+      ...disabled,
+      text_tokens_pending_revocation: pending,
+      revocation_revision: retry,
+    })
+    await screen.findByLabelText('Canvas website')
+    const save = screen.getByRole('button', { name: /Save/ })
+    expect(save).toBeEnabled()
+    await user.click(save)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(put).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    )
+    expect(put).toHaveBeenCalledWith(
+      '/api/option/canvas-link/edit',
+      {
+        edit_revision: initial.edit_revision,
+        retry_revocation: retry,
+      },
+      expect.objectContaining({ skipAuthRefresh: true })
+    )
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(save).toBeDisabled()
+  }
+)
+
+test('a legacy name collision is a read-only diagnostic and never opens the form', async () => {
+  const put = vi.spyOn(api, 'put')
+  renderPanel({
+    validation_code: 'LEGACY_TOKEN_NAME_CONFLICT',
+    validation_error: 'private input',
+  })
+  expect(await screen.findByText('Configuration incomplete')).toBeVisible()
+  expect(
+    screen.getByText('Use a different name from the Canvas API key.')
+  ).toBeVisible()
+  expect(screen.queryByLabelText('Shared secret')).not.toBeInTheDocument()
+  expect(screen.queryByText('private input')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument()
+  expect(put).not.toHaveBeenCalled()
+})
+
+test('a pre-revision server cannot offer a writable editor', async () => {
+  renderPanel({ ...initial, edit_revision: undefined })
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible()
+  expect(screen.queryByLabelText('Shared secret')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument()
+})
