@@ -21,12 +21,23 @@ import {
   QueryClientProvider,
   useQuery,
 } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Toaster, toast } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { useDataTable } from '@/components/data-table'
+import {
+  readAdminTable,
+  useAdminTableOwner,
+  useAdminTableSelection,
+} from '@/features/admin-table-selection'
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
@@ -53,14 +64,29 @@ const clients: QueryClient[] = []
 
 function RedemptionList() {
   const { refreshTrigger } = useRedemptions()
-  const { data } = useQuery({
-    queryKey: ['redemptions', refreshTrigger],
-    queryFn: () => getRedemptions(),
+  const owner = useAdminTableOwner()
+  const key = ['redemptions', owner, refreshTrigger]
+  const query = useQuery({
+    queryKey: key,
+    enabled: owner !== null,
+    queryFn: ({ signal }) =>
+      readAdminTable(owner, signal, (owned) => getRedemptions({}, owned)),
   })
+  const selection = useAdminTableSelection(
+    owner,
+    key,
+    query.isSuccess &&
+      query.data.success &&
+      !query.isFetching &&
+      !query.isPaused &&
+      !query.isPlaceholderData
+  )
   const { table } = useDataTable({
-    data: data?.data?.items ?? [],
+    data: query.data?.data?.items ?? [],
     columns,
-    enableRowSelection: true,
+    rowSelection: selection.rows,
+    onRowSelectionChange: selection.apply,
+    enableRowSelection: selection.ready,
     getRowId: (row) => String(row.id),
   })
   return (
@@ -70,12 +96,19 @@ function RedemptionList() {
           <input
             type='checkbox'
             checked={row.getIsSelected()}
+            disabled={!selection.ready}
             onChange={row.getToggleSelectedHandler()}
           />
           {row.original.name}
         </label>
       ))}
-      <DataTableBulkActions table={table} />
+      {selection.current && (
+        <DataTableBulkActions
+          key={selection.current.generation}
+          selection={selection.current}
+          table={table}
+        />
+      )}
     </>
   )
 }
@@ -103,10 +136,15 @@ async function setup() {
     defaultOptions: { queries: { retry: false } },
   })
   clients.push(client)
+  const router = createRouter({
+    routeTree: createRootRoute({ component: RedemptionList }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  await router.load()
   render(
     <QueryClientProvider client={client}>
       <RedemptionsProvider>
-        <RedemptionList />
+        <RouterProvider router={router} />
       </RedemptionsProvider>
       <Toaster />
     </QueryClientProvider>
@@ -153,9 +191,9 @@ test('confirmation deletes only selected codes, disables repeat submissions and 
   })
   const originalDelete = remove.getMockImplementation()
   if (!originalDelete) throw new Error('Missing batch delete mock')
-  remove.mockImplementationOnce(async (url, data) => {
+  remove.mockImplementationOnce(async (url, data, config) => {
     await pending
-    return originalDelete(url, data)
+    return originalDelete(url, data, config)
   })
   await user.click(screen.getByRole('checkbox', { name: 'code-11' }))
   await user.click(screen.getByRole('checkbox', { name: 'code-22' }))
@@ -178,9 +216,11 @@ test('confirmation deletes only selected codes, disables repeat submissions and 
     ).not.toBeInTheDocument()
   )
   expect(remove).toHaveBeenCalledOnce()
-  expect(remove).toHaveBeenCalledWith('/api/redemption/batch', {
-    ids: [11, 22],
-  })
+  expect(remove).toHaveBeenCalledWith(
+    '/api/redemption/batch',
+    { ids: [11, 22] },
+    expect.objectContaining({ skipAuthRefresh: true, skipErrorHandler: true })
+  )
   expect(screen.getByRole('checkbox', { name: 'code-33' })).not.toBeChecked()
   expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
   expect(document.body).toHaveTextContent(

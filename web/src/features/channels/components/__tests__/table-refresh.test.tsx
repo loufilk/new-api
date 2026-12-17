@@ -31,6 +31,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
@@ -200,7 +201,9 @@ it('requires a new channel selection after a batch confirmation is retired', asy
     await user.click(
       await screen.findByRole('button', { name: 'Delete selected channels' })
     )
-    return screen.findByRole('button', { name: 'Delete', exact: true })
+    return within(await screen.findByRole('alertdialog')).findByRole('button', {
+      name: /^Delete$/,
+    })
   }
   const stale = await openDelete()
   let release!: () => void

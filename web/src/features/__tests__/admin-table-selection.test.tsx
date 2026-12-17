@@ -42,6 +42,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { useDataTable } from '@/components/data-table'
 import { api } from '@/lib/api'
+import type { RowSelectionState } from '@/lib/console-table'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -106,9 +107,12 @@ function Probe({ page }: { page: number }) {
             type='checkbox'
             checked={selection.rows[id] ?? false}
             disabled={!selection.ready}
-            onChange={(event) =>
-              selection.apply({ [id]: event.target.checked })
-            }
+            onChange={(event) => {
+              const checked = event.currentTarget.checked
+              selection.apply((): RowSelectionState => ({
+                [String(id)]: checked,
+              }))
+            }}
           />
         </label>
       ))}
