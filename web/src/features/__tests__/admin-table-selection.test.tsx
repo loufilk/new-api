@@ -109,9 +109,10 @@ function Probe({ page }: { page: number }) {
             disabled={!selection.ready}
             onChange={(event) => {
               const checked = event.currentTarget.checked
-              selection.apply((): RowSelectionState => ({
-                [String(id)]: checked,
-              }))
+              selection.apply((): RowSelectionState => {
+                if (!checked) return {}
+                return { [String(id)]: true }
+              })
             }}
           />
         </label>
