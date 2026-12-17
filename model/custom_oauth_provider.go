@@ -166,20 +166,30 @@ func IsSlugTaken(slug string, excludeId int) bool {
 	return count > 0
 }
 
+// Slugs are ASCII and must fit both provider records and authentication flows.
+func validateCustomOAuthSlug(slug string) error {
+	if slug == "" {
+		return errors.New("provider slug is required")
+	}
+	if len(slug) > 64 {
+		return errors.New("provider slug must not exceed 64 characters")
+	}
+	for _, c := range slug {
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+			return errors.New("provider slug must contain only lowercase letters, numbers, and hyphens")
+		}
+	}
+	return nil
+}
+
 // validateCustomOAuthProvider validates a custom OAuth provider configuration
 func validateCustomOAuthProvider(provider *CustomOAuthProvider) error {
 	if provider.Name == "" {
 		return errors.New("provider name is required")
 	}
-	if provider.Slug == "" {
-		return errors.New("provider slug is required")
-	}
-	// Slug must be lowercase and contain only alphanumeric characters and hyphens
 	slug := strings.ToLower(provider.Slug)
-	for _, c := range slug {
-		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
-			return errors.New("provider slug must contain only lowercase letters, numbers, and hyphens")
-		}
+	if err := validateCustomOAuthSlug(slug); err != nil {
+		return err
 	}
 	provider.Slug = slug
 	if slug == "google" {

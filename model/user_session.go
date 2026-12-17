@@ -49,6 +49,7 @@ type UserSession struct {
 	PreviousRefreshHash string `json:"-" gorm:"type:varchar(64)"`
 	PreviousValidUntil  int64  `json:"-" gorm:"type:bigint;not null;default:0"`
 	LoginMethod         string `json:"login_method" gorm:"type:varchar(32);not null"`
+	OAuthProviderSlug   string `json:"-" gorm:"column:oauth_provider_slug;type:varchar(64)"`
 	IP                  string `json:"ip" gorm:"type:varchar(64)"`
 	UserAgent           string `json:"user_agent" gorm:"type:text"`
 	CreatedAt           int64  `json:"created_at" gorm:"autoCreateTime;column:created_at;index:idx_user_sessions_user_created,priority:2"`
@@ -64,6 +65,10 @@ func (UserSession) TableName() string {
 
 func (session *UserSession) AfterFind(_ *gorm.DB) error {
 	session.PreviousRefreshHash = strings.TrimSpace(session.PreviousRefreshHash)
+	if session.LoginMethod == "oauth" && session.OAuthProviderSlug != "" {
+		session.LoginMethod += ":" + session.OAuthProviderSlug
+	}
+	session.OAuthProviderSlug = ""
 	return nil
 }
 
@@ -160,7 +165,18 @@ func createUserSessionWithTx(tx *gorm.DB, session *UserSession) error {
 	if session.CreatedAt == 0 {
 		session.CreatedAt = now
 	}
-	return tx.Create(session).Error
+	// Keep the original varchar(32) compatible with older readers and their
+	// migrations. Only long OAuth labels need the additive nullable column.
+	// The caller (including the cache publisher) keeps the complete label.
+	if slug, ok := strings.CutPrefix(session.LoginMethod, "oauth:"); ok && len(session.LoginMethod) > 32 {
+		if validateCustomOAuthSlug(slug) != nil {
+			return ErrUserSessionInvalid
+		}
+		row := *session
+		row.LoginMethod, row.OAuthProviderSlug = "oauth", slug
+		return tx.Create(&row).Error
+	}
+	return tx.Omit("OAuthProviderSlug").Create(session).Error
 }
 
 func publishCreatedUserSession(session *UserSession, cacheDeadline time.Time) error {

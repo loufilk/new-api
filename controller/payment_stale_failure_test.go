@@ -499,7 +499,7 @@ func TestPancakeCreationFailurePreservesSuccessfulWebhook(t *testing.T) {
 				if runStalePaymentFixtureChild(t) {
 					return
 				}
-				db := stalePaymentFixture(t)
+				db := staleWaffoPaymentFixture(t)
 				withPancakeBindingConfig(t, "STORE_SYNTHETIC")
 				t.Setenv("WAFFO_WEBHOOK_PROD_PUBLIC_KEY", string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: publicDER})))
 				oldMerchant, oldPrivate, oldProduct := setting.WaffoPancakeMerchantID, setting.WaffoPancakePrivateKey, setting.WaffoPancakeProductID
