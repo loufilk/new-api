@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { AdminGroupNamesProvider } from '@/components/admin-group-names-provider'
 import { SectionPageLayout } from '@/components/layout'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
@@ -78,8 +79,10 @@ function SubscriptionsContent() {
 
 export function Subscriptions() {
   return (
-    <SubscriptionsProvider>
-      <SubscriptionsContent />
-    </SubscriptionsProvider>
+    <AdminGroupNamesProvider>
+      <SubscriptionsProvider>
+        <SubscriptionsContent />
+      </SubscriptionsProvider>
+    </AdminGroupNamesProvider>
   )
 }

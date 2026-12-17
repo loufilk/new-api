@@ -28,14 +28,16 @@ func GetGroups(c *gin.Context) {
 	for groupName := range ratio_setting.GetGroupRatioCopy() {
 		groupNames = append(groupNames, groupName)
 	}
+	catalog := model.GroupCatalogLabels(groupNames)
 	if err := guard.Finish(); err != nil {
 		common.ApiErrorStatus(c, http.StatusServiceUnavailable, common.NewMessage("Group settings changed or are temporarily unavailable. Retry the request."))
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    groupNames,
+		"success":       true,
+		"message":       "",
+		"data":          groupNames,
+		"group_catalog": catalog,
 	})
 }
 

@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
+import { AdminGroupNamesProvider } from '@/components/admin-group-names-provider'
 import { SectionPageLayout } from '@/components/layout'
 
 import { UsersDeleteDialog } from './components/users-delete-dialog'
@@ -54,8 +55,10 @@ function UsersContent() {
 
 export function Users() {
   return (
-    <UsersProvider>
-      <UsersContent />
-    </UsersProvider>
+    <AdminGroupNamesProvider>
+      <UsersProvider>
+        <UsersContent />
+      </UsersProvider>
+    </AdminGroupNamesProvider>
   )
 }

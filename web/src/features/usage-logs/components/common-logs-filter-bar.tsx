@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/tooltip'
 import { getGroups } from '@/features/users/api'
 import { useMediaQuery } from '@/hooks'
+import { adminGroupOption } from '@/lib/admin-group-names'
 import { getUserGroups } from '@/lib/api'
 import type { Table } from '@/lib/console-table'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -147,7 +148,12 @@ export function CommonLogsFilterBar<TData extends object>(
       : Object.keys(userGroups?.data ?? {})
     return groups
       .filter((group) => group !== 'auto')
-      .map((group) => ({ label: group, value: group }))
+      .map((group) =>
+        adminGroupOption(
+          group,
+          isAdmin ? adminGroups?.group_catalog : undefined
+        )
+      )
   }, [isAdmin, adminGroups, userGroups])
 
   const searchState = useMemo<CommonLogDraft>(() => {

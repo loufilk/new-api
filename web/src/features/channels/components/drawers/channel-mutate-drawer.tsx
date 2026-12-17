@@ -111,6 +111,7 @@ import type { PluginIconInput } from '@/features/task-plugins/lib/plugin-icon'
 import { fromRequestPluginConfigDraft } from '@/features/task-plugins/lib/request-plugins'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useHiddenClickUnlock } from '@/hooks/use-hidden-click-unlock'
+import { adminGroupOption } from '@/lib/admin-group-names'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -807,10 +808,9 @@ export function ChannelMutateDrawer({
   const groupOptions = useMemo(() => {
     if (!groupsData?.data) return []
     const allGroups = new Set([...groupsData.data, ...(currentGroups || [])])
-    return [...allGroups].map((group) => ({
-      value: group,
-      label: group,
-    }))
+    return [...allGroups].map((group) =>
+      adminGroupOption(group, groupsData?.group_catalog)
+    )
   }, [groupsData, currentGroups])
 
   // Parse current models as array
@@ -3782,6 +3782,7 @@ export function ChannelMutateDrawer({
                       <Skeleton className='h-10 w-full' />
                     ) : (
                       <MultiSelect
+                        searchByLabel
                         options={groupOptions}
                         selected={field.value}
                         onChange={field.onChange}

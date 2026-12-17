@@ -83,6 +83,11 @@ import {
 } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toIntlLocale } from '@/i18n/languages'
+import {
+  adminGroupName,
+  adminGroupOption,
+  useAdminGroupCatalog,
+} from '@/lib/admin-group-names'
 import { formatNumber } from '@/lib/format'
 
 import type { GroupRenameMapping } from '../types'
@@ -298,6 +303,7 @@ type GroupNameSelectProps = {
 }
 
 function GroupNameSelect(props: GroupNameSelectProps) {
+  const catalog = useAdminGroupCatalog()
   const options = useMemo(() => {
     if (props.value && !props.options.includes(props.value)) {
       return [props.value, ...props.options]
@@ -307,7 +313,7 @@ function GroupNameSelect(props: GroupNameSelectProps) {
 
   return (
     <Combobox
-      options={options.map((name) => ({ value: name, label: name }))}
+      options={options.map((name) => adminGroupOption(name, catalog))}
       value={props.value}
       onValueChange={(value) => {
         if (value) props.onValueChange(value)
@@ -338,6 +344,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   onRenamesChange,
   onPricingValidityChange,
 }: GroupRatioVisualEditorProps) {
+  const catalog = useAdminGroupCatalog()
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const [detailGroup, setDetailGroup] = useState<string | null>(null)
@@ -512,7 +519,8 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
                   {autoGroupsList.map((group, index) => (
                     <AutoGroupOrderItem
                       key={group}
-                      group={group}
+                      group={adminGroupName(group, catalog)}
+                      value={group}
                       index={index}
                       count={autoGroupsList.length}
                       onMove={handleAutoGroupMove}
@@ -583,6 +591,7 @@ function GroupPricingTable({
   onRenamesChange,
   onPricingValidityChange,
 }: GroupPricingTableProps) {
+  const catalog = useAdminGroupCatalog()
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<GroupPricingRow[]>(() =>
@@ -729,6 +738,10 @@ function GroupPricingTable({
     (row) =>
       !query ||
       row.name.toLowerCase().includes(query) ||
+      (row.originalName &&
+        adminGroupName(row.originalName, catalog)
+          .toLowerCase()
+          .includes(query)) ||
       row.description.toLowerCase().includes(query) ||
       (Object.hasOwn(searchLabels, row.name) &&
         typeof searchLabels[row.name] === 'string' &&
@@ -838,17 +851,28 @@ function GroupPricingTable({
                   cell: (row) =>
                     baseOnly ? (
                       <span className='font-medium break-words'>
-                        {row.name}
+                        {adminGroupName(row.name, catalog)}
                       </span>
                     ) : (
-                      <Input
-                        value={row.name}
-                        aria-label={t('Group name')}
-                        onChange={(event) =>
-                          updateRow(row._id, 'name', event.target.value)
-                        }
-                        aria-invalid={duplicateNames.includes(row.name.trim())}
-                      />
+                      <div className='space-y-1'>
+                        {row.originalName &&
+                          catalog?.[row.originalName]?.label &&
+                          catalog[row.originalName].label !== row.name && (
+                            <span className='font-medium break-words'>
+                              {catalog[row.originalName].label}
+                            </span>
+                          )}
+                        <Input
+                          value={row.name}
+                          aria-label={t('Group name')}
+                          onChange={(event) =>
+                            updateRow(row._id, 'name', event.target.value)
+                          }
+                          aria-invalid={duplicateNames.includes(
+                            row.name.trim()
+                          )}
+                        />
+                      </div>
                     ),
                 },
                 {
@@ -946,7 +970,7 @@ function GroupPricingTable({
                         disabled={!row.name.trim()}
                         aria-label={
                           baseOnly
-                            ? `${t('Details')}: ${row.name}`
+                            ? `${t('Details')}: ${adminGroupName(row.name, catalog)}`
                             : t('Details')
                         }
                       >
@@ -1004,6 +1028,7 @@ function GroupOverrideRules({
   groupGroupRatio,
   onChange,
 }: GroupOverrideRulesProps) {
+  const catalog = useAdminGroupCatalog()
   const { t } = useTranslation()
   const [userGroupDialogOpen, setUserGroupDialogOpen] = useState(false)
   const [userGroupInput, setUserGroupInput] = useState<string | null>(null)
@@ -1154,7 +1179,10 @@ function GroupOverrideRules({
                           />
                         }
                         aria-label={t('Rules for {{group}}', {
-                          group: userGroupData.userGroup,
+                          group: adminGroupName(
+                            userGroupData.userGroup,
+                            catalog
+                          ),
                         })}
                       >
                         <ChevronDown
@@ -1162,7 +1190,7 @@ function GroupOverrideRules({
                           aria-hidden='true'
                         />
                         <span className='min-w-0 truncate font-semibold'>
-                          {userGroupData.userGroup}
+                          {adminGroupName(userGroupData.userGroup, catalog)}
                         </span>
                         {!registryNames.includes(userGroupData.userGroup) && (
                           <AlertTriangle
@@ -1191,7 +1219,10 @@ function GroupOverrideRules({
                           variant='ghost'
                           size='sm'
                           aria-label={t('Remove {{group}}', {
-                            group: userGroupData.userGroup,
+                            group: adminGroupName(
+                              userGroupData.userGroup,
+                              catalog
+                            ),
                           })}
                           onClick={() =>
                             handleUserGroupDelete(userGroupData.userGroup)
@@ -1217,9 +1248,15 @@ function GroupOverrideRules({
                                   <span className='inline-flex max-w-48 items-center gap-1.5'>
                                     <span
                                       className='truncate'
-                                      title={override.targetGroup}
+                                      title={adminGroupName(
+                                        override.targetGroup,
+                                        catalog
+                                      )}
                                     >
-                                      {override.targetGroup}
+                                      {adminGroupName(
+                                        override.targetGroup,
+                                        catalog
+                                      )}
                                     </span>
                                     {!registryNames.includes(
                                       override.targetGroup
@@ -1362,6 +1399,7 @@ function GroupOverrideDialog({
   groupOptions,
   baseRatioByName,
 }: GroupOverrideDialogProps) {
+  const catalog = useAdminGroupCatalog()
   const { t } = useTranslation()
   const [targetGroup, setTargetGroup] = useState<string | null>(
     open ? (editData?.targetGroup ?? null) : null
@@ -1398,7 +1436,7 @@ function GroupOverrideDialog({
         userGroup
           ? t(
               'Configure a custom ratio for "{{userGroup}}" users when using a specific token group.',
-              { userGroup }
+              { userGroup: adminGroupName(userGroup, catalog) }
             )
           : t(
               'Configure a custom ratio for when users use a specific token group.'
@@ -1449,8 +1487,12 @@ function GroupOverrideDialog({
               : t(
                   'Multiplier applied when {{userGroup}} uses {{targetGroup}}',
                   {
-                    userGroup: userGroup || t('this user group'),
-                    targetGroup: targetGroup || t('this token group'),
+                    userGroup: userGroup
+                      ? adminGroupName(userGroup, catalog)
+                      : t('this user group'),
+                    targetGroup: targetGroup
+                      ? adminGroupName(targetGroup, catalog)
+                      : t('this token group'),
                   }
                 )}
           </p>
@@ -1491,6 +1533,7 @@ function parseSpecialGroupKey(rawKey: string): {
 }
 
 function GroupDetailSheet(props: GroupDetailSheetProps) {
+  const catalog = useAdminGroupCatalog()
   const { t } = useTranslation()
   const name = props.groupName
 
@@ -1565,7 +1608,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
         <SheetHeader className={sideDrawerHeaderClassName()}>
           <SheetTitle>
             {t('Group details')}
-            {name ? `: ${name}` : ''}
+            {name ? `: ${adminGroupName(name, catalog)}` : ''}
           </SheetTitle>
           <SheetDescription>
             {t('Everything configured for this group, in one place.')}
@@ -1634,7 +1677,9 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                       className='flex justify-between rounded-md border px-3 py-1.5'
                     >
                       <span>
-                        {t('Users in {{group}}', { group: item.userGroup })}
+                        {t('Users in {{group}}', {
+                          group: adminGroupName(item.userGroup, catalog),
+                        })}
                       </span>
                       <span className='font-medium'>{item.ratio}</span>
                     </li>
@@ -1658,7 +1703,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                     >
                       <span>
                         {t('When billed as {{group}}', {
-                          group: item.targetGroup,
+                          group: adminGroupName(item.targetGroup, catalog),
                         })}
                       </span>
                       <span className='font-medium'>{item.ratio}</span>
@@ -1684,10 +1729,10 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                       <span>
                         {rule.visible
                           ? t('Extra visible to {{group}}', {
-                              group: rule.userGroup,
+                              group: adminGroupName(rule.userGroup, catalog),
                             })
                           : t('Hidden from {{group}}', {
-                              group: rule.userGroup,
+                              group: adminGroupName(rule.userGroup, catalog),
                             })}
                       </span>
                       <StatusBadge

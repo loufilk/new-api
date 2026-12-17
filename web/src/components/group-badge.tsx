@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { marketGroupLabel } from '@/features/pricing/lib/market-groups'
+import { adminGroupName, useAdminGroupCatalog } from '@/lib/admin-group-names'
 import { cn } from '@/lib/utils'
 
 import { StatusBadge, type StatusBadgeProps } from './status-badge'
@@ -92,11 +94,19 @@ export function GroupBadge(props: GroupBadgeProps) {
     ...badgeProps
   } = props
   const groupName = group?.trim()
+  const catalog = useAdminGroupCatalog()
+  // Explicit labels include privacy masks. Never expose a masked group in a tooltip.
+  const namedGroup =
+    labelOverride === undefined && groupName && catalog?.[groupName]?.label
+      ? groupName
+      : undefined
   const isAutoGroup = groupName === 'auto'
   const isEmptyGroup = !groupName
   const isSpecialGroup = isAutoGroup || isEmptyGroup
   const label = getGroupLabel({
-    labelOverride,
+    labelOverride: namedGroup
+      ? marketGroupLabel(namedGroup, catalog)
+      : labelOverride,
     groupName,
     isAutoGroup,
     isEmptyGroup,
@@ -105,6 +115,10 @@ export function GroupBadge(props: GroupBadgeProps) {
 
   const badge = (
     <StatusBadge
+      {...(namedGroup && {
+        title: adminGroupName(namedGroup, catalog),
+        copyText: namedGroup,
+      })}
       {...badgeProps}
       copyable={copyable}
       label={label}

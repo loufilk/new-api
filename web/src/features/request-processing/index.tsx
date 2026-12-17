@@ -55,6 +55,7 @@ import {
   REQUEST_PLUGIN_OPTIONS_QUERY_KEY,
 } from '@/features/task-plugins/lib/request-plugins'
 import type { RequestPluginInstance } from '@/features/task-plugins/types'
+import { AdminGroupCatalog, adminGroupName } from '@/lib/admin-group-names'
 import {
   getServerErrorMessage,
   requireServerSuccess,
@@ -113,6 +114,7 @@ export function RequestProcessing() {
   for (const instance of instances) {
     instanceCounts[instance.plugin] = (instanceCounts[instance.plugin] ?? 0) + 1
   }
+  const catalog = groupsQuery.data?.group_catalog
   const groups = groupsQuery.data?.data ?? []
   const models = modelsQuery.data?.data ?? []
   const busy = listMutation.isPending || editorMutation.isPending
@@ -167,7 +169,9 @@ export function RequestProcessing() {
               let scope = t('Channels only')
               if (instance.global) scope = t('All requests')
               else if (instance.groups.length) {
-                scope = instance.groups.join(', ')
+                scope = instance.groups
+                  .map((id) => adminGroupName(id, catalog))
+                  .join(', ')
               }
               const needsReview = pluginScopeNeedsReview(instance, plugin)
               return (
@@ -308,7 +312,7 @@ export function RequestProcessing() {
   }
 
   return (
-    <>
+    <AdminGroupCatalog value={catalog}>
       <SectionPageLayout>
         <SectionPageLayout.Title>
           {t('Request processing')}
@@ -399,6 +403,6 @@ export function RequestProcessing() {
           )
         }}
       />
-    </>
+    </AdminGroupCatalog>
   )
 }

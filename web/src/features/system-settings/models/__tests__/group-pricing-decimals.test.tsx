@@ -21,6 +21,8 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { assert, expect, test } from 'vitest'
 
+import { AdminGroupCatalog } from '@/lib/admin-group-names'
+
 import { GroupRatioVisualEditor } from '../group-ratio-visual-editor'
 
 function PricingFixture() {
@@ -91,24 +93,39 @@ test.each([
 test('base-rate editing changes only configured group rates, not ACL-only or top-up-only entries', () => {
   const writes: Array<[string, string]> = []
   render(
-    <GroupRatioVisualEditor
-      section='pricing'
-      workspacePanel='pricing'
-      onSectionChange={() => {}}
-      defaultUseAutoGroupField={null}
-      groupRatio='{"default":2}'
-      userUsableGroups='{"private-availability":"Private"}'
-      topupGroupRatio='{"prepaid":0.5}'
-      groupGroupRatio='{}'
-      autoGroups='[]'
-      groupSpecialUsableGroup='{}'
-      maxTokenAutoGroupsField={null}
-      onChange={(field, value) => writes.push([field, value])}
-    />
+    <AdminGroupCatalog
+      value={{
+        default: { label: 'Starter pool' },
+        'private-availability': { label: 'Hidden' },
+      }}
+    >
+      <GroupRatioVisualEditor
+        section='pricing'
+        workspacePanel='pricing'
+        onSectionChange={() => {}}
+        defaultUseAutoGroupField={null}
+        groupRatio='{"default":2}'
+        userUsableGroups='{"private-availability":"Private"}'
+        topupGroupRatio='{"prepaid":0.5}'
+        groupGroupRatio='{}'
+        autoGroups='[]'
+        groupSpecialUsableGroup='{}'
+        maxTokenAutoGroupsField={null}
+        onChange={(field, value) => writes.push([field, value])}
+      />
+    </AdminGroupCatalog>
   )
   const table = within(screen.getByRole('table', { name: 'Pricing groups' }))
   expect(table.queryByText('private-availability')).toBeNull()
   expect(table.queryByText('prepaid')).toBeNull()
+  const search = screen.getByLabelText('Search groups by name or description')
+  for (const term of ['Other', 'Starter', 'default']) {
+    fireEvent.change(search, { target: { value: term } })
+    expect(Boolean(table.queryByText('Starter pool · default'))).toBe(
+      term !== 'Other'
+    )
+  }
+  expect(writes).toEqual([])
   fireEvent.change(table.getByRole('spinbutton', { name: 'Ratio' }), {
     target: { value: '0' },
   })

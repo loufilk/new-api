@@ -22,6 +22,7 @@ import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { AdminGroupNamesProvider } from '@/components/admin-group-names-provider'
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -193,8 +194,10 @@ function DeploymentsSection() {
 
 export function Models() {
   return (
-    <ModelsProvider>
-      <ModelsContent />
-    </ModelsProvider>
+    <AdminGroupNamesProvider>
+      <ModelsProvider>
+        <ModelsContent />
+      </ModelsProvider>
+    </AdminGroupNamesProvider>
   )
 }

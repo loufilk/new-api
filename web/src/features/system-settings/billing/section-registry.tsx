@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { AdminGroupNamesProvider } from '@/components/admin-group-names-provider'
 import { extensionPaymentSettingsSection } from '@/extensions'
 import { parseCurrencyDisplayType } from '@/lib/currency'
 
@@ -124,33 +125,35 @@ const BILLING_SECTIONS = [
     id: 'group-pricing',
     titleKey: 'Group Pricing',
     build: (settings: BillingSettings) => (
-      <GroupPricingWorkspace
-        renderRatio={(panel, active) => (
-          <>
-            <RatioSettingsCard
-              titleKey='Group Pricing'
-              modelDefaults={getModelDefaults(settings)}
-              groupDefaults={getGroupDefaults(settings)}
-              toolPricesDefault={settings['tool_price_setting.prices']}
-              visibleTabs={['groups']}
-              groupWorkspacePanel={panel}
-              groupWorkspaceActive={active}
-            />
-            {panel === 'pricing' && active && <GroupMarketActivityPreview />}
-          </>
-        )}
-        renderCatalog={(panel) => (
-          <>
-            {panel === 'groups' && (
-              <PublicModelLineSettings groupRatios={settings.GroupRatio} />
-            )}
-            <GroupCatalogSettings
-              groupRatios={settings.GroupRatio}
-              panel={panel}
-            />
-          </>
-        )}
-      />
+      <AdminGroupNamesProvider>
+        <GroupPricingWorkspace
+          renderRatio={(panel, active) => (
+            <>
+              <RatioSettingsCard
+                titleKey='Group Pricing'
+                modelDefaults={getModelDefaults(settings)}
+                groupDefaults={getGroupDefaults(settings)}
+                toolPricesDefault={settings['tool_price_setting.prices']}
+                visibleTabs={['groups']}
+                groupWorkspacePanel={panel}
+                groupWorkspaceActive={active}
+              />
+              {panel === 'pricing' && active && <GroupMarketActivityPreview />}
+            </>
+          )}
+          renderCatalog={(panel) => (
+            <>
+              {panel === 'groups' && (
+                <PublicModelLineSettings groupRatios={settings.GroupRatio} />
+              )}
+              <GroupCatalogSettings
+                groupRatios={settings.GroupRatio}
+                panel={panel}
+              />
+            </>
+          )}
+        />
+      </AdminGroupNamesProvider>
     ),
   },
   {

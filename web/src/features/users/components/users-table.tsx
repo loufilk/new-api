@@ -29,6 +29,7 @@ import {
 } from '@/components/data-table'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
+import { adminGroupOption } from '@/lib/admin-group-names'
 import type { OnChangeFn, SortingState } from '@/lib/console-table'
 import {
   createServerError,
@@ -245,10 +246,9 @@ export function UsersTable() {
           {
             columnId: 'group',
             title: t('User Group'),
-            options: (groupsData?.data ?? []).map((group) => ({
-              label: group,
-              value: group,
-            })),
+            options: (groupsData?.data ?? []).map((group) =>
+              adminGroupOption(group, groupsData?.group_catalog)
+            ),
             singleSelect: true,
           },
         ],

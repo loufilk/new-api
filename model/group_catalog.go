@@ -198,6 +198,20 @@ func IsExclusiveGroup(group string) bool {
 	return groups != nil && (*groups)[group].Exclusive
 }
 
+// GroupCatalogLabels returns only the marketplace names for the supplied
+// admin group list. Callers hold the same config read guard for both.
+func GroupCatalogLabels(names []string) map[string]GroupCatalogEntry {
+	labels := make(map[string]GroupCatalogEntry)
+	if groups := groupCatalogRuntime.Load(); groups != nil {
+		for _, name := range names {
+			if label := (*groups)[name].Label; label != "" {
+				labels[name] = GroupCatalogEntry{Label: label}
+			}
+		}
+	}
+	return labels
+}
+
 // GetGroupCatalogProjection attaches only presentation fields for groups the
 // caller is already authorized to see. It never reads or returns grants.
 func GetGroupCatalogProjection(ctx context.Context, allowedGroups map[string]string) (map[string]GroupCatalogEntry, error) {

@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { AxiosRequestConfig } from 'axios'
 
+import type { MarketGroupCatalog } from '@/features/pricing/types'
 import type { PermissionCatalog } from '@/lib/admin-permissions'
 import { api } from '@/lib/api'
 import type { CustomOAuthBinding } from '@/lib/oauth'
@@ -206,7 +207,9 @@ export async function resetUserTwoFA(
 /**
  * Get all available groups
  */
-export async function getGroups(): Promise<ApiResponse<string[]>> {
+export async function getGroups(): Promise<
+  ApiResponse<string[]> & { group_catalog?: MarketGroupCatalog }
+> {
   const res = await api.get('/api/group/')
   return res.data
 }

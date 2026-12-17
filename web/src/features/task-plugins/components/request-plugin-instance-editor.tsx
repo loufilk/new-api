@@ -43,6 +43,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import type { TaskPluginOption } from '@/features/channels/api'
+import { adminGroupOption, useAdminGroupCatalog } from '@/lib/admin-group-names'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveLocalizedText } from '@/lib/localized-text'
 import { resolveModelProvider } from '@/lib/model-provider'
@@ -199,6 +200,7 @@ export function RequestPluginInstanceEditor(
 }
 
 function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
+  const catalog = useAdminGroupCatalog()
   const { t, i18n } = useTranslation()
   const formId = useId()
   const [pluginKey, setPluginKey] = useState(props.instance?.plugin ?? '')
@@ -508,10 +510,10 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
             {scope === 'groups' && (
               <MultiSelect
                 id={`${formId}-groups`}
-                options={props.groups.map((group) => ({
-                  value: group,
-                  label: group,
-                }))}
+                searchByLabel
+                options={props.groups.map((id) =>
+                  adminGroupOption(id, catalog)
+                )}
                 selected={groups}
                 onChange={setGroups}
                 disabled={props.saving}
