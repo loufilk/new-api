@@ -37,7 +37,11 @@ import { ModelsProvider, useModels } from './components/models-provider'
 import { ModelsTable } from './components/models-table'
 import { VendorsTable } from './components/vendors-table'
 import { useModelDeploymentSettings } from './hooks/use-model-deployment-settings'
-import { deploymentsQueryKeys } from './lib'
+import {
+  deploymentListKey,
+  readOwnedDeployment,
+  useDeploymentOwner,
+} from './lib/deployment-session'
 import {
   type ModelsSectionId,
   MODELS_DEFAULT_SECTION,
@@ -153,6 +157,7 @@ function ModelsContent() {
 
 function DeploymentsSection() {
   const queryClient = useQueryClient()
+  const owner = useDeploymentOwner()
   const {
     loading: deploymentLoading,
     loadingPhase,
@@ -165,16 +170,25 @@ function DeploymentsSection() {
 
   // Prefetch deployments list while connection check is in progress.
   useEffect(() => {
-    if (isIoNetEnabled && loadingPhase === 'connection') {
+    if (owner && isIoNetEnabled && loadingPhase === 'connection') {
       const defaultParams = { p: 1, page_size: 10 }
       queryClient.prefetchQuery({
-        queryKey: deploymentsQueryKeys.list(defaultParams),
-        queryFn: async () =>
-          requireServerSuccess(await listDeployments(defaultParams)),
+        queryKey: deploymentListKey(owner, { ...defaultParams, keyword: '' }),
+        gcTime: 30_000,
+        meta: { errorToast: false, redirectOnInternalServerError: false },
+        queryFn: ({ signal }) =>
+          readOwnedDeployment(
+            owner,
+            async (ownedSignal) =>
+              requireServerSuccess(
+                await listDeployments(defaultParams, ownedSignal)
+              ),
+            signal
+          ),
         staleTime: 30 * 1000,
       })
     }
-  }, [isIoNetEnabled, loadingPhase, queryClient])
+  }, [isIoNetEnabled, loadingPhase, queryClient, owner])
 
   return (
     <DeploymentAccessGuard

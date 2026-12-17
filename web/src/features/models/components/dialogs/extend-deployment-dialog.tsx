@@ -16,9 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -27,142 +27,166 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { estimatePrice, extendDeployment, getDeployment } from '../../api'
-import { deploymentsQueryKeys } from '../../lib'
+import {
+  deploymentListPrefix,
+  deploymentLookupKey,
+  deploymentOwnerIsCurrent,
+  requireDeploymentData,
+  requireDeploymentDetails,
+  useDeploymentCheck,
+  writeOwnedDeployment,
+  type DeploymentReadScope,
+} from '../../lib/deployment-session'
 
 function toInt(value: unknown, fallback: number) {
   const n = typeof value === 'number' ? value : Number(value)
   return Number.isFinite(n) ? Math.max(0, Math.round(n)) : fallback
 }
 
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
+async function loadEstimateInputs(
+  deploymentId: string | number,
+  signal: AbortSignal
+) {
+  const details = await requireDeploymentDetails(deploymentId, () =>
+    getDeployment(deploymentId, signal)
+  )
+  const { hardware_id, gpus_per_container, total_containers, locations } =
+    details
+  if (
+    !isPositiveInt(hardware_id) ||
+    !isPositiveInt(gpus_per_container) ||
+    !isPositiveInt(total_containers) ||
+    !Array.isArray(locations) ||
+    !locations.length
+  )
+    throw new Error('Deployment estimate unavailable')
+  const locationIds = locations.map((loc: unknown) =>
+    loc && typeof loc === 'object' && 'id' in loc ? loc.id : undefined
+  )
+  if (!locationIds.every(isPositiveInt))
+    throw new Error('Deployment locations unavailable')
+  return {
+    hardware_id,
+    gpus_per_container,
+    replica_count: total_containers,
+    location_ids: locationIds,
+  }
+}
+
 export function ExtendDeploymentDialog({
   open,
   onOpenChange,
   deploymentId,
+  canDispatch,
+  reportCommandError,
+  scope,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  deploymentId: string | number | null
+  deploymentId: string | number
+  canDispatch: (id: string | number) => boolean
+  reportCommandError: (
+    id: string | number,
+    error: unknown,
+    label: string
+  ) => void
+  scope: DeploymentReadScope
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [hours, setHours] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (open) setHours(1)
-  }, [open])
+  const submitting = useRef(false)
+  const detailsCheck = useDeploymentCheck(
+    scope,
+    deploymentLookupKey(scope, 'extend-details', deploymentId),
+    open && !!deploymentId,
+    (signal) => loadEstimateInputs(deploymentId, signal)
+  )
+  const priceParams = detailsCheck.data
 
-  const { data: detailsRes, isLoading: isLoadingDetails } = useQuery({
-    queryKey: ['deployment-details-for-extend', deploymentId],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (deploymentId ? getDeployment(deploymentId) : null)
-      ),
-    enabled: open && deploymentId !== null,
-  })
-
-  const details = detailsRes?.data
-
-  const priceParams = useMemo(() => {
-    if (!details) return null
-    const hardwareId = toInt(details.hardware_id, 0)
-    const gpusPerContainer = toInt(details.gpus_per_container, 0)
-    const replicaCount = toInt(details.total_containers, 0)
-    const locations = Array.isArray(details.locations) ? details.locations : []
-    const locationIds = locations
-      .map((x) => {
-        if (!x || typeof x !== 'object') return 0
-        return toInt((x as Record<string, unknown>)?.id, 0)
-      })
-      .filter((x) => x > 0)
-
-    if (
-      hardwareId <= 0 ||
-      gpusPerContainer <= 0 ||
-      replicaCount <= 0 ||
-      locationIds.length === 0
-    ) {
-      return null
+  const quote = useDeploymentCheck(
+    scope,
+    deploymentLookupKey(
+      scope,
+      'extension-quote',
+      deploymentId,
+      hours,
+      priceParams
+    ),
+    open && detailsCheck.ready && !!priceParams && hours > 0,
+    async () => {
+      if (!priceParams) throw new Error('Quote unavailable')
+      const data = await requireDeploymentData(() =>
+        estimatePrice({
+          ...priceParams,
+          duration_hours: hours,
+          currency: 'usdc',
+        })
+      )
+      if (
+        data.estimation_valid !== true ||
+        typeof data.estimated_cost !== 'number' ||
+        !Number.isFinite(data.estimated_cost) ||
+        data.estimated_cost < 0 ||
+        typeof data.currency !== 'string' ||
+        data.currency.toLowerCase() !== 'usdc'
+      )
+        throw new Error('Quote unavailable')
+      return `${data.estimated_cost} USDC`
     }
-
-    return {
-      hardware_id: hardwareId,
-      gpus_per_container: gpusPerContainer,
-      replica_count: replicaCount,
-      location_ids: locationIds,
-    }
-  }, [details])
-
-  const {
-    data: priceRes,
-    isLoading: isLoadingPrice,
-    isFetching: isFetchingPrice,
-  } = useQuery({
-    queryKey: ['deployment-extend-price', deploymentId, hours, priceParams],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (priceParams
-          ? estimatePrice({
-              location_ids: priceParams.location_ids,
-              hardware_id: priceParams.hardware_id,
-              gpus_per_container: priceParams.gpus_per_container,
-              replica_count: priceParams.replica_count,
-              duration_hours: hours,
-              currency: 'usdc',
-            })
-          : null)
-      ),
-    enabled: open && Boolean(priceParams) && hours > 0,
-  })
-
-  const priceSummary = useMemo(() => {
-    const data = priceRes?.data
-    if (!data || typeof data !== 'object') return ''
-    const record = data as Record<string, unknown>
-    const breakdown = record.price_breakdown
-    let total: unknown = record.total_cost
-    if (
-      breakdown &&
-      typeof breakdown === 'object' &&
-      !Array.isArray(breakdown)
-    ) {
-      const b = breakdown as Record<string, unknown>
-      total = b.total_cost ?? b.totalCost ?? b.TotalCost ?? total
-    }
-    const currency = record.currency ?? 'USDC'
-    if (total === undefined || total === null) return ''
-    return `${String(total)} ${String(currency).toUpperCase()}`.trim()
-  }, [priceRes])
-
-  const canSubmit = Boolean(deploymentId) && hours > 0 && !isSubmitting
+  )
+  const canSubmit =
+    !!deploymentId &&
+    hours > 0 &&
+    detailsCheck.ready &&
+    quote.ready &&
+    !isSubmitting
 
   const onSubmit = async () => {
-    if (!deploymentId) return
-    const h = toInt(hours, 1)
-    if (h <= 0) {
-      toast.error(t('Please enter a valid duration'))
+    if (
+      !open ||
+      !deploymentId ||
+      submitting.current ||
+      hours <= 0 ||
+      !canDispatch(deploymentId) ||
+      !detailsCheck.current() ||
+      !quote.current()
+    )
       return
-    }
+    submitting.current = true
     setIsSubmitting(true)
     try {
-      const res = await extendDeployment(deploymentId, h)
+      const res = await writeOwnedDeployment(
+        scope,
+        () =>
+          canDispatch(deploymentId) &&
+          detailsCheck.current() &&
+          quote.current(),
+        (config) => extendDeployment(deploymentId, hours, config)
+      )
+      if (!canDispatch(deploymentId)) return
       if (res.success) {
         toast.success(t('Extended successfully'))
-        queryClient.invalidateQueries({
-          queryKey: deploymentsQueryKeys.lists(),
+        void queryClient.invalidateQueries({
+          queryKey: deploymentListPrefix(scope.owner),
         })
-        queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
         onOpenChange(false)
-        return
+      } else {
+        handleServerError(res, t('Extend failed'))
       }
-      handleServerError(res, t('Extend failed'))
-    } catch (err: unknown) {
-      handleServerError(err, t('Extend failed'))
+    } catch (err) {
+      reportCommandError(deploymentId, err, t('Extend failed'))
     } finally {
-      setIsSubmitting(false)
+      submitting.current = false
+      if (deploymentOwnerIsCurrent(scope.owner)) setIsSubmitting(false)
     }
   }
 
@@ -189,9 +213,21 @@ export function ExtendDeploymentDialog({
         </>
       }
     >
-      {isLoadingDetails ? (
+      {detailsCheck.pending ? (
         <div className='flex items-center justify-center py-10'>
           <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
+        </div>
+      ) : !detailsCheck.ready ? (
+        <div role='alert'>
+          {t('Failed to load')}
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={detailsCheck.retry}
+          >
+            {t('Retry')}
+          </Button>
         </div>
       ) : (
         <div className='space-y-4'>
@@ -217,25 +253,28 @@ export function ExtendDeploymentDialog({
 
           <div className='space-y-1'>
             <div className='text-sm font-medium'>{t('Estimated cost')}</div>
-            <div className='text-muted-foreground text-sm'>
-              {(isLoadingPrice || isFetchingPrice) && (
+            <div className='text-muted-foreground text-sm' role='status'>
+              {quote.pending ? (
                 <span className='inline-flex items-center gap-2'>
                   <Loader2 className='h-4 w-4 animate-spin' />
                   {t('Calculating...')}
                 </span>
+              ) : quote.ready ? (
+                quote.data
+              ) : (
+                <>
+                  {t('Unable to estimate price for this deployment.')}
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='outline'
+                    onClick={priceParams ? quote.retry : detailsCheck.retry}
+                  >
+                    {t('Retry')}
+                  </Button>
+                </>
               )}
-              {!(isLoadingPrice || isFetchingPrice) &&
-                priceParams &&
-                (priceSummary || t('Not available'))}
-              {!(isLoadingPrice || isFetchingPrice) &&
-                !priceParams &&
-                t('Not available')}
             </div>
-            {!priceParams ? (
-              <div className='text-muted-foreground text-xs'>
-                {t('Unable to estimate price for this deployment.')}
-              </div>
-            ) : null}
           </div>
         </div>
       )}

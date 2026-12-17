@@ -17,12 +17,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { getRouteApi, useLocation, useRouter } from '@tanstack/react-router'
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  useRef,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { DataTablePage, useDataTable } from '@/components/data-table'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,14 +41,27 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { useAdminListState } from '@/features/admin-list-error'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorStatus,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 
 import { deleteDeployment, listDeployments, searchDeployments } from '../api'
 import { getDeploymentStatusOptions } from '../constants'
-import { deploymentsQueryKeys } from '../lib'
+import {
+  deploymentListKey,
+  deploymentListPrefix,
+  deploymentOwnerIsCurrent,
+  newDeploymentReadScope,
+  readOwnedDeployment,
+  useDeploymentOwner,
+  writeOwnedDeployment,
+  type DeploymentReadScope,
+} from '../lib/deployment-session'
 import type { Deployment } from '../types'
 import { useDeploymentsColumns } from './deployments-columns'
 import { ExtendDeploymentDialog } from './dialogs/extend-deployment-dialog'
@@ -50,6 +71,14 @@ import { ViewDetailsDialog } from './dialogs/view-details-dialog'
 import { ViewLogsDialog } from './dialogs/view-logs-dialog'
 
 const route = getRouteApi('/_authenticated/model-management/$section')
+
+type DeploymentCommand = {
+  kind: 'update' | 'extend' | 'rename' | 'delete' | 'details' | 'logs'
+  row: Deployment
+  snapshot: object
+  scope: DeploymentReadScope
+  locationHref: string
+}
 
 export function DeploymentsTable() {
   const { t } = useTranslation()
@@ -88,114 +117,192 @@ export function DeploymentsTable() {
       ? statusFilter[0]
       : undefined
 
-  // Dialog state
-  const [logsOpen, setLogsOpen] = useState(false)
-  const [logsDeploymentId, setLogsDeploymentId] = useState<
-    string | number | null
-  >(null)
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const [detailsDeploymentId, setDetailsDeploymentId] = useState<
-    string | number | null
-  >(null)
-  const [updateOpen, setUpdateOpen] = useState(false)
-  const [updateDeploymentId, setUpdateDeploymentId] = useState<
-    string | number | null
-  >(null)
-  const [extendOpen, setExtendOpen] = useState(false)
-  const [extendDeploymentId, setExtendDeploymentId] = useState<
-    string | number | null
-  >(null)
-  const [renameOpen, setRenameOpen] = useState(false)
-  const [renameDeploymentId, setRenameDeploymentId] = useState<
-    string | number | null
-  >(null)
-  const [renameCurrentName, setRenameCurrentName] = useState<string>('')
+  const router = useRouter()
+  const locationHref = useLocation({ select: (location) => location.href })
+  const owner = useDeploymentOwner()
+  const [command, setCommand] = useState<DeploymentCommand | null>(null)
+  const activeRef = useRef<DeploymentCommand | null>(null)
+  const deleteInFlight = useRef<DeploymentCommand | null>(null)
+  const [deleting, setDeleting] = useState<DeploymentCommand | null>(null)
+  const listKey = deploymentListKey(owner, {
+    keyword,
+    status: activeStatus,
+    p: pagination.pageIndex + 1,
+    page_size: pagination.pageSize,
+  })
 
-  // Delete confirm
-  const [deleteOpen, setDeleteOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<Deployment | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
-
-  const { data, isLoading, isFetching } = useQuery({
-    queryKey: deploymentsQueryKeys.list({
-      keyword,
-      status: activeStatus,
-      p: pagination.pageIndex + 1,
-      page_size: pagination.pageSize,
-    }),
-    queryFn: async () => {
-      if (keyword.trim()) {
-        return requireServerSuccess(
-          await searchDeployments({
-            keyword,
+  const listQuery = useQuery({
+    meta: { errorToast: false, redirectOnInternalServerError: false },
+    queryKey: listKey,
+    enabled: owner !== null,
+    gcTime: 30_000,
+    queryFn: ({ signal }) =>
+      readOwnedDeployment(
+        owner,
+        async (ownedSignal) => {
+          const paging = {
             status: activeStatus,
             p: pagination.pageIndex + 1,
             page_size: pagination.pageSize,
-          })
-        )
-      }
-      return requireServerSuccess(
-        await listDeployments({
-          status: activeStatus,
-          p: pagination.pageIndex + 1,
-          page_size: pagination.pageSize,
-        })
-      )
-    },
-    placeholderData: (prev) => prev,
+          }
+          return requireServerSuccess(
+            keyword.trim()
+              ? await searchDeployments({ ...paging, keyword }, ownedSignal)
+              : await listDeployments(paging, ownedSignal)
+          )
+        },
+        signal
+      ),
   })
+  const { data, isLoading, isFetching, error } = useAdminListState(
+    listQuery,
+    'response'
+  )
 
   const deployments = data?.data?.items || []
   const totalCount = data?.data?.total || 0
 
+  // A query state object identifies one resolution of one list key. React
+  // Query replaces it on fetch, invalidation and success, even if identical
+  // rows are structurally shared. Watch it while a command is open.
+  const readSnapshot = () => queryClient.getQueryState(listKey)
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      if (!command) return () => {}
+      return queryClient.getQueryCache().subscribe(notify)
+    },
+    [command, queryClient]
+  )
+  const snapshot = useSyncExternalStore(subscribe, readSnapshot, readSnapshot)
+  const ready =
+    !isLoading &&
+    snapshot?.status === 'success' &&
+    snapshot.fetchStatus === 'idle' &&
+    !snapshot.isInvalidated &&
+    snapshot.data === data &&
+    snapshot.dataUpdatedAt === listQuery.dataUpdatedAt
+  const active =
+    ready &&
+    command &&
+    command.scope.owner === owner &&
+    command.locationHref === locationHref &&
+    command.snapshot === snapshot &&
+    deployments.includes(command.row)
+      ? command
+      : null
+  // A filter round-trip or retry must never reopen a retired confirmation.
+  if (command && !active) setCommand(null)
+  useLayoutEffect(() => {
+    activeRef.current = active
+    return () => {
+      activeRef.current = null
+    }
+  }, [active])
+
+  function openCommand(kind: DeploymentCommand['kind'], id: Deployment['id']) {
+    if (
+      !ready ||
+      !snapshot ||
+      owner === null ||
+      !deploymentOwnerIsCurrent(owner) ||
+      router.latestLocation.href !== locationHref ||
+      readSnapshot() !== snapshot
+    )
+      return
+    const row = deployments.find((item) => item.id === id)
+    if (row)
+      setCommand({
+        kind,
+        row,
+        snapshot,
+        locationHref,
+        scope: newDeploymentReadScope(owner),
+      })
+  }
+
+  function onCommandOpenChange(open: boolean) {
+    if (open || !active || activeRef.current !== active) return
+    activeRef.current = null
+    setCommand(null)
+  }
+
+  function canDispatch(id: Deployment['id']) {
+    return (
+      !!active &&
+      activeRef.current === active &&
+      active.row.id === id &&
+      deploymentOwnerIsCurrent(active.scope.owner) &&
+      router.latestLocation.href === active.locationHref &&
+      readSnapshot() === active.snapshot
+    )
+  }
+
+  function reportCommandError(
+    id: Deployment['id'],
+    error: unknown,
+    label: string
+  ) {
+    if (!active || !canDispatch(id)) return
+    if (getServerErrorStatus(error) === 401) {
+      // The command is retired. Only the read may refresh authentication.
+      // A new write requires a new selection and confirmation.
+      onCommandOpenChange(false)
+      toast.error(t('Unauthorized'), {
+        description: t('Refresh the list and try again.'),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: deploymentListPrefix(active.scope.owner),
+      })
+      return
+    }
+    handleServerError(error, label)
+  }
+
+  const deleteTarget = active?.kind === 'delete' ? active.row : null
+  const isDeleting = !!active && deleting === active
   const handleDelete = async () => {
-    if (!deleteTarget) return
-    setIsDeleting(true)
+    if (
+      !active ||
+      !deleteTarget ||
+      deleteInFlight.current === active ||
+      !canDispatch(deleteTarget.id)
+    )
+      return
+    deleteInFlight.current = active
+    setDeleting(active)
     try {
-      const res = await deleteDeployment(deleteTarget.id)
+      const res = await writeOwnedDeployment(
+        active.scope,
+        () => canDispatch(deleteTarget.id),
+        (config) => deleteDeployment(deleteTarget.id, config)
+      )
+      if (!canDispatch(deleteTarget.id)) return
       if (res?.success) {
         toast.success(t('Deleted successfully'))
         queryClient.invalidateQueries({
-          queryKey: deploymentsQueryKeys.lists(),
+          queryKey: deploymentListPrefix(active.scope.owner),
         })
       } else {
         handleServerError(res, t('Delete failed'))
       }
     } catch (err) {
-      handleServerError(err, t('Delete failed'))
+      reportCommandError(deleteTarget.id, err, t('Delete failed'))
     } finally {
-      setIsDeleting(false)
-      setDeleteOpen(false)
-      setDeleteTarget(null)
+      if (deleteInFlight.current === active) deleteInFlight.current = null
+      if (deploymentOwnerIsCurrent(active.scope.owner)) {
+        setDeleting((pending) => (pending === active ? null : pending))
+        onCommandOpenChange(false)
+      }
     }
   }
 
   const columns = useDeploymentsColumns({
-    onViewLogs: (id) => {
-      setLogsDeploymentId(id)
-      setLogsOpen(true)
-    },
-    onViewDetails: (id) => {
-      setDetailsDeploymentId(id)
-      setDetailsOpen(true)
-    },
-    onUpdateConfig: (id) => {
-      setUpdateDeploymentId(id)
-      setUpdateOpen(true)
-    },
-    onExtend: (id) => {
-      setExtendDeploymentId(id)
-      setExtendOpen(true)
-    },
-    onRename: (id, currentName) => {
-      setRenameCurrentName(currentName)
-      setRenameDeploymentId(id)
-      setRenameOpen(true)
-    },
-    onDelete: (deployment) => {
-      setDeleteTarget(deployment)
-      setDeleteOpen(true)
-    },
+    onViewLogs: (id) => openCommand('logs', id),
+    onViewDetails: (id) => openCommand('details', id),
+    onUpdateConfig: (id) => openCommand('update', id),
+    onExtend: (id) => openCommand('extend', id),
+    onRename: (id) => openCommand('rename', id),
+    onDelete: (deployment) => openCommand('delete', deployment.id),
   })
 
   const { table } = useDataTable({
@@ -220,6 +327,14 @@ export function DeploymentsTable() {
       value: opt.value,
     }))
   }, [t])
+
+  if (owner === null)
+    return (
+      <Alert variant='destructive'>
+        <AlertDescription>{t('Permission denied')}</AlertDescription>
+      </Alert>
+    )
+  if (error) return error
 
   return (
     <>
@@ -248,82 +363,95 @@ export function DeploymentsTable() {
         }}
       />
 
-      <ViewLogsDialog
-        open={logsOpen}
-        onOpenChange={(open) => {
-          setLogsOpen(open)
-          if (!open) setLogsDeploymentId(null)
-        }}
-        deploymentId={logsDeploymentId}
-      />
-
-      <ViewDetailsDialog
-        open={detailsOpen}
-        onOpenChange={(open) => {
-          setDetailsOpen(open)
-          if (!open) setDetailsDeploymentId(null)
-        }}
-        deploymentId={detailsDeploymentId}
-      />
-
-      <UpdateConfigDialog
-        open={updateOpen}
-        onOpenChange={(open) => {
-          setUpdateOpen(open)
-          if (!open) setUpdateDeploymentId(null)
-        }}
-        deploymentId={updateDeploymentId}
-      />
-
-      <ExtendDeploymentDialog
-        open={extendOpen}
-        onOpenChange={(open) => {
-          setExtendOpen(open)
-          if (!open) setExtendDeploymentId(null)
-        }}
-        deploymentId={extendDeploymentId}
-      />
-
-      <RenameDeploymentDialog
-        open={renameOpen}
-        onOpenChange={(open) => {
-          setRenameOpen(open)
-          if (!open) setRenameDeploymentId(null)
-        }}
-        deploymentId={renameDeploymentId}
-        currentName={renameCurrentName}
-      />
-
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('Confirm delete')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t(
-                'Are you sure you want to delete deployment "{{name}}"? This action cannot be undone.',
-                {
-                  name:
-                    deleteTarget?.container_name ||
-                    deleteTarget?.deployment_name ||
-                    deleteTarget?.id,
-                }
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>
-              {t('Cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              disabled={isDeleting}
-              variant='destructive'
-            >
-              {isDeleting ? t('Deleting...') : t('Delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {active?.kind === 'logs' && (
+        <ViewLogsDialog
+          key={active.scope.generation}
+          open
+          scope={active.scope}
+          deploymentId={active.row.id}
+          onOpenChange={onCommandOpenChange}
+        />
+      )}
+      {active?.kind === 'details' && (
+        <ViewDetailsDialog
+          key={active.scope.generation}
+          open
+          scope={active.scope}
+          deploymentId={active.row.id}
+          onOpenChange={onCommandOpenChange}
+        />
+      )}
+      {active?.kind === 'update' && (
+        <UpdateConfigDialog
+          key={active.scope.generation}
+          scope={active.scope}
+          open
+          deploymentId={active.row.id}
+          onOpenChange={onCommandOpenChange}
+          canDispatch={canDispatch}
+          reportCommandError={reportCommandError}
+        />
+      )}
+      {active?.kind === 'extend' && (
+        <ExtendDeploymentDialog
+          key={active.scope.generation}
+          scope={active.scope}
+          open
+          deploymentId={active.row.id}
+          onOpenChange={onCommandOpenChange}
+          canDispatch={canDispatch}
+          reportCommandError={reportCommandError}
+        />
+      )}
+      {active?.kind === 'rename' && (
+        <RenameDeploymentDialog
+          key={active.scope.generation}
+          scope={active.scope}
+          open
+          deploymentId={active.row.id}
+          currentName={
+            active.row.container_name ||
+            active.row.deployment_name ||
+            active.row.name ||
+            ''
+          }
+          onOpenChange={onCommandOpenChange}
+          canDispatch={canDispatch}
+          reportCommandError={reportCommandError}
+        />
+      )}
+      {deleteTarget && (
+        <AlertDialog open onOpenChange={onCommandOpenChange}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('Confirm delete')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t(
+                  'Are you sure you want to delete deployment "{{name}}"? This action cannot be undone.',
+                  {
+                    name:
+                      deleteTarget?.container_name ||
+                      deleteTarget?.deployment_name ||
+                      deleteTarget?.id,
+                  }
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>
+                {t('Cancel')}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDelete}
+                disabled={isDeleting}
+                variant='destructive'
+              >
+                {isDeleting ? t('Deleting...') : t('Delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   )
 }

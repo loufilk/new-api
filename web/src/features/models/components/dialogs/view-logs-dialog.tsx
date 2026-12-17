@@ -55,17 +55,25 @@ import { Switch } from '@/components/ui/switch'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getDeploymentLogs, listDeploymentContainers } from '../../api'
+import {
+  deploymentLookupKey,
+  deploymentOwnerIsCurrent,
+  readOwnedDeployment,
+  type DeploymentReadScope,
+} from '../../lib/deployment-session'
 
 interface ViewLogsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   deploymentId: string | number | null
+  scope: DeploymentReadScope
 }
 
 export function ViewLogsDialog({
   open,
   onOpenChange,
   deploymentId,
+  scope,
 }: ViewLogsDialogProps) {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -80,12 +88,21 @@ export function ViewLogsDialog({
     refetch: refetchContainers,
     isFetching: isFetchingContainers,
   } = useQuery({
-    queryKey: ['deployment-containers', deploymentId],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (deploymentId ? listDeploymentContainers(deploymentId) : null)
+    queryKey: deploymentLookupKey(scope, 'deployment-containers', deploymentId),
+    queryFn: ({ signal }) =>
+      readOwnedDeployment(
+        scope.owner,
+        async (ownedSignal) =>
+          requireServerSuccess(
+            deploymentId
+              ? await listDeploymentContainers(deploymentId, ownedSignal)
+              : null
+          ),
+        signal
       ),
-    enabled: open && deploymentId !== null,
+    enabled:
+      open && deploymentId !== null && deploymentOwnerIsCurrent(scope.owner),
+    gcTime: 0,
   })
 
   const containers = useMemo(() => {
@@ -120,18 +137,34 @@ export function ViewLogsDialog({
     refetch: refetchLogs,
     isFetching: isFetchingLogs,
   } = useQuery({
-    queryKey: ['deployment-logs', deploymentId, containerId, stream],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (deploymentId && containerId
-          ? getDeploymentLogs(deploymentId, {
-              container_id: containerId,
-              stream,
-              limit: 500,
-            })
-          : null)
+    queryKey: deploymentLookupKey(
+      scope,
+      'deployment-logs',
+      deploymentId,
+      containerId,
+      stream
+    ),
+    queryFn: ({ signal }) =>
+      readOwnedDeployment(
+        scope.owner,
+        async (ownedSignal) =>
+          requireServerSuccess(
+            deploymentId && containerId
+              ? await getDeploymentLogs(
+                  deploymentId,
+                  { container_id: containerId, stream, limit: 500 },
+                  ownedSignal
+                )
+              : null
+          ),
+        signal
       ),
-    enabled: open && deploymentId !== null && Boolean(containerId),
+    enabled:
+      open &&
+      deploymentId !== null &&
+      Boolean(containerId) &&
+      deploymentOwnerIsCurrent(scope.owner),
+    gcTime: 0,
     refetchInterval: open && autoRefresh ? 5000 : false,
   })
 
@@ -161,7 +194,7 @@ export function ViewLogsDialog({
   }, [logLines, autoScroll])
 
   const handleDownload = () => {
-    if (!logsText.trim()) return
+    if (!deploymentOwnerIsCurrent(scope.owner) || !logsText.trim()) return
     const blob = new Blob([logsText], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')

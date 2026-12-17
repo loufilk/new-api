@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { api } from '@/lib/api'
+import { api, type ApiRequestConfig } from '@/lib/api'
 
 import type {
   GetModelsParams,
@@ -398,12 +398,18 @@ export async function testDeploymentConnectionWithKey(
 /**
  * List deployments
  */
-export async function listDeployments(params: {
-  p?: number
-  page_size?: number
-  status?: string
-}): Promise<ListDeploymentsResponse> {
-  const res = await api.get('/api/deployments/', { params })
+export async function listDeployments(
+  params: {
+    p?: number
+    page_size?: number
+    status?: string
+  },
+  signal?: AbortSignal
+): Promise<ListDeploymentsResponse> {
+  const res = await api.get('/api/deployments/', {
+    params,
+    ...(signal && { signal }),
+  })
   return res.data
 }
 
@@ -413,25 +419,35 @@ export async function listDeployments(params: {
  * Backend exposes a dedicated `/api/deployments/search` route that supports
  * filtering by keyword (and status). Use this when keyword is provided.
  */
-export async function searchDeployments(params: {
-  p?: number
-  page_size?: number
-  status?: string
-  keyword?: string
-}): Promise<ListDeploymentsResponse> {
-  const res = await api.get('/api/deployments/search', { params })
+export async function searchDeployments(
+  params: {
+    p?: number
+    page_size?: number
+    status?: string
+    keyword?: string
+  },
+  signal?: AbortSignal
+): Promise<ListDeploymentsResponse> {
+  const res = await api.get('/api/deployments/search', {
+    params,
+    ...(signal && { signal }),
+  })
   return res.data
 }
 
 /**
  * Get deployment details
  */
-export async function getDeployment(id: string | number): Promise<{
+export async function getDeployment(
+  id: string | number,
+  signal?: AbortSignal
+): Promise<{
   success: boolean
   message?: string
   data?: Record<string, unknown>
 }> {
-  const res = await api.get(`/api/deployments/${id}`)
+  const url = `/api/deployments/${id}`
+  const res = signal ? await api.get(url, { signal }) : await api.get(url)
   return res.data
 }
 
@@ -439,7 +455,8 @@ export async function getDeployment(id: string | number): Promise<{
  * List deployment containers
  */
 export async function listDeploymentContainers(
-  deploymentId: string | number
+  deploymentId: string | number,
+  signal?: AbortSignal
 ): Promise<{
   success: boolean
   message?: string
@@ -448,7 +465,8 @@ export async function listDeploymentContainers(
     containers?: Array<Record<string, unknown>>
   }
 }> {
-  const res = await api.get(`/api/deployments/${deploymentId}/containers`)
+  const url = `/api/deployments/${deploymentId}/containers`
+  const res = signal ? await api.get(url, { signal }) : await api.get(url)
   return res.data
 }
 
@@ -473,9 +491,11 @@ export async function getDeploymentContainerDetails(
  * Delete deployment
  */
 export async function deleteDeployment(
-  id: string | number
+  id: string | number,
+  config?: ApiRequestConfig
 ): Promise<{ success: boolean; message?: string }> {
-  const res = await api.delete(`/api/deployments/${id}`)
+  const url = `/api/deployments/${id}`
+  const res = config ? await api.delete(url, config) : await api.delete(url)
   return res.data
 }
 
@@ -493,9 +513,13 @@ export async function getDeploymentLogs(
     follow?: boolean
     start_time?: string
     end_time?: string
-  }
+  },
+  signal?: AbortSignal
 ): Promise<{ success: boolean; message?: string; data?: string }> {
-  const res = await api.get(`/api/deployments/${deploymentId}/logs`, { params })
+  const res = await api.get(`/api/deployments/${deploymentId}/logs`, {
+    params,
+    ...(signal && { signal }),
+  })
   return res.data
 }
 
@@ -625,7 +649,8 @@ export async function updateDeployment(
     registry_secret?: string
     args?: string[]
     command?: string
-  }
+  },
+  config?: ApiRequestConfig
 ): Promise<{
   success: boolean
   message?: string
@@ -635,7 +660,10 @@ export async function updateDeployment(
   if (data.traffic_port === null) {
     delete payload.traffic_port
   }
-  const res = await api.put(`/api/deployments/${id}`, payload)
+  const url = `/api/deployments/${id}`
+  const res = config
+    ? await api.put(url, payload, config)
+    : await api.put(url, payload)
   return res.data
 }
 
@@ -644,13 +672,17 @@ export async function updateDeployment(
  */
 export async function updateDeploymentName(
   id: string | number,
-  name: string
+  name: string,
+  config?: ApiRequestConfig
 ): Promise<{
   success: boolean
   message?: string
   data?: Record<string, unknown>
 }> {
-  const res = await api.put(`/api/deployments/${id}/name`, { name })
+  const url = `/api/deployments/${id}/name`
+  const res = config
+    ? await api.put(url, { name }, config)
+    : await api.put(url, { name })
   return res.data
 }
 
@@ -659,28 +691,35 @@ export async function updateDeploymentName(
  */
 export async function extendDeployment(
   id: string | number,
-  durationHours: number
+  durationHours: number,
+  config?: ApiRequestConfig
 ): Promise<{
   success: boolean
   message?: string
   data?: Record<string, unknown>
 }> {
-  const res = await api.post(`/api/deployments/${id}/extend`, {
-    duration_hours: durationHours,
-  })
+  const url = `/api/deployments/${id}/extend`
+  const payload = { duration_hours: durationHours }
+  const res = config
+    ? await api.post(url, payload, config)
+    : await api.post(url, payload)
   return res.data
 }
 
 /**
  * Check cluster name availability
  */
-export async function checkClusterNameAvailability(name: string): Promise<{
+export async function checkClusterNameAvailability(
+  name: string,
+  signal?: AbortSignal
+): Promise<{
   success: boolean
   message?: string
   data?: { available?: boolean; name?: string }
 }> {
   const res = await api.get('/api/deployments/check-name', {
     params: { name },
+    ...(signal && { signal }),
   })
   return res.data
 }

@@ -17,9 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -43,10 +43,16 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getDeployment, updateDeployment } from '../../api'
-import { deploymentsQueryKeys } from '../../lib'
+import {
+  deploymentListPrefix,
+  deploymentLookupKey,
+  requireDeploymentDetails,
+  useDeploymentCheck,
+  writeOwnedDeployment,
+  type DeploymentReadScope,
+} from '../../lib/deployment-session'
 
 const schema = z.object({
   image_url: z.string().optional(),
@@ -78,14 +84,80 @@ function normalizeJsonObject(input?: string) {
   ) as Record<string, string>
 }
 
+function canonicalJson(value: object) {
+  return JSON.stringify(value, (_key, entry: unknown) =>
+    entry && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.fromEntries(
+          Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        )
+      : entry
+  )
+}
+
+function buildEnvUpdate(input: string | undefined, original: object) {
+  if (!input?.trim()) return undefined
+  const parsed: unknown = JSON.parse(input)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw new Error('Invalid environment values')
+  if (canonicalJson(parsed) === canonicalJson(original)) return undefined
+  // The write API accepts a dictionary of strings. Never silently coerce
+  // values from an existing configuration into that narrower contract.
+  if (!Object.values(parsed).every((value) => typeof value === 'string'))
+    throw new Error('Invalid environment values')
+  return parsed as Record<string, string>
+}
+
+async function loadConfig(deploymentId: string | number, signal: AbortSignal) {
+  const details = await requireDeploymentDetails(deploymentId, () =>
+    getDeployment(deploymentId, signal)
+  )
+  const raw = details.container_config
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    throw new Error('Deployment configuration unavailable')
+  const config = raw as Record<string, unknown>
+  const { image_url, traffic_port, entrypoint, env_variables } = config
+  if (
+    typeof image_url !== 'string' ||
+    typeof traffic_port !== 'number' ||
+    !Number.isInteger(traffic_port) ||
+    traffic_port < 0 ||
+    traffic_port > 65535 ||
+    (entrypoint !== null &&
+      (!Array.isArray(entrypoint) ||
+        !entrypoint.every((v) => typeof v === 'string'))) ||
+    (env_variables !== null &&
+      (!env_variables ||
+        typeof env_variables !== 'object' ||
+        Array.isArray(env_variables)))
+  ) {
+    throw new Error('Deployment configuration unavailable')
+  }
+  return {
+    imageUrl: image_url,
+    trafficPort: traffic_port || undefined,
+    entrypoint: entrypoint ?? [],
+    env: env_variables ?? {},
+  }
+}
+
 export function UpdateConfigDialog({
   open,
   onOpenChange,
   deploymentId,
+  canDispatch,
+  reportCommandError,
+  scope,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  deploymentId: string | number | null
+  deploymentId: string | number
+  canDispatch: (id: string | number) => boolean
+  reportCommandError: (
+    id: string | number,
+    error: unknown,
+    label: string
+  ) => void
+  scope: DeploymentReadScope
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -105,57 +177,38 @@ export function UpdateConfigDialog({
     },
   })
 
-  const { data: detailsRes, isLoading } = useQuery({
-    queryKey: ['deployment-details-for-update', deploymentId],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (deploymentId ? getDeployment(deploymentId) : null)
-      ),
-    enabled: open && deploymentId !== null,
-  })
-
-  const details = detailsRes?.data
+  const detailsCheck = useDeploymentCheck(
+    scope,
+    deploymentLookupKey(scope, 'update-details', deploymentId),
+    open && !!deploymentId,
+    (signal) => loadConfig(deploymentId, signal)
+  )
+  const details = detailsCheck.data
+  const [hydrated, setHydrated] = useState<typeof details>()
+  const submitting = useRef(false)
+  const { isDirty } = form.formState
+  const canSave = !!details && details === hydrated && detailsCheck.ready
+  const conflict = !!details && !!hydrated && details !== hydrated && isDirty
 
   useEffect(() => {
-    if (!open || !details) return
-    const containerConfig =
-      details.container_config && typeof details.container_config === 'object'
-        ? (details.container_config as Record<string, unknown>)
-        : {}
-    const imageUrl =
-      typeof containerConfig.image_url === 'string'
-        ? containerConfig.image_url
-        : ''
-    const trafficPort =
-      typeof containerConfig.traffic_port === 'number'
-        ? containerConfig.traffic_port
-        : undefined
-    const entrypointArr = Array.isArray(containerConfig.entrypoint)
-      ? (containerConfig.entrypoint as unknown[])
-          .map((x) => (typeof x === 'string' ? x : ''))
-          .filter(Boolean)
-      : []
-    const envVars =
-      containerConfig.env_variables &&
-      typeof containerConfig.env_variables === 'object' &&
-      !Array.isArray(containerConfig.env_variables)
-        ? (containerConfig.env_variables as Record<string, unknown>)
-        : {}
-
+    if (!open || !details || details === hydrated || conflict) return
     form.reset({
-      image_url: imageUrl,
-      traffic_port: trafficPort,
-      entrypoint: entrypointArr.join(' '),
+      image_url: details.imageUrl,
+      traffic_port: details.trafficPort,
+      entrypoint: details.entrypoint.join(' '),
       args: '',
       command: '',
       registry_username: '',
       registry_secret: '',
-      env_json: Object.keys(envVars).length
-        ? JSON.stringify(envVars, null, 2)
+      env_json: Object.keys(details.env).length
+        ? JSON.stringify(details.env, null, 2)
         : '',
       secret_env_json: '',
     })
-  }, [open, details, form])
+    // Do not enable submit until the successful details snapshot populated the draft.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHydrated(details)
+  }, [open, details, hydrated, conflict, form])
 
   const title = useMemo(
     () =>
@@ -166,16 +219,35 @@ export function UpdateConfigDialog({
   )
 
   const onSubmit = async (values: Values) => {
-    if (!deploymentId) return
+    if (
+      !open ||
+      !deploymentId ||
+      submitting.current ||
+      !details ||
+      !canSave ||
+      !detailsCheck.current() ||
+      !canDispatch(deploymentId)
+    )
+      return
+    let env_variables: Record<string, string> | undefined
     try {
-      const env_variables = normalizeJsonObject(values.env_json)
+      env_variables = buildEnvUpdate(values.env_json, details.env)
+    } catch {
+      // Parser errors can contain a snippet of the form; keep them local and generic.
+      form.setError('env_json', {
+        message: t('Invalid JSON format or values out of allowed range'),
+      })
+      return
+    }
+    try {
       const secret_env_variables = normalizeJsonObject(values.secret_env_json)
-      const entrypoint = values.entrypoint
-        ? values.entrypoint
-            .split(' ')
-            .map((x) => x.trim())
-            .filter(Boolean)
-        : undefined
+      // The display joins argv for editing. Resending that display as a
+      // split array would corrupt unchanged arguments that contain spaces.
+      const entrypointText = values.entrypoint?.trim()
+      const entrypoint =
+        entrypointText && entrypointText !== details.entrypoint.join(' ').trim()
+          ? entrypointText.split(' ').map((x) => x.trim()).filter(Boolean)
+          : undefined
       const args = values.args
         ? values.args
             .split(' ')
@@ -183,7 +255,9 @@ export function UpdateConfigDialog({
             .filter(Boolean)
         : undefined
 
-      const res = await updateDeployment(deploymentId, {
+      if (!detailsCheck.current() || !canDispatch(deploymentId)) return
+      submitting.current = true
+      const payload = {
         image_url: values.image_url?.trim() || undefined,
         traffic_port:
           typeof values.traffic_port === 'number'
@@ -196,21 +270,27 @@ export function UpdateConfigDialog({
         ...(args?.length ? { args } : {}),
         ...(env_variables ? { env_variables } : {}),
         ...(secret_env_variables ? { secret_env_variables } : {}),
-      })
-
+      }
+      const res = await writeOwnedDeployment(
+        scope,
+        () => detailsCheck.current() && canDispatch(deploymentId),
+        (config) => updateDeployment(deploymentId, payload, config)
+      )
+      if (!canDispatch(deploymentId)) return
       if (res.success) {
         toast.success(t('Updated successfully'))
         queryClient.invalidateQueries({
-          queryKey: deploymentsQueryKeys.lists(),
+          queryKey: deploymentListPrefix(scope.owner),
         })
-        queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
         onOpenChange(false)
         return
       }
       handleServerError(res, t('Update failed'))
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('Update failed')
-      handleServerError(err, msg)
+      reportCommandError(deploymentId, err, msg)
+    } finally {
+      submitting.current = false
     }
   }
 
@@ -223,39 +303,67 @@ export function UpdateConfigDialog({
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={
-        isLoading ? null : (
-          <>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              {t('Cancel')}
-            </Button>
-            <Button
-              type='submit'
-              form={UPDATE_CONFIG_FORM_ID}
-              disabled={form.formState.isSubmitting}
-            >
-              {form.formState.isSubmitting ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-              ) : null}
-              {t('Update')}
-            </Button>
-          </>
-        )
+        <>
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => onOpenChange(false)}
+          >
+            {t('Cancel')}
+          </Button>
+          <Button
+            type='submit'
+            form={UPDATE_CONFIG_FORM_ID}
+            disabled={!canSave || form.formState.isSubmitting}
+          >
+            {form.formState.isSubmitting ? (
+              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+            ) : null}
+            {t('Update')}
+          </Button>
+        </>
       }
     >
-      {isLoading ? (
+      {detailsCheck.pending ? (
         <div className='flex items-center justify-center py-10'>
           <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
+        </div>
+      ) : !detailsCheck.ready ? (
+        <div role='alert'>
+          {t('Failed to load')}
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={detailsCheck.retry}
+          >
+            {t('Retry')}
+          </Button>
+        </div>
+      ) : conflict ? (
+        <div role='alert'>
+          {t(
+            'Could not load or save the settings. Reload them before retrying to avoid overwriting another administrator’s changes.'
+          )}
         </div>
       ) : (
         <div className='max-h-[calc(100dvh-8.5rem)] overflow-y-auto py-2 pr-1 sm:max-h-[72vh]'>
           <Form {...form}>
             <form
               id={UPDATE_CONFIG_FORM_ID}
-              onSubmit={form.handleSubmit(onSubmit)}
+              onSubmit={(event) => {
+                if (
+                  !open ||
+                  !deploymentId ||
+                  !canSave ||
+                  !detailsCheck.current() ||
+                  !canDispatch(deploymentId)
+                ) {
+                  event.preventDefault()
+                  return
+                }
+                void form.handleSubmit(onSubmit)(event)
+              }}
               autoComplete='off'
               className='space-y-4'
             >

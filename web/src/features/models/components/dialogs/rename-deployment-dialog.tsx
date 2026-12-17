@@ -16,9 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -26,88 +26,96 @@ import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { checkClusterNameAvailability, updateDeploymentName } from '../../api'
-import { deploymentsQueryKeys } from '../../lib'
+import {
+  deploymentListPrefix,
+  deploymentLookupKey,
+  deploymentOwnerIsCurrent,
+  requireDeploymentData,
+  useDeploymentCheck,
+  writeOwnedDeployment,
+  type DeploymentReadScope,
+} from '../../lib/deployment-session'
 
 export function RenameDeploymentDialog({
   open,
   onOpenChange,
   deploymentId,
+  canDispatch,
+  reportCommandError,
+  scope,
   currentName,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  deploymentId: string | number | null
+  deploymentId: string | number
+  canDispatch: (id: string | number) => boolean
+  reportCommandError: (
+    id: string | number,
+    error: unknown,
+    label: string
+  ) => void
+  scope: DeploymentReadScope
   currentName?: string
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [name, setName] = useState(currentName || '')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (open) setName(currentName || '')
-  }, [open, currentName])
+  const submitting = useRef(false)
 
   const trimmed = name.trim()
-
-  const { data: checkRes, isFetching: isChecking } = useQuery({
-    queryKey: ['deployment-rename-check', trimmed],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (trimmed ? checkClusterNameAvailability(trimmed) : null)
-      ),
-    enabled: open && Boolean(trimmed),
-    staleTime: 10_000,
-  })
-
-  const available =
-    checkRes?.success === true ? checkRes?.data?.available : undefined
-
-  const helper = useMemo(() => {
-    if (!trimmed) return t('Enter a new name')
-    if (isChecking) return t('Checking name...')
-    if (available === true) return t('Name is available')
-    if (available === false) return t('Name is not available')
-    return ''
-  }, [available, isChecking, t, trimmed])
-
+  const check = useDeploymentCheck(
+    scope,
+    deploymentLookupKey(scope, 'rename-check', deploymentId, trimmed),
+    open && !!deploymentId && !!trimmed,
+    async (signal) => {
+      const data = await requireDeploymentData(() =>
+        checkClusterNameAvailability(trimmed, signal)
+      )
+      if (data.name !== trimmed || typeof data.available !== 'boolean')
+        throw new Error('Name check unavailable')
+      return data.available
+    },
+    10_000
+  )
   const canSubmit =
-    Boolean(deploymentId) &&
-    Boolean(trimmed) &&
-    available !== false &&
-    !isSubmitting
+    !!deploymentId && check.ready && check.data === true && !isSubmitting
 
   const onSubmit = async () => {
-    if (!deploymentId) return
-    if (!trimmed) {
-      toast.error(t('Please enter a name'))
+    if (
+      !open ||
+      !deploymentId ||
+      submitting.current ||
+      !canDispatch(deploymentId) ||
+      check.data !== true ||
+      !check.current()
+    )
       return
-    }
-    if (available === false) {
-      toast.error(t('Name is not available'))
-      return
-    }
-
+    submitting.current = true
     setIsSubmitting(true)
     try {
-      const res = await updateDeploymentName(deploymentId, trimmed)
+      const res = await writeOwnedDeployment(
+        scope,
+        () => canDispatch(deploymentId) && check.current(),
+        (config) => updateDeploymentName(deploymentId, trimmed, config)
+      )
+      if (!canDispatch(deploymentId)) return
       if (res.success) {
         toast.success(t('Renamed successfully'))
-        queryClient.invalidateQueries({
-          queryKey: deploymentsQueryKeys.lists(),
+        void queryClient.invalidateQueries({
+          queryKey: deploymentListPrefix(scope.owner),
         })
-        queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
         onOpenChange(false)
-        return
+      } else {
+        handleServerError(res, t('Rename failed'))
       }
-      handleServerError(res, t('Rename failed'))
-    } catch (err: unknown) {
-      handleServerError(err, t('Rename failed'))
+    } catch (err) {
+      reportCommandError(deploymentId, err, t('Rename failed'))
     } finally {
-      setIsSubmitting(false)
+      submitting.current = false
+      if (deploymentOwnerIsCurrent(scope.owner)) setIsSubmitting(false)
     }
   }
 
@@ -145,7 +153,27 @@ export function RenameDeploymentDialog({
           onChange={(e) => setName(e.target.value)}
           autoComplete='off'
         />
-        <div className='text-muted-foreground text-xs'>{helper}</div>
+        <div className='text-muted-foreground text-xs' role='status'>
+          {!trimmed ? (
+            t('Enter a new name')
+          ) : check.pending ? (
+            t('Checking name...')
+          ) : check.ready ? (
+            t(check.data ? 'Name is available' : 'Name is not available')
+          ) : (
+            <>
+              {t('Not available')}{' '}
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={check.retry}
+              >
+                {t('Retry')}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
     </Dialog>
   )

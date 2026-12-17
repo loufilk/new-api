@@ -52,15 +52,23 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getDeployment, listDeploymentContainers } from '../../api'
+import {
+  deploymentLookupKey,
+  deploymentOwnerIsCurrent,
+  readOwnedDeployment,
+  type DeploymentReadScope,
+} from '../../lib/deployment-session'
 
 export function ViewDetailsDialog({
   open,
   onOpenChange,
   deploymentId,
+  scope,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   deploymentId: string | number | null
+  scope: DeploymentReadScope
 }) {
   const { t } = useTranslation()
 
@@ -70,12 +78,19 @@ export function ViewDetailsDialog({
     refetch: refetchDetails,
     isFetching: isFetchingDetails,
   } = useQuery({
-    queryKey: ['deployment-details', deploymentId],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (deploymentId ? getDeployment(deploymentId) : null)
+    queryKey: deploymentLookupKey(scope, 'deployment-details', deploymentId),
+    queryFn: ({ signal }) =>
+      readOwnedDeployment(
+        scope.owner,
+        async (ownedSignal) =>
+          requireServerSuccess(
+            deploymentId ? await getDeployment(deploymentId, ownedSignal) : null
+          ),
+        signal
       ),
-    enabled: open && deploymentId !== null,
+    enabled:
+      open && deploymentId !== null && deploymentOwnerIsCurrent(scope.owner),
+    gcTime: 0,
   })
 
   const {
@@ -84,12 +99,25 @@ export function ViewDetailsDialog({
     refetch: refetchContainers,
     isFetching: isFetchingContainers,
   } = useQuery({
-    queryKey: ['deployment-details-containers', deploymentId],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (deploymentId ? listDeploymentContainers(deploymentId) : null)
+    queryKey: deploymentLookupKey(
+      scope,
+      'deployment-details-containers',
+      deploymentId
+    ),
+    queryFn: ({ signal }) =>
+      readOwnedDeployment(
+        scope.owner,
+        async (ownedSignal) =>
+          requireServerSuccess(
+            deploymentId
+              ? await listDeploymentContainers(deploymentId, ownedSignal)
+              : null
+          ),
+        signal
       ),
-    enabled: open && deploymentId !== null,
+    enabled:
+      open && deploymentId !== null && deploymentOwnerIsCurrent(scope.owner),
+    gcTime: 0,
   })
 
   const details = detailsRes?.data
@@ -117,6 +145,7 @@ export function ViewDetailsDialog({
   }, [details])
 
   const handleCopyId = async () => {
+    if (!deploymentOwnerIsCurrent(scope.owner)) return
     if (deploymentId === null || deploymentId === undefined) {
       return
     }
@@ -124,11 +153,13 @@ export function ViewDetailsDialog({
       await navigator.clipboard.writeText(String(deploymentId))
       toast.success(t('Copied'))
     } catch (error) {
-      handleServerError(error, t('Copy failed'))
+      if (deploymentOwnerIsCurrent(scope.owner))
+        handleServerError(error, t('Copy failed'))
     }
   }
 
   const handleRefresh = () => {
+    if (!deploymentOwnerIsCurrent(scope.owner)) return
     refetchDetails()
     refetchContainers()
   }
