@@ -159,6 +159,31 @@ func GetPricingCatalogSnapshot() PricingCatalogSnapshot {
 	return PricingCatalogSnapshot{Rows: pricingMap, Vendors: vendorsList, Endpoints: supportedEndpointMap, refreshedAt: lastGetPricingTime}
 }
 
+// An empty public-line overlay did not previously need to rebuild the price
+// index. Permit it to fill a missing public proof, but never more than once
+// per minute per node when the existing cache is cold or a rebuild fails.
+// Ordinary pricing callers retain their existing refresh and retry behavior.
+var lastEmptyPublicOverlayRefresh time.Time
+
+func PublicOverlayPricingCatalogSnapshot() (PricingCatalogSnapshot, bool) {
+	updatePricingLock.Lock()
+	defer updatePricingLock.Unlock()
+
+	if time.Since(lastGetPricingTime) > time.Minute {
+		if time.Since(lastEmptyPublicOverlayRefresh) <= time.Minute {
+			return PricingCatalogSnapshot{}, false
+		}
+		lastEmptyPublicOverlayRefresh = time.Now()
+		modelSupportEndpointsLock.Lock()
+		updatePricing()
+		modelSupportEndpointsLock.Unlock()
+		if time.Since(lastGetPricingTime) > time.Minute {
+			return PricingCatalogSnapshot{}, false
+		}
+	}
+	return PricingCatalogSnapshot{Rows: pricingMap, Vendors: vendorsList, Endpoints: supportedEndpointMap, refreshedAt: lastGetPricingTime}, true
+}
+
 func InvalidatePricingCache() {
 	updatePricingLock.Lock()
 	defer updatePricingLock.Unlock()

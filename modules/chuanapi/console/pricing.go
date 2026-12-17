@@ -2,10 +2,15 @@ package console
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
+	"sync"
 
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
@@ -57,6 +62,7 @@ type publicCatalogModel struct {
 }
 
 type publicCatalog struct {
+	TierStamp   string
 	snapshot    model.PricingCatalogSnapshot
 	Models      []publicCatalogModel
 	GroupRatio  map[string]float64
@@ -64,17 +70,13 @@ type publicCatalog struct {
 	AutoGroups  []string
 }
 
-// buildPublicCatalog never consults caller identity. Both JSON pricing and AI
-// documentation use the same public groups, display-only tiers and model fields.
-func buildPublicCatalog() publicCatalog {
+func publicTierAliases() (map[string]string, map[string]float64) {
 	usableGroup := setting.GetUserUsableGroupsCopy()
 	ratios := ratio_setting.GetGroupRatioCopy()
 	aliases := make(map[string]string)
 	groupRatio := make(map[string]float64)
-	publicGroups := make(map[string]string)
 	for group := range usableGroup {
 		if model.IsExclusiveGroup(group) {
-			delete(usableGroup, group)
 			continue
 		}
 		ratio, ok := ratios[group]
@@ -84,7 +86,88 @@ func buildPublicCatalog() publicCatalog {
 		key := "rate-" + strconv.FormatFloat(ratio, 'f', -1, 64)
 		aliases[group] = key
 		groupRatio[key] = ratio
-		publicGroups[key] = "价格档位 ×" + strconv.FormatFloat(ratio, 'f', -1, 64)
+	}
+	return aliases, groupRatio
+}
+
+func publicTierKeys(row model.Pricing, aliases map[string]string) []string {
+	if row.ModelName == "stealth/pixel-canary" {
+		return nil
+	}
+	var groups []string
+	for _, group := range row.EnableGroup {
+		if alias, ok := aliases[group]; ok && !slices.Contains(groups, alias) {
+			groups = append(groups, alias)
+		}
+	}
+	return groups
+}
+
+// One bounded cache entry, keyed by the immutable pricing rows and the
+// effective alias map. Rows are replaced, not mutated, on catalogue rebuild.
+// The comparison is internal; the stamp never hashes a real group name.
+type publicTierStampCache struct {
+	mu      sync.Mutex
+	rows    []model.Pricing
+	aliases map[string]string
+	stamp   string
+}
+
+var currentPublicTierStamp publicTierStampCache
+
+func (cache *publicTierStampCache) get(rows []model.Pricing, aliases map[string]string) string {
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.stamp != "" && len(rows) == len(cache.rows) &&
+		(len(rows) == 0 || &rows[0] == &cache.rows[0]) && maps.Equal(aliases, cache.aliases) {
+		return cache.stamp
+	}
+	cache.rows, cache.aliases, cache.stamp = rows, maps.Clone(aliases), publicTierStamp(rows, aliases)
+	return cache.stamp
+}
+
+// A compatibility key, not a policy revision: hash only model names, units
+// and rate-* keys already in the anonymous catalogue. Group identities, private
+// changes and the number of suppliers at a given rate are not observable.
+func publicTierStamp(rows []model.Pricing, aliases map[string]string) string {
+	projection := make([]string, 0, len(rows))
+	for _, row := range rows {
+		keys := publicTierKeys(row, aliases)
+		if len(keys) == 0 {
+			continue
+		}
+		slices.Sort(keys)
+		units := []string{strconv.Itoa(row.QuotaType)}
+		for _, price := range []float64{row.ModelRatio, row.ModelPrice, row.CompletionRatio} {
+			units = append(units, strconv.FormatFloat(price, 'g', -1, 64))
+		}
+		for _, price := range []*float64{row.CacheRatio, row.CreateCacheRatio, row.ImageRatio, row.AudioRatio, row.AudioCompletionRatio} {
+			literal := "-"
+			if price != nil {
+				literal = strconv.FormatFloat(*price, 'g', -1, 64)
+			}
+			units = append(units, literal)
+		}
+		ordinary := "-"
+		if price := row.WithOrdinaryPriceScope(aliases).OrdinaryPriceAvailable; price != nil {
+			ordinary = strconv.FormatBool(*price)
+		}
+		units = append(units, ordinary, strconv.FormatBool(len(row.BillingPluginVariants) > 0),
+			strconv.Quote(row.BillingMode), strconv.Quote(row.BillingExpr))
+		projection = append(projection, strconv.Quote(row.ModelName)+":"+strings.Join(units, ":")+":"+strings.Join(keys, ","))
+	}
+	slices.Sort(projection)
+	digest := sha256.Sum256([]byte(strings.Join(projection, "\n")))
+	return hex.EncodeToString(digest[:])
+}
+
+// buildPublicCatalog never consults caller identity. Both JSON pricing and AI
+// documentation use the same public groups, display-only tiers and model fields.
+func buildPublicCatalog() publicCatalog {
+	aliases, groupRatio := publicTierAliases()
+	publicGroups := make(map[string]string)
+	for key := range groupRatio {
+		publicGroups[key] = "价格档位 ×" + strings.TrimPrefix(key, "rate-")
 	}
 	autoGroups := make([]string, 0)
 	for _, group := range setting.GetAutoGroups() {
@@ -99,7 +182,7 @@ func buildPublicCatalog() publicCatalog {
 	// Only published aliases are visible. An unpriced or invalid group must not
 	// justify a base quote for a model published through some other group.
 	rows := publicPricingRows(model.FilterPricingByUsableGroups(snapshot.Rows, aliases), aliases)
-	return publicCatalog{snapshot: snapshot, Models: rows, GroupRatio: groupRatio, UsableGroup: publicGroups, AutoGroups: autoGroups}
+	return publicCatalog{TierStamp: currentPublicTierStamp.get(snapshot.Rows, aliases), snapshot: snapshot, Models: rows, GroupRatio: groupRatio, UsableGroup: publicGroups, AutoGroups: autoGroups}
 }
 
 // GetPublicPricing serves the anonymous marketing catalogue. It always projects
@@ -150,6 +233,7 @@ func GetPublicPricing(c *gin.Context) {
 		"supported_endpoint":          endpointMap,
 		"auto_groups":                 catalog.AutoGroups,
 		"pricing_version":             pricingVersion,
+		"public_tier_stamp":           catalog.TierStamp,
 		"group_keys_are_display_only": true,
 	})
 }
@@ -159,15 +243,7 @@ func GetPublicPricing(c *gin.Context) {
 func publicPricingRows(rows []model.Pricing, aliases map[string]string) []publicCatalogModel {
 	result := make([]publicCatalogModel, 0, len(rows))
 	for _, row := range rows {
-		if row.ModelName == "stealth/pixel-canary" {
-			continue
-		}
-		groups := make([]string, 0)
-		for _, group := range row.EnableGroup {
-			if alias, ok := aliases[group]; ok && !slices.Contains(groups, alias) {
-				groups = append(groups, alias)
-			}
-		}
+		groups := publicTierKeys(row, aliases)
 		if len(groups) == 0 {
 			continue
 		}

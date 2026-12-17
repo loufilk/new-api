@@ -49,6 +49,19 @@ const named = {
 } satisfies PublishedModelLinesResponse
 
 describe('revocable public lines', () => {
+  it('only merges compatible tier snapshots, including during a rolling update', () => {
+    const stamp = 'a'.repeat(64)
+    const priced = { ...base, public_tier_stamp: stamp }
+    const lines = { ...named, public_tier_stamp: stamp }
+    expect(
+      mergePublishedModelLines(priced, lines).data[0].enable_groups
+    ).toContain(first)
+    expect(mergePublishedModelLines(priced, named)).toBe(priced)
+    expect(mergePublishedModelLines(base, lines)).toBe(base)
+    expect(
+      mergePublishedModelLines(priced, { ...lines, public_tier_stamp: 'b'.repeat(64) })
+    ).toBe(priced)
+  })
   it('separates same-rate lines and keeps exact per-line protocols and anonymous tiers', () => {
     const view = mergePublishedModelLines(base, named)
     expect(view.data[0].enable_groups).toEqual([first, second, 'rate-1'])

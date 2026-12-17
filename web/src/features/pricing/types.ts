@@ -150,6 +150,7 @@ export type PublishedModelLine = {
 }
 
 export type PublishedModelLinesResponse = {
+  public_tier_stamp?: string
   success: boolean
   public_lines: PublishedModelLine[]
   models: {
@@ -202,6 +203,7 @@ export type MarketGroupCatalog = Record<string, MarketGroup>
 export type ModelOrder = Record<'recommended' | 'requests' | 'tokens', string[]>
 
 export type PricingData = {
+  public_tier_stamp?: string
   model_order?: ModelOrder
   group_keys_are_display_only?: boolean
   group_catalog?: MarketGroupCatalog

@@ -19,8 +19,57 @@ For commercial licensing, please contact support@quantumnous.com
 import type {
   MarketGroupCatalog,
   PricingData,
+  PublishedModelLine,
   PublishedModelLinesResponse,
 } from '../types'
+
+export function parsePublicTierStamp(value: unknown) {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+    ? value
+    : undefined
+}
+
+function isPublishedLine(line: PublishedModelLine) {
+  return (
+    line &&
+    typeof line.id === 'string' &&
+    /^line-[0-9a-f]{32}$/.test(line.id) &&
+    typeof line.label === 'string' &&
+    !!line.label.trim() &&
+    Number.isFinite(line.ratio) &&
+    line.ratio >= 0 &&
+    (line.badges === undefined ||
+      (Array.isArray(line.badges) &&
+        line.badges.every((badge) => typeof badge === 'string')))
+  )
+}
+
+// A malformed success payload cannot certify a matching pricing generation.
+export function isPublicLinesSnapshot(value: PublishedModelLinesResponse) {
+  return (
+    value?.success === true &&
+    (value.public_tier_stamp === undefined ||
+      !!parsePublicTierStamp(value.public_tier_stamp)) &&
+    Array.isArray(value.public_lines) &&
+    value.public_lines.every(isPublishedLine) &&
+    Array.isArray(value.models) &&
+    value.models.every(
+      (entry) =>
+        entry &&
+        typeof entry.model_name === 'string' &&
+        Array.isArray(entry.public_line_ids) &&
+        entry.public_line_ids.every((id: unknown) => typeof id === 'string') &&
+        entry.supported_endpoint_types_by_public_line &&
+        typeof entry.supported_endpoint_types_by_public_line === 'object' &&
+        !Array.isArray(entry.supported_endpoint_types_by_public_line) &&
+        Object.values(entry.supported_endpoint_types_by_public_line).every(
+          (kinds: unknown) =>
+            Array.isArray(kinds) &&
+            kinds.every((kind: unknown) => typeof kind === 'string')
+        )
+    )
+  )
+}
 
 // Merge only the line IDs which have explicit, non-empty capabilities for this
 // public model. Base price tiers are preserved even if the overlay fails.
@@ -28,16 +77,20 @@ export function mergePublishedModelLines(
   data: PricingData,
   overlay?: PublishedModelLinesResponse
 ): PricingData {
-  if (!overlay || !Array.isArray(overlay.public_lines) || !Array.isArray(overlay.models))
+  // Legacy pairs work unchanged. A one-sided rollout may still show the
+  // anonymous tiers, but never combine line names with an unverified base.
+  if (
+    !overlay ||
+    data.public_tier_stamp !== overlay.public_tier_stamp ||
+    !Array.isArray(overlay.public_lines) ||
+    !Array.isArray(overlay.models)
+  ) {
     return data
+  }
 
   const lines = new Map(
     overlay.public_lines
-      .filter(
-        (line) =>
-          /^line-[0-9a-f]{32}$/.test(line.id) && line.label.trim() &&
-          Number.isFinite(line.ratio) && line.ratio >= 0
-      )
+      .filter(isPublishedLine)
       .map((line) => [line.id, line] as const)
   )
   const membership = new Map(overlay.models.map((model) => [model.model_name, model]))

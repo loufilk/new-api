@@ -40,8 +40,11 @@ export async function getPricing(signal?: AbortSignal): Promise<PricingData> {
 // wire, `preserveAuthorization` stops the request interceptor from attaching a
 // session bearer token, and `skipAuthRefresh` prevents a 401 from starting a
 // refresh cycle for a visitor that never authenticated.
-export async function getPublicPricing(): Promise<PricingData> {
+export async function getPublicPricing(signal: AbortSignal): Promise<PricingData> {
+  // Axios bypasses GET deduplication for caller-owned signals. A new overlay
+  // witness must not certify the transport started by a canceled observer.
   const res = await api.get('/public-api/pricing', {
+    signal,
     withCredentials: false,
     preserveAuthorization: true,
     skipAuthRefresh: true,

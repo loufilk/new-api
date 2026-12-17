@@ -37,15 +37,25 @@ type modelLineSupport struct {
 }
 
 type publishedModelCatalog struct {
-	Lines  []PublishedLine    `json:"public_lines"`
-	Models []modelLineSupport `json:"models"`
+	TierStamp string             `json:"public_tier_stamp,omitempty"`
+	Lines     []PublishedLine    `json:"public_lines"`
+	Models    []modelLineSupport `json:"models"`
 }
 
-func buildPublishedModelCatalog(ctx context.Context, revision int64, configured map[string]model.PublicModelLineRecord) (publishedModelCatalog, error) {
+func buildPublishedModelCatalog(ctx context.Context, revision int64, configured map[string]model.PublicModelLineRecord, withTierStamp bool) (publishedModelCatalog, error) {
 	result := publishedModelCatalog{Lines: []PublishedLine{}, Models: []modelLineSupport{}}
+	empty := func() publishedModelCatalog {
+		if withTierStamp {
+			if snapshot, ok := model.PublicOverlayPricingCatalogSnapshot(); ok {
+				aliases, _ := publicTierAliases()
+				result.TierStamp = currentPublicTierStamp.get(snapshot.Rows, aliases)
+			}
+		}
+		return result
+	}
 	ratios := model.LivePublicModelLineGroups(configured)
 	if len(ratios) == 0 {
-		return result, nil
+		return empty(), nil
 	}
 	aliases := make(map[string]string, len(ratios))
 	byID := make(map[string]string, len(ratios))
@@ -57,10 +67,19 @@ func buildPublishedModelCatalog(ctx context.Context, revision int64, configured 
 		groups = append(groups, group)
 	}
 	liveModels, err := model.LivePublicLineModelMembership(ctx, groups)
-	if err != nil || len(liveModels) == 0 {
+	if err != nil {
 		return result, err
 	}
+	if len(liveModels) == 0 {
+		return empty(), nil
+	}
 	snapshot := model.GetPricingCatalogSnapshot()
+	if withTierStamp {
+		// Exact same immutable rows for both the compatibility proof and
+		// the line projection, under this request's group-version guard.
+		publicAliases, _ := publicTierAliases()
+		result.TierStamp = currentPublicTierStamp.get(snapshot.Rows, publicAliases)
+	}
 	vendorLabels := make(map[int]string, len(snapshot.Vendors))
 	for _, vendor := range snapshot.Vendors {
 		vendorLabels[vendor.ID] = vendor.Name
@@ -121,7 +140,7 @@ func buildPublishedModelCatalog(ctx context.Context, revision int64, configured 
 	return result, ctx.Err()
 }
 
-func readPublishedModelCatalog(ctx context.Context) (publishedModelCatalog, error) {
+func readPublishedModelCatalog(ctx context.Context, withTierStamp bool) (publishedModelCatalog, error) {
 	guard, err := model.BeginGroupConfigRead(ctx)
 	if err != nil {
 		return publishedModelCatalog{}, err
@@ -131,7 +150,7 @@ func readPublishedModelCatalog(ctx context.Context) (publishedModelCatalog, erro
 	if err != nil {
 		return publishedModelCatalog{}, err
 	}
-	result, err := buildPublishedModelCatalog(ctx, guard.Version, configured)
+	result, err := buildPublishedModelCatalog(ctx, guard.Version, configured, withTierStamp)
 	if err != nil {
 		return publishedModelCatalog{}, err
 	}
@@ -140,18 +159,22 @@ func readPublishedModelCatalog(ctx context.Context) (publishedModelCatalog, erro
 }
 
 func PublishedLines(ctx context.Context) ([]PublishedLine, error) {
-	result, err := readPublishedModelCatalog(ctx)
+	result, err := readPublishedModelCatalog(ctx, false)
 	return result.Lines, err
 }
 
 func GetPublicModelLines(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
-	catalog, err := readPublishedModelCatalog(c.Request.Context())
+	catalog, err := readPublishedModelCatalog(c.Request.Context(), true)
 	if err != nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"success": false, "message": "Public model lines are temporarily unavailable"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "public_lines": catalog.Lines, "models": catalog.Models})
+	body := gin.H{"success": true, "public_lines": catalog.Lines, "models": catalog.Models}
+	if catalog.TierStamp != "" {
+		body["public_tier_stamp"] = catalog.TierStamp
+	}
+	c.JSON(http.StatusOK, body)
 }
 
 // resolvePublicModelLine is only mounted under the authenticated self scope.
@@ -178,7 +201,7 @@ func resolvePublicModelLine(c *gin.Context, userGroups func(string) map[string]s
 		c.JSON(http.StatusServiceUnavailable, gin.H{"success": false, "message": "Public model lines are temporarily unavailable"})
 		return
 	}
-	catalog, err := buildPublishedModelCatalog(ctx, guard.Version, configured)
+	catalog, err := buildPublishedModelCatalog(ctx, guard.Version, configured, false)
 	if err != nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"success": false, "message": "Public model lines are temporarily unavailable"})
 		return

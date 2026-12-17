@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   focusManager,
+  onlineManager,
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query'
@@ -38,6 +39,24 @@ vi.mock('@/hooks/use-status', () => ({
 
 const { usePricingData } = await import('../use-pricing-data')
 
+const oldTier = 'a'.repeat(64)
+const newTier = 'b'.repeat(64)
+
+function publicPrice(latest: boolean) {
+  const ratios = latest ? { 'rate-2': 2, 'rate-1.5': 1.5 } : { 'rate-1': 1 }
+  return {
+    success: true,
+    public_tier_stamp: latest ? newTier : oldTier,
+    data: [{ id: 1, model_name: 'm', enable_groups: Object.keys(ratios) }],
+    usable_group: {},
+    group_ratio: ratios,
+  }
+}
+
+function overlayResponse(stamp: string) {
+  return { success: true, public_tier_stamp: stamp, public_lines: [], models: [] }
+}
+
 function bundleFor(id: number, sid: string): AuthBundle {
   return {
     access_token: `token-${id}`,
@@ -57,10 +76,9 @@ function bundleFor(id: number, sid: string): AuthBundle {
   }
 }
 
-function renderPricingData() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
+function renderPricingData(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   return renderHook(() => usePricingData(), {
     wrapper: ({ children }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -71,9 +89,213 @@ function renderPricingData() {
 afterEach(() => {
   useAuthStore.getState().auth.reset('idle')
   apiGet.mockReset()
+  vi.unstubAllGlobals()
 })
 
 describe('pricing endpoint selection', () => {
+  test.each([true, false])(
+    'a different public tier stamp triggers one bounded refresh (converges: %s)',
+    async (converges) => {
+      useAuthStore.getState().auth.reset('idle')
+      const id = 'line-00000000000000000000000000000001'
+      const overlay = {
+        success: true,
+        public_tier_stamp: newTier,
+        public_lines: [{ id, label: 'Published', ratio: 2 }],
+        models: [{
+          model_name: 'm',
+          public_line_ids: [id],
+          supported_endpoint_types_by_public_line: { [id]: ['openai'] },
+        }],
+      }
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => overlay })))
+      let finish: (() => void) | undefined
+      apiGet.mockResolvedValueOnce({ data: publicPrice(false) }).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ data: publicPrice(converges) })
+          })
+      )
+      const { result, unmount } = renderPricingData()
+      try {
+        await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+        expect(result.current.isLoading).toBe(true)
+        expect(result.current.models).toHaveLength(0)
+        await act(async () => finish?.())
+        await waitFor(() => expect(result.current.isLoading).toBe(false))
+        if (converges) {
+          expect(result.current.models[0].enable_groups).toEqual([id, 'rate-2', 'rate-1.5'])
+          expect(result.current.groupRatio).toEqual({ [id]: 2, 'rate-2': 2, 'rate-1.5': 1.5 })
+        } else {
+          expect(result.current.error).toBeTruthy()
+          expect(result.current.models).toHaveLength(0)
+        }
+        expect(apiGet).toHaveBeenCalledTimes(2)
+      } finally {
+        unmount()
+      }
+    }
+  )
+
+  test.each(['failed', 'malformed'])(
+    'a known stale public price stays blocked across remount when the next overlay is %s',
+    async (next) => {
+      useAuthStore.getState().auth.reset('idle')
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      apiGet.mockResolvedValue({ data: publicPrice(false) })
+      const fetchMock = vi.fn<
+        () => Promise<{ ok: boolean; json: () => Promise<unknown> }>
+      >().mockResolvedValue({
+        ok: true,
+        json: async () => overlayResponse(newTier),
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      const first = renderPricingData(client)
+      await waitFor(() => {
+        expect(first.result.current.error).toBeTruthy()
+        expect(first.result.current.models).toHaveLength(0)
+        expect(apiGet).toHaveBeenCalledTimes(2)
+      })
+      first.unmount()
+      await waitFor(() => expect(client.getQueryState(['public-model-lines'])).toBeUndefined())
+
+      await client.invalidateQueries({
+        queryKey: ['pricing', 'public'],
+        refetchType: 'none',
+      })
+      if (next === 'failed') {
+        fetchMock.mockRejectedValue(new Error('unavailable'))
+      } else {
+        fetchMock.mockResolvedValue({
+          ok: true,
+          json: async () => ({ ...overlayResponse(oldTier), models: null }),
+        })
+      }
+      const second = renderPricingData(client)
+      try {
+        await waitFor(() => {
+          expect(fetchMock).toHaveBeenCalledTimes(2)
+          expect(second.result.current.error).toBeTruthy()
+        })
+        expect(second.result.current.models).toHaveLength(0)
+        expect(second.result.current.groupRatio).toEqual({})
+        expect(apiGet).toHaveBeenCalledTimes(2)
+        act(() => {
+          onlineManager.setOnline(false)
+          onlineManager.setOnline(true)
+        })
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+        expect(second.result.current.models).toHaveLength(0)
+        expect(apiGet).toHaveBeenCalledTimes(2)
+      } finally {
+        second.unmount()
+        client.clear()
+        onlineManager.setOnline(true)
+      }
+    }
+  )
+
+  test('a remounted matching overlay needs its own fresh anonymous pricing request', async () => {
+    useAuthStore.getState().auth.reset('idle')
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const pending: { signal?: AbortSignal; finish: () => void }[] = []
+    apiGet
+      .mockResolvedValueOnce({ data: publicPrice(false) })
+      .mockImplementation((_url: string, options?: { signal?: AbortSignal }) =>
+        new Promise((resolve, reject) => {
+          const signal = options?.signal
+          pending.push({ signal, finish: () => resolve({ data: publicPrice(false) }) })
+          signal?.addEventListener(
+            'abort',
+            () => reject(new DOMException('Request canceled', 'AbortError')),
+            { once: true }
+          )
+        })
+      )
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => overlayResponse(newTier),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const first = renderPricingData(client)
+    try {
+      await waitFor(() => expect(pending).toHaveLength(1))
+      expect(first.result.current.models).toHaveLength(0)
+      expect(pending[0].signal).toBeInstanceOf(AbortSignal)
+      expect(pending[0].signal?.aborted).toBe(false)
+    } finally {
+      first.unmount()
+    }
+    expect(pending[0].signal?.aborted).toBe(true)
+    await waitFor(() =>
+      expect(client.getQueryState(['public-model-lines'])).toBeUndefined()
+    )
+
+    // The overlay now agrees with the rejected base. This alone does not
+    // verify it; a late result from the torn-down screen cannot count either.
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => overlayResponse(oldTier),
+    })
+    const second = renderPricingData(client)
+    try {
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        expect(second.result.current.error).toBeTruthy()
+      })
+      await act(async () => pending[0].finish())
+      expect(second.result.current.models).toHaveLength(0)
+      expect(pending).toHaveLength(1)
+      act(() => { void second.result.current.refetch() })
+      await waitFor(() => expect(pending).toHaveLength(2))
+      expect(pending[1].signal).toBeInstanceOf(AbortSignal)
+      expect(pending[1].signal).not.toBe(pending[0].signal)
+      expect(pending[1].signal?.aborted).toBe(false)
+      expect(second.result.current.models).toHaveLength(0)
+      await act(async () => pending[1].finish())
+      await waitFor(() =>
+        expect(second.result.current.groupRatio).toEqual({ 'rate-1': 1 })
+      )
+      expect(second.result.current.error).toBeNull()
+    } finally {
+      second.unmount()
+      client.clear()
+    }
+  })
+
+  test('a rejected public price stays blocked after signing in and back out', async () => {
+    useAuthStore.getState().auth.reset('idle')
+    apiGet.mockImplementation(async (path: string) => ({
+      data: path === '/api/pricing'
+        ? { success: true, data: [{ model_name: 'signed-in', enable_groups: [] }] }
+        : publicPrice(false),
+    }))
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => overlayResponse(newTier),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { result, unmount } = renderPricingData()
+    try {
+      await waitFor(() => expect(result.current.error).toBeTruthy())
+      expect(result.current.models).toHaveLength(0)
+      act(() => useAuthStore.getState().auth.setBundle(bundleFor(1, 'session-a')))
+      await waitFor(() =>
+        expect(result.current.models[0]?.model_name).toBe('signed-in')
+      )
+      fetchMock.mockRejectedValue(new Error('unavailable'))
+      act(() => useAuthStore.getState().auth.reset('idle'))
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        expect(result.current.error).toBeTruthy()
+      })
+      expect(result.current.models).toHaveLength(0)
+      expect(result.current.groupRatio).toEqual({})
+    } finally {
+      unmount()
+    }
+  })
+
   test('an anonymous visitor reads the public catalogue without credentials', async () => {
     apiGet.mockResolvedValue({ data: { success: true, data: [] } })
     useAuthStore.getState().auth.reset('idle')
@@ -82,6 +304,7 @@ describe('pricing endpoint selection', () => {
 
     await waitFor(() =>
       expect(apiGet).toHaveBeenCalledWith('/public-api/pricing', {
+        signal: expect.any(AbortSignal),
         withCredentials: false,
         preserveAuthorization: true,
         skipAuthRefresh: true,
