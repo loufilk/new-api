@@ -322,7 +322,14 @@ func decodeConfig(raw string) (Config, error) {
 	}
 	if err := cfg.normalize(stored.RedirectURIs); err != nil {
 		if stored.TextToken == nil && errors.Is(err, errNameConflict) {
-			return Config{}, errLegacyNameConflict
+			// Only a missing field identifies an older V1 document. An
+			// explicit null is not evidence of its original text-key policy.
+			var fields map[string]common.RawMessage
+			if common.UnmarshalJsonStr(raw, &fields) == nil {
+				if _, present := fields["text_token"]; !present {
+					return Config{}, errLegacyNameConflict
+				}
+			}
 		}
 		return Config{}, err
 	}

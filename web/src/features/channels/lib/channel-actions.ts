@@ -387,7 +387,7 @@ export async function handleCopyChannel(
 export async function handleBatchDelete(
   ids: number[],
   queryClient?: QueryClient,
-  onSuccess?: (deletedCount: number) => void
+  onSuccess?: (deletedCount?: number) => void
 ): Promise<void> {
   if (ids.length === 0) {
     toast.error(i18next.t('No channels selected'))
@@ -397,13 +397,16 @@ export async function handleBatchDelete(
   try {
     const response = await batchDeleteChannels({ ids })
     if (response.success) {
-      toast.success(
-        i18next.t('{{count}} channel(s) deleted', {
-          count: response.data || ids.length,
-        })
-      )
+      const count = response.data
+      if (count == null) {
+        toast.info(`${i18next.t('Deleted')}: ${i18next.t('Unknown')}`)
+      } else {
+        const message = i18next.t('{{count}} channel(s) deleted', { count })
+        if (count === ids.length) toast.success(message)
+        else toast.info(message)
+      }
       queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
-      onSuccess?.(response.data || ids.length)
+      onSuccess?.(count ?? undefined)
     } else {
       handleServerError(response, i18next.t(ERROR_MESSAGES.DELETE_FAILED))
     }

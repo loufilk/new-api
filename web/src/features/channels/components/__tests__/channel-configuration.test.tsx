@@ -3223,6 +3223,57 @@ test('on wide screens the quick options move into the header as a compact toggle
   for (const toggle of all) expect(toggle).toBeChecked()
 })
 
+test('an unchanged header switch follows its draft baseline after a refetch', async () => {
+  editingChannel.header_override = null
+  editingChannel.header_passthrough_enabled = true
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'Edited name' },
+  })
+  editingChannel = { ...editingChannel, header_passthrough_enabled: false }
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['channels', 'detail', 42] })
+  })
+  expect(
+    await screen.findByText(/Conflict: Pass Through Request Headers/)
+  ).toHaveTextContent('Current value: Disabled')
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  const payload = put.mock.calls[0]?.[1]
+  expect(payload).toMatchObject({ id: 42, name: 'Edited name' })
+  expect(payload).not.toHaveProperty('header_override')
+  expect(payload).not.toHaveProperty('header_passthrough_enabled')
+})
+
+test('an explicitly edited header is not silently submitted across a conflict', async () => {
+  editingChannel.header_override = null
+  editingChannel.header_passthrough_enabled = true
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  await user.click(
+    within(screen.getByRole('group', { name: 'Quick options' })).getByRole(
+      'switch',
+      { name: 'Pass Through Request Headers' }
+    )
+  )
+  editingChannel = { ...editingChannel, header_passthrough_enabled: false }
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['channels', 'detail', 42] })
+  })
+  await screen.findByText(/Conflict: Pass Through Request Headers/)
+  expect(screen.getByRole('button', { name: 'Update Channel' })).toBeDisabled()
+  expect(put).not.toHaveBeenCalled()
+})
+
 test('redacted header rules survive unrelated edits and the switch follows saved changes on reopen', async () => {
   editingChannel.header_override = null
   editingChannel.header_passthrough_enabled = true

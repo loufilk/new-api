@@ -474,6 +474,10 @@ export function ChannelMutateDrawer({
   const canRevealChannelKey = currentUser?.role === ROLE.SUPER_ADMIN
   const [isCodexCredentialRefreshing, setIsCodexCredentialRefreshing] =
     useState(false)
+  // Keep the header intent baseline with the draft, not the latest GET.
+  const [storedHeaderPassthrough, setStoredHeaderPassthrough] = useState<
+    boolean | undefined | null
+  >(null)
   const initialModelsRef = useRef<string[]>([])
   const initialModelMappingRef = useRef<string>('')
   const initialStatusCodeMappingRef = useRef<string>('')
@@ -1153,6 +1157,7 @@ export function ChannelMutateDrawer({
       setModelConfiguration(null)
       form.reset(CHANNEL_FORM_DEFAULT_VALUES)
       loadedForm.current = null
+      setStoredHeaderPassthrough(null)
       setProviderTarget(null)
       setChoosingProvider(true)
       setConfigurationSection('connection')
@@ -1172,6 +1177,7 @@ export function ChannelMutateDrawer({
       }
       const defaults = transformChannelToFormDefaults(channelData.data)
       form.reset(defaults)
+      setStoredHeaderPassthrough(defaults.header_passthrough_enabled)
       resetModelMappingSync(defaults.model_mapping, defaults.models)
       loadedForm.current = {
         channelId: channelData.data.id,
@@ -1196,6 +1202,8 @@ export function ChannelMutateDrawer({
       initialStatusCodeMappingRef.current =
         channelData.data.status_code_mapping || ''
     } else if (!isEditing) {
+      loadedForm.current = null
+      setStoredHeaderPassthrough(null)
       form.reset(CHANNEL_FORM_DEFAULT_VALUES)
       resetModelMappingSync()
       initialModelsRef.current = []
@@ -1737,7 +1745,7 @@ export function ChannelMutateDrawer({
 
   const channelMutation = useChannelMutateForm({
     currentRow,
-    storedHeaderPassthrough: channelData?.data?.header_passthrough_enabled,
+    storedHeaderPassthrough: storedHeaderPassthrough ?? undefined,
     isEditing,
     isMultiKeyChannel,
     onSuccess: handleSuccess,
@@ -1745,9 +1753,24 @@ export function ChannelMutateDrawer({
 
   const isSubmitting = channelMutation.isPending || form.formState.isSubmitting
 
+  const latestHeader = channelData?.data?.header_passthrough_enabled
+  const headerChanged =
+    isEditing &&
+    channelData?.data &&
+    storedHeaderPassthrough !== null &&
+    latestHeader !== storedHeaderPassthrough
+  const changesHeaders = useCallback(
+    (values: ChannelFormValues) =>
+      storedHeaderPassthrough === undefined ||
+      values.header_passthrough_enabled !== storedHeaderPassthrough ||
+      Boolean(values.header_override?.trim()),
+    [storedHeaderPassthrough]
+  )
+
   // Submit handler
   const onSubmit = useCallback(
     async (data: ChannelFormValues) => {
+      const draft = loadedForm.current
       if (isEditing && !channelData?.data) return
       if (!isEditing && (!providerTarget || !canEditSensitive)) return
       // Validate key is required when creating
@@ -1887,6 +1910,33 @@ export function ChannelMutateDrawer({
       const loginPlugin = pluginLogin ? boundTaskPlugin : undefined
       if (loginPlugin) data.key = ''
 
+      // Confirmation dialogs can span a background refresh or a row change.
+      if (isEditing) {
+        if (
+          !draft ||
+          draft !== loadedForm.current ||
+          draft.channelId !== channelId ||
+          storedHeaderPassthrough === null
+        ) {
+          return
+        }
+        const latest = queryClient.getQueryData<typeof channelData>(
+          channelsQueryKeys.detail(draft.channelId)
+        )?.data
+        if (
+          !latest ||
+          latest.id !== draft.channelId ||
+          (latest.header_passthrough_enabled !== storedHeaderPassthrough &&
+            changesHeaders(data))
+        ) {
+          toast.error(
+            t(
+              'Could not load or save the settings. Reload them before retrying to avoid overwriting another administrator’s changes.'
+            )
+          )
+          return
+        }
+      }
       try {
         const result = await channelMutation.mutateAsync(data)
         if (!isEditing && loginPlugin && result.channelId) {
@@ -1909,6 +1959,10 @@ export function ChannelMutateDrawer({
       canEditSensitive,
       sensitiveLocked,
       channelData,
+      channelId,
+      queryClient,
+      storedHeaderPassthrough,
+      changesHeaders,
       form,
       confirmMissingModelMappings,
       confirmStatusCodeRisk,
@@ -5355,6 +5409,26 @@ export function ChannelMutateDrawer({
             </Alert>
           )}
 
+          {headerChanged && (
+            <Alert>
+              <AlertDescription>
+                {t('Conflict')}: {t('Pass Through Request Headers')}.{' '}
+                {t('Current value')}:{' '}
+                {latestHeader === undefined
+                  ? t('Unknown')
+                  : latestHeader
+                    ? t('Enabled')
+                    : t('Disabled')}
+                {changesHeaders(formValues) && (
+                  <span className='block'>
+                    {t(
+                      'Could not load or save the settings. Reload them before retrying to avoid overwriting another administrator’s changes.'
+                    )}
+                  </span>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
           <Form {...form}>
             <form
               id='channel-form'
@@ -5399,7 +5473,9 @@ export function ChannelMutateDrawer({
                 disabled={
                   isSubmitting ||
                   (!isEditing && !canEditSensitive) ||
-                  (isEditing && !channelData?.data)
+                  (isEditing &&
+                    (!channelData?.data || storedHeaderPassthrough === null)) ||
+                  Boolean(headerChanged && changesHeaders(formValues))
                 }
               >
                 {isSubmitting && (

@@ -392,6 +392,8 @@ func TestCanvasLegacyNameConflictReadOnly(t *testing.T) {
 	var saved model.Option
 	require.NoError(t, f.db.Where("key = ?", configOptionKey).Take(&saved).Error)
 	assert.Equal(t, raw, saved.Value)
+	_, err := decodeConfig(`{"version":1,"token_name":"万川画布·文本","text_token":null}`)
+	require.ErrorIs(t, err, errNameConflict)
 }
 
 func TestCanvasRevocationBoundToDisabledGeneration(t *testing.T) {

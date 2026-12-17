@@ -421,7 +421,8 @@ func (s editorSnapshot) revokeTextTokens(db *gorm.DB) *textTokenRevocation {
 			if option.Value != *s.expected {
 				return model.ErrOptionChanged
 			}
-			return tx.Where("user_id = ? AND token_id = ?", token.UserId, token.Id).Take(&TextBinding{}).Error
+			return tx.Clauses(clause.Locking{Strength: "SHARE"}).
+				Where("user_id = ? AND token_id = ?", token.UserId, token.Id).Take(&TextBinding{}).Error
 		})
 		if errors.Is(err, model.ErrOptionChanged) || db.Statement.Context.Err() != nil {
 			result.failed = -1

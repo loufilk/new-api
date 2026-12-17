@@ -442,6 +442,17 @@ test.each([1, -1])(
   }
 )
 
+test('a disabled revision that was not confirmed cannot be changed', async () => {
+  const { user } = renderPanel({
+    ...initial,
+    text_token_enabled: false,
+    text_tokens_pending_revocation: -1,
+  })
+  await user.type(await screen.findByLabelText('Canvas API key name'), ' draft')
+  expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Rotate secret' })).toBeDisabled()
+})
+
 test('a legacy name collision is a read-only diagnostic and never opens the form', async () => {
   const put = vi.spyOn(api, 'put')
   renderPanel({

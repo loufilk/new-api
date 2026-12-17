@@ -645,6 +645,7 @@ export function ChannelsTable() {
             }
             return DISABLED_ROW_DESKTOP
           }}
+          showMobileBulkActions
           bulkActions={
             batchMode ? <DataTableBulkActions table={table} /> : null
           }

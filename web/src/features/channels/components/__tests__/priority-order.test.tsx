@@ -32,12 +32,14 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api, type ApiRequestConfig } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { CHANNEL_PRIORITY_GUIDE_KEYS } from '../../constants'
+import { handleBatchDelete } from '../../lib/channel-actions'
 import type {
   PriorityMove,
   PriorityOrder,
@@ -345,6 +347,55 @@ test('card and table views share the saved order', async () => {
   )
   expect(orderInView()).toEqual(['channel:1', 'channel:3', 'channel:2'])
 })
+
+test.each(['card', 'table'] as const)(
+  'mobile %s selection exposes batch actions and clears them with selection',
+  async (view) => {
+    const original = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...original(query),
+      matches: query === '(max-width: 640px)' || original(query).matches,
+    }))
+    await mount(view, false)
+    const user = userEvent.setup()
+    await user.click(
+      within(screen.getByRole('banner')).getByRole('button', {
+        name: 'More actions',
+      })
+    )
+    await user.click(
+      await screen.findByRole('menuitemcheckbox', { name: 'Batch Operations' })
+    )
+    if (screen.queryByRole('menu')) await user.keyboard('{Escape}')
+    const rows = await screen.findAllByRole('checkbox', { name: 'Select row' })
+    await user.click(rows[0])
+    const enable = await screen.findByRole('button', {
+      name: 'Enable selected channels',
+    })
+    expect(enable).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    await waitFor(() => expect(enable).not.toBeInTheDocument())
+  }
+)
+
+test.each([0, 1, 2, undefined])(
+  'channel batch deletion preserves the reported count: %s',
+  async (count) => {
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: { success: true, data: count },
+    })
+    const success = vi.spyOn(toast, 'success')
+    const info = vi.spyOn(toast, 'info')
+    const done = vi.fn()
+    await handleBatchDelete([1, 2], undefined, done)
+    expect(done).toHaveBeenCalledWith(count)
+    if (count === 2) expect(success).toHaveBeenCalledTimes(1)
+    else {
+      expect(success).not.toHaveBeenCalled()
+      expect(info).toHaveBeenCalledTimes(1)
+    }
+  }
+)
 
 test('mobile view controls stay available with the filter panel collapsed', async () => {
   const original = window.matchMedia

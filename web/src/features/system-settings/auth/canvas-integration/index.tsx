@@ -170,7 +170,7 @@ function CanvasIntegrationForm(props: {
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [conflict, setConflict] = useState(false)
+  const [rejected, setRejected] = useState(false)
   const [saving, setSaving] = useState(false)
   const [rotating, setRotating] = useState(false)
   const [retiring, setRetiring] = useState(false)
@@ -271,6 +271,8 @@ function CanvasIntegrationForm(props: {
   const pendingRevocation =
     !props.config.text_token_enabled &&
     Boolean(props.config.text_tokens_pending_revocation)
+  const conflict =
+    rejected || (pendingRevocation && !props.config.revocation_revision)
   const dirty = form.formState.isDirty
   const revision = props.config.edit_revision
   const retryRevision =
@@ -282,7 +284,7 @@ function CanvasIntegrationForm(props: {
         (source) => source.code === 'CANVAS_LINK_CONFIG_CHANGED'
       )
     ) {
-      setConflict(true)
+      setRejected(true)
       setConfirmRetry(false)
       setConfirmRotation(false)
       setConfirmRetirement(false)
@@ -327,7 +329,7 @@ function CanvasIntegrationForm(props: {
         config.text_tokens_pending_revocation &&
         !config.revocation_revision
       ) {
-        setConflict(true)
+        setRejected(true)
       } else if (config.text_tokens_pending_revocation) {
         toast.warning(
           t(
@@ -357,7 +359,7 @@ function CanvasIntegrationForm(props: {
       props.onSaved(config)
       setConfirmRetry(false)
       if (!config.text_tokens_pending_revocation) toast.success(t('Success'))
-      else if (!config.revocation_revision) setConflict(true)
+      else if (!config.revocation_revision) setRejected(true)
       else toast.warning(t('Pending'))
     } catch (error) {
       writeError(error, t('Failed to save settings'))
@@ -405,8 +407,7 @@ function CanvasIntegrationForm(props: {
   return (
     <div className='flex min-w-0 flex-col gap-6'>
       <CanvasSavedStatus config={props.config} />
-      {(conflict ||
-        (pendingRevocation && !props.config.revocation_revision)) && (
+      {conflict && (
         <Alert variant='destructive' role='alert'>
           <AlertDescription>
             {t(
