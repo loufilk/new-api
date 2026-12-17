@@ -1,18 +1,15 @@
 # New-API Docker Compose Configuration
 # 
-# Quick Start (production-safe configuration):
-#   1. Copy .env.example to .env and replace every required placeholder.
-#   2. Pin NEW_API_IMAGE, POSTGRES_IMAGE and REDIS_IMAGE to verified digests.
-#   3. docker compose up -d
-#   4. Access through the configured reverse proxy.
-#
-# Using MySQL instead of PostgreSQL:
-#   1. Comment out the postgres service and SQL_DSN line 15
-#   2. Uncomment the mysql service and SQL_DSN line 16
-#   3. Uncomment mysql in depends_on (line 28)
-#   4. Uncomment mysql_data in volumes section (line 64)
-#
-# Required image references and credentials are intentionally fail-closed.
+# Fresh, isolated PostgreSQL + Redis, fixed speed_first only. For an
+# upgrade or a restored volume, STOP: read ops/upgrade/soleapi-speed-first.md
+# before starting any migrator, consumer (including strict) or traffic.
+#   1. Provide reviewed .env values, including credentials, immutable image
+#      digests and the correct PGDATA mount (new official PG18: /var/lib/postgresql).
+#   2. docker compose up -d --wait postgres redis
+#   3. docker compose --profile core-im21-migration run --rm --no-deps new-api-migrate
+#   4. Only after successful same-image migration: docker compose up -d new-api
+#   5. Keep ingress closed until consumption and application checks pass.
+# Required interpolation checks presence, not digest syntax or source identity.
 
 version: '3.4' # For compatibility with older Docker versions
 
@@ -43,6 +40,9 @@ services:
       - SPEED_BILLING_BATCH_SIZE=${SPEED_BILLING_BATCH_SIZE:-256}
       - SPEED_BILLING_FLUSH_INTERVAL=${SPEED_BILLING_FLUSH_INTERVAL:-100ms}
       - SPEED_BILLING_STREAM_MAX_LEN=${SPEED_BILLING_STREAM_MAX_LEN:-100000}
+      # Intentionally do not activate previously ignored .env queue names.
+      - SPEED_BILLING_STREAM=${NEWAPI_CONFIRMED_SPEED_BILLING_STREAM:-}
+      - SPEED_BILLING_GROUP=${NEWAPI_CONFIRMED_SPEED_BILLING_GROUP:-}
       - SPEED_BILLING_CONSUMER
       - REDIS_POOL_SIZE=${REDIS_POOL_SIZE:-128}
       - SQL_DSN=${SQL_DSN:?SQL_DSN is required}
@@ -57,7 +57,7 @@ services:
       - LOG_SQL_MAX_IDLE_CONNS=${LOG_SQL_MAX_IDLE_CONNS:-}
       - LOG_SQL_MAX_LIFETIME=${LOG_SQL_MAX_LIFETIME:-}
       - LOG_SQL_MAX_IDLE_TIME=${LOG_SQL_MAX_IDLE_TIME:-}
-#      - LOG_SQL_CLICKHOUSE_TTL_DAYS=0 # OPTIONAL: ClickHouse log retention days. Unset or 0 disables automatic deletion; set to e.g. 30 to keep 30 days
+      # This example does not pass a ClickHouse TTL to the migrator. See the upgrade gate before using CH.
       - REDIS_CONN_STRING=${REDIS_CONN_STRING:?REDIS_CONN_STRING is required}
       - SESSION_SECRET=${SESSION_SECRET:?SESSION_SECRET is required}
       - CRYPTO_SECRET # Optional pass-through; defaults to SESSION_SECRET in the application
