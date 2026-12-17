@@ -20,6 +20,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
 import { toast } from 'sonner'
 
+import type { AdminTableSelection } from '@/features/admin-table-selection'
 import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
@@ -381,21 +382,50 @@ export async function handleCopyChannel(
 // Batch Actions
 // ============================================================================
 
+type ChannelBatchCommand = Pick<AdminTableSelection, 'isCurrent' | 'run'> & {
+  onUnauthorized: () => void
+  reconcile: () => void
+}
+
+function finishChannelBatch(confirmed: boolean, command?: ChannelBatchCommand) {
+  const showResult = !command || command.isCurrent()
+  if (confirmed) command?.reconcile()
+  return showResult
+}
+
+function reportChannelBatchError(
+  error: unknown,
+  message: string,
+  command?: ChannelBatchCommand
+) {
+  if (command && !command.isCurrent()) return
+  if (command && getServerErrorStatus(error) === 401) {
+    command.onUnauthorized()
+    return
+  }
+  handleServerError(error, message)
+}
+
 /**
  * Batch delete channels
  */
 export async function handleBatchDelete(
   ids: number[],
   queryClient?: QueryClient,
-  onSuccess?: (deletedCount?: number) => void
+  onSuccess?: (deletedCount?: number) => void,
+  command?: ChannelBatchCommand
 ): Promise<void> {
+  if (command && !command.isCurrent()) return
   if (ids.length === 0) {
     toast.error(i18next.t('No channels selected'))
     return
   }
 
   try {
-    const response = await batchDeleteChannels({ ids })
+    const response = command
+      ? await command.run((config) => batchDeleteChannels({ ids }, config))
+      : await batchDeleteChannels({ ids })
+    if (!finishChannelBatch(response.success, command)) return
     if (response.success) {
       const count = response.data
       if (count == null) {
@@ -405,13 +435,18 @@ export async function handleBatchDelete(
         if (count === ids.length) toast.success(message)
         else toast.info(message)
       }
-      queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+      if (!command)
+        queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
       onSuccess?.(count ?? undefined)
     } else {
       handleServerError(response, i18next.t(ERROR_MESSAGES.DELETE_FAILED))
     }
   } catch (error) {
-    handleServerError(error, i18next.t(ERROR_MESSAGES.DELETE_FAILED))
+    reportChannelBatchError(
+      error,
+      i18next.t(ERROR_MESSAGES.DELETE_FAILED),
+      command
+    )
   }
 }
 
@@ -421,23 +456,31 @@ export async function handleBatchDelete(
 export async function handleBatchEnable(
   ids: number[],
   queryClient?: QueryClient,
-  onSuccess?: () => void
+  onSuccess?: () => void,
+  command?: ChannelBatchCommand
 ): Promise<void> {
+  if (command && !command.isCurrent()) return
   if (ids.length === 0) {
     toast.error(i18next.t('No channels selected'))
     return
   }
 
   try {
-    const response = await batchUpdateChannelStatus(ids, CHANNEL_STATUS.ENABLED)
+    const response = command
+      ? await command.run((config) =>
+          batchUpdateChannelStatus(ids, CHANNEL_STATUS.ENABLED, config)
+        )
+      : await batchUpdateChannelStatus(ids, CHANNEL_STATUS.ENABLED)
     const successCount = response.success ? response.data || 0 : 0
+    if (!finishChannelBatch(successCount > 0, command)) return
     const failCount = ids.length - successCount
 
     if (successCount > 0) {
       toast.success(
         i18next.t('{{count}} channel(s) enabled', { count: successCount })
       )
-      queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+      if (!command)
+        queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
       onSuccess?.()
     }
 
@@ -449,7 +492,11 @@ export async function handleBatchEnable(
       )
     }
   } catch (error) {
-    handleServerError(error, i18next.t('Failed to enable channels'))
+    reportChannelBatchError(
+      error,
+      i18next.t('Failed to enable channels'),
+      command
+    )
   }
 }
 
@@ -459,26 +506,31 @@ export async function handleBatchEnable(
 export async function handleBatchDisable(
   ids: number[],
   queryClient?: QueryClient,
-  onSuccess?: () => void
+  onSuccess?: () => void,
+  command?: ChannelBatchCommand
 ): Promise<void> {
+  if (command && !command.isCurrent()) return
   if (ids.length === 0) {
     toast.error(i18next.t('No channels selected'))
     return
   }
 
   try {
-    const response = await batchUpdateChannelStatus(
-      ids,
-      CHANNEL_STATUS.MANUAL_DISABLED
-    )
+    const response = command
+      ? await command.run((config) =>
+          batchUpdateChannelStatus(ids, CHANNEL_STATUS.MANUAL_DISABLED, config)
+        )
+      : await batchUpdateChannelStatus(ids, CHANNEL_STATUS.MANUAL_DISABLED)
     const successCount = response.success ? response.data || 0 : 0
+    if (!finishChannelBatch(successCount > 0, command)) return
     const failCount = ids.length - successCount
 
     if (successCount > 0) {
       toast.success(
         i18next.t('{{count}} channel(s) disabled', { count: successCount })
       )
-      queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+      if (!command)
+        queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
       onSuccess?.()
     }
 
@@ -492,7 +544,11 @@ export async function handleBatchDisable(
       )
     }
   } catch (error) {
-    handleServerError(error, i18next.t('Failed to disable channels'))
+    reportChannelBatchError(
+      error,
+      i18next.t('Failed to disable channels'),
+      command
+    )
   }
 }
 
@@ -503,24 +559,30 @@ export async function handleBatchSetTag(
   ids: number[],
   tag: string | null,
   queryClient?: QueryClient,
-  onSuccess?: () => void
+  onSuccess?: () => void,
+  command?: ChannelBatchCommand
 ): Promise<void> {
+  if (command && !command.isCurrent()) return
   if (ids.length === 0) {
     toast.error(i18next.t('No channels selected'))
     return
   }
 
   try {
-    const response = await batchSetChannelTag({ ids, tag })
+    const response = command
+      ? await command.run((config) => batchSetChannelTag({ ids, tag }, config))
+      : await batchSetChannelTag({ ids, tag })
+    if (!finishChannelBatch(response.success, command)) return
     if (response.success) {
       toast.success(i18next.t(SUCCESS_MESSAGES.TAG_SET))
-      queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+      if (!command)
+        queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
       onSuccess?.()
     } else {
       handleServerError(response, i18next.t('Failed to set tag'))
     }
   } catch (error) {
-    handleServerError(error, i18next.t('Failed to set tag'))
+    reportChannelBatchError(error, i18next.t('Failed to set tag'), command)
   }
 }
 

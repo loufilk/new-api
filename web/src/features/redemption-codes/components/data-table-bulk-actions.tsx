@@ -16,14 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useMutation } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Check, Copy, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { CopyButton } from '@/components/copy-button'
 import { DataTableBulkActions as BulkActionsToolbar } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,37 +29,66 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import type { AdminTableSelection } from '@/features/admin-table-selection'
 import type { Table } from '@/lib/console-table'
 import { handleServerError } from '@/lib/handle-server-error'
+import { getServerErrorStatus } from '@/lib/server-error-message'
 
 import { deleteRedemptions } from '../api'
 import type { Redemption } from '../types'
-import { useRedemptions } from './redemptions-provider'
 
-type DataTableBulkActionsProps = { table: Table<Redemption> }
+type DataTableBulkActionsProps = {
+  table: Table<Redemption>
+  selection: AdminTableSelection
+}
 
 export function DataTableBulkActions(props: DataTableBulkActionsProps) {
   const { t } = useTranslation()
-  const { triggerRefresh } = useRedemptions()
+  const [copied, setCopied] = useState(false)
+  const copying = useRef(false)
+  const copyReset = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    return () => window.clearTimeout(copyReset.current)
+  }, [])
   const [deleteTargets, setDeleteTargets] = useState<Redemption[] | null>(null)
   const selectedRows = props.table.getFilteredSelectedRowModel().rows
-  const deletion = useMutation({
-    mutationFn: deleteRedemptions,
-    retry: false,
-    onSuccess: (count, ids) => {
-      toast.success(
-        t('Successfully deleted {{count}} redemption codes', { count })
+  const [isPending, setIsPending] = useState(false)
+  const pending = useRef(false)
+  const deleteSelected = async () => {
+    if (
+      !deleteTargets?.length ||
+      pending.current ||
+      !props.selection.isCurrent()
+    )
+      return
+    const ids = deleteTargets.map((code) => code.id)
+    pending.current = true
+    setIsPending(true)
+    try {
+      const count = await props.selection.run((config) =>
+        deleteRedemptions(ids, config)
       )
-      props.table.setRowSelection((previous) => {
-        const next = { ...previous }
-        for (const id of ids) delete next[String(id)]
-        return next
-      })
-      setDeleteTargets(null)
-      triggerRefresh()
-    },
-    onError: (error) => handleServerError(error),
-  })
+      if (props.selection.isCurrent()) {
+        toast.success(
+          t('Successfully deleted {{count}} redemption codes', { count })
+        )
+        props.table.resetRowSelection()
+      }
+      props.selection.invalidateOwnedLists(['redemptions'], 1)
+    } catch (error) {
+      if (!props.selection.isCurrent()) return
+      if (getServerErrorStatus(error) === 401) {
+        props.table.resetRowSelection()
+        toast.error(t('Unauthorized'), {
+          description: t('Refresh the list and try again.'),
+        })
+        props.selection.invalidateOwnedLists(['redemptions'], 1)
+      } else handleServerError(error)
+    } finally {
+      pending.current = false
+      if (props.selection.isCurrent()) setIsPending(false)
+    }
+  }
   const contentToCopy = useMemo(
     () =>
       selectedRows
@@ -69,19 +96,61 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
         .join('\n'),
     [selectedRows]
   )
+  const copySelected = async () => {
+    const selection = props.selection
+    if (!contentToCopy || copying.current || !selection.isCurrent()) return
+    copying.current = true
+    try {
+      const clipboard = navigator.clipboard
+      const writeText = clipboard?.writeText
+      if (!selection.isCurrent()) return
+      if (typeof writeText !== 'function')
+        throw new Error('Clipboard unavailable')
+      // Exactly one browser write per fresh gesture. A denied or canceled write
+      // must never fall back to another clipboard operation.
+      await writeText.call(clipboard, contentToCopy)
+      if (!selection.isCurrent()) return
+      setCopied(true)
+      window.clearTimeout(copyReset.current)
+      copyReset.current = window.setTimeout(() => {
+        if (selection.isCurrent()) setCopied(false)
+      }, 2000)
+    } catch {
+      if (selection.isCurrent()) {
+        setCopied(false)
+        toast.error(t('Failed to copy to clipboard'))
+      }
+    } finally {
+      copying.current = false
+    }
+  }
 
   return (
     <>
       <BulkActionsToolbar table={props.table} entityName={t('redemption code')}>
-        <CopyButton
-          value={contentToCopy}
-          variant='outline'
-          size='icon'
-          className='size-8'
-          tooltip={t('Copy selected codes')}
-          successTooltip={t('Codes copied!')}
-          aria-label={t('Copy selected codes')}
-        />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type='button'
+                variant='outline'
+                size='icon'
+                className='size-8'
+                aria-label={copied ? t('Copied') : t('Copy selected codes')}
+                onClick={() => void copySelected()}
+              >
+                {copied ? (
+                  <Check className='text-success' aria-hidden />
+                ) : (
+                  <Copy aria-hidden />
+                )}
+              </Button>
+            }
+          />
+          <TooltipContent>
+            {copied ? t('Codes copied!') : t('Copy selected codes')}
+          </TooltipContent>
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -90,8 +159,9 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
                 size='icon'
                 className='size-8'
                 aria-label={t('Delete selected redemption codes')}
-                disabled={deletion.isPending}
+                disabled={isPending}
                 onClick={() =>
+                  props.selection.isCurrent() &&
                   setDeleteTargets(selectedRows.map((row) => row.original))
                 }
               />
@@ -108,7 +178,7 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
         destructive
         open={deleteTargets !== null}
         onOpenChange={(open) => {
-          if (!open && !deletion.isPending) setDeleteTargets(null)
+          if (!open && !isPending) setDeleteTargets(null)
         }}
         title={t('Delete {{count}} redemption codes?', {
           count: deleteTargets?.length ?? 0,
@@ -116,12 +186,8 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
         desc={t('This action cannot be undone.')}
         confirmText={t('Delete')}
         disabled={!deleteTargets?.length}
-        isLoading={deletion.isPending}
-        handleConfirm={() => {
-          if (deleteTargets?.length && !deletion.isPending) {
-            deletion.mutate(deleteTargets.map((code) => code.id))
-          }
-        }}
+        isLoading={isPending}
+        handleConfirm={() => void deleteSelected()}
       />
     </>
   )

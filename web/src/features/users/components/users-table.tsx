@@ -27,6 +27,11 @@ import {
   DataTablePage,
   useDataTable,
 } from '@/components/data-table'
+import {
+  readAdminTable,
+  useAdminTableOwner,
+  useAdminTableSelection,
+} from '@/features/admin-table-selection'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import type { OnChangeFn, SortingState } from '@/lib/console-table'
@@ -123,6 +128,7 @@ export function UsersTable() {
   }, [sorting])
 
   const handleSortingChange: OnChangeFn<SortingState> = (updater) => {
+    selection.reset()
     setSorting(updater)
     if (pagination.pageIndex > 0) {
       onPaginationChange({ ...pagination, pageIndex: 0 })
@@ -130,62 +136,83 @@ export function UsersTable() {
   }
 
   // Fetch data with React Query
-  const { data, isLoading, isFetching } = useQuery({
-    queryKey: [
-      'users',
-      pagination.pageIndex + 1,
-      pagination.pageSize,
-      globalFilter,
-      statusFilter,
-      roleFilter,
-      groupFilter,
-      sortParams,
-      refreshTrigger,
-    ],
-    queryFn: async () => {
-      const hasFilter = globalFilter?.trim()
-      const hasColumnFilter =
-        statusFilter.length > 0 ||
-        roleFilter.length > 0 ||
-        groupFilter.length > 0
-      const params = {
-        p: pagination.pageIndex + 1,
-        page_size: pagination.pageSize,
-        ...sortParams,
-      }
+  const owner = useAdminTableOwner()
+  const key = [
+    'users',
+    owner,
+    pagination.pageIndex + 1,
+    pagination.pageSize,
+    globalFilter,
+    statusFilter,
+    roleFilter,
+    groupFilter,
+    sortParams,
+    refreshTrigger,
+  ]
+  const query = useQuery({
+    queryKey: key,
+    enabled: owner !== null,
+    queryFn: ({ signal }) =>
+      readAdminTable(owner, signal, async (ownedSignal) => {
+        const hasFilter = globalFilter?.trim()
+        const hasColumnFilter =
+          statusFilter.length > 0 ||
+          roleFilter.length > 0 ||
+          groupFilter.length > 0
+        const params = {
+          p: pagination.pageIndex + 1,
+          page_size: pagination.pageSize,
+          ...sortParams,
+        }
 
-      const result =
-        hasFilter || hasColumnFilter
-          ? await searchUsers({
-              ...params,
-              keyword: globalFilter,
-              status: statusFilter[0] ?? '',
-              role: roleFilter[0] ?? '',
-              group: groupFilter[0] ?? '',
-            })
-          : await getUsers(params)
+        const result =
+          hasFilter || hasColumnFilter
+            ? await searchUsers(
+                {
+                  ...params,
+                  keyword: globalFilter,
+                  status: statusFilter[0] ?? '',
+                  role: roleFilter[0] ?? '',
+                  group: groupFilter[0] ?? '',
+                },
+                ownedSignal
+              )
+            : await getUsers(params, ownedSignal)
 
-      if (!result.success) {
-        throw createServerError(
-          result,
-          t(hasFilter ? 'Failed to search users' : 'Failed to load users')
-        )
-      }
+        if (!result.success) {
+          throw createServerError(
+            result,
+            t(hasFilter ? 'Failed to search users' : 'Failed to load users')
+          )
+        }
 
-      return {
-        items: result.data?.items || [],
-        total: result.data?.total || 0,
-      }
-    },
-    placeholderData: (previousData) => previousData,
+        return {
+          items: result.data?.items || [],
+          total: result.data?.total || 0,
+        }
+      }),
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === owner ? previousData : undefined,
   })
+  const { data, isLoading, isFetching } = query
+  const selection = useAdminTableSelection(
+    owner,
+    key,
+    query.isSuccess &&
+      !query.isFetching &&
+      !query.isPaused &&
+      !query.isPlaceholderData
+  )
 
   const users = data?.items || []
 
   const { table } = useDataTable({
     data: users,
     columns,
-    enableRowSelection: true,
+    rowSelection: selection.rows,
+    onRowSelectionChange: selection.apply,
+    enableRowSelection: selection.ready,
+    getRowId: (row) => String(row.id),
     columnFilters,
     globalFilter,
     pagination,
@@ -257,7 +284,7 @@ export function UsersTable() {
         if (!isDisabledUserRow(row.original)) return undefined
         return isMobile ? DISABLED_ROW_MOBILE : DISABLED_ROW_DESKTOP
       }}
-      bulkActions={<DataTableBulkActions table={table} />}
+      bulkActions={selection.current && <DataTableBulkActions table={table} />}
     />
   )
 }

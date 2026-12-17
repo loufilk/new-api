@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { Eye, EyeOff, RefreshCw } from 'lucide-react'
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
@@ -38,6 +38,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import {
+  readAdminTable,
+  useAdminTableOwner,
+  useAdminTableSelection,
+} from '@/features/admin-table-selection'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { hasPermission } from '@/lib/admin-permissions'
@@ -210,6 +215,7 @@ export function ChannelsTable() {
   }, [sorting])
 
   const handleSortingChange: OnChangeFn<SortingState> = (updater) => {
+    selection.reset()
     setSorting(updater)
     if (pagination.pageIndex > 0) {
       onPaginationChange({ ...pagination, pageIndex: 0 })
@@ -232,9 +238,9 @@ export function ChannelsTable() {
   )
 
   // Fetch channels data
-  // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  const { data, isLoading, isFetching, refetch } = useQuery({
-    queryKey: channelsQueryKeys.list({
+  const owner = useAdminTableOwner()
+  const key = [
+    ...channelsQueryKeys.list({
       keyword: globalFilter,
       model: modelFilter,
       group:
@@ -255,57 +261,83 @@ export function ChannelsTable() {
       p: pagination.pageIndex + 1,
       page_size: pagination.pageSize,
     }),
-    queryFn: async () => {
-      if (shouldSearch) {
-        return requireServerSuccess(
-          await searchChannels({
-            keyword: globalFilter,
-            model: modelFilter,
-            group:
-              groupFilter.length > 0 && !groupFilter.includes('all')
-                ? groupFilter[0]
-                : undefined,
-            status:
-              statusFilter.length > 0 && !statusFilter.includes('all')
-                ? statusFilter[0]
-                : undefined,
-            type:
-              typeFilter.length > 0 && !typeFilter.includes('all')
-                ? Number(typeFilter[0])
-                : undefined,
-            tag_mode: enableTagMode,
-            id_sort: idSort,
-            ...sortParams,
-            p: pagination.pageIndex + 1,
-            page_size: pagination.pageSize,
-          })
-        )
-      } else {
-        return requireServerSuccess(
-          await getChannels({
-            group:
-              groupFilter.length > 0 && !groupFilter.includes('all')
-                ? groupFilter[0]
-                : undefined,
-            status:
-              statusFilter.length > 0 && !statusFilter.includes('all')
-                ? statusFilter[0]
-                : undefined,
-            type:
-              typeFilter.length > 0 && !typeFilter.includes('all')
-                ? Number(typeFilter[0])
-                : undefined,
-            tag_mode: enableTagMode,
-            id_sort: idSort,
-            ...sortParams,
-            p: pagination.pageIndex + 1,
-            page_size: pagination.pageSize,
-          })
-        )
-      }
-    },
-    placeholderData: (previousData) => previousData,
+    owner,
+  ] as const
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
+  const query = useQuery({
+    queryKey: key,
+    enabled: owner !== null,
+    queryFn: ({ signal }) =>
+      readAdminTable(owner, signal, async (ownedSignal) => {
+        if (shouldSearch) {
+          return requireServerSuccess(
+            await searchChannels(
+              {
+                keyword: globalFilter,
+                model: modelFilter,
+                group:
+                  groupFilter.length > 0 && !groupFilter.includes('all')
+                    ? groupFilter[0]
+                    : undefined,
+                status:
+                  statusFilter.length > 0 && !statusFilter.includes('all')
+                    ? statusFilter[0]
+                    : undefined,
+                type:
+                  typeFilter.length > 0 && !typeFilter.includes('all')
+                    ? Number(typeFilter[0])
+                    : undefined,
+                tag_mode: enableTagMode,
+                id_sort: idSort,
+                ...sortParams,
+                p: pagination.pageIndex + 1,
+                page_size: pagination.pageSize,
+              },
+              ownedSignal
+            )
+          )
+        } else {
+          return requireServerSuccess(
+            await getChannels(
+              {
+                group:
+                  groupFilter.length > 0 && !groupFilter.includes('all')
+                    ? groupFilter[0]
+                    : undefined,
+                status:
+                  statusFilter.length > 0 && !statusFilter.includes('all')
+                    ? statusFilter[0]
+                    : undefined,
+                type:
+                  typeFilter.length > 0 && !typeFilter.includes('all')
+                    ? Number(typeFilter[0])
+                    : undefined,
+                tag_mode: enableTagMode,
+                id_sort: idSort,
+                ...sortParams,
+                p: pagination.pageIndex + 1,
+                page_size: pagination.pageSize,
+              },
+              ownedSignal
+            )
+          )
+        }
+      }),
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[previousQuery.queryKey.length - 1] === owner
+        ? previousData
+        : undefined,
   })
+  const { data, isLoading, isFetching, refetch } = query
+  const selection = useAdminTableSelection(
+    owner,
+    key,
+    batchMode &&
+      query.isSuccess &&
+      !query.isFetching &&
+      !query.isPaused &&
+      !query.isPlaceholderData
+  )
 
   // Apply tag aggregation if tag mode is enabled
   const channels = useMemo(() => {
@@ -422,7 +454,9 @@ export function ChannelsTable() {
     columnFilters,
     pagination,
     globalFilter,
-    enableRowSelection: batchMode
+    rowSelection: selection.rows,
+    onRowSelectionChange: selection.apply,
+    enableRowSelection: selection.ready
       ? (row: Row<Channel>) => !isTagAggregateRow(row.original)
       : false,
     onSortingChange: handleSortingChange,
@@ -438,13 +472,6 @@ export function ChannelsTable() {
     enableColumnResizing: !isMobile,
     ensurePageInRange,
   })
-
-  const resetSelection = table.resetRowSelection
-  useEffect(() => {
-    if (!batchMode) {
-      resetSelection()
-    }
-  }, [batchMode, resetSelection])
 
   // Prepare filter options from existing channel types only.
   const typeFilterOptions = useMemo(() => {
@@ -647,7 +674,14 @@ export function ChannelsTable() {
           }}
           showMobileBulkActions
           bulkActions={
-            batchMode ? <DataTableBulkActions table={table} /> : null
+            selection.current ? (
+              <DataTableBulkActions
+                key={selection.current.generation}
+                selection={selection.current}
+                reload={() => void refetch()}
+                table={table}
+              />
+            ) : null
           }
         />
       </div>

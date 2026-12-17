@@ -27,10 +27,14 @@ import {
   DataTablePage,
   useDataTable,
 } from '@/components/data-table'
+import {
+  readAdminTable,
+  useAdminTableOwner,
+  useAdminTableSelection,
+} from '@/features/admin-table-selection'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { createServerError } from '@/lib/server-error-message'
-import { useAuthStore } from '@/stores/auth-store'
 
 import { getRedemptions, searchRedemptions } from '../api'
 import {
@@ -57,7 +61,6 @@ function isDisabledRedemptionRow(redemption: Redemption) {
 export function RedemptionsTable() {
   const { t } = useTranslation()
   const columns = useRedemptionsColumns()
-  const user = useAuthStore((state) => state.auth.user)
   const { refreshTrigger } = useRedemptions()
   const isMobile = useMediaQuery('(max-width: 640px)')
 
@@ -83,58 +86,75 @@ export function RedemptionsTable() {
   const statusFilterValue = statusFilter[0] ?? ''
 
   // Fetch data with React Query
-  const { data, isLoading, isFetching } = useQuery({
-    queryKey: [
-      'redemptions',
-      user?.id,
-      user?.role,
-      pagination.pageIndex + 1,
-      pagination.pageSize,
-      globalFilter,
-      statusFilterValue,
-      refreshTrigger,
-    ],
-    queryFn: async () => {
-      const hasFilter = globalFilter?.trim()
-      const hasStatusFilter = statusFilterValue !== ''
-      const params = {
-        p: pagination.pageIndex + 1,
-        page_size: pagination.pageSize,
-      }
+  const owner = useAdminTableOwner()
+  const key = [
+    'redemptions',
+    owner,
+    pagination.pageIndex + 1,
+    pagination.pageSize,
+    globalFilter,
+    statusFilterValue,
+    refreshTrigger,
+  ]
+  const query = useQuery({
+    queryKey: key,
+    enabled: owner !== null,
+    queryFn: ({ signal }) =>
+      readAdminTable(owner, signal, async (ownedSignal) => {
+        const hasFilter = globalFilter?.trim()
+        const hasStatusFilter = statusFilterValue !== ''
+        const params = {
+          p: pagination.pageIndex + 1,
+          page_size: pagination.pageSize,
+        }
 
-      const result =
-        hasFilter || hasStatusFilter
-          ? await searchRedemptions({
-              ...params,
-              keyword: globalFilter,
-              status: statusFilterValue,
-            })
-          : await getRedemptions(params)
+        const result =
+          hasFilter || hasStatusFilter
+            ? await searchRedemptions(
+                {
+                  ...params,
+                  keyword: globalFilter,
+                  status: statusFilterValue,
+                },
+                ownedSignal
+              )
+            : await getRedemptions(params, ownedSignal)
 
-      if (!result.success) {
-        throw createServerError(
-          result,
-          t(
-            hasFilter || hasStatusFilter
-              ? ERROR_MESSAGES.SEARCH_FAILED
-              : ERROR_MESSAGES.LOAD_FAILED
+        if (!result.success) {
+          throw createServerError(
+            result,
+            t(
+              hasFilter || hasStatusFilter
+                ? ERROR_MESSAGES.SEARCH_FAILED
+                : ERROR_MESSAGES.LOAD_FAILED
+            )
           )
-        )
-      }
+        }
 
-      return {
-        items: result.data?.items || [],
-        total: result.data?.total || 0,
-      }
-    },
+        return {
+          items: result.data?.items || [],
+          total: result.data?.total || 0,
+        }
+      }),
   })
+  const { data, isLoading, isFetching } = query
+  const selection = useAdminTableSelection(
+    owner,
+    key,
+    query.isSuccess &&
+      !query.isFetching &&
+      !query.isPaused &&
+      !query.isPlaceholderData
+  )
 
   const redemptions = data?.items || []
 
   const { table } = useDataTable({
     data: redemptions,
     columns,
-    enableRowSelection: true,
+    rowSelection: selection.rows,
+    onRowSelectionChange: selection.apply,
+    enableRowSelection: selection.ready,
     getRowId: (row) => String(row.id),
     columnFilters,
     globalFilter,
@@ -189,7 +209,15 @@ export function RedemptionsTable() {
         if (!isDisabledRedemptionRow(row.original)) return undefined
         return isMobile ? DISABLED_ROW_MOBILE : DISABLED_ROW_DESKTOP
       }}
-      bulkActions={<DataTableBulkActions table={table} />}
+      bulkActions={
+        selection.current && (
+          <DataTableBulkActions
+            key={selection.current.generation}
+            selection={selection.current}
+            table={table}
+          />
+        )
+      }
     />
   )
 }

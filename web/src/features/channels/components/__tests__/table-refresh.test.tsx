@@ -24,16 +24,26 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
+import { useEffect } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import type { Channel } from '../../types'
-import { ChannelsProvider } from '../channels-provider'
+import { ChannelsProvider, useChannels } from '../channels-provider'
 import { ChannelsTable } from '../channels-table'
 
 const i18n = createInstance()
@@ -43,6 +53,7 @@ await i18n.init({
   initAsync: false,
 })
 const clients: QueryClient[] = []
+const previousAuth = useAuthStore.getState().auth
 
 function channel(name: string): Channel {
   return {
@@ -74,6 +85,11 @@ function channel(name: string): Channel {
 }
 
 beforeEach(() => {
+  useAuthStore.getState().auth.setUser({
+    id: 3,
+    username: 'operator',
+    role: ROLE.ADMIN,
+  })
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   localStorage.clear()
 })
@@ -83,9 +99,21 @@ afterEach(() => {
   localStorage.clear()
   clients.splice(0).forEach((client) => client.clear())
   vi.restoreAllMocks()
+  useAuthStore.setState({ auth: previousAuth })
 })
 
-async function renderChannelsPage(searchGate: () => Promise<void>) {
+function TableFixture({ batch }: { batch: boolean }) {
+  const { setBatchMode } = useChannels()
+  useEffect(() => {
+    setBatchMode(batch)
+  }, [batch, setBatchMode])
+  return <ChannelsTable />
+}
+
+async function renderChannelsPage(
+  searchGate: () => Promise<void>,
+  batch = false
+) {
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/channel/search') {
       await searchGate()
@@ -109,7 +137,7 @@ async function renderChannelsPage(searchGate: () => Promise<void>) {
     path: 'channels/',
     component: () => (
       <ChannelsProvider>
-        <ChannelsTable />
+        <TableFixture batch={batch} />
       </ChannelsProvider>
     ),
   })
@@ -152,4 +180,57 @@ it('refetches the channel list with the current filters and marks Refresh busy w
   expect(refresh).toHaveAttribute('aria-busy', 'true')
   release()
   await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'))
+})
+
+it('requires a new channel selection after a batch confirmation is retired', async () => {
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 3, username: 'root', role: ROLE.SUPER_ADMIN })
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true, data: 1 } })
+  let gate = Promise.resolve()
+  await renderChannelsPage(() => gate, true)
+  const user = userEvent.setup()
+
+  const openDelete = async () => {
+    await user.click(
+      (await screen.findAllByRole('checkbox', { name: 'Select row' }))[0]
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete selected channels' })
+    )
+    return screen.findByRole('button', { name: 'Delete', exact: true })
+  }
+  const stale = await openDelete()
+  let release!: () => void
+  gate = new Promise((resolve) => {
+    release = resolve
+  })
+  const client = clients.at(-1)
+  if (!client) throw new Error('Expected a test query client')
+  let request!: Promise<void>
+  act(() => {
+    request = client.invalidateQueries({ queryKey: ['channels', 'list'] })
+    fireEvent.click(stale)
+  })
+  expect(post).not.toHaveBeenCalled()
+  await act(async () => {
+    release()
+    await request
+  })
+  await waitFor(() => expect(stale).not.toBeInTheDocument())
+  expect(
+    screen.queryByRole('button', { name: 'Delete selected channels' })
+  ).not.toBeInTheDocument()
+
+  await user.click(await openDelete())
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/channel/batch',
+      { ids: [3] },
+      expect.objectContaining({ skipAuthRefresh: true, skipErrorHandler: true })
+    )
+  )
+  expect(post).toHaveBeenCalledTimes(1)
 })

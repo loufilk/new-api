@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { api } from '@/lib/api'
+import { api, type ApiRequestConfig } from '@/lib/api'
 import { createServerError } from '@/lib/server-error-message'
 
 import type {
@@ -29,15 +29,18 @@ import type {
 } from './types'
 
 export async function getRedemptions(
-  params: GetRedemptionsParams = {}
+  params: GetRedemptionsParams = {},
+  signal?: AbortSignal
 ): Promise<GetRedemptionsResponse> {
   const { p = 1, page_size = 10 } = params
-  const res = await api.get(`/api/redemption/?p=${p}&page_size=${page_size}`)
+  const url = `/api/redemption/?p=${p}&page_size=${page_size}`
+  const res = signal ? await api.get(url, { signal }) : await api.get(url)
   return res.data
 }
 
 export async function searchRedemptions(
-  params: SearchRedemptionsParams
+  params: SearchRedemptionsParams,
+  signal?: AbortSignal
 ): Promise<GetRedemptionsResponse> {
   const { keyword = '', status = '', p = 1, page_size = 10 } = params
   const queryParams = new URLSearchParams({
@@ -46,7 +49,8 @@ export async function searchRedemptions(
     page_size: String(page_size),
   })
   if (status) queryParams.set('status', status)
-  const res = await api.get(`/api/redemption/search?${queryParams.toString()}`)
+  const url = `/api/redemption/search?${queryParams.toString()}`
+  const res = signal ? await api.get(url, { signal }) : await api.get(url)
   return res.data
 }
 
@@ -99,11 +103,15 @@ export async function deleteRedemption(id: number): Promise<void> {
   }
 }
 
-export async function deleteRedemptions(ids: number[]): Promise<number> {
-  const { data } = await api.post<ApiResponse<number>>(
-    '/api/redemption/batch',
-    { ids }
-  )
+export async function deleteRedemptions(
+  ids: number[],
+  config?: ApiRequestConfig
+): Promise<number> {
+  const url = '/api/redemption/batch'
+  const response = config
+    ? await api.post<ApiResponse<number>>(url, { ids }, config)
+    : await api.post<ApiResponse<number>>(url, { ids })
+  const { data } = response
   if (!data.success) {
     throw createServerError(data, 'Failed to delete redemption code')
   }

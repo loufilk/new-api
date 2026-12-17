@@ -18,8 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
 import { Power, PowerOff, Tag, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { DataTableBulkActions as BulkActionsToolbar } from '@/components/data-table'
 import { Dialog } from '@/components/dialog'
@@ -31,6 +32,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import type { AdminTableSelection } from '@/features/admin-table-selection'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -41,6 +43,7 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
+  channelsQueryKeys,
   handleBatchDelete,
   handleBatchDisable,
   handleBatchEnable,
@@ -50,10 +53,14 @@ import type { Channel } from '../types'
 
 interface DataTableBulkActionsProps<TData extends object> {
   table: Table<TData>
+  selection: AdminTableSelection
+  reload: () => void
 }
 
 export function DataTableBulkActions<TData extends object>({
   table,
+  selection,
+  reload,
 }: DataTableBulkActionsProps<TData>) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -82,28 +89,84 @@ export function DataTableBulkActions<TData extends object>({
     table.resetRowSelection()
   }
 
+  const pending = useRef(false)
+  const command = {
+    isCurrent: selection.isCurrent,
+    run: selection.run,
+    reconcile: () =>
+      selection.invalidateOwnedLists(channelsQueryKeys.lists(), -1),
+    onUnauthorized: () => {
+      if (!selection.isCurrent()) return
+      handleClearSelection()
+      toast.error(t('Unauthorized'), {
+        description: t('Refresh the list and try again.'),
+      })
+      reload()
+    },
+  }
+
+  const dispatch = async (action: () => Promise<void>) => {
+    if (pending.current || !selection.isCurrent() || !selectedIds.length) return
+    pending.current = true
+    try {
+      await action()
+    } finally {
+      pending.current = false
+    }
+  }
   const handleEnableAll = () => {
-    handleBatchEnable(selectedIds, queryClient, handleClearSelection)
+    void dispatch(() =>
+      handleBatchEnable(selectedIds, queryClient, handleClearSelection, command)
+    )
   }
 
   const handleDisableAll = () => {
-    handleBatchDisable(selectedIds, queryClient, handleClearSelection)
+    void dispatch(() =>
+      handleBatchDisable(
+        selectedIds,
+        queryClient,
+        handleClearSelection,
+        command
+      )
+    )
   }
 
   const handleDeleteAll = () => {
-    if (!canEditSensitive) return
-    handleBatchDelete(selectedIds, queryClient, () => {
-      setShowDeleteConfirm(false)
-      handleClearSelection()
-    })
+    if (
+      !hasPermission(
+        useAuthStore.getState().auth.user,
+        ADMIN_PERMISSION_RESOURCES.CHANNEL,
+        ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
+      )
+    )
+      return
+    void dispatch(() =>
+      handleBatchDelete(
+        selectedIds,
+        queryClient,
+        () => {
+          setShowDeleteConfirm(false)
+          handleClearSelection()
+        },
+        command
+      )
+    )
   }
 
   const handleSetTag = () => {
-    handleBatchSetTag(selectedIds, tagValue || null, queryClient, () => {
-      setShowTagDialog(false)
-      setTagValue('')
-      handleClearSelection()
-    })
+    void dispatch(() =>
+      handleBatchSetTag(
+        selectedIds,
+        tagValue || null,
+        queryClient,
+        () => {
+          setShowTagDialog(false)
+          setTagValue('')
+          handleClearSelection()
+        },
+        command
+      )
+    )
   }
 
   return (
@@ -157,7 +220,7 @@ export function DataTableBulkActions<TData extends object>({
               <Button
                 variant='outline'
                 size='icon'
-                onClick={() => setShowTagDialog(true)}
+                onClick={() => selection.isCurrent() && setShowTagDialog(true)}
                 className='size-8'
                 aria-label={t('Set tag for selected channels')}
                 title={t('Set tag for selected channels')}
@@ -181,7 +244,7 @@ export function DataTableBulkActions<TData extends object>({
                 variant='destructive'
                 size='icon'
                 onClick={() => {
-                  if (!canEditSensitive) return
+                  if (!canEditSensitive || !selection.isCurrent()) return
                   setShowDeleteConfirm(true)
                 }}
                 aria-disabled={!canEditSensitive}

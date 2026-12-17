@@ -181,9 +181,13 @@ export type CodexCredentialRefreshResponse = {
  * Get paginated list of channels
  */
 export async function getChannels(
-  params: GetChannelsParams = {}
+  params: GetChannelsParams = {},
+  signal?: AbortSignal
 ): Promise<GetChannelsResponse> {
-  const res = await api.get('/api/channel', { params })
+  const res = await api.get('/api/channel', {
+    params,
+    ...(signal && { signal }),
+  })
   return res.data
 }
 
@@ -191,9 +195,13 @@ export async function getChannels(
  * Search channels with filters
  */
 export async function searchChannels(
-  params: SearchChannelsParams
+  params: SearchChannelsParams,
+  signal?: AbortSignal
 ): Promise<SearchChannelsResponse> {
-  const res = await api.get('/api/channel/search', { params })
+  const res = await api.get('/api/channel/search', {
+    params,
+    ...(signal && { signal }),
+  })
   return res.data
 }
 
@@ -276,12 +284,13 @@ export async function updateChannelStatus(
  */
 export async function batchUpdateChannelStatus(
   ids: number[],
-  status: number
+  status: number,
+  config?: ApiRequestConfig
 ): Promise<{ success: boolean; message?: string; data?: number }> {
   const res = await api.post(
     '/api/channel/status/batch',
     { ids, status },
-    channelActionConfig()
+    channelActionConfig(config)
   )
   return res.data
 }
@@ -300,9 +309,14 @@ export async function deleteChannel(
  * Batch delete channels
  */
 export async function batchDeleteChannels(
-  data: BatchDeleteParams
+  data: BatchDeleteParams,
+  config?: ApiRequestConfig
 ): Promise<{ success: boolean; message?: string; data?: number }> {
-  const res = await api.post('/api/channel/batch', data, channelActionConfig())
+  const res = await api.post(
+    '/api/channel/batch',
+    data,
+    channelActionConfig(config)
+  )
   return res.data
 }
 
@@ -310,12 +324,13 @@ export async function batchDeleteChannels(
  * Batch set tag for channels
  */
 export async function batchSetChannelTag(
-  data: BatchSetTagParams
+  data: BatchSetTagParams,
+  config?: ApiRequestConfig
 ): Promise<{ success: boolean; message?: string; data?: number }> {
   const res = await api.post(
     '/api/channel/batch/tag',
     data,
-    channelActionConfig()
+    channelActionConfig(config)
   )
   return res.data
 }

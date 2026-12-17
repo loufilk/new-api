@@ -52,10 +52,12 @@ function securityProofConfig(proofToken?: string): AxiosRequestConfig {
  * Get paginated users list
  */
 export async function getUsers(
-  params: GetUsersParams = {}
+  params: GetUsersParams = {},
+  signal?: AbortSignal
 ): Promise<GetUsersResponse> {
   const { p = 1, page_size = 10, sort_by, sort_order } = params
   const res = await api.get('/api/user/', {
+    ...(signal && { signal }),
     params: {
       p,
       page_size,
@@ -70,7 +72,8 @@ export async function getUsers(
  * Search users by keyword or group
  */
 export async function searchUsers(
-  params: SearchUsersParams
+  params: SearchUsersParams,
+  signal?: AbortSignal
 ): Promise<GetUsersResponse> {
   const {
     keyword = '',
@@ -91,7 +94,8 @@ export async function searchUsers(
   queryParams.set('page_size', String(page_size))
   if (sort_by) queryParams.set('sort_by', sort_by)
   if (sort_order) queryParams.set('sort_order', sort_order)
-  const res = await api.get(`/api/user/search?${queryParams.toString()}`)
+  const url = `/api/user/search?${queryParams.toString()}`
+  const res = signal ? await api.get(url, { signal }) : await api.get(url)
   return res.data
 }
 
