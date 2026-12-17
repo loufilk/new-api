@@ -131,17 +131,18 @@ type GroupRenameApplyRequest struct {
 }
 
 type GroupRenameResult struct {
-	RequestID         string               `json:"request_id,omitempty"`
-	Replayed          bool                 `json:"replayed,omitempty"`
-	Renames           []GroupRenameMapping `json:"renames"`
-	Options           int                  `json:"options"`
-	Channels          int                  `json:"channels"`
-	Abilities         int64                `json:"abilities"`
-	Users             int                  `json:"users"`
-	Tokens            int                  `json:"tokens"`
-	SubscriptionPlans int64                `json:"subscription_plans"`
-	UserSubscriptions int64                `json:"user_subscriptions"`
-	AppliedOptions    map[string]string    `json:"applied_options,omitempty"`
+	RequestID             string               `json:"request_id,omitempty"`
+	Replayed              bool                 `json:"replayed,omitempty"`
+	RuntimeRefreshPending bool                 `json:"runtime_refresh_pending,omitempty"`
+	Renames               []GroupRenameMapping `json:"renames"`
+	Options               int                  `json:"options"`
+	Channels              int                  `json:"channels"`
+	Abilities             int64                `json:"abilities"`
+	Users                 int                  `json:"users"`
+	Tokens                int                  `json:"tokens"`
+	SubscriptionPlans     int64                `json:"subscription_plans"`
+	UserSubscriptions     int64                `json:"user_subscriptions"`
+	AppliedOptions        map[string]string    `json:"applied_options,omitempty"`
 }
 
 type groupRenamePlan struct {
@@ -221,6 +222,11 @@ func ApplyGroupRename(request GroupRenameApplyRequest) (*GroupRenameResult, erro
 	if err != nil {
 		return nil, err
 	}
+	// Preserve existing request hashes for replay and the exact Expected bytes
+	// for compare-and-swap. Only the proposed new value is canonicalized.
+	if raw, ok := request.Options["TopupGroupRatio"]; ok && strings.TrimSpace(raw) == "" {
+		request.Options["TopupGroupRatio"] = "{}"
+	}
 	state := &groupRenameTxState{appliedOptions: make(map[string]string)}
 	var plan *groupRenamePlan
 	optionKeys := groupRenameAffectedOptionKeys(request)
@@ -259,11 +265,12 @@ func ApplyGroupRename(request GroupRenameApplyRequest) (*GroupRenameResult, erro
 				return fmt.Errorf("%w: %s", ErrGroupRenameStale, key)
 			}
 		}
-		knownGroups, err := collectKnownGroupNames(tx, optionValues)
-		if err != nil {
-			return err
-		}
+		var knownGroups map[string]struct{}
 		if len(request.Mappings) > 0 {
+			knownGroups, err = collectKnownGroupNames(tx, optionValues)
+			if err != nil {
+				return err
+			}
 			// Saved targets participate in rename collisions, but unrelated
 			// group-option edits do not depend on fingerprint configuration.
 			var fingerprintConfig ModelFingerprintSiteConfig
@@ -292,6 +299,13 @@ func ApplyGroupRename(request GroupRenameApplyRequest) (*GroupRenameResult, erro
 		unmappedRemovals, err := collectGroupRenameUnmappedRemovals(request, optionValues, plan)
 		if err != nil {
 			return err
+		}
+		if len(unmappedRemovals) > 0 {
+			// Reconcile conflicting historical aliases separately, never by
+			// discarding one side in the same operation as a deletion.
+			if err := validateGroupOptionAliases(optionValues, nil); err != nil {
+				return err
+			}
 		}
 		var autoTokens []groupRenameAutoToken
 		autoRefs := map[string]struct{}{}
@@ -398,11 +412,13 @@ func ApplyGroupRename(request GroupRenameApplyRequest) (*GroupRenameResult, erro
 		return nil, err
 	}
 	if state.result.Replayed {
+		state.result.RuntimeRefreshPending = groupConfigRuntimeInvalid.Load()
 		return &state.result, nil
 	}
 	if err := applyGroupRenameRuntime(state); err != nil {
 		// The durable rename committed. Do not acknowledge this runtime version:
 		// requests fail closed and Pub/Sub or the next read retries recovery.
+		state.result.RuntimeRefreshPending = true
 		common.SysError("group rename runtime refresh failed: " + common.MaskSensitiveLogInfo(err.Error()))
 	}
 	if err := PublishGroupConfigInvalidation(state.groupConfigVersion, plan.mappings); err != nil {
@@ -762,8 +778,11 @@ func collectGroupRenameUnmappedRemovals(request GroupRenameApplyRequest, current
 
 func validateGroupRenameOptionUpdates(tx *gorm.DB, request GroupRenameApplyRequest, current map[string]string, plan *groupRenamePlan, autoRefs map[string]struct{}) error {
 	effective := maps.Clone(current)
-	for key, value := range request.Options {
-		effective[key] = value
+	updates := maps.Clone(request.Options)
+	synchronizeGroupOptionAliases(current, updates)
+	maps.Copy(effective, updates)
+	if err := validateGroupRuntimeValues(effective); err != nil {
+		return fmt.Errorf("%w: %w", ErrGroupRenameInvalidOption, err)
 	}
 	for key, value := range request.Options {
 		if err := validateOptionValue(key, value); err != nil {

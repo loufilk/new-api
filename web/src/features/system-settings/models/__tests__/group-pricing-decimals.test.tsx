@@ -115,3 +115,43 @@ test('base-rate editing changes only configured group rates, not ACL-only or top
   expect(writes.map(([key]) => key)).toEqual(['GroupRatio'])
   expect(JSON.parse(writes[0][1])).toEqual({ default: 0 })
 })
+
+test('advanced edits leave reference-only rows unpriced until a base rate is entered', () => {
+  const writes = new Map<string, string>()
+  render(
+    <GroupRatioVisualEditor
+      section='pricing'
+      workspacePanel='advanced'
+      onSectionChange={() => {}}
+      defaultUseAutoGroupField={null}
+      groupRatio='{"default":2}'
+      userUsableGroups='{"invite":"Invite"}'
+      topupGroupRatio='{"prepaid":0.5}'
+      groupGroupRatio='{}'
+      autoGroups='[]'
+      groupSpecialUsableGroup='{}'
+      maxTokenAutoGroupsField={null}
+      onPricingValidityChange={() => {}}
+      onChange={(field, value) => writes.set(field, value)}
+    />
+  )
+  const row = screen.getByDisplayValue('prepaid').closest('tr')
+  assert(row)
+  const price = within(row).getByRole('spinbutton', { name: 'Ratio' })
+  expect(price).toHaveValue(null)
+  fireEvent.change(within(row).getByRole('spinbutton', { name: 'Top-up ratio' }), {
+    target: { value: '0.25' },
+  })
+  expect(JSON.parse(writes.get('GroupRatio') ?? 'null')).toEqual({ default: 2 })
+  expect(JSON.parse(writes.get('UserUsableGroups') ?? 'null')).toEqual({
+    invite: 'Invite',
+  })
+  expect(JSON.parse(writes.get('TopupGroupRatio') ?? 'null')).toEqual({
+    prepaid: 0.25,
+  })
+  fireEvent.change(price, { target: { value: '0' } })
+  expect(JSON.parse(writes.get('GroupRatio') ?? 'null')).toEqual({
+    default: 2,
+    prepaid: 0,
+  })
+})

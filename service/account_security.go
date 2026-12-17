@@ -20,6 +20,10 @@ func UnbindAccountGoogle(identity AuthIdentity) error {
 	return model.UnbindGoogleForSession(identity, enabledAccountLoginMethods())
 }
 
+func RemoveAccountPasskey(identity AuthIdentity) error {
+	return model.DeletePasskeyForSession(identity, enabledAccountLoginMethods())
+}
+
 func enabledAccountLoginMethods() model.AccountLoginMethods {
 	enabled := model.AccountLoginMethods{
 		Password: common.PasswordLoginEnabled,

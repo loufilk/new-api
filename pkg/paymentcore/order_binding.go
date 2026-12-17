@@ -171,6 +171,18 @@ func InsertSubscriptionOrderWithBinding(order *model.SubscriptionOrder, binding 
 	})
 }
 
+func ReserveSubscriptionOrderWithBinding(order *model.SubscriptionOrder, plan *model.SubscriptionPlan, binding PaymentOrderBinding) error {
+	if order == nil || model.DB == nil || order.TradeNo != binding.TradeNo {
+		return errors.New("invalid subscription binding reservation")
+	}
+	return model.DB.Transaction(func(tx *gorm.DB) error {
+		if err := order.ReserveForCheckoutTx(tx, plan); err != nil {
+			return err
+		}
+		return tx.Create(&binding).Error
+	})
+}
+
 func GetPaymentOrderBinding(tradeNo string) (*PaymentOrderBinding, error) {
 	if model.DB == nil {
 		return nil, errors.New("payment database is not initialized")

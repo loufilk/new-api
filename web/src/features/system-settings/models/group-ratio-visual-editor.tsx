@@ -121,6 +121,7 @@ type GroupPricingRow = {
   _id: string
   originalName: string | null
   name: string
+  referenceOnly: boolean
   ratio: string
   topupRatio: string
   selectable: boolean
@@ -161,7 +162,8 @@ function areCompleteGroupPricingRows(rows: GroupPricingRow[]) {
     new Set(names).size === names.length &&
     rows.every(
       (row) =>
-        isCompleteGroupRatio(row.ratio) &&
+        ((row.referenceOnly && row.ratio === '') ||
+          isCompleteGroupRatio(row.ratio)) &&
         (!row.topupRatio || isCompleteGroupRatio(row.topupRatio))
     )
   )
@@ -208,7 +210,8 @@ function buildGroupPricingRows(
     _id: createGroupPricingId(),
     originalName: name,
     name,
-    ratio: String(normalizeRatio(ratioMap[name])),
+    referenceOnly: !Object.hasOwn(ratioMap, name),
+    ratio: Object.hasOwn(ratioMap, name) ? String(ratioMap[name]) : '',
     topupRatio: Object.hasOwn(topupMap, name) ? String(topupMap[name]) : '',
     selectable: Object.hasOwn(usableMap, name),
     description: String(usableMap[name] ?? ''),
@@ -216,14 +219,17 @@ function buildGroupPricingRows(
 }
 
 function serializeGroupPricingRows(rows: GroupPricingRow[]) {
-  const groupRatio: Record<string, number> = {}
-  const userUsableGroups: Record<string, string> = {}
-  const topupGroupRatio: Record<string, number> = {}
+  const groupRatio: Record<string, number> = Object.create(null)
+  const userUsableGroups: Record<string, string> = Object.create(null)
+  const topupGroupRatio: Record<string, number> = Object.create(null)
 
   for (const row of rows) {
     const name = row.name.trim()
     if (!name) continue
-    groupRatio[name] = normalizeRatio(row.ratio)
+    // A reference may only acquire a base price through an explicit edit.
+    if (!row.referenceOnly || row.ratio !== '') {
+      groupRatio[name] = normalizeRatio(row.ratio)
+    }
     if (row.selectable) {
       userUsableGroups[name] = row.description
     }
@@ -669,6 +675,7 @@ function GroupPricingTable({
         _id: createGroupPricingId(),
         originalName: null,
         name,
+        referenceOnly: false,
         ratio: '1',
         topupRatio: '',
         selectable: newGroupSelectable,
@@ -862,8 +869,9 @@ function GroupPricingTable({
                       step={0.0001}
                       value={row.ratio}
                       aria-label={t('Ratio')}
+                      placeholder={row.referenceOnly ? t('Not set') : undefined}
                       aria-invalid={
-                        onPricingValidityChange
+                        onPricingValidityChange && (!row.referenceOnly || row.ratio)
                           ? !isCompleteGroupRatio(row.ratio)
                           : undefined
                       }

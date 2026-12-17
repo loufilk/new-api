@@ -47,6 +47,7 @@ export type GroupRenameMapping = {
 export type GroupRenameResult = {
   request_id?: string
   replayed?: boolean
+  runtime_refresh_pending?: boolean
   renames: GroupRenameMapping[]
   options: number
   channels: number

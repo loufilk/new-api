@@ -19,6 +19,7 @@ import (
 
 const publicModelLinesOptionKey = "GroupCatalogPublicLines"
 const maxPublicModelLines = 200
+const maxPublicLineBytes = 128 << 10
 
 var ErrInvalidPublicModelLines = errors.New("invalid public model lines: choose an eligible group, a distinct public name, and an available representative model")
 
@@ -108,7 +109,7 @@ func readPublicModelLineRecords(tx *gorm.DB) (map[string]PublicModelLineRecord, 
 	if res.Error != nil || res.RowsAffected == 0 {
 		return groups, res.Error
 	}
-	if len(option.Value) > 128<<10 || common.DecodeJsonStrict(strings.NewReader(option.Value), &groups) != nil || groups == nil || len(groups) > maxPublicModelLines {
+	if len(option.Value) > maxPublicLineBytes || common.DecodeJsonStrict(strings.NewReader(option.Value), &groups) != nil || groups == nil || len(groups) > maxPublicModelLines {
 		return nil, ErrInvalidPublicModelLines
 	}
 	ids := make(map[string]bool, len(groups))

@@ -45,6 +45,12 @@ type Settings = {
 const endpoint = '/api/option/public-model-lines'
 
 export function PublicModelLineSettings(props: { groupRatios: string }) {
+  const userID = useAuthStore((state) => state.auth.user?.id)
+  const sid = useAuthStore((state) => state.auth.session?.sid)
+  return <PublicLineEditor key={JSON.stringify([userID, sid])} {...props} />
+}
+
+function PublicLineEditor(props: { groupRatios: string }) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const section = useId()
@@ -61,12 +67,14 @@ export function PublicModelLineSettings(props: { groupRatios: string }) {
   const [group, setGroup] = useState('')
   const [draft, setDraft] = useState<LineDraft>()
   const [confirm, setConfirm] = useState(false)
-  const selected = settings.data?.groups[group]
+  const [baseline, setBaseline] = useState<Settings>()
+  const stale = settings.isError || !baseline || baseline.revision !== settings.data?.revision
+  const selected = baseline?.groups[group]
   const mutation = useMutation({
     mutationFn: async (remove: boolean) => {
-      if (!settings.data || !group) return
+      if (stale || !baseline || !group) return
       const groups: Record<string, LineDraft> = Object.fromEntries(
-        Object.entries(settings.data.groups).map(([name, line]) => [
+        Object.entries(baseline.groups).map(([name, line]) => [
           name, {
             label: line.label,
             sort_order: line.sort_order,
@@ -78,12 +86,13 @@ export function PublicModelLineSettings(props: { groupRatios: string }) {
       )
       if (remove) delete groups[group]
       else if (draft) groups[group] = draft
-      return requireServerSuccess((await api.put(endpoint, { revision: settings.data.revision, groups })).data).data as Settings
+      return requireServerSuccess((await api.put(endpoint, { revision: baseline.revision, groups })).data).data as Settings
     },
     onSuccess: async (data) => {
       if (!data) return
       await client.cancelQueries({ queryKey })
       client.setQueryData(queryKey, data)
+      setBaseline(data)
       setDraft(data.groups[group] ? {
         label: data.groups[group].label,
         sort_order: data.groups[group].sort_order,
@@ -132,6 +141,7 @@ export function PublicModelLineSettings(props: { groupRatios: string }) {
               onChange={(event) => {
                 const name = event.target.value
                 setGroup(name)
+                setBaseline(settings.data)
                 const line = settings.data?.groups[name]
                 setDraft(line ? {
                   label: line.label, sort_order: line.sort_order,
@@ -149,10 +159,30 @@ export function PublicModelLineSettings(props: { groupRatios: string }) {
         {group && draft && settings.data && (
           <form className='space-y-4' onSubmit={(event) => {
             event.preventDefault()
+            if (stale || mutation.isPending) return
             if (confirm) mutation.mutate(false)
             else setConfirm(true)
           }}>
-            <fieldset disabled={mutation.isPending} className='grid gap-3 sm:grid-cols-2'>
+            {stale && (
+              <div role='alert' className='space-y-2'>
+                <p>{t('Group settings have changed. Your draft is intact. Load the latest settings to compare.')}</p>
+                <p>{t('Public display name')}: {settings.data.groups[group]?.label ?? t('Not set')}</p>
+                <Button
+                  type='button'
+                  variant='outline'
+                  disabled={mutation.isPending || settings.isFetching || settings.isError}
+                  onClick={() => {
+                    setGroup('')
+                    setBaseline(undefined)
+                    setDraft(undefined)
+                    setConfirm(false)
+                  }}
+                >
+                  {t('Discard display draft')}
+                </Button>
+              </div>
+            )}
+            <fieldset disabled={mutation.isPending || stale} className='grid gap-3 sm:grid-cols-2'>
               <label className='grid gap-1.5 text-sm font-medium'>
                 {t('Public display name')}
                 <Input required maxLength={64} autoComplete='off' value={draft.label} onChange={(event) => {
@@ -195,13 +225,13 @@ export function PublicModelLineSettings(props: { groupRatios: string }) {
                 ))}
               </fieldset>
             </fieldset>
-            {confirm && <p role='status' className='text-sm'>{t('This name and the selected badges will be visible to anyone. Confirm to publish.')}</p>}
+            {confirm && !stale && <p role='status' className='text-sm'>{t('This name and the selected badges will be visible to anyone. Confirm to publish.')}</p>}
             <div className='flex flex-wrap gap-2'>
-              <Button type='submit' disabled={mutation.isPending || !draft.label.trim()}>
-                {confirm ? t('Confirm publication') : selected ? t('Update public line') : t('Publish line')}
+              <Button type='submit' disabled={mutation.isPending || stale || !draft.label.trim()}>
+                {confirm && !stale ? t('Confirm publication') : selected ? t('Update public line') : t('Publish line')}
               </Button>
               {selected && (
-                <Button type='button' variant='outline' disabled={mutation.isPending} onClick={() => mutation.mutate(true)}>
+                <Button type='button' variant='outline' disabled={mutation.isPending || stale} onClick={() => mutation.mutate(true)}>
                   {t('Unpublish line')}
                 </Button>
               )}

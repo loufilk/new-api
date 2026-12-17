@@ -265,18 +265,18 @@ func upsertPasskeyCredentialWithAuthVersion(credential *PasskeyCredential, ident
 }
 
 func DeletePasskeyByUserIDWithAuthVersion(userID int) error {
-	return deletePasskeyWithAuthVersion(userID, nil)
+	return deletePasskeyWithAuthVersion(userID, nil, AccountLoginMethods{})
 }
 
-func DeletePasskeyForSession(identity AuthSessionIdentity) error {
-	return deletePasskeyWithAuthVersion(identity.UserID, &identity)
+func DeletePasskeyForSession(identity AuthSessionIdentity, enabled AccountLoginMethods) error {
+	return deletePasskeyWithAuthVersion(identity.UserID, &identity, enabled)
 }
 
 func DeletePasskeyByAdministrator(identity AuthSessionIdentity, expected User) error {
-	return deletePasskeyWithAuthVersion(expected.Id, nil, AdminUserMutationGuard{Identity: identity, Expected: expected})
+	return deletePasskeyWithAuthVersion(expected.Id, nil, AccountLoginMethods{}, AdminUserMutationGuard{Identity: identity, Expected: expected})
 }
 
-func deletePasskeyWithAuthVersion(userID int, identity *AuthSessionIdentity, guards ...AdminUserMutationGuard) error {
+func deletePasskeyWithAuthVersion(userID int, identity *AuthSessionIdentity, enabled AccountLoginMethods, guards ...AdminUserMutationGuard) error {
 	if userID == 0 {
 		return errors.New("failed to delete the Passkey, please try again")
 	}
@@ -297,6 +297,22 @@ func deletePasskeyWithAuthVersion(userID int, identity *AuthSessionIdentity, gua
 				return ErrPasskeyNotFound
 			}
 			return err
+		}
+		if identity != nil {
+			// Session validation holds the same user lock as OAuth unlink.
+			// This account has a single Passkey, so it cannot be its own fallback.
+			var current User
+			if err := tx.First(&current, userID).Error; err != nil {
+				return err
+			}
+			enabled.Passkey = false
+			hasLogin, err := hasAccountLoginMethodWithTx(tx, current, enabled, 0)
+			if err != nil {
+				return err
+			}
+			if !hasLogin {
+				return ErrLastLoginMethod
+			}
 		}
 		if _, err := IncrementUserAuthVersionWithTx(tx, userID); err != nil {
 			return err

@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 const RefreshCookieName = "new_api_refresh"
@@ -24,11 +25,12 @@ const SessionHintCookieName = "new_api_has_session"
 const SessionHintCookieValue = "1"
 
 var (
-	ErrLoginSessionInvalid  = errors.New("login session is invalid")
-	ErrLoginSessionRevoked  = errors.New("login session is revoked")
-	ErrLoginSessionMismatch = errors.New("login session does not match the expected session")
-	ErrRefreshTokenInvalid  = errors.New("refresh token is invalid")
-	ErrRefreshRace          = errors.New("refresh token was already rotated")
+	errRefreshSessionUnavailable = errors.New("refresh session storage is temporarily unavailable")
+	ErrLoginSessionInvalid       = errors.New("login session is invalid")
+	ErrLoginSessionRevoked       = errors.New("login session is revoked")
+	ErrLoginSessionMismatch      = errors.New("login session does not match the expected session")
+	ErrRefreshTokenInvalid       = errors.New("refresh token is invalid")
+	ErrRefreshRace               = errors.New("refresh token was already rotated")
 )
 
 type LoginSessionView struct {
@@ -232,6 +234,21 @@ func advanceCurrentSessionToVersion(identity AuthIdentity, nextUserAuthVersion i
 	return issueAuthBundle(session, "", true)
 }
 
+// refreshSessionLookupError distinguishes definitive loss of a session from a
+// transient storage failure. Both deny access; only the former clears cookies.
+func refreshSessionLookupError(err error) error {
+	switch {
+	case errors.Is(err, model.ErrUserSessionInactive):
+		return ErrLoginSessionRevoked
+	case errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, model.ErrUserSessionInvalid):
+		return ErrRefreshTokenInvalid
+	default:
+		// The controller and same-site auth middleware log returned errors.
+		// Do not forward driver diagnostics, which may contain connection data.
+		return errRefreshSessionUnavailable
+	}
+}
+
 func RefreshLoginSession(rawRefreshToken, expectedSID, ip, userAgent string) (*AuthBundle, *model.User, error) {
 	sid, secret, ok := splitRefreshToken(rawRefreshToken)
 	if !ok {
@@ -242,10 +259,7 @@ func RefreshLoginSession(rawRefreshToken, expectedSID, ip, userAgent string) (*A
 	}
 	session, err := model.GetUserSessionCached(sid)
 	if err != nil {
-		if errors.Is(err, model.ErrUserSessionInactive) {
-			return nil, nil, ErrLoginSessionRevoked
-		}
-		return nil, nil, ErrRefreshTokenInvalid
+		return nil, nil, refreshSessionLookupError(err)
 	}
 	if session.Status != model.UserSessionStatusActive || session.RevokedAt != 0 || session.ExpiresAt <= time.Now().Unix() {
 		return nil, nil, ErrLoginSessionRevoked
@@ -283,7 +297,7 @@ func RefreshLoginSession(rawRefreshToken, expectedSID, ip, userAgent string) (*A
 		if errors.Is(err, model.ErrUserSessionRefreshRace) {
 			return nil, nil, ErrRefreshRace
 		}
-		return nil, nil, err
+		return nil, nil, refreshSessionLookupError(err)
 	}
 	rotated.IP = truncateAuthMetadata(ip, 64)
 	rotated.UserAgent = truncateAuthMetadata(userAgent, 512)
@@ -322,17 +336,14 @@ func ValidateRefreshLoginSession(rawRefreshToken string) (AuthIdentity, *model.U
 	}
 	session, err := model.GetUserSessionCached(sid)
 	if err != nil {
-		if errors.Is(err, model.ErrUserSessionInactive) {
-			return AuthIdentity{}, nil, ErrLoginSessionRevoked
-		}
-		return AuthIdentity{}, nil, ErrRefreshTokenInvalid
+		return AuthIdentity{}, nil, refreshSessionLookupError(err)
 	}
 	if session.RefreshHash == "" {
 		// Redis cache entries deliberately omit refresh hashes; compare against
 		// the stored row instead of an empty hash that never matches.
 		session, err = model.GetUserSessionBySID(sid)
 		if err != nil {
-			return AuthIdentity{}, nil, ErrRefreshTokenInvalid
+			return AuthIdentity{}, nil, refreshSessionLookupError(err)
 		}
 		if session.Status != model.UserSessionStatusActive || session.RevokedAt != 0 || session.ExpiresAt <= time.Now().Unix() {
 			return AuthIdentity{}, nil, ErrLoginSessionRevoked

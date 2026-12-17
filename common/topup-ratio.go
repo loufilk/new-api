@@ -2,6 +2,8 @@ package common
 
 import (
 	"encoding/json"
+	"errors"
+	"strings"
 	"sync"
 )
 
@@ -22,11 +24,35 @@ func TopupGroupRatio2JSONString() string {
 	return string(jsonBytes)
 }
 
+// ParseTopupGroupRatio also accepts a legacy blank optional setting. It means
+// no overrides, not a request to copy the current defaults into the database.
+func ParseTopupGroupRatio(raw string) (map[string]float64, error) {
+	if strings.TrimSpace(raw) == "" {
+		return map[string]float64{}, nil
+	}
+	var decoded map[string]*float64
+	if err := json.Unmarshal([]byte(raw), &decoded); err != nil || decoded == nil {
+		return nil, errors.New("top-up group ratios must be a JSON object of non-negative numbers")
+	}
+	next := make(map[string]float64, len(decoded))
+	for key, ratio := range decoded {
+		if ratio == nil || *ratio < 0 {
+			return nil, errors.New("top-up group ratios must be non-negative numbers")
+		}
+		next[key] = *ratio
+	}
+	return next, nil
+}
+
 func UpdateTopupGroupRatioByJSONString(jsonStr string) error {
+	next, err := ParseTopupGroupRatio(jsonStr)
+	if err != nil {
+		return err
+	}
 	topupGroupRatioMutex.Lock()
-	defer topupGroupRatioMutex.Unlock()
-	topupGroupRatio = make(map[string]float64)
-	return json.Unmarshal([]byte(jsonStr), &topupGroupRatio)
+	topupGroupRatio = next
+	topupGroupRatioMutex.Unlock()
+	return nil
 }
 
 func GetTopupGroupRatio(name string) float64 {

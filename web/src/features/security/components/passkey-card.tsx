@@ -244,7 +244,7 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
                       </AlertDialogTitle>
                       <AlertDialogDescription>
                         {t(
-                          'Removing Passkey will require you to sign in with your password next time. You can re-register anytime.'
+                          'Add another login method before unlinking this account.'
                         )}
                       </AlertDialogDescription>
                     </AlertDialogHeader>

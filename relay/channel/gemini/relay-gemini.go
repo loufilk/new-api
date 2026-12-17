@@ -17,7 +17,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
-	"github.com/QuantumNous/new-api/pkg/privacy"
 	"github.com/QuantumNous/new-api/relay/channel/openai"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
@@ -57,7 +56,7 @@ func patchGeminiZeroCompletionUsage(c *gin.Context, info *relaycommon.RelayInfo,
 	}
 	estimated := service.ResponseText2Usage(c, responseText, info.OriginModelName, usage.PromptTokens)
 	usage.CompletionTokens = estimated.CompletionTokens
-	usedInline := inlineOutput.fillZeroCompletion(usage)
+	usedInline := inlineOutput.addEstimatedMedia(usage)
 	usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
 	// Settlement prefers BillingUsage, so fill the missing completion in the
 	// original upstream dialect without discarding cache or modality details.
@@ -172,7 +171,7 @@ func buildUsageFromGeminiResponse(c *gin.Context, info *relaycommon.RelayInfo, r
 	var inlineOutput geminiInlineOutput
 	inlineOutput.observe(response)
 	usage := service.ResponseText2Usage(c, geminiResponseUsageText(response), info.OriginModelName, info.GetEstimatePromptTokens())
-	if inlineOutput.fillZeroCompletion(usage) {
+	if inlineOutput.addEstimatedMedia(usage) {
 		usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
 	}
 	attachEstimatedGeminiBillingUsage(usage)
@@ -241,15 +240,14 @@ func (o geminiInlineOutput) estimate() (completionTokens int, audioTokens int) {
 	return completionTokens, audioTokens
 }
 
-// fillZeroCompletion uses the inline estimate when usage has no completion
-// tokens, recording the audio part as audio output so tiered expressions price
-// it with ao. It reports whether the estimate was applied.
-func (o geminiInlineOutput) fillZeroCompletion(usage *dto.Usage) bool {
+// addEstimatedMedia is called only without upstream completion counts.
+// Local text and media are distinct parts of the same generated output.
+func (o geminiInlineOutput) addEstimatedMedia(usage *dto.Usage) bool {
 	completionTokens, audioTokens := o.estimate()
-	if completionTokens == 0 || usage.CompletionTokens != 0 {
+	if completionTokens == 0 {
 		return false
 	}
-	usage.CompletionTokens = completionTokens
+	usage.CompletionTokens = common.QuotaFromFloat(float64(usage.CompletionTokens) + float64(completionTokens))
 	usage.CompletionTokenDetails.AudioTokens = audioTokens
 	return true
 }
@@ -473,7 +471,7 @@ func geminiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 		if info.ReceivedResponseCount > 0 {
 			usage = service.ResponseText2Usage(c, responseText.String(), info.OriginModelName, info.GetEstimatePromptTokens())
 		}
-		if inlineOutput.fillZeroCompletion(usage) {
+		if inlineOutput.addEstimatedMedia(usage) {
 			usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
 			common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
 		}
@@ -641,6 +639,27 @@ func GeminiChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *
 	return usage, nil
 }
 
+// A blocked prompt is not a successful generation. No local estimates, and
+// no second request after an explicit terminal decision. The controller owns
+// the single protocol-specific, sanitized client error.
+func geminiPromptBlocked(c *gin.Context, info *relaycommon.RelayInfo, response *dto.GeminiChatResponse) (*dto.Usage, *types.NewAPIError) {
+	reason := *response.PromptFeedback.BlockReason
+	info.PerformanceBusinessRejection = true
+	common.SetContextKey(c, constant.ContextKeyAdminRejectReason, "gemini_block_reason="+reason)
+	usage := helper.BufferedFailureUsage(c, measuredGeminiUsage(response), false)
+	return usage, types.NewOpenAIError(errors.New("request blocked by Gemini API: "+reason), types.ErrorCodePromptBlocked, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+}
+
+// Never retain a locally patched success estimate after a failed write.
+func measuredGeminiUsage(response *dto.GeminiChatResponse) *dto.Usage {
+	metadata := response.GetUsageMetadata()
+	if !dto.HasGeminiUsageMetadataTokens(metadata) {
+		return nil
+	}
+	usage := buildUsageFromGeminiMetadata(metadata, 0)
+	return &usage
+}
+
 func GeminiChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
 	defer service.CloseResponseBodyGracefully(resp)
 
@@ -665,30 +684,7 @@ func GeminiChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.R
 		if geminiResponse.PromptFeedback == nil || geminiResponse.PromptFeedback.BlockReason == nil || *geminiResponse.PromptFeedback.BlockReason == "" {
 			return nil, geminiBadResponse(c, errors.New("Gemini response has no candidates or prompt block reason"))
 		}
-		usage := buildUsageFromGeminiResponse(c, info, &geminiResponse)
-
-		info.PerformanceBusinessRejection = true
-		common.SetContextKey(c, constant.ContextKeyAdminRejectReason, fmt.Sprintf("gemini_block_reason=%s", *geminiResponse.PromptFeedback.BlockReason))
-		newAPIError := types.NewOpenAIError(
-			errors.New("request blocked by Gemini API: "+*geminiResponse.PromptFeedback.BlockReason),
-			types.ErrorCodePromptBlocked,
-			http.StatusBadRequest,
-		)
-
-		service.ResetStatusCode(newAPIError, c.GetString("status_code_mapping"))
-
-		switch info.RelayFormat {
-		case types.RelayFormatClaude:
-			c.JSON(newAPIError.StatusCode, gin.H{
-				"type":  "error",
-				"error": privacy.SanitizeClientClaudeError(c, newAPIError.StatusCode, newAPIError.ToClaudeError(common.UpstreamAddresses(c)...)),
-			})
-		default:
-			c.JSON(newAPIError.StatusCode, gin.H{
-				"error": privacy.SanitizeClientOpenAIError(c, newAPIError.StatusCode, newAPIError.ToOpenAIError(common.UpstreamAddresses(c)...)),
-			})
-		}
-		return &usage, nil
+		return geminiPromptBlocked(c, info, &geminiResponse)
 	}
 	fullTextResponse := responseGeminiChat2OpenAI(c, &geminiResponse)
 	fullTextResponse.Model = info.OriginModelName
@@ -716,9 +712,7 @@ func GeminiChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.R
 		break
 	}
 
-	service.IOCopyBytesGracefully(c, resp, responseBody)
-
-	return &usage, nil
+	return helper.WriteBufferedResponse(c, info, resp, responseBody, measuredGeminiUsage(&geminiResponse), &usage)
 }
 
 func GeminiEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
@@ -782,19 +776,25 @@ func GeminiEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *h
 }
 
 func GeminiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
+	defer service.CloseResponseBodyGracefully(resp)
+	uncertain := func(err error) (*dto.Usage, *types.NewAPIError) {
+		common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageIncomplete, true)
+		return nil, types.NewError(geminiBadResponse(c, err), types.ErrorCodeBadResponseBody, types.ErrOptionWithSkipRetry())
+	}
 	responseBody, readErr := io.ReadAll(resp.Body)
 	if readErr != nil {
-		return nil, types.NewOpenAIError(readErr, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+		return uncertain(readErr)
 	}
-	_ = resp.Body.Close()
-
 	var geminiResponse dto.GeminiImageResponse
-	if jsonErr := common.Unmarshal(responseBody, &geminiResponse); jsonErr != nil {
-		return nil, types.NewOpenAIError(jsonErr, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+	if err := common.Unmarshal(responseBody, &geminiResponse); err != nil {
+		return uncertain(err)
 	}
-
-	if len(geminiResponse.Predictions) == 0 {
-		return nil, types.NewOpenAIError(errors.New("no images generated"), types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+	if apiErr := geminiEnvelopeError(c, responseBody); apiErr != nil {
+		if len(geminiResponse.Predictions) != 0 || ojson.GetBytes(responseBody, "usageMetadata").Exists() {
+			common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, false)
+			return uncertain(apiErr)
+		}
+		return nil, types.NewError(apiErr, apiErr.GetErrorCode(), types.ErrOptionWithSkipRetry())
 	}
 
 	// convert to openai format response
@@ -803,28 +803,43 @@ func GeminiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 		Data:    make([]dto.ImageData, 0, len(geminiResponse.Predictions)),
 	}
 
+	filtered := 0
 	for _, prediction := range geminiResponse.Predictions {
-		if prediction.RaiFilteredReason != "" {
-			continue // skip filtered image
+		if strings.TrimSpace(prediction.RaiFilteredReason) != "" {
+			filtered++
+			continue
 		}
-		openAIResponse.Data = append(openAIResponse.Data, dto.ImageData{
-			B64Json: prediction.BytesBase64Encoded,
-		})
+		if strings.TrimSpace(prediction.BytesBase64Encoded) == "" {
+			continue
+		}
+		openAIResponse.Data = append(openAIResponse.Data, dto.ImageData{B64Json: prediction.BytesBase64Encoded})
 	}
-
+	generatedImages := len(openAIResponse.Data)
+	if generatedImages == 0 {
+		if filtered > 0 && filtered == len(geminiResponse.Predictions) && !ojson.GetBytes(responseBody, "usageMetadata").Exists() {
+			info.PerformanceBusinessRejection = true
+			common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+			return nil, types.NewOpenAIError(errors.New("image generation filtered"), types.ErrorCodePromptBlocked, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+		}
+		return uncertain(errors.New("no verifiable image result"))
+	}
+	if generatedImages > dto.MaxImageN {
+		return uncertain(errors.New("invalid image count"))
+	}
 	jsonResponse, jsonErr := common.Marshal(openAIResponse)
 	if jsonErr != nil {
-		return nil, types.NewError(jsonErr, types.ErrorCodeBadResponseBody)
+		return uncertain(jsonErr)
 	}
-
-	c.Writer.Header().Set("Content-Type", "application/json")
-	c.Writer.WriteHeader(resp.StatusCode)
-	_, _ = c.Writer.Write(jsonResponse)
+	c.Header("Content-Type", "application/json")
+	if _, apiErr := helper.WriteBufferedResponse(c, info, nil, jsonResponse, nil, nil); apiErr != nil {
+		return nil, apiErr
+	}
+	info.UpdateImageCount(int64(generatedImages))
+	common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
 
 	// https://github.com/google-gemini/cookbook/blob/719a27d752aac33f39de18a8d3cb42a70874917e/quickstarts/Counting_Tokens.ipynb
 	// each image has fixed 258 tokens
 	const imageTokens = 258
-	generatedImages := len(openAIResponse.Data)
 
 	usage := &dto.Usage{
 		PromptTokens:     imageTokens * generatedImages, // each generated image has fixed 258 tokens

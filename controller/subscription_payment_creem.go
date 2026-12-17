@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -49,11 +50,11 @@ func SubscriptionRequestCreemPay(c *gin.Context) {
 		common.ApiErrorT(c, "Subscription plan is not enabled")
 		return
 	}
-	if plan.CreemProductId == "" {
+	if strings.TrimSpace(plan.CreemProductId) == "" {
 		common.ApiErrorT(c, "CreemProductId is not configured for this plan")
 		return
 	}
-	if setting.CreemWebhookSecret == "" && !setting.CreemTestMode {
+	if !isCreemWebhookEnabled() || strings.TrimSpace(setting.CreemApiKey) == "" {
 		common.ApiErrorT(c, "Creem webhook is not configured")
 		return
 	}
@@ -67,18 +68,6 @@ func SubscriptionRequestCreemPay(c *gin.Context) {
 	if user == nil {
 		common.ApiErrorT(c, "User does not exist")
 		return
-	}
-
-	if plan.MaxPurchasePerUser > 0 {
-		count, err := model.CountUserSubscriptionsByPlan(userId, plan.Id)
-		if err != nil {
-			common.ApiError(c, err)
-			return
-		}
-		if count >= int64(plan.MaxPurchasePerUser) {
-			common.ApiErrorT(c, "Purchase limit for this plan has been reached")
-			return
-		}
 	}
 
 	reference := "sub-creem-ref-" + randstr.String(6)
@@ -95,7 +84,7 @@ func SubscriptionRequestCreemPay(c *gin.Context) {
 		CreateTime:      time.Now().Unix(),
 		Status:          common.TopUpStatusPending,
 	}
-	if err := order.Insert(); err != nil {
+	if err := order.ReserveForCheckout(plan); err != nil {
 		paymentError(c, common.NewMessage("Failed to create order"))
 		return
 	}

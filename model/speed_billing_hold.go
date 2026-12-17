@@ -40,6 +40,10 @@ end
 amount = math.max(amount, old)
 local increase = amount - old
 local held = tonumber(redis.call('HGET', KEYS[3], pool) or '0')
+-- Legacy holds have no generation. Count them conservatively until release;
+-- the stored pool in each hold remains authoritative for release and expiry.
+local legacy = string.match(pool, '^(subscription:%d+):%d+$')
+if legacy then held = held + tonumber(redis.call('HGET', KEYS[3], legacy) or '0') end
 if tonumber(ARGV[7]) - held < increase then return -1 end
 if ARGV[8] ~= '1' and token ~= '0' then
   local tokenheld = tonumber(redis.call('HGET', KEYS[3], 'token:' .. token) or '0')
@@ -76,7 +80,7 @@ func speedBillingHoldKeys(userID int) []string {
 func SpeedBillingReserve(ctx context.Context, req SpeedBillingReserveRequest) (SpeedBillingHold, error) {
 	hold := SpeedBillingHold{RequestID: req.RequestID, UserID: req.UserID, TokenID: req.TokenID, Quota: req.Quota, SubscriptionID: req.SubscriptionID}
 	if req.UserID <= 0 || req.RequestID == "" || len(req.RequestID) > 64 || req.Quota < 0 || req.Quota > common.MaxQuota ||
-		req.TokenID < 0 || req.Balance > common.MaxWalletQuota || req.TokenBalance > common.MaxWalletQuota {
+		req.TokenID < 0 || req.SubscriptionID < 0 || req.SubscriptionPeriod < 0 || req.Balance > common.MaxWalletQuota || req.TokenBalance > common.MaxWalletQuota {
 		return hold, errors.New("invalid speed billing reservation")
 	}
 	if req.Quota == 0 {
@@ -97,7 +101,7 @@ func SpeedBillingReserve(ctx context.Context, req SpeedBillingReserveRequest) (S
 	defer cancel()
 	pool := "wallet"
 	if req.SubscriptionID > 0 {
-		pool = "subscription:" + strconv.Itoa(req.SubscriptionID)
+		pool = "subscription:" + strconv.Itoa(req.SubscriptionID) + ":" + strconv.FormatInt(req.SubscriptionPeriod, 10)
 	}
 	unlimited := 0
 	if req.TokenUnlimited {

@@ -219,7 +219,7 @@ func PasskeyDelete(c *gin.Context) {
 		common.ApiErrorT(c, "The current sign-in method does not support security verification")
 		return
 	}
-	if err := model.DeletePasskeyForSession(identity); err != nil {
+	if err := service.RemoveAccountPasskey(identity); err != nil {
 		writeSecurityOperationError(c, err)
 		return
 	}

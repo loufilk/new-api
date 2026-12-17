@@ -332,6 +332,10 @@ func LoadOptionsFromDatabaseContext(ctx context.Context) (loadErr error) {
 		common.SysError("conflicting group option aliases; runtime refresh rejected")
 		return err
 	}
+	if err := validateGroupRuntimeValues(groupValues); err != nil {
+		groupConfigRuntimeInvalid.Store(true)
+		return err
+	}
 	marketValues := make(map[string]string, 2)
 	var bucketRaw, catalogRaw, iconsRaw, badgesRaw string
 	for _, option := range options {
@@ -444,7 +448,14 @@ func validateOptionValue(key string, value string) error {
 	if key == AccountPoolEnabledKey || key == ModelTestEnabledKey {
 		return validateOptInFeatureEnabled(value)
 	}
+	if err := validateGroupField(key, value); err != nil {
+		return err
+	}
 	switch canonicalGroupOptionKey(key) {
+	case "DefaultUseAutoGroup":
+		if value != "true" && value != "false" {
+			return errors.New("default automatic group flag must be true or false")
+		}
 	case "GroupRatio":
 		return ratio_setting.CheckGroupRatio(value)
 	case "GroupGroupRatio":
@@ -500,9 +511,6 @@ func validateOptionValue(key string, value string) error {
 	}
 	if key == operation_setting.SystemTaskRetentionDaysOptionKey {
 		return operation_setting.ValidateSystemTaskRetentionDays(value)
-	}
-	if key == "MaxTokenAutoGroups" {
-		return setting.ValidateMaxTokenAutoGroups(value)
 	}
 	if key == "WaffoPancakeEnvironment" {
 		_, err := setting.NormalizeWaffoPancakeEnvironment(value)
@@ -704,6 +712,19 @@ func updateOptionMap(key string, value string) (err error) {
 			common.OptionMap[key] = value
 		}
 		return err
+	}
+	// Never expose a rejected map in the admin editor. For legacy blank
+	// top-ups the runtime uses {}, but the editor needs exact persisted bytes
+	// to make a subsequent guarded repair possible.
+	switch key {
+	case "TopupGroupRatio":
+		if err := common.UpdateTopupGroupRatioByJSONString(value); err != nil {
+			return err
+		}
+	case "UserUsableGroups":
+		if err := setting.UpdateUserUsableGroupsByJSONString(value); err != nil {
+			return err
+		}
 	}
 	common.OptionMap[key] = value
 
@@ -926,8 +947,6 @@ func updateOptionMap(key string, value string) (err error) {
 		setting.WaffoPancakeUnitPrice, _ = strconv.ParseFloat(value, 64)
 	case "WaffoPancakeMinTopUp":
 		setting.WaffoPancakeMinTopUp, _ = strconv.Atoi(value)
-	case "TopupGroupRatio":
-		err = common.UpdateTopupGroupRatioByJSONString(value)
 	case "GitHubClientId":
 		common.GitHubClientId = value
 	case "GitHubClientSecret":
@@ -988,8 +1007,6 @@ func updateOptionMap(key string, value string) (err error) {
 		common.DataExportDefaultTime = value
 	case "ModelRatio":
 		err = ratio_setting.UpdateModelRatioByJSONString(value)
-	case "UserUsableGroups":
-		err = setting.UpdateUserUsableGroupsByJSONString(value)
 	case "CompletionRatio":
 		err = ratio_setting.UpdateCompletionRatioByJSONString(value)
 	case "ModelPrice":

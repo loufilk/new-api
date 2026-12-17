@@ -243,6 +243,10 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	formatFailed := false
 	providerRejected := false
 
+	var fallback helper.StreamScannerOption
+	if info.RelayMode == relayconstant.RelayModeChatCompletions {
+		fallback = helper.WithBufferedJSON(bufferedChatChunk)
+	}
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
 		previousPending := pendingData
 		pendingData = ""
@@ -347,7 +351,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		// Native text, custom input and per-tool fees are local evidence
 		// only after the downstream write and flush have both succeeded.
 		observe()
-	}, helper.WithFirstResponsePredicate(hasOpenAIStreamOutput))
+	}, helper.WithFirstResponsePredicate(hasOpenAIStreamOutput), fallback)
 
 	info.StreamStatus.RequireTerminal()
 	if streamFailure == nil {
@@ -549,9 +553,15 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
 	}
 
-	if oaiError := simpleResponse.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
-		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
-		return nil, types.WithProviderOpenAIError(*oaiError, resp.StatusCode)
+	if oaiError := simpleResponse.GetOpenAIError(); oaiError != nil && (oaiError.Type != "" || oaiError.Message != "" || oaiError.Code != nil) {
+		status := resp.StatusCode
+		if status >= 200 && status < 300 {
+			status = http.StatusBadGateway
+		}
+		applyUsagePostProcessing(info, &simpleResponse.Usage, responseBody)
+		normalizeOpenAIUsage(&simpleResponse.Usage)
+		measured := helper.BufferedFailureUsage(c, &simpleResponse.Usage, len(simpleResponse.Choices) != 0)
+		return measured, types.WithProviderOpenAIError(*oaiError, status, types.ErrOptionWithSkipRetry())
 	}
 
 	info.ObserveResponseModel(simpleResponse.Model)
@@ -605,7 +615,7 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 		common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
 		completionTokens := simpleResponse.Usage.CompletionTokens
 		if completionTokens == 0 {
-			if customText := custom.text(); customText != "" {
+			if customText := custom.text(); customText != "" || functionText.Len() != 0 {
 				var prose strings.Builder
 				for _, choice := range simpleResponse.Choices {
 					prose.WriteString(choice.Message.StringContent())

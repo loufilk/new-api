@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -71,18 +70,6 @@ func SubscriptionRequestWaffoPancakePay(c *gin.Context) {
 		return
 	}
 
-	if plan.MaxPurchasePerUser > 0 {
-		count, err := model.CountUserSubscriptionsByPlan(userId, plan.Id)
-		if err != nil {
-			common.ApiError(c, err)
-			return
-		}
-		if count >= int64(plan.MaxPurchasePerUser) {
-			common.ApiErrorT(c, "Purchase limit for this plan has been reached")
-			return
-		}
-	}
-
 	// WAFFO_PANCAKE_SUB- prefix (vs. wallet's WAFFO_PANCAKE-) drives webhook
 	// dispatch in WaffoPancakeWebhook.
 	tradeNo := fmt.Sprintf("WAFFO_PANCAKE_SUB-%d-%d-%s", userId, time.Now().UnixMilli(), randstr.String(6))
@@ -104,12 +91,15 @@ func SubscriptionRequestWaffoPancakePay(c *gin.Context) {
 		common.ApiErrorMsg(c, "支付配置错误")
 		return
 	}
-	if err := paymentcore.InsertSubscriptionOrderWithBinding(order, binding); err != nil {
+	if err := paymentcore.ReserveSubscriptionOrderWithBinding(order, plan, binding); err != nil {
 		logger.LogError(c.Request.Context(), fmt.Sprintf("Waffo Pancake 订阅订单创建失败 user_id=%d plan_id=%d trade_no=%s error=%q", userId, plan.Id, tradeNo, err.Error()))
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "创建订单失败"})
 		return
 	}
 
+	// A lost create response or a failed local session bind cannot prove
+	// the provider checkout is unpayable. Keep the slot reserved until a
+	// verified callback or reconciliation resolves the order.
 	expiresInSeconds := 45 * 60
 	session, err := service.CreateWaffoPancakeCheckoutSession(c.Request.Context(), &service.WaffoPancakeCreateSessionParams{
 		ProductID:     plan.WaffoPancakeProductId,
@@ -124,17 +114,11 @@ func SubscriptionRequestWaffoPancakePay(c *gin.Context) {
 	})
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("Waffo Pancake failed to create subscription checkout session user_id=%d plan_id=%d trade_no=%s error=%q", userId, plan.Id, tradeNo, err.Error()))
-		if statusErr := model.FailPendingSubscriptionOrder(tradeNo, model.PaymentProviderWaffoPancake); statusErr != nil && !errors.Is(statusErr, model.ErrSubscriptionOrderStatusInvalid) {
-			logger.LogError(c.Request.Context(), common.LogText("Failed to mark pending payment order as failed trade_no=%s error=%q", tradeNo, statusErr.Error()))
-		}
 		paymentError(c, common.NewMessage("Failed to start payment"))
 		return
 	}
 	if err := paymentcore.BindProviderSessionID(tradeNo, session.SessionID); err != nil {
 		logger.LogError(c.Request.Context(), fmt.Sprintf("Waffo Pancake 订阅保存上游会话失败 user_id=%d plan_id=%d trade_no=%s session_id=%s error=%q", userId, plan.Id, tradeNo, session.SessionID, err.Error()))
-		if statusErr := model.FailPendingSubscriptionOrder(tradeNo, model.PaymentProviderWaffoPancake); statusErr != nil && !errors.Is(statusErr, model.ErrSubscriptionOrderStatusInvalid) {
-			logger.LogError(c.Request.Context(), common.LogText("Failed to mark pending payment order as failed trade_no=%s error=%q", tradeNo, statusErr.Error()))
-		}
 		common.ApiErrorMsg(c, "支付订单绑定失败")
 		return
 	}

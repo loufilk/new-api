@@ -471,3 +471,40 @@ it('parks a closed unsaved draft and disables other rows until the draft is disc
   ).toBeEnabled()
   expect(patch).not.toHaveBeenCalled()
 })
+
+it('clears only the selected non-exclusive display entry with explicit revision and confirmation', async () => {
+  const { user, patch } = open()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Open group details: Standard (standard)',
+    })
+  )
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Clear · Group display in the marketplace',
+    })
+  )
+  expect(patch).not.toHaveBeenCalled()
+  const dialog = within(await screen.findByRole('alertdialog'))
+  await user.click(dialog.getByRole('button', { name: 'Clear' }))
+  expect(patch).toHaveBeenCalledWith('/api/option/group-catalog', {
+    revision: 7,
+    groups: {
+      othernormal: catalogue.groups.othernormal,
+      limited: catalogue.groups.limited,
+    },
+  })
+})
+
+it('does not remove exclusive policy through the display editor', async () => {
+  const { user, patch } = open()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Open group details: Access only (limited)',
+    })
+  )
+  expect(screen.queryByRole('button', {
+    name: 'Clear · Group display in the marketplace',
+  })).toBeNull()
+  expect(patch).not.toHaveBeenCalled()
+})

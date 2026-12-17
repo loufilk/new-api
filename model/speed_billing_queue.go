@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -358,6 +359,18 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 				break
 			}
 			speedBillingCounters.failures.Add(1)
+			// A pending task correction must not consume unrelated requests'
+			// retry budgets or dead-letter them. Split only this deterministic
+			// dependency failure, never fan out a database outage.
+			if len(group) > 1 && errors.Is(err, errSpeedChargeNotRefundable) {
+				sort.SliceStable(group, func(i, j int) bool {
+					return !group[i].event.Adjustment && group[j].event.Adjustment
+				})
+				mid := len(group) / 2
+				r.flush(group[:mid])
+				r.flush(group[mid:])
+				break
+			}
 			maxAttempts := attempt
 			if common.RedisEnabled && common.RDB != nil {
 				ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)

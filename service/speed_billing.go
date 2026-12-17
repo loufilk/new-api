@@ -199,7 +199,7 @@ func (s *BillingSession) reserveSpeedBillingLocked(target int) error {
 	hold, err := model.SpeedBillingReserve(context.Background(), model.SpeedBillingReserveRequest{
 		RequestID: f.event.RequestID, UserID: f.event.UserID, TokenID: f.event.TokenID,
 		Quota: target, Balance: f.balance, TokenBalance: f.tokenBalance, TokenUnlimited: f.tokenUnlimited,
-		SubscriptionID: f.event.SubscriptionID})
+		SubscriptionID: f.event.SubscriptionID, SubscriptionPeriod: f.event.SubscriptionPeriod})
 	if err != nil {
 		return err
 	}

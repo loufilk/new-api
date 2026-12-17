@@ -189,6 +189,9 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 	if err := tx.CreateInBatches(&receipts, 256).Error; err != nil {
 		return out, err
 	}
+	if err := checkSpeedSubscriptionRefunds(tx, userID, out.events); err != nil {
+		return out, err
+	}
 	var lots []speedBillingBonusLot
 	if out.user.QuotaBonus > 0 {
 		if err := tx.Table("bonus_source_states AS s").Select("s.lot_id, s.available, s.outstanding").
@@ -356,7 +359,7 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 			var err error
 			shares, err = AllocateWalletRefund(original, nil, -event.Quota)
 			if err != nil {
-				return out, fmt.Errorf("original speed billing charge is not yet refundable: %w", err)
+				return out, fmt.Errorf("%w: %w", errSpeedChargeNotRefundable, err)
 			}
 		}
 		out.user.Quota -= event.Quota
@@ -441,11 +444,20 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 	}
 	for key, amount := range subscriptions {
 		res := tx.Table("user_subscriptions").Where("id = ? AND user_id = ? AND quota_period = ?", key.id, userID, key.period).
-			UpdateColumn("amount_used", gorm.Expr("CASE WHEN amount_used + ? < 0 THEN 0 ELSE amount_used + ? END", amount, amount))
+			Where("amount_used + ? >= 0", amount).UpdateColumn("amount_used", gorm.Expr("amount_used + ?", amount))
 		if res.Error != nil {
 			return out, res.Error
 		}
 		if res.RowsAffected == 0 {
+			if amount < 0 {
+				var sub UserSubscription
+				if err := tx.Select("quota_period").Where("id = ? AND user_id = ?", key.id, userID).First(&sub).Error; err != nil {
+					return out, err
+				}
+				if sub.QuotaPeriod <= key.period {
+					return out, errSpeedChargeNotRefundable
+				}
+			}
 			// A reset creates a new allowance. Late usage is retained in its old
 			// receipt and does not consume the user's new period a second time.
 			speedBillingCounters.subscriptionPeriodSkips.Add(1)
@@ -504,27 +516,87 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 	return out, nil
 }
 
+var errSpeedChargeNotRefundable = errors.New("original speed billing charge is not yet refundable")
+
+// Check only requests with new negative subscription adjustments, under the
+// same user lock as the receipt insert. The read sees this batch too. Reject
+// before committing any receipt or token change; positive supplements are
+// independent charges, not extra refundable principal for the original task.
+func checkSpeedSubscriptionRefunds(tx *gorm.DB, userID int, events []SpeedBillingEvent) error {
+	type principal struct {
+		token, sub int
+		period     int64
+	}
+	keys := make(map[string]principal)
+	var ids []string
+	for _, event := range events {
+		if event.FundingSource == "subscription" && event.Quota < 0 {
+			keys[event.RequestID] = principal{event.TokenID, event.SubscriptionID, event.SubscriptionPeriod}
+			ids = append(ids, event.RequestID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var rows []SpeedBillingReceipt
+	if err := tx.Select("event_id", "request_id", "token_id", "adjustment", "quota", "payload").
+		Where("user_id = ? AND request_id IN ? AND funding_source = ?", userID, ids, "subscription").
+		Find(&rows).Error; err != nil {
+		return err
+	}
+	original := make(map[string]int)
+	refunded := make(map[string]int64)
+	for _, row := range rows {
+		var event SpeedBillingEvent
+		if common.UnmarshalJsonStr(row.Payload, &event) != nil || event.UserID != userID ||
+			event.EventID != row.EventID || event.RequestID != row.RequestID || event.TokenID != row.TokenID ||
+			event.Adjustment != row.Adjustment || event.Quota != row.Quota || event.FundingSource != "subscription" ||
+			(principal{event.TokenID, event.SubscriptionID, event.SubscriptionPeriod}) != keys[row.RequestID] {
+			return errSpeedChargeNotRefundable
+		}
+		if !event.Adjustment {
+			if _, exists := original[row.RequestID]; exists || row.Quota <= 0 {
+				return errSpeedChargeNotRefundable
+			}
+			original[row.RequestID] = row.Quota
+		} else if row.Quota < 0 {
+			refunded[row.RequestID] -= int64(row.Quota)
+		}
+	}
+	for id := range keys {
+		if refunded[id] <= 0 || refunded[id] > int64(original[id]) {
+			return errSpeedChargeNotRefundable
+		}
+	}
+	return nil
+}
+
 func publishSpeedBillingCommit(ctx context.Context, committed speedBillingCommittedUser) {
 	if len(committed.events) > 0 {
 		InvalidateLogStatistics(committed.user.Id)
 	}
-	speedBillingAccounts.Lock()
-	if snapshot, ok := speedBillingAccounts.values[committed.user.Id]; ok {
-		snapshot.account.Paid, snapshot.account.Bonus, snapshot.account.Reward, snapshot.account.Quota =
-			committed.user.QuotaPaid, committed.user.QuotaBonus, committed.user.QuotaReward, committed.user.Quota
-		for _, event := range committed.events {
-			if event.FundingSource == "subscription" {
-				for i := range snapshot.account.Subscriptions {
-					sub := &snapshot.account.Subscriptions[i]
-					if sub.ID == event.SubscriptionID && sub.Period == event.SubscriptionPeriod {
-						sub.AmountUsed = max(0, sub.AmountUsed+int64(event.Quota))
-					}
-				}
-			}
+	// Never mutate shared subscription slices or apply a delta to a
+	// snapshot that may already include the committed debit. Subscription
+	// commits invalidate this process's immutable snapshot; wallet-only
+	// traffic retains its existing bounded hot-account fast path.
+	subscriptionChanged := false
+	for _, event := range committed.events {
+		if event.FundingSource == "subscription" {
+			subscriptionChanged = true
+			break
 		}
-		speedBillingAccounts.values[committed.user.Id] = snapshot
 	}
-	speedBillingAccounts.Unlock()
+	if subscriptionChanged {
+		InvalidateSpeedBillingAccount(committed.user.Id)
+	} else if len(committed.events) > 0 {
+		speedBillingAccounts.Lock()
+		if snapshot, ok := speedBillingAccounts.values[committed.user.Id]; ok {
+			snapshot.account.Paid, snapshot.account.Bonus, snapshot.account.Reward, snapshot.account.Quota =
+				committed.user.QuotaPaid, committed.user.QuotaBonus, committed.user.QuotaReward, committed.user.Quota
+			speedBillingAccounts.values[committed.user.Id] = snapshot
+		}
+		speedBillingAccounts.Unlock()
+	}
 	if !common.RedisEnabled || common.RDB == nil || len(committed.events) == 0 {
 		return
 	}

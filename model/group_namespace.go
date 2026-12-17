@@ -413,6 +413,9 @@ func reloadGroupRuntimeOptions() error {
 	if err := validateGroupOptionAliases(values, nil); err != nil {
 		return err
 	}
+	if err := validateGroupRuntimeValues(values); err != nil {
+		return err
+	}
 	loadMarketRuntime(values)
 	buckets, err := parseGroupRateLimitBuckets(values[groupRateLimitBucketsOptionKey])
 	if err != nil {
@@ -618,6 +621,9 @@ func compactSortedInts(values []int) []int {
 // clearing pending claims or publishing permissions requires a locked DB read.
 // Cold readers do that on demand, preserving live quota counters.
 func reconcileGroupPermissionCaches(targets []string) error {
+	if !common.RedisEnabled {
+		return nil
+	}
 	users := DB.Model(&User{}).Select("id", "cache_revision")
 	tokens := DB.Model(&Token{}).Select("id", "key", "cache_revision")
 	if len(targets) != 0 {

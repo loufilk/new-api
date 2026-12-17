@@ -290,6 +290,11 @@ func writeGroupCatalogSidecarTx[T any](tx *gorm.DB, key string, values map[strin
 	if err != nil {
 		return err
 	}
+	// The wire request omits generated IDs and timestamps. Enforce the
+	// reader's actual storage bound on the final representation, too.
+	if key == publicModelLinesOptionKey && len(encoded) > maxPublicLineBytes {
+		return ErrInvalidPublicModelLines
+	}
 	return upsertGroupRenameOption(tx, key, string(encoded))
 }
 

@@ -646,3 +646,21 @@ test('an incomplete current-options response cannot reopen a stale editor after 
   ).not.toBeInTheDocument()
   expect(renameSystemGroupsMock).toHaveBeenCalledTimes(1)
 })
+
+test('a committed edit with refresh pending warns and never retries the write', async () => {
+  renameSystemGroupsMock.mockResolvedValueOnce({
+    success: true,
+    data: { runtime_refresh_pending: true },
+  })
+  renderCard('pricing')
+  fireEvent.change(await screen.findByRole('spinbutton', { name: 'Ratio' }), {
+    target: { value: '0.6' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save group settings' }))
+  await waitFor(() =>
+    expect(toast.warning).toHaveBeenCalledWith('Setting saved · Refresh failed')
+  )
+  expect(toast.success).not.toHaveBeenCalled()
+  expect(renameSystemGroupsMock).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('spinbutton', { name: 'Ratio' })).toBeNull()
+})

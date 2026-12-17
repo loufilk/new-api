@@ -490,7 +490,11 @@ func TestPancakeCreationFailurePreservesSuccessfulWebhook(t *testing.T) {
 		if subscription {
 			kind = "subscription"
 		}
-		for _, failure := range []string{"transport", "provider_session_binding"} {
+		failures := []string{"transport", "provider_session_binding"}
+		if subscription {
+			failures = append(failures, "lost_response_before_webhook")
+		}
+		for _, failure := range failures {
 			t.Run(kind+"/"+failure, func(t *testing.T) {
 				if runStalePaymentFixtureChild(t) {
 					return
@@ -519,7 +523,7 @@ func TestPancakeCreationFailurePreservesSuccessfulWebhook(t *testing.T) {
 					case "/v1/actions/checkout/create-session":
 						requestReady <- body
 						<-release
-						if failure == "transport" {
+						if failure == "transport" || failure == "lost_response_before_webhook" {
 							return nil, errors.New("synthetic delayed checkout failure")
 						}
 						response = `{"data":{"sessionId":"SESSION_DELAYED","checkoutUrl":"https://checkout.invalid/synthetic","expiresAt":"2099-01-01T00:00:00Z"}}`
@@ -560,6 +564,13 @@ func TestPancakeCreationFailurePreservesSuccessfulWebhook(t *testing.T) {
 				require.Empty(t, binding.ProviderOrderID)
 				callbackBody, err := common.Marshal(map[string]any{"id": "synthetic-success", "eventType": "order.completed", "mode": "prod", "storeId": "STORE_SYNTHETIC", "data": map[string]any{"orderId": "ORD_WINNER", "orderMerchantExternalId": payload.TradeNo, "merchantProvidedBuyerIdentity": service.WaffoPancakeBuyerIdentityFromUserID(29600), "amount": "10.00", "currency": "USD"}})
 				require.NoError(t, err)
+				if failure == "lost_response_before_webhook" {
+					close(release)
+					<-done
+					forming := model.GetSubscriptionOrderByTradeNo(payload.TradeNo)
+					require.NotNil(t, forming)
+					require.Equal(t, common.TopUpStatusPending, forming.Status)
+				}
 				callback := runPancakeRetryWebhook(t, signedPancakeRetryRequest(t, callbackBody, key))
 				require.Equal(t, http.StatusOK, callback.Code)
 				before := captureStalePaymentSnapshot(t, db, payload.TradeNo, subscription)
@@ -585,8 +596,10 @@ func TestPancakeCreationFailurePreservesSuccessfulWebhook(t *testing.T) {
 				if failure == "provider_session_binding" {
 					require.NoError(t, paymentcore.BindProviderSessionID(payload.TradeNo, "SESSION_OTHER"))
 				}
-				close(release)
-				<-done
+				if failure != "lost_response_before_webhook" {
+					close(release)
+					<-done
+				}
 				expectedError := "Failed to start payment"
 				if failure == "provider_session_binding" {
 					expectedError = "支付订单绑定失败"

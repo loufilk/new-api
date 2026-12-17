@@ -30,7 +30,7 @@ func isStripeWebhookEnabled() bool {
 }
 
 func isCreemTopUpEnabled() bool {
-	if !isPaymentComplianceConfirmed() {
+	if !isCreemWebhookEnabled() {
 		return false
 	}
 	products := strings.TrimSpace(setting.CreemProducts)
@@ -44,7 +44,9 @@ func isCreemWebhookConfigured() bool {
 }
 
 func isCreemWebhookEnabled() bool {
-	return isCreemTopUpEnabled() && isCreemWebhookConfigured()
+	// Product catalog and API key control new sales, not the ability to
+	// verify an outstanding subscription or top-up already paid.
+	return isPaymentComplianceConfirmed() && isCreemWebhookConfigured()
 }
 
 func isWaffoTopUpEnabled() bool {

@@ -141,6 +141,13 @@ type StreamScannerOption func(*streamScannerConfig)
 
 type streamScannerConfig struct {
 	isFirstResponse func(data string) bool
+	bufferedJSON    func(string) (string, bool)
+}
+
+// WithBufferedJSON accepts exactly one complete JSON document after a clean
+// EOF, never the truncated non-event preview and never a partial SSE stream.
+func WithBufferedJSON(convert func(string) (string, bool)) StreamScannerOption {
+	return func(cfg *streamScannerConfig) { cfg.bufferedJSON = convert }
 }
 
 // WithFirstResponsePredicate delays info.SetFirstResponseTime until a
@@ -354,6 +361,11 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			wg.Done()
 		}()
 
+		// A few compatible providers answer a streaming request with ordinary
+		// JSON. Buffer only a JSON-looking first line and its continuations.
+		var document strings.Builder
+		convert := cfg.bufferedJSON
+		limit := min(getScannerBufferSize(), 8<<20)
 		for scanner.Scan() {
 			// 检查是否需要停止
 			select {
@@ -368,6 +380,18 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			data := scanner.Text()
 			logger.LogDebug(c, "stream scanner data: %s", data)
 
+			if convert != nil {
+				if document.Len() == 0 && strings.TrimSpace(data) == "" {
+					continue
+				}
+				if (document.Len() == 0 && !strings.HasPrefix(strings.TrimSpace(data), "{")) || len(data) >= limit-document.Len() {
+					convert = nil
+					document.Reset()
+				} else {
+					document.WriteString(data)
+					document.WriteByte('\n')
+				}
+			}
 			data, hasDataPrefix := strings.CutPrefix(data, "data:")
 			data = strings.TrimSpace(data)
 			if !hasDataPrefix && data != "[DONE]" {
@@ -416,6 +440,22 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonScannerErr, err)
 			}
 		}
+		if scanner.Err() == nil && convert != nil && document.Len() > 0 && info.ReceivedResponseCount == receivedBefore {
+			if frame, ok := convert(document.String()); ok {
+				info.ObserveFirstUpstreamEvent()
+				if info.IsFirstResponsePending() && (cfg.isFirstResponse == nil || cfg.isFirstResponse(frame)) {
+					info.SetFirstResponseTime()
+				}
+				info.ReceivedResponseCount++
+				select {
+				case dataChan <- frame:
+					info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonDone, nil)
+				case <-ctx.Done():
+				case <-stopChan:
+				}
+				return
+			}
+		}
 		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonEOF, nil)
 	})
 
@@ -433,6 +473,12 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 
 	cleanup()
 	if info.ReceivedResponseCount == receivedBefore {
+		// A diagnostic preview proves only that this was not an empty
+		// stream. It cannot prove either rejection or a billable amount.
+		if nonEventText.Len() > 0 {
+			c.Set(EmptyStreamUnconfirmedKey, true)
+			common.SetContextKey(c, constant.ContextKeyUpstreamResponseUsageIncomplete, true)
+		}
 		info.StreamStatus.MarkNoEvent(strings.ToValidUTF8(nonEventText.String(), ""), c.Writer.Size())
 	}
 	// All stream goroutines have joined. Done from a successfully delivered

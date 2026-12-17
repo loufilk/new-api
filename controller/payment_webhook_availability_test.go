@@ -60,7 +60,7 @@ func TestStripeWebhookKeepsExistingOrdersPayableWhenPriceIsRemoved(t *testing.T)
 	require.True(t, isStripeWebhookEnabled())
 }
 
-func TestCreemWebhookEnabledRequiresTopUpAndWebhookConfig(t *testing.T) {
+func TestCreemWebhookRequiresVerificationButNotNewSales(t *testing.T) {
 	confirmPaymentComplianceForTest(t)
 	originalAPIKey := setting.CreemApiKey
 	originalProducts := setting.CreemProducts
@@ -75,11 +75,19 @@ func TestCreemWebhookEnabledRequiresTopUpAndWebhookConfig(t *testing.T) {
 	setting.CreemApiKey = "creem_api_key"
 	setting.CreemProducts = `[{"productId":"prod_123"}]`
 	require.False(t, isCreemWebhookEnabled())
+	require.False(t, isCreemTopUpEnabled())
 
 	setting.CreemWebhookSecret = "creem_secret"
 	require.True(t, isCreemWebhookEnabled())
 
+	require.True(t, isCreemTopUpEnabled())
 	setting.CreemProducts = "[]"
+	require.False(t, isCreemTopUpEnabled())
+	require.True(t, isCreemWebhookEnabled())
+	setting.CreemApiKey = ""
+	require.True(t, isCreemWebhookEnabled())
+	require.False(t, verifyCreemSignature("synthetic", "invalid", ""))
+	setting.CreemWebhookSecret = "   "
 	require.False(t, isCreemWebhookEnabled())
 }
 

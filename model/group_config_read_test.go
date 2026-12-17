@@ -196,10 +196,12 @@ func TestGroupConfigReadFailedRefreshIsRetryableAndNeverAcknowledged(t *testing.
 	setupGroupRenameTest(t)
 	setGroupGuardOption(t, "GroupRatio", `{"new":0.25}`)
 	setGroupGuardOption(t, groupConfigVersionOptionKey, "1")
-	const callback = "group_guard_injected_channel_failure"
+	const callback = "group_guard_injected_plan_failure"
 	require.NoError(t, DB.Callback().Query().Before("gorm:query").Register(callback, func(tx *gorm.DB) {
-		if tx.Statement.Table == "users" {
-			tx.AddError(errors.New("synthetic identity cache failure"))
+		// Identity reconciliation is a no-op without Redis. Inject the
+		// failure into the mandatory full-refresh plan lookup instead.
+		if tx.Statement.Table == "subscription_plans" {
+			tx.AddError(errors.New("synthetic plan cache failure"))
 		}
 	}))
 	t.Cleanup(func() { _ = DB.Callback().Query().Remove(callback) })
@@ -207,7 +209,7 @@ func TestGroupConfigReadFailedRefreshIsRetryableAndNeverAcknowledged(t *testing.
 	if failedRead != nil {
 		defer failedRead.Close()
 	}
-	require.ErrorContains(t, err, "synthetic identity cache failure")
+	require.ErrorContains(t, err, "synthetic plan cache failure")
 	assert.Equal(t, int64(0), groupConfigAppliedVersion.Load())
 	assert.True(t, groupConfigRuntimeInvalid.Load())
 	require.NoError(t, DB.Callback().Query().Remove(callback))

@@ -147,7 +147,16 @@ const createModelSchema = (t: TranslateText) =>
 const createGroupSchema = (t: TranslateText) =>
   z.object({
     GroupRatio: createJsonStringField(t),
-    TopupGroupRatio: createJsonStringField(t),
+    TopupGroupRatio: createJsonStringField(t, {
+      predicate: (value) =>
+        value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        Object.values(value).every(
+          (rate) => typeof rate === 'number' && Number.isFinite(rate) && rate >= 0
+        ),
+      predicateMessage: 'Invalid JSON format or values out of allowed range',
+    }),
     UserUsableGroups: createJsonStringField(t),
     GroupGroupRatio: createJsonStringField(t),
     AutoGroups: createJsonStringField(t, {
@@ -253,6 +262,7 @@ export function RatioSettingsCard({
   const groupReloadInFlight = useRef(false)
   const [groupReloadRequired, setGroupReloadRequired] = useState(false)
   const [groupReloading, setGroupReloading] = useState(false)
+  const [refreshPending, setRefreshPending] = useState(false)
 
   const pricingQuery = useModelPricing()
   const savePricing = useSaveModelPricing()
@@ -512,6 +522,7 @@ export function RatioSettingsCard({
       setGroupBaseline(groupRenameBaselineFromDefaults(values))
       groupForm.reset(values)
       setGroupReloadRequired(false)
+      setRefreshPending(false)
     } catch (error) {
       handleServerError(error, t('Failed to load current group settings'))
     } finally {
@@ -527,7 +538,7 @@ export function RatioSettingsCard({
     ): Promise<GroupRatioSaveOutcome> => {
       const normalized: Record<string, string> = {
         GroupRatio: normalizeJsonString(values.GroupRatio),
-        TopupGroupRatio: normalizeJsonString(values.TopupGroupRatio),
+        TopupGroupRatio: normalizeJsonString(values.TopupGroupRatio) || '{}',
         UserUsableGroups: normalizeJsonString(values.UserUsableGroups),
         GroupGroupRatio: normalizeJsonString(values.GroupGroupRatio),
         AutoGroups: normalizeJsonString(values.AutoGroups),
@@ -615,6 +626,13 @@ export function RatioSettingsCard({
           return 'failed'
         }
         groupRenameRequestIds.current.delete(fingerprint)
+        if (response.data?.runtime_refresh_pending) {
+          // The transaction succeeded. A retry must only read, never resubmit.
+          setRefreshPending(true)
+          setGroupReloadRequired(true)
+          toast.warning(`${t('Setting saved')} · ${t('Refresh failed')}`)
+          return 'partial'
+        }
         if (response.data?.replayed) {
           // A receipt is historical: later administrators may already have
           // changed the settings again. Never install its applied_options.
@@ -765,9 +783,13 @@ export function RatioSettingsCard({
       if (groupReloadRequired) {
         return (
           <ErrorState
-            description={t(
-              'The rename completed, but current group settings could not be loaded. Reload before making more changes.'
-            )}
+            description={
+              refreshPending
+                ? `${t('Setting saved')} · ${t('Refresh failed')}`
+                : t(
+                    'The rename completed, but current group settings could not be loaded. Reload before making more changes.'
+                  )
+            }
             onRetry={() => void reloadCurrentGroupSettings()}
           />
         )

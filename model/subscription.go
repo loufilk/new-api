@@ -321,6 +321,7 @@ type SubscriptionOrder struct {
 	CreateTime      int64  `json:"create_time"`
 	CompleteTime    int64  `json:"complete_time"`
 
+	PlanSnapshot    string `json:"-" gorm:"type:text"`
 	ProviderPayload string `json:"provider_payload" gorm:"type:text"`
 }
 
@@ -352,8 +353,10 @@ type UserSubscription struct {
 	UserId int `json:"user_id" gorm:"index;index:idx_user_sub_active,priority:1"`
 	PlanId int `json:"plan_id" gorm:"index"`
 
-	AmountTotal int64 `json:"amount_total" gorm:"type:bigint;not null;default:0"`
-	AmountUsed  int64 `json:"amount_used" gorm:"type:bigint;not null;default:0"`
+	AmountTotal                 int64  `json:"amount_total" gorm:"type:bigint;not null;default:0"`
+	AmountUsed                  int64  `json:"amount_used" gorm:"type:bigint;not null;default:0"`
+	PurchasedResetPeriod        string `json:"-" gorm:"type:varchar(16)"`
+	PurchasedResetCustomSeconds int64  `json:"-" gorm:"type:bigint"`
 	// QuotaPeriod identifies an allowance generation, independently of reset timestamps.
 	// Zero is legacy/unknown. New reservations establish a positive generation;
 	// historical zero-period receipts are never assigned to it retroactively.
@@ -618,16 +621,20 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 	if userId <= 0 {
 		return nil, errors.New("invalid user id")
 	}
-	if plan.MaxPurchasePerUser > 0 {
-		var count int64
-		if err := tx.Model(&UserSubscription{}).
-			Where("user_id = ? AND plan_id = ?", userId, plan.Id).
-			Count(&count).Error; err != nil {
-			return nil, err
+	if source == "order" {
+		// Snapshotted orders already reserved their slot. Legacy callbacks
+		// keep their original limit on issued grants, excluding themselves.
+		if plan.MaxPurchasePerUser > 0 {
+			var count int64
+			if err := tx.Model(&UserSubscription{}).Where("user_id = ? AND plan_id = ?", userId, plan.Id).Count(&count).Error; err != nil {
+				return nil, err
+			}
+			if count >= int64(plan.MaxPurchasePerUser) {
+				return nil, common.NewMessage("Purchase limit for this plan has been reached")
+			}
 		}
-		if count >= int64(plan.MaxPurchasePerUser) {
-			return nil, common.NewMessage("Purchase limit for this plan has been reached")
-		}
+	} else if err := subscriptionCapacityTx(tx, userId, plan); err != nil {
+		return nil, err
 	}
 	nowUnix := GetDBTimestamp(tx)
 	now := time.Unix(nowUnix, 0)
@@ -677,6 +684,10 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 		CreatedAt:           common.GetTimestamp(),
 		UpdatedAt:           common.GetTimestamp(),
 	}
+	if source == "order" {
+		sub.PurchasedResetPeriod = NormalizeResetPeriod(plan.QuotaResetPeriod)
+		sub.PurchasedResetCustomSeconds = plan.QuotaResetCustomSeconds
+	}
 	if err := tx.Create(sub).Error; err != nil {
 		return nil, err
 	}
@@ -711,7 +722,10 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		}
 		var order SubscriptionOrder
 		if err := lockForUpdate(tx).Where(refCol+" = ?", tradeNo).First(&order).Error; err != nil {
-			return ErrSubscriptionOrderNotFound
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrSubscriptionOrderNotFound
+			}
+			return err
 		}
 		if expectedPaymentProvider != "" && order.PaymentProvider != expectedPaymentProvider {
 			return ErrPaymentMethodMismatch
@@ -722,12 +736,9 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		if order.Status != common.TopUpStatusPending {
 			return ErrSubscriptionOrderStatusInvalid
 		}
-		plan, err := getSubscriptionPlanByIdTx(tx, order.PlanId)
+		plan, err := order.grantPlanTx(tx)
 		if err != nil {
 			return err
-		}
-		if !plan.Enabled {
-			// still allow completion for already purchased orders
 		}
 		// 锁定用户行：并发完成同一用户的不同订单（包括多实例部署下）时，
 		// 使 CreateUserSubscriptionFromPlanTx 的 MaxPurchasePerUser 检查按用户串行。
@@ -769,6 +780,7 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		refreshSubscriptionUserGroupCache(logUserId, common.LogText("subscription payment completion"))
 	}
 	if logUserId > 0 {
+		InvalidateSpeedBillingAccount(logUserId)
 		RecordLog(logUserId, LogTypeTopup, common.NewMessage("Subscription purchased, plan: {{plan}}, payment amount: {{amount}}, payment method: {{method}}", map[string]any{
 			"plan":   logPlanTitle,
 			"amount": fmt.Sprintf("%.2f", logMoney),
@@ -825,7 +837,10 @@ func ExpireSubscriptionOrder(tradeNo string, expectedPaymentProvider string) err
 	return DB.Transaction(func(tx *gorm.DB) error {
 		var order SubscriptionOrder
 		if err := lockForUpdate(tx).Where(refCol+" = ?", tradeNo).First(&order).Error; err != nil {
-			return ErrSubscriptionOrderNotFound
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrSubscriptionOrderNotFound
+			}
+			return err
 		}
 		if expectedPaymentProvider != "" && order.PaymentProvider != expectedPaymentProvider {
 			return ErrPaymentMethodMismatch
@@ -1196,7 +1211,7 @@ func resetUserSubscriptionTx(tx *gorm.DB, sub *UserSubscription, plan *Subscript
 	sub.QuotaPeriod++
 	sub.AmountUsed = 0
 	if advanceResetTime {
-		nextReset := calcNextResetTime(time.Unix(now, 0), plan, sub.EndTime)
+		nextReset := calcNextResetTime(time.Unix(now, 0), sub.resetTerms(plan), sub.EndTime)
 		sub.NextResetTime = nextReset
 		if nextReset > 0 {
 			sub.LastResetTime = now
@@ -1457,6 +1472,7 @@ func maybeResetUserSubscriptionWithPlanTx(tx *gorm.DB, sub *UserSubscription, pl
 	if sub.NextResetTime > 0 && sub.NextResetTime > now {
 		return nil
 	}
+	plan = sub.resetTerms(plan)
 	if NormalizeResetPeriod(plan.QuotaResetPeriod) == SubscriptionResetNever {
 		return nil
 	}

@@ -194,6 +194,7 @@ function GroupCatalogue({
   }>()
   const allGroups = Object.keys(baseRates).sort()
   const [confirmPolicy, setConfirmPolicy] = useState(false)
+  const [removeDisplay, setRemoveDisplay] = useState(false)
   const [saved, setSaved] = useState(false)
   const [groupFilter, setGroupFilter] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -202,10 +203,19 @@ function GroupCatalogue({
   const [reviewLoading, setReviewLoading] = useState(false)
   const [reviewFailed, setReviewFailed] = useState(false)
   const mutation = useMutation({
-    mutationFn: async (value: NonNullable<typeof draft>) => {
+    mutationFn: async (
+      value: NonNullable<typeof draft> & { removeDisplay?: boolean }
+    ) => {
+      const groups = { ...value.entries, [value.group]: value.entry }
+      if (value.removeDisplay) {
+        if (policy || !value.entries[value.group] || value.entries[value.group].exclusive) {
+          throw new Error('Cannot remove a visibility policy from the display editor.')
+        }
+        delete groups[value.group]
+      }
       const result = await api.patch<Envelope<Catalogue>>(catalogueURL, {
         revision: value.revision,
-        groups: { ...value.entries, [value.group]: value.entry },
+        groups,
       })
       return required(result.data)
     },
@@ -245,6 +255,7 @@ function GroupCatalogue({
   })
 
   const pick = (group: string) => {
+    setRemoveDisplay(false)
     setSaved(false)
     setLatest(undefined)
     setReviewFailed(false)
@@ -290,6 +301,15 @@ function GroupCatalogue({
     (hasRevisionConflict(mutation.error) ||
       revisionData.revision !== draft.revision)
   const available = !!draft && Object.hasOwn(baseRates, draft.group)
+  const removable =
+    !policy &&
+    !!draft &&
+    !!draft.entries[draft.group] &&
+    !draft.entries[draft.group].exclusive &&
+    !dirty &&
+    !stale &&
+    available &&
+    !mutation.isPending
   const validSort =
     !!draft &&
     Number.isInteger(draft.entry.sort_order) &&
@@ -638,6 +658,15 @@ function GroupCatalogue({
             >
               {policy ? t('Save visibility policy') : t('Save group display')}
             </Button>
+            {removable && (
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => setRemoveDisplay(true)}
+              >
+                {t('Clear')} · {t('Group display in the marketplace')}
+              </Button>
+            )}
             {dirty && (
               <Button
                 variant='outline'
@@ -651,6 +680,23 @@ function GroupCatalogue({
             )}
           </div>
         </>
+      )}
+      {!policy && draft && (
+        <ConfirmDialog
+          open={active && detailsOpen && removeDisplay}
+          onOpenChange={setRemoveDisplay}
+          title={t('Are you sure?')}
+          desc={`${t('Group display in the marketplace')}: ${draft.group}`}
+          confirmText={t('Clear')}
+          disabled={!removable}
+          isLoading={mutation.isPending}
+          handleConfirm={() => {
+            if (removable) {
+              setRemoveDisplay(false)
+              mutation.mutate({ ...draft, removeDisplay: true })
+            }
+          }}
+        />
       )}
       {policy && draft && (
         <ConfirmDialog
