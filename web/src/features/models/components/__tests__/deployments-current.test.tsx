@@ -146,7 +146,11 @@ function stubReads(
     if (url === '/api/deployments/preview')
       return { data: { success: true, data: configuration } }
     if (url === '/api/deployments/check-name') {
-      const name = String(options?.params?.name ?? '')
+      const params = options?.params
+      const name =
+        params && typeof params === 'object' && 'name' in params
+          ? String(params.name ?? '')
+          : ''
       const result = await check(name)
       return { data: { ...result.data, data: { ...result.data.data, name } } }
     }
