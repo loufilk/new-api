@@ -24,6 +24,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -251,7 +252,11 @@ test('only the active Root draft owns the creation result and save lock', async 
   expect(api.post).toHaveBeenCalledTimes(2)
   await first('PROD_LATE')
   expect(save()).toBeDisabled()
-  expect(screen.getByDisplayValue('PROD_B')).toBeInTheDocument()
+  const dialog = screen.getByRole('dialog', { name: 'Update plan info' })
+  const binding = within(dialog).getByPlaceholderText('Select a product')
+  expect(binding).toHaveRole('combobox')
+  expect(binding).toBeVisible()
+  expect(binding).toHaveValue('PROD_B')
   await second('PROD_CURRENT')
   await expectSaved(other, 'PROD_CURRENT')
 })
