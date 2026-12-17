@@ -29,9 +29,57 @@ type speedBillingRuntime struct {
 	queues   []chan speedBillingTicket
 	inflight sync.Map
 	wg       sync.WaitGroup
+
+	readMu   sync.Mutex
+	readRole *BillingModeNodeAcknowledgment
+	readAt   time.Time
 }
 
 var activeSpeedBilling atomic.Pointer[speedBillingRuntime]
+
+const (
+	speedBillingReadBlock = 100 * time.Millisecond
+	// Budget one blocking socket read (go-redis v9.23: Block + 10s).
+	// A reconnect, retry or stuck dispatch cannot refresh this evidence.
+	speedBillingReadFreshness = speedBillingReadBlock + 10*time.Second
+)
+
+func (r *speedBillingRuntime) setWorkerRead(role *BillingModeNodeAcknowledgment, at time.Time) {
+	r.readMu.Lock()
+	r.readRole, r.readAt = role, at
+	r.readMu.Unlock()
+}
+
+func (r *speedBillingRuntime) recentWorkerRead(role *BillingModeNodeAcknowledgment) bool {
+	r.readMu.Lock()
+	defer r.readMu.Unlock()
+	age := time.Since(r.readAt)
+	return r.consume && !r.stopping.Load() && r.readRole == role && age >= 0 && age < speedBillingReadFreshness
+}
+
+// SpeedBillingWorkerReady adds a read gate only for managed fixed-speed workers.
+// It observes the existing reader, never probes the stream or attests settlement.
+func SpeedBillingWorkerReady() bool {
+	role := billingModeRuntime.Load()
+	if role == nil || role.ProcessRole != "worker" {
+		return true
+	}
+	r := activeSpeedBilling.Load()
+	cfg := common.SpeedBillingConfigSnapshot()
+	// Do not accept an old fixed-speed reader across a mode change.
+	if !cfg.Enabled && (r == nil || !r.config.Enabled) {
+		return true
+	}
+	mode, err := IM21MigrationMode()
+	if err != nil {
+		return false
+	}
+	if mode != IM21Serve {
+		return true
+	}
+	return role.SettlementWorker && common.RedisEnabled && common.RDB != nil &&
+		r != nil && r.config == cfg && r.recentWorkerRead(role)
+}
 
 // StartSpeedBilling starts either a producer-only gateway or a consumer that
 // also accepts requests. Consumers share one Redis group and retain a stable
@@ -204,6 +252,7 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 }
 
 func (r *speedBillingRuntime) readStream(ctx context.Context, firstRead []redis.XStream) {
+	defer r.setWorkerRead(nil, time.Time{})
 	mode := "0"
 	read := 0
 	for _, stream := range firstRead {
@@ -224,6 +273,7 @@ func (r *speedBillingRuntime) readStream(ctx context.Context, firstRead []redis.
 		err := common.RDB.XGroupCreateMkStream(groupCtx, r.config.Stream, r.config.Group, "0").Err()
 		groupCancel()
 		if err != nil && !strings.Contains(err.Error(), "BUSYGROUP") {
+			r.setWorkerRead(nil, time.Time{})
 			if !speedBillingWait(ctx, time.Second) {
 				return
 			}
@@ -254,20 +304,28 @@ func (r *speedBillingRuntime) readStream(ctx context.Context, firstRead []redis.
 				cancel()
 				nextMetrics = now.Add(5 * time.Second)
 			}
-			block := 100 * time.Millisecond
+			block := speedBillingReadBlock
 			if mode != ">" {
 				block = -1
 			}
+			role := billingModeRuntime.Load()
 			streams, err := common.RDB.XReadGroup(ctx, &redis.XReadGroupArgs{Group: r.config.Group, Consumer: r.config.Consumer,
 				Streams: []string{r.config.Stream, mode}, Count: int64(r.config.BatchSize), Block: block}).Result()
 			if ctx.Err() != nil {
 				return
 			}
 			if err != nil && err != redis.Nil {
+				r.setWorkerRead(nil, time.Time{})
 				if !speedBillingWait(ctx, time.Second) {
 					return
 				}
 				break
+			}
+			// A valid idle timeout (redis.Nil) is a read. PEL recovery alone is
+			// not proof that this role can read new messages. Record before
+			// dispatch so a blocked queue cannot extend an old success.
+			if mode == ">" && r.config.Enabled && role != nil && role.ProcessRole == "worker" && role.SettlementWorker {
+				r.setWorkerRead(role, time.Now())
 			}
 			read := 0
 			for _, stream := range streams {

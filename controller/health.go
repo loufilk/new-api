@@ -54,6 +54,11 @@ func GetReadyz(c *gin.Context) {
 		}
 	}
 
+	if !model.SpeedBillingWorkerReady() {
+		writeReadinessFailure(c)
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
