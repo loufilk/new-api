@@ -63,6 +63,56 @@ capabilities and must not be fabricated or used to skip a check.
   This library checks snapshots, not live disk growth; do not launch
   without an independent timed monitor and bounded logs.
 
+## Versioned clock evidence
+
+The historical clean-native-chat-admission-v1 format still requires its
+original positive time namespace inode and matching boot at every existing
+stage; its capsules and offline tests are unchanged. New supervisors use
+clean-native-chat-admission-v2 for stage, ready, ACK, capture observation,
+adapter-result envelope, stop, stdout extent and final close. The original
+adapter plan, capture files and verdict are not changed. Their hashes are
+bound by the v2 envelopes instead.
+
+For v2, do not select a mode in configuration and do not fabricate an inode.
+The outer custodian and the isolated inner observer must independently read
+their running kernel's genuine procfs /proc/config.gz and boot ID; preserve
+the exact decoded config bytes, release, boot ID and actual positive namespace
+inodes or the ENOENT of both time namespace paths. Only explicit
+CONFIG_TIME_NS=y or '# CONFIG_TIME_NS is not set' in **identical**, bounded
+decoded snapshots is admitted. Missing, malformed, duplicate, contradictory
+or differently booted/configured observations fail closed. On a supporting
+kernel, a hidden/unreadable/missing inode is a refusal, not a fallback. On a
+verified disabled kernel, both probes must report ENOENT and the derived
+kernel-global-monotonic proof has no inode. Never use /boot config, max
+namespace tunables, an offset guess, wall clock or PID birth as a substitute.
+
+Both observers must actually sample clock_gettime_ns(CLOCK_MONOTONIC) divided
+by 1,000 with flooring. Only a separately approved outer custodian may issue a
+fresh run-specific challenge and retain the independent pins for all six
+original config, clock and IPC proofs. An approved inner observer attests the
+own receipt/reply timestamps and a separate reply nonce; the custodian attests
+send and receive. The same two nonces must appear in both original transcripts,
+with outer send <= inner receive <= inner reply <= outer receive, positive
+outer round trip <=250 ms, and initial observations no more than 2 s old at
+completion. The passive parser does not create, read, or authorize any IPC.
+For runtime the owner must prove the actual same-boot, isolated pipe and
+CLOCK_MONOTONIC sources; a self-sealed transcript is not independent evidence.
+
+At ready a separately trusted scoped collector must pin the live clock
+observation for the four observed PID/birth identities: supervisor,
+PostgreSQL, Redis and gateway. It re-observes each of the two procfs namespace
+paths for each subject, without claiming to have executed a clock call inside
+an application process. Both layers require the same derived clock domain,
+and readiness cannot precede the completed handshake. The custodian approves
+the original live observation digest separately, not just the ready manifest
+that names it. The offer ACK freezes that matching ready clock pin plus the
+domain. Capture-observation and stdout collectors and the lifecycle owner
+stamp their original evidence in that same verified domain; the adapter
+check envelope and final seal explicitly bind it and the ready clock pin.
+A mode, claimed scope, transcript or pin mismatch refuses the run. Future
+live samplers and externally authenticated custody remain prerequisites,
+not delivered by this verifier.
+
 ## Checked phases, not a runnable recipe
 
 1. stage() checks the out-of-band stage pin, exact readback identity,

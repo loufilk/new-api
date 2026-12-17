@@ -30,6 +30,9 @@ PINNED_RUNTIME = {
     "python": "ffa91f4fb142089dcfe1b2b874ce8641ef1a6f55c2505b8a81ca687ed7b8e796",
 }
 GATE = "clean-native-chat-admission-v1"
+CLOCK_GATE = "clean-native-chat-admission-v2"
+CLOCK_PROOFS = {"config-outer", "config-inner", "clock-outer", "clock-inner", "ipc-outer", "ipc-inner"}
+MONOTONIC = {"name": "CLOCK_MONOTONIC", "id": 1, "via": "clock_gettime_ns", "divisor": 1000}
 JSON_LIMIT = 65_536
 PROOF_LIMIT = 2_097_152
 STDOUT_LIMIT = 1_048_576
@@ -57,6 +60,7 @@ class ReviewedReady:
     pin: str
     stage_pin: str
     receipt: bytes
+    clock_pin: str | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,8 @@ class ReviewedOffer:
     ready_pin: str
     ack_raw: bytes
     ack_pin: str
+    version: str = GATE
+    clock_pin: str | None = None
 
 
 def require(ok, reason="invalid-evidence"):
@@ -287,14 +293,138 @@ def build_argv(role, run):
             "-p=2", "-tags", tag, "-o", paths["artifacts"] + "/" + name, target]
 
 
-def bound_namespace(row, *, starting, outer):
-    shape(row, ("boot", "net", "user", "time", "uid", "gid", "caps", "seccomp", "nnpriv",
+def schema_version(value, phase):
+    for version in (GATE, CLOCK_GATE):
+        if value == version + ":" + phase:
+            return version
+    raise Refusal("unknown-gate-schema")
+
+
+def config_time_ns(raw):
+    """Consume only bounded decoded bytes of the running kernel's procfs config."""
+    require(type(raw) is bytes and 0 < len(raw) <= 524_288 and raw.endswith(b"\n")
+            and b"\r" not in raw and b"\0" not in raw, "bad-kernel-config")
+    try:
+        lines = raw.decode("utf-8").split("\n")
+    except UnicodeError:
+        raise Refusal("bad-kernel-config") from None
+    entries = [line for line in lines if re.match(r"^[ \t]*(?:#[ \t]*)?CONFIG_TIME_NS\b", line)]
+    if entries == ["CONFIG_TIME_NS=y"]:
+        return True
+    if entries == ["# CONFIG_TIME_NS is not set"]:
+        return False
+    raise Refusal("unknown-or-contradictory-time-config")
+
+
+def namespace_probes(subject, inode):
+    probes = []
+    for suffix in ("time", "time_for_children"):
+        entry = {"path": f"/proc/{subject}/ns/{suffix}"}
+        entry.update({"inode": inode} if inode is not None else {"errno": 2})
+        probes.append(entry)
+    return probes
+
+
+def observed_inode(row, enabled):
+    probes = row["ns_reads"]
+    require(type(probes) is list and len(probes) == 2 and all(type(x) is dict for x in probes),
+            "time-ns-unobserved")
+    if not enabled:
+        same(probes, namespace_probes("self", None))
+        return None
+    inode = probes[0].get("inode")
+    require(integer(inode, 1), "time-ns-unobserved")
+    same(probes, namespace_probes("self", inode))
+    return inode
+
+
+def stage_clock(row, proofs, authority):
+    """Derive v2 domain from separately authorized proofs, not a mode or guessed inode."""
+    require(type(authority) is dict, "clock-authority-required")
+    shape(authority, ("pins", "challenge"))
+    trusted = shape(authority["pins"], CLOCK_PROOFS)
+    require(match(authority["challenge"], "[a-f0-9]{32}"), "clock-challenge")
+    same({k: row["proofs"][k] for k in CLOCK_PROOFS}, trusted)
+    outer_cfg, inner_cfg = (pinned(proofs["config-" + side], trusted["config-" + side], 524_288)
+                            for side in ("outer", "inner"))
+    require(outer_cfg == inner_cfg, "different-running-config")
+    enabled = config_time_ns(outer_cfg)
+    cfg_sha = digest(outer_cfg)
+    seen = {}
+    for side in ("outer", "inner"):
+        key = "clock-" + side
+        value = shape(document(proofs[key], trusted[key]), ("schema", "side", "run", "boot", "kernel",
+                      "config_sha", "config_source", "boot_source", "net", "user", "clock",
+                      "at_us", "ns_reads"))
+        identity = row[side]
+        same({k: value[k] for k in ("schema", "side", "run", "boot", "net", "user", "config_sha",
+                                    "config_source", "boot_source", "clock")},
+             {"schema": "clock-probe-v1", "side": side, "run": row["run"], "boot": identity["boot"],
+              "net": identity["net"], "user": identity["user"], "config_sha": cfg_sha,
+              "config_source": "/proc/config.gz", "boot_source": "/proc/sys/kernel/random/boot_id",
+              "clock": MONOTONIC})
+        require(match(value["kernel"], "[A-Za-z0-9_.+~-]{1,96}") and integer(value["at_us"], 1))
+        seen[side] = (value, observed_inode(value, enabled))
+    (out, out_inode), (inn, in_inode) = seen["outer"], seen["inner"]
+    require(out["boot"] == inn["boot"] and out["kernel"] == inn["kernel"] and out_inode == in_inode,
+            "unshared-clock")
+    ipc = {}
+    for side in ("outer", "inner"):
+        key = "ipc-" + side
+        transcript_keys = ("schema", "side", "run", "clock", "local_probe", "peer_probe", "transport",
+                       "exchanges", "challenge", "echo", "reply_nonce", "send_us", "receive_us")
+        value = shape(document(proofs[key], trusted[key]), transcript_keys)
+        peer = "inner" if side == "outer" else "outer"
+        nonce = value["reply_nonce"]
+        require(match(nonce, "[a-f0-9]{32}") and nonce != authority["challenge"], "clock-reply-nonce")
+        same({k: value[k] for k in value if k not in ("send_us", "receive_us", "reply_nonce")},
+             {"schema": "clock-ipc-v1", "side": side, "run": row["run"], "clock": MONOTONIC,
+              "local_probe": trusted["clock-" + side], "peer_probe": trusted["clock-" + peer],
+              "transport": "owned-anonymous-pipes", "exchanges": 1, "challenge": authority["challenge"],
+              "echo": authority["challenge"]})
+        require(integer(value["send_us"], 1) and integer(value["receive_us"], 1), "clock-ipc-order")
+        ipc[side] = value
+    left, right = ipc["outer"], ipc["inner"]
+    require(left["reply_nonce"] == right["reply_nonce"], "clock-reply-nonce")
+    sent, received = left["send_us"], left["receive_us"]
+    require(out["at_us"] <= sent <= right["receive_us"] <= right["send_us"] <= received
+            and inn["at_us"] <= right["receive_us"] and 0 < received - sent <= 250_000
+            and received - min(out["at_us"], inn["at_us"]) <= 2_000_000, "clock-ipc-order")
+    domain = {"schema": "native-chat-clock-domain-v1", "kind": "time-ns-inode" if enabled else
+              "kernel-global-monotonic", "boot": out["boot"], "kernel": out["kernel"],
+              "config_sha": cfg_sha, "evidence_sha": digest(canonical(trusted)), "clock": MONOTONIC,
+              "established_us": received}
+    if enabled:
+        domain["inode"] = out_inode
+    same(row["outer"]["clock"], domain)
+    same(row["inner"]["clock"], domain)
+
+
+def live_clock(row, staged, raw, external_pin):
+    """Match scoped current PID+birth observations; this is not a proc reader."""
+    domain = staged["outer"]["clock"]
+    sample = shape(document(raw, external_pin), ("schema", "stage", "clock", "at_us", "reads"))
+    measured = row["measured_at_us"]
+    require(integer(measured, domain["established_us"]), "ready-before-shared-clock")
+    same({k: sample[k] for k in ("schema", "stage", "clock", "at_us")},
+         {"schema": "clock-live-v1", "stage": row["stage"], "clock": domain, "at_us": measured})
+    roles = {"supervisor": row["namespace"], **row["roles"]}
+    same(sample["reads"], {role: {"pid": proc["pid"], "birth": proc["start_ticks"], "boot": proc["boot"],
+                                  "ns_reads": namespace_probes(proc["pid"], domain.get("inode"))}
+                           for role, proc in roles.items()})
+
+
+def bound_namespace(row, *, starting, outer, clock_key="time"):
+    shape(row, ("boot", "net", "user", clock_key, "uid", "gid", "caps", "seccomp", "nnpriv",
                 "interfaces", "off_loopback_routes", "inherited_sockets", "tmpfs",
                 "nested_mounts", "limits", "listeners", "pid", "start_ticks"))
-    require(row["boot"] == outer["boot"] and row["time"] == outer["time"]
-            and row["net"] != outer["net"] and row["user"] != outer["user"], "namespace-alias")
-    require(all(integer(row[k], 1) for k in ("net", "user", "time", "uid", "gid", "start_ticks"))
+    require(row["boot"] == outer["boot"] and row["net"] != outer["net"]
+            and row["user"] != outer["user"], "namespace-alias")
+    same(row[clock_key], outer[clock_key])
+    require(all(integer(row[k], 1) for k in ("net", "user", "uid", "gid", "start_ticks"))
             and integer(row["pid"], 2))
+    if clock_key == "time":
+        require(integer(row["time"], 1))
     same({k: row[k] for k in ("caps", "seccomp", "nnpriv", "off_loopback_routes",
                               "inherited_sockets", "tmpfs", "nested_mounts")},
          {"caps": [0] * 5, "seccomp": 2, "nnpriv": True, "off_loopback_routes": 0,
@@ -316,23 +446,28 @@ def evidence_bytes(proofs, pins):
         pinned(proofs[key], external, PROOF_LIMIT)
 
 
-def stage(raw, external_pin, proofs, *, revision, tree):
+def stage(raw, external_pin, proofs, *, revision, tree, clock_authority=None):
     """Checks externally approved staging evidence. It cannot authorize or start a process."""
     row = shape(document(raw, external_pin), ("schema", "run", "base", "revision", "tree", "outer",
                 "inner", "files", "proofs", "layout", "synthetic_only"))
     require(gitid(revision) and gitid(tree) and revision != BASE)
-    same({k: row[k] for k in ("schema", "base", "revision", "tree", "synthetic_only")},
-         {"schema": GATE + ":stage", "base": BASE, "revision": revision, "tree": tree,
-          "synthetic_only": True})
+    version = schema_version(row["schema"], "stage")
+    clock_key = "clock" if version == CLOCK_GATE else "time"
+    same({k: row[k] for k in ("base", "revision", "tree", "synthetic_only")},
+         {"base": BASE, "revision": revision, "tree": tree, "synthetic_only": True})
     require(match(row["run"], "[a-f0-9]{12}"))
-    outer = shape(row["outer"], ("boot", "net", "user", "time"))
+    outer = shape(row["outer"], ("boot", "net", "user", clock_key))
     require(match(outer["boot"], r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
-            and all(integer(outer[k], 1) for k in ("net", "user", "time")))
-    bound_namespace(row["inner"], starting=True, outer=outer)
+            and all(integer(outer[k], 1) for k in ("net", "user")))
+    bound_namespace(row["inner"], starting=True, outer=outer, clock_key=clock_key)
     require(all(sha(x) for x in shape(row["files"], FILES).values()))
     same({k: row["files"][k] for k in PINNED_RUNTIME}, PINNED_RUNTIME)
-    pins = shape(row["proofs"], PROOFS)
+    pins = shape(row["proofs"], PROOFS | CLOCK_PROOFS if version == CLOCK_GATE else PROOFS)
     evidence_bytes(proofs, pins)
+    if version == CLOCK_GATE:
+        stage_clock(row, proofs, clock_authority)
+    else:
+        require(integer(outer["time"], 1) and clock_authority is None, "legacy-clock")
     source = document(proofs["source"], pins["source"])
     same(source, {"native": [revision, tree], "connector": [revision, tree], "dirty": False,
                   "anchor_ancestor": True, "clean_after_gateway": True, "clean_after_seed": True})
@@ -362,7 +497,7 @@ def stage(raw, external_pin, proofs, *, revision, tree):
         same(receipt["version"], version)
         same(receipt["exes"], {name: row["files"][name] for name in roles})
     boot = document(proofs["bootstrap"], pins["bootstrap"])
-    identity = ("boot", "net", "user", "time", "uid", "gid", "pid", "start_ticks")
+    identity = ("boot", "net", "user", clock_key, "uid", "gid", "pid", "start_ticks")
     same(boot, {"outer": outer, "inner": {k: row["inner"][k] for k in identity},
                 "fresh": True, "enforced_seccomp": True, "mounts_reviewed": True,
                 "lock": f"/tmp/newapi-perf-baseline-v1-{row['inner']['uid']}.lock",
@@ -386,16 +521,17 @@ def resource_margin(start_free, current_free, *, ready):
 def check_roles(stage_row, ready):
     """Externally collected leader and listener evidence. Does not discover or signal processes."""
     outer, before = stage_row["outer"], stage_row["inner"]
+    clock_key = "clock" if stage_row["schema"] == CLOCK_GATE + ":stage" else "time"
     after = ready["namespace"]
-    bound_namespace(after, starting=False, outer=outer)
-    same({k: after[k] for k in ("net", "user", "time", "boot", "uid", "gid", "pid", "start_ticks")},
-         {k: before[k] for k in ("net", "user", "time", "boot", "uid", "gid", "pid", "start_ticks")})
+    bound_namespace(after, starting=False, outer=outer, clock_key=clock_key)
+    identity = ("net", "user", clock_key, "boot", "uid", "gid", "pid", "start_ticks")
+    same({k: after[k] for k in identity}, {k: before[k] for k in identity})
     resource_margin(before["limits"]["free_bytes"], after["limits"]["free_bytes"], ready=True)
     live = shape(ready["roles"], PORTS)
     pid_set, inode_set = {before["pid"]}, set()
     listener_rows = []
     for role, port in PORTS.items():
-        scope = ("boot", "net", "user", "time", "uid", "gid", "caps", "nnpriv", "seccomp")
+        scope = ("boot", "net", "user", clock_key, "uid", "gid", "caps", "nnpriv", "seccomp")
         extra = ("stdout_pipe",) if role == "gateway" else ()
         child = shape(live[role], (*scope, *extra, "pid", "parent", "start_ticks", "exe",
                                    "socket_inode", "family", "bind", "port"))
@@ -416,18 +552,25 @@ def check_roles(stage_row, ready):
     same(after["listeners"], listener_rows)
 
 
-def adapter_receipt(reviewed, raw, ready_pin, measured_proofs):
+def adapter_receipt(reviewed, raw, ready_pin, measured_proofs, *, independent_clock_pin=None):
     """Derive adapter-ready bytes from independently pinned, typed ready observations."""
     require(type(reviewed) is ReviewedStage)
     staged = document(reviewed.raw, reviewed.pin)
     row = shape(document(raw, ready_pin), ("schema", "stage", "measured_at_us", "namespace", "roles",
                 "postgres", "redis", "gateway", "fixture", "channels", "abilities", "proofs"))
-    same(row["schema"], GATE + ":ready")
+    version = schema_version(staged["schema"], "stage")
+    same(row["schema"], version + ":ready")
     require(row["stage"] == reviewed.pin and integer(row["measured_at_us"], 1))
     require(sha(row["fixture"]))
-    proofs = shape(row["proofs"], ("listeners", "pg", "redis", "gateway", "fixture"))
+    proof_keys = ("listeners", "pg", "redis", "gateway", "fixture")
+    proofs = shape(row["proofs"], (*proof_keys, "clock-live") if version == CLOCK_GATE else proof_keys)
     evidence_bytes(measured_proofs, proofs)
     check_roles(staged, row)
+    if version == CLOCK_GATE:
+        require(independent_clock_pin == proofs["clock-live"], "clock-live-authority")
+        live_clock(row, staged, measured_proofs["clock-live"], independent_clock_pin)
+    else:
+        require(independent_clock_pin is None, "legacy-clock")
 
     pg = dict(shape(row["postgres"], ("build", "pid", "database", "user", "is_recovery", "data",
                "system_id", "address", "port", "version_num", "fsync", "synchronous_commit",
@@ -469,7 +612,7 @@ def adapter_receipt(reviewed, raw, ready_pin, measured_proofs):
                       "postgres": [180006, "on", "on", "on"], "redis": ["8.8.0", "yes", "everysec"],
                       "queue": [0, 0, 0], "channels": row["channels"], "abilities": row["abilities"],
                       "prior_receipts": 0, "synthetic_only": True})
-    return ReviewedReady(raw, ready_pin, reviewed.pin, receipt)
+    return ReviewedReady(raw, ready_pin, reviewed.pin, receipt, independent_clock_pin)
 
 
 def check_one_offer(staged, ready_sample, plan_raw, independent_plan_pin, ack_raw, independent_ack_pin,
@@ -481,12 +624,19 @@ def check_one_offer(staged, ready_sample, plan_raw, independent_plan_pin, ack_ra
     plan = shape(document(plan_raw, independent_plan_pin), ("schema", "revision", "fixture_id", "mode",
                                                            "offer_us", "outer_ns", "inner_ns", "pins", "pids"))
     ready = document(ready_sample.raw, ready_sample.pin)
+    version = schema_version(stage_row["schema"], "stage")
+    same(ready["schema"], version + ":ready")
+    if version == CLOCK_GATE:
+        binding = {"clock": stage_row["outer"]["clock"], "clock_live": ready_sample.clock_pin}
+        require(sha(ready_sample.clock_pin) and ready["proofs"]["clock-live"] == ready_sample.clock_pin)
+        same(ready["namespace"]["clock"], binding["clock"])
+    else:
+        binding = {"clock": {"boot": stage_row["outer"]["boot"], "time": stage_row["outer"]["time"]}}
     ack = shape(document(ack_raw, independent_ack_pin), ("schema", "stage", "ready", "plan",
-                                                        "clock", "acknowledged_us"))
+                                                        "acknowledged_us", *binding))
     same({k: v for k, v in ack.items() if k != "acknowledged_us"},
-         {"schema": GATE + ":ack", "stage": staged.pin, "ready": ready_sample.pin,
-          "plan": independent_plan_pin,
-          "clock": {"boot": stage_row["outer"]["boot"], "time": stage_row["outer"]["time"]}})
+         {"schema": version + ":ack", "stage": staged.pin, "ready": ready_sample.pin,
+          "plan": independent_plan_pin, **binding})
     receipt = ready_sample.receipt
     require(match(plan["fixture_id"], r"coreqa:[a-f0-9]{12}:hot:long:0"))
     require(integer(plan["offer_us"], 1) and integer(now_us, 1)
@@ -503,7 +653,7 @@ def check_one_offer(staged, ready_sample, plan_raw, independent_plan_pin, ack_ra
           "outer_ns": stage_row["outer"]["net"], "inner_ns": stage_row["inner"]["net"],
           "pids": {role: ready["roles"][role]["pid"] for role in PORTS}, "pins": exact_pins})
     return ReviewedOffer(plan_raw, independent_plan_pin, staged.pin, ready_sample.pin,
-                         ack_raw, independent_ack_pin)
+                         ack_raw, independent_ack_pin, version, ready_sample.clock_pin)
 
 
 def text_bytes(value):
@@ -668,8 +818,16 @@ def verify_close(close_raw, independent_close_pin, offered, ready_sample, *,
     plan = document(offered.raw, offered.pin)
     ready = document(ready_sample.raw, ready_sample.pin)
     owner = document(offered.ack_raw, offered.ack_pin)
-    require(owner["plan"] == offered.pin and owner["ready"] == offered.ready_pin
+    version = schema_version(ready["schema"], "ready")
+    require(offered.version == version and owner["schema"] == version + ":ack"
+            and owner["plan"] == offered.pin and owner["ready"] == offered.ready_pin
             and owner["stage"] == offered.stage_pin and integer(owner["acknowledged_us"], ready["measured_at_us"]))
+    domain = {}
+    if version == CLOCK_GATE:
+        domain = {"clock": ready["namespace"]["clock"], "clock_live": ready_sample.clock_pin}
+        require(sha(ready_sample.clock_pin) and offered.clock_pin == ready_sample.clock_pin
+                and ready["proofs"]["clock-live"] == ready_sample.clock_pin, "clock-live-authority")
+        same({k: owner[k] for k in domain}, domain)
     capture = shape(document(capture_close_bytes, capture_pin), ("plan", "started", "issues", "source", "client"))
     require(capture["plan"] == offered.pin and all(sha(capture[k]) for k in ("started", "source", "client"))
             and capture["issues"] == [], "incomplete-capture")
@@ -680,21 +838,26 @@ def verify_close(close_raw, independent_close_pin, offered, ready_sample, *,
     source = document(capture_parts["source"], capture["source"])
     client = document(capture_parts["client"], capture["client"])
     derived = verify_stream(plan, source, client)
-    envelope = shape(document(result_raw, result_pin), ("plan", "capture_close", "result"))
+    result_clock = {"schema": version + ":adapter-result", **domain} if domain else {}
+    envelope = shape(document(result_raw, result_pin), ("plan", "capture_close", "result", *result_clock))
     require(envelope["plan"] == offered.pin and envelope["capture_close"] == capture_pin, "wrong-result-source")
+    same({k: envelope[k] for k in result_clock}, result_clock)
     same(envelope["result"], derived)
 
     observed = shape(document(capture_observed_raw, capture_observed_pin),
                      ("schema", "ack", "plan", "capture_close", "clock", "observed_us"))
     same({k: v for k, v in observed.items() if k != "observed_us"},
-         {"schema": GATE + ":capture-observed", "ack": offered.ack_pin, "plan": offered.pin,
+         {"schema": version + ":capture-observed", "ack": offered.ack_pin, "plan": offered.pin,
           "capture_close": capture_pin, "clock": owner["clock"]})
     require(integer(observed["observed_us"], max(client["eof_us"], source["write_eof_us"])),
             "capture-observed-before-eof")
 
-    stopped = shape(document(stop_raw, stop_pin), ("at_us", "actions", "listeners", "forced", "ns", "clock"))
-    same({k: stopped[k] for k in ("listeners", "forced", "ns", "clock")},
-         {"listeners": [], "forced": False, "ns": ready["namespace"]["net"], "clock": owner["clock"]})
+    stop_version = {"schema": version + ":stop"} if domain else {}
+    stopped = shape(document(stop_raw, stop_pin),
+                    ("at_us", "actions", "listeners", "forced", "ns", "clock", *stop_version))
+    same({k: stopped[k] for k in ("listeners", "forced", "ns", "clock", *stop_version)},
+         {"listeners": [], "forced": False, "ns": ready["namespace"]["net"],
+          "clock": owner["clock"], **stop_version})
     require(type(stopped["actions"]) is list and len(stopped["actions"]) == 3)
     prev = observed["observed_us"]
     for action, role in zip(stopped["actions"], ("gateway", "redis", "postgres")):
@@ -713,7 +876,7 @@ def verify_close(close_raw, independent_close_pin, offered, ready_sample, *,
     identity = ready["roles"]["gateway"]
     same({k: extent[k] for k in ("schema", "plan", "ready", "clock", "gateway", "range", "gaps",
                                   "sole_writer", "from_spawn_to_eof", "merged_stderr")},
-         {"schema": GATE + ":stdout", "plan": offered.pin, "ready": offered.ready_pin,
+         {"schema": version + ":stdout", "plan": offered.pin, "ready": offered.ready_pin,
           "clock": owner["clock"], "gateway": {k: identity[k] for k in ("pid", "start_ticks", "exe", "stdout_pipe")},
           "range": [0, len(stdout_raw)], "gaps": 0, "sole_writer": True, "from_spawn_to_eof": True,
           "merged_stderr": False})
@@ -726,11 +889,11 @@ def verify_close(close_raw, independent_close_pin, offered, ready_sample, *,
     access_row(stdout_raw, derived["gateway_id"])
 
     close = shape(document(close_raw, independent_close_pin), ("schema", "stage", "ready", "ack", "plan",
-                     "capture_close", "capture_observed", "adapter_result", "stdout_extent", "lifecycle", "at_us"))
+                     "capture_close", "capture_observed", "adapter_result", "stdout_extent", "lifecycle", "at_us", *domain))
     same({k: v for k, v in close.items() if k != "at_us"},
-         {"schema": GATE + ":close", "stage": offered.stage_pin, "ready": offered.ready_pin, "ack": offered.ack_pin,
+         {"schema": version + ":close", "stage": offered.stage_pin, "ready": offered.ready_pin, "ack": offered.ack_pin,
           "plan": offered.pin, "capture_close": capture_pin, "capture_observed": capture_observed_pin,
-          "adapter_result": result_pin, "stdout_extent": stdout_extent_pin, "lifecycle": stop_pin})
+          "adapter_result": result_pin, "stdout_extent": stdout_extent_pin, "lifecycle": stop_pin, **domain})
     require(integer(close["at_us"], max(stopped["at_us"], extent["sealed_us"]))
             and close["at_us"] <= plan["offer_us"] + 45_000_000, "unbounded-close")
 
