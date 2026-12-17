@@ -2,6 +2,8 @@ package controller
 
 import (
 	"encoding/json"
+	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -135,16 +137,17 @@ func AdminListSubscriptionPlans(c *gin.Context) {
 }
 
 type AdminUpsertSubscriptionPlanRequest struct {
-	Plan       model.SubscriptionPlan `json:"plan"`
-	groupPatch subscriptionPlanGroupPatch
+	Plan  model.SubscriptionPlan `json:"plan"`
+	patch subscriptionPlanPatch
 }
 
-type subscriptionPlanGroupPatch struct {
-	UpgradeGroup   *string `json:"upgrade_group"`
-	DowngradeGroup *string `json:"downgrade_group"`
+type subscriptionPlanPatch struct {
+	PancakeProductID *string `json:"waffo_pancake_product_id"`
+	UpgradeGroup     *string `json:"upgrade_group"`
+	DowngradeGroup   *string `json:"downgrade_group"`
 }
 
-// UnmarshalJSON preserves omitted versus explicitly empty/null group fields.
+// UnmarshalJSON preserves omitted/null versus explicitly cleared fields.
 // The public request shape remains {"plan": {...}} for existing clients.
 func (r *AdminUpsertSubscriptionPlanRequest) UnmarshalJSON(data []byte) error {
 	type plain AdminUpsertSubscriptionPlanRequest
@@ -160,7 +163,7 @@ func (r *AdminUpsertSubscriptionPlanRequest) UnmarshalJSON(data []byte) error {
 	}
 	*r = AdminUpsertSubscriptionPlanRequest(value)
 	if len(decoded.Plan) != 0 {
-		if err := common.Unmarshal(decoded.Plan, &r.groupPatch); err != nil {
+		if err := common.Unmarshal(decoded.Plan, &r.patch); err != nil {
 			return err
 		}
 	}
@@ -175,6 +178,10 @@ func AdminCreateSubscriptionPlan(c *gin.Context) {
 	var req AdminUpsertSubscriptionPlanRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	if c.GetInt("role") != common.RoleRootUser && req.Plan.WaffoPancakeProductId != "" {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "Product binding requires a super administrator."})
 		return
 	}
 	req.Plan.Id = 0
@@ -310,11 +317,17 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 
 	err := model.DB.Transaction(func(tx *gorm.DB) error {
 		return model.UpdateSubscriptionPlanTx(tx, id, model.SubscriptionPlanUpdate{
-			Plan:           req.Plan,
-			UpgradeGroup:   req.groupPatch.UpgradeGroup,
-			DowngradeGroup: req.groupPatch.DowngradeGroup,
+			Plan:             req.Plan,
+			UpgradeGroup:     req.patch.UpgradeGroup,
+			DowngradeGroup:   req.patch.DowngradeGroup,
+			PancakeProductID: req.patch.PancakeProductID,
+			CanBindPancake:   c.GetInt("role") == common.RoleRootUser,
 		})
 	})
+	if errors.Is(err, model.ErrSubscriptionPlanBindingConflict) {
+		common.ApiErrorStatus(c, http.StatusConflict, model.ErrSubscriptionPlanBindingConflict)
+		return
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return

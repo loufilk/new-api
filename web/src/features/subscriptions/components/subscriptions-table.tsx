@@ -30,10 +30,10 @@ import { useSubscriptions } from './subscriptions-provider'
 export function SubscriptionsTable() {
   const { t } = useTranslation()
   const columns = useSubscriptionsColumns()
-  const { refreshTrigger } = useSubscriptions()
+  const { refreshTrigger, owner } = useSubscriptions()
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-subscription-plans', refreshTrigger],
+    queryKey: ['admin-subscription-plans', owner, refreshTrigger],
     queryFn: async () => {
       const result = requireServerSuccess(await getAdminPlans())
       return result.data || []

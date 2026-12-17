@@ -29,7 +29,14 @@ import { useSubscriptions } from '../subscriptions-provider'
 
 export function ResetSubscriptionsDialog() {
   const { t } = useTranslation()
-  const { open, setOpen, currentRow, triggerRefresh } = useSubscriptions()
+  const {
+    open,
+    setOpen,
+    currentRow,
+    triggerRefresh,
+    complianceConfirmed,
+    isCurrentOwner,
+  } = useSubscriptions()
   const [advanceResetTime, setAdvanceResetTime] = useState(true)
   const [resetting, setResetting] = useState(false)
   const isOpen = open === 'reset-subscriptions'
@@ -41,12 +48,14 @@ export function ResetSubscriptionsDialog() {
   }, [isOpen])
 
   const handleConfirm = async () => {
-    if (!plan?.id) return
+    if (!plan?.id || !complianceConfirmed || resetting) return
+    if (!isCurrentOwner()) return
     setResetting(true)
     try {
       const res = await resetPlanSubscriptions(plan.id, {
         advance_reset_time: advanceResetTime,
       })
+      if (!isCurrentOwner()) return
       if (res.success) {
         toast.success(
           t('Reset {{count}} active subscriptions', {
@@ -59,9 +68,9 @@ export function ResetSubscriptionsDialog() {
         handleServerError(res)
       }
     } catch (error) {
-      handleServerError(error, t('Operation failed'))
+      if (isCurrentOwner()) handleServerError(error, t('Operation failed'))
     } finally {
-      setResetting(false)
+      if (isCurrentOwner()) setResetting(false)
     }
   }
 
@@ -75,7 +84,7 @@ export function ResetSubscriptionsDialog() {
       })}
       confirmText={t('Reset quota')}
       handleConfirm={handleConfirm}
-      disabled={!plan?.id}
+      disabled={!plan?.id || !complianceConfirmed}
       isLoading={resetting}
     >
       <label className='flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm'>

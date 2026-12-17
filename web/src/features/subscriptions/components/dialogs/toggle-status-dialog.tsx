@@ -28,7 +28,14 @@ import { useSubscriptions } from '../subscriptions-provider'
 
 export function ToggleStatusDialog() {
   const { t } = useTranslation()
-  const { open, setOpen, currentRow, triggerRefresh } = useSubscriptions()
+  const {
+    open,
+    setOpen,
+    currentRow,
+    triggerRefresh,
+    complianceConfirmed,
+    isCurrentOwner,
+  } = useSubscriptions()
   const [loading, setLoading] = useState(false)
 
   if (open !== 'toggle-status' || !currentRow) return null
@@ -42,9 +49,12 @@ export function ToggleStatusDialog() {
     : t('After enabling, the plan will be shown to users. Continue?')
 
   const handleConfirm = async () => {
+    if (!complianceConfirmed || loading) return
+    if (!isCurrentOwner()) return
     setLoading(true)
     try {
       const res = await patchPlanStatus(currentRow.plan.id, !isEnabled)
+      if (!isCurrentOwner()) return
       if (res.success) {
         toast.success(
           isEnabled ? t('Has been disabled') : t('Has been enabled')
@@ -55,9 +65,9 @@ export function ToggleStatusDialog() {
         handleServerError(res)
       }
     } catch (error) {
-      handleServerError(error, t('Operation failed'))
+      if (isCurrentOwner()) handleServerError(error, t('Operation failed'))
     } finally {
-      setLoading(false)
+      if (isCurrentOwner()) setLoading(false)
     }
   }
 
@@ -69,6 +79,7 @@ export function ToggleStatusDialog() {
       desc={description}
       handleConfirm={handleConfirm}
       isLoading={loading}
+      disabled={!complianceConfirmed}
       confirmText={isEnabled ? t('Disable') : t('Enable')}
       destructive={isEnabled}
     />

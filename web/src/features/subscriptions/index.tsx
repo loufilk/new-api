@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 
 import { SubscriptionsDialogs } from './components/subscriptions-dialogs'
 import { SubscriptionsPrimaryButtons } from './components/subscriptions-primary-buttons'
@@ -32,7 +33,7 @@ import { SubscriptionsTable } from './components/subscriptions-table'
 
 function SubscriptionsContent() {
   const { t } = useTranslation()
-  const { complianceConfirmed } = useSubscriptions()
+  const { complianceStatus, retryCompliance } = useSubscriptions()
 
   return (
     <>
@@ -55,7 +56,27 @@ function SubscriptionsContent() {
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='flex h-full min-h-0 flex-col gap-4'>
-            {!complianceConfirmed ? (
+            {complianceStatus === 'loading' ? (
+              <div role='status' className='text-muted-foreground text-sm'>
+                {t('Payment Gateway')}: {t('Loading...')}
+              </div>
+            ) : complianceStatus === 'unavailable' ? (
+              <Alert variant='destructive' className='shrink-0'>
+                <AlertDescription className='flex flex-wrap items-center gap-2'>
+                  <span>
+                    {t('Payment Gateway')}: {t('Failed to load')}
+                  </span>
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='outline'
+                    onClick={retryCompliance}
+                  >
+                    {t('Retry')}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : complianceStatus === 'unconfirmed' ? (
               <Alert variant='destructive' className='shrink-0'>
                 <AlertDescription>
                   {t(

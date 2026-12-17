@@ -36,6 +36,31 @@ import type {
 // Admin Plan Management
 // ============================================================================
 
+// Admin can manage plans, but the full /api/option/ settings are Root-only.
+// Keep only the server's effective decision, not the rest of the wallet response.
+export async function getSubscriptionCompliance(
+  signal: AbortSignal
+): Promise<boolean> {
+  const { data } = await api.get<
+    ApiResponse<{
+      payment_compliance_confirmed?: boolean
+      payment_compliance_terms_version?: string
+    }>
+  >('/api/user/topup/info', {
+    signal,
+    skipErrorHandler: true,
+    skipBusinessError: true,
+  })
+  if (
+    data?.success !== true ||
+    data.data?.payment_compliance_terms_version !== 'v1' ||
+    typeof data.data.payment_compliance_confirmed !== 'boolean'
+  ) {
+    throw new Error('Subscription compliance status unavailable')
+  }
+  return data.data.payment_compliance_confirmed
+}
+
 export async function getAdminPlans(): Promise<ApiResponse<PlanRecord[]>> {
   const res = await api.get('/api/subscription/admin/plans')
   return res.data
@@ -186,7 +211,8 @@ export async function listWaffoPancakeSubscriptionProductOptions(): Promise<
   }>
 > {
   const res = await api.get(
-    '/api/option/waffo-pancake/subscription-product-options'
+    '/api/option/waffo-pancake/subscription-product-options',
+    { disableDuplicate: true }
   )
   return res.data
 }

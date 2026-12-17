@@ -38,17 +38,20 @@ const (
 )
 
 var (
-	ErrSubscriptionOrderNotFound      = errors.New("subscription order not found")
-	ErrSubscriptionOrderStatusInvalid = errors.New("subscription order status invalid")
+	ErrSubscriptionOrderNotFound       = errors.New("subscription order not found")
+	ErrSubscriptionOrderStatusInvalid  = errors.New("subscription order status invalid")
+	ErrSubscriptionPlanBindingConflict = errors.New("subscription plan changed; reload before saving")
 )
 
 // SubscriptionPlanUpdate is the authoritative write boundary for an admin
-// plan edit. A nil group pointer means the client omitted that field; a
+// plan edit. A nil patch pointer means the client omitted that field; a
 // non-nil empty string explicitly clears it.
 type SubscriptionPlanUpdate struct {
-	Plan           SubscriptionPlan
-	UpgradeGroup   *string
-	DowngradeGroup *string
+	PancakeProductID *string
+	CanBindPancake   bool
+	Plan             SubscriptionPlan
+	UpgradeGroup     *string
+	DowngradeGroup   *string
 }
 
 // UpdateSubscriptionPlanTx updates a plan while validating the exact group
@@ -89,7 +92,6 @@ func UpdateSubscriptionPlanTx(tx *gorm.DB, id int, request SubscriptionPlanUpdat
 		"sort_order":                 request.Plan.SortOrder,
 		"stripe_price_id":            request.Plan.StripePriceId,
 		"creem_product_id":           request.Plan.CreemProductId,
-		"waffo_pancake_product_id":   request.Plan.WaffoPancakeProductId,
 		"max_purchase_per_user":      request.Plan.MaxPurchasePerUser,
 		"total_amount":               request.Plan.TotalAmount,
 		"upgrade_group":              upgrade,
@@ -97,6 +99,15 @@ func UpdateSubscriptionPlanTx(tx *gorm.DB, id int, request SubscriptionPlanUpdat
 		"quota_reset_period":         request.Plan.QuotaResetPeriod,
 		"quota_reset_custom_seconds": request.Plan.QuotaResetCustomSeconds,
 		"updated_at":                 common.GetTimestamp(),
+	}
+	// Never copy the binding from the full plan snapshot. Older Admin clients
+	// echo it: compare under the row lock, but do not write even a matching ID.
+	if binding := request.PancakeProductID; binding != nil {
+		if request.CanBindPancake {
+			updateMap["waffo_pancake_product_id"] = *binding
+		} else if *binding != current.WaffoPancakeProductId {
+			return ErrSubscriptionPlanBindingConflict
+		}
 	}
 	if request.Plan.AllowBalancePay != nil {
 		updateMap["allow_balance_pay"] = *request.Plan.AllowBalancePay

@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -143,4 +144,86 @@ func TestAdminUpdateSubscriptionPlanOmittedGroupsPreservePersistedLegacyValues(t
 	assert.False(t, stored.Enabled)
 	assert.Equal(t, "old", stored.UpgradeGroup)
 	assert.Equal(t, "old", stored.DowngradeGroup)
+}
+
+func TestSubscriptionPlanProductBindingIntent(t *testing.T) {
+	previousDB, previousLog := model.DB, model.LOG_DB
+	previousMain, previousLogType := common.MainDatabaseType(), common.LogDatabaseType()
+	previousRedis := common.RedisEnabled
+	t.Cleanup(func() {
+		model.DB, model.LOG_DB = previousDB, previousLog
+		common.SetDatabaseTypes(previousMain, previousLogType)
+		common.RedisEnabled = previousRedis
+	})
+	db := setupGroupRenameControllerTest(t)
+	payment := operation_setting.GetPaymentSetting()
+	previousPayment := *payment
+	t.Cleanup(func() { *payment = previousPayment })
+	payment.ComplianceConfirmed = true
+	payment.ComplianceTermsVersion = operation_setting.CurrentComplianceTermsVersion
+	require.NoError(t, db.Create(&model.Option{Key: "GroupRatio", Value: `{"default":1}`}).Error)
+
+	for _, tc := range []struct {
+		name   string
+		role   int
+		create bool
+		field  string
+		status int
+		want   string
+	}{
+		{"admin creates unbound", common.RoleAdminUser, true, "", http.StatusOK, ""},
+		{"only root assigns at creation", common.RoleAdminUser, true, `,"waffo_pancake_product_id":"new"`, http.StatusForbidden, ""},
+		{"root creates bound", common.RoleRootUser, true, `,"waffo_pancake_product_id":"new"`, http.StatusOK, "new"},
+		{"admin omits", common.RoleAdminUser, false, "", http.StatusOK, "current"},
+		{"legacy admin echoes current", common.RoleAdminUser, false, `,"waffo_pancake_product_id":"current"`, http.StatusOK, "current"},
+		{"legacy stale admin", common.RoleAdminUser, false, `,"waffo_pancake_product_id":"old"`, http.StatusConflict, "current"},
+		{"admin cannot clear", common.RoleAdminUser, false, `,"waffo_pancake_product_id":""`, http.StatusConflict, "current"},
+		{"root omits", common.RoleRootUser, false, "", http.StatusOK, "current"},
+		{"root null preserves", common.RoleRootUser, false, `,"waffo_pancake_product_id":null`, http.StatusOK, "current"},
+		{"root clears", common.RoleRootUser, false, `,"waffo_pancake_product_id":""`, http.StatusOK, ""},
+		{"root assigns", common.RoleRootUser, false, `,"waffo_pancake_product_id":"new"`, http.StatusOK, "new"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			current := model.SubscriptionPlan{Title: "original", WaffoPancakeProductId: "current"}
+			method, path := http.MethodPost, "/plans"
+			if !tc.create {
+				require.NoError(t, db.Create(&current).Error)
+				method, path = http.MethodPut, "/plans/"+strconv.Itoa(current.Id)
+			}
+			router := gin.New()
+			router.Use(func(ctx *gin.Context) { ctx.Set("role", tc.role); ctx.Next() })
+			router.POST("/plans", AdminCreateSubscriptionPlan)
+			router.PUT("/plans/:id", AdminUpdateSubscriptionPlan)
+			body := `{"plan":{"title":"` + tc.name + `","price_amount":5` + tc.field + `}}`
+			request := httptest.NewRequest(method, path, strings.NewReader(body))
+			request.Header.Set("Content-Type", "application/json")
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, request)
+			require.Equal(t, tc.status, recorder.Code)
+			var response struct {
+				Success bool `json:"success"`
+			}
+			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+			require.Equal(t, tc.status == http.StatusOK, response.Success)
+			var stored model.SubscriptionPlan
+			if tc.create {
+				result := db.Where("title = ?", tc.name).Find(&stored)
+				require.NoError(t, result.Error)
+				if tc.status != http.StatusOK {
+					require.Zero(t, result.RowsAffected)
+					return
+				}
+				require.EqualValues(t, 1, result.RowsAffected)
+			} else {
+				require.NoError(t, db.First(&stored, current.Id).Error)
+			}
+			assert.Equal(t, tc.want, stored.WaffoPancakeProductId)
+			if tc.status == http.StatusOK {
+				assert.Equal(t, tc.name, stored.Title)
+			} else {
+				assert.Equal(t, "original", stored.Title)
+				assert.NotContains(t, recorder.Body.String(), "current")
+			}
+		})
+	}
 }

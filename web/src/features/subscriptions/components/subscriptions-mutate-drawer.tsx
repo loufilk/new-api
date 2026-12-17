@@ -18,7 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CalendarClock, CreditCard, RefreshCw, Settings2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
 import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -84,6 +91,11 @@ import {
 import type { PlanRecord } from '../types'
 import { useSubscriptions } from './subscriptions-provider'
 
+type DraftSession = {
+  busy: boolean
+  catalogRequest: number
+}
+
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -97,7 +109,14 @@ export function SubscriptionsMutateDrawer({
 }: Props) {
   const { t } = useTranslation()
   const isEdit = !!currentRow?.plan?.id
-  const { triggerRefresh } = useSubscriptions()
+  const {
+    triggerRefresh,
+    complianceConfirmed,
+    canManagePancake,
+    isCurrentOwner,
+  } = useSubscriptions()
+  const draftRef = useRef<DraftSession | null>(null)
+  const writable = useRef(false)
   const { meta: currencyMeta } = getCurrencyDisplay()
   const tokensOnly = currencyMeta.kind === 'tokens'
   const currencyLabel = getCurrencyLabel()
@@ -114,41 +133,61 @@ export function SubscriptionsMutateDrawer({
     defaultValues: PLAN_FORM_DEFAULTS,
   })
 
-  useEffect(() => {
-    if (open) {
-      if (currentRow?.plan) {
-        form.reset(planToFormValues(currentRow.plan))
-      } else {
-        form.reset(PLAN_FORM_DEFAULTS)
+  // Read the live auth store on either side of async boundaries. A session
+  // can change before React has run cleanup (even for the same user ID).
+  const live = useCallback(
+    (draft: DraftSession) => draftRef.current === draft && isCurrentOwner(),
+    [isCurrentOwner]
+  )
+
+  const loadProducts = useCallback(
+    async (draft: DraftSession) => {
+      if (!canManagePancake || !live(draft)) return
+      const request = ++draft.catalogRequest
+      try {
+        const res = await listWaffoPancakeSubscriptionProductOptions()
+        if (!live(draft) || request !== draft.catalogRequest) return
+        if (res.message === 'success' && Array.isArray(res.data?.products)) {
+          setPancakeProducts(res.data.products)
+        }
+      } catch {
+        // Best effort: keep the existing ID available even without a catalog.
       }
-      getGroups()
-        .then((res) => {
-          if (res.success) {
-            setGroupOptions(res.data || [])
-          } else {
-            handleServerError(res)
-          }
-        })
-        .catch(() => {})
-      // Best-effort — empty list still lets the operator use "+ Create".
-      listWaffoPancakeSubscriptionProductOptions()
-        .then((res) => {
-          if (
-            res.message === 'success' &&
-            typeof res.data === 'object' &&
-            res.data &&
-            Array.isArray((res.data as { products?: unknown }).products)
-          ) {
-            setPancakeProducts(
-              (res.data as { products: typeof pancakeProducts }).products
-            )
-          } else {
-            setPancakeProducts([])
-          }
-        })
-        .catch(() => setPancakeProducts([]))
+    },
+    [canManagePancake, live]
+  )
+
+  useLayoutEffect(() => {
+    writable.current = complianceConfirmed
+  }, [complianceConfirmed])
+
+  // Retire the draft synchronously, including close/reopen of the same plan.
+  useLayoutEffect(() => {
+    draftRef.current = open ? { busy: false, catalogRequest: 0 } : null
+    return () => {
+      draftRef.current = null
     }
-  }, [open, currentRow, form])
+  }, [open, currentRow])
+
+  useEffect(() => {
+    const draft = draftRef.current
+    if (!draft || !open || !live(draft)) return
+    form.reset(
+      currentRow?.plan ? planToFormValues(currentRow.plan) : PLAN_FORM_DEFAULTS
+    )
+    setGroupOptions([])
+    setPancakeProducts([])
+    setCreatingPancakeProduct(false)
+    setIsSubmitting(false)
+    getGroups()
+      .then((res) => {
+        if (!live(draft)) return
+        if (res.success) setGroupOptions(res.data || [])
+        else handleServerError(res)
+      })
+      .catch(() => {})
+    if (canManagePancake) void loadProducts(draft)
+  }, [open, currentRow, form, canManagePancake, loadProducts, live])
 
   const [durationUnit, resetPeriod, watchedTitle, watchedPrice] = useWatch({
     control: form.control,
@@ -160,33 +199,45 @@ export function SubscriptionsMutateDrawer({
     watchedTitle.trim().length > 0 &&
     Number(watchedPrice ?? 0) > 0
 
-  const onSubmit = async (values: PlanFormValues) => {
+  // Lock before async validation so a product creation cannot race a save.
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const draft = draftRef.current
+    if (!draft || !live(draft) || draft.busy || !writable.current) return
+    draft.busy = true
     setIsSubmitting(true)
     try {
-      const payload = formValuesToPlanPayload(values)
-      if (isEdit && currentRow?.plan?.id) {
-        const res = await updatePlan(currentRow.plan.id, payload)
+      await form.handleSubmit(async (values) => {
+        const payload = formValuesToPlanPayload(values)
+        if (
+          !canManagePancake ||
+          payload.plan.waffo_pancake_product_id ===
+            (currentRow?.plan.waffo_pancake_product_id ?? '')
+        ) {
+          delete payload.plan.waffo_pancake_product_id
+        }
+        if (!live(draft) || !writable.current) return
+        const res = currentRow?.plan?.id
+          ? await updatePlan(currentRow.plan.id, payload)
+          : await createPlan(payload)
+        if (!isCurrentOwner()) return
+        if (res.success) triggerRefresh()
+        if (!live(draft)) return
         if (res.success) {
-          toast.success(t('Update succeeded'))
+          toast.success(isEdit ? t('Update succeeded') : t('Create succeeded'))
+          draftRef.current = null
           onOpenChange(false)
-          triggerRefresh()
         } else {
           handleServerError(res)
         }
-      } else {
-        const res = await createPlan(payload)
-        if (res.success) {
-          toast.success(t('Create succeeded'))
-          onOpenChange(false)
-          triggerRefresh()
-        } else {
-          handleServerError(res)
-        }
-      }
+      })(event)
     } catch (error) {
-      handleServerError(error, t('Request failed'))
+      if (live(draft)) handleServerError(error, t('Request failed'))
     } finally {
-      setIsSubmitting(false)
+      if (live(draft)) {
+        draft.busy = false
+        setIsSubmitting(false)
+      }
     }
   }
 
@@ -194,68 +245,70 @@ export function SubscriptionsMutateDrawer({
   // controller) using persisted creds + the form's title/price, then
   // pins the returned PROD_ ID into the form field.
   const handleCreatePancakeProduct = async () => {
+    const draft = draftRef.current
+    if (
+      !draft ||
+      !live(draft) ||
+      draft.busy ||
+      !canManagePancake ||
+      !writable.current
+    )
+      return
+    const binding = form.getValues('waffo_pancake_product_id')
     const title = form.getValues('title').trim()
     const priceAmount = Number(form.getValues('price_amount') || 0)
     if (!title) {
       toast.error(t('Plan title is required'))
       return
     }
-    if (priceAmount <= 0) {
+    if (!Number.isFinite(priceAmount) || priceAmount <= 0) {
       toast.error(t('Plan price must be greater than zero'))
       return
     }
+    draft.busy = true
     setCreatingPancakeProduct(true)
     try {
+      if (!live(draft) || !writable.current) return
       const res = await createWaffoPancakeSubscriptionProduct({
         name: title,
         amount: priceAmount.toFixed(2),
       })
-      if (
-        res.message === 'success' &&
-        typeof res.data === 'object' &&
-        res.data
-      ) {
-        const created = res.data as { product_id: string; product_name: string }
-        form.setValue('waffo_pancake_product_id', created.product_id, {
-          shouldDirty: true,
-        })
-        // Refetch from GraphQL so the dropdown reflects authoritative state.
-        try {
-          const refresh = await listWaffoPancakeSubscriptionProductOptions()
-          if (
-            refresh.message === 'success' &&
-            typeof refresh.data === 'object' &&
-            refresh.data &&
-            Array.isArray((refresh.data as { products?: unknown }).products)
-          ) {
-            setPancakeProducts(
-              (refresh.data as { products: typeof pancakeProducts }).products
-            )
-          }
-        } catch {
-          // Best-effort — form value already points at the new product;
-          // raw-ID fallback covers the missing label.
-        }
-        toast.success(
-          `${t('Waffo Pancake product created')}: ${created.product_id}`
-        )
-      } else {
-        const reason =
-          getPaymentErrorTranslation(res) ??
-          (typeof res.data === 'string' ? res.data : undefined)
-        handleServerError(res.data, undefined, {
+      if (!live(draft)) return
+      const id = res.data?.product_id
+      if (res.message !== 'success' || typeof id !== 'string' || !id.trim()) {
+        const reason = getPaymentErrorTranslation(res)
+        handleServerError(res, undefined, {
           title: reason
             ? `${t('Waffo Pancake product creation failed')}: ${reason}`
             : t('Waffo Pancake product creation failed'),
         })
+        return
       }
+      void loadProducts(draft)
+      // The external product may exist even when the operator edited this
+      // draft during creation. Never replace the newer selection silently.
+      if (
+        !writable.current ||
+        title !== form.getValues('title').trim() ||
+        priceAmount !== Number(form.getValues('price_amount')) ||
+        binding !== form.getValues('waffo_pancake_product_id')
+      ) {
+        toast.info(`${t('Waffo Pancake product created')}: ${id}`, {
+          description: t('Select a product'),
+        })
+        return
+      }
+      form.setValue('waffo_pancake_product_id', id, { shouldDirty: true })
+      toast.success(`${t('Waffo Pancake product created')}: ${id}`)
     } catch (err) {
-      handleServerError(
-        err,
-        `${t('Waffo Pancake product creation failed')}: ${err instanceof Error ? err.message : String(err)}`
-      )
+      if (live(draft)) {
+        handleServerError(err, t('Waffo Pancake product creation failed'))
+      }
     } finally {
-      setCreatingPancakeProduct(false)
+      if (live(draft)) {
+        draft.busy = false
+        setCreatingPancakeProduct(false)
+      }
     }
   }
 
@@ -266,10 +319,11 @@ export function SubscriptionsMutateDrawer({
     <Sheet
       open={open}
       onOpenChange={(v) => {
-        onOpenChange(v)
         if (!v) {
+          draftRef.current = null
           form.reset()
         }
+        onOpenChange(v)
       }}
     >
       <SheetContent className={sideDrawerContentClassName('sm:max-w-[600px]')}>
@@ -288,7 +342,7 @@ export function SubscriptionsMutateDrawer({
         <Form {...form}>
           <form
             id='subscription-form'
-            onSubmit={form.handleSubmit(onSubmit)}
+            onSubmit={onSubmit}
             className={sideDrawerFormClassName()}
           >
             {/* Basic Info */}
@@ -778,6 +832,16 @@ export function SubscriptionsMutateDrawer({
                 control={form.control}
                 name='waffo_pancake_product_id'
                 render={({ field }) => {
+                  if (!canManagePancake) {
+                    return (
+                      <FormItem>
+                        <FormLabel>Waffo Pancake Product ID</FormLabel>
+                        <FormControl>
+                          <Input value={field.value ?? ''} readOnly />
+                        </FormControl>
+                      </FormItem>
+                    )
+                  }
                   // Raw-ID fallback for IDs not yet in the catalog.
                   const items = pancakeProducts.map((p) => ({
                     value: p.id,
@@ -797,7 +861,11 @@ export function SubscriptionsMutateDrawer({
                           options={items}
                           value={field.value || ''}
                           onValueChange={(v) => field.onChange(v)}
-                          disabled={items.length === 0}
+                          disabled={
+                            isSubmitting ||
+                            !complianceConfirmed ||
+                            items.length === 0
+                          }
                           className='w-full flex-1'
                           placeholder={t('Select a product')}
                         />
@@ -806,7 +874,10 @@ export function SubscriptionsMutateDrawer({
                           variant='outline'
                           onClick={handleCreatePancakeProduct}
                           disabled={
-                            creatingPancakeProduct || !pancakeCreateReady
+                            !complianceConfirmed ||
+                            isSubmitting ||
+                            creatingPancakeProduct ||
+                            !pancakeCreateReady
                           }
                           className='shrink-0'
                         >
@@ -835,7 +906,9 @@ export function SubscriptionsMutateDrawer({
           <Button
             form='subscription-form'
             type='submit'
-            disabled={isSubmitting}
+            disabled={
+              !complianceConfirmed || isSubmitting || creatingPancakeProduct
+            }
           >
             {isSubmitting ? t('Saving...') : t('Save changes')}
           </Button>
