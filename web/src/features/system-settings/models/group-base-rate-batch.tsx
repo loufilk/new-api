@@ -24,6 +24,7 @@ import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { adminGroupName, useAdminGroupCatalog } from '@/lib/admin-group-names'
 
 type BatchGroup = { id: string; ratio: number }
 
@@ -33,6 +34,7 @@ export function GroupBaseRateBatch(props: {
   onStage: (ids: string[], rate: string) => void
 }) {
   const { t } = useTranslation()
+  const catalog = useAdminGroupCatalog()
   const [open, setOpen] = useState(false)
   const [rate, setRate] = useState('')
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
@@ -118,7 +120,9 @@ export function GroupBaseRateBatch(props: {
             className: 'w-16',
             cell: (group) => (
               <Checkbox
-                aria-label={t('Select group {{id}}', { id: group.id })}
+                aria-label={t('Select group {{id}}', {
+                  id: adminGroupName(group.id, catalog),
+                })}
                 checked={selected.has(group.id)}
                 onCheckedChange={(checked) =>
                   setSelected((previous) => {
@@ -135,7 +139,7 @@ export function GroupBaseRateBatch(props: {
             id: 'id',
             header: t('Group name'),
             cellClassName: 'whitespace-normal break-all',
-            cell: (group) => group.id,
+            cell: (group) => adminGroupName(group.id, catalog),
           },
           {
             id: 'preview',

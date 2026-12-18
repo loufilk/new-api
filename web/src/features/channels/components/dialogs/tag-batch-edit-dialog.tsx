@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { adminGroupOption } from '@/lib/admin-group-names'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -75,10 +76,9 @@ export function TagBatchEditDialog({
   const groupOptions = useMemo(() => {
     if (!groupsData?.data) return []
     const allGroups = new Set([...groupsData.data, ...groups])
-    return [...allGroups].map((group) => ({
-      value: group,
-      label: group,
-    }))
+    return [...allGroups].map((group) =>
+      adminGroupOption(group, groupsData?.group_catalog)
+    )
   }, [groupsData, groups])
 
   useEffect(() => {
@@ -280,6 +280,7 @@ export function TagBatchEditDialog({
               <Skeleton className='h-10 w-full' />
             ) : (
               <MultiSelect
+                searchByLabel
                 options={groupOptions}
                 selected={groups}
                 onChange={setGroups}

@@ -21,6 +21,7 @@ import { Link } from '@tanstack/react-router'
 import { Settings2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { AdminGroupNamesProvider } from '@/components/admin-group-names-provider'
 import { SectionPageLayout } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -86,23 +87,25 @@ export function Channels() {
   }
 
   return (
-    <ChannelsProvider>
-      <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>
-          <span className='flex min-w-0 items-center gap-2'>
-            <span className='truncate'>{t('Channels')}</span>
-            {retryBadge}
-          </span>
-        </SectionPageLayout.Title>
-        <SectionPageLayout.Actions>
-          <ChannelsPrimaryButtons />
-        </SectionPageLayout.Actions>
-        <SectionPageLayout.Content>
-          <ChannelsTable />
-        </SectionPageLayout.Content>
-      </SectionPageLayout>
+    <AdminGroupNamesProvider>
+      <ChannelsProvider>
+        <SectionPageLayout fixedContent>
+          <SectionPageLayout.Title>
+            <span className='flex min-w-0 items-center gap-2'>
+              <span className='truncate'>{t('Channels')}</span>
+              {retryBadge}
+            </span>
+          </SectionPageLayout.Title>
+          <SectionPageLayout.Actions>
+            <ChannelsPrimaryButtons />
+          </SectionPageLayout.Actions>
+          <SectionPageLayout.Content>
+            <ChannelsTable />
+          </SectionPageLayout.Content>
+        </SectionPageLayout>
 
-      <ChannelsDialogs />
-    </ChannelsProvider>
+        <ChannelsDialogs />
+      </ChannelsProvider>
+    </AdminGroupNamesProvider>
   )
 }

@@ -36,6 +36,7 @@ import {
 import { MarketRateChangeLine } from '@/features/pricing/components/group-market-activity'
 import { validMarketTime } from '@/features/pricing/lib/group-market-activity'
 import type { MarketRateChange } from '@/features/pricing/types'
+import { adminGroupName, useAdminGroupCatalog } from '@/lib/admin-group-names'
 import { api } from '@/lib/api'
 import { formatTimestampToDate } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
@@ -96,6 +97,7 @@ export function GroupMarketActivityPreview() {
 }
 
 function ActivityPreview(props: { userId: number; sid?: string }) {
+  const catalog = useAdminGroupCatalog()
   const { t } = useTranslation()
   const titleId = useId()
   const [expanded, setExpanded] = useState(false)
@@ -155,7 +157,7 @@ function ActivityPreview(props: { userId: number; sid?: string }) {
                     id: 'group',
                     header: t('Billing group'),
                     cellClassName: 'whitespace-normal break-all font-medium',
-                    cell: (row) => row.group,
+                    cell: (row) => adminGroupName(row.group, catalog),
                   },
                   {
                     id: 'event',

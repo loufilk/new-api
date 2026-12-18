@@ -656,6 +656,7 @@ export function RatioSettingsCard({
         if (groupWorkspacePanel) {
           await Promise.all(
             [
+              'groups',
               'admin-group-catalog',
               'admin-group-entitlements',
               'admin-personal-pricing',

@@ -51,6 +51,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  adminGroupName,
+  adminGroupOption,
+  useAdminGroupCatalog,
+} from '@/lib/admin-group-names'
 
 const sectionCardClassName = 'min-w-0 shadow-none'
 const sectionHeaderClassName = 'gap-2 border-b'
@@ -143,6 +148,7 @@ type GroupSelectProps = {
 }
 
 function GroupSelect(props: GroupSelectProps) {
+  const catalog = useAdminGroupCatalog()
   const knownOptions = useMemo(() => {
     if (props.value && !props.options.includes(props.value)) {
       return [props.value, ...props.options]
@@ -152,7 +158,7 @@ function GroupSelect(props: GroupSelectProps) {
 
   return (
     <Combobox
-      options={knownOptions.map((name) => ({ value: name, label: name }))}
+      options={knownOptions.map((name) => adminGroupOption(name, catalog))}
       value={props.value}
       onValueChange={(value) => {
         if (value) props.onValueChange(value)
@@ -181,6 +187,7 @@ type GroupSectionProps = {
 }
 
 function GroupSection(props: GroupSectionProps) {
+  const catalog = useAdminGroupCatalog()
   const { t } = useTranslation()
   const [open, setOpen] = useState(true)
   const isKnownGroup = props.groupOptions.includes(props.groupName)
@@ -196,7 +203,9 @@ function GroupSection(props: GroupSectionProps) {
                 className='h-auto min-w-0 justify-start whitespace-normal'
               />
             }
-            aria-label={t('Rules for {{group}}', { group: props.groupName })}
+            aria-label={t('Rules for {{group}}', {
+              group: adminGroupName(props.groupName, catalog),
+            })}
           >
             {open ? (
               <ChevronUp className='h-4 w-4' />
@@ -204,7 +213,7 @@ function GroupSection(props: GroupSectionProps) {
               <ChevronDown className='h-4 w-4' />
             )}
             <span className='min-w-0 truncate font-semibold'>
-              {props.groupName}
+              {adminGroupName(props.groupName, catalog)}
             </span>
             {!isKnownGroup && (
               <StatusBadge variant='danger' copyable={false}>
@@ -233,7 +242,9 @@ function GroupSection(props: GroupSectionProps) {
               variant='ghost'
               size='sm'
               className='text-destructive h-7 w-7 p-0'
-              aria-label={t('Remove {{group}}', { group: props.groupName })}
+              aria-label={t('Remove {{group}}', {
+                group: adminGroupName(props.groupName, catalog),
+              })}
               onClick={() => props.onRemoveGroup(props.groupName)}
             >
               <Trash2 className='h-4 w-4' />

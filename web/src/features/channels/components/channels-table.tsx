@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
+import { adminGroupOption } from '@/lib/admin-group-names'
 import { hasPermission } from '@/lib/admin-permissions'
 import type {
   ColumnFiltersState,
@@ -224,10 +225,9 @@ export function ChannelsTable() {
 
   const groupOptions = useMemo(
     () =>
-      (groupsData?.data || []).map((g) => ({
-        label: g,
-        value: g,
-      })),
+      (groupsData?.data || []).map((group) =>
+        adminGroupOption(group, groupsData?.group_catalog)
+      ),
     [groupsData]
   )
 

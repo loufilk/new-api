@@ -64,6 +64,8 @@ interface MultiSelectProps extends Pick<
   placeholder?: string
   className?: string
   allowCreate?: boolean
+  /** Search combined display names and IDs instead of just the stored values. */
+  searchByLabel?: boolean
   /**
    * Label shown for the "create" item in the dropdown.
    * Supports the `{{value}}` placeholder which is replaced with the typed input.
@@ -298,6 +300,9 @@ export function MultiSelect(props: MultiSelectProps) {
     <Combobox
       multiple
       items={items}
+      itemToStringLabel={
+        props.searchByLabel ? (item) => labelMap.get(item) ?? item : undefined
+      }
       value={props.selected}
       onValueChange={handleValueChange}
       inputValue={inputValue}

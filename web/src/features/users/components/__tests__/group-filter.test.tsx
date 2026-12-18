@@ -28,6 +28,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import { AdminGroupNamesProvider } from '@/components/admin-group-names-provider'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
 import { Route as UsersRoute } from '@/routes/_authenticated/users/index'
@@ -55,7 +56,13 @@ afterEach(() => {
 async function renderUsers(initialEntry = '/users/') {
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/group/') {
-      return { data: { success: true, data: ['default', 'premium'] } }
+      return {
+        data: {
+          success: true,
+          data: ['default', 'premium'],
+          group_catalog: { premium: { label: 'Pro pool' } },
+        },
+      }
     }
     return {
       data: {
@@ -88,7 +95,9 @@ async function renderUsers(initialEntry = '/users/') {
     component: () => (
       <TooltipProvider>
         <UsersProvider>
-          <UsersTable />
+          <AdminGroupNamesProvider>
+            <UsersTable />
+          </AdminGroupNamesProvider>
         </UsersProvider>
       </TooltipProvider>
     ),
@@ -128,14 +137,17 @@ it('searches only the selected user group and lists all users again after the fi
     params: { p: 1, page_size: 20 },
   })
 
+  expect(await screen.findByText('Pro pool')).toBeVisible()
   await user.click(getGroupFilterTrigger())
-  await user.click(await screen.findByRole('option', { name: /^premium/ }))
+  await user.type(screen.getByRole('combobox'), 'Pro pool')
+  await user.click(await screen.findByRole('option', { name: /^Pro pool/ }))
 
   await waitFor(() => expect(get).toHaveBeenLastCalledWith(premiumSearchUrl))
   expect(router.state.location.search).toMatchObject({ group: ['premium'] })
   expect(getGroupFilterTrigger()).toHaveTextContent('premium')
 
-  await user.click(screen.getByRole('option', { name: 'Clear filters' }))
+  await user.clear(screen.getByRole('combobox'))
+  await user.click(await screen.findByRole('option', { name: 'Clear filters' }))
 
   await waitFor(() =>
     expect(get).toHaveBeenLastCalledWith('/api/user/', {

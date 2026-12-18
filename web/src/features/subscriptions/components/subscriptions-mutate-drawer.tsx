@@ -62,6 +62,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
+import { adminGroupOption, useAdminGroupCatalog } from '@/lib/admin-group-names'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 import { getPaymentErrorTranslation } from '@/lib/server-error-message'
@@ -102,6 +103,7 @@ export function SubscriptionsMutateDrawer({
   const tokensOnly = currencyMeta.kind === 'tokens'
   const currencyLabel = getCurrencyLabel()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const catalog = useAdminGroupCatalog()
   const [groupOptions, setGroupOptions] = useState<string[]>([])
   const [creatingPancakeProduct, setCreatingPancakeProduct] = useState(false)
   const [pancakeProducts, setPancakeProducts] = useState<
@@ -411,10 +413,9 @@ export function SubscriptionsMutateDrawer({
                         <Combobox
                           options={[
                             { value: '__none__', label: t('No Upgrade') },
-                            ...groupOptions.map((g) => ({
-                              value: g,
-                              label: g,
-                            })),
+                            ...groupOptions.map((id) =>
+                              adminGroupOption(id, catalog)
+                            ),
                           ]}
                           onValueChange={(v) =>
                             field.onChange(v === '__none__' ? '' : v)
@@ -442,10 +443,9 @@ export function SubscriptionsMutateDrawer({
                               value: '__none__',
                               label: t('Downgrade to pre-purchase group'),
                             },
-                            ...groupOptions.map((g) => ({
-                              value: g,
-                              label: g,
-                            })),
+                            ...groupOptions.map((id) =>
+                              adminGroupOption(id, catalog)
+                            ),
                           ]}
                           onValueChange={(v) =>
                             field.onChange(v === '__none__' ? '' : v)

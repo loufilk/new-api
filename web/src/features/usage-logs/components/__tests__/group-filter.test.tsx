@@ -85,6 +85,7 @@ async function renderFilter(
         data: {
           success: true,
           data: url === '/api/group/' ? Object.keys(groups) : groups,
+          group_catalog: { premium: { label: 'Market name' } },
         },
       }
     }
@@ -159,9 +160,17 @@ it('loads personal groups and filters choices without submitting until Search', 
 
 it('loads all groups in the administrator view', async () => {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role: 10 })
-  await renderFilter()
-  await userEvent.click(screen.getByRole('combobox', { name: 'Group' }))
-  expect(await screen.findByRole('option', { name: 'premium' })).toBeVisible()
+  const router = await renderFilter()
+  const input = screen.getByRole('combobox', { name: 'Group' })
+  await userEvent.click(input)
+  await userEvent.type(input, 'Market name')
+  await userEvent.click(
+    await screen.findByRole('option', { name: /Market name.*premium/ })
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+  await waitFor(() =>
+    expect(router.state.location.search).toMatchObject({ group: 'premium' })
+  )
   expect(api.get).toHaveBeenCalledWith('/api/group/')
   expect(api.get).not.toHaveBeenCalledWith('/api/user/self/groups')
 })

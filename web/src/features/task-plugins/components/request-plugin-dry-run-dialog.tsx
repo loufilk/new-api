@@ -51,6 +51,7 @@ import {
 import type { TaskPluginOption } from '@/features/channels/api'
 import { RequestPluginRecord } from '@/features/usage-logs/components/request-plugin-record'
 import { toIntlLocale } from '@/i18n/languages'
+import { adminGroupOption, useAdminGroupCatalog } from '@/lib/admin-group-names'
 import { formatNumber } from '@/lib/format'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 
@@ -94,6 +95,7 @@ export function RequestPluginDryRunDialog(
 }
 
 function DryRunForm(props: RequestPluginDryRunDialogProps) {
+  const catalog = useAdminGroupCatalog()
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const [format, setFormat] = useState<string>(DEFAULT_FORMAT.value)
@@ -214,7 +216,7 @@ function DryRunForm(props: RequestPluginDryRunDialogProps) {
           <Combobox
             id='request-plugin-dry-run-group'
             aria-label={t('Group')}
-            options={props.groups.map((item) => ({ value: item, label: item }))}
+            options={props.groups.map((id) => adminGroupOption(id, catalog))}
             value={group}
             onValueChange={(value) => setGroup(value ?? '')}
             placeholder={t('Optional, for example: default')}

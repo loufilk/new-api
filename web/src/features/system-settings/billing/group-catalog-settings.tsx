@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { ArrowDown, ArrowUp, ChevronRight, UserRound } from 'lucide-react'
@@ -49,6 +48,7 @@ import {
 import { groupCatalogBadges as badgeOptions } from '@/features/pricing/lib/group-catalog-badges'
 import { searchUsers } from '@/features/users/api'
 import { toIntlLocale } from '@/i18n/languages'
+import { adminGroupName } from '@/lib/admin-group-names'
 import { api } from '@/lib/api'
 import {
   getServerErrorSources,
@@ -231,9 +231,8 @@ function GroupCatalogue({
       setConfirmPolicy(false)
       await Promise.all([
         client.invalidateQueries({ queryKey: ['pricing'] }),
-        ...(policy
-          ? [client.invalidateQueries({ queryKey: ['user-groups'] })]
-          : []),
+        client.invalidateQueries({ queryKey: ['groups'] }),
+        client.invalidateQueries({ queryKey: ['user-groups'] }),
         client.invalidateQueries({
           queryKey: ['admin-group-entitlements', scope],
         }),
@@ -1218,7 +1217,9 @@ function UserGroupEditor({
                     className='hover:bg-muted/50 aria-pressed:bg-muted flex w-full justify-between gap-3 px-3 py-2 text-start text-sm'
                     onClick={() => pickRate(rule.group)}
                   >
-                    <span className='break-all'>{rule.group}</span>
+                    <span className='break-all'>
+                      {adminGroupName(rule.group, catalogue)}
+                    </span>
                     <span className='text-muted-foreground shrink-0'>
                       {t('Saved: {{rate}}', { rate: rateLabel(t, rule.ratio) })}
                     </span>
@@ -1231,7 +1232,9 @@ function UserGroupEditor({
         {price && (
           <div className='bg-muted/30 space-y-3 rounded-xl border p-4'>
             <p className='text-sm font-semibold break-all'>
-              {t('Editing group: {{group}}', { group: price.group })}
+              {t('Editing group: {{group}}', {
+                group: adminGroupName(price.group, catalogue),
+              })}
             </p>
             {selectedRate && (
               <dl className='grid grid-cols-2 gap-3 text-sm'>
