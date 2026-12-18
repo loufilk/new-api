@@ -27,7 +27,7 @@ interface ErrorNotificationMeta extends Record<string, unknown> {
 }
 
 interface QueryErrorMeta extends ErrorNotificationMeta {
-  /** Optional panels may own HTTP 500 fallback without replacing the route. */
+  /** Only route-critical queries should replace the current page on HTTP 500. */
   redirectOnInternalServerError?: boolean
 }
 
@@ -68,7 +68,7 @@ export function createAppQueryClient(
       onError: (error, query) => {
         if (query.meta?.errorToast !== false) handleServerError(error)
         if (
-          query.meta?.redirectOnInternalServerError !== false &&
+          query.meta?.redirectOnInternalServerError === true &&
           getServerErrorStatus(error) === 500
         ) {
           onInternalServerError?.()

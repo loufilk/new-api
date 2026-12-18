@@ -25,8 +25,8 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('query HTTP 500 navigation policy', () => {
   it.each([
-    ['default', undefined, true],
-    ['toast-only opt-out', { errorToast: false }, true],
+    ['default', undefined, false],
+    ['toast-only opt-out', { errorToast: false }, false],
     [
       'explicit navigation opt-out',
       { redirectOnInternalServerError: false },
@@ -95,7 +95,7 @@ describe('query HTTP 500 navigation policy', () => {
     }
   )
 
-  it('does not let an optional query suppress an unrelated query HTTP 500', async () => {
+  it('allows only an explicitly requested error page after a panel failure', async () => {
     const redirect = vi.fn()
     vi.spyOn(toast, 'error').mockReturnValue('test-error')
     const client = createAppQueryClient(redirect)
@@ -113,6 +113,7 @@ describe('query HTTP 500 navigation policy', () => {
       await client
         .fetchQuery({
           queryKey: ['core'],
+          meta: { redirectOnInternalServerError: true },
           queryFn: async () => {
             throw { response: { status: 500 } }
           },
@@ -124,4 +125,34 @@ describe('query HTTP 500 navigation policy', () => {
       client.clear()
     }
   })
+
+  it.each([500, 503])(
+    'keeps the current editor and cached groups on a failed refresh (%i)',
+    async (status) => {
+      const redirect = vi.fn()
+      const notify = vi.spyOn(toast, 'error').mockReturnValue('test-error')
+      const client = createAppQueryClient(redirect)
+      const queryKey = ['groups']
+      const groups = ['default']
+      const failure = { response: { status, data: { message: 'Try again' } } }
+      try {
+        client.setQueryData(queryKey, groups)
+        await expect(
+          client.fetchQuery({
+            queryKey,
+            staleTime: 0,
+            retry: false,
+            queryFn: async () => {
+              throw failure
+            },
+          })
+        ).rejects.toBe(failure)
+        expect(client.getQueryData(queryKey)).toEqual(groups)
+        expect(redirect).not.toHaveBeenCalled()
+        expect(notify).toHaveBeenCalledExactlyOnceWith('Try again')
+      } finally {
+        client.clear()
+      }
+    }
+  )
 })

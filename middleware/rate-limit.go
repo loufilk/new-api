@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/gin-contrib/static"
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 )
 
 const redisRateLimitNamespace = "rateLimit:v2"
@@ -76,7 +78,11 @@ func redisReplyInteger(value any) (int64, error) {
 }
 
 func redisFixedWindowTake(ctx context.Context, key string, maxRequestNum int, duration int64) (bool, int64, int64, error) {
-	if common.RDB == nil {
+	return redisFixedWindowTakeOn(ctx, common.RDB, key, maxRequestNum, duration)
+}
+
+func redisFixedWindowTakeOn(ctx context.Context, client *redis.Client, key string, maxRequestNum int, duration int64) (bool, int64, int64, error) {
+	if client == nil {
 		return false, 0, 0, errors.New("Redis client is not initialized")
 	}
 	if key == "" {
@@ -89,7 +95,7 @@ func redisFixedWindowTake(ctx context.Context, key string, maxRequestNum int, du
 		return false, 0, 0, errors.New("rate limit duration must be positive")
 	}
 
-	values, err := common.RDB.Eval(
+	values, err := client.Eval(
 		ctx,
 		redisFixedWindowScript,
 		[]string{key},
@@ -120,18 +126,36 @@ func redisFixedWindowTake(ctx context.Context, key string, maxRequestNum int, du
 }
 
 func redisRateLimiter(c *gin.Context, maxRequestNum int, duration int64, mark string) {
-	allowed, _, ttlSeconds, err := redisFixedWindowTake(
-		c.Request.Context(),
-		redisIPRateLimitKey(mark, c.ClientIP()),
-		maxRequestNum,
-		duration,
-	)
+	ctx := c.Request.Context()
+	key := redisIPRateLimitKey(mark, c.ClientIP())
+	client := common.RDB
+	dedicated := mark == "GA" && apiLimitRedis != nil
+	if dedicated {
+		client = apiLimitRedis
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Second)
+		defer cancel()
+	}
+	allowed, _, ttlSeconds, err := redisFixedWindowTakeOn(ctx, client, key, maxRequestNum, duration)
+	// During cutover enforce both windows until all old requests have drained
+	// and the last window started on the previous gateway has expired.
+	if dedicated && err == nil && allowed && time.Now().Before(apiLimitOverlapUntil) {
+		allowed, _, ttlSeconds, err = redisFixedWindowTake(ctx, key, maxRequestNum, duration)
+	}
 	if err != nil {
 		if requestCanceledByClient(c, err) {
 			c.AbortWithStatus(statusClientClosedRequest)
 			return
 		}
 		logger.LogError(c.Request.Context(), common.LogText("rate limit check failed (mark=%s): %v", mark, err))
+		if dedicated {
+			c.Header("Retry-After", "1")
+			c.Header("Cache-Control", "no-store")
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+				"success": false, "message": "Please try again later.", "message_key": "Please try again later.",
+			})
+			return
+		}
 		c.Status(http.StatusInternalServerError)
 		c.Abort()
 		return

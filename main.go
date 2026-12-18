@@ -140,6 +140,7 @@ func runApplication(mode string) error {
 			return
 		}
 		workerOwner.close()
+		middleware.CloseAPIRateLimitRedis()
 		if common.RDB != nil {
 			if err := common.RDB.Close(); err != nil {
 				common.SysError("failed to close Redis: " + err.Error())
@@ -725,6 +726,9 @@ func initServingResourcesForProcess(managed, standalone bool) error {
 	// Initialize Redis
 	err = common.InitRedisClient()
 	if err != nil {
+		return err
+	}
+	if err = middleware.InitAPIRateLimitRedis(); err != nil {
 		return err
 	}
 
