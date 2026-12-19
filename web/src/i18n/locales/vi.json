@@ -10439,7 +10439,9 @@
     "{{running}} running · {{pending}} awaiting settlement · {{unknown}} to review": "{{running}} đang chạy · {{pending}} chờ quyết toán · {{unknown}} cần kiểm tra",
     "Accounts awaiting a mode change": "Tài khoản đang chờ đổi chế độ",
     "Showing up to 20 accounts that are waiting or need attention.": "Hiển thị tối đa 20 tài khoản đang chờ hoặc cần xử lý.",
-    "Offline node must reconnect or be retired after its process has stopped.": "Nút ngoại tuyến phải kết nối lại hoặc được gỡ đăng ký sau khi xác nhận tiến trình đã dừng."
+    "Offline node must reconnect or be retired after its process has stopped.": "Nút ngoại tuyến phải kết nối lại hoặc được gỡ đăng ký sau khi xác nhận tiến trình đã dừng.",
+    "Release Decoded Request Data": "Giải phóng dữ liệu yêu cầu đã giải mã",
+    "For requests over 1 MB, the gateway frees decoded messages, inputs and tools after building the upstream request and decodes the stored body again on retry, but keeps the decoded data in memory for the entire request when this setting is off.": "Với yêu cầu lớn hơn 1 MB, cổng chuyển tiếp giải phóng tin nhắn, dữ liệu đầu vào và công cụ đã giải mã sau khi tạo yêu cầu đến máy chủ upstream, rồi giải mã lại phần thân đã lưu khi thử lại, còn khi tắt tùy chọn này thì giữ dữ liệu đã giải mã trong bộ nhớ suốt yêu cầu."
   },
   "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "Yêu cầu mới có thể chuyển sang chế độ ưu tiên tốc độ trong khi yêu cầu và khoản tính phí strict cũ vẫn được theo dõi riêng. Chuyển lại cần chờ xử lý xong các nghĩa vụ còn lại.",
   "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "Chuyển yêu cầu mới sang ưu tiên tốc độ? Yêu cầu và khoản tính phí strict cũ sẽ được theo dõi đến khi quyết toán hoặc đối soát xong.",

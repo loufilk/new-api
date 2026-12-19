@@ -33,6 +33,7 @@ const GB = 1024 * MB
 
 type FixtureProps = {
   monitorEnabled: boolean
+  releaseRequestPayload?: boolean
 }
 
 function Fixture(props: FixtureProps) {
@@ -57,6 +58,8 @@ function Fixture(props: FixtureProps) {
             'performance_setting.body_read_min_rate_kb': 32,
             'performance_setting.user_max_inflight': 0,
             'performance_setting.arrears_reject_threshold': 20,
+            'performance_setting.release_request_payload_enabled':
+              props.releaseRequestPayload ?? true,
           }}
         />
       </SettingsPageProvider>
@@ -64,13 +67,16 @@ function Fixture(props: FixtureProps) {
   )
 }
 
-function renderSection(monitorEnabled = true) {
+function renderSection(monitorEnabled = true, releaseRequestPayload?: boolean) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   render(
     <QueryClientProvider client={client}>
-      <Fixture monitorEnabled={monitorEnabled} />
+      <Fixture
+        monitorEnabled={monitorEnabled}
+        releaseRequestPayload={releaseRequestPayload}
+      />
     </QueryClientProvider>
   )
 }
@@ -134,6 +140,31 @@ test.each([
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: `performance_setting.${option}`,
       value: saved,
+    })
+  }
+)
+
+test.each([
+  { stored: undefined, checked: true },
+  { stored: false, checked: false },
+])(
+  'payload release with stored value $stored starts at $checked and saves only the toggled option',
+  async ({ stored, checked }) => {
+    const user = userEvent.setup()
+    renderSection(true, stored)
+    const toggle = await screen.findByRole('switch', {
+      name: 'Release Decoded Request Data',
+    })
+    if (checked) expect(toggle).toBeChecked()
+    else expect(toggle).not.toBeChecked()
+
+    await user.click(toggle)
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
+    expect(api.put).toHaveBeenCalledWith('/api/option/', {
+      key: 'performance_setting.release_request_payload_enabled',
+      value: !checked,
     })
   }
 )

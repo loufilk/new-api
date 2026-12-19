@@ -10469,7 +10469,9 @@
     "{{running}} running · {{pending}} awaiting settlement · {{unknown}} to review": "執行中 {{running}} · 待結算 {{pending}} · 待核對 {{unknown}}",
     "Accounts awaiting a mode change": "等待模式切換的帳戶",
     "Showing up to 20 accounts that are waiting or need attention.": "最多顯示 20 個等待切換或需要處理的帳戶。",
-    "Offline node must reconnect or be retired after its process has stopped.": "離線節點須重新連線；確認程序已停止後，可移除其登記。"
+    "Offline node must reconnect or be retired after its process has stopped.": "離線節點須重新連線；確認程序已停止後，可移除其登記。",
+    "Release Decoded Request Data": "釋放已解碼的請求資料",
+    "For requests over 1 MB, the gateway frees decoded messages, inputs and tools after building the upstream request and decodes the stored body again on retry, but keeps the decoded data in memory for the entire request when this setting is off.": "對於超過 1 MB 的請求，閘道在建立上游請求後釋放已解碼的訊息、輸入和工具，重試時再解碼已儲存的請求主體；關閉此設定後，這些已解碼資料會在整個請求期間保留在記憶體中。"
   },
   "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "新請求可切換到速度優先模式，舊 strict 請求和帳務繼續單獨追蹤。切回 strict 需等待未完成責任結清。",
   "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "將新請求切到速度優先模式？舊 strict 請求和帳務將保留追蹤，直到結算或核對完成。",
