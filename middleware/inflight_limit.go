@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"fmt"
+	"errors"
 	"net/http"
 	"sync"
 
@@ -38,7 +38,7 @@ func UserInFlightLimit() gin.HandlerFunc {
 			userInFlight.Unlock()
 			c.Header("Retry-After", "1")
 			refuseRelayRequest(c, types.NewErrorWithStatusCode(
-				fmt.Errorf("too many requests in progress for this account (limit %d)", limit),
+				errors.New("too many requests in progress for this account"),
 				"user_concurrency_limit_exceeded", http.StatusTooManyRequests, types.ErrOptionWithSkipRetry()))
 			return
 		}

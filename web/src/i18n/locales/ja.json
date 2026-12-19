@@ -431,7 +431,7 @@
     "A Passkey created for www.example.com cannot be used on example.com. Keep the old website available so users can still verify there.": "www.example.com で作成したパスキーは example.com では使用できません。ユーザーが引き続き認証できるよう、以前のウェブサイトを維持してください。",
     "A quote or payment declaration never adds procurement quota. Two independent finance operators must verify the actual receipt.": "見積もりや支払い申告だけでは仕入れクォータは増えません。実際の入金を独立した2名の経理担当者が確認する必要があります。",
     "A repair task is already running. Please try again later": "修復タスクが既に実行中です。後でもう一度お試しください",
-    "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. 0 leaves only the time from the minimum rate.": "リクエストボディのアップロードには、この時間に加えてサイズを最低アップロード速度で割った時間まで許可されます。それより遅いアップロードには 408 を返します。0 の場合は最低速度から求めた時間だけになります。",
+    "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. The minimum grace period is 1 second.": "リクエスト本文のアップロードには、この時間に加えてサイズを最低アップロード速度で割った時間まで許可され、それより遅いアップロードには 408 を返します。最小の猶予時間は 1 秒です。",
     "A security operation is already in progress.": "セキュリティ操作を実行中です。",
     "A selected model no longer exists. Reload the model list.": "選択したモデルは既に削除されています。一覧を再読み込みしてください。",
     "A statement cannot contain duplicate bank transaction references.": "明細に銀行取引番号の重複は認められません。",

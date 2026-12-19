@@ -431,7 +431,7 @@
     "A Passkey created for www.example.com cannot be used on example.com. Keep the old website available so users can still verify there.": "Khóa truy cập tạo cho www.example.com không thể dùng trên example.com. Hãy duy trì trang web cũ để người dùng vẫn có thể xác minh tại đó.",
     "A quote or payment declaration never adds procurement quota. Two independent finance operators must verify the actual receipt.": "Báo giá hoặc khai báo thanh toán không làm tăng hạn mức nhập hàng. Hai nhân viên tài chính độc lập phải xác minh tiền thực nhận.",
     "A repair task is already running. Please try again later": "Đã có tác vụ sửa chữa đang chạy. Vui lòng thử lại sau",
-    "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. 0 leaves only the time from the minimum rate.": "Nội dung yêu cầu được phép tải lên trong khoảng thời gian này cộng với kích thước chia cho tốc độ tải lên tối thiểu; tải lên chậm hơn nhận mã 408. 0 thì chỉ còn thời gian tính theo tốc độ tối thiểu.",
+    "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. The minimum grace period is 1 second.": "Nội dung yêu cầu được phép tải lên trong khoảng thời gian này cộng với kích thước chia cho tốc độ tải lên tối thiểu, tải lên chậm hơn nhận mã 408. Thời gian ân hạn tối thiểu là 1 giây.",
     "A security operation is already in progress.": "Một thao tác bảo mật đang được thực hiện.",
     "A selected model no longer exists. Reload the model list.": "Một mô hình đã chọn không còn tồn tại. Hãy tải lại danh sách.",
     "A statement cannot contain duplicate bank transaction references.": "Sao kê không được chứa mã giao dịch ngân hàng trùng lặp.",

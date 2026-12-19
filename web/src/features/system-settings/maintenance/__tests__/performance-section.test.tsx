@@ -121,7 +121,7 @@ afterEach(async () => {
 test.each([
   ['Go Memory Threshold (%)', 'monitor_go_memory_threshold', '70', 70],
   ['Request Body Memory Budget (MB)', 'body_memory_budget_mb', '-1', -1],
-  ['Upload Grace Period (seconds)', 'body_read_grace_seconds', '0', 0],
+  ['Upload Grace Period (seconds)', 'body_read_grace_seconds', '1', 1],
   ['Minimum Upload Rate (KB/s)', 'body_read_min_rate_kb', '64', 64],
   ['Max Requests in Progress per User', 'user_max_inflight', '200', 200],
   ['Exhausted Balance Refusal Threshold', 'arrears_reject_threshold', '0', 0],

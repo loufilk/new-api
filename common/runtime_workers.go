@@ -2,8 +2,6 @@ package common
 
 import (
 	"context"
-	"math"
-	"runtime/debug"
 	"time"
 
 	"github.com/QuantumNous/new-api/pkg/lifecycle"
@@ -16,10 +14,7 @@ func RunSystemMonitor(schedule, work context.Context) {
 	// The limits the overload checks work with, once, for whoever reads the
 	// log after an incident.
 	containerLimit, _ := usage.memoryLimit()
-	goLimit := debug.SetMemoryLimit(-1)
-	if goLimit == math.MaxInt64 {
-		goLimit = 0
-	}
+	goLimit := goMemoryLimit()
 	SysLog(LogText("memory limits in MiB (0 = none): container %d, GOMEMLIMIT %d, request bodies %d",
 		containerLimit>>20, goLimit>>20, GetBodyMemoryBudgetBytes()>>20))
 	lifecycle.Periodic(schedule, work, func() time.Duration {
@@ -28,11 +23,17 @@ func RunSystemMonitor(schedule, work context.Context) {
 		config := GetPerformanceMonitorConfig()
 		if !config.Enabled {
 			detector = overloadDetector{}
-			latestSystemStatus.Store(SystemStatus{SampledAt: time.Now()})
+			latestSystemStatus.Store(sampleGoRuntimeStatus(goRuntime))
 			return
 		}
-		status := collectSystemStatus(usage, goRuntime)
+		status := collectSystemStatus(usage, goRuntime, config.GoMemoryThreshold)
 		detector.mark(&status, config)
 		latestSystemStatus.Store(status)
 	})
+}
+
+func sampleGoRuntimeStatus(goRuntime *goRuntimeUsage) SystemStatus {
+	status := SystemStatus{SampledAt: time.Now()}
+	goRuntime.sample(&status)
+	return status
 }

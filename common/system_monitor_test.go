@@ -236,7 +236,7 @@ func TestLinuxHostMemoryFallbackPreservesOverloadThreshold(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(proc, "meminfo"), []byte(
 		"MemTotal: 1000 kB\nMemFree: 80 kB\nBuffers: 20 kB\nCached: 170 kB\nSReclaimable: 30 kB\nMemAvailable: 50 kB\n",
 	), 0600))
-	status := collectSystemStatus(newTestContainerUsage(t, 4, nil), newGoRuntimeUsage())
+	status := collectSystemStatus(newTestContainerUsage(t, 4, nil), newGoRuntimeUsage(), 0)
 	require.InDelta(t, 70, status.MemoryUsage, 0.001)
 
 	config := PerformanceMonitorConfig{Enabled: true, MemoryThreshold: 90}
@@ -356,6 +356,12 @@ func TestGoMemoryUsageCountsWhatTheCollectorCannotFree(t *testing.T) {
 	assert.Zero(t, limit)
 }
 
+func TestShouldCollectGoMemoryOnlyWhenTheOverLimitSampleIsStale(t *testing.T) {
+	assert.False(t, shouldCollectGoMemory(84.9, 85, 3, 3))
+	assert.True(t, shouldCollectGoMemory(86.1, 85, 3, 3))
+	assert.False(t, shouldCollectGoMemory(86.1, 85, 3, 4))
+}
+
 func TestGoRuntimeUsageReadsEveryMetric(t *testing.T) {
 	previous := debug.SetMemoryLimit(1 << 40)
 	t.Cleanup(func() { debug.SetMemoryLimit(previous) })
@@ -370,6 +376,15 @@ func TestGoRuntimeUsageReadsEveryMetric(t *testing.T) {
 	assert.Equal(t, uint64(1<<40), status.GoMemoryLimit)
 	assert.Positive(t, status.GoMemoryUsage)
 	assert.Less(t, status.GoMemoryUsage, 1.0)
+}
+
+func TestSampleGoRuntimeStatusWorksWhenMonitoringIsDisabled(t *testing.T) {
+	previous := debug.SetMemoryLimit(1 << 40)
+	t.Cleanup(func() { debug.SetMemoryLimit(previous) })
+
+	status := sampleGoRuntimeStatus(newGoRuntimeUsage())
+	assert.Equal(t, uint64(1<<40), status.GoMemoryLimit)
+	assert.NotZero(t, status.SampledAt)
 }
 
 func TestGoMemoryOverloadRefusesBeforeTheContainerIsFull(t *testing.T) {

@@ -113,11 +113,11 @@ type goRuntimeUsage struct {
 	samples []metrics.Sample
 	// Collector and available CPU seconds at the previous sample.
 	gcCPU, availableCPU float64
+	gcCycles            uint64
 }
 
 const (
-	goMetricLimit = iota
-	goMetricLive
+	goMetricLive = iota
 	goMetricTotal
 	goMetricReleased
 	goMetricObjects
@@ -125,11 +125,11 @@ const (
 	goMetricUnused
 	goMetricGCCPU
 	goMetricAvailableCPU
+	goMetricGCCycles
 )
 
 func newGoRuntimeUsage() *goRuntimeUsage {
 	return &goRuntimeUsage{samples: []metrics.Sample{
-		goMetricLimit:        {Name: "/gc/gomemlimit:bytes"},
 		goMetricLive:         {Name: "/gc/heap/live:bytes"},
 		goMetricTotal:        {Name: "/memory/classes/total:bytes"},
 		goMetricReleased:     {Name: "/memory/classes/heap/released:bytes"},
@@ -138,6 +138,7 @@ func newGoRuntimeUsage() *goRuntimeUsage {
 		goMetricUnused:       {Name: "/memory/classes/heap/unused:bytes"},
 		goMetricGCCPU:        {Name: "/cpu/classes/gc/total:cpu-seconds"},
 		goMetricAvailableCPU: {Name: "/cpu/classes/total:cpu-seconds"},
+		goMetricGCCycles:     {Name: "/gc/cycles/total:gc-cycles"},
 	}}
 }
 
@@ -155,8 +156,9 @@ func (u *goRuntimeUsage) sample(status *SystemStatus) {
 		}
 		return u.samples[metric].Value.Float64()
 	}
-	status.GoMemoryUsage, status.GoMemoryLimit = goMemoryUsage(bytes(goMetricLimit), bytes(goMetricLive),
+	status.GoMemoryUsage, status.GoMemoryLimit = goMemoryUsage(goMemoryLimit(), bytes(goMetricLive),
 		bytes(goMetricTotal), bytes(goMetricReleased)+bytes(goMetricObjects)+bytes(goMetricFree)+bytes(goMetricUnused))
+	u.gcCycles = bytes(goMetricGCCycles)
 
 	gcCPU, availableCPU := seconds(goMetricGCCPU), seconds(goMetricAvailableCPU)
 	if u.availableCPU > 0 && availableCPU > u.availableCPU {
@@ -178,10 +180,15 @@ func goMemoryUsage(limit, live, total, heapAndReleased uint64) (percent float64,
 	return float64(live+total-min(heapAndReleased, total)) / float64(limit) * 100, limit
 }
 
-func collectSystemStatus(usage *containerUsage, goRuntime *goRuntimeUsage) SystemStatus {
+func collectSystemStatus(usage *containerUsage, goRuntime *goRuntimeUsage, goThreshold int) SystemStatus {
 	now := time.Now()
 	status := SystemStatus{SampledAt: now}
+	previousCycles := goRuntime.gcCycles
 	goRuntime.sample(&status)
+	if shouldCollectGoMemory(status.GoMemoryUsage, goThreshold, previousCycles, goRuntime.gcCycles) {
+		runtime.GC()
+		goRuntime.sample(&status)
+	}
 
 	// CPU / 内存优先按容器 cgroup 配额计算；容器口径不可用时回退宿主机口径，
 	// 保持对未限制资源或被挂载为宿主 cgroup 的环境的兼容。
@@ -208,6 +215,10 @@ func collectSystemStatus(usage *containerUsage, goRuntime *goRuntimeUsage) Syste
 		status.DiskUsage = diskInfo.UsedPercent
 	}
 	return status
+}
+
+func shouldCollectGoMemory(usage float64, threshold int, previousCycles, currentCycles uint64) bool {
+	return exceedsThreshold(usage, threshold) && previousCycles == currentCycles
 }
 
 // GetSystemStatus 获取当前系统状态

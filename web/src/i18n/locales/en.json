@@ -431,7 +431,7 @@
     "A Passkey created for www.example.com cannot be used on example.com. Keep the old website available so users can still verify there.": "A Passkey created for www.example.com cannot be used on example.com. Keep the old website available so users can still verify there.",
     "A quote or payment declaration never adds procurement quota. Two independent finance operators must verify the actual receipt.": "A quote or payment declaration never adds procurement quota. Two independent finance operators must verify the actual receipt.",
     "A repair task is already running. Please try again later": "A repair task is already running. Please try again later",
-    "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. 0 leaves only the time from the minimum rate.": "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. 0 leaves only the time from the minimum rate.",
+    "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. The minimum grace period is 1 second.": "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. The minimum grace period is 1 second.",
     "A security operation is already in progress.": "A security operation is already in progress.",
     "A selected model no longer exists. Reload the model list.": "A selected model no longer exists. Reload the model list.",
     "A statement cannot contain duplicate bank transaction references.": "A statement cannot contain duplicate bank transaction references.",

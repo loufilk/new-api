@@ -2,8 +2,6 @@ package common
 
 import (
 	"errors"
-	"math"
-	"runtime/debug"
 	"sync"
 	"sync/atomic"
 )
@@ -85,8 +83,8 @@ var ErrBodyMemoryExhausted = errors.New("request body memory is exhausted")
 // would let in-flight requests alone carry the heap to the limit, where the
 // collector runs without pause. Zero means no limit is known.
 var automaticBodyMemoryBudget = sync.OnceValue(func() int64 {
-	if limit := debug.SetMemoryLimit(-1); limit > 0 && limit < math.MaxInt64 {
-		return limit / 4
+	if limit := goMemoryLimit(); limit > 0 {
+		return int64(limit / 4)
 	}
 	if limit, ok := newContainerUsage().memoryLimit(); ok {
 		return int64(limit / 4)
@@ -188,6 +186,32 @@ func DecrementDiskFiles(size int64) {
 	if atomic.AddInt64(&diskCacheStats.CurrentDiskUsageBytes, -size) < 0 {
 		atomic.StoreInt64(&diskCacheStats.CurrentDiskUsageBytes, 0)
 	}
+}
+
+func reserveDiskCacheBytes(size int64) bool {
+	if size <= 0 {
+		return true
+	}
+	maxBytes := GetDiskCacheMaxSizeBytes()
+	for {
+		current := atomic.LoadInt64(&diskCacheStats.CurrentDiskUsageBytes)
+		if maxBytes <= 0 || current+size > maxBytes {
+			return false
+		}
+		if atomic.CompareAndSwapInt64(&diskCacheStats.CurrentDiskUsageBytes, current, current+size) {
+			return true
+		}
+	}
+}
+
+func releaseDiskCacheBytes(size int64) {
+	if size > 0 {
+		atomic.AddInt64(&diskCacheStats.CurrentDiskUsageBytes, -size)
+	}
+}
+
+func incrementDiskFileCount() {
+	atomic.AddInt64(&diskCacheStats.ActiveDiskFiles, 1)
 }
 
 // IncrementMemoryBuffers 增加内存缓存计数

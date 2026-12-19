@@ -148,8 +148,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			} else {
 				logger.LogError(c, fmt.Sprintf("relay error: %s", common.LocalLogPreview(newAPIError.Error())))
 			}
+			bodyReadRefusal := errors.Is(newAPIError, common.ErrRequestBodyTooSlow) ||
+				errors.Is(newAPIError, common.ErrBodyMemoryExhausted) ||
+				common.IsRequestBodyTooLargeError(newAPIError)
 			newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
-			if service.RelayRequestCancellation(c) != nil {
+			if service.RelayRequestCancellation(c) != nil && !bodyReadRefusal {
 				return
 			}
 			if common.GetContextKeyBool(c, constant.ContextKeyResponsesStreamErrorHandled) ||
@@ -203,13 +206,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 
 	request, err := helper.GetAndValidateRequest(c, relayFormat)
 	if err != nil {
-		// Map "request body too large" to 413 so clients can handle it correctly
-		if common.IsRequestBodyTooLargeError(err) || errors.Is(err, common.ErrRequestBodyTooLarge) {
-			newAPIError = types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusRequestEntityTooLarge, types.ErrOptionWithSkipRetry())
-		} else if errors.Is(err, common.ErrBodyMemoryExhausted) {
-			newAPIError = types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusServiceUnavailable, types.ErrOptionWithSkipRetry())
+		if errors.Is(err, common.ErrRequestBodyTooSlow) ||
+			errors.Is(err, common.ErrBodyMemoryExhausted) ||
+			common.IsRequestBodyTooLargeError(err) {
+			newAPIError = types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, common.RequestBodyErrorStatus(err), types.ErrOptionWithSkipRetry())
 		} else {
-			newAPIError = types.NewError(err, types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
+			newAPIError = types.NewErrorWithStatusCode(err, types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 		}
 		return
 	}

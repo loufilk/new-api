@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/iotest"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -74,6 +75,15 @@ func TestBodyStorageFromReaderReservesWhatItReadsInto(t *testing.T) {
 			assert.Equal(t, before, bodyMemoryHeld())
 		})
 	}
+}
+
+func TestBodyStorageFromReaderDoesNotReserveDeclaredBytesBeforeReading(t *testing.T) {
+	limitBodyMemory(t, 8<<20, DiskCacheConfig{})
+	before := bodyMemoryHeld()
+	storage, err := CreateBodyStorageFromReader(iotest.ErrReader(io.EOF), 4<<20, 8<<20)
+	require.NoError(t, err)
+	assert.Equal(t, int64(bodyReadUpfront+1), bodyMemoryHeld()-before)
+	require.NoError(t, storage.Close())
 }
 
 func TestBodyStorageFromReaderRefusesWhenMemoryIsExhausted(t *testing.T) {
@@ -174,6 +184,103 @@ func TestBodyStorageGoesToDiskWhenMemoryIsExhausted(t *testing.T) {
 	})
 }
 
+func TestBodyStorageFromReaderAdmitsDiskBodiesBeforeReading(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	before := GetDiskCacheStats()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
+		assert.Equal(t, before.ActiveDiskFiles, GetDiskCacheStats().ActiveDiskFiles)
+	})
+	SetDiskCacheConfig(DiskCacheConfig{Enabled: true, ThresholdMB: 1, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: 1})
+	payload := bytes.Repeat([]byte("x"), 4<<20)
+	var storages []BodyStorage
+	for range 2 {
+		storage, err := CreateBodyStorageFromReader(bytes.NewReader(payload), int64(len(payload)), 8<<20)
+		require.NoError(t, err)
+		require.True(t, storage.IsDisk())
+		storages = append(storages, storage)
+	}
+	reader := &countingReader{source: bytes.NewReader(payload)}
+	storage, err := CreateBodyStorageFromReader(reader, int64(len(payload)), 8<<20)
+	require.ErrorIs(t, err, ErrBodyMemoryExhausted)
+	assert.Nil(t, storage)
+	assert.Zero(t, reader.read, "a body rejected at admission is not read")
+	for _, storage := range storages {
+		require.NoError(t, storage.Close())
+	}
+}
+
+func TestDiskStorageFromReaderKeepsBodiesLongerThanDeclaredLength(t *testing.T) {
+	payload := bytes.Repeat([]byte("z"), 128<<10)
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() { SetDiskCacheConfig(previous) })
+
+	t.Run("straight to disk", func(t *testing.T) {
+		SetDiskCacheConfig(DiskCacheConfig{Enabled: true, ThresholdMB: 0, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: -1})
+		before := GetDiskCacheStats().CurrentDiskUsageBytes
+		storage, err := CreateBodyStorageFromReader(bytes.NewReader(payload), 100, 8<<20)
+		require.NoError(t, err)
+		require.True(t, storage.IsDisk())
+		data, err := storage.Bytes()
+		require.NoError(t, err)
+		assert.Equal(t, payload, data)
+		assert.Equal(t, before+int64(len(payload)), GetDiskCacheStats().CurrentDiskUsageBytes)
+		require.NoError(t, storage.Close())
+		assert.Equal(t, before, GetDiskCacheStats().CurrentDiskUsageBytes)
+	})
+
+	t.Run("after spilling from memory", func(t *testing.T) {
+		SetDiskCacheConfig(DiskCacheConfig{Enabled: true, ThresholdMB: 1, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: 3})
+		largePayload := bytes.Repeat([]byte("q"), 2<<20)
+		before := GetDiskCacheStats().CurrentDiskUsageBytes
+		storage, err := CreateBodyStorageFromReader(bytes.NewReader(largePayload), 100, 8<<20)
+		require.NoError(t, err)
+		require.True(t, storage.IsDisk())
+		data, err := storage.Bytes()
+		require.NoError(t, err)
+		assert.Equal(t, largePayload, data)
+		assert.Equal(t, before+int64(len(largePayload)), GetDiskCacheStats().CurrentDiskUsageBytes)
+		require.NoError(t, storage.Close())
+		assert.Equal(t, before, GetDiskCacheStats().CurrentDiskUsageBytes)
+	})
+}
+
+func TestUnknownDiskBodiesReleaseReservationsWhenTheCapIsReached(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	before := GetDiskCacheStats()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
+		assert.Equal(t, before.ActiveDiskFiles, GetDiskCacheStats().ActiveDiskFiles)
+	})
+	SetDiskCacheConfig(DiskCacheConfig{Enabled: true, ThresholdMB: 1, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: -1})
+	payload := bytes.Repeat([]byte("u"), 4<<20)
+	var stored []BodyStorage
+	var diskBodies int
+	var diskBytes int64
+	for range 8 {
+		storage, err := CreateBodyStorageFromReader(bytes.NewReader(payload), -1, 8<<20)
+		if err == nil {
+			stored = append(stored, storage)
+			if storage.IsDisk() {
+				diskBodies++
+				diskBytes += storage.Size()
+			}
+			continue
+		}
+		require.ErrorIs(t, err, ErrBodyMemoryExhausted)
+		assert.Equal(t, http.StatusServiceUnavailable, RequestBodyErrorStatus(err))
+	}
+	assert.NotEmpty(t, stored)
+	assert.Equal(t, 2, diskBodies, "the 8 MiB cap admits two sequential 4 MiB disk bodies")
+	assert.Equal(t, before.CurrentDiskUsageBytes+diskBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
+	for _, storage := range stored {
+		require.NoError(t, storage.Close())
+	}
+	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
+}
+
 func TestBodyStorageFromReaderReturnsItsReservationOnFailure(t *testing.T) {
 	payload := bytes.Repeat([]byte("y"), 200<<10)
 
@@ -188,7 +295,7 @@ func TestBodyStorageFromReaderReturnsItsReservationOnFailure(t *testing.T) {
 	t.Run("broken upload", func(t *testing.T) {
 		limitBodyMemory(t, 1<<20, DiskCacheConfig{})
 		broken := errors.New("connection reset")
-		reader := io.MultiReader(bytes.NewReader(payload[:1000]), iotestErrReader{broken})
+		reader := io.MultiReader(bytes.NewReader(payload[:1000]), iotest.ErrReader(broken))
 		_, err := CreateBodyStorageFromReader(reader, int64(len(payload)), 8<<20)
 		require.ErrorIs(t, err, broken)
 	})
@@ -201,10 +308,6 @@ func TestBodyStorageFromReaderReturnsItsReservationOnFailure(t *testing.T) {
 		require.NoError(t, storage.Close())
 	})
 }
-
-type iotestErrReader struct{ err error }
-
-func (r iotestErrReader) Read([]byte) (int, error) { return 0, r.err }
 
 func TestBodyMemoryBudgetSetting(t *testing.T) {
 	previous := GetDiskCacheConfig()
@@ -240,4 +343,5 @@ func TestRequestBodyRefusedForMemoryAsksToRetry(t *testing.T) {
 
 	assert.Equal(t, http.StatusRequestEntityTooLarge, RequestBodyErrorStatus(ErrRequestBodyTooLarge))
 	assert.Equal(t, http.StatusBadRequest, RequestBodyErrorStatus(io.ErrUnexpectedEOF))
+	assert.Equal(t, http.StatusRequestTimeout, RequestBodyErrorStatus(ErrRequestBodyTooSlow))
 }

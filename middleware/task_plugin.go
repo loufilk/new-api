@@ -151,7 +151,7 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 					pinned.Plugin.Meta.Key,
 					err.Error()),
 			)
-			status := invalidRequestStatus(err)
+			status := common.RequestBodyErrorStatus(err)
 			if errors.Is(err, errTaskPluginUnsupportedMediaType) {
 				status = http.StatusUnsupportedMediaType
 			}
@@ -609,7 +609,7 @@ func PinTaskPluginEndpoint() gin.HandlerFunc {
 		modelRequest, err := getModelFromRequest(c)
 		if err != nil {
 			if _, _, protocolPath := pluginruntime.LookupHostProtocolOperation(c.Request.Method, c.Request.URL.Path); protocolPath {
-				abortWithOpenAiMessage(c, invalidRequestStatus(err), i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": err.Error()}))
+				abortWithOpenAiMessage(c, common.RequestBodyErrorStatus(err), i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": err.Error()}))
 				return
 			}
 			c.Next()
@@ -1019,7 +1019,7 @@ func RefreshTaskPluginRequest(c *gin.Context) *dto.TaskError {
 	}
 	var requestBody map[string]any
 	if err := common.UnmarshalBodyReusable(c, &requestBody); err != nil {
-		return service.TaskErrorWrapperLocal(err, "invalid_request", invalidRequestStatus(err))
+		return service.TaskErrorWrapperLocal(err, "invalid_request", common.RequestBodyErrorStatus(err))
 	}
 	c.Set("task_request", requestBody)
 	if pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedPlugin); exists {
@@ -1825,7 +1825,7 @@ func PrepareTaskPluginSubmit() gin.HandlerFunc {
 		)
 		var requestBody map[string]any
 		if err := common.UnmarshalBodyReusable(c, &requestBody); err != nil {
-			c.AbortWithStatusJSON(invalidRequestStatus(err), gin.H{"error": gin.H{"message": err.Error(), "type": "invalid_request_error"}})
+			c.AbortWithStatusJSON(common.RequestBodyErrorStatus(err), gin.H{"error": gin.H{"message": err.Error(), "type": "invalid_request_error"}})
 			return
 		}
 		modelName, _ := requestBody["model"].(string)

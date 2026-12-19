@@ -453,7 +453,7 @@
     "A Passkey created for www.example.com cannot be used on example.com. Keep the old website available so users can still verify there.": "为 www.example.com 创建的通行密钥无法在 example.com 使用。请保留旧网站，让用户仍能在那里验证。",
     "A quote or payment declaration never adds procurement quota. Two independent finance operators must verify the actual receipt.": "报价或付款声明不会增加采购额度。实际到账必须由两名独立财务人员核验。",
     "A repair task is already running. Please try again later": "已经有一个修复任务在运行中，请稍后再试",
-    "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. 0 leaves only the time from the minimum rate.": "请求体的上传时间上限为该时长加上其大小除以最低上传速率；更慢的上传返回 408。0 表示只保留按最低速率计算的时间。",
+    "A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. The minimum grace period is 1 second.": "请求体的上传时间上限为该时长加上其大小除以最低上传速率；更慢的上传返回 408。最小宽限时间为 1 秒。",
     "A security operation is already in progress.": "已有安全操作正在进行。",
     "A selected model no longer exists. Reload the model list.": "所选模型已不存在，请重新加载模型列表。",
     "A statement cannot contain duplicate bank transaction references.": "对账单不能包含重复的银行交易编号。",

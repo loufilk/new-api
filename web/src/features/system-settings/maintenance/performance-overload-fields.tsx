@@ -135,9 +135,9 @@ export function OverloadProtectionFields(props: OverloadProtectionFieldsProps) {
           name='performance_setting.body_read_grace_seconds'
           label={t('Upload Grace Period (seconds)')}
           description={t(
-            'A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. 0 leaves only the time from the minimum rate.'
+            'A request body may take this long plus its size divided by the minimum upload rate; slower uploads get 408. The minimum grace period is 1 second.'
           )}
-          min={0}
+          min={1}
         />
         <IntegerSettingField
           control={props.control}

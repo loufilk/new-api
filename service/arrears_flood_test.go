@@ -28,24 +28,40 @@ func TestArrearsFloodFollowsTheRefusalRate(t *testing.T) {
 	on, started := ArrearsFloodActive(user, threshold, start.Add(2*time.Second))
 	assert.True(t, on)
 	assert.True(t, started, "the first early refusal of a window is reported once")
-	refuse(start.Add(3*time.Second), threshold)
 	on, started = ArrearsFloodActive(user, threshold, start.Add(3*time.Second))
 	assert.True(t, on)
 	assert.False(t, started)
 
-	// The window ended with a full threshold of refusals of its own: the
-	// flood carries over without sending requests back to billing.
+	// The next window carries the billing refusals and gives one request back
+	// to billing as a probe.
 	next := start.Add(arrearsFloodWindow + time.Second)
 	assert.True(t, active(next))
-
-	// Fewer refusals than the threshold in the carried window end the flood.
-	refuse(next.Add(time.Second), threshold-1)
-	assert.False(t, active(next.Add(arrearsFloodWindow)))
-	assert.False(t, active(next.Add(arrearsFloodWindow+time.Second)))
+	baseline, probing := ArrearsFloodProbe(user, threshold, next)
+	assert.True(t, probing)
+	CompleteArrearsFloodProbe(user, baseline)
+	assert.False(t, active(next), "a probe accepted by billing releases the flood")
 
 	assert.False(t, active(next), "a threshold of zero or an unknown user is never active")
 	on, _ = ArrearsFloodActive(user, 0, next)
 	assert.False(t, on)
+}
+
+func TestArrearsFloodProbeKeepsPaidFloodsActive(t *testing.T) {
+	const user, threshold = 7303, 2
+	t.Cleanup(func() { ClearArrearsFlood(user) })
+	start := time.Unix(1_800_000_000, 0)
+	for range threshold {
+		NoteArrearsRefusal(user, start)
+	}
+	next := start.Add(arrearsFloodWindow + time.Second)
+	on, _ := ArrearsFloodActive(user, threshold, next)
+	assert.True(t, on)
+	baseline, probing := ArrearsFloodProbe(user, threshold, next)
+	assert.True(t, probing)
+	NoteArrearsRefusal(user, next)
+	CompleteArrearsFloodProbe(user, baseline)
+	on, _ = ArrearsFloodActive(user, threshold, next)
+	assert.True(t, on)
 }
 
 func TestArrearsFloodEndsWhenRequestsStopOrFundsReturn(t *testing.T) {
