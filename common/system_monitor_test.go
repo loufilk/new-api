@@ -2,9 +2,12 @@ package common
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
+	"runtime/metrics"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -233,7 +236,7 @@ func TestLinuxHostMemoryFallbackPreservesOverloadThreshold(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(proc, "meminfo"), []byte(
 		"MemTotal: 1000 kB\nMemFree: 80 kB\nBuffers: 20 kB\nCached: 170 kB\nSReclaimable: 30 kB\nMemAvailable: 50 kB\n",
 	), 0600))
-	status := collectSystemStatus(newTestContainerUsage(t, 4, nil))
+	status := collectSystemStatus(newTestContainerUsage(t, 4, nil), newGoRuntimeUsage())
 	require.InDelta(t, 70, status.MemoryUsage, 0.001)
 
 	config := PerformanceMonitorConfig{Enabled: true, MemoryThreshold: 90}
@@ -333,4 +336,58 @@ func TestCheckSystemOverload(t *testing.T) {
 			assert.Equal(t, tt.wantMessage, overload.Error())
 		})
 	}
+}
+
+func TestGoMemoryUsageCountsWhatTheCollectorCannotFree(t *testing.T) {
+	const gib = uint64(1) << 30
+	// 8 GiB limit, 5 GiB live, 9 GiB mapped of which 8 GiB are heap or
+	// released: 1 GiB of stacks and runtime structures.
+	percent, limit := goMemoryUsage(8*gib, 5*gib, 9*gib, 8*gib)
+	assert.InDelta(t, 75.0, percent, 0.001)
+	assert.Equal(t, 8*gib, limit)
+
+	// The same live heap with the limit already filled by garbage is no
+	// closer to overload.
+	garbage, _ := goMemoryUsage(8*gib, 5*gib, 12*gib, 11*gib)
+	assert.InDelta(t, 75.0, garbage, 0.001)
+
+	unset, limit := goMemoryUsage(math.MaxInt64, 5*gib, 9*gib, 8*gib)
+	assert.Zero(t, unset, "without GOMEMLIMIT there is nothing to compare with")
+	assert.Zero(t, limit)
+}
+
+func TestGoRuntimeUsageReadsEveryMetric(t *testing.T) {
+	previous := debug.SetMemoryLimit(1 << 40)
+	t.Cleanup(func() { debug.SetMemoryLimit(previous) })
+	runtime.GC()
+
+	goRuntime := newGoRuntimeUsage()
+	var status SystemStatus
+	goRuntime.sample(&status)
+	for _, sample := range goRuntime.samples {
+		assert.NotEqual(t, metrics.KindBad, sample.Value.Kind(), sample.Name)
+	}
+	assert.Equal(t, uint64(1<<40), status.GoMemoryLimit)
+	assert.Positive(t, status.GoMemoryUsage)
+	assert.Less(t, status.GoMemoryUsage, 1.0)
+}
+
+func TestGoMemoryOverloadRefusesBeforeTheContainerIsFull(t *testing.T) {
+	config := PerformanceMonitorConfig{Enabled: true, MemoryThreshold: 90, GoMemoryThreshold: 85}
+	now := time.Date(2026, 12, 19, 7, 40, 0, 0, time.UTC)
+	// The incident: 8 GiB GOMEMLIMIT in a 17 GiB container.
+	status := SystemStatus{MemoryUsage: 52, GoMemoryUsage: 97.4, SampledAt: now}
+	var detector overloadDetector
+	for range overloadConsecutiveSamples - 1 {
+		detector.mark(&status, config)
+		assert.Nil(t, CheckSystemOverload(status, config, now))
+	}
+	detector.mark(&status, config)
+	overload := CheckSystemOverload(status, config, now)
+	require.NotNil(t, overload)
+	assert.Equal(t, "system_memory_overloaded", overload.Code)
+	assert.Equal(t, "system go memory overloaded (current: 97.4%, threshold: 85%)", overload.Error())
+
+	config.GoMemoryThreshold = 0
+	assert.Nil(t, CheckSystemOverload(status, config, now), "zero turns the check off at once")
 }

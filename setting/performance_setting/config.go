@@ -27,6 +27,9 @@ type PerformanceSetting struct {
 	MonitorMemoryThreshold int `json:"monitor_memory_threshold"`
 	// MonitorDiskThreshold 磁盘使用率阈值（%）
 	MonitorDiskThreshold int `json:"monitor_disk_threshold"`
+	// MonitorGoMemoryThreshold Go 运行时无法归还的内存（存活堆 + 栈与元数据）
+	// 占 GOMEMLIMIT 的比例阈值（%）；未设置 GOMEMLIMIT 或为 0 时不检查
+	MonitorGoMemoryThreshold int `json:"monitor_go_memory_threshold"`
 
 	// ArrearsRejectThreshold 同一用户 10 秒内因账户无可用资金被拒绝的请求数达到该值后，
 	// 后续请求不再读取请求体直接拒绝；0 表示关闭
@@ -45,7 +48,8 @@ var performanceSetting = PerformanceSetting{
 	MonitorMemoryThreshold: 90,
 	MonitorDiskThreshold:   95,
 
-	ArrearsRejectThreshold: 20,
+	MonitorGoMemoryThreshold: 85,
+	ArrearsRejectThreshold:   20,
 }
 
 func init() {
@@ -71,6 +75,8 @@ func syncToCommon() {
 		CPUThreshold:    performanceSetting.MonitorCPUThreshold,
 		MemoryThreshold: performanceSetting.MonitorMemoryThreshold,
 		DiskThreshold:   performanceSetting.MonitorDiskThreshold,
+
+		GoMemoryThreshold: performanceSetting.MonitorGoMemoryThreshold,
 	})
 
 	common.SetRelayAdmissionConfig(common.RelayAdmissionConfig{
