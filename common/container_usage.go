@@ -69,11 +69,6 @@ func (u *containerUsage) cpuSaturation(now time.Time) (float64, bool) {
 	return usedCores / limitCores * 100, true
 }
 
-// memoryUsage 返回容器内存工作集相对上限的使用率（百分比）。
-// 工作集 = 用量 - 非活跃文件缓存，与 docker stats、kubelet 一致：用量包含可回收的
-// 页缓存，写日志或文件后会长期贴近上限，不代表内存压力。
-// ok=false 时调用方回退宿主机口径（同样不含缓存）：内存未限制、文件不可读、
-// 或 memory.stat 缺少非活跃缓存字段。宁可回退旧口径，也不把含缓存的用量当作压力。
 // memoryLimit returns the container memory limit in bytes. ok=false when the
 // memory is not limited or the limit cannot be read.
 func (u *containerUsage) memoryLimit() (uint64, bool) {
@@ -88,6 +83,11 @@ func (u *containerUsage) memoryLimit() (uint64, bool) {
 	return limit, true
 }
 
+// memoryUsage 返回容器内存工作集相对上限的使用率（百分比）。
+// 工作集 = 用量 - 非活跃文件缓存，与 docker stats、kubelet 一致：用量包含可回收的
+// 页缓存，写日志或文件后会长期贴近上限，不代表内存压力。
+// ok=false 时调用方回退宿主机口径（同样不含缓存）：内存未限制、文件不可读、
+// 或 memory.stat 缺少非活跃缓存字段。宁可回退旧口径，也不把含缓存的用量当作压力。
 func (u *containerUsage) memoryUsage() (float64, bool) {
 	usagePath := filepath.Join(u.cgroupRoot, "memory.current")
 	limitPath := filepath.Join(u.cgroupRoot, "memory.max")

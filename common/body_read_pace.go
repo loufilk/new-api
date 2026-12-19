@@ -24,6 +24,7 @@ type pacedBody struct {
 	start       time.Time
 	grace       time.Duration
 	bytesPerSec int64
+	wireBytes   func() int64
 	received    int64
 	deadline    time.Time
 }
@@ -48,7 +49,11 @@ func (b *pacedBody) Read(p []byte) (int, error) {
 }
 
 func (b *pacedBody) allowedUntil() time.Time {
-	return b.start.Add(b.grace + time.Duration(b.received)*time.Second/time.Duration(b.bytesPerSec))
+	received := b.received
+	if b.wireBytes != nil {
+		received = b.wireBytes()
+	}
+	return b.start.Add(b.grace + time.Duration(received)*time.Second/time.Duration(b.bytesPerSec))
 }
 
 // paceRequestBody returns the body of the request to read from, and a
@@ -68,6 +73,11 @@ func paceRequestBody(c *gin.Context) (io.Reader, func()) {
 		start:       time.Now(),
 		grace:       config.BodyReadGrace,
 		bytesPerSec: config.BodyReadMinBytesPerSec,
+	}
+	if counter, ok := c.Get(KeyRequestWireBytes); ok {
+		if byteCounter, ok := counter.(interface{ BytesRead() int64 }); ok {
+			paced.wireBytes = byteCounter.BytesRead
+		}
 	}
 	paced.deadline = paced.allowedUntil()
 	if control.SetReadDeadline(paced.deadline) != nil {

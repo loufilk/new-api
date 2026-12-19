@@ -42,7 +42,12 @@ func ArrearsFloodGuard() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		service.NoteArrearsRefusal(userID, now)
+		probeBaseline, probing := service.ArrearsFloodProbe(userID, common.GetRelayAdmissionConfig().ArrearsRejectThreshold, now)
+		if probing {
+			c.Next()
+			service.CompleteArrearsFloodProbe(userID, probeBaseline)
+			return
+		}
 		if started {
 			common.SysLog(common.LogText("user %d keeps sending requests with an exhausted account; refusing them before the body is read", userID))
 		}
@@ -54,7 +59,6 @@ func ArrearsFloodGuard() gin.HandlerFunc {
 // refuseRelayRequest answers a relay request that is turned away before its
 // body is read, in the error format of the API the path belongs to.
 func refuseRelayRequest(c *gin.Context, refusal *types.NewAPIError) {
-	refusal.SetMessage(common.MessageWithRequestId(refusal.Error(), c.GetString(common.RequestIdKey)))
 	path := c.Request.URL.Path
 	switch {
 	case strings.HasPrefix(path, "/v1/messages"):

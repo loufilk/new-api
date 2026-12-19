@@ -38,7 +38,7 @@ export const perfSchema = z.object({
     monitor_disk_threshold: z.coerce.number().min(0).max(100),
     monitor_go_memory_threshold: z.coerce.number().int().min(0).max(100),
     body_memory_budget_mb: z.coerce.number().int().min(-1),
-    body_read_grace_seconds: z.coerce.number().int().min(0),
+    body_read_grace_seconds: z.coerce.number().int().min(1),
     body_read_min_rate_kb: z.coerce.number().int().min(0),
     user_max_inflight: z.coerce.number().int().min(0),
     arrears_reject_threshold: z.coerce.number().int().min(0),

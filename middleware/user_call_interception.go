@@ -63,7 +63,7 @@ func interceptAuthenticatedUserCall(c *gin.Context) bool {
 	if response.SupportsText() {
 		request, _, parseErr := getModelRequest(c)
 		if parseErr != nil {
-			abortWithOpenAiMessage(c, invalidRequestStatus(parseErr), i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": "invalid request body"}))
+			abortWithOpenAiMessage(c, common.RequestBodyErrorStatus(parseErr), i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": "invalid request body"}))
 			return true
 		}
 		if request.Model == "" {

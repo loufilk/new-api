@@ -103,9 +103,13 @@ func syncToCommon() {
 			overrides[id] = limit
 		}
 	}
+	graceSeconds := max(performanceSetting.BodyReadGraceSeconds, 0)
+	if performanceSetting.BodyReadMinRateKB > 0 {
+		graceSeconds = max(graceSeconds, 1)
+	}
 	common.SetRelayAdmissionConfig(common.RelayAdmissionConfig{
 		ArrearsRejectThreshold:   performanceSetting.ArrearsRejectThreshold,
-		BodyReadGrace:            time.Duration(max(performanceSetting.BodyReadGraceSeconds, 0)) * time.Second,
+		BodyReadGrace:            time.Duration(graceSeconds) * time.Second,
 		BodyReadMinBytesPerSec:   int64(performanceSetting.BodyReadMinRateKB) << 10,
 		UserMaxInFlight:          performanceSetting.UserMaxInflight,
 		UserMaxInFlightOverrides: overrides,

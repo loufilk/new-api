@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -42,15 +43,28 @@ func TestPacedBodyMovesTheDeadlineWithTheBytesReceived(t *testing.T) {
 	assert.ErrorIs(t, err, io.EOF)
 }
 
+func TestPacedBodyUsesWireBytesForCompressedRequests(t *testing.T) {
+	start := time.Date(2026, 12, 19, 6, 10, 0, 0, time.UTC)
+	paced := &pacedBody{
+		body:        bytes.NewReader(make([]byte, 64<<10)),
+		start:       start,
+		grace:       time.Second,
+		bytesPerSec: 32 << 10,
+		wireBytes:   func() int64 { return 1 << 10 },
+	}
+
+	assert.Equal(t, start.Add(time.Second+time.Second/32), paced.allowedUntil())
+}
+
 func TestPacedBodyReportsAnExpiredDeadlineAsTooSlow(t *testing.T) {
 	expired := &net.OpError{Op: "read", Net: "tcp", Err: os.ErrDeadlineExceeded}
-	paced := &pacedBody{body: iotestErrReader{expired}, setDeadline: func(time.Time) error { return nil }, bytesPerSec: 1}
+	paced := &pacedBody{body: iotest.ErrReader(expired), setDeadline: func(time.Time) error { return nil }, bytesPerSec: 1}
 	_, err := paced.Read(make([]byte, 8))
 	require.ErrorIs(t, err, ErrRequestBodyTooSlow)
 	assert.Equal(t, http.StatusRequestTimeout, RequestBodyErrorStatus(err))
 
 	reset := &net.OpError{Op: "read", Net: "tcp", Err: io.ErrUnexpectedEOF}
-	paced = &pacedBody{body: iotestErrReader{reset}, setDeadline: func(time.Time) error { return nil }, bytesPerSec: 1}
+	paced = &pacedBody{body: iotest.ErrReader(reset), setDeadline: func(time.Time) error { return nil }, bytesPerSec: 1}
 	_, err = paced.Read(make([]byte, 8))
 	assert.NotErrorIs(t, err, ErrRequestBodyTooSlow)
 }
