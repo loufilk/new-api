@@ -88,6 +88,11 @@ type PerformanceConfig struct {
 	BodyMemoryBudgetMB int `json:"body_memory_budget_mb"`
 	// ArrearsRejectThreshold 欠费用户提前拒绝的触发次数（每 10 秒），0 为关闭
 	ArrearsRejectThreshold int `json:"arrears_reject_threshold"`
+	// BodyReadGraceSeconds / BodyReadMinRateKB 请求体上传时限：宽限秒数与最低速率（KB/s，0 为不限）
+	BodyReadGraceSeconds int `json:"body_read_grace_seconds"`
+	BodyReadMinRateKB    int `json:"body_read_min_rate_kb"`
+	// UserMaxInflight 单用户在途请求上限，0 为不限
+	UserMaxInflight int `json:"user_max_inflight"`
 }
 
 // GetPerformanceStats 获取性能统计信息
@@ -106,6 +111,7 @@ func GetPerformanceStats(c *gin.Context) {
 	// 获取配置信息
 	diskConfig := common.GetDiskCacheConfig()
 	monitorConfig := common.GetPerformanceMonitorConfig()
+	admission := common.GetRelayAdmissionConfig()
 	config := PerformanceConfig{
 		DiskCacheEnabled:       diskConfig.Enabled,
 		DiskCacheThresholdMB:   diskConfig.ThresholdMB,
@@ -119,7 +125,10 @@ func GetPerformanceStats(c *gin.Context) {
 
 		MonitorGoMemoryThreshold: monitorConfig.GoMemoryThreshold,
 		BodyMemoryBudgetMB:       diskConfig.MemoryBudgetMB,
-		ArrearsRejectThreshold:   common.GetRelayAdmissionConfig().ArrearsRejectThreshold,
+		ArrearsRejectThreshold:   admission.ArrearsRejectThreshold,
+		BodyReadGraceSeconds:     int(admission.BodyReadGrace / time.Second),
+		BodyReadMinRateKB:        int(admission.BodyReadMinBytesPerSec >> 10),
+		UserMaxInflight:          admission.UserMaxInFlight,
 	}
 
 	// 获取磁盘空间信息

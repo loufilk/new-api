@@ -1,6 +1,7 @@
 package performance_setting
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -40,6 +41,10 @@ type PerformanceSetting struct {
 	// 已收字节按最低速率（KB/s）所需的时间，超时返回 408；最低速率为 0 表示不限制
 	BodyReadGraceSeconds int `json:"body_read_grace_seconds"`
 	BodyReadMinRateKB    int `json:"body_read_min_rate_kb"`
+	// UserMaxInflight 单个用户同时进行中的转发请求数上限，超出返回 429；0 表示不限制。
+	// UserMaxInflightOverrides 按用户 ID 覆盖该上限（如 {"2538": 3000}，值为 0 表示该用户不限制）
+	UserMaxInflight          int            `json:"user_max_inflight"`
+	UserMaxInflightOverrides map[string]int `json:"user_max_inflight_overrides"`
 }
 
 // 默认配置
@@ -87,10 +92,18 @@ func syncToCommon() {
 		GoMemoryThreshold: performanceSetting.MonitorGoMemoryThreshold,
 	})
 
+	overrides := make(map[int]int, len(performanceSetting.UserMaxInflightOverrides))
+	for user, limit := range performanceSetting.UserMaxInflightOverrides {
+		if id, err := strconv.Atoi(user); err == nil && id > 0 {
+			overrides[id] = limit
+		}
+	}
 	common.SetRelayAdmissionConfig(common.RelayAdmissionConfig{
-		ArrearsRejectThreshold: performanceSetting.ArrearsRejectThreshold,
-		BodyReadGrace:          time.Duration(max(performanceSetting.BodyReadGraceSeconds, 0)) * time.Second,
-		BodyReadMinBytesPerSec: int64(performanceSetting.BodyReadMinRateKB) << 10,
+		ArrearsRejectThreshold:   performanceSetting.ArrearsRejectThreshold,
+		BodyReadGrace:            time.Duration(max(performanceSetting.BodyReadGraceSeconds, 0)) * time.Second,
+		BodyReadMinBytesPerSec:   int64(performanceSetting.BodyReadMinRateKB) << 10,
+		UserMaxInFlight:          performanceSetting.UserMaxInflight,
+		UserMaxInFlightOverrides: overrides,
 	})
 }
 
