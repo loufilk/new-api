@@ -39,13 +39,15 @@ func IsRequestBodyTooLargeError(err error) bool {
 
 // RequestBodyErrorStatus is the status of a request whose body could not be
 // read: 413 when it exceeds MAX_REQUEST_BODY_MB, 503 when the gateway has no
-// memory left to take it in, else 400.
+// memory left to take it in, 408 when it arrives too slowly, else 400.
 func RequestBodyErrorStatus(err error) int {
 	switch {
 	case IsRequestBodyTooLargeError(err):
 		return http.StatusRequestEntityTooLarge
 	case errors.Is(err, ErrBodyMemoryExhausted):
 		return http.StatusServiceUnavailable
+	case errors.Is(err, ErrRequestBodyTooSlow):
+		return http.StatusRequestTimeout
 	default:
 		return http.StatusBadRequest
 	}
@@ -123,8 +125,12 @@ func getRequestBody(c *gin.Context, inspectionLimit int64) (io.Seeker, error) {
 	contentLength := c.Request.ContentLength
 
 	// 使用新的存储系统
-	storage, err := CreateBodyStorageFromReader(c.Request.Body, contentLength, maxBytes)
+	body, readOver := paceRequestBody(c)
+	storage, err := CreateBodyStorageFromReader(body, contentLength, maxBytes)
+	// Closing a body that was not read to its end reads on for a while: keep
+	// the deadline until that is over too.
 	_ = c.Request.Body.Close()
+	readOver()
 
 	if err != nil {
 		if errors.Is(err, ErrBodyMemoryExhausted) {
