@@ -136,6 +136,18 @@ const OPERATIONS_SECTIONS = [
             settings['performance_setting.monitor_memory_threshold'] ?? 90,
           'performance_setting.monitor_disk_threshold':
             settings['performance_setting.monitor_disk_threshold'] ?? 95,
+          'performance_setting.monitor_go_memory_threshold':
+            settings['performance_setting.monitor_go_memory_threshold'] ?? 85,
+          'performance_setting.body_memory_budget_mb':
+            settings['performance_setting.body_memory_budget_mb'] ?? 0,
+          'performance_setting.body_read_grace_seconds':
+            settings['performance_setting.body_read_grace_seconds'] ?? 30,
+          'performance_setting.body_read_min_rate_kb':
+            settings['performance_setting.body_read_min_rate_kb'] ?? 32,
+          'performance_setting.user_max_inflight':
+            settings['performance_setting.user_max_inflight'] ?? 0,
+          'performance_setting.arrears_reject_threshold':
+            settings['performance_setting.arrears_reject_threshold'] ?? 20,
         }}
       />
     ),

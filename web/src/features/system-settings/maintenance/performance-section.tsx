@@ -17,11 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import * as z from 'zod'
 
 import { StatusBadge } from '@/components/status-badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -62,127 +61,39 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
-
-/**
- * IMPORTANT: react-hook-form 7 interprets dotted `name` strings as nested
- * paths. If we declare the schema with literal flat keys like
- * `'performance_setting.disk_cache_enabled'`, the form state diverges from
- * what zod validates and saves silently turn into no-ops. So we model the
- * form internally with proper nested objects and only flatten back to the
- * server-side key format right before persisting.
- */
-const perfSchema = z.object({
-  performance_setting: z.object({
-    disk_cache_enabled: z.boolean(),
-    disk_cache_threshold_mb: z.coerce.number().min(1),
-    disk_cache_max_size_mb: z.coerce.number().min(100),
-    disk_cache_path: z.string(),
-    monitor_enabled: z.boolean(),
-    monitor_cpu_threshold: z.coerce.number().min(0),
-    monitor_memory_threshold: z.coerce.number().min(0).max(100),
-    monitor_disk_threshold: z.coerce.number().min(0).max(100),
-  }),
-})
-
-type PerfFormInput = z.input<typeof perfSchema>
-type PerfFormValues = z.output<typeof perfSchema>
-
-type FlatPerfDefaults = {
-  'performance_setting.disk_cache_enabled': boolean
-  'performance_setting.disk_cache_threshold_mb': number
-  'performance_setting.disk_cache_max_size_mb': number
-  'performance_setting.disk_cache_path': string
-  'performance_setting.monitor_enabled': boolean
-  'performance_setting.monitor_cpu_threshold': number
-  'performance_setting.monitor_memory_threshold': number
-  'performance_setting.monitor_disk_threshold': number
-}
-
-const buildFormDefaults = (defaults: FlatPerfDefaults): PerfFormInput => ({
-  performance_setting: {
-    disk_cache_enabled: defaults['performance_setting.disk_cache_enabled'],
-    disk_cache_threshold_mb:
-      defaults['performance_setting.disk_cache_threshold_mb'],
-    disk_cache_max_size_mb:
-      defaults['performance_setting.disk_cache_max_size_mb'],
-    disk_cache_path: defaults['performance_setting.disk_cache_path'] ?? '',
-    monitor_enabled: defaults['performance_setting.monitor_enabled'],
-    monitor_cpu_threshold:
-      defaults['performance_setting.monitor_cpu_threshold'],
-    monitor_memory_threshold:
-      defaults['performance_setting.monitor_memory_threshold'],
-    monitor_disk_threshold:
-      defaults['performance_setting.monitor_disk_threshold'],
-  },
-})
-
-const normalizeFormValues = (values: PerfFormValues): FlatPerfDefaults => ({
-  'performance_setting.disk_cache_enabled':
-    values.performance_setting.disk_cache_enabled,
-  'performance_setting.disk_cache_threshold_mb':
-    values.performance_setting.disk_cache_threshold_mb,
-  'performance_setting.disk_cache_max_size_mb':
-    values.performance_setting.disk_cache_max_size_mb,
-  'performance_setting.disk_cache_path':
-    values.performance_setting.disk_cache_path ?? '',
-  'performance_setting.monitor_enabled':
-    values.performance_setting.monitor_enabled,
-  'performance_setting.monitor_cpu_threshold':
-    values.performance_setting.monitor_cpu_threshold,
-  'performance_setting.monitor_memory_threshold':
-    values.performance_setting.monitor_memory_threshold,
-  'performance_setting.monitor_disk_threshold':
-    values.performance_setting.monitor_disk_threshold,
-})
-
-function formatBytes(bytes: number, decimals = 2): string {
-  if (!bytes || Number.isNaN(bytes)) return '0 Bytes'
-  if (bytes === 0) return '0 Bytes'
-  if (bytes < 0) return `-${formatBytes(-bytes, decimals)}`
-  const k = 1024
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(Math.abs(bytes)) / Math.log(k))
-  if (i < 0 || i >= sizes.length) return `${bytes} Bytes`
-  return `${Number.parseFloat((bytes / Math.pow(k, i)).toFixed(decimals))} ${
-    sizes[i]
-  }`
-}
+import {
+  RequestBodyMemoryTile,
+  SystemMemoryTile,
+} from './performance-memory-tiles'
+import {
+  GoMemoryThresholdField,
+  OverloadProtectionFields,
+} from './performance-overload-fields'
+import {
+  buildFormDefaults,
+  formatBytes,
+  normalizeFormValues,
+  perfSchema,
+  type FlatPerfDefaults,
+  type PerfFormInput,
+  type PerfFormValues,
+  type PerformanceStats,
+} from './performance-shared'
 
 interface Props {
   defaultValues: FlatPerfDefaults
 }
 
-type PerformanceStats = {
-  cache_stats?: {
-    current_disk_usage_bytes: number
-    disk_cache_max_bytes: number
-    active_disk_files: number
-    disk_cache_hits: number
-    current_memory_usage_bytes: number
-    active_memory_buffers: number
-    memory_cache_hits: number
+/** The stats of the gateway, or null after reporting why they are missing. */
+async function loadPerformanceStats(): Promise<PerformanceStats | null> {
+  try {
+    const res = await api.get('/api/performance/stats')
+    if (res.data.success) return res.data.data
+    handleServerError(res.data)
+  } catch (error) {
+    handleServerError(error)
   }
-  disk_space_info?: {
-    total: number
-    free: number
-    used: number
-    used_percent: number
-  }
-  memory_stats?: {
-    alloc: number
-    total_alloc: number
-    sys: number
-    num_gc: number
-    num_goroutine: number
-  }
-  disk_cache_info?: {
-    path: string
-    file_count: number
-    total_size: number
-  }
-  config?: {
-    is_running_in_container: boolean
-  }
+  return null
 }
 
 export function PerformanceSection(props: Props) {
@@ -213,22 +124,22 @@ export function PerformanceSection(props: Props) {
     form.reset(buildFormDefaults(props.defaultValues))
   }, [props.defaultValues, form])
 
-  const fetchStats = useCallback(async () => {
-    try {
-      const res = await api.get('/api/performance/stats')
-      if (res.data.success) {
-        setStats(res.data.data)
-      } else {
-        handleServerError(res.data)
-      }
-    } catch (error) {
-      handleServerError(error)
-    }
-  }, [])
+  const fetchStats = async () => {
+    const next = await loadPerformanceStats()
+    if (next) setStats(next)
+  }
 
   useEffect(() => {
-    fetchStats()
-  }, [fetchStats])
+    let active = true
+    const load = async () => {
+      const next = await loadPerformanceStats()
+      if (active && next) setStats(next)
+    }
+    void load()
+    return () => {
+      active = false
+    }
+  }, [])
 
   const onSubmit = async (values: PerfFormValues) => {
     const normalized = normalizeFormValues(values)
@@ -296,11 +207,18 @@ export function PerformanceSection(props: Props) {
     }
   }
 
-  const diskEnabled = form.watch('performance_setting.disk_cache_enabled')
-  const monitorEnabled = form.watch('performance_setting.monitor_enabled')
-  const maxCacheSizeRaw = form.watch(
-    'performance_setting.disk_cache_max_size_mb'
-  )
+  const diskEnabled = useWatch({
+    control: form.control,
+    name: 'performance_setting.disk_cache_enabled',
+  })
+  const monitorEnabled = useWatch({
+    control: form.control,
+    name: 'performance_setting.monitor_enabled',
+  })
+  const maxCacheSizeRaw = useWatch({
+    control: form.control,
+    name: 'performance_setting.disk_cache_max_size_mb',
+  })
   const maxCacheSizeMb =
     typeof maxCacheSizeRaw === 'number'
       ? maxCacheSizeRaw
@@ -326,9 +244,9 @@ export function PerformanceSection(props: Props) {
   return (
     <SettingsSection title={t('Performance Settings')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm onSubmit={(event) => form.handleSubmit(onSubmit)(event)}>
           <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
+            onSave={() => form.handleSubmit(onSubmit)()}
             isSaving={updateOption.isPending}
           />
           {/* Disk Cache Settings */}
@@ -536,7 +454,16 @@ export function PerformanceSection(props: Props) {
                 </FormItem>
               )}
             />
+            <GoMemoryThresholdField
+              control={form.control}
+              disabled={!monitorEnabled}
+              className='md:col-span-2'
+            />
           </div>
+
+          <Separator />
+
+          <OverloadProtectionFields control={form.control} />
         </SettingsForm>
       </Form>
 
@@ -608,27 +535,7 @@ export function PerformanceSection(props: Props) {
                   {t('Disk Hits')}: {stats.cache_stats?.disk_cache_hits ?? 0}
                 </StatusBadge>
               </div>
-              <div className='space-y-2 rounded-lg border p-4'>
-                <p className='text-sm font-medium'>
-                  {t('Request Body Memory Cache')}
-                </p>
-                <div className='text-muted-foreground flex justify-between text-xs'>
-                  <span>
-                    {t('Current Cache Size')}:{' '}
-                    {formatBytes(
-                      stats.cache_stats?.current_memory_usage_bytes ?? 0
-                    )}
-                  </span>
-                  <span>
-                    {t('Active Cache Count')}:{' '}
-                    {stats.cache_stats?.active_memory_buffers ?? 0}
-                  </span>
-                </div>
-                <StatusBadge variant='neutral' copyable={false}>
-                  {t('Memory Hits')}:{' '}
-                  {stats.cache_stats?.memory_cache_hits ?? 0}
-                </StatusBadge>
-              </div>
+              <RequestBodyMemoryTile cacheStats={stats.cache_stats} />
             </div>
 
             {stats.disk_space_info && stats.disk_space_info.total > 0 && (
@@ -654,41 +561,7 @@ export function PerformanceSection(props: Props) {
             )}
 
             {stats.memory_stats && (
-              <div className='rounded-lg border p-4'>
-                <p className='mb-2 text-sm font-medium'>
-                  {t('System Memory Stats')}
-                </p>
-                <div className='grid grid-cols-2 gap-2 text-xs md:grid-cols-5'>
-                  <div>
-                    <span className='text-muted-foreground'>
-                      {t('Allocated Memory')}:
-                    </span>{' '}
-                    {formatBytes(stats.memory_stats.alloc)}
-                  </div>
-                  <div>
-                    <span className='text-muted-foreground'>
-                      {t('Total Allocated')}:
-                    </span>{' '}
-                    {formatBytes(stats.memory_stats.total_alloc)}
-                  </div>
-                  <div>
-                    <span className='text-muted-foreground'>
-                      {t('System Memory')}:
-                    </span>{' '}
-                    {formatBytes(stats.memory_stats.sys)}
-                  </div>
-                  <div>
-                    <span className='text-muted-foreground'>
-                      {t('GC Count')}:
-                    </span>{' '}
-                    {stats.memory_stats.num_gc}
-                  </div>
-                  <div>
-                    <span className='text-muted-foreground'>Goroutines:</span>{' '}
-                    {stats.memory_stats.num_goroutine}
-                  </div>
-                </div>
-              </div>
+              <SystemMemoryTile memoryStats={stats.memory_stats} />
             )}
 
             {stats.disk_cache_info && (
