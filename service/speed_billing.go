@@ -119,6 +119,7 @@ func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota i
 	info.RequestBillingMode(c)
 	bonusEligible := WalletBonusEligible(info)
 	choices := []speedBillingFundingChoice{{source: BillingSourceWallet, balance: common.MaxQuota}}
+	accountExhausted := false
 	if !info.PriceData.FreeModel {
 		ctx, cancel := context.WithTimeout(context.Background(), common.SpeedBillingConfigSnapshot().DBTimeout)
 		account, err := model.GetSpeedBillingAccount(ctx, info.UserId)
@@ -126,6 +127,7 @@ func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota i
 		if err != nil {
 			return nil, speedBillingClientError(err)
 		}
+		accountExhausted = account.Exhausted(time.Now().Unix())
 		pref := common.NormalizeBillingPreference(info.UserSetting.BillingPreference)
 		if walletOnly {
 			pref = "wallet_only"
@@ -173,6 +175,9 @@ func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota i
 			info.SubscriptionPreConsumed = int64(quota)
 		}
 		return s, nil
+	}
+	if accountExhausted {
+		NoteArrearsRefusal(info.UserId, time.Now())
 	}
 	return nil, speedBillingClientError(model.ErrSpeedBillingInsufficientBalance)
 }
