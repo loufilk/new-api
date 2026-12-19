@@ -8,6 +8,9 @@ type PerformanceMonitorConfig struct {
 	CPUThreshold    int
 	MemoryThreshold int
 	DiskThreshold   int
+	// GoMemoryThreshold is the share of GOMEMLIMIT, in percent, that the
+	// memory the Go runtime cannot give back may take. Zero does not check.
+	GoMemoryThreshold int
 }
 
 var performanceMonitorConfig atomic.Value
@@ -19,6 +22,8 @@ func init() {
 		CPUThreshold:    90,
 		MemoryThreshold: 90,
 		DiskThreshold:   90,
+
+		GoMemoryThreshold: 85,
 	})
 }
 
