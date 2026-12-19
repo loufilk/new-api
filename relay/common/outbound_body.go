@@ -16,7 +16,9 @@ import (
 // so this is equivalent to bytes.NewReader(data) in terms of memory usage.
 //
 // The caller MUST invoke closer.Close() once the upstream call has finished
-// (typically via defer) to release the disk file / memory accounting.
+// (typically via defer) to release the disk file / memory accounting. The
+// channel dispatch releases the payload earlier, as soon as the upstream has
+// answered a fully sent body, so a long response does not keep it alive.
 //
 // The returned body reads through its own cursor and exposes its size and
 // replay capability. Request construction uses that metadata to populate
@@ -28,5 +30,5 @@ func NewOutboundJSONBody(data []byte) (body common.ReplayableBody, closer io.Clo
 	if err != nil {
 		return nil, nil, err
 	}
-	return common.NewReplayableBodyReader(storage), storage, nil
+	return common.NewOwnedReplayableBodyReader(storage), storage, nil
 }

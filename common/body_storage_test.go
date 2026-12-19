@@ -279,3 +279,71 @@ func BenchmarkMultipartBodyStorage(b *testing.B) {
 		})
 	}
 }
+
+func TestOwnedReplayableBodyReleasesStorageOnceSent(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() { SetDiskCacheConfig(previous) })
+	payload := []byte(`{"model":"test-model","input":"` + strings.Repeat("x", 4<<10) + `"}`)
+	for _, disk := range []bool{false, true} {
+		t.Run(map[bool]string{false: "memory", true: "file"}[disk], func(t *testing.T) {
+			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
+			buffersBefore := GetDiskCacheStats().ActiveMemoryBuffers
+			filesBefore := GetDiskCacheStats().ActiveDiskFiles
+			storage, err := CreateBodyStorage(bytes.Clone(payload))
+			require.NoError(t, err)
+			require.Equal(t, disk, storage.IsDisk())
+
+			body := NewOwnedReplayableBodyReader(storage)
+			release := body.(interface{ ReleaseSent() })
+			head := make([]byte, len(payload)/2)
+			_, err = io.ReadFull(body, head)
+			require.NoError(t, err)
+
+			// An early answer must not take the rest of the body away from
+			// the transport, nor the replay source.
+			release.ReleaseSent()
+			replay, err := body.NewReader()
+			require.NoError(t, err)
+			rest, err := io.ReadAll(body)
+			require.NoError(t, err)
+			assert.Equal(t, payload, append(head, rest...))
+
+			release.ReleaseSent()
+			_, err = body.NewReader()
+			assert.ErrorIs(t, err, ErrStorageClosed)
+			_, err = storage.Bytes()
+			assert.ErrorIs(t, err, ErrStorageClosed)
+			assert.Equal(t, buffersBefore, GetDiskCacheStats().ActiveMemoryBuffers)
+			assert.Equal(t, filesBefore, GetDiskCacheStats().ActiveDiskFiles)
+
+			// A replay the transport opened before the answer still completes.
+			replayed, err := io.ReadAll(replay)
+			require.NoError(t, err)
+			require.NoError(t, replay.Close())
+			assert.Equal(t, payload, replayed)
+
+			// The handler's deferred close finds nothing left to release.
+			require.NoError(t, storage.Close())
+			assert.Equal(t, buffersBefore, GetDiskCacheStats().ActiveMemoryBuffers)
+			assert.Equal(t, filesBefore, GetDiskCacheStats().ActiveDiskFiles)
+		})
+	}
+}
+
+func TestSharedReplayableBodyKeepsRequestStorageWhenSent(t *testing.T) {
+	payload := []byte(`{"model":"test-model"}`)
+	storage, err := CreateBodyStorage(bytes.Clone(payload))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, storage.Close()) })
+
+	// A pass-through body reads the client's request storage, which the
+	// retry loop and settlement still use after the upstream has answered.
+	body := NewReplayableBodyReader(storage)
+	_, err = io.ReadAll(body)
+	require.NoError(t, err)
+	body.(interface{ ReleaseSent() }).ReleaseSent()
+
+	kept, err := storage.Bytes()
+	require.NoError(t, err)
+	assert.Equal(t, payload, kept)
+}

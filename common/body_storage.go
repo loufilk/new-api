@@ -106,6 +106,11 @@ func (m *memoryStorage) Close() error {
 	defer m.mu.Unlock()
 	if atomic.CompareAndSwapInt32(&m.closed, 0, 1) {
 		DecrementMemoryBuffers(m.size)
+		// A closed storage outlives its request in the gin keys and in the
+		// upstream request that read it; only readers handed out earlier
+		// keep the payload alive.
+		m.data = nil
+		m.reader = nil
 	}
 	return nil
 }
@@ -380,10 +385,13 @@ func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes
 // move the position of this one. EOF and Close release only that cursor.
 type replayableBodyReader struct {
 	storage BodyStorage
-	mu      sync.Mutex
-	cursor  io.ReadCloser
-	ended   bool
-	closed  bool
+	// owned marks storage created for this body alone, which ReleaseSent may
+	// close. A body over the client's request storage never owns it.
+	owned  bool
+	mu     sync.Mutex
+	cursor io.ReadCloser
+	ended  bool
+	closed bool
 }
 
 func (r *replayableBodyReader) Read(p []byte) (int, error) {
@@ -433,10 +441,32 @@ func (r *replayableBodyReader) NewReader() (io.ReadCloser, error) {
 	return r.storage.NewReader()
 }
 
+// ReleaseSent closes the storage of a body that owns it, once the transport
+// has read the body to its end. Call it when the upstream has answered: the
+// transport replays a body only before it returns a response, so nothing reads
+// the storage again and its payload need not stay in memory, or on disk, for
+// as long as the response streams. A body not yet read to its end keeps its
+// storage, because closing it would fail the read still to come and abort the
+// request. A replay cursor already open keeps working either way.
+func (r *replayableBodyReader) ReleaseSent() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.owned && r.ended {
+		_ = r.storage.Close()
+	}
+}
+
 // NewReplayableBodyReader returns a request body over storage with its own
 // cursor. Closing the body, as net/http does, never closes the storage.
 func NewReplayableBodyReader(storage BodyStorage) ReplayableBody {
 	return &replayableBodyReader{storage: storage}
+}
+
+// NewOwnedReplayableBodyReader is NewReplayableBodyReader for storage that
+// holds nothing but this outbound body, so ReleaseSent may close it early.
+// The caller still closes the storage when the request ends.
+func NewOwnedReplayableBodyReader(storage BodyStorage) ReplayableBody {
+	return &replayableBodyReader{storage: storage, owned: true}
 }
 
 // CleanupOldCacheFiles 清理旧的缓存文件（用于启动时清理残留）

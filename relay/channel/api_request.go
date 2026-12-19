@@ -745,6 +745,11 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 	// would abort a body still being written after an early response and
 	// make the transport drop the connection that carries the response.
 	_ = c.Request.Body.Close()
+	// The upstream has answered, so the transport will not replay the body.
+	// Each attempt builds its own, and this one is no longer needed.
+	if sent, ok := req.Body.(interface{ ReleaseSent() }); ok {
+		sent.ReleaseSent()
+	}
 	return resp, nil
 }
 
