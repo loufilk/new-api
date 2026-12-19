@@ -257,7 +257,11 @@ func unmarshalBodyReusable(c *gin.Context, v any, noCopy bool) error {
 			if readErr != nil {
 				return readErr
 			}
-			if noCopy {
+			if borrower, ok := v.(interface{ UnmarshalJSONNoCopy([]byte) error }); noCopy && ok {
+				// A type that decodes itself would copy what the decoder
+				// hands it; this one can borrow from the body as well.
+				err = borrower.UnmarshalJSONNoCopy(requestBody)
+			} else if noCopy {
 				err = UnmarshalNoCopy(requestBody, v)
 			} else {
 				err = Unmarshal(requestBody, v)
