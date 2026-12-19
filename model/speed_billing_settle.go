@@ -44,8 +44,12 @@ type speedBillingBonusLot struct {
 // of the number of requests in the batch. No request-stage authority catalog or
 // reservation transaction is executed here.
 func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (SpeedBillingBatchResult, error) {
+	return settleSpeedBillingBatchOn(ctx, DB, events)
+}
+
+func settleSpeedBillingBatchOn(ctx context.Context, db *gorm.DB, events []SpeedBillingEvent) (SpeedBillingBatchResult, error) {
 	result := SpeedBillingBatchResult{}
-	if DB == nil {
+	if db == nil {
 		return result, ErrSpeedBillingUnavailable
 	}
 	groups := make(map[int][]SpeedBillingEvent)
@@ -77,7 +81,7 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 		policy := SnapshotWalletQuotaPolicy()
 		var committed speedBillingCommittedUser
 		started := time.Now()
-		err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			var err error
 			committed, err = settleSpeedBillingUserTx(tx, userID, batch, policy)
 			return err
@@ -127,7 +131,7 @@ func SettleSpeedBillingBatch(ctx context.Context, events []SpeedBillingEvent) (S
 			args = append(args, id, quota)
 		}
 		cases.WriteString(" ELSE 0 END")
-		if err := DB.WithContext(ctx).Table("channels").Where("id IN ?", ids).
+		if err := db.WithContext(ctx).Table("channels").Where("id IN ?", ids).
 			UpdateColumn("used_quota", gorm.Expr("used_quota + "+cases.String(), args...)).Error; err != nil {
 			speedBillingCounters.failures.Add(1)
 			common.SysError("speed billing channel counter deferred: " + common.MaskSensitiveLogInfo(err.Error()))

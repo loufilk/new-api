@@ -2,6 +2,8 @@ package relay_timing
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/http/httptrace"
@@ -75,11 +77,17 @@ func TestRelayTimingTracePreservesExistingRequestAndTrace(t *testing.T) {
 	trace.GotConn(httptrace.GotConnInfo{Reused: true})
 	trace.WroteRequest(httptrace.WroteRequestInfo{})
 	trace.GotFirstResponseByte()
-	finish(&http.Response{StatusCode: http.StatusOK, ProtoMajor: 2})
+	header := make(http.Header)
+	header.Set(common.RequestIdKey, private)
+	finish(&http.Response{StatusCode: http.StatusOK, ProtoMajor: 2, Header: header})
 
 	report := s.Finish(http.StatusOK, false, time.Time{}, time.Time{})
 	require.Len(t, report.Upstreams, 1)
 	upstream := report.Upstreams[0]
+	digest := sha256.Sum256([]byte(private))
+	assert.Equal(t, hex.EncodeToString(digest[:]), upstream.RequestIDHash)
+	assert.True(t, upstream.RequestWritten)
+	assert.True(t, upstream.FirstHeaderByte)
 	assert.True(t, existingCalled)
 	require.NotNil(t, upstream.ConnectionReused)
 	assert.True(t, *upstream.ConnectionReused)
@@ -92,6 +100,23 @@ func TestRelayTimingTracePreservesExistingRequestAndTrace(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(encoded), private)
 	assert.NotContains(t, string(encoded), "local.invalid")
+}
+
+func TestRelayTimingCancellationBeforeHeaders(t *testing.T) {
+	s := &Sample{entered: time.Now()}
+	req, err := http.NewRequest(http.MethodPost, "https://example.invalid/", nil)
+	require.NoError(t, err)
+	traced, finish := s.traceUpstream(req)
+	httptrace.ContextClientTrace(traced.Context()).WroteRequest(httptrace.WroteRequestInfo{})
+	finish(nil)
+	report := s.Finish(200, true, time.Time{}, time.Time{})
+	require.Len(t, report.Upstreams, 1)
+	upstream := report.Upstreams[0]
+	assert.True(t, upstream.RequestWritten)
+	assert.False(t, upstream.FirstHeaderByte)
+	assert.Zero(t, upstream.Status)
+	assert.Empty(t, upstream.RequestIDHash)
+	assert.Nil(t, upstream.WrittenToHeadersMS)
 }
 
 func TestRelayTimingTraceBoundsRetriesAndOmitsMissedStages(t *testing.T) {
@@ -116,6 +141,7 @@ func TestRelayTimingTraceBoundsRetriesAndOmitsMissedStages(t *testing.T) {
 	require.Len(t, report.Upstreams, maxUpstreamTraces)
 	assert.Nil(t, report.Upstreams[0].WrittenToHeadersMS)
 	assert.Zero(t, report.Upstreams[0].Status)
+	assert.False(t, report.Upstreams[0].RequestWritten)
 	require.NotNil(t, report.Upstreams[0].ConnectionReused)
 	assert.False(t, *report.Upstreams[0].ConnectionReused)
 }

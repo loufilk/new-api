@@ -2,6 +2,8 @@
 package relay_timing
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptrace"
@@ -27,6 +29,14 @@ var samplePermille = sync.OnceValue(func() uint64 {
 	return parseSamplePermille(os.Getenv(envKey))
 })
 
+var failuresOnly = sync.OnceValue(func() bool {
+	return os.Getenv("RELAY_TIMING_FAILURES_ONLY") == "1"
+})
+
+func ShouldReport(failed, cancelled, uncertain bool) bool {
+	return !failuresOnly() || failed || cancelled || uncertain
+}
+
 func parseSamplePermille(raw string) uint64 {
 	n, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 16)
 	if err != nil || n > 1000 {
@@ -47,6 +57,12 @@ type Sample struct {
 }
 
 type Report struct {
+	ChannelID                     int              `json:"channel_id,omitempty"`
+	Streaming                     bool             `json:"streaming"`
+	DownstreamCancelled           bool             `json:"downstream_cancelled"`
+	DownstreamWritten             bool             `json:"downstream_written"`
+	DeliveryUnconfirmed           bool             `json:"delivery_unconfirmed"`
+	StreamEnd                     string           `json:"stream_end,omitempty"`
 	IngressToRelayMS              *int64           `json:"ingress_to_relay_ms,omitempty"`
 	IngressToRouteSelectionMS     *int64           `json:"ingress_to_route_selection_ms,omitempty"`
 	BillingPrepareMS              *int64           `json:"billing_prepare_ms,omitempty"`
@@ -60,6 +76,9 @@ type Report struct {
 }
 
 type UpstreamReport struct {
+	RequestWritten     bool   `json:"request_written"`
+	FirstHeaderByte    bool   `json:"first_header_byte"`
+	RequestIDHash      string `json:"request_id_sha256,omitempty"`
 	RelayToDispatchMS  *int64 `json:"relay_to_dispatch_ms,omitempty"`
 	GetConnectionMS    *int64 `json:"get_connection_ms,omitempty"`
 	ConnectionReused   *bool  `json:"connection_reused,omitempty"`
@@ -176,6 +195,8 @@ func (s *Sample) traceUpstream(req *http.Request) (*http.Request, func(*http.Res
 	return traced, func(resp *http.Response) {
 		mu.Lock()
 		result := UpstreamReport{
+			RequestWritten:     !wrote.IsZero(),
+			FirstHeaderByte:    !firstHeader.IsZero(),
 			RelayToDispatchMS:  elapsedMS(s.entered, began),
 			GetConnectionMS:    connectionMS,
 			ConnectionReused:   connectionReused,
@@ -186,6 +207,15 @@ func (s *Sample) traceUpstream(req *http.Request) (*http.Request, func(*http.Res
 		if resp != nil {
 			result.ProtocolMajor = resp.ProtoMajor
 			result.Status = resp.StatusCode
+			// Correlate exported usage without recording an untrusted raw header.
+			id := resp.Header.Get(common.RequestIdKey)
+			if id == "" {
+				id = resp.Header.Get("X-Request-Id")
+			}
+			if len(id) > 0 && len(id) <= 128 {
+				digest := sha256.Sum256([]byte(id))
+				result.RequestIDHash = hex.EncodeToString(digest[:])
+			}
 		}
 		s.mu.Lock()
 		s.upstreams[index] = result

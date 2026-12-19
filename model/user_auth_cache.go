@@ -43,11 +43,10 @@ func userAuthFenceTTLSeconds() int {
 }
 
 func writeUserCache(user *UserBase, includeQuota bool) error {
-	return writeUserCacheAtAuthority(context.Background(), user, includeQuota, false)
+	return publishUserSnapshot(context.Background(), user, includeQuota, "")
 }
 
-// authoritative is only used by readUserPermissionAuthority under a DB row lock.
-func writeUserCacheAtAuthority(ctx context.Context, user *UserBase, includeQuota, authoritative bool) error {
+func publishUserSnapshot(ctx context.Context, user *UserBase, includeQuota bool, expectedPending string) error {
 	if user == nil || user.Id <= 0 || !common.RedisEnabled {
 		return nil
 	}
@@ -57,18 +56,10 @@ func writeUserCacheAtAuthority(ctx context.Context, user *UserBase, includeQuota
 	ctx, cancel := context.WithTimeout(ctx, permissionCacheTimeout)
 	defer cancel()
 	authority := "0"
-	if authoritative {
+	if expectedPending != "" {
 		authority = "1"
 	}
 	permissionPending, permissionRevision := userPermissionKeys(user.Id)
-	expectedPending := ""
-	if authoritative {
-		var err error
-		expectedPending, err = claimPermissionCacheAuthority(ctx, permissionPending)
-		if err != nil {
-			return err
-		}
-	}
 	user.CacheSchema = userCacheSchemaVersion
 	if user.AuthVersion <= 0 {
 		return fmt.Errorf("invalid user auth version")

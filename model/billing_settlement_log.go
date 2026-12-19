@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 )
@@ -12,7 +13,18 @@ func GetReadyBillingSettlementLogs(ctx context.Context, limit int) ([]BillingFin
 		return nil, errors.New("invalid settlement log page size")
 	}
 	var rows []BillingFinalization
-	err := DB.WithContext(ctx).Where("state = ? AND settlement_log_retry_at > 0 AND settlement_log_retry_at <= ? AND settlement_recovery <> ''", BillingSettled, common.GetTimestamp()).Order("settlement_log_retry_at, request_id").Limit(limit).Find(&rows).Error
+	now := common.GetTimestamp()
+	due := DB.WithContext(ctx).Where("state = ? AND settlement_log_retry_at > 0 AND settlement_log_retry_at <= ? AND settlement_recovery <> ''", BillingSettled, now)
+	if DB == LOG_DB && common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		// Missing historical display rows cannot be reconstructed by a retry.
+		// Preserve the obligation and resume automatically if the exact row
+		// reappears. Never exclude a recent handoff or a separate log store.
+		due = due.Where(`(created_at <= 0 OR created_at >= ? OR EXISTS (
+			SELECT 1 FROM logs l WHERE l.request_id = billing_finalizations.request_id
+			AND l.user_id = billing_finalizations.user_id
+		))`, now-int64(24*time.Hour/time.Second))
+	}
+	err := due.Order("settlement_log_retry_at, request_id").Limit(limit).Find(&rows).Error
 	return rows, err
 }
 
