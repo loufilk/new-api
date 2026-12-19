@@ -31,3 +31,26 @@ func GetPerformanceMonitorConfig() PerformanceMonitorConfig {
 func SetPerformanceMonitorConfig(config PerformanceMonitorConfig) {
 	performanceMonitorConfig.Store(config)
 }
+
+// RelayAdmissionConfig holds the limits the relay applies to a request before
+// it reads the body.
+type RelayAdmissionConfig struct {
+	// ArrearsRejectThreshold is how many requests of one user may be refused
+	// for an exhausted account within ten seconds before further ones are
+	// refused without reading their bodies. Zero turns the guard off.
+	ArrearsRejectThreshold int
+}
+
+var relayAdmissionConfig atomic.Value
+
+func init() {
+	relayAdmissionConfig.Store(RelayAdmissionConfig{ArrearsRejectThreshold: 20})
+}
+
+func GetRelayAdmissionConfig() RelayAdmissionConfig {
+	return relayAdmissionConfig.Load().(RelayAdmissionConfig)
+}
+
+func SetRelayAdmissionConfig(config RelayAdmissionConfig) {
+	relayAdmissionConfig.Store(config)
+}
