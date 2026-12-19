@@ -49,6 +49,8 @@ func scopedChatReservationIngress(armed bool) gin.HandlerFunc {
 			}
 			if common.IsRequestBodyTooLargeError(err) {
 				abortScopedChatIngress(c, http.StatusRequestEntityTooLarge, "scoped_text_ingress_too_large", "Scoped request exceeds the decoded body limit.")
+			} else if errors.Is(err, common.ErrBodyMemoryExhausted) {
+				abortScopedChatIngress(c, http.StatusServiceUnavailable, "scoped_text_ingress_overloaded", "The gateway is overloaded. Retry later.")
 			} else {
 				abortScopedChatIngress(c, http.StatusBadRequest, "scoped_text_ingress_unreadable", "Scoped request body could not be read.")
 			}

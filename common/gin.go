@@ -37,6 +37,20 @@ func IsRequestBodyTooLargeError(err error) bool {
 	return errors.As(err, &mbe)
 }
 
+// RequestBodyErrorStatus is the status of a request whose body could not be
+// read: 413 when it exceeds MAX_REQUEST_BODY_MB, 503 when the gateway has no
+// memory left to take it in, else 400.
+func RequestBodyErrorStatus(err error) int {
+	switch {
+	case IsRequestBodyTooLargeError(err):
+		return http.StatusRequestEntityTooLarge
+	case errors.Is(err, ErrBodyMemoryExhausted):
+		return http.StatusServiceUnavailable
+	default:
+		return http.StatusBadRequest
+	}
+}
+
 // NormalizeRelayPath maps Playground relay paths (/pg/...) onto their canonical
 // API path (/v1/...) for route matching while leaving other paths unchanged.
 func NormalizeRelayPath(path string) string {
@@ -113,6 +127,10 @@ func getRequestBody(c *gin.Context, inspectionLimit int64) (io.Seeker, error) {
 	_ = c.Request.Body.Close()
 
 	if err != nil {
+		if errors.Is(err, ErrBodyMemoryExhausted) {
+			// Whatever the caller answers with, tell the client when to retry.
+			c.Header("Retry-After", "5")
+		}
 		if IsRequestBodyTooLargeError(err) {
 			if inspectionLimit > 0 {
 				err = errors.Wrap(ErrRequestBodyTooLarge, "request body exceeds inspection limit")

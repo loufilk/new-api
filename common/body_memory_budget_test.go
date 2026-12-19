@@ -1,0 +1,243 @@
+package common
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// limitBodyMemory configures the body memory budget so that exactly room
+// bytes are left of it, whatever the other tests of the package still hold.
+func limitBodyMemory(t *testing.T, room int64, disk DiskCacheConfig) {
+	t.Helper()
+	previous := GetDiskCacheConfig()
+	held := GetDiskCacheStats().CurrentMemoryUsageBytes
+	disk.MemoryBudgetMB = int((held+room)>>20) + 1
+	SetDiskCacheConfig(disk)
+	filler := newMemoryStorage(make([]byte, int64(disk.MemoryBudgetMB)<<20-held-room))
+	t.Cleanup(func() {
+		require.NoError(t, filler.Close())
+		SetDiskCacheConfig(previous)
+		assert.Equal(t, held, GetDiskCacheStats().CurrentMemoryUsageBytes, "every reservation of the test is returned")
+	})
+}
+
+func bodyMemoryHeld() int64 { return GetDiskCacheStats().CurrentMemoryUsageBytes }
+
+type countingReader struct {
+	source io.Reader
+	read   int
+}
+
+func (r *countingReader) Read(p []byte) (int, error) {
+	n, err := r.source.Read(p)
+	r.read += n
+	return n, err
+}
+
+func TestBodyStorageFromReaderReservesWhatItReadsInto(t *testing.T) {
+	payload := bytes.Repeat([]byte("0123456789abcdef"), 6000)
+	length := int64(len(payload))
+	tests := []struct {
+		name     string
+		declared int64
+	}{
+		{"declared length", length},
+		{"unknown length", -1},
+		{"longer than declared", length / 3},
+		{"shorter than declared", length * 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			limitBodyMemory(t, 1<<20, DiskCacheConfig{})
+			before := bodyMemoryHeld()
+
+			storage, err := CreateBodyStorageFromReader(bytes.NewReader(payload), tt.declared, 8<<20)
+			require.NoError(t, err)
+			require.IsType(t, &memoryStorage{}, storage)
+			buffer := storage.(*memoryStorage).data
+			assert.Equal(t, payload, buffer)
+			assert.Equal(t, length, storage.Size())
+			assert.Equal(t, int64(cap(buffer)), bodyMemoryHeld()-before, "the budget carries the buffer, not only the bytes in it")
+			if tt.declared == length {
+				assert.Equal(t, length+1, int64(cap(buffer)), "a declared length is read without growing the buffer")
+			}
+
+			require.NoError(t, storage.Close())
+			assert.Equal(t, before, bodyMemoryHeld())
+		})
+	}
+}
+
+func TestBodyStorageFromReaderRefusesWhenMemoryIsExhausted(t *testing.T) {
+	payload := bytes.Repeat([]byte("x"), 300<<10)
+
+	t.Run("declared body is refused unread", func(t *testing.T) {
+		limitBodyMemory(t, 100<<10, DiskCacheConfig{})
+		before := bodyMemoryHeld()
+		reader := &countingReader{source: bytes.NewReader(payload)}
+
+		storage, err := CreateBodyStorageFromReader(reader, int64(len(payload)), 8<<20)
+		require.ErrorIs(t, err, ErrBodyMemoryExhausted)
+		assert.Nil(t, storage)
+		assert.Zero(t, reader.read)
+		assert.Equal(t, before, bodyMemoryHeld())
+	})
+
+	t.Run("growing body is refused at the limit", func(t *testing.T) {
+		limitBodyMemory(t, 100<<10, DiskCacheConfig{})
+		before := bodyMemoryHeld()
+		reader := &countingReader{source: bytes.NewReader(payload)}
+
+		_, err := CreateBodyStorageFromReader(reader, -1, 8<<20)
+		require.ErrorIs(t, err, ErrBodyMemoryExhausted)
+		assert.LessOrEqual(t, reader.read, 100<<10, "no more is read than was reserved")
+		assert.Equal(t, before, bodyMemoryHeld())
+	})
+
+	t.Run("data already in memory is kept", func(t *testing.T) {
+		limitBodyMemory(t, 100<<10, DiskCacheConfig{})
+		before := bodyMemoryHeld()
+
+		storage, err := CreateBodyStorage(payload)
+		require.NoError(t, err)
+		assert.False(t, storage.IsDisk())
+		assert.Equal(t, int64(len(payload)), bodyMemoryHeld()-before)
+		require.NoError(t, storage.Close())
+	})
+}
+
+func TestBodyStorageGoesToDiskWhenMemoryIsExhausted(t *testing.T) {
+	payload := bytes.Repeat([]byte("disk-bound "), 30000)
+	// The threshold alone would keep these bodies in memory.
+	disk := func(t *testing.T) DiskCacheConfig {
+		return DiskCacheConfig{Enabled: true, ThresholdMB: 4, MaxSizeMB: 16, Path: t.TempDir()}
+	}
+	read := func(t *testing.T, storage BodyStorage) []byte {
+		t.Helper()
+		got, err := storage.Bytes()
+		require.NoError(t, err)
+		return got
+	}
+
+	for _, declared := range []int64{int64(len(payload)), -1} {
+		t.Run(map[bool]string{true: "declared length", false: "unknown length"}[declared > 0], func(t *testing.T) {
+			limitBodyMemory(t, 100<<10, disk(t))
+			before := bodyMemoryHeld()
+
+			storage, err := CreateBodyStorageFromReader(bytes.NewReader(payload), declared, 8<<20)
+			require.NoError(t, err)
+			assert.True(t, storage.IsDisk())
+			assert.Equal(t, payload, read(t, storage))
+			assert.Equal(t, before, bodyMemoryHeld(), "nothing stays reserved for a body on disk")
+			require.NoError(t, storage.Close())
+		})
+	}
+
+	t.Run("converted upstream body", func(t *testing.T) {
+		limitBodyMemory(t, 100<<10, disk(t))
+		storage, err := CreateBodyStorage(payload)
+		require.NoError(t, err)
+		assert.True(t, storage.IsDisk())
+		assert.Equal(t, payload, read(t, storage))
+		require.NoError(t, storage.Close())
+	})
+
+	t.Run("body within the budget stays in memory", func(t *testing.T) {
+		limitBodyMemory(t, 1<<20, disk(t))
+		storage, err := CreateBodyStorageFromReader(bytes.NewReader(payload), int64(len(payload)), 8<<20)
+		require.NoError(t, err)
+		assert.False(t, storage.IsDisk())
+		require.NoError(t, storage.Close())
+	})
+
+	t.Run("unknown length reaching the threshold", func(t *testing.T) {
+		config := disk(t)
+		config.ThresholdMB = 1
+		limitBodyMemory(t, 8<<20, config)
+		before := bodyMemoryHeld()
+		large := bytes.Repeat(payload, 5)
+
+		storage, err := CreateBodyStorageFromReader(bytes.NewReader(large), -1, 8<<20)
+		require.NoError(t, err)
+		assert.True(t, storage.IsDisk())
+		assert.Equal(t, large, read(t, storage))
+		assert.Equal(t, before, bodyMemoryHeld())
+		require.NoError(t, storage.Close())
+	})
+}
+
+func TestBodyStorageFromReaderReturnsItsReservationOnFailure(t *testing.T) {
+	payload := bytes.Repeat([]byte("y"), 200<<10)
+
+	t.Run("too large", func(t *testing.T) {
+		limitBodyMemory(t, 1<<20, DiskCacheConfig{})
+		for _, declared := range []int64{int64(len(payload)), -1, 10} {
+			_, err := CreateBodyStorageFromReader(bytes.NewReader(payload), declared, 100<<10)
+			require.ErrorIs(t, err, ErrRequestBodyTooLarge)
+		}
+	})
+
+	t.Run("broken upload", func(t *testing.T) {
+		limitBodyMemory(t, 1<<20, DiskCacheConfig{})
+		broken := errors.New("connection reset")
+		reader := io.MultiReader(bytes.NewReader(payload[:1000]), iotestErrReader{broken})
+		_, err := CreateBodyStorageFromReader(reader, int64(len(payload)), 8<<20)
+		require.ErrorIs(t, err, broken)
+	})
+
+	t.Run("at the limit exactly", func(t *testing.T) {
+		limitBodyMemory(t, 1<<20, DiskCacheConfig{})
+		storage, err := CreateBodyStorageFromReader(bytes.NewReader(payload), -1, int64(len(payload)))
+		require.NoError(t, err)
+		assert.Equal(t, int64(len(payload)), storage.Size())
+		require.NoError(t, storage.Close())
+	})
+}
+
+type iotestErrReader struct{ err error }
+
+func (r iotestErrReader) Read([]byte) (int, error) { return 0, r.err }
+
+func TestBodyMemoryBudgetSetting(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() { SetDiskCacheConfig(previous) })
+
+	SetDiskCacheConfig(DiskCacheConfig{MemoryBudgetMB: 512})
+	assert.Equal(t, int64(512<<20), GetBodyMemoryBudgetBytes())
+	assert.Equal(t, int64(512<<20), GetDiskCacheStats().MemoryBudgetBytes)
+
+	SetDiskCacheConfig(DiskCacheConfig{MemoryBudgetMB: -1})
+	assert.Zero(t, GetBodyMemoryBudgetBytes(), "a negative setting removes the limit")
+	storage, err := CreateBodyStorageFromReader(bytes.NewReader(make([]byte, 1<<20)), 1<<20, 8<<20)
+	require.NoError(t, err)
+	require.NoError(t, storage.Close())
+
+	SetDiskCacheConfig(DiskCacheConfig{})
+	assert.Equal(t, automaticBodyMemoryBudget(), GetBodyMemoryBudgetBytes())
+}
+
+func TestRequestBodyRefusedForMemoryAsksToRetry(t *testing.T) {
+	limitBodyMemory(t, 100<<10, DiskCacheConfig{})
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(make([]byte, 300<<10)))
+
+	_, err := GetBodyStorage(c)
+	require.ErrorIs(t, err, ErrBodyMemoryExhausted)
+	assert.Equal(t, http.StatusServiceUnavailable, RequestBodyErrorStatus(err))
+	assert.Equal(t, "5", recorder.Header().Get("Retry-After"))
+	_, again := GetBodyStorage(c)
+	require.ErrorIs(t, again, ErrBodyMemoryExhausted, "a later reader of the same request gets the same answer")
+
+	assert.Equal(t, http.StatusRequestEntityTooLarge, RequestBodyErrorStatus(ErrRequestBodyTooLarge))
+	assert.Equal(t, http.StatusBadRequest, RequestBodyErrorStatus(io.ErrUnexpectedEOF))
+}

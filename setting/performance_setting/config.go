@@ -15,6 +15,9 @@ type PerformanceSetting struct {
 	DiskCacheMaxSizeMB int `json:"disk_cache_max_size_mb"`
 	// DiskCachePath 磁盘缓存目录
 	DiskCachePath string `json:"disk_cache_path"`
+	// BodyMemoryBudgetMB 内存中请求体与上游请求体的总预算（MB）：
+	// 0 按进程内存上限的四分之一自动取值，负数表示不限制
+	BodyMemoryBudgetMB int `json:"body_memory_budget_mb"`
 
 	// MonitorEnabled 是否启用性能监控
 	MonitorEnabled bool `json:"monitor_enabled"`
@@ -59,6 +62,8 @@ func syncToCommon() {
 		ThresholdMB: performanceSetting.DiskCacheThresholdMB,
 		MaxSizeMB:   performanceSetting.DiskCacheMaxSizeMB,
 		Path:        performanceSetting.DiskCachePath,
+
+		MemoryBudgetMB: performanceSetting.BodyMemoryBudgetMB,
 	})
 
 	common.SetPerformanceMonitorConfig(common.PerformanceMonitorConfig{

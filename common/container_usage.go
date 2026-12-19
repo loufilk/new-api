@@ -74,6 +74,20 @@ func (u *containerUsage) cpuSaturation(now time.Time) (float64, bool) {
 // 页缓存，写日志或文件后会长期贴近上限，不代表内存压力。
 // ok=false 时调用方回退宿主机口径（同样不含缓存）：内存未限制、文件不可读、
 // 或 memory.stat 缺少非活跃缓存字段。宁可回退旧口径，也不把含缓存的用量当作压力。
+// memoryLimit returns the container memory limit in bytes. ok=false when the
+// memory is not limited or the limit cannot be read.
+func (u *containerUsage) memoryLimit() (uint64, bool) {
+	limitPath := filepath.Join(u.cgroupRoot, "memory.max")
+	if _, err := os.Stat(limitPath); err != nil {
+		limitPath = filepath.Join(u.cgroupRoot, "memory", "memory.limit_in_bytes")
+	}
+	limit, ok := readCgroupUint(limitPath)
+	if !ok || limit == 0 || limit >= unlimitedMemoryBytes {
+		return 0, false
+	}
+	return limit, true
+}
+
 func (u *containerUsage) memoryUsage() (float64, bool) {
 	usagePath := filepath.Join(u.cgroupRoot, "memory.current")
 	limitPath := filepath.Join(u.cgroupRoot, "memory.max")
