@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/privacy"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 )
@@ -46,17 +47,22 @@ func ArrearsFloodGuard() gin.HandlerFunc {
 			common.SysLog(common.LogText("user %d keeps sending requests with an exhausted account; refusing them before the body is read", userID))
 		}
 
-		refusal := service.ArrearsRefusalError()
-		refusal.SetMessage(common.MessageWithRequestId(refusal.Error(), c.GetString(common.RequestIdKey)))
-		path := c.Request.URL.Path
-		switch {
-		case strings.HasPrefix(path, "/v1/messages"):
-			c.JSON(refusal.StatusCode, gin.H{"type": "error", "error": privacy.ClientClaudeError(c, refusal)})
-		case strings.HasPrefix(path, "/v1beta/"), strings.HasPrefix(path, "/v1/models/"), strings.HasPrefix(path, "/v1/engines/"):
-			c.JSON(refusal.StatusCode, privacy.ClientGeminiError(c, refusal))
-		default:
-			c.JSON(refusal.StatusCode, gin.H{"error": privacy.ClientOpenAIError(c, refusal)})
-		}
-		c.Abort()
+		refuseRelayRequest(c, service.ArrearsRefusalError())
 	}
+}
+
+// refuseRelayRequest answers a relay request that is turned away before its
+// body is read, in the error format of the API the path belongs to.
+func refuseRelayRequest(c *gin.Context, refusal *types.NewAPIError) {
+	refusal.SetMessage(common.MessageWithRequestId(refusal.Error(), c.GetString(common.RequestIdKey)))
+	path := c.Request.URL.Path
+	switch {
+	case strings.HasPrefix(path, "/v1/messages"):
+		c.JSON(refusal.StatusCode, gin.H{"type": "error", "error": privacy.ClientClaudeError(c, refusal)})
+	case strings.HasPrefix(path, "/v1beta/"), strings.HasPrefix(path, "/v1/models/"), strings.HasPrefix(path, "/v1/engines/"):
+		c.JSON(refusal.StatusCode, privacy.ClientGeminiError(c, refusal))
+	default:
+		c.JSON(refusal.StatusCode, gin.H{"error": privacy.ClientOpenAIError(c, refusal)})
+	}
+	c.Abort()
 }

@@ -52,6 +52,11 @@ type RelayAdmissionConfig struct {
 	// minimum rate. A rate of zero does not bound it.
 	BodyReadGrace          time.Duration
 	BodyReadMinBytesPerSec int64
+	// UserMaxInFlight is how many relay requests one user may have in
+	// progress; zero does not limit. UserMaxInFlightOverrides replaces it for
+	// the users it names, by ID. It is read, never written, once stored.
+	UserMaxInFlight          int
+	UserMaxInFlightOverrides map[int]int
 }
 
 var relayAdmissionConfig atomic.Value
