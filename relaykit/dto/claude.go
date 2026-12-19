@@ -265,12 +265,25 @@ type ClaudeRequest struct {
 // order in strict tool input, and decoded maps would sort the properties. A
 // null tools value stays absent, as the former decoded value did.
 func (c *ClaudeRequest) UnmarshalJSON(data []byte) error {
+	return c.unmarshal(data, kitutil.Unmarshal)
+}
+
+// UnmarshalJSONNoCopy is UnmarshalJSON for data that stays unmodified for as
+// long as the request is in use: its strings and raw JSON view data instead
+// of holding a copy. A decoder that borrows from its input still hands
+// UnmarshalJSON a value it must copy, so a caller that owns such data calls
+// this method itself.
+func (c *ClaudeRequest) UnmarshalJSONNoCopy(data []byte) error {
+	return c.unmarshal(data, kitutil.UnmarshalNoCopy)
+}
+
+func (c *ClaudeRequest) unmarshal(data []byte, decode func([]byte, any) error) error {
 	type requestFields ClaudeRequest
 	var fields struct {
 		requestFields
 		Tools json.RawMessage `json:"tools,omitempty"`
 	}
-	if err := kitutil.Unmarshal(data, &fields); err != nil {
+	if err := decode(data, &fields); err != nil {
 		return err
 	}
 	*c = ClaudeRequest(fields.requestFields)
