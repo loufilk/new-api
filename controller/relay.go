@@ -205,6 +205,13 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		return
 	}
 	relayInfo.SetRequestPluginIngress(ingressSteps, ingressRecord)
+	// Small requests keep their decoded form: there is little to gain, and
+	// the scoped text paths, which take bodies up to that size only, compare
+	// the request with the one they admitted.
+	if storage, storageErr := common.GetBodyStorage(c); storageErr == nil {
+		relayInfo.ReleaseRequestPayload = common.GetRelayAdmissionConfig().ReleaseRequestPayload &&
+			storage.Size() > service.MaxScopedTextIngressBytes
+	}
 
 	defer func() {
 		recovered := recover()
@@ -255,6 +262,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	for ; retryParam.GetRetry() <= retryBudget; retryParam.IncreaseRetry() {
 		if stopped := beginRelayBillingAttempt(c, relayInfo); stopped != nil {
 			newAPIError = stopped
+			break
+		}
+		if restoreErr := helper.RestoreRequestPayload(c, relayInfo, relayFormat); restoreErr != nil {
+			newAPIError = types.NewErrorWithStatusCode(restoreErr, types.ErrorCodeReadRequestBodyFailed, common.RequestBodyErrorStatus(restoreErr), types.ErrOptionWithSkipRetry())
 			break
 		}
 		relayInfo.PerformanceBusinessRejection = false

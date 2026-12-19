@@ -25,6 +25,9 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 
 	info.InitChannelMeta(c)
 
+	if info.RequestPayloadReleased {
+		return types.NewError(relaycommon.ErrRequestPayloadReleased, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+	}
 	claudeReq, ok := info.Request.(*dto.ClaudeRequest)
 
 	if !ok {
@@ -165,6 +168,7 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 
 	statusCodeMappingStr := c.GetString("status_code_mapping")
 	var httpResp *http.Response
+	info.ReleaseBuiltRequestPayload()
 	resp, err := adaptor.DoRequest(c, info, requestBody)
 	if err != nil {
 		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)

@@ -293,6 +293,13 @@ func (c *ClaudeRequest) unmarshal(data []byte, decode func([]byte, any) error) e
 	return nil
 }
 
+func (c *ClaudeRequest) WithoutPayload() Request {
+	slim := *c
+	slim.System, slim.Messages, slim.Tools = nil, nil, nil
+	slim.Prompt = ""
+	return &slim
+}
+
 // OutputConfigForEffort just for extract effort
 type OutputConfigForEffort struct {
 	Effort string `json:"effort,omitempty"`

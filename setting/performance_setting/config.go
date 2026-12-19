@@ -45,6 +45,9 @@ type PerformanceSetting struct {
 	// UserMaxInflightOverrides 按用户 ID 覆盖该上限（如 {"1001": 3000}，值为 0 表示该用户不限制）
 	UserMaxInflight          int            `json:"user_max_inflight"`
 	UserMaxInflightOverrides map[string]int `json:"user_max_inflight_overrides"`
+	// ReleaseRequestPayloadEnabled 大请求（超过 1MB）的上游请求体构建完成后，释放已解码的
+	// messages / input / tools；重试时从保存的请求体重新解码
+	ReleaseRequestPayloadEnabled bool `json:"release_request_payload_enabled"`
 }
 
 // 默认配置
@@ -63,6 +66,8 @@ var performanceSetting = PerformanceSetting{
 	ArrearsRejectThreshold:   20,
 	BodyReadGraceSeconds:     30,
 	BodyReadMinRateKB:        32,
+
+	ReleaseRequestPayloadEnabled: true,
 }
 
 func init() {
@@ -104,6 +109,7 @@ func syncToCommon() {
 		BodyReadMinBytesPerSec:   int64(performanceSetting.BodyReadMinRateKB) << 10,
 		UserMaxInFlight:          performanceSetting.UserMaxInflight,
 		UserMaxInFlightOverrides: overrides,
+		ReleaseRequestPayload:    performanceSetting.ReleaseRequestPayloadEnabled,
 	})
 }
 

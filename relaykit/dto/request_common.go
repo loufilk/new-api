@@ -11,6 +11,17 @@ type Request interface {
 	SetModelName(modelName string)
 }
 
+// PayloadFreeRequest is a request that can leave its bulk behind once the
+// upstream body has been built from it. WithoutPayload returns a copy that
+// keeps every setting and drops what a client sends by the megabyte:
+// messages, inputs, prompts and tool definitions. The copy answers the
+// questions asked while a response is relayed (type, stream, n, limits); it
+// is not a request to send.
+type PayloadFreeRequest interface {
+	Request
+	WithoutPayload() Request
+}
+
 type BaseRequest struct {
 }
 

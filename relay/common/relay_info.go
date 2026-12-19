@@ -208,12 +208,18 @@ type RelayInfo struct {
 	IsClaudeBetaQuery                     bool // /v1/messages?beta=true
 	IsChannelTest                         bool // channel test request
 	RetryIndex                            int
-	LastError                             *types.NewAPIError
-	channelEgressAttempt                  uint64
-	channelRequestURLPath                 string
-	RuntimeHeadersOverride                map[string]any
-	UseRuntimeHeadersOverride             bool
-	ParamOverrideAudit                    []string
+	// ReleaseRequestPayload lets an attempt replace Request by its
+	// payload-free copy once the upstream body is built; the relay loop that
+	// sets it decodes the request again before another attempt.
+	// RequestPayloadReleased is set while Request is such a copy.
+	ReleaseRequestPayload     bool
+	RequestPayloadReleased    bool
+	LastError                 *types.NewAPIError
+	channelEgressAttempt      uint64
+	channelRequestURLPath     string
+	RuntimeHeadersOverride    map[string]any
+	UseRuntimeHeadersOverride bool
+	ParamOverrideAudit        []string
 	// RequestPluginSteps is the audit of the request plugin runs, every
 	// stage and attempt in order.
 	RequestPluginSteps []RequestPluginStep
@@ -485,6 +491,25 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	// 重置某些字段，例如模型名称等
 	if info.Request != nil {
 		info.Request.SetModelName(info.OriginModelName)
+	}
+}
+
+// ErrRequestPayloadReleased stops an attempt that would convert a request
+// whose messages were left behind and not decoded again.
+var ErrRequestPayloadReleased = errors.New("the request kept only its settings and was not decoded again for this attempt")
+
+// ReleaseBuiltRequestPayload is called by a relay handler when the upstream
+// body of the attempt is built and nothing of the attempt reads the client's
+// messages again. The decoded request otherwise stays in memory, megabytes of
+// it, for as long as the upstream takes to answer and stream. The stored
+// request body is kept: a retry decodes the request from it again.
+func (info *RelayInfo) ReleaseBuiltRequestPayload() {
+	if !info.ReleaseRequestPayload || info.RequestPayloadReleased {
+		return
+	}
+	if request, ok := info.Request.(dto.PayloadFreeRequest); ok {
+		info.Request = request.WithoutPayload()
+		info.RequestPayloadReleased = true
 	}
 }
 
