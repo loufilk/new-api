@@ -148,6 +148,9 @@ const OPERATIONS_SECTIONS = [
             settings['performance_setting.user_max_inflight'] ?? 0,
           'performance_setting.arrears_reject_threshold':
             settings['performance_setting.arrears_reject_threshold'] ?? 20,
+          'performance_setting.release_request_payload_enabled':
+            settings['performance_setting.release_request_payload_enabled'] ??
+            true,
         }}
       />
     ),

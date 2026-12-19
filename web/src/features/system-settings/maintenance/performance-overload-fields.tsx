@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 
+import { SettingsSwitchField } from '../components/settings-form-layout'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import type { PerfFormInput, PerfFormValues } from './performance-shared'
 
@@ -166,6 +167,22 @@ export function OverloadProtectionFields(props: OverloadProtectionFieldsProps) {
           min={0}
         />
       </div>
+
+      <FormField
+        control={props.control}
+        name='performance_setting.release_request_payload_enabled'
+        render={({ field }) => (
+          <SettingsSwitchField
+            controlId='release-request-payload-enabled'
+            label={t('Release Decoded Request Data')}
+            description={t(
+              'For requests over 1 MB, the gateway frees decoded messages, inputs and tools after building the upstream request and decodes the stored body again on retry, but keeps the decoded data in memory for the entire request when this setting is off.'
+            )}
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
+        )}
+      />
     </>
   )
 }

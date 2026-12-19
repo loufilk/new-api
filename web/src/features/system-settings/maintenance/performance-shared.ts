@@ -42,6 +42,7 @@ export const perfSchema = z.object({
     body_read_min_rate_kb: z.coerce.number().int().min(0),
     user_max_inflight: z.coerce.number().int().min(0),
     arrears_reject_threshold: z.coerce.number().int().min(0),
+    release_request_payload_enabled: z.boolean(),
   }),
 })
 
@@ -63,6 +64,7 @@ export type FlatPerfDefaults = {
   'performance_setting.body_read_min_rate_kb': number
   'performance_setting.user_max_inflight': number
   'performance_setting.arrears_reject_threshold': number
+  'performance_setting.release_request_payload_enabled': boolean
 }
 
 export const buildFormDefaults = (
@@ -93,6 +95,8 @@ export const buildFormDefaults = (
     user_max_inflight: defaults['performance_setting.user_max_inflight'],
     arrears_reject_threshold:
       defaults['performance_setting.arrears_reject_threshold'],
+    release_request_payload_enabled:
+      defaults['performance_setting.release_request_payload_enabled'],
   },
 })
 
@@ -127,6 +131,8 @@ export const normalizeFormValues = (
     values.performance_setting.user_max_inflight,
   'performance_setting.arrears_reject_threshold':
     values.performance_setting.arrears_reject_threshold,
+  'performance_setting.release_request_payload_enabled':
+    values.performance_setting.release_request_payload_enabled,
 })
 
 export function formatBytes(bytes: number, decimals = 2): string {

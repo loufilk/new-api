@@ -10439,7 +10439,9 @@
     "{{running}} running · {{pending}} awaiting settlement · {{unknown}} to review": "{{running}} выполняются · {{pending}} ожидают расчёта · {{unknown}} требуют проверки",
     "Accounts awaiting a mode change": "Счета, ожидающие смены режима",
     "Showing up to 20 accounts that are waiting or need attention.": "Показано до 20 счетов, ожидающих переключения или требующих внимания.",
-    "Offline node must reconnect or be retired after its process has stopped.": "Отключённый узел должен подключиться снова либо быть удалён из реестра после остановки процесса."
+    "Offline node must reconnect or be retired after its process has stopped.": "Отключённый узел должен подключиться снова либо быть удалён из реестра после остановки процесса.",
+    "Release Decoded Request Data": "Освобождать декодированные данные запроса",
+    "For requests over 1 MB, the gateway frees decoded messages, inputs and tools after building the upstream request and decodes the stored body again on retry, but keeps the decoded data in memory for the entire request when this setting is off.": "Для запросов размером более 1 МБ шлюз освобождает декодированные сообщения, входные данные и инструменты после построения запроса к провайдеру и повторно декодирует сохранённое тело при повторной попытке, а при отключении этой настройки хранит декодированные данные в памяти всё время запроса."
   },
   "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "Новые запросы могут перейти в скоростной режим, пока прежние строгие запросы и расчёты учитываются отдельно. Обратный переход ожидает их завершения.",
   "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "Перевести новые запросы в скоростной режим? Прежние строгие запросы и расчёты будут учитываться до завершения или проверки.",

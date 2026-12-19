@@ -10439,7 +10439,9 @@
     "{{running}} running · {{pending}} awaiting settlement · {{unknown}} to review": "{{running}} en cours · {{pending}} à régler · {{unknown}} à vérifier",
     "Accounts awaiting a mode change": "Comptes en attente de changement de mode",
     "Showing up to 20 accounts that are waiting or need attention.": "Affichage de 20 comptes au maximum en attente ou nécessitant une intervention.",
-    "Offline node must reconnect or be retired after its process has stopped.": "Le nœud hors ligne doit se reconnecter ou être retiré après l’arrêt confirmé de son processus."
+    "Offline node must reconnect or be retired after its process has stopped.": "Le nœud hors ligne doit se reconnecter ou être retiré après l’arrêt confirmé de son processus.",
+    "Release Decoded Request Data": "Libérer les données décodées des requêtes",
+    "For requests over 1 MB, the gateway frees decoded messages, inputs and tools after building the upstream request and decodes the stored body again on retry, but keeps the decoded data in memory for the entire request when this setting is off.": "Pour les requêtes de plus de 1 Mo, la passerelle libère les messages, entrées et outils décodés après avoir construit la requête en amont, puis redécode le corps stocké en cas de nouvelle tentative, tandis que la désactivation de cette option les garde en mémoire pendant toute la requête."
   },
   "New requests can move to speed-first while prior strict requests and bills remain tracked separately. Switching back waits for outstanding work to finish.": "Les nouvelles requêtes peuvent passer en mode rapide tandis que les requêtes et comptes stricts antérieurs restent suivis séparément. Le retour attend leur clôture.",
   "Move new requests to speed-first? Prior strict requests and bills will remain tracked until they are settled or reviewed.": "Passer les nouvelles requêtes en mode rapide ? Les requêtes et comptes stricts antérieurs restent suivis jusqu’au règlement ou à la vérification.",
