@@ -1,0 +1,115 @@
+package common
+
+import (
+	"bufio"
+	"bytes"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestPacedBodyMovesTheDeadlineWithTheBytesReceived(t *testing.T) {
+	start := time.Date(2026, 12, 19, 6, 10, 0, 0, time.UTC)
+	var deadlines []time.Time
+	paced := &pacedBody{
+		body:        bytes.NewReader(make([]byte, 96<<10)),
+		setDeadline: func(deadline time.Time) error { deadlines = append(deadlines, deadline); return nil },
+		start:       start,
+		grace:       30 * time.Second,
+		bytesPerSec: 32 << 10,
+	}
+	paced.deadline = paced.allowedUntil()
+	require.Equal(t, start.Add(30*time.Second), paced.deadline)
+
+	chunk := make([]byte, 16<<10)
+	for range 6 {
+		_, err := paced.Read(chunk)
+		require.NoError(t, err)
+	}
+	// 16 KiB buy half a second: the deadline moves on every other read.
+	assert.Equal(t, []time.Time{start.Add(31 * time.Second), start.Add(32 * time.Second), start.Add(33 * time.Second)}, deadlines)
+
+	_, err := paced.Read(chunk)
+	assert.ErrorIs(t, err, io.EOF)
+}
+
+func TestPacedBodyReportsAnExpiredDeadlineAsTooSlow(t *testing.T) {
+	expired := &net.OpError{Op: "read", Net: "tcp", Err: os.ErrDeadlineExceeded}
+	paced := &pacedBody{body: iotestErrReader{expired}, setDeadline: func(time.Time) error { return nil }, bytesPerSec: 1}
+	_, err := paced.Read(make([]byte, 8))
+	require.ErrorIs(t, err, ErrRequestBodyTooSlow)
+	assert.Equal(t, http.StatusRequestTimeout, RequestBodyErrorStatus(err))
+
+	reset := &net.OpError{Op: "read", Net: "tcp", Err: io.ErrUnexpectedEOF}
+	paced = &pacedBody{body: iotestErrReader{reset}, setDeadline: func(time.Time) error { return nil }, bytesPerSec: 1}
+	_, err = paced.Read(make([]byte, 8))
+	assert.NotErrorIs(t, err, ErrRequestBodyTooSlow)
+}
+
+// A client that sends part of its body and stalls is answered 408 once the
+// grace period is over; a complete body leaves no deadline on the connection.
+func TestStalledUploadIsCutOff(t *testing.T) {
+	previous := GetRelayAdmissionConfig()
+	t.Cleanup(func() { SetRelayAdmissionConfig(previous) })
+	config := previous
+	config.BodyReadGrace, config.BodyReadMinBytesPerSec = 50*time.Millisecond, 1<<20
+	SetRelayAdmissionConfig(config)
+
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.POST("/upload", func(c *gin.Context) {
+		storage, err := GetBodyStorage(c)
+		if err != nil {
+			c.String(RequestBodyErrorStatus(err), err.Error())
+			return
+		}
+		// Past the grace period: a deadline left on the connection would
+		// have ended the request by now.
+		time.Sleep(4 * config.BodyReadGrace)
+		if c.Request.Context().Err() != nil {
+			c.String(http.StatusInternalServerError, "request ended after its body was read")
+			return
+		}
+		c.String(http.StatusOK, "%d", storage.Size())
+	})
+	server := httptest.NewServer(engine)
+	t.Cleanup(server.Close)
+
+	send := func(t *testing.T, declared int, body string) *http.Response {
+		t.Helper()
+		conn, err := net.Dial("tcp", server.Listener.Addr().String())
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = conn.Close() })
+		_, err = fmt.Fprintf(conn, "POST /upload HTTP/1.1\r\nHost: gateway\r\nContent-Length: %d\r\n\r\n%s", declared, body)
+		require.NoError(t, err)
+		response, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = response.Body.Close() })
+		return response
+	}
+
+	t.Run("stalled", func(t *testing.T) {
+		response := send(t, 1000, "only the beginning")
+		assert.Equal(t, http.StatusRequestTimeout, response.StatusCode)
+		message, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
+		assert.Equal(t, ErrRequestBodyTooSlow.Error(), string(message))
+	})
+
+	t.Run("complete", func(t *testing.T) {
+		response := send(t, 4, "body")
+		assert.Equal(t, http.StatusOK, response.StatusCode)
+		size, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
+		assert.Equal(t, "4", string(size))
+	})
+}

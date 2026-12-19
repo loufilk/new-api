@@ -1,6 +1,8 @@
 package performance_setting
 
 import (
+	"time"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
 )
@@ -34,6 +36,10 @@ type PerformanceSetting struct {
 	// ArrearsRejectThreshold 同一用户 10 秒内因账户无可用资金被拒绝的请求数达到该值后，
 	// 后续请求不再读取请求体直接拒绝；0 表示关闭
 	ArrearsRejectThreshold int `json:"arrears_reject_threshold"`
+	// BodyReadGraceSeconds / BodyReadMinRateKB 请求体上传的时限：宽限秒数加上
+	// 已收字节按最低速率（KB/s）所需的时间，超时返回 408；最低速率为 0 表示不限制
+	BodyReadGraceSeconds int `json:"body_read_grace_seconds"`
+	BodyReadMinRateKB    int `json:"body_read_min_rate_kb"`
 }
 
 // 默认配置
@@ -50,6 +56,8 @@ var performanceSetting = PerformanceSetting{
 
 	MonitorGoMemoryThreshold: 85,
 	ArrearsRejectThreshold:   20,
+	BodyReadGraceSeconds:     30,
+	BodyReadMinRateKB:        32,
 }
 
 func init() {
@@ -81,6 +89,8 @@ func syncToCommon() {
 
 	common.SetRelayAdmissionConfig(common.RelayAdmissionConfig{
 		ArrearsRejectThreshold: performanceSetting.ArrearsRejectThreshold,
+		BodyReadGrace:          time.Duration(max(performanceSetting.BodyReadGraceSeconds, 0)) * time.Second,
+		BodyReadMinBytesPerSec: int64(performanceSetting.BodyReadMinRateKB) << 10,
 	})
 }
 

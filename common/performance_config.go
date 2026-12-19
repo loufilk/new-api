@@ -1,6 +1,9 @@
 package common
 
-import "sync/atomic"
+import (
+	"sync/atomic"
+	"time"
+)
 
 // PerformanceMonitorConfig 性能监控配置
 type PerformanceMonitorConfig struct {
@@ -44,12 +47,21 @@ type RelayAdmissionConfig struct {
 	// for an exhausted account within ten seconds before further ones are
 	// refused without reading their bodies. Zero turns the guard off.
 	ArrearsRejectThreshold int
+	// BodyReadGrace and BodyReadMinBytesPerSec bound the upload of a request
+	// body: it may take the grace period plus the time its bytes need at the
+	// minimum rate. A rate of zero does not bound it.
+	BodyReadGrace          time.Duration
+	BodyReadMinBytesPerSec int64
 }
 
 var relayAdmissionConfig atomic.Value
 
 func init() {
-	relayAdmissionConfig.Store(RelayAdmissionConfig{ArrearsRejectThreshold: 20})
+	relayAdmissionConfig.Store(RelayAdmissionConfig{
+		ArrearsRejectThreshold: 20,
+		BodyReadGrace:          30 * time.Second,
+		BodyReadMinBytesPerSec: 32 << 10,
+	})
 }
 
 func GetRelayAdmissionConfig() RelayAdmissionConfig {
