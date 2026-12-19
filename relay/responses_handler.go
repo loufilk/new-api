@@ -20,6 +20,9 @@ import (
 )
 
 func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types.NewAPIError) {
+	if info.RequestPayloadReleased {
+		return types.NewError(relaycommon.ErrRequestPayloadReleased, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+	}
 	var responsesReq *dto.OpenAIResponsesRequest
 	switch req := info.Request.(type) {
 	case *dto.OpenAIResponsesRequest:
@@ -57,6 +60,7 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 	defer closer.Close()
 
 	var httpResp *http.Response
+	info.ReleaseBuiltRequestPayload()
 	resp, err := adaptor.DoRequest(c, info, requestBody)
 	if err != nil {
 		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)

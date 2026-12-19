@@ -57,6 +57,9 @@ type RelayAdmissionConfig struct {
 	// the users it names, by ID. It is read, never written, once stored.
 	UserMaxInFlight          int
 	UserMaxInFlightOverrides map[int]int
+	// ReleaseRequestPayload lets the relay drop the decoded messages of a
+	// large request once its upstream body is built.
+	ReleaseRequestPayload bool
 }
 
 var relayAdmissionConfig atomic.Value
@@ -66,6 +69,7 @@ func init() {
 		ArrearsRejectThreshold: 20,
 		BodyReadGrace:          30 * time.Second,
 		BodyReadMinBytesPerSec: 32 << 10,
+		ReleaseRequestPayload:  true,
 	})
 }
 

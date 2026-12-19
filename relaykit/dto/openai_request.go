@@ -1122,6 +1122,20 @@ type WebSearchOptions struct {
 	UserLocation      json.RawMessage `json:"user_location,omitempty"`
 }
 
+func (r *GeneralOpenAIRequest) WithoutPayload() Request {
+	slim := *r
+	slim.Messages, slim.Tools = nil, nil
+	slim.Prompt, slim.Prefix, slim.Suffix, slim.Input = nil, nil, nil, nil
+	slim.Functions = nil
+	return &slim
+}
+
+func (r *OpenAIResponsesRequest) WithoutPayload() Request {
+	slim := *r
+	slim.Input, slim.Instructions, slim.Tools = nil, nil, nil
+	return &slim
+}
+
 // https://platform.openai.com/docs/api-reference/responses/create
 type OpenAIResponsesRequest struct {
 	Model   string          `json:"model"`

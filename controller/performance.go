@@ -93,6 +93,8 @@ type PerformanceConfig struct {
 	BodyReadMinRateKB    int `json:"body_read_min_rate_kb"`
 	// UserMaxInflight 单用户在途请求上限，0 为不限
 	UserMaxInflight int `json:"user_max_inflight"`
+	// ReleaseRequestPayloadEnabled 大请求发往上游后是否释放已解码的 messages / input / tools
+	ReleaseRequestPayloadEnabled bool `json:"release_request_payload_enabled"`
 }
 
 // GetPerformanceStats 获取性能统计信息
@@ -129,6 +131,8 @@ func GetPerformanceStats(c *gin.Context) {
 		BodyReadGraceSeconds:     int(admission.BodyReadGrace / time.Second),
 		BodyReadMinRateKB:        int(admission.BodyReadMinBytesPerSec >> 10),
 		UserMaxInflight:          admission.UserMaxInFlight,
+
+		ReleaseRequestPayloadEnabled: admission.ReleaseRequestPayload,
 	}
 
 	// 获取磁盘空间信息
