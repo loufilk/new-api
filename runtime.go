@@ -140,6 +140,7 @@ func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balance
 	service.StartFundedLaneRuntimeWorkers(app.workers)
 	app.workers.Go("websocket-invalidation", func(schedule, _ context.Context) { wsmanager.RunSubscriber(schedule) })
 	app.workers.Go("system-monitor", common.RunSystemMonitor)
+	app.workers.Go("gc-heap-floor", common.RunGCHeapFloor)
 	app.workers.Go("performance-flush", perfmetrics.RunFlush)
 	if common.SyncFrequency > 0 {
 		app.workers.Go("authorization-policy-sync", func(schedule, work context.Context) {
