@@ -397,6 +397,63 @@ func TestOutboundMemoryStorageAdmissionAndWindow(t *testing.T) {
 	})
 }
 
+func TestOutboundMemoryReleaseSentBeforeFirstReadKeepsBodyReadable(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() { SetDiskCacheConfig(previous) })
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled:                   true,
+		ThresholdMB:               0,
+		MaxSizeMB:                 32,
+		Path:                      t.TempDir(),
+		MemoryBudgetMB:            8,
+		OutboundBodyReplaySeconds: 2,
+	})
+	payload := bytes.Repeat([]byte("release-before-read-"), 4096)
+	WaitForDiskCacheRemover()
+	before := GetDiskCacheStats()
+	storage, err := CreateOutboundBodyStorage(payload)
+	require.NoError(t, err)
+	body := NewOwnedReplayableBodyReader(storage).(*replayableBodyReader)
+	body.ReleaseSent()
+	assert.Equal(t, before.CurrentMemoryUsageBytes+int64(len(payload)), GetDiskCacheStats().CurrentMemoryUsageBytes)
+
+	got, err := io.ReadAll(body)
+	require.NoError(t, err)
+	assert.Equal(t, payload, got)
+	require.NoError(t, storage.Close())
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+}
+
+func TestOutboundMemoryReleaseSentWithOpenCursorKeepsRemainingReadsWorking(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() { SetDiskCacheConfig(previous) })
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled:                   true,
+		ThresholdMB:               0,
+		MaxSizeMB:                 32,
+		Path:                      t.TempDir(),
+		MemoryBudgetMB:            8,
+		OutboundBodyReplaySeconds: 2,
+	})
+	payload := bytes.Repeat([]byte("release-open-cursor-"), 4096)
+	WaitForDiskCacheRemover()
+	before := GetDiskCacheStats()
+	storage, err := CreateOutboundBodyStorage(payload)
+	require.NoError(t, err)
+	body := NewOwnedReplayableBodyReader(storage).(*replayableBodyReader)
+	prefix := make([]byte, len(payload)/3)
+	_, err = io.ReadFull(body, prefix)
+	require.NoError(t, err)
+	body.ReleaseSent()
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+
+	rest, err := io.ReadAll(body)
+	require.NoError(t, err)
+	assert.Equal(t, payload[len(prefix):], rest)
+	require.NoError(t, storage.Close())
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+}
+
 type cappedBodyReader struct {
 	reader io.Reader
 	limit  int

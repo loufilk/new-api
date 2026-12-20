@@ -802,15 +802,18 @@ func (r *replayableBodyReader) NewReader() (io.ReadCloser, error) {
 // has read the body to its end. Call it when the upstream has answered: the
 // transport replays a body only before it returns a response, so nothing reads
 // the storage again and its payload need not stay in memory, or on disk, for
-// as long as the response streams. An owned outbound memory body can release
-// here even when the upstream stopped reading early. A replay cursor already
-// open keeps working either way.
+// as long as the response streams. A body not yet read to its end keeps its
+// storage when no cursor has opened, because closing it would fail the read
+// still to come and abort the request. A replay cursor already open keeps
+// working after release.
 func (r *replayableBodyReader) ReleaseSent() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.owned {
 		if outbound, ok := r.storage.(interface{ releaseOutboundBody() }); ok {
-			outbound.releaseOutboundBody()
+			if r.ended || r.closed || r.cursor != nil {
+				outbound.releaseOutboundBody()
+			}
 			return
 		}
 	}
