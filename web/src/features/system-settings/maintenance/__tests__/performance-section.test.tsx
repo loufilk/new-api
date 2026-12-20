@@ -34,6 +34,7 @@ const GB = 1024 * MB
 type FixtureProps = {
   monitorEnabled: boolean
   releaseRequestPayload?: boolean
+  bodyMemoryFirst?: boolean
 }
 
 function Fixture(props: FixtureProps) {
@@ -60,6 +61,8 @@ function Fixture(props: FixtureProps) {
             'performance_setting.arrears_reject_threshold': 20,
             'performance_setting.release_request_payload_enabled':
               props.releaseRequestPayload ?? true,
+            'performance_setting.body_memory_first_enabled':
+              props.bodyMemoryFirst ?? true,
           }}
         />
       </SettingsPageProvider>
@@ -67,7 +70,11 @@ function Fixture(props: FixtureProps) {
   )
 }
 
-function renderSection(monitorEnabled = true, releaseRequestPayload?: boolean) {
+function renderSection(
+  monitorEnabled = true,
+  releaseRequestPayload?: boolean,
+  bodyMemoryFirst?: boolean
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -76,6 +83,7 @@ function renderSection(monitorEnabled = true, releaseRequestPayload?: boolean) {
       <Fixture
         monitorEnabled={monitorEnabled}
         releaseRequestPayload={releaseRequestPayload}
+        bodyMemoryFirst={bodyMemoryFirst}
       />
     </QueryClientProvider>
   )
@@ -170,6 +178,31 @@ test.each([
 )
 
 test.each([
+  { stored: undefined, checked: true },
+  { stored: false, checked: false },
+])(
+  'memory-first body storage with stored value $stored starts at $checked and saves only the toggled option',
+  async ({ stored, checked }) => {
+    const user = userEvent.setup()
+    renderSection(true, true, stored)
+    const toggle = await screen.findByRole('switch', {
+      name: 'Keep Large Request Bodies in Memory',
+    })
+    if (checked) expect(toggle).toBeChecked()
+    else expect(toggle).not.toBeChecked()
+
+    await user.click(toggle)
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
+    expect(api.put).toHaveBeenCalledWith('/api/option/', {
+      key: 'performance_setting.body_memory_first_enabled',
+      value: !checked,
+    })
+  }
+)
+
+test.each([
   ['Go Memory Threshold (%)', '101', /too big/i],
   ['Go Memory Threshold (%)', '-1', /too small/i],
   ['Request Body Memory Budget (MB)', '-2', /too small/i],
@@ -235,6 +268,29 @@ test('a gateway that reports no budget and no Go memory figures shows the body s
   expect(await screen.findByText('Current Cache Size: 64 MB')).toBeVisible()
   expect(screen.queryByText('Go Memory Usage:')).not.toBeInTheDocument()
   expect(screen.queryByText('GC CPU Usage:')).not.toBeInTheDocument()
+})
+
+test('the disk cache tile shows cumulative writes when the gateway reports them', async () => {
+  mockStats({
+    cache_stats: {
+      ...cacheStats,
+      disk_written_bytes: 16.7 * GB,
+      disk_written_files: 8312,
+    },
+  })
+  renderSection()
+
+  expect(
+    await screen.findByText('Written since start: 16.7 GB in 8,312 files')
+  ).toBeVisible()
+})
+
+test('the disk cache tile omits cumulative writes for an older gateway', async () => {
+  mockStats({ cache_stats: cacheStats })
+  renderSection()
+
+  await screen.findByText('Request Body Disk Cache')
+  expect(screen.queryByText(/Written since start/)).not.toBeInTheDocument()
 })
 
 test('with GOMEMLIMIT set, the memory tile shows Go memory as a share of the limit and the GC CPU share', async () => {

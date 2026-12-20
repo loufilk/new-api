@@ -43,6 +43,7 @@ export const perfSchema = z.object({
     user_max_inflight: z.coerce.number().int().min(0),
     arrears_reject_threshold: z.coerce.number().int().min(0),
     release_request_payload_enabled: z.boolean(),
+    body_memory_first_enabled: z.boolean(),
   }),
 })
 
@@ -65,6 +66,7 @@ export type FlatPerfDefaults = {
   'performance_setting.user_max_inflight': number
   'performance_setting.arrears_reject_threshold': number
   'performance_setting.release_request_payload_enabled': boolean
+  'performance_setting.body_memory_first_enabled': boolean
 }
 
 export const buildFormDefaults = (
@@ -97,6 +99,8 @@ export const buildFormDefaults = (
       defaults['performance_setting.arrears_reject_threshold'],
     release_request_payload_enabled:
       defaults['performance_setting.release_request_payload_enabled'],
+    body_memory_first_enabled:
+      defaults['performance_setting.body_memory_first_enabled'],
   },
 })
 
@@ -133,6 +137,8 @@ export const normalizeFormValues = (
     values.performance_setting.arrears_reject_threshold,
   'performance_setting.release_request_payload_enabled':
     values.performance_setting.release_request_payload_enabled,
+  'performance_setting.body_memory_first_enabled':
+    values.performance_setting.body_memory_first_enabled,
 })
 
 export function formatBytes(bytes: number, decimals = 2): string {
@@ -159,6 +165,8 @@ export type PerformanceStats = {
     memory_cache_hits: number
     /** Budget for request bodies held in memory, bytes; 0 = unlimited. */
     memory_budget_bytes?: number
+    disk_written_bytes?: number
+    disk_written_files?: number
   }
   disk_space_info?: {
     total: number

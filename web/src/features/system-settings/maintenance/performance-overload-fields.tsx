@@ -126,7 +126,7 @@ export function OverloadProtectionFields(props: OverloadProtectionFieldsProps) {
           name='performance_setting.body_memory_budget_mb'
           label={t('Request Body Memory Budget (MB)')}
           description={t(
-            'Most memory that request bodies may hold. Over it, a body goes to the disk cache if that is enabled; otherwise the request is refused with 503. 0 sets it automatically (a quarter of the memory limit); -1 removes the limit.'
+            'Most memory that request bodies may hold. Over it, a body goes to the disk cache if that is enabled; otherwise the request is refused with 503. 0 sets it automatically (half of GOMEMLIMIT, or a quarter of the container memory limit when GOMEMLIMIT is not set); -1 removes the limit.'
           )}
           min={-1}
         />
@@ -167,6 +167,22 @@ export function OverloadProtectionFields(props: OverloadProtectionFieldsProps) {
           min={0}
         />
       </div>
+
+      <FormField
+        control={props.control}
+        name='performance_setting.body_memory_first_enabled'
+        render={({ field }) => (
+          <SettingsSwitchField
+            controlId='body-memory-first-enabled'
+            label={t('Keep Large Request Bodies in Memory')}
+            description={t(
+              'Request bodies at or above the disk cache threshold stay in memory while the request body memory budget has room and go to the disk cache only when it has none; when off, every such body is written to the disk cache. It has an effect only with the disk cache enabled and a memory budget in force (not -1).'
+            )}
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
+        )}
+      />
 
       <FormField
         control={props.control}

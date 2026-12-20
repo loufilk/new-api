@@ -99,7 +99,8 @@ var ErrBodyMemoryExhausted = errors.New("request body memory is exhausted")
 //     outbound data. Total-usage limits therefore stop large inbound bodies
 //     first and do not refuse outbound bodies because of them. A slow upload
 //     holds its reservation until the 408 cutoff from body_read_grace_seconds
-//     and body_read_min_rate_kb, and factor-eight growth limits heap to bytes sent.
+//     and body_read_min_rate_kb, and the allocation of a declared large body
+//     is at most eight times the bytes it has sent.
 //   - The automatic value is half of GOMEMLIMIT, leaving 35% under the default
 //     85% monitor_go_memory_threshold for non-body memory, above the measured
 //     0.7 GiB at 7,400 in-flight requests. Without GOMEMLIMIT, collection can
