@@ -218,6 +218,13 @@ type reportJob struct {
 	taskURL  string
 }
 
+// NeedsClientBodyAfterResponse reports whether the request's plugin plan may
+// read the stored client body after the upstream response finishes.
+func NeedsClientBodyAfterResponse(c *gin.Context) bool {
+	plan := planOf(c)
+	return plan != nil && plan.response != nil
+}
+
 // Report hands a finished relay request to the report hooks of its plan:
 // once, after the client has the response and the request has settled,
 // whether it succeeded or failed. It copies what the record needs and queues

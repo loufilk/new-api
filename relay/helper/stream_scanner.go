@@ -329,7 +329,11 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 					sr.Stop(nil)
 					return
 				}
+				sizeBefore := c.Writer.Size()
 				dataHandler(data, sr)
+				if c.Writer.Size() > max(sizeBefore, 0) {
+					info.ReleaseClientBodyEarly(c)
+				}
 				if sr.IsStopped() {
 					writesStopped = true
 				}

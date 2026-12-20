@@ -804,10 +804,23 @@ func (r *replayableBodyReader) ReleaseSent() {
 			}
 			return
 		}
+		if r.ended {
+			_ = r.storage.Close()
+		}
+		return
 	}
-	if r.owned && r.ended {
-		_ = r.storage.Close()
+	if r.ended && r.cursor != nil {
+		_ = r.cursor.Close()
+		r.cursor = nil
 	}
+}
+
+// ClientBodyPending reports whether this reader borrows a shared (not-owned)
+// storage that has not been read to EOF yet.
+func (r *replayableBodyReader) ClientBodyPending() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.owned && !r.ended
 }
 
 // NewReplayableBodyReader returns a request body over storage with its own

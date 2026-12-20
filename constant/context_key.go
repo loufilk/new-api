@@ -35,6 +35,9 @@ const (
 	// record the request as failed, but must not append a JSON HTTP error or retry
 	// after partial output has reached the client.
 	ContextKeyStreamErrorHandled ContextKey = "stream_error_handled"
+	// ContextKeyClientBodyReleased marks a streaming request whose stored client
+	// body was closed early once the first real event reached the client.
+	ContextKeyClientBodyReleased ContextKey = "client_body_released"
 
 	/* token related keys */
 	ContextKeyTokenUnlimited          ContextKey = "token_unlimited_quota"

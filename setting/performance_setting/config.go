@@ -53,6 +53,8 @@ type PerformanceSetting struct {
 	// ReleaseRequestPayloadEnabled 大请求（超过 1MB）的上游请求体构建完成后，释放已解码的
 	// messages / input / tools；重试时从保存的请求体重新解码
 	ReleaseRequestPayloadEnabled bool `json:"release_request_payload_enabled"`
+	// ClientBodyEarlyReleaseEnabled 流式响应向客户端写出首个事件后，提前释放已保存的客户端请求体
+	ClientBodyEarlyReleaseEnabled bool `json:"client_body_early_release_enabled"`
 	// SpeedBillingInboxGroupCommitMs groups durable speed-billing inserts for a
 	// short window; zero keeps one insert per request.
 	SpeedBillingInboxGroupCommitMs int `json:"speed_billing_inbox_group_commit_ms"`
@@ -80,8 +82,9 @@ var performanceSetting = PerformanceSetting{
 	BodyReadGraceSeconds:     30,
 	BodyReadMinRateKB:        32,
 
-	ReleaseRequestPayloadEnabled: true,
-	SpeedBillingSettleLingerMs:   0,
+	ReleaseRequestPayloadEnabled:  true,
+	ClientBodyEarlyReleaseEnabled: false,
+	SpeedBillingSettleLingerMs:    0,
 }
 
 func init() {
@@ -130,6 +133,7 @@ func syncToCommon() {
 		UserMaxInFlight:          performanceSetting.UserMaxInflight,
 		UserMaxInFlightOverrides: overrides,
 		ReleaseRequestPayload:    performanceSetting.ReleaseRequestPayloadEnabled,
+		ClientBodyEarlyRelease:   performanceSetting.ClientBodyEarlyReleaseEnabled,
 	})
 	common.SetSpeedBillingPerformanceConfig(common.SpeedBillingPerformanceConfig{
 		InboxGroupCommitMs: performanceSetting.SpeedBillingInboxGroupCommitMs,
