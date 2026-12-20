@@ -12,8 +12,17 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+const (
+	TokenRoutingMetricBatchSize = 256
+	// Keep in sync with TokenRoutingMetric.ModelName (size:128) and Group (size:64).
+	TokenRoutingMetricMaxModelNameLen = 128
+	TokenRoutingMetricMaxGroupLen     = 64
+)
+
 // TokenRoutingMetric contains aggregate route health only: no user, key,
 // prompt, response, URL or upstream credential. It is not an accounting fact.
+// Column sizes on ModelName and Group must match TokenRoutingMetricMaxModelNameLen
+// and TokenRoutingMetricMaxGroupLen.
 type TokenRoutingMetric struct {
 	ID             int    `gorm:"primaryKey"`
 	ChannelID      int    `gorm:"uniqueIndex:idx_token_route_bucket,priority:1"`
@@ -40,6 +49,35 @@ func RecordTokenRoutingMetric(ctx context.Context, channelID int, modelName, gro
 			"total_latency_ms": gorm.Expr("token_routing_metrics.total_latency_ms + ?", row.TotalLatencyMs),
 		}),
 	}).Create(&row).Error
+}
+
+func RecordTokenRoutingMetrics(ctx context.Context, rows []TokenRoutingMetric) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	valid := make([]TokenRoutingMetric, 0, len(rows))
+	for _, row := range rows {
+		if row.ChannelID <= 0 || row.ModelName == "" || row.Group == "" || row.Group == "auto" || row.RequestCount <= 0 || row.SuccessCount < 0 || row.TotalLatencyMs < 0 {
+			continue
+		}
+		valid = append(valid, row)
+	}
+	if len(valid) == 0 {
+		return nil
+	}
+	db := DB.WithContext(ctx).Session(&gorm.Session{SkipDefaultTransaction: true})
+	assignments := make(map[string]any, 3)
+	for _, column := range []string{"request_count", "success_count", "total_latency_ms"} {
+		if db.Dialector.Name() == "mysql" {
+			assignments[column] = gorm.Expr(column + " + VALUES(" + column + ")")
+		} else {
+			assignments[column] = gorm.Expr("token_routing_metrics." + column + " + excluded." + column)
+		}
+	}
+	return db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "channel_id"}, {Name: "model_name"}, {Name: "group"}, {Name: "bucket_ts"}},
+		DoUpdates: clause.Assignments(assignments),
+	}).CreateInBatches(&valid, TokenRoutingMetricBatchSize).Error
 }
 
 func GetTokenRoutingMetrics(ctx context.Context, modelName string, groups []string) ([]TokenRoutingMetric, error) {
