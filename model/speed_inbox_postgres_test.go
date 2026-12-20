@@ -22,6 +22,11 @@ func inboxFixture(t *testing.T) (*speedInbox, speedBillingFixture) {
 	t.Cleanup(func() {
 		require.NoError(t, DB.Exec("DELETE FROM speed_billing_inbox WHERE user_id=?", f.user.Id).Error)
 	})
+	// Claims in these tests are immediate; the settle linger and the group
+	// commit window are set by the tests that exercise them.
+	previous := common.GetSpeedBillingPerformanceConfig()
+	common.SetSpeedBillingPerformanceConfig(common.SpeedBillingPerformanceConfig{})
+	t.Cleanup(func() { common.SetSpeedBillingPerformanceConfig(previous) })
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0700))
 	t.Setenv("SQL_DSN", os.Getenv("TEST_MODEL_POSTGRES_DSN"))
