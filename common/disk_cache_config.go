@@ -221,12 +221,6 @@ func GetDiskCacheStats() DiskCacheStats {
 	return stats
 }
 
-// IncrementDiskFiles 增加磁盘文件计数
-func IncrementDiskFiles(size int64) {
-	atomic.AddInt64(&diskCacheStats.ActiveDiskFiles, 1)
-	atomic.AddInt64(&diskCacheStats.CurrentDiskUsageBytes, size)
-}
-
 func recordDiskCacheBytesWritten(size int) {
 	if size > 0 {
 		atomic.AddInt64(&diskCacheStats.DiskWrittenBytes, int64(size))

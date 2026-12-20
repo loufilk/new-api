@@ -1,7 +1,9 @@
 package common
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +13,10 @@ import (
 
 	"github.com/google/uuid"
 )
+
+// ErrDiskCacheFull is returned when a disk cache write cannot reserve space
+// within DiskCacheMaxSizeMB.
+var ErrDiskCacheFull = errors.New("disk cache capacity exceeded")
 
 const diskCacheRemovalQueueSize = 64
 
@@ -171,9 +177,50 @@ func WriteDiskCacheFile(cacheType DiskCacheType, data []byte) (string, error) {
 	return filePath, nil
 }
 
-// WriteDiskCacheFileString 写入字符串到磁盘缓存文件
-func WriteDiskCacheFileString(cacheType DiskCacheType, data string) (string, error) {
-	return WriteDiskCacheFile(cacheType, []byte(data))
+// WriteReservedDiskCacheFile reserves space under DiskCacheMaxSizeMB, writes
+// data to a new cache file, and accounts for the active file. On success, the
+// caller must invoke release once when removing the file. If the reservation
+// is refused, it returns ErrDiskCacheFull without creating a file. On failure
+// after reservation, it releases the reserved bytes and removes any partial file.
+func WriteReservedDiskCacheFile(cacheType DiskCacheType, data []byte) (filePath string, release func(), err error) {
+	size := int64(len(data))
+	if !reserveDiskCacheBytes(size) {
+		return "", nil, ErrDiskCacheFull
+	}
+	filePath, file, err := CreateDiskCacheFile(cacheType)
+	if err != nil {
+		releaseDiskCacheBytes(size)
+		return "", nil, err
+	}
+	cleanup := func(err error) (string, func(), error) {
+		releaseDiskCacheBytes(size)
+		_ = file.Close()
+		_ = os.Remove(filePath)
+		return "", nil, err
+	}
+
+	n, err := writeDiskStorageFile(file, data)
+	recordDiskCacheBytesWritten(n)
+	if err != nil {
+		return cleanup(fmt.Errorf("failed to write cache file: %w", err))
+	}
+	if n != len(data) {
+		return cleanup(io.ErrShortWrite)
+	}
+	if err := file.Close(); err != nil {
+		releaseDiskCacheBytes(size)
+		_ = os.Remove(filePath)
+		return "", nil, fmt.Errorf("failed to close cache file: %w", err)
+	}
+
+	incrementDiskFileCount()
+	var released atomic.Bool
+	release = func() {
+		if released.CompareAndSwap(false, true) {
+			DecrementDiskFiles(size)
+		}
+	}
+	return filePath, release, nil
 }
 
 // ReadDiskCacheFile 读取磁盘缓存文件
