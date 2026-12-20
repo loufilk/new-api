@@ -81,6 +81,7 @@ var performanceSetting = PerformanceSetting{
 	BodyReadMinRateKB:        32,
 
 	ReleaseRequestPayloadEnabled: true,
+	SpeedBillingSettleLingerMs:   250,
 }
 
 func init() {
