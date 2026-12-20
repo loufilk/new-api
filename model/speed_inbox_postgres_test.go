@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -30,6 +31,24 @@ func inboxFixture(t *testing.T) (*speedInbox, speedBillingFixture) {
 	require.NoError(t, err)
 	t.Cleanup(q.close)
 	return q, f
+}
+
+func TestSpeedInboxPoolKeepsConnectionsIdleAtItsMaximum(t *testing.T) {
+	q, _ := inboxFixture(t)
+	pool, err := q.db.DB()
+	require.NoError(t, err)
+	maximum := pool.Stats().MaxOpenConnections
+	connections := make([]*sql.Conn, maximum)
+	for i := range connections {
+		connections[i], err = pool.Conn(t.Context())
+		require.NoError(t, err)
+	}
+	for _, connection := range connections {
+		require.NoError(t, connection.Close())
+	}
+	stats := pool.Stats()
+	require.Zero(t, stats.MaxIdleClosed)
+	require.Equal(t, maximum, stats.OpenConnections)
 }
 
 func runSpeedInboxGroupCommitModes(t *testing.T, body func(*testing.T)) {

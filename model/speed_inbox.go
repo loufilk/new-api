@@ -72,8 +72,9 @@ func openSpeedInbox(ctx context.Context, cfg common.SpeedBillingConfig, consume 
 		q.close()
 		return nil, err
 	}
-	pool.SetMaxOpenConns(6)
-	pool.SetMaxIdleConns(3)
+	const maxConnections = 6
+	pool.SetMaxOpenConns(maxConnections)
+	pool.SetMaxIdleConns(maxConnections)
 	pool.SetConnMaxLifetime(5 * time.Minute)
 	check, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
