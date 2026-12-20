@@ -23,6 +23,8 @@ var userInFlight = struct {
 // the gateway with uploads and open streams, which is what requests per
 // minute do not measure: on 2026-12-19 one account held nine in ten of ten
 // thousand requests in progress. The request over the limit is answered 429.
+// The count is per process, so with N instances behind a load balancer a user
+// can hold up to N times the limit. A shared counter is not implemented.
 func UserInFlightLimit() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		userID := c.GetInt("id")

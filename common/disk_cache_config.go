@@ -20,6 +20,12 @@ type DiskCacheConfig struct {
 	// MB. Zero derives the limit from the process memory limit; a negative
 	// value removes it.
 	MemoryBudgetMB int
+	// OutboundBodyReplaySeconds keeps an outbound memory body available for
+	// transport replay after its first send. Zero keeps disk-backed behavior.
+	OutboundBodyReplaySeconds int
+	// MemoryFirst admits bodies at or above the disk threshold to memory when
+	// the large-body admission limit has room.
+	MemoryFirst bool
 }
 
 // 全局磁盘缓存配置
@@ -77,14 +83,35 @@ func GetDiskCachePath() string {
 // memory budget nor can go to the disk cache.
 var ErrBodyMemoryExhausted = errors.New("request body memory is exhausted")
 
-// automaticBodyMemoryBudget is a quarter of the memory the process may use:
-// GOMEMLIMIT when it is set, else the container limit. Bodies are held along
-// with what is decoded from them and built for the upstream, so a larger share
-// would let in-flight requests alone carry the heap to the limit, where the
-// collector runs without pause. Zero means no limit is known.
+// Body memory admission policy.
+//   - Count every inbound and outbound body held in memory, including uploads
+//     in progress. Memory-first checks a declared large body against its whole
+//     length, while reservation follows bytes received; a declaration alone
+//     holds at most the initial 64 KiB allocation.
+//   - A body below the threshold, or any inbound body when memory-first does
+//     not apply, uses the whole budget, then the disk cache when enabled and
+//     available, else 503 with Retry-After. A large inbound body under
+//     memory-first uses budget-budget/16, then the disk cache as before,
+//     when memory-first is disabled. An outbound
+//     body uses the whole budget under memory-first and three quarters otherwise,
+//     then the disk cache. Bytes already in memory are charged past the limit.
+//   - Outbound bodies last only for the replay window, large inbound bodies for
+//     the whole request, so the avoided disk write costs less memory-time for
+//     outbound data. Total-usage limits therefore stop large inbound bodies
+//     first and do not refuse outbound bodies because of them. A slow upload
+//     holds what it has reserved so far until the 408 cutoff from
+//     body_read_grace_seconds and body_read_min_rate_kb. Reservation equals
+//     allocation for memory bodies: a declared large body grows by factor
+//     eight while its buffer is below 1 MiB, then doubles, holding at most
+//     eight times what it has sent up to about 4 MiB and at most twice beyond.
+//   - The automatic value is half of GOMEMLIMIT, leaving 35% under the default
+//     85% monitor_go_memory_threshold for non-body memory, above the measured
+//     0.7 GiB at 7,400 in-flight requests. Without GOMEMLIMIT, collection can
+//     reach twice live heap, so the container fallback is a quarter. The GC heap
+//     floor is a quarter and remains below this budget.
 var automaticBodyMemoryBudget = sync.OnceValue(func() int64 {
 	if limit := goMemoryLimit(); limit > 0 {
-		return int64(limit / 4)
+		return int64(limit / 2)
 	}
 	if limit, ok := newContainerUsage().memoryLimit(); ok {
 		return int64(limit / 4)
@@ -113,19 +140,35 @@ func bodyMemoryFits(size int64) bool {
 	return budget <= 0 || atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)+size <= budget
 }
 
-// reserveBodyMemory charges size bytes to the budget, or charges nothing and
-// reports false when they do not fit.
-func reserveBodyMemory(size int64) bool {
-	budget := GetBodyMemoryBudgetBytes()
+func bodyMemoryFirstEnabled() bool {
+	config := GetDiskCacheConfig()
+	return config.Enabled && config.MemoryFirst && GetBodyMemoryBudgetBytes() > 0
+}
+
+func largeBodyMemoryLimit(budget int64) int64 {
+	return budget - budget/16
+}
+
+func reserveBodyMemoryWithLimit(size, limit int64) bool {
+	if size <= 0 {
+		return true
+	}
 	for {
 		current := atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)
-		if budget > 0 && current+size > budget {
+		if limit > 0 && current+size > limit {
 			return false
 		}
 		if atomic.CompareAndSwapInt64(&diskCacheStats.CurrentMemoryUsageBytes, current, current+size) {
 			return true
 		}
 	}
+}
+
+// reserveBodyMemory charges size bytes to the budget, or charges nothing and
+// reports false when they do not fit.
+func reserveBodyMemory(size int64) bool {
+	budget := GetBodyMemoryBudgetBytes()
+	return reserveBodyMemoryWithLimit(size, budget)
 }
 
 func releaseBodyMemory(size int64) {
@@ -152,6 +195,10 @@ type DiskCacheStats struct {
 	DiskCacheThresholdBytes int64 `json:"disk_cache_threshold_bytes"`
 	// 内存中请求体的预算（字节），0 表示不限制
 	MemoryBudgetBytes int64 `json:"memory_budget_bytes"`
+	// 进程启动以来写入缓存文件的数量
+	DiskWrittenFiles int64 `json:"disk_written_files"`
+	// 进程启动以来写入缓存文件的字节数
+	DiskWrittenBytes int64 `json:"disk_written_bytes"`
 }
 
 var diskCacheStats DiskCacheStats
@@ -165,6 +212,8 @@ func GetDiskCacheStats() DiskCacheStats {
 		CurrentMemoryUsageBytes: atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes),
 		DiskCacheHits:           atomic.LoadInt64(&diskCacheStats.DiskCacheHits),
 		MemoryCacheHits:         atomic.LoadInt64(&diskCacheStats.MemoryCacheHits),
+		DiskWrittenFiles:        atomic.LoadInt64(&diskCacheStats.DiskWrittenFiles),
+		DiskWrittenBytes:        atomic.LoadInt64(&diskCacheStats.DiskWrittenBytes),
 		DiskCacheMaxBytes:       GetDiskCacheMaxSizeBytes(),
 		DiskCacheThresholdBytes: GetDiskCacheThresholdBytes(),
 		MemoryBudgetBytes:       GetBodyMemoryBudgetBytes(),
@@ -172,10 +221,10 @@ func GetDiskCacheStats() DiskCacheStats {
 	return stats
 }
 
-// IncrementDiskFiles 增加磁盘文件计数
-func IncrementDiskFiles(size int64) {
-	atomic.AddInt64(&diskCacheStats.ActiveDiskFiles, 1)
-	atomic.AddInt64(&diskCacheStats.CurrentDiskUsageBytes, size)
+func recordDiskCacheBytesWritten(size int) {
+	if size > 0 {
+		atomic.AddInt64(&diskCacheStats.DiskWrittenBytes, int64(size))
+	}
 }
 
 // DecrementDiskFiles 减少磁盘文件计数
@@ -236,7 +285,7 @@ func IncrementMemoryCacheHits() {
 	atomic.AddInt64(&diskCacheStats.MemoryCacheHits, 1)
 }
 
-// ResetDiskCacheStats 重置命中统计信息（不重置当前使用量）
+// ResetDiskCacheStats 重置命中统计信息（不重置当前使用量和进程累计写入量）
 func ResetDiskCacheStats() {
 	atomic.StoreInt64(&diskCacheStats.DiskCacheHits, 0)
 	atomic.StoreInt64(&diskCacheStats.MemoryCacheHits, 0)

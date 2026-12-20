@@ -323,8 +323,5 @@ func recordTokenRoutingOutcome(c *gin.Context, info *relaycommon.RelayInfo, apiE
 	if outcome == perfmetrics.OutcomeIgnored {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 100*time.Millisecond)
-	defer cancel()
-	// A failed observation must never change request delivery or financial state.
-	_ = model.RecordTokenRoutingMetric(ctx, state.AttemptChannelID, common.GetContextKeyString(c, constant.ContextKeyOriginalModel), state.SelectedGroup, outcome == perfmetrics.OutcomeSuccess, time.Since(state.AttemptStartedAt))
+	recordTokenRoutingObservation(state.AttemptChannelID, common.GetContextKeyString(c, constant.ContextKeyOriginalModel), state.SelectedGroup, outcome == perfmetrics.OutcomeSuccess, time.Since(state.AttemptStartedAt))
 }

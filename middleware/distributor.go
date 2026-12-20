@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -383,8 +384,35 @@ type jsonModelKeyCounter struct {
 }
 
 func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
-	for _, current := range data {
+	for i := 0; i < len(data); i++ {
+		current := data[i]
 		if c.inString {
+			if !c.escaped && current != '\\' && current != '"' {
+				rest := data[i:]
+				end := 1
+				for end < len(rest) && end < 8 && rest[end] != '"' && rest[end] != '\\' {
+					end++
+				}
+				if end == 8 {
+					quote := bytes.IndexByte(rest[end:], '"')
+					if quote < 0 {
+						end = len(rest)
+					} else {
+						end += quote
+					}
+					for rest[end-1] == '\\' {
+						end--
+					}
+				}
+				if c.isKey {
+					if c.keyLen < len(c.key) {
+						copy(c.key[c.keyLen:], rest[:min(end, len(c.key)-c.keyLen)])
+					}
+					c.keyLen += end
+				}
+				i += end - 1
+				continue
+			}
 			if c.isKey {
 				if c.keyLen < len(c.key) {
 					c.key[c.keyLen] = current

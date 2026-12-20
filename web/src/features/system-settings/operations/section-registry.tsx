@@ -151,6 +151,8 @@ const OPERATIONS_SECTIONS = [
           'performance_setting.release_request_payload_enabled':
             settings['performance_setting.release_request_payload_enabled'] ??
             true,
+          'performance_setting.body_memory_first_enabled':
+            settings['performance_setting.body_memory_first_enabled'] ?? false,
         }}
       />
     ),

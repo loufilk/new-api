@@ -18,9 +18,14 @@ type PerformanceSetting struct {
 	DiskCacheMaxSizeMB int `json:"disk_cache_max_size_mb"`
 	// DiskCachePath 磁盘缓存目录
 	DiskCachePath string `json:"disk_cache_path"`
-	// BodyMemoryBudgetMB 内存中请求体与上游请求体的总预算（MB）：
-	// 0 按进程内存上限的四分之一自动取值，负数表示不限制
+	// BodyMemoryBudgetMB 内存中请求体与上游请求体的总预算（MB）。小请求体可使用全部预算，
+	// 大请求体保留十六分之一给突发流量，上游请求体可使用全部预算；超出时优先写入磁盘，
+	// 无法写入则拒绝请求。0 按进程限制的一半或容器限制的四分之一自动取值，负数表示不限制。
 	BodyMemoryBudgetMB int `json:"body_memory_budget_mb"`
+	// OutboundBodyReplaySeconds 上游请求体发送完成后保留内存以便传输层重放，0 表示使用磁盘缓存
+	OutboundBodyReplaySeconds int `json:"outbound_body_replay_seconds"`
+	// BodyMemoryFirstEnabled 磁盘阈值以上的请求体有预算时优先保存在内存
+	BodyMemoryFirstEnabled bool `json:"body_memory_first_enabled"`
 
 	// MonitorEnabled 是否启用性能监控
 	MonitorEnabled bool `json:"monitor_enabled"`
@@ -42,20 +47,28 @@ type PerformanceSetting struct {
 	BodyReadGraceSeconds int `json:"body_read_grace_seconds"`
 	BodyReadMinRateKB    int `json:"body_read_min_rate_kb"`
 	// UserMaxInflight 单个用户同时进行中的转发请求数上限，超出返回 429；0 表示不限制。
-	// UserMaxInflightOverrides 按用户 ID 覆盖该上限（如 {"2538": 3000}，值为 0 表示该用户不限制）
+	// UserMaxInflightOverrides 按用户 ID 覆盖该上限（如 {"1001": 3000}，值为 0 表示该用户不限制）
 	UserMaxInflight          int            `json:"user_max_inflight"`
 	UserMaxInflightOverrides map[string]int `json:"user_max_inflight_overrides"`
 	// ReleaseRequestPayloadEnabled 大请求（超过 1MB）的上游请求体构建完成后，释放已解码的
 	// messages / input / tools；重试时从保存的请求体重新解码
 	ReleaseRequestPayloadEnabled bool `json:"release_request_payload_enabled"`
+	// SpeedBillingInboxGroupCommitMs groups durable speed-billing inserts for a
+	// short window; zero keeps one insert per request.
+	SpeedBillingInboxGroupCommitMs int `json:"speed_billing_inbox_group_commit_ms"`
+	// SpeedBillingSettleLingerMs waits before claiming a user's due events so
+	// nearby events can settle in one wallet transaction; zero disables it.
+	SpeedBillingSettleLingerMs int `json:"speed_billing_settle_linger_ms"`
 }
 
 // 默认配置
 var performanceSetting = PerformanceSetting{
-	DiskCacheEnabled:     false,
-	DiskCacheThresholdMB: 10,   // 超过 10MB 使用磁盘缓存
-	DiskCacheMaxSizeMB:   1024, // 最大 1GB 磁盘缓存
-	DiskCachePath:        "",   // 空表示使用系统临时目录
+	DiskCacheEnabled:          false,
+	DiskCacheThresholdMB:      10,   // 超过 10MB 使用磁盘缓存
+	DiskCacheMaxSizeMB:        1024, // 最大 1GB 磁盘缓存
+	DiskCachePath:             "",   // 空表示使用系统临时目录
+	OutboundBodyReplaySeconds: 0,
+	BodyMemoryFirstEnabled:    false,
 
 	MonitorEnabled:         true,
 	MonitorCPUThreshold:    90,
@@ -68,6 +81,7 @@ var performanceSetting = PerformanceSetting{
 	BodyReadMinRateKB:        32,
 
 	ReleaseRequestPayloadEnabled: true,
+	SpeedBillingSettleLingerMs:   0,
 }
 
 func init() {
@@ -85,7 +99,9 @@ func syncToCommon() {
 		MaxSizeMB:   performanceSetting.DiskCacheMaxSizeMB,
 		Path:        performanceSetting.DiskCachePath,
 
-		MemoryBudgetMB: performanceSetting.BodyMemoryBudgetMB,
+		MemoryBudgetMB:            performanceSetting.BodyMemoryBudgetMB,
+		OutboundBodyReplaySeconds: max(performanceSetting.OutboundBodyReplaySeconds, 0),
+		MemoryFirst:               performanceSetting.BodyMemoryFirstEnabled,
 	})
 
 	common.SetPerformanceMonitorConfig(common.PerformanceMonitorConfig{
@@ -114,6 +130,10 @@ func syncToCommon() {
 		UserMaxInFlight:          performanceSetting.UserMaxInflight,
 		UserMaxInFlightOverrides: overrides,
 		ReleaseRequestPayload:    performanceSetting.ReleaseRequestPayloadEnabled,
+	})
+	common.SetSpeedBillingPerformanceConfig(common.SpeedBillingPerformanceConfig{
+		InboxGroupCommitMs: performanceSetting.SpeedBillingInboxGroupCommitMs,
+		SettleLingerMs:     performanceSetting.SpeedBillingSettleLingerMs,
 	})
 }
 

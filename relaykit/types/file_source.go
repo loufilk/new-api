@@ -1,8 +1,10 @@
 package types
 
 import (
+	"errors"
 	"fmt"
 	"image"
+	"io/fs"
 	"os"
 	"strings"
 	"sync"
@@ -206,6 +208,8 @@ func (c *CachedFileData) IsDisk() bool {
 	return c.isDisk
 }
 
+var removeDiskCacheFile = os.Remove
+
 func (c *CachedFileData) Close() error {
 	if !c.isDisk {
 		c.base64Data = ""
@@ -220,13 +224,16 @@ func (c *CachedFileData) Close() error {
 	}
 
 	c.diskClosed = true
+	var err error
 	if c.diskPath != "" {
-		err := os.Remove(c.diskPath)
-		if err == nil && !c.statDecremented && c.OnClose != nil {
-			c.OnClose(c.DiskSize)
-			c.statDecremented = true
+		err = removeDiskCacheFile(c.diskPath)
+		if errors.Is(err, fs.ErrNotExist) {
+			err = nil
 		}
-		return err
 	}
-	return nil
+	if !c.statDecremented && c.OnClose != nil {
+		c.OnClose(c.DiskSize)
+		c.statDecremented = true
+	}
+	return err
 }

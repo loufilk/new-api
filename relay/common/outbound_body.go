@@ -4,13 +4,42 @@ import (
 	"io"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 )
+
+// The encoder copies MarshalJSON output into its own result, so these types
+// would allocate each upstream body twice although their methods already return
+// this codec's alias output. Errors and nil pointers fall back to common.Marshal.
+func MarshalOutboundRequest(value any) ([]byte, error) {
+	var request interface {
+		MarshalJSON() ([]byte, error)
+	}
+	switch requestValue := value.(type) {
+	case dto.GeneralOpenAIRequest:
+		request = requestValue
+	case *dto.GeneralOpenAIRequest:
+		if requestValue != nil {
+			request = requestValue
+		}
+	case dto.OpenAIResponsesRequest:
+		request = requestValue
+	case *dto.OpenAIResponsesRequest:
+		if requestValue != nil {
+			request = requestValue
+		}
+	}
+	if request != nil {
+		if data, err := request.MarshalJSON(); err == nil {
+			return data, nil
+		}
+	}
+	return common.Marshal(value)
+}
 
 // NewOutboundJSONBody wraps the already-marshaled upstream request body into a
 // BodyStorage. When disk cache is enabled and the payload exceeds the configured
-// threshold, the data is written to a temp file and the original []byte can be
-// GC'd, significantly reducing the heap residency while waiting for the
-// upstream provider to respond (the dominant cost for large base64 payloads).
+// threshold, a positive outbound replay window first tries a budgeted in-memory
+// body. If that reservation is refused, the existing disk-backed path remains.
 //
 // In memory mode the underlying memoryStorage reuses the same backing array,
 // so this is equivalent to bytes.NewReader(data) in terms of memory usage.
@@ -26,7 +55,7 @@ import (
 // only its cursor; the caller retains ownership of the underlying storage
 // through the separately returned closer.
 func NewOutboundJSONBody(data []byte) (body common.ReplayableBody, closer io.Closer, err error) {
-	storage, err := common.CreateBodyStorage(data)
+	storage, err := common.CreateOutboundBodyStorage(data)
 	if err != nil {
 		return nil, nil, err
 	}

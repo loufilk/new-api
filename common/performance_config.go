@@ -18,6 +18,17 @@ type PerformanceMonitorConfig struct {
 
 var performanceMonitorConfig atomic.Value
 
+// SpeedBillingPerformanceConfig contains request-path tuning knobs for the
+// durable speed-billing inbox. Values are read atomically at their point of
+// use so an option change affects newly accepted work without restarting the
+// process.
+type SpeedBillingPerformanceConfig struct {
+	InboxGroupCommitMs int
+	SettleLingerMs     int
+}
+
+var speedBillingPerformanceConfig atomic.Value
+
 func init() {
 	// 初始化默认配置
 	performanceMonitorConfig.Store(PerformanceMonitorConfig{
@@ -28,6 +39,7 @@ func init() {
 
 		GoMemoryThreshold: 85,
 	})
+	speedBillingPerformanceConfig.Store(SpeedBillingPerformanceConfig{})
 }
 
 // GetPerformanceMonitorConfig 获取性能监控配置
@@ -38,6 +50,17 @@ func GetPerformanceMonitorConfig() PerformanceMonitorConfig {
 // SetPerformanceMonitorConfig 设置性能监控配置
 func SetPerformanceMonitorConfig(config PerformanceMonitorConfig) {
 	performanceMonitorConfig.Store(config)
+}
+
+func GetSpeedBillingPerformanceConfig() SpeedBillingPerformanceConfig {
+	return speedBillingPerformanceConfig.Load().(SpeedBillingPerformanceConfig)
+}
+
+func SetSpeedBillingPerformanceConfig(config SpeedBillingPerformanceConfig) {
+	speedBillingPerformanceConfig.Store(SpeedBillingPerformanceConfig{
+		InboxGroupCommitMs: min(max(config.InboxGroupCommitMs, 0), 50),
+		SettleLingerMs:     min(max(config.SettleLingerMs, 0), 5000),
+	})
 }
 
 // RelayAdmissionConfig holds the limits the relay applies to a request before

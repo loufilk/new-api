@@ -524,6 +524,7 @@ func runApplication(mode string) error {
 		common.SysError(err.Error())
 	}
 	safeToCloseResources = app.Shutdown(srv)
+	common.WaitForDiskCacheRemover()
 	if !safeToCloseResources {
 		return errors.New("runtime shutdown or finalization did not complete")
 	}

@@ -165,7 +165,7 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 			applySystemPromptIfNeeded(c, info, req)
 		}
 
-		jsonData, err := common.Marshal(convertedRequest)
+		jsonData, err := relaycommon.MarshalOutboundRequest(convertedRequest)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeJsonMarshalFailed, types.ErrOptionWithSkipRetry())
 		}

@@ -2,12 +2,53 @@ package common
 
 import (
 	"io"
+	"os"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestNewOutboundJSONBodyUsesBudgetedMemoryForDiskSizedBodies(t *testing.T) {
+	previous := common.GetDiskCacheConfig()
+	t.Cleanup(func() {
+		common.WaitForDiskCacheRemover()
+		common.SetDiskCacheConfig(previous)
+		common.WaitForDiskCacheRemover()
+	})
+
+	payload := make([]byte, 64<<10)
+	common.SetDiskCacheConfig(common.DiskCacheConfig{
+		Enabled:                   true,
+		ThresholdMB:               0,
+		MaxSizeMB:                 32,
+		Path:                      t.TempDir(),
+		MemoryBudgetMB:            8,
+		OutboundBodyReplaySeconds: 2,
+	})
+	before := common.GetDiskCacheStats()
+	body, closer, err := NewOutboundJSONBody(payload)
+	require.NoError(t, err)
+	storage, ok := closer.(common.BodyStorage)
+	require.True(t, ok)
+	assert.False(t, storage.IsDisk())
+	stats := common.GetDiskCacheStats()
+	assert.Equal(t, before.CurrentMemoryUsageBytes+int64(len(payload)), stats.CurrentMemoryUsageBytes)
+	assert.Equal(t, before.ActiveMemoryBuffers+1, stats.ActiveMemoryBuffers)
+	files, err := os.ReadDir(common.GetDiskCacheDir())
+	if os.IsNotExist(err) {
+		files = nil
+		err = nil
+	}
+	require.NoError(t, err)
+	assert.Empty(t, files)
+
+	require.NoError(t, closer.Close())
+	_, err = body.NewReader()
+	require.ErrorIs(t, err, common.ErrStorageClosed)
+	assert.Equal(t, before.CurrentMemoryUsageBytes, common.GetDiskCacheStats().CurrentMemoryUsageBytes)
+}
 
 func TestNewOutboundJSONBody_GetBodyReplaysFullBody(t *testing.T) {
 	t.Parallel()
@@ -137,10 +178,11 @@ func TestNewOutboundJSONBody_GetBodyReadersAreIndependent(t *testing.T) {
 func TestNewOutboundJSONBody_GetBodyReadersAreIndependent_DiskStorage(t *testing.T) {
 	prev := common.GetDiskCacheConfig()
 	common.SetDiskCacheConfig(common.DiskCacheConfig{
-		Enabled:     true,
-		ThresholdMB: 0,
-		MaxSizeMB:   64,
-		Path:        t.TempDir(),
+		Enabled:                   true,
+		ThresholdMB:               0,
+		MaxSizeMB:                 64,
+		Path:                      t.TempDir(),
+		OutboundBodyReplaySeconds: 0,
 	})
 	defer common.SetDiskCacheConfig(prev)
 

@@ -665,6 +665,7 @@
   "loadFromURL: reading response body": "loadFromURL: 读取响应体",
   "manual topup": "管理员补单",
   "memory cache enabled": "已启用内存缓存",
+  "memory limits in MiB (0 = none): container %d, GOMEMLIMIT %d, request bodies %d, GC garbage room %d below %d (0 = off)": "内存限制（MiB，0 = 无）: 容器 %d，GOMEMLIMIT %d，请求体 %d，GC 垃圾空间 %d，上限 %d（0 = 关闭）",
   "midjourney response body: %s": "Midjourney 响应体: %s",
   "model %s is free, skipping pre-consume": "模型 %s 免费，跳过预扣费",
   "model price not found: %s": "未找到模型价格: %s",

@@ -441,6 +441,7 @@ export type OperationsSettings = {
   'performance_setting.user_max_inflight': number
   'performance_setting.arrears_reject_threshold': number
   'performance_setting.release_request_payload_enabled': boolean
+  'performance_setting.body_memory_first_enabled': boolean
   'perf_metrics_setting.enabled': boolean
   'perf_metrics_setting.flush_interval': number
   'perf_metrics_setting.bucket_time': 'hour' | 'minute' | '5min'

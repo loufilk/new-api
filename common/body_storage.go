@@ -90,6 +90,16 @@ func newMemoryStorage(data []byte) *memoryStorage {
 	}
 }
 
+func newReservedMemoryStorage(data []byte, charged int64) *memoryStorage {
+	atomic.AddInt64(&diskCacheStats.ActiveMemoryBuffers, 1)
+	return &memoryStorage{
+		data:    data,
+		reader:  bytes.NewReader(data),
+		size:    int64(len(data)),
+		charged: charged,
+	}
+}
+
 func (m *memoryStorage) Read(p []byte) (n int, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -153,6 +163,91 @@ func (m *memoryStorage) IsDisk() bool {
 	return false
 }
 
+// reserveOutboundBodyMemory lets an outbound body use the whole body budget
+// when memory-first is enabled. An outbound body is held for the replay window,
+// while a large inbound body is held for the whole request, so the same avoided
+// disk write costs far less memory-time. With total-usage limits, large inbound
+// bodies stop first and outbound bodies are never refused because of them.
+func reserveOutboundBodyMemory(size int64) bool {
+	budget := GetBodyMemoryBudgetBytes()
+	if budget <= 0 || size <= 0 {
+		return false
+	}
+	limit := budget/4*3 + budget%4*3/4
+	if bodyMemoryFirstEnabled() {
+		limit = budget
+	}
+	for {
+		current := atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)
+		if current > limit || size > limit-current {
+			return false
+		}
+		if atomic.CompareAndSwapInt64(&diskCacheStats.CurrentMemoryUsageBytes, current, current+size) {
+			return true
+		}
+	}
+}
+
+type outboundMemoryStorage struct {
+	*memoryStorage
+	replayWindow time.Duration
+	timerMu      sync.Mutex
+	timer        *time.Timer
+	released     bool
+}
+
+func newOutboundMemoryStorage(data []byte, replayWindow time.Duration) *outboundMemoryStorage {
+	size := int64(len(data))
+	if !reserveOutboundBodyMemory(size) {
+		return nil
+	}
+	atomic.AddInt64(&diskCacheStats.ActiveMemoryBuffers, 1)
+	return &outboundMemoryStorage{
+		memoryStorage: &memoryStorage{data: data, reader: bytes.NewReader(data), size: size, charged: size},
+		replayWindow:  replayWindow,
+	}
+}
+
+func (s *outboundMemoryStorage) startReplayWindow() {
+	if s.replayWindow <= 0 {
+		return
+	}
+	s.timerMu.Lock()
+	defer s.timerMu.Unlock()
+	if s.timer == nil && !s.released && atomic.LoadInt32(&s.closed) == 0 {
+		s.timer = time.AfterFunc(s.replayWindow, s.expireReplayWindow)
+	}
+}
+
+func (s *outboundMemoryStorage) expireReplayWindow() {
+	s.timerMu.Lock()
+	if s.released || s.timer == nil {
+		s.timerMu.Unlock()
+		return
+	}
+	s.released = true
+	s.timer = nil
+	s.timerMu.Unlock()
+	_ = s.memoryStorage.Close()
+}
+
+func (s *outboundMemoryStorage) releaseOutboundBody() {
+	_ = s.Close()
+}
+
+func (s *outboundMemoryStorage) Close() error {
+	s.timerMu.Lock()
+	timer := s.timer
+	s.timer = nil
+	s.released = true
+	if timer != nil {
+		timer.Stop()
+	}
+	err := s.memoryStorage.Close()
+	s.timerMu.Unlock()
+	return err
+}
+
 // diskStorage 磁盘存储实现
 type diskStorage struct {
 	file     *os.File
@@ -163,32 +258,44 @@ type diskStorage struct {
 	mu       sync.Mutex
 }
 
+var writeDiskStorageFile = func(file *os.File, data []byte) (int, error) {
+	return file.Write(data)
+}
+
 func newDiskStorage(data []byte, cachePath string) (*diskStorage, error) {
+	size := int64(len(data))
+	if !reserveDiskCacheBytes(size) {
+		return nil, &diskReservationError{}
+	}
+
 	// 使用统一的缓存目录管理
 	filePath, file, err := CreateDiskCacheFile(DiskCacheTypeBody)
 	if err != nil {
+		releaseDiskCacheBytes(size)
+		return nil, err
+	}
+	cleanup := func(err error) (*diskStorage, error) {
+		releaseDiskCacheBytes(size)
+		_ = file.Close()
+		_ = os.Remove(filePath)
 		return nil, err
 	}
 
-	// 写入数据。The caller has already checked whether this complete body can
-	// use the cache, so a completed body must still be counted when the cap is
-	// currently unavailable.
-	n, err := file.Write(data)
+	n, err := writeDiskStorageFile(file, data)
+	recordDiskCacheBytesWritten(n)
 	if err != nil {
-		file.Close()
-		os.Remove(filePath)
-		return nil, fmt.Errorf("failed to write to temp file: %w", err)
+		return cleanup(fmt.Errorf("failed to write to temp file: %w", err))
+	}
+	if n != len(data) {
+		return cleanup(io.ErrShortWrite)
 	}
 
 	// 重置文件指针
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		file.Close()
-		os.Remove(filePath)
-		return nil, fmt.Errorf("failed to seek temp file: %w", err)
+		return cleanup(fmt.Errorf("failed to seek temp file: %w", err))
 	}
 
-	size := int64(n)
-	IncrementDiskFiles(size)
+	incrementDiskFileCount()
 
 	return &diskStorage{
 		file:     file,
@@ -228,18 +335,25 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cacheP
 			return nil, &diskReservationError{}
 		}
 	}
+	cleanup := func(err error) (*diskStorage, error) {
+		if reserved > 0 {
+			releaseDiskCacheBytes(reserved)
+			reserved = 0
+		}
+		_ = file.Close()
+		_ = os.Remove(filePath)
+		return nil, err
+	}
 	buffer := make([]byte, 32<<10)
 	for written <= maxBytes {
 		remaining := maxBytes + 1 - written
 		chunk := min(int64(len(buffer)), remaining)
-		n, readErr := reader.Read(buffer[:chunk])
+		readBuffer := buffer[:chunk]
+		n, readErr := reader.Read(readBuffer)
 		if n > 0 {
 			needed := written + int64(n)
 			if needed > maxBytes {
-				releaseDiskCacheBytes(reserved)
-				file.Close()
-				os.Remove(filePath)
-				return nil, ErrRequestBodyTooLarge
+				return cleanup(ErrRequestBodyTooLarge)
 			}
 			if needed > reserved {
 				target := reserved
@@ -247,29 +361,21 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cacheP
 					target = min(declared, maxBytes)
 				}
 				if target < needed {
-					target = reserved + diskReservationStep
+					target = max(needed, reserved+diskReservationStep)
 				}
 				target = min(target, maxBytes)
 				if target < needed || !reserveDiskCacheBytes(target-reserved) {
-					file.Close()
-					os.Remove(filePath)
-					releaseDiskCacheBytes(reserved)
-					return nil, &diskReservationError{read: written > 0 || n > 0}
+					return cleanup(&diskReservationError{read: written > 0 || n > 0})
 				}
 				reserved = target
 			}
-			writtenNow, writeErr := file.Write(buffer[:n])
+			writtenNow, writeErr := file.Write(readBuffer[:n])
+			recordDiskCacheBytesWritten(writtenNow)
 			if writeErr != nil {
-				file.Close()
-				os.Remove(filePath)
-				releaseDiskCacheBytes(reserved)
-				return nil, fmt.Errorf("failed to write to temp file: %w", writeErr)
+				return cleanup(fmt.Errorf("failed to write to temp file: %w", writeErr))
 			}
 			if writtenNow != n {
-				file.Close()
-				os.Remove(filePath)
-				releaseDiskCacheBytes(reserved)
-				return nil, io.ErrShortWrite
+				return cleanup(io.ErrShortWrite)
 			}
 			written += int64(n)
 		}
@@ -277,31 +383,26 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cacheP
 			break
 		}
 		if readErr != nil {
-			releaseDiskCacheBytes(reserved)
-			file.Close()
-			os.Remove(filePath)
-			return nil, fmt.Errorf("failed to write to temp file: %w", readErr)
+			return cleanup(fmt.Errorf("failed to write to temp file: %w", readErr))
 		}
 	}
 
 	// 重置文件指针
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		releaseDiskCacheBytes(reserved)
-		file.Close()
-		os.Remove(filePath)
-		return nil, fmt.Errorf("failed to seek temp file: %w", err)
+		return cleanup(fmt.Errorf("failed to seek temp file: %w", err))
 	}
 
 	if reserved > written {
 		releaseDiskCacheBytes(reserved - written)
 	}
+	reserved = written
 	incrementDiskFileCount()
 
 	return &diskStorage{
 		file:     file,
 		filePath: filePath,
 		size:     written,
-		reserved: written,
+		reserved: reserved,
 	}, nil
 }
 
@@ -325,12 +426,10 @@ func (d *diskStorage) Seek(offset int64, whence int) (int64, error) {
 
 func (d *diskStorage) Close() error {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	if atomic.CompareAndSwapInt32(&d.closed, 0, 1) {
-		d.file.Close()
-		os.Remove(d.filePath)
-		DecrementDiskFiles(d.reserved)
+		enqueueDiskCacheRemoval(diskCacheRemoval{file: d.file, path: d.filePath, size: d.reserved})
 	}
+	d.mu.Unlock()
 	return nil
 }
 
@@ -341,7 +440,6 @@ func (d *diskStorage) Bytes() ([]byte, error) {
 	if atomic.LoadInt32(&d.closed) == 1 {
 		return nil, ErrStorageClosed
 	}
-
 	// 保存当前位置
 	currentPos, err := d.file.Seek(0, io.SeekCurrent)
 	if err != nil {
@@ -402,14 +500,36 @@ func bodyGoesToDisk(size int64) bool {
 		(size >= GetDiskCacheThresholdBytes() || !bodyMemoryFits(size))
 }
 
+// CreateOutboundBodyStorage prefers a budgeted memory body for payloads that
+// would otherwise use the disk cache when the replay window is enabled.
+func CreateOutboundBodyStorage(data []byte) (BodyStorage, error) {
+	config := GetDiskCacheConfig()
+	if config.OutboundBodyReplaySeconds > 0 && bodyGoesToDisk(int64(len(data))) {
+		if storage := newOutboundMemoryStorage(data, time.Duration(config.OutboundBodyReplaySeconds)*time.Second); storage != nil {
+			return storage, nil
+		}
+	}
+	return CreateBodyStorage(data)
+}
+
 // CreateBodyStorage stores data in memory or on disk according to cache settings.
 // It takes ownership of data; callers must keep its backing array immutable.
 func CreateBodyStorage(data []byte) (BodyStorage, error) {
-	if bodyGoesToDisk(int64(len(data))) {
+	size := int64(len(data))
+	if bodyMemoryFirstEnabled() && size >= GetDiskCacheThresholdBytes() {
+		budget := GetBodyMemoryBudgetBytes()
+		if reserveBodyMemoryWithLimit(size, largeBodyMemoryLimit(budget)) {
+			return newReservedMemoryStorage(data, size), nil
+		}
+	}
+	if bodyGoesToDisk(size) {
 		storage, err := newDiskStorage(data, GetDiskCachePath())
 		if err != nil {
-			// 如果磁盘存储失败，回退到内存存储
-			SysError(LogText("failed to create disk storage, falling back to memory: %v", err))
+			var reservationErr *diskReservationError
+			if !errors.As(err, &reservationErr) {
+				// 如果磁盘存储失败，回退到内存存储
+				SysError(LogText("failed to create disk storage, falling back to memory: %v", err))
+			}
 			return newMemoryStorage(data), nil
 		}
 		return storage, nil
@@ -423,52 +543,100 @@ const (
 	bodyReadChunk = 512
 	// bodyReadUpfront is the most a body is given before any of it arrived.
 	// A longer one grows as it comes in, so that a client declaring a large
-	// body and sending none holds only this much of the budget.
+	// body and sending none holds only this much of the budget and of the heap.
 	bodyReadUpfront = 64 << 10
+	// bodyReadGrowthFactor uses factor eight while the buffer is below
+	// bodyReadGrowthLimit, then doubles from there. A declared large body holds
+	// at most eight times what it has received up to about 4 MiB and at most
+	// twice beyond; ordinary bodies always use factor two.
+	bodyReadGrowthFactor = 8
+	// bodyReadGrowthLimit is where declared large bodies switch to factor-two
+	// growth.
+	bodyReadGrowthLimit = 1 << 20
 )
 
 // CreateBodyStorageFromReader stores a request body as it arrives. The memory
 // it is read into is reserved from the body memory budget first, so that
-// uploads in progress count as much as bodies already held. contentLength is
-// a hint: a decoded or chunked body may be longer, shorter or of unknown
-// length. A body that reaches the disk cache threshold, or finds the budget
-// used up, goes to the disk cache; without one the read is refused with
+// uploads in progress count as much as bodies already held. contentLength is a
+// hint: a decoded or chunked body may be longer, shorter or of unknown
+// length. With memory-first admission, a declared large body is checked
+// against its full length but reserves memory as bytes arrive; a declaration
+// alone holds at most the initial 64 KiB allocation. Bodies at the threshold
+// stay in memory while their large-body limit has room and otherwise go to the
+// disk cache. Without either destination, the read is refused with
 // ErrBodyMemoryExhausted before any more of the body is taken in.
 func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes int64) (BodyStorage, error) {
 	declared := min(max(contentLength, 0), maxBytes)
-	var toDisk func(source io.Reader) (BodyStorage, error)
-	createMemory := func(source io.Reader) (BodyStorage, error) {
+	memoryFirst := bodyMemoryFirstEnabled()
+	threshold := GetDiskCacheThresholdBytes()
+	var toDisk func(source io.Reader, heldMemory int64) (storage BodyStorage, unread bool, err error)
+	createMemory := func(source io.Reader, initiallyLarge, allowSpill bool) (BodyStorage, error) {
 		// One byte past the declared length lets the read meet the end of the
-		// body without growing the buffer.
-		charged := min(declared, bodyReadUpfront) + 1
+		// body without growing the buffer. A declaration alone only reserves
+		// this initial capacity.
+		initialCapacity := min(declared, int64(bodyReadUpfront)) + 1
 		if declared == 0 {
-			charged = bodyReadChunk
+			initialCapacity = bodyReadChunk
 		}
-		if !reserveBodyMemory(charged) {
+		if !reserveBodyMemory(initialCapacity) {
 			return nil, ErrBodyMemoryExhausted
 		}
-		data := make([]byte, 0, charged)
+		charged := initialCapacity
+		data := make([]byte, 0, initialCapacity)
 		limited := io.LimitReader(source, maxBytes+1)
+		spillDisabled := !allowSpill
 		for {
 			if len(data) == cap(data) {
-				// Longer than declared, or of unknown length.
 				capacity := int64(cap(data))
 				growth := min(capacity, maxBytes+2-capacity)
+				if initiallyLarge && capacity < bodyReadGrowthLimit {
+					growth = min(maxBytes+2-capacity, capacity*(bodyReadGrowthFactor-1))
+				}
 				if declared >= capacity {
 					growth = min(growth, declared+1-capacity)
 				}
-				spill := IsDiskCacheEnabled() && IsDiskCacheAvailable(charged+growth)
-				if spill && charged+growth >= GetDiskCacheThresholdBytes() || !reserveBodyMemory(growth) {
+				nextCapacity := capacity + growth
+				if growth <= 0 {
 					releaseBodyMemory(charged)
+					return nil, ErrRequestBodyTooLarge
+				}
+				diskReservationSize := max(nextCapacity, min(declared, maxBytes))
+				spill := !spillDisabled && IsDiskCacheEnabled() && IsDiskCacheAvailable(diskReservationSize)
+				large := memoryFirst && (initiallyLarge || nextCapacity >= threshold)
+				if !memoryFirst && spill && nextCapacity >= threshold {
+					storage, unread, err := toDisk(io.MultiReader(bytes.NewReader(data), source), charged)
+					if err == nil {
+						return storage, nil
+					}
+					if unread {
+						spillDisabled = true
+						spill = false
+					} else {
+						return nil, err
+					}
+				}
+				limit := GetBodyMemoryBudgetBytes()
+				if large && spill && limit > 0 {
+					limit = largeBodyMemoryLimit(limit)
+				}
+				if !reserveBodyMemoryWithLimit(growth, limit) {
 					if !spill {
+						releaseBodyMemory(charged)
 						return nil, ErrBodyMemoryExhausted
 					}
-					return toDisk(io.MultiReader(bytes.NewReader(data), source))
+					storage, unread, err := toDisk(io.MultiReader(bytes.NewReader(data), source), charged)
+					if err == nil {
+						return storage, nil
+					}
+					if unread {
+						spillDisabled = true
+						continue
+					}
+					return nil, err
 				}
-				// append would round the capacity up past what is reserved.
-				grown := make([]byte, len(data), capacity+growth)
+				grown := make([]byte, len(data), int(nextCapacity))
 				copy(grown, data)
-				data, charged = grown, capacity+growth
+				data, charged = grown, nextCapacity
 			}
 			n, err := limited.Read(data[len(data):cap(data)])
 			data = data[:len(data)+n]
@@ -484,48 +652,75 @@ func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes
 			releaseBodyMemory(charged)
 			return nil, ErrRequestBodyTooLarge
 		}
-		atomic.AddInt64(&diskCacheStats.ActiveMemoryBuffers, 1)
 		IncrementMemoryCacheHits()
-		return &memoryStorage{data: data, reader: bytes.NewReader(data), size: int64(len(data)), charged: charged}, nil
+		return newReservedMemoryStorage(data, charged), nil
 	}
 
-	toDisk = func(source io.Reader) (BodyStorage, error) {
+	toDisk = func(source io.Reader, heldMemory int64) (BodyStorage, bool, error) {
 		storage, err := newDiskStorageFromReader(source, maxBytes, contentLength, GetDiskCachePath())
 		if err != nil {
 			if IsRequestBodyTooLargeError(err) {
-				return nil, err
+				if heldMemory > 0 {
+					releaseBodyMemory(heldMemory)
+				}
+				return nil, false, err
 			}
 			var reservationErr *diskReservationError
 			if errors.As(err, &reservationErr) && !reservationErr.read {
-				if (declared > 0 && bodyMemoryFits(declared+1)) || (declared == 0 && bodyMemoryFits(bodyReadChunk)) {
-					return createMemory(source)
-				}
-				return nil, err
+				return nil, true, err
+			}
+			if heldMemory > 0 {
+				releaseBodyMemory(heldMemory)
 			}
 			// 磁盘存储失败，reader 已被消费，无法安全回退
 			// 直接返回错误而非尝试回退（因为 reader 数据已丢失）
-			return nil, fmt.Errorf("disk storage creation failed: %w", err)
+			return nil, false, fmt.Errorf("disk storage creation failed: %w", err)
+		}
+		if heldMemory > 0 {
+			releaseBodyMemory(heldMemory)
 		}
 		IncrementDiskCacheHits()
-		return storage, nil
+		return storage, false, nil
 	}
 
+	if memoryFirst && declared > 0 && declared >= threshold {
+		limit := largeBodyMemoryLimit(GetBodyMemoryBudgetBytes())
+		current := atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)
+		if current <= limit && declared+1 <= limit-current {
+			return createMemory(reader, true, true)
+		}
+	}
 	if declared > 0 && bodyGoesToDisk(declared) {
-		return toDisk(reader)
+		storage, unread, err := toDisk(reader, 0)
+		if err == nil {
+			return storage, nil
+		}
+		if unread && bodyMemoryFits(declared+1) {
+			return createMemory(reader, false, false)
+		}
+		return nil, err
 	}
 	if declared > 0 && !bodyMemoryFits(declared+1) {
 		if IsDiskCacheEnabled() && IsDiskCacheAvailable(declared+1) {
-			return toDisk(reader)
+			storage, unread, err := toDisk(reader, 0)
+			if err == nil {
+				return storage, nil
+			}
+			if unread && bodyMemoryFits(declared+1) {
+				return createMemory(reader, false, false)
+			}
+			return nil, err
 		}
 		return nil, ErrBodyMemoryExhausted
 	}
-	return createMemory(reader)
+	return createMemory(reader, false, true)
 }
 
 // replayableBodyReader is the body of one outbound request. It reads through a
 // cursor of its own, opened on the first Read: the shared storage cursor would
 // let a transport still writing an earlier attempt, or any GetBodyStorage seek,
-// move the position of this one. EOF and Close release only that cursor.
+// move the position of this one. EOF and Close release only that cursor; an
+// outbound memory storage starts its replay window at EOF.
 type replayableBodyReader struct {
 	storage BodyStorage
 	// owned marks storage created for this body alone, which ReleaseSent may
@@ -535,6 +730,10 @@ type replayableBodyReader struct {
 	cursor io.ReadCloser
 	ended  bool
 	closed bool
+}
+
+func (r *replayableBodyReader) BodyStorage() BodyStorage {
+	return r.storage
 }
 
 func (r *replayableBodyReader) Read(p []byte) (int, error) {
@@ -558,6 +757,9 @@ func (r *replayableBodyReader) Read(p []byte) (int, error) {
 		r.ended = true
 		_ = r.cursor.Close()
 		r.cursor = nil
+		if window, ok := r.storage.(interface{ startReplayWindow() }); ok {
+			window.startReplayWindow()
+		}
 	}
 	return n, err
 }
@@ -568,11 +770,11 @@ func (r *replayableBodyReader) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.closed = true
-	if r.cursor == nil {
-		return nil
+	var err error
+	if r.cursor != nil {
+		err = r.cursor.Close()
+		r.cursor = nil
 	}
-	err := r.cursor.Close()
-	r.cursor = nil
 	return err
 }
 
@@ -589,11 +791,20 @@ func (r *replayableBodyReader) NewReader() (io.ReadCloser, error) {
 // transport replays a body only before it returns a response, so nothing reads
 // the storage again and its payload need not stay in memory, or on disk, for
 // as long as the response streams. A body not yet read to its end keeps its
-// storage, because closing it would fail the read still to come and abort the
-// request. A replay cursor already open keeps working either way.
+// storage when no cursor has opened, because closing it would fail the read
+// still to come and abort the request. A replay cursor already open keeps
+// working after release.
 func (r *replayableBodyReader) ReleaseSent() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.owned {
+		if outbound, ok := r.storage.(interface{ releaseOutboundBody() }); ok {
+			if r.ended || r.closed || r.cursor != nil {
+				outbound.releaseOutboundBody()
+			}
+			return
+		}
+	}
 	if r.owned && r.ended {
 		_ = r.storage.Close()
 	}

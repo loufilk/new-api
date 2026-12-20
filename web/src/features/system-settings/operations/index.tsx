@@ -67,6 +67,7 @@ const defaultOperationsSettings: OperationsSettings = {
   'performance_setting.user_max_inflight': 0,
   'performance_setting.arrears_reject_threshold': 20,
   'performance_setting.release_request_payload_enabled': true,
+  'performance_setting.body_memory_first_enabled': false,
   'perf_metrics_setting.enabled': true,
   'perf_metrics_setting.flush_interval': 5,
   'perf_metrics_setting.bucket_time': 'hour',

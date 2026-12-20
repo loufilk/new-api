@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"runtime"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -139,7 +140,9 @@ func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balance
 	service.StartFundedLaneRuntimeWorkers(app.workers)
 	app.workers.Go("websocket-invalidation", func(schedule, _ context.Context) { wsmanager.RunSubscriber(schedule) })
 	app.workers.Go("system-monitor", common.RunSystemMonitor)
+	app.workers.Go("gc-heap-floor", common.RunGCHeapFloor)
 	app.workers.Go("performance-flush", perfmetrics.RunFlush)
+	app.workers.Go("token-routing-metric-flush", service.RunTokenRoutingMetricFlush)
 	if common.SyncFrequency > 0 {
 		app.workers.Go("authorization-policy-sync", func(schedule, work context.Context) {
 			lifecycle.Periodic(schedule, work, func() time.Duration { return time.Duration(common.SyncFrequency) * time.Second }, false, func(context.Context) {
@@ -150,6 +153,12 @@ func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balance
 		})
 	}
 	if enablePprof {
+		if mutexFraction := common.GetEnvOrDefault("GO_MUTEX_PROFILE_FRACTION", 0); mutexFraction != 0 {
+			runtime.SetMutexProfileFraction(mutexFraction)
+		}
+		if blockRate := common.GetEnvOrDefault("GO_BLOCK_PROFILE_RATE", 0); blockRate != 0 {
+			runtime.SetBlockProfileRate(blockRate)
+		}
 		app.workers.Go("cpu-profile-monitor", common.RunCPUProfileMonitor)
 		listener, err := net.Listen("tcp", "127.0.0.1:8005")
 		if err != nil {
@@ -264,6 +273,10 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 			}
 		}
 		if err := app.drainAdditionalBilling(cleanup); err != nil {
+			done <- err
+			return
+		}
+		if err := service.DrainTokenRoutingMetrics(cleanup); err != nil {
 			done <- err
 			return
 		}

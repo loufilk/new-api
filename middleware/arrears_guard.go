@@ -17,32 +17,44 @@ import (
 // with an exhausted account, before their bodies are read. Billing would
 // refuse each of them with the same error, but only after the body, often
 // megabytes, has been uploaded and parsed. The guard starts after the
-// configured number of billing refusals within ten seconds, checks the cached
-// account on every request, and lets requests through again as soon as the
-// account has funds or the flood stops. While it refuses, it cannot tell a
-// request for a free model from the rest: the model name is in the body.
+// configured number of billing refusals within ten seconds. Every account
+// lookup is claimed per user so at most one request queries the account per
+// interval (1s, 2s, 4s, capped at 5s). Once exhaustion is confirmed, other
+// requests are refused from the cached decision for at most 15s after the last
+// confirmation. A failed lookup does not renew that confirmation: one failed
+// check at the 5s cadence does not open the gate while the next lookup runs,
+// whereas two consecutive failed checks do, so a user who topped up is refused
+// for at most 15s while lookups fail and at most 5s when they work. It also
+// lets requests through at the next due check once the account has funds, when
+// a window probe is accepted by billing, or when the flood stops. While it
+// refuses, it cannot tell a request for a free model from the rest: the model
+// name is in the body.
 func ArrearsFloodGuard() gin.HandlerFunc {
+	return arrearsFloodGuard(time.Now, model.GetSpeedBillingAccount)
+}
+
+func arrearsFloodGuard(nowFn func() time.Time, lookup func(context.Context, int) (model.SpeedBillingAccount, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		userID := c.GetInt("id")
-		now := time.Now()
-		active, started := service.ArrearsFloodActive(userID, common.GetRelayAdmissionConfig().ArrearsRejectThreshold, now)
+		now := nowFn()
+		threshold := common.GetRelayAdmissionConfig().ArrearsRejectThreshold
+		active, started := service.ArrearsFloodActive(userID, threshold, now)
 		if !active {
 			c.Next()
 			return
 		}
-		ctx, cancel := context.WithTimeout(c.Request.Context(), common.SpeedBillingConfigSnapshot().DBTimeout)
-		account, err := model.GetSpeedBillingAccount(ctx, userID)
-		cancel()
-		if err != nil {
+		claim, refuse := service.ClaimArrearsFloodCheck(userID, now)
+		if claim {
+			ctx, cancel := context.WithTimeout(c.Request.Context(), common.SpeedBillingConfigSnapshot().DBTimeout)
+			account, err := lookup(ctx, userID)
+			cancel()
+			refuse = service.RecordArrearsFloodCheck(userID, err == nil && account.Exhausted(now.Unix()), err != nil, now)
+		}
+		if !refuse {
 			c.Next()
 			return
 		}
-		if !account.Exhausted(now.Unix()) {
-			service.ClearArrearsFlood(userID)
-			c.Next()
-			return
-		}
-		probeBaseline, probing := service.ArrearsFloodProbe(userID, common.GetRelayAdmissionConfig().ArrearsRejectThreshold, now)
+		probeBaseline, probing := service.ArrearsFloodProbe(userID, threshold, now)
 		if probing {
 			c.Next()
 			service.CompleteArrearsFloodProbe(userID, probeBaseline)

@@ -49,7 +49,9 @@ import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { toIntlLocale } from '@/i18n/languages'
 import { api } from '@/lib/api'
+import { formatNumber } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import {
@@ -97,7 +99,8 @@ async function loadPerformanceStats(): Promise<PerformanceStats | null> {
 }
 
 export function PerformanceSection(props: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const updateOption = useUpdateOption()
   const [stats, setStats] = useState<PerformanceStats | null>(null)
 
@@ -254,7 +257,7 @@ export function PerformanceSection(props: Props) {
             <h4 className='font-medium'>{t('Disk Cache Settings')}</h4>
             <p className='text-muted-foreground mt-1 text-xs'>
               {t(
-                'When enabled, large request bodies are temporarily stored on disk instead of memory, significantly reducing memory usage. SSD recommended.'
+                'Large request bodies that do not fit the request body memory budget are stored on disk temporarily; SSD recommended.'
               )}
             </p>
           </div>
@@ -293,7 +296,9 @@ export function PerformanceSection(props: Props) {
                     />
                   </FormControl>
                   <FormDescription>
-                    {t('Use disk cache when request body exceeds this size')}
+                    {t(
+                      'Request bodies of at least this size may use the disk cache: when the memory budget has no room, or always when keeping them in memory is off.'
+                    )}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -534,6 +539,20 @@ export function PerformanceSection(props: Props) {
                 <StatusBadge variant='neutral' copyable={false}>
                   {t('Disk Hits')}: {stats.cache_stats?.disk_cache_hits ?? 0}
                 </StatusBadge>
+                {stats.cache_stats?.disk_written_bytes != null &&
+                  stats.cache_stats.disk_written_files != null && (
+                    <p className='text-muted-foreground text-xs'>
+                      {t('Written since start: {{bytes}} in {{files}} files', {
+                        bytes: formatBytes(
+                          stats.cache_stats.disk_written_bytes
+                        ),
+                        files: formatNumber(
+                          stats.cache_stats.disk_written_files,
+                          locale
+                        ),
+                      })}
+                    </p>
+                  )}
               </div>
               <RequestBodyMemoryTile cacheStats={stats.cache_stats} />
             </div>

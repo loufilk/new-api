@@ -3,15 +3,19 @@ package common
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +30,10 @@ func TestReplayableBodiesOverOneStorageKeepOwnCursors(t *testing.T) {
 			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
 			storage, err := CreateBodyStorage(payload)
 			require.NoError(t, err)
-			t.Cleanup(func() { require.NoError(t, storage.Close()) })
+			t.Cleanup(func() {
+				require.NoError(t, storage.Close())
+				WaitForDiskCacheRemover()
+			})
 			require.Equal(t, disk, storage.IsDisk())
 
 			// The transport may still be writing attempt 1 when the retry loop
@@ -82,7 +89,10 @@ func TestUnmarshalBodyReusableNoCopySurvivesBodyReplacement(t *testing.T) {
 			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
 			storage, err := CreateBodyStorage(payload)
 			require.NoError(t, err)
-			t.Cleanup(func() { require.NoError(t, storage.Close()) })
+			t.Cleanup(func() {
+				require.NoError(t, storage.Close())
+				WaitForDiskCacheRemover()
+			})
 			require.Equal(t, disk, storage.IsDisk())
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(payload))
@@ -196,7 +206,7 @@ func TestReusableJSONBodyRequiresOneCompleteValue(t *testing.T) {
 
 func BenchmarkUnmarshalBodyReusableImageRequest(b *testing.B) {
 	previous := GetDiskCacheConfig()
-	SetDiskCacheConfig(DiskCacheConfig{Path: b.TempDir()})
+	SetDiskCacheConfig(DiskCacheConfig{MaxSizeMB: 16, Path: b.TempDir()})
 	b.Cleanup(func() { SetDiskCacheConfig(previous) })
 	payload := []byte(`{"model":"image-model","messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,` + strings.Repeat("A", 1<<20) + `"}}]}]}`)
 	for _, mode := range []string{"memory_copy", "memory_no_copy", "file_read_all", "file_stream"} {
@@ -240,7 +250,7 @@ func BenchmarkUnmarshalBodyReusableImageRequest(b *testing.B) {
 func BenchmarkMultipartBodyStorage(b *testing.B) {
 	previous := GetDiskCacheConfig()
 	previousLimit := constant.MaxFileDownloadMB
-	SetDiskCacheConfig(DiskCacheConfig{Path: b.TempDir()})
+	SetDiskCacheConfig(DiskCacheConfig{MaxSizeMB: 16, Path: b.TempDir()})
 	constant.MaxFileDownloadMB = 1
 	b.Cleanup(func() { SetDiskCacheConfig(previous); constant.MaxFileDownloadMB = previousLimit })
 	var payload bytes.Buffer
@@ -287,6 +297,7 @@ func TestOwnedReplayableBodyReleasesStorageOnceSent(t *testing.T) {
 	for _, disk := range []bool{false, true} {
 		t.Run(map[bool]string{false: "memory", true: "file"}[disk], func(t *testing.T) {
 			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
+			WaitForDiskCacheRemover()
 			buffersBefore := GetDiskCacheStats().ActiveMemoryBuffers
 			filesBefore := GetDiskCacheStats().ActiveDiskFiles
 			storage, err := CreateBodyStorage(bytes.Clone(payload))
@@ -309,6 +320,7 @@ func TestOwnedReplayableBodyReleasesStorageOnceSent(t *testing.T) {
 			assert.Equal(t, payload, append(head, rest...))
 
 			release.ReleaseSent()
+			WaitForDiskCacheRemover()
 			_, err = body.NewReader()
 			assert.ErrorIs(t, err, ErrStorageClosed)
 			_, err = storage.Bytes()
@@ -324,6 +336,7 @@ func TestOwnedReplayableBodyReleasesStorageOnceSent(t *testing.T) {
 
 			// The handler's deferred close finds nothing left to release.
 			require.NoError(t, storage.Close())
+			WaitForDiskCacheRemover()
 			assert.Equal(t, buffersBefore, GetDiskCacheStats().ActiveMemoryBuffers)
 			assert.Equal(t, filesBefore, GetDiskCacheStats().ActiveDiskFiles)
 		})
@@ -346,4 +359,294 @@ func TestSharedReplayableBodyKeepsRequestStorageWhenSent(t *testing.T) {
 	kept, err := storage.Bytes()
 	require.NoError(t, err)
 	assert.Equal(t, payload, kept)
+}
+
+func TestCreateBodyStorageDiskReservationCapDuringWrite(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	previousWrite := writeDiskStorageFile
+	WaitForDiskCacheRemover()
+	t.Cleanup(func() {
+		writeDiskStorageFile = previousWrite
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled:     true,
+		ThresholdMB: 1,
+		MaxSizeMB:   1,
+		Path:        t.TempDir(),
+	})
+	before := GetDiskCacheStats()
+	maxBytes := GetDiskCacheMaxSizeBytes()
+	size := int64(1 << 20)
+
+	var (
+		second      BodyStorage
+		secondErr   error
+		midBytes    int64
+		reentered   bool
+		nestedCalls int
+	)
+	writeDiskStorageFile = func(file *os.File, data []byte) (int, error) {
+		nestedCalls++
+		if !reentered {
+			reentered = true
+			second, secondErr = CreateBodyStorage(make([]byte, size))
+			midBytes = GetDiskCacheStats().CurrentDiskUsageBytes
+		}
+		return file.Write(data)
+	}
+
+	first, err := CreateBodyStorage(make([]byte, size))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = first.Close() })
+	require.True(t, first.IsDisk())
+	require.True(t, reentered)
+	require.NoError(t, secondErr)
+	require.NotNil(t, second)
+	t.Cleanup(func() { _ = second.Close() })
+	require.False(t, second.IsDisk())
+	assert.Equal(t, 1, nestedCalls)
+	assert.LessOrEqual(t, midBytes, maxBytes)
+
+	during := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles+1, during.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes+size, during.CurrentDiskUsageBytes)
+	assert.LessOrEqual(t, during.CurrentDiskUsageBytes, maxBytes)
+	assert.Equal(t, before.ActiveMemoryBuffers+1, during.ActiveMemoryBuffers)
+	assert.Equal(t, before.CurrentMemoryUsageBytes+size, during.CurrentMemoryUsageBytes)
+
+	require.NoError(t, first.Close())
+	require.NoError(t, second.Close())
+	WaitForDiskCacheRemover()
+
+	after := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+	assert.Equal(t, before.ActiveMemoryBuffers, after.ActiveMemoryBuffers)
+	assert.Equal(t, before.CurrentMemoryUsageBytes, after.CurrentMemoryUsageBytes)
+}
+
+func TestWriteReservedDiskCacheFileCapDuringWriteAndRollback(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	previousWrite := writeDiskStorageFile
+	WaitForDiskCacheRemover()
+	t.Cleanup(func() {
+		writeDiskStorageFile = previousWrite
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled:     true,
+		ThresholdMB: 1,
+		MaxSizeMB:   1,
+		Path:        t.TempDir(),
+	})
+	before := GetDiskCacheStats()
+	maxBytes := GetDiskCacheMaxSizeBytes()
+	size := int64(1 << 20)
+
+	var (
+		secondPath string
+		secondErr  error
+		midBytes   int64
+		reentered  bool
+	)
+	writeDiskStorageFile = func(file *os.File, data []byte) (int, error) {
+		if !reentered {
+			reentered = true
+			secondPath, _, secondErr = WriteReservedDiskCacheFile(DiskCacheTypeFile, make([]byte, size))
+			midBytes = GetDiskCacheStats().CurrentDiskUsageBytes
+		}
+		return file.Write(data)
+	}
+
+	firstPath, release, err := WriteReservedDiskCacheFile(DiskCacheTypeFile, make([]byte, size))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		release()
+		_ = os.Remove(firstPath)
+	})
+	require.True(t, reentered)
+	assert.ErrorIs(t, secondErr, ErrDiskCacheFull)
+	assert.Empty(t, secondPath)
+	assert.LessOrEqual(t, midBytes, maxBytes)
+
+	during := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles+1, during.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes+size, during.CurrentDiskUsageBytes)
+	assert.LessOrEqual(t, during.CurrentDiskUsageBytes, maxBytes)
+
+	release()
+	release() // idempotent
+	require.NoError(t, os.Remove(firstPath))
+
+	after := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+
+	// Forced write failure releases the reservation and removes the partial file.
+	writeDiskStorageFile = func(file *os.File, data []byte) (int, error) {
+		n, _ := file.Write(data[:16])
+		return n, errors.New("forced file cache write failure")
+	}
+	failedPath, failedRelease, err := WriteReservedDiskCacheFile(DiskCacheTypeFile, make([]byte, size))
+	require.Error(t, err)
+	assert.Empty(t, failedPath)
+	assert.Nil(t, failedRelease)
+	assert.Equal(t, before.ActiveDiskFiles, GetDiskCacheStats().ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
+	entries, err := os.ReadDir(GetDiskCacheDir())
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+}
+
+func TestCachedFileDataCloseReleasesReservationWhenFileRemoved(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled:     true,
+		ThresholdMB: 1,
+		MaxSizeMB:   2,
+		Path:        t.TempDir(),
+	})
+	before := GetDiskCacheStats()
+	size := int64(1 << 20)
+
+	diskPath, release, err := WriteReservedDiskCacheFile(DiskCacheTypeFile, make([]byte, size))
+	require.NoError(t, err)
+
+	cached := types.NewDiskCachedData(diskPath, "application/octet-stream", size)
+	cached.DiskSize = size
+	cached.OnClose = func(int64) {
+		release()
+	}
+
+	during := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles+1, during.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes+size, during.CurrentDiskUsageBytes)
+
+	// Simulate CleanupOldDiskCacheFiles removing the file before Close.
+	require.NoError(t, os.Remove(diskPath))
+
+	require.NoError(t, cached.Close())
+	require.NoError(t, cached.Close())
+
+	after := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+}
+
+func TestCreateBodyStorageDiskReservationCapConcurrent(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	const (
+		goroutines = 12
+		capFiles   = 3
+		bodySize   = int64(1 << 20)
+	)
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled:     true,
+		ThresholdMB: 1,
+		MaxSizeMB:   capFiles,
+		Path:        t.TempDir(),
+	})
+	before := GetDiskCacheStats()
+	maxBytes := GetDiskCacheMaxSizeBytes()
+
+	storages := make([]BodyStorage, goroutines)
+	errs := make([]error, goroutines)
+	observedBytes := make([]int64, goroutines)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range goroutines {
+		wg.Go(func() {
+			<-start
+			storages[i], errs[i] = CreateBodyStorage(make([]byte, bodySize))
+			observedBytes[i] = GetDiskCacheStats().CurrentDiskUsageBytes
+		})
+	}
+	close(start)
+	wg.Wait()
+
+	diskCount := 0
+	for i := range goroutines {
+		require.NoError(t, errs[i])
+		require.NotNil(t, storages[i])
+		assert.LessOrEqual(t, observedBytes[i], maxBytes)
+		if storages[i].IsDisk() {
+			diskCount++
+		}
+	}
+	assert.LessOrEqual(t, diskCount, capFiles)
+	during := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles+int64(diskCount), during.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes+int64(diskCount)*bodySize, during.CurrentDiskUsageBytes)
+	assert.LessOrEqual(t, during.CurrentDiskUsageBytes, maxBytes)
+
+	for _, storage := range storages {
+		require.NoError(t, storage.Close())
+	}
+	WaitForDiskCacheRemover()
+
+	after := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+	assert.Equal(t, before.ActiveMemoryBuffers, after.ActiveMemoryBuffers)
+	assert.Equal(t, before.CurrentMemoryUsageBytes, after.CurrentMemoryUsageBytes)
+}
+
+func TestCreateBodyStorageDiskWriteFailureReturnsReservation(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	previousWrite := writeDiskStorageFile
+	WaitForDiskCacheRemover()
+	t.Cleanup(func() {
+		writeDiskStorageFile = previousWrite
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled:     true,
+		ThresholdMB: 1,
+		MaxSizeMB:   2,
+		Path:        t.TempDir(),
+	})
+	before := GetDiskCacheStats()
+	writeDiskStorageFile = func(file *os.File, data []byte) (int, error) {
+		n, _ := file.Write(data[:16])
+		return n, errors.New("forced disk write failure")
+	}
+
+	size := int64(1 << 20)
+	storage, err := CreateBodyStorage(make([]byte, size))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = storage.Close() })
+	require.False(t, storage.IsDisk())
+
+	during := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles, during.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes, during.CurrentDiskUsageBytes)
+	assert.Equal(t, before.ActiveMemoryBuffers+1, during.ActiveMemoryBuffers)
+	assert.Equal(t, before.CurrentMemoryUsageBytes+size, during.CurrentMemoryUsageBytes)
+
+	entries, err := os.ReadDir(GetDiskCacheDir())
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+
+	require.NoError(t, storage.Close())
+	WaitForDiskCacheRemover()
+
+	after := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+	assert.Equal(t, before.ActiveMemoryBuffers, after.ActiveMemoryBuffers)
+	assert.Equal(t, before.CurrentMemoryUsageBytes, after.CurrentMemoryUsageBytes)
 }
