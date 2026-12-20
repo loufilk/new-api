@@ -11,12 +11,15 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	appdto "github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/relay"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 )
 
 type responsesWSRequestContextKey struct{}
@@ -113,6 +116,19 @@ func newResponsesWSRequestRunner(c *gin.Context) relay.ResponsesWSRequestRunner 
 }
 
 func ResponsesWebSocket(c *gin.Context) {
+	if c.Request != nil && websocket.IsWebSocketUpgrade(c.Request) {
+		if supported, err := service.HasResponsesWebSocketChannel(c); err == nil && !supported {
+			c.Header("Upgrade", "HTTP/1.1")
+			c.JSON(http.StatusUpgradeRequired, gin.H{
+				"error": types.OpenAIError{
+					Message: "Responses WebSocket is not enabled for any available channel; use HTTP POST /v1/responses",
+					Type:    "new_api_error",
+					Code:    string(appdto.FilterResponsesWebSocket),
+				},
+			})
+			return
+		}
+	}
 	requestID := c.GetString(common.RequestIdKey)
 	runner := newResponsesWSRequestRunner(c)
 	ws, err := upgrader.Upgrade(c.Writer, c.Request, nil)

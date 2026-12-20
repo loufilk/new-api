@@ -1677,3 +1677,143 @@ func TestResponsesWebSocketPreRoutingRejectionsFollowHealthClassification(t *tes
 		})
 	}
 }
+
+func TestResponsesWebSocketRejectsUpgradeWhenNoChannelSupportsWebSocket(t *testing.T) {
+	user, token := setupResponsesWSRequestTest(t)
+	saved := map[string]string{}
+	require.NoError(t, config.GlobalConfig.SaveToDB(func(key, value string) error {
+		switch key {
+		case "group_ratio_setting.group_ratio", "group_ratio_setting.auto_groups":
+			saved[key] = value
+		}
+		return nil
+	}))
+	savedUsableGroups := setting.UserUsableGroups2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, config.GlobalConfig.LoadFromDB(saved))
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(savedUsableGroups))
+	})
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"group_ratio_setting.group_ratio": `{"default":1,"ws-group":1}`,
+		"group_ratio_setting.auto_groups": `["default","ws-group"]`,
+	}))
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default","ws-group":"WS"}`))
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Ability{}))
+	require.NoError(t, model.DB.Model(user).Update("role", common.RoleAdminUser).Error)
+
+	wsOff := &model.Channel{Name: "ws-off", Key: "k1", Status: common.ChannelStatusEnabled, Type: constant.ChannelTypeNewAPI, Group: "default", Models: "gpt-ws"}
+	wsOff.SetSetting(dto.ChannelSettings{ResponsesWebSocketEnabled: false})
+	require.NoError(t, model.DB.Create(wsOff).Error)
+	require.NoError(t, model.DB.Create(&model.Ability{ChannelId: wsOff.Id, Model: "gpt-ws", Group: "default", Enabled: true}).Error)
+
+	wsOn := &model.Channel{Name: "ws-on", Key: "k2", Status: common.ChannelStatusEnabled, Type: constant.ChannelTypeNewAPI, Group: "ws-group", Models: "gpt-ws"}
+	wsOn.SetSetting(dto.ChannelSettings{ResponsesWebSocketEnabled: true})
+	require.NoError(t, model.DB.Create(wsOn).Error)
+	require.NoError(t, model.DB.Create(&model.Ability{ChannelId: wsOn.Id, Model: "gpt-ws", Group: "ws-group", Enabled: true}).Error)
+
+	engine := gin.New()
+	engine.GET("/v1/responses", middleware.TokenAuth(), ResponsesWebSocket)
+	gateway := httptest.NewServer(engine)
+	t.Cleanup(gateway.Close)
+	wsURL := "ws" + strings.TrimPrefix(gateway.URL, "http") + "/v1/responses"
+
+	dial := func(authKey string) (*websocket.Conn, *http.Response, error) {
+		return websocket.DefaultDialer.Dial(wsURL, http.Header{"Authorization": []string{"Bearer sk-" + authKey}})
+	}
+
+	assertRejected426 := func(t *testing.T, authKey string) {
+		t.Helper()
+		conn, resp, err := dial(authKey)
+		if conn != nil {
+			_ = conn.Close()
+		}
+		require.Error(t, err)
+		require.NotNil(t, resp)
+		body, readErr := io.ReadAll(resp.Body)
+		require.NoError(t, readErr)
+		require.NoError(t, resp.Body.Close())
+		assert.Equal(t, http.StatusUpgradeRequired, resp.StatusCode)
+		assert.Equal(t, "HTTP/1.1", resp.Header.Get("Upgrade"))
+		var payload struct {
+			Error types.OpenAIError `json:"error"`
+		}
+		require.NoError(t, common.Unmarshal(body, &payload))
+		assert.Equal(t, "new_api_error", payload.Error.Type)
+		assert.Equal(t, "responses_websocket", payload.Error.Code)
+	}
+
+	assertUpgraded := func(t *testing.T, authKey string) {
+		t.Helper()
+		conn, resp, err := dial(authKey)
+		require.NoError(t, err)
+		require.NotNil(t, resp)
+		assert.Equal(t, http.StatusSwitchingProtocols, resp.StatusCode)
+		require.NoError(t, conn.Close())
+	}
+
+	t.Run("fixed group without ws channel returns 426", func(t *testing.T) {
+		assertRejected426(t, token.Key)
+	})
+
+	t.Run("pinned channel obeys channel ws setting", func(t *testing.T) {
+		assertRejected426(t, fmt.Sprintf("%s-%d", token.Key, wsOff.Id))
+		assertUpgraded(t, fmt.Sprintf("%s-%d", token.Key, wsOn.Id))
+	})
+
+	t.Run("auto group allows upgrade when any eligible group supports ws", func(t *testing.T) {
+		token.Group = "auto"
+		token.AutoGroups = `["default"]`
+		require.NoError(t, token.Update())
+		assertRejected426(t, token.Key)
+
+		token.AutoGroups = `["default","ws-group"]`
+		require.NoError(t, token.Update())
+		assertUpgraded(t, token.Key)
+
+		token.Group = ""
+		token.AutoGroups = ""
+		require.NoError(t, token.Update())
+	})
+
+	t.Run("smart routing obeys selectable groups ws support", func(t *testing.T) {
+		token.SmartRouting = true
+		require.NoError(t, token.Update())
+		t.Cleanup(func() {
+			token.SmartRouting = false
+			_ = token.Update()
+			_ = setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default","ws-group":"WS"}`)
+		})
+
+		assertUpgraded(t, token.Key)
+
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default"}`))
+		assertRejected426(t, token.Key)
+	})
+
+	t.Run("memory cache path rejects 426 then upgrades when enabled", func(t *testing.T) {
+		prevMemory := common.MemoryCacheEnabled
+		common.MemoryCacheEnabled = true
+		t.Cleanup(func() { common.MemoryCacheEnabled = prevMemory })
+		require.NoError(t, model.RefreshChannelCache(context.Background()))
+
+		assertRejected426(t, token.Key)
+
+		wsOff.SetSetting(dto.ChannelSettings{ResponsesWebSocketEnabled: true})
+		require.NoError(t, model.DB.Model(wsOff).Update("setting", wsOff.Setting).Error)
+		require.NoError(t, model.RefreshChannelCache(context.Background()))
+		assertUpgraded(t, token.Key)
+
+		wsOff.SetSetting(dto.ChannelSettings{ResponsesWebSocketEnabled: false})
+		require.NoError(t, model.DB.Model(wsOff).Update("setting", wsOff.Setting).Error)
+	})
+
+	t.Run("non-websocket GET still fails handshake with 400", func(t *testing.T) {
+		req, err := http.NewRequest(http.MethodGet, gateway.URL+"/v1/responses", nil)
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer sk-"+token.Key)
+		resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	})
+}

@@ -1,14 +1,22 @@
 package model
 
 import (
+	"context"
+	"errors"
 	"slices"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 )
+
+var responsesWebSocketEligibilityFilters = []dto.ChannelFilter{
+	{Kind: dto.FilterRequestPath, RequestPath: "/v1/responses"},
+	{Kind: dto.FilterResponsesWebSocket},
+}
 
 var filterEvalOrder = []dto.ChannelFilterKind{
 	dto.FilterRequestPath,
@@ -182,4 +190,108 @@ func providerChannelServes(ch *Channel, requestPath, modelName string) bool {
 	}
 	_, ok = plugin.Meta.RelayRoute(requestPath, modelName)
 	return ok
+}
+
+// ChannelSupportsResponsesWebSocket reports whether ch is enabled and can
+// serve the Responses WebSocket protocol for at least one of its models.
+func ChannelSupportsResponsesWebSocket(ch *Channel) bool {
+	if ch == nil || ch.Status != common.ChannelStatusEnabled || !ch.GetSetting().ResponsesWebSocketEnabled {
+		return false
+	}
+	models := ch.GetModels()
+	if len(models) == 0 {
+		ok, _ := ChannelSatisfiesFilters(ch, "", responsesWebSocketEligibilityFilters)
+		return ok
+	}
+	for _, modelName := range models {
+		if ok, _ := ChannelSatisfiesFilters(ch, modelName, responsesWebSocketEligibilityFilters); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// HasResponsesWebSocketChannelInGroups reports whether any enabled channel
+// serving at least one model in groups satisfies the Responses WebSocket
+// filters. On transient cache or database errors it returns (true, err) so
+// callers fail open instead of falsely rejecting WebSocket handshakes.
+func HasResponsesWebSocketChannelInGroups(ctx context.Context, groups []string) (bool, error) {
+	if len(groups) == 0 {
+		return false, nil
+	}
+	if !common.MemoryCacheEnabled {
+		if DB == nil {
+			return true, errors.New("database is not initialized")
+		}
+		var abilities []Ability
+		if err := DB.WithContext(ctx).
+			Select("channel_id, model").
+			Where(commonGroupCol+" IN ? AND enabled = ?", groups, true).
+			Find(&abilities).Error; err != nil {
+			return true, err
+		}
+		if len(abilities) == 0 {
+			return false, nil
+		}
+		seenIDs := make(map[int]struct{}, len(abilities))
+		ids := make([]int, 0, len(abilities))
+		for _, a := range abilities {
+			if _, exists := seenIDs[a.ChannelId]; exists {
+				continue
+			}
+			seenIDs[a.ChannelId] = struct{}{}
+			ids = append(ids, a.ChannelId)
+		}
+		var channels []*Channel
+		if err := DB.WithContext(ctx).
+			Where("id IN ? AND status = ?", ids, common.ChannelStatusEnabled).
+			Find(&channels).Error; err != nil {
+			return true, err
+		}
+		byID := make(map[int]*Channel, len(channels))
+		for _, ch := range channels {
+			if ch != nil && ch.GetSetting().ResponsesWebSocketEnabled {
+				byID[ch.Id] = ch
+			}
+		}
+		if len(byID) == 0 {
+			return false, nil
+		}
+		for _, a := range abilities {
+			ch := byID[a.ChannelId]
+			if ch == nil {
+				continue
+			}
+			if ok, _ := ChannelSatisfiesFilters(ch, a.Model, responsesWebSocketEligibilityFilters); ok {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+
+	if channelCacheExpired() {
+		return true, ErrChannelCacheStale
+	}
+	channelSyncLock.RLock()
+	defer channelSyncLock.RUnlock()
+
+	skipped := make(map[int]struct{})
+	for _, group := range groups {
+		for modelName, channelIDs := range group2model2channels[group] {
+			for _, id := range channelIDs {
+				if _, skip := skipped[id]; skip {
+					continue
+				}
+				ch := channelsIDM[id]
+				if ch == nil || ch.Status != common.ChannelStatusEnabled || !ch.GetSetting().ResponsesWebSocketEnabled {
+					skipped[id] = struct{}{}
+					continue
+				}
+				if ok, _ := ChannelSatisfiesFilters(ch, modelName, responsesWebSocketEligibilityFilters); ok {
+					return true, nil
+				}
+			}
+		}
+	}
+	return false, nil
 }

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -252,4 +253,114 @@ func TestTaskPluginChannelResponsesWebSocket(t *testing.T) {
 	assert.False(t, ok, "a converted route cannot forward native events")
 	ok, _ = ChannelSatisfiesFilters(channel("ws-missing", true), "m1", filters)
 	assert.False(t, ok)
+}
+
+func TestChannelSupportsResponsesWebSocket(t *testing.T) {
+	newChannel := func(chType, status int, wsEnabled bool, models string, other *kitdto.ChannelOtherSettings) *Channel {
+		ch := &Channel{Id: 1, Type: chType, Status: status, Models: models}
+		ch.SetSetting(kitdto.ChannelSettings{ResponsesWebSocketEnabled: wsEnabled})
+		if other != nil {
+			ch.SetOtherSettings(*other)
+		}
+		return ch
+	}
+
+	nativeCustom := &kitdto.ChannelOtherSettings{
+		AdvancedCustom: &kitdto.AdvancedCustomConfig{
+			Routes: []kitdto.AdvancedCustomRoute{{
+				IncomingPath: "/v1/responses",
+				UpstreamPath: "/upstream/responses",
+				Models:       []string{"gpt-ws"},
+			}},
+		},
+	}
+	convertedCustom := &kitdto.ChannelOtherSettings{
+		AdvancedCustom: &kitdto.AdvancedCustomConfig{
+			Routes: []kitdto.AdvancedCustomRoute{{
+				IncomingPath: "/v1/responses",
+				UpstreamPath: "/v1/chat/completions",
+				Models:       []string{"gpt-ws"},
+				Converter:    "openai_responses_to_openai_chat_completions",
+			}},
+		},
+	}
+
+	cases := []struct {
+		name string
+		ch   *Channel
+		want bool
+	}{
+		{name: "nil channel", ch: nil, want: false},
+		{name: "openai enabled with ws", ch: newChannel(constant.ChannelTypeOpenAI, common.ChannelStatusEnabled, true, "gpt-ws", nil), want: true},
+		{name: "newapi enabled with ws", ch: newChannel(constant.ChannelTypeNewAPI, common.ChannelStatusEnabled, true, "gpt-ws", nil), want: true},
+		{name: "newapi enabled without ws", ch: newChannel(constant.ChannelTypeNewAPI, common.ChannelStatusEnabled, false, "gpt-ws", nil), want: false},
+		{name: "newapi disabled with ws", ch: newChannel(constant.ChannelTypeNewAPI, common.ChannelStatusManuallyDisabled, true, "gpt-ws", nil), want: false},
+		{name: "anthropic enabled with ws", ch: newChannel(constant.ChannelTypeAnthropic, common.ChannelStatusEnabled, true, "claude-4", nil), want: false},
+		{name: "advanced custom native route", ch: newChannel(constant.ChannelTypeAdvancedCustom, common.ChannelStatusEnabled, true, "gpt-ws", nativeCustom), want: true},
+		{name: "advanced custom non-matching model", ch: newChannel(constant.ChannelTypeAdvancedCustom, common.ChannelStatusEnabled, true, "other-model", nativeCustom), want: false},
+		{name: "advanced custom converted route", ch: newChannel(constant.ChannelTypeAdvancedCustom, common.ChannelStatusEnabled, true, "gpt-ws", convertedCustom), want: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, ChannelSupportsResponsesWebSocket(tc.ch))
+		})
+	}
+}
+
+func TestHasResponsesWebSocketChannelInGroupsMemoryCache(t *testing.T) {
+	wsOff := &Channel{Id: 910001, Type: constant.ChannelTypeNewAPI, Status: common.ChannelStatusEnabled, Models: "gpt-ws"}
+	wsOff.SetSetting(kitdto.ChannelSettings{ResponsesWebSocketEnabled: false})
+	wsOn := &Channel{Id: 910002, Type: constant.ChannelTypeNewAPI, Status: common.ChannelStatusEnabled, Models: "gpt-ws"}
+	wsOn.SetSetting(kitdto.ChannelSettings{ResponsesWebSocketEnabled: true})
+	wsDisabled := &Channel{Id: 910003, Type: constant.ChannelTypeNewAPI, Status: common.ChannelStatusManuallyDisabled, Models: "gpt-ws"}
+	wsDisabled.SetSetting(kitdto.ChannelSettings{ResponsesWebSocketEnabled: true})
+
+	prevMemory := common.MemoryCacheEnabled
+	prevLastRefresh := channelCacheLastRefresh.Load()
+	channelSyncLock.Lock()
+	prevChannels := channelsIDM
+	prevGroupMap := group2model2channels
+	channelsIDM = map[int]*Channel{
+		wsOff.Id:      wsOff,
+		wsOn.Id:       wsOn,
+		wsDisabled.Id: wsDisabled,
+	}
+	group2model2channels = map[string]map[string][]int{
+		"no-ws":       {"gpt-ws": {wsOff.Id, wsDisabled.Id}},
+		"has-ws":      {"gpt-ws": {wsOff.Id, wsOn.Id}},
+		"empty-group": {},
+	}
+	channelSyncLock.Unlock()
+	common.MemoryCacheEnabled = true
+	channelCacheLastRefresh.Store(0)
+	t.Cleanup(func() {
+		common.MemoryCacheEnabled = prevMemory
+		channelCacheLastRefresh.Store(prevLastRefresh)
+		channelSyncLock.Lock()
+		channelsIDM = prevChannels
+		group2model2channels = prevGroupMap
+		channelSyncLock.Unlock()
+	})
+
+	ctx := context.Background()
+	cases := []struct {
+		name   string
+		groups []string
+		want   bool
+	}{
+		{name: "no groups", groups: nil, want: false},
+		{name: "empty group", groups: []string{"empty-group"}, want: false},
+		{name: "group with only ws-off and disabled channels", groups: []string{"no-ws"}, want: false},
+		{name: "group with ws-enabled channel", groups: []string{"has-ws"}, want: true},
+		{name: "multi-group with ws in second group", groups: []string{"no-ws", "has-ws"}, want: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			supported, err := HasResponsesWebSocketChannelInGroups(ctx, tc.groups)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, supported)
+		})
+	}
 }

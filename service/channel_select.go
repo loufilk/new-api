@@ -1,6 +1,8 @@
 package service
 
 import (
+	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -521,4 +523,59 @@ func pinnedChannelUnavailable(pin dto.ChannelPin, statusCode int, messageID stri
 func AppendUsedChannel(c *gin.Context, channelID int) {
 	markTokenRoutingAttempt(c, channelID)
 	c.Set("use_channel", append(c.GetStringSlice("use_channel"), fmt.Sprintf("%d", channelID)))
+}
+
+// HasResponsesWebSocketChannel reports whether any enabled channel in the
+// request's eligible scope can serve the Responses WebSocket protocol.
+// Callers use it before upgrading GET /v1/responses so clients receive an
+// immediate HTTP 426 fallback instead of upgrading and failing on every
+// response.create event. Transient lookup errors fail open (true, err).
+func HasResponsesWebSocketChannel(c *gin.Context) (supported bool, err error) {
+	if c == nil {
+		return true, nil
+	}
+	groupRead, err := model.BeginRequestGroupConfigRead(c)
+	if err != nil {
+		return true, err
+	}
+	defer func() {
+		if finishErr := groupRead.Finish(); finishErr != nil {
+			supported, err = true, finishErr
+		}
+	}()
+
+	if pin, found, _ := GetChannelConstraints(c).ResolvedPin(); found {
+		channel, err := model.CacheGetChannel(pin.ChannelId)
+		if err != nil {
+			return true, err
+		}
+		// Keep invalid or disabled pins on the normal selection path so callers
+		// receive the exact pin error instead of an HTTP fallback signal.
+		if channel == nil || channel.Status != common.ChannelStatusEnabled {
+			return true, nil
+		}
+		return model.ChannelSupportsResponsesWebSocket(channel), nil
+	}
+
+	usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+	var groups []string
+	switch {
+	case tokenRoutingEnabled(c):
+		groups = tokenRoutingGroups(c, usingGroup)
+	case usingGroup == "auto":
+		groups = GetRequestAutoGroups(c, userGroup)
+	default:
+		if group := cmp.Or(usingGroup, userGroup); group != "" {
+			groups = []string{group}
+		}
+	}
+	if len(groups) == 0 {
+		return false, nil
+	}
+	ctx := context.Background()
+	if c.Request != nil {
+		ctx = c.Request.Context()
+	}
+	return model.HasResponsesWebSocketChannelInGroups(ctx, groups)
 }
