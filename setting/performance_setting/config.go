@@ -50,6 +50,12 @@ type PerformanceSetting struct {
 	// ReleaseRequestPayloadEnabled 大请求（超过 1MB）的上游请求体构建完成后，释放已解码的
 	// messages / input / tools；重试时从保存的请求体重新解码
 	ReleaseRequestPayloadEnabled bool `json:"release_request_payload_enabled"`
+	// SpeedBillingInboxGroupCommitMs groups durable speed-billing inserts for a
+	// short window; zero keeps one insert per request.
+	SpeedBillingInboxGroupCommitMs int `json:"speed_billing_inbox_group_commit_ms"`
+	// SpeedBillingSettleLingerMs waits before claiming a user's due events so
+	// nearby events can settle in one wallet transaction; zero disables it.
+	SpeedBillingSettleLingerMs int `json:"speed_billing_settle_linger_ms"`
 }
 
 // 默认配置
@@ -118,6 +124,10 @@ func syncToCommon() {
 		UserMaxInFlight:          performanceSetting.UserMaxInflight,
 		UserMaxInFlightOverrides: overrides,
 		ReleaseRequestPayload:    performanceSetting.ReleaseRequestPayloadEnabled,
+	})
+	common.SetSpeedBillingPerformanceConfig(common.SpeedBillingPerformanceConfig{
+		InboxGroupCommitMs: performanceSetting.SpeedBillingInboxGroupCommitMs,
+		SettleLingerMs:     performanceSetting.SpeedBillingSettleLingerMs,
 	})
 }
 

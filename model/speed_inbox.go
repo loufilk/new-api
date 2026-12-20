@@ -33,9 +33,10 @@ func MigrateSpeedBillingInbox(db *gorm.DB) error {
 // The PostgreSQL inbox is opt-in. Redis consumers remain available for the
 // preceding version's stream and its original pending deliveries.
 type speedInbox struct {
-	db     *gorm.DB
-	dir    string
-	worker bool
+	db          *gorm.DB
+	dir         string
+	worker      bool
+	acceptBatch *speedInboxAcceptBatcher
 }
 
 func openSpeedInbox(ctx context.Context, cfg common.SpeedBillingConfig, consume bool) (*speedInbox, error) {
@@ -65,8 +66,10 @@ func openSpeedInbox(ctx context.Context, cfg common.SpeedBillingConfig, consume 
 	}
 	// Never log interpolated outbox payloads on a slow query.
 	q := &speedInbox{db: db.Session(&gorm.Session{Logger: logger.Discard}), dir: dir, worker: worker}
+	q.acceptBatch = newSpeedInboxAcceptBatcher(q)
 	pool, err := q.db.DB()
 	if err != nil {
+		q.close()
 		return nil, err
 	}
 	pool.SetMaxOpenConns(6)
@@ -85,6 +88,9 @@ func openSpeedInbox(ctx context.Context, cfg common.SpeedBillingConfig, consume 
 
 func (q *speedInbox) close() {
 	if q != nil {
+		if q.acceptBatch != nil {
+			q.acceptBatch.close()
+		}
 		_ = closeDB(q.db)
 	}
 }
@@ -98,6 +104,11 @@ func (q *speedInbox) insert(ctx context.Context, e SpeedBillingEvent, payload []
 	if result.Error != nil || result.RowsAffected == 1 {
 		return result.Error
 	}
+	return q.checkExisting(ctx, e, digest)
+}
+
+func (q *speedInbox) checkExisting(ctx context.Context, e SpeedBillingEvent, digest string) error {
+	db := q.db.WithContext(ctx)
 	var same bool
 	if err := db.Raw("SELECT digest=? AND user_id=? AND state<>'review' FROM speed_billing_inbox WHERE event_id=?", digest, e.UserID, e.EventID).Scan(&same).Error; err != nil {
 		return err
@@ -113,9 +124,14 @@ func (q *speedInbox) accept(e SpeedBillingEvent) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 750*time.Millisecond)
-	err = q.insert(ctx, e, payload)
-	cancel()
+	deadline := time.Now().Add(750 * time.Millisecond)
+	if common.GetSpeedBillingPerformanceConfig().InboxGroupCommitMs > 0 && q.acceptBatch != nil {
+		err = q.acceptBatch.submit(e, payload, fmt.Sprintf("%x", sha256.Sum256(payload)), deadline)
+	} else {
+		ctx, cancel := context.WithDeadline(context.Background(), deadline)
+		err = q.insert(ctx, e, payload)
+		cancel()
+	}
 	if err == nil || errors.Is(err, errSpeedInboxConflict) {
 		return err
 	}
@@ -247,12 +263,23 @@ func (q *speedInbox) claim(ctx context.Context) ([]speedInboxRow, error) {
 			UserID   int
 			Attempts int
 		}
-		r := tx.Raw(`SELECT e.user_id,e.attempts FROM speed_billing_inbox e
+		headQuery := `SELECT e.user_id,e.attempts FROM speed_billing_inbox e
 WHERE e.state IN ('pending','processing') AND e.due<=now()
  AND NOT EXISTS (SELECT 1 FROM speed_billing_inbox a WHERE a.user_id=e.user_id
  AND a.state IN ('pending','processing') AND
  ((a.state='processing' AND a.due>now()) OR (a.due<=now() AND a.seq<e.seq)))
-ORDER BY e.due,e.seq LIMIT 1 FOR UPDATE OF e SKIP LOCKED`).Scan(&head)
+ORDER BY e.due,e.seq LIMIT 1 FOR UPDATE OF e SKIP LOCKED`
+		var headArgs []any
+		if linger := common.GetSpeedBillingPerformanceConfig().SettleLingerMs; linger > 0 {
+			headQuery = `SELECT e.user_id,e.attempts FROM speed_billing_inbox e
+WHERE e.state IN ('pending','processing') AND e.due<=now()-(? * interval '1 millisecond')
+ AND NOT EXISTS (SELECT 1 FROM speed_billing_inbox a WHERE a.user_id=e.user_id
+ AND a.state IN ('pending','processing') AND
+ ((a.state='processing' AND a.due>now()) OR (a.due<=now() AND a.seq<e.seq)))
+ORDER BY e.due,e.seq LIMIT 1 FOR UPDATE OF e SKIP LOCKED`
+			headArgs = append(headArgs, linger)
+		}
+		r := tx.Raw(headQuery, headArgs...).Scan(&head)
 		if r.Error != nil || r.RowsAffected == 0 {
 			return r.Error
 		}

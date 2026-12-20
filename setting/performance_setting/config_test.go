@@ -42,3 +42,24 @@ func TestSyncToCommonCopiesOutboundBodyReplayWindow(t *testing.T) {
 	syncToCommon()
 	assert.Zero(t, common.GetDiskCacheConfig().OutboundBodyReplaySeconds)
 }
+
+func TestSyncToCommonClampsSpeedBillingTuning(t *testing.T) {
+	previousSetting := performanceSetting
+	previousConfig := common.GetSpeedBillingPerformanceConfig()
+	t.Cleanup(func() {
+		performanceSetting = previousSetting
+		common.SetSpeedBillingPerformanceConfig(previousConfig)
+	})
+
+	performanceSetting.SpeedBillingInboxGroupCommitMs = 500
+	performanceSetting.SpeedBillingSettleLingerMs = -1
+	syncToCommon()
+	assert.Equal(t, 50, common.GetSpeedBillingPerformanceConfig().InboxGroupCommitMs)
+	assert.Zero(t, common.GetSpeedBillingPerformanceConfig().SettleLingerMs)
+
+	performanceSetting.SpeedBillingInboxGroupCommitMs = -1
+	performanceSetting.SpeedBillingSettleLingerMs = 6000
+	syncToCommon()
+	assert.Zero(t, common.GetSpeedBillingPerformanceConfig().InboxGroupCommitMs)
+	assert.Equal(t, 5000, common.GetSpeedBillingPerformanceConfig().SettleLingerMs)
+}
