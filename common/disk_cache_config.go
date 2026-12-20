@@ -91,8 +91,8 @@ var ErrBodyMemoryExhausted = errors.New("request body memory is exhausted")
 //   - A body below the threshold, or any inbound body when memory-first does
 //     not apply, uses the whole budget, then the disk cache when enabled and
 //     available, else 503 with Retry-After. A large inbound body under
-//     memory-first uses budget-budget/16, then the disk cache as before
-//     memory-first. An outbound
+//     memory-first uses budget-budget/16, then the disk cache as before,
+//     when memory-first is disabled. An outbound
 //     body uses the whole budget under memory-first and three quarters otherwise,
 //     then the disk cache. Bytes already in memory are charged past the limit.
 //   - Outbound bodies last only for the replay window, large inbound bodies for
