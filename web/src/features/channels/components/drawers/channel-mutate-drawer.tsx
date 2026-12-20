@@ -2092,20 +2092,27 @@ export function ChannelMutateDrawer({
       : requestHeaderState === 'enabled'
   const fullRequestPassthroughEnabled =
     formValues.pass_through_body_enabled === true && requestHeaderEnabled
-  const fullRequestPassthroughDescription =
-    requestHeaderState === 'invalid'
-      ? t('Fix the Request Header Override JSON first')
-      : formValues.pass_through_body_enabled !== true && !requestHeaderEnabled
-        ? t(
-            'Enable request body and eligible client headers together. Advanced body and header controls remain below.'
-          )
-        : !fullRequestPassthroughEnabled
-          ? t(
-              'Request body and client headers are partly enabled. Review the advanced controls below.'
-            )
-          : t(
-              'Request body and eligible client headers are enabled. Model conversion and parameter rewriting are bypassed.'
-            )
+  const fullRequestPassthroughDescription = (() => {
+    if (requestHeaderState === 'invalid') {
+      return t('Fix the Request Header Override JSON first')
+    }
+    if (
+      formValues.pass_through_body_enabled !== true &&
+      !requestHeaderEnabled
+    ) {
+      return t(
+        'Enable request body and eligible client headers together. Advanced body and header controls remain below.'
+      )
+    }
+    if (!fullRequestPassthroughEnabled) {
+      return t(
+        'Request body and client headers are partly enabled. Review the advanced controls below.'
+      )
+    }
+    return t(
+      'Request body and eligible client headers are enabled. Model conversion and parameter rewriting are bypassed.'
+    )
+  })()
   const applyFullRequestPassthrough = useCallback(
     (value: boolean) => {
       const raw = form.getValues('header_override')

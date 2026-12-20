@@ -43,35 +43,44 @@ export function PassthroughWarningDialog(props: PassthroughWarningDialogProps) {
   const { t } = useTranslation()
   const isRequest = props.kind === 'request'
   const isBody = props.kind === 'body' || isRequest
-  const title = isRequest
-    ? t('Enable full request passthrough?')
-    : isBody
-      ? t('Enable request body passthrough?')
-      : t('Enable request header passthrough?')
-  const useCase = isRequest
-    ? t(
+  const title = (() => {
+    if (isRequest) return t('Enable full request passthrough?')
+    if (isBody) return t('Enable request body passthrough?')
+    return t('Enable request header passthrough?')
+  })()
+  const useCase = (() => {
+    if (isRequest) {
+      return t(
         'Enable when the client and upstream use the same API format and the upstream needs the client request headers. Usually leave this off.'
       )
-    : isBody
-      ? t(
-          'Enable when the client and upstream use the same API format and you need to preserve upstream-specific or new fields the gateway does not yet support. Usually leave this off.'
-        )
-      : t(
-          'Enable when the upstream needs information from clients such as Codex or Claude Code, including User-Agent, client version or session headers. Usually leave this off.'
-        )
-  const intro = isRequest
-    ? t(
+    }
+    if (isBody) {
+      return t(
+        'Enable when the client and upstream use the same API format and you need to preserve upstream-specific or new fields the gateway does not yet support. Usually leave this off.'
+      )
+    }
+    return t(
+      'Enable when the upstream needs information from clients such as Codex or Claude Code, including User-Agent, client version or session headers. Usually leave this off.'
+    )
+  })()
+  const intro = (() => {
+    if (isRequest) {
+      return t(
         'After enabling, the original request body and eligible client request headers are forwarded to the upstream:'
       )
-    : isBody
-      ? t(
-          'After enabling, the original request body is forwarded to the upstream without gateway rewriting:'
-        )
-      : t(
-          'After enabling, client request headers are forwarded to the upstream, excluding standard authentication headers, cookies and transport headers:'
-        )
-  const effects = isRequest
-    ? [
+    }
+    if (isBody) {
+      return t(
+        'After enabling, the original request body is forwarded to the upstream without gateway rewriting:'
+      )
+    }
+    return t(
+      'After enabling, client request headers are forwarded to the upstream, excluding standard authentication headers, cookies and transport headers:'
+    )
+  })()
+  const effects = (() => {
+    if (isRequest) {
+      return [
         t(
           'Model redirect, parameter override and system prompt are unavailable'
         ),
@@ -85,25 +94,26 @@ export function PassthroughWarningDialog(props: PassthroughWarningDialogProps) {
           'Standard authentication headers, cookies and transport headers remain excluded'
         ),
       ]
-    : isBody
-      ? [
-          t('Model redirect is unavailable'),
-          t('Parameter override and system prompt are unavailable'),
-          t(
-            'Format conversion is unavailable; the client must use a format the upstream supports'
-          ),
-        ]
-      : [
-          t(
-            'Client information such as User-Agent and IP is exposed to the upstream'
-          ),
-          t(
-            'Client headers override the gateway defaults and may cause upstream errors'
-          ),
-          t(
-            'Entries configured in Request Header Override still take priority'
-          ),
-        ]
+    }
+    if (isBody) {
+      return [
+        t('Model redirect is unavailable'),
+        t('Parameter override and system prompt are unavailable'),
+        t(
+          'Format conversion is unavailable; the client must use a format the upstream supports'
+        ),
+      ]
+    }
+    return [
+      t(
+        'Client information such as User-Agent and IP is exposed to the upstream'
+      ),
+      t(
+        'Client headers override the gateway defaults and may cause upstream errors'
+      ),
+      t('Entries configured in Request Header Override still take priority'),
+    ]
+  })()
 
   return (
     <ConfirmDialog
