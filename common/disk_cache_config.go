@@ -85,8 +85,9 @@ var ErrBodyMemoryExhausted = errors.New("request body memory is exhausted")
 
 // Body memory admission policy.
 //   - Count every inbound and outbound body held in memory, including uploads
-//     in progress. A declared large body reserves its whole length before its
-//     first read, while its allocation follows bytes received.
+//     in progress. Memory-first checks a declared large body against its whole
+//     length, while reservation follows bytes received; a declaration alone
+//     holds at most the initial 64 KiB allocation.
 //   - A body below the threshold, or any inbound body when memory-first does
 //     not apply, uses the whole budget, then the disk cache when enabled and
 //     available, else 503 with Retry-After. A large inbound body under
@@ -98,9 +99,11 @@ var ErrBodyMemoryExhausted = errors.New("request body memory is exhausted")
 //     the whole request, so the avoided disk write costs less memory-time for
 //     outbound data. Total-usage limits therefore stop large inbound bodies
 //     first and do not refuse outbound bodies because of them. A slow upload
-//     holds its reservation until the 408 cutoff from body_read_grace_seconds
-//     and body_read_min_rate_kb, and the allocation of a declared large body
-//     is at most eight times the bytes it has sent.
+//     holds what it has reserved so far until the 408 cutoff from
+//     body_read_grace_seconds and body_read_min_rate_kb. Reservation equals
+//     allocation for memory bodies: a declared large body grows by factor
+//     eight while its buffer is below 1 MiB, then doubles, holding at most
+//     eight times what it has sent up to about 4 MiB and at most twice beyond.
 //   - The automatic value is half of GOMEMLIMIT, leaving 35% under the default
 //     85% monitor_go_memory_threshold for non-body memory, above the measured
 //     0.7 GiB at 7,400 in-flight requests. Without GOMEMLIMIT, collection can

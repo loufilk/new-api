@@ -534,81 +534,100 @@ const (
 	bodyReadChunk = 512
 	// bodyReadUpfront is the most a body is given before any of it arrived.
 	// A longer one grows as it comes in, so that a client declaring a large
-	// body and sending none holds only this much of the heap allocation.
+	// body and sending none holds only this much of the budget and of the heap.
 	bodyReadUpfront = 64 << 10
-	// Large declared bodies grow by eight to reduce repeated copies; ordinary
-	// small and unknown-length bodies retain their factor-two growth.
+	// bodyReadGrowthFactor uses factor eight while the buffer is below
+	// bodyReadGrowthLimit, then doubles from there. A declared large body holds
+	// at most eight times what it has received up to about 4 MiB and at most
+	// twice beyond; ordinary bodies always use factor two.
 	bodyReadGrowthFactor = 8
+	// bodyReadGrowthLimit is where declared large bodies switch to factor-two
+	// growth.
+	bodyReadGrowthLimit = 1 << 20
 )
 
 // CreateBodyStorageFromReader stores a request body as it arrives. The memory
 // it is read into is reserved from the body memory budget first, so that
-// uploads in progress count as much as bodies already held. contentLength is
-// a hint: a decoded or chunked body may be longer, shorter or of unknown
-// length. With memory-first admission, a body at the threshold stays in memory
-// while its large-body limit has room and otherwise goes to the disk cache;
-// without either destination the read is refused with ErrBodyMemoryExhausted
-// before any more of the body is taken in.
+// uploads in progress count as much as bodies already held. contentLength is a
+// hint: a decoded or chunked body may be longer, shorter or of unknown
+// length. With memory-first admission, a declared large body is checked
+// against its full length but reserves memory as bytes arrive; a declaration
+// alone holds at most the initial 64 KiB allocation. Bodies at the threshold
+// stay in memory while their large-body limit has room and otherwise go to the
+// disk cache. Without either destination, the read is refused with
+// ErrBodyMemoryExhausted before any more of the body is taken in.
 func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes int64) (BodyStorage, error) {
 	declared := min(max(contentLength, 0), maxBytes)
 	memoryFirst := bodyMemoryFirstEnabled()
 	threshold := GetDiskCacheThresholdBytes()
-	var toDisk func(source io.Reader, heldMemory int64) (BodyStorage, error)
-	createMemory := func(source io.Reader, initialReservation int64) (BodyStorage, error) {
+	var toDisk func(source io.Reader, heldMemory int64) (storage BodyStorage, unread bool, err error)
+	createMemory := func(source io.Reader, initiallyLarge, allowSpill bool) (BodyStorage, error) {
 		// One byte past the declared length lets the read meet the end of the
-		// body without growing the buffer. A large declared body reserves the
-		// full declared length before reading, but allocates only this prefix.
-		charged := initialReservation
-		if charged == 0 {
-			charged = min(declared, bodyReadUpfront) + 1
-			if declared == 0 {
-				charged = bodyReadChunk
-			}
-			if !reserveBodyMemory(charged) {
-				return nil, ErrBodyMemoryExhausted
-			}
-		}
-		initiallyLarge := initialReservation > 0
+		// body without growing the buffer. A declaration alone only reserves
+		// this initial capacity.
 		initialCapacity := min(declared, int64(bodyReadUpfront)) + 1
 		if declared == 0 {
 			initialCapacity = bodyReadChunk
 		}
+		if !reserveBodyMemory(initialCapacity) {
+			return nil, ErrBodyMemoryExhausted
+		}
+		charged := initialCapacity
 		data := make([]byte, 0, initialCapacity)
 		limited := io.LimitReader(source, maxBytes+1)
+		spillDisabled := !allowSpill
 		for {
 			if len(data) == cap(data) {
 				capacity := int64(cap(data))
 				growth := min(capacity, maxBytes+2-capacity)
-				if initiallyLarge && capacity < declared+1 {
-					if capacity <= (1<<63-1)/(bodyReadGrowthFactor-1) {
-						growth = min(maxBytes+2-capacity, capacity*(bodyReadGrowthFactor-1))
-					}
+				if initiallyLarge && capacity < bodyReadGrowthLimit {
+					growth = min(maxBytes+2-capacity, capacity*(bodyReadGrowthFactor-1))
 				}
 				if declared >= capacity {
 					growth = min(growth, declared+1-capacity)
 				}
 				nextCapacity := capacity + growth
-				growthCharge := max(nextCapacity-charged, 0)
-				diskSize := max(charged, nextCapacity)
-				spill := IsDiskCacheEnabled() && IsDiskCacheAvailable(diskSize)
+				if growth <= 0 {
+					releaseBodyMemory(charged)
+					return nil, ErrRequestBodyTooLarge
+				}
+				diskReservationSize := max(nextCapacity, min(declared, maxBytes))
+				spill := !spillDisabled && IsDiskCacheEnabled() && IsDiskCacheAvailable(diskReservationSize)
 				large := memoryFirst && (initiallyLarge || nextCapacity >= threshold)
-				if !memoryFirst && spill && charged+growth >= threshold {
-					return toDisk(io.MultiReader(bytes.NewReader(data), source), charged)
+				if !memoryFirst && spill && nextCapacity >= threshold {
+					storage, unread, err := toDisk(io.MultiReader(bytes.NewReader(data), source), charged)
+					if err == nil {
+						return storage, nil
+					}
+					if unread {
+						spillDisabled = true
+						spill = false
+					} else {
+						return nil, err
+					}
 				}
 				limit := GetBodyMemoryBudgetBytes()
 				if large && spill && limit > 0 {
 					limit = largeBodyMemoryLimit(limit)
 				}
-				if growth <= 0 || !reserveBodyMemoryWithLimit(growthCharge, limit) {
+				if !reserveBodyMemoryWithLimit(growth, limit) {
 					if !spill {
 						releaseBodyMemory(charged)
 						return nil, ErrBodyMemoryExhausted
 					}
-					return toDisk(io.MultiReader(bytes.NewReader(data), source), charged)
+					storage, unread, err := toDisk(io.MultiReader(bytes.NewReader(data), source), charged)
+					if err == nil {
+						return storage, nil
+					}
+					if unread {
+						spillDisabled = true
+						continue
+					}
+					return nil, err
 				}
 				grown := make([]byte, len(data), int(nextCapacity))
 				copy(grown, data)
-				data, charged = grown, charged+growthCharge
+				data, charged = grown, nextCapacity
 			}
 			n, err := limited.Read(data[len(data):cap(data)])
 			data = data[:len(data)+n]
@@ -624,55 +643,68 @@ func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes
 			releaseBodyMemory(charged)
 			return nil, ErrRequestBodyTooLarge
 		}
-		capacity := int64(cap(data))
-		if charged > capacity {
-			releaseBodyMemory(charged - capacity)
-			charged = capacity
-		}
 		IncrementMemoryCacheHits()
 		return newReservedMemoryStorage(data, charged), nil
 	}
 
-	toDisk = func(source io.Reader, heldMemory int64) (BodyStorage, error) {
+	toDisk = func(source io.Reader, heldMemory int64) (BodyStorage, bool, error) {
 		storage, err := newDiskStorageFromReader(source, maxBytes, contentLength, GetDiskCachePath())
-		if heldMemory > 0 {
-			releaseBodyMemory(heldMemory)
-		}
 		if err != nil {
 			if IsRequestBodyTooLargeError(err) {
-				return nil, err
+				if heldMemory > 0 {
+					releaseBodyMemory(heldMemory)
+				}
+				return nil, false, err
 			}
 			var reservationErr *diskReservationError
 			if errors.As(err, &reservationErr) && !reservationErr.read {
-				if (declared > 0 && bodyMemoryFits(declared+1)) || (declared == 0 && bodyMemoryFits(bodyReadChunk)) {
-					return createMemory(source, 0)
-				}
-				return nil, err
+				return nil, true, err
+			}
+			if heldMemory > 0 {
+				releaseBodyMemory(heldMemory)
 			}
 			// 磁盘存储失败，reader 已被消费，无法安全回退
 			// 直接返回错误而非尝试回退（因为 reader 数据已丢失）
-			return nil, fmt.Errorf("disk storage creation failed: %w", err)
+			return nil, false, fmt.Errorf("disk storage creation failed: %w", err)
+		}
+		if heldMemory > 0 {
+			releaseBodyMemory(heldMemory)
 		}
 		IncrementDiskCacheHits()
-		return storage, nil
+		return storage, false, nil
 	}
 
 	if memoryFirst && declared > 0 && declared >= threshold {
-		reservation := declared + 1
-		if reserveBodyMemoryWithLimit(reservation, largeBodyMemoryLimit(GetBodyMemoryBudgetBytes())) {
-			return createMemory(reader, reservation)
+		limit := largeBodyMemoryLimit(GetBodyMemoryBudgetBytes())
+		current := atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)
+		if current <= limit && declared+1 <= limit-current {
+			return createMemory(reader, true, true)
 		}
 	}
 	if declared > 0 && bodyGoesToDisk(declared) {
-		return toDisk(reader, 0)
+		storage, unread, err := toDisk(reader, 0)
+		if err == nil {
+			return storage, nil
+		}
+		if unread && bodyMemoryFits(declared+1) {
+			return createMemory(reader, false, false)
+		}
+		return nil, err
 	}
 	if declared > 0 && !bodyMemoryFits(declared+1) {
 		if IsDiskCacheEnabled() && IsDiskCacheAvailable(declared+1) {
-			return toDisk(reader, 0)
+			storage, unread, err := toDisk(reader, 0)
+			if err == nil {
+				return storage, nil
+			}
+			if unread && bodyMemoryFits(declared+1) {
+				return createMemory(reader, false, false)
+			}
+			return nil, err
 		}
 		return nil, ErrBodyMemoryExhausted
 	}
-	return createMemory(reader, 0)
+	return createMemory(reader, false, true)
 }
 
 // replayableBodyReader is the body of one outbound request. It reads through a
