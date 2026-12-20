@@ -56,6 +56,76 @@ func TestPacedBodyUsesWireBytesForCompressedRequests(t *testing.T) {
 	assert.Equal(t, start.Add(time.Second+time.Second/32), paced.allowedUntil())
 }
 
+type countingWireReader struct {
+	reader *bytes.Reader
+	wire   int64
+}
+
+func (r *countingWireReader) Read(p []byte) (int, error) {
+	n, err := r.reader.Read(p)
+	r.wire += int64(n)
+	return n, err
+}
+
+type recordingReceiveLowWaterMarkSocket struct {
+	marks []int
+}
+
+func (s *recordingReceiveLowWaterMarkSocket) set(mark int) error {
+	s.marks = append(s.marks, mark)
+	return nil
+}
+
+func TestPacedBodyCarriesShortMarkedReads(t *testing.T) {
+	body := bytes.Repeat([]byte("body"), (1<<20)/len("body"))
+	tests := []struct {
+		name       string
+		bufferSize int
+		marks      []int
+	}{
+		{
+			name:       "32 KiB",
+			bufferSize: 32 << 10,
+			marks:      []int{256 << 10, 1, 256 << 10, 1, 256 << 10, 1, 192 << 10, 1},
+		},
+		{
+			name:       "512 KiB",
+			bufferSize: 512 << 10,
+			marks:      []int{256 << 10, 1, 256 << 10, 1},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			start := time.Now()
+			source := &countingWireReader{reader: bytes.NewReader(body)}
+			socket := &recordingReceiveLowWaterMarkSocket{}
+			paced := &pacedBody{
+				body:          source,
+				setDeadline:   func(time.Time) error { return nil },
+				start:         start,
+				grace:         time.Hour,
+				bytesPerSec:   1 << 30,
+				wireBytes:     func() int64 { return source.wire },
+				deadline:      start.Add(time.Hour),
+				contentLength: int64(len(body)),
+				lowWaterMark:  &pacedBodyLowWaterMarkState{socket: socket, guard: time.Second},
+			}
+			buffer := make([]byte, tc.bufferSize)
+			var got []byte
+			for {
+				n, err := paced.Read(buffer)
+				got = append(got, buffer[:n]...)
+				if err == io.EOF {
+					break
+				}
+				require.NoError(t, err)
+			}
+			assert.Equal(t, body, got)
+			assert.Equal(t, tc.marks, socket.marks)
+		})
+	}
+}
+
 func TestPacedBodyReportsAnExpiredDeadlineAsTooSlow(t *testing.T) {
 	expired := &net.OpError{Op: "read", Net: "tcp", Err: os.ErrDeadlineExceeded}
 	paced := &pacedBody{body: iotest.ErrReader(expired), setDeadline: func(time.Time) error { return nil }, bytesPerSec: 1}

@@ -481,6 +481,7 @@ func runApplication(mode string) error {
 	srv := &http.Server{
 		Addr:                         listenAddress,
 		Handler:                      app.gate.Wrap(httpIngress),
+		ConnContext:                  common.ConnContext,
 		DisableGeneralOptionsHandler: adminReadIngress,
 		ReadHeaderTimeout:            15 * time.Second,
 		IdleTimeout:                  120 * time.Second,
