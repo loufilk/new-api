@@ -16,7 +16,7 @@ func RunSystemMonitor(schedule, work context.Context) {
 	containerLimit, _ := usage.memoryLimit()
 	goLimit := goMemoryLimit()
 	SysLog(LogText("memory limits in MiB (0 = none): container %d, GOMEMLIMIT %d, request bodies %d, GC heap floor %d (0 = off)",
-		containerLimit>>20, goLimit>>20, GetBodyMemoryBudgetBytes()>>20, gcHeapFloorBytes()>>20))
+		containerLimit>>20, goLimit>>20, GetBodyMemoryBudgetBytes()>>20, configuredGCHeapFloor()>>20))
 	lifecycle.Periodic(schedule, work, func() time.Duration {
 		return systemMonitorInterval
 	}, true, func(context.Context) {
