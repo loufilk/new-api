@@ -149,7 +149,7 @@ func TestArrearsFloodLookupErrorBehavior(t *testing.T) {
 	assert.False(t, refuse)
 
 	// After a confirmed decision, a lookup error keeps refusing while within
-	// the 10s confirmation bound and backs off.
+	// the 15s confirmation bound and backs off.
 	now = now.Add(time.Second)
 	claim, _ = ClaimArrearsFloodCheck(user, now)
 	assert.True(t, claim)

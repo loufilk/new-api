@@ -268,29 +268,127 @@ func TestArrearsFloodGuardBoundsRefusalOnFailingLookups(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, send())
 	assert.Equal(t, 1, lookups)
 
-	// Lookups fail from t+1 onward: refused up to t+9s, let through from t+10s,
-	// with at most one lookup per backoff interval (t+1, t+3, t+7, t+12).
+	// Lookups fail from t+1 onward: refused up to t+14s, let through from t+15s,
+	// with at most one lookup per backoff interval (t+1, t+3, t+7, t+12, t+17).
+	// At t+10s the carried window emits one probe to billing; billing refuses
+	// it (NoteArrearsRefusal) so the flood stays active.
 	lookupErr = errors.New("db down")
 	for _, tc := range []struct {
 		offset      time.Duration
 		wantCode    int
 		wantLookups int
+		isProbe     bool
 	}{
-		{time.Second, http.StatusForbidden, 2},
-		{2 * time.Second, http.StatusForbidden, 2},
-		{3 * time.Second, http.StatusForbidden, 3},
-		{5 * time.Second, http.StatusForbidden, 3},
-		{7 * time.Second, http.StatusForbidden, 4},
-		{9 * time.Second, http.StatusForbidden, 4},
-		{10 * time.Second, http.StatusNoContent, 4},
-		{10 * time.Second, http.StatusNoContent, 4},
-		{12 * time.Second, http.StatusNoContent, 5},
-		{13 * time.Second, http.StatusNoContent, 5},
+		{time.Second, http.StatusForbidden, 2, false},
+		{2 * time.Second, http.StatusForbidden, 2, false},
+		{3 * time.Second, http.StatusForbidden, 3, false},
+		{5 * time.Second, http.StatusForbidden, 3, false},
+		{7 * time.Second, http.StatusForbidden, 4, false},
+		{9 * time.Second, http.StatusForbidden, 4, false},
+		{10 * time.Second, http.StatusNoContent, 4, true},
+		{12 * time.Second, http.StatusForbidden, 5, false},
+		{14 * time.Second, http.StatusForbidden, 5, false},
+		{15 * time.Second, http.StatusNoContent, 5, false},
+		{15 * time.Second, http.StatusNoContent, 5, false},
+		{17 * time.Second, http.StatusNoContent, 6, false},
 	} {
 		now = start.Add(tc.offset)
-		assert.Equal(t, tc.wantCode, send(), "offset %s", tc.offset)
+		if tc.isProbe {
+			// Simulate billing refusing the carried-window probe.
+			rec := httptest.NewRecorder()
+			probeEngine := gin.New()
+			probeEngine.Use(func(c *gin.Context) {
+				c.Set("id", userID)
+				c.Set(common.RequestIdKey, "req-bound")
+			})
+			probeEngine.Use(arrearsFloodGuard(func() time.Time { return now }, func(_ context.Context, _ int) (model.SpeedBillingAccount, error) {
+				lookups++
+				return model.SpeedBillingAccount{Paid: -100}, lookupErr
+			}))
+			probeEngine.POST("/v1/chat/completions", func(c *gin.Context) {
+				service.NoteArrearsRefusal(userID, now)
+				c.Status(http.StatusNoContent)
+			})
+			probeEngine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{}`)))
+			assert.Equal(t, tc.wantCode, rec.Code, "offset %s", tc.offset)
+		} else {
+			assert.Equal(t, tc.wantCode, send(), "offset %s", tc.offset)
+		}
 		assert.Equal(t, tc.wantLookups, lookups, "offset %s", tc.offset)
 	}
+}
+
+func TestArrearsFloodGuardSurvivesOneFailedCheckAtMaxInterval(t *testing.T) {
+	const userID = 7416
+	previousAdmission := common.GetRelayAdmissionConfig()
+	common.SetRelayAdmissionConfig(common.RelayAdmissionConfig{ArrearsRejectThreshold: 2})
+	t.Cleanup(func() {
+		service.ClearArrearsFlood(userID)
+		common.SetRelayAdmissionConfig(previousAdmission)
+	})
+
+	start := time.Unix(1_800_000_000, 0)
+	now := start
+	lookups := 0
+	var lookupErr error
+	reenter := false
+	nestedCode := 0
+	var send func() int
+
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(func(c *gin.Context) {
+		c.Set("id", userID)
+		c.Set(common.RequestIdKey, "req-survive")
+	})
+	engine.Use(arrearsFloodGuard(func() time.Time { return now }, func(_ context.Context, _ int) (model.SpeedBillingAccount, error) {
+		lookups++
+		if reenter {
+			reenter = false
+			nestedCode = send()
+		}
+		return model.SpeedBillingAccount{Paid: -100}, lookupErr
+	}))
+	engine.POST("/v1/chat/completions", func(c *gin.Context) {
+		service.NoteArrearsRefusal(userID, now)
+		c.Status(http.StatusNoContent)
+	})
+	send = func() int {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{}`)))
+		return rec.Code
+	}
+
+	service.NoteArrearsRefusal(userID, start)
+	service.NoteArrearsRefusal(userID, start)
+
+	// Confirm at t+0, t+1, t+3, t+7 so the cadence reaches 5s.
+	for _, offset := range []time.Duration{0, time.Second, 3 * time.Second, 7 * time.Second} {
+		now = start.Add(offset)
+		require.Equal(t, http.StatusForbidden, send(), "offset %s", offset)
+	}
+	require.Equal(t, 4, lookups)
+
+	// Consume the carried-window probe at t+10s (refused by billing).
+	now = start.Add(10 * time.Second)
+	require.Equal(t, http.StatusNoContent, send())
+	require.Equal(t, 4, lookups)
+
+	// Single failed check at t+12s (interval stays 5s, next check at t+17s).
+	now = start.Add(12 * time.Second)
+	lookupErr = errors.New("db down")
+	require.Equal(t, http.StatusForbidden, send())
+	require.Equal(t, 5, lookups)
+
+	// Check at t+17s succeeds; a nested request arriving while that lookup is
+	// in progress is still refused because the confirmation at t+7s is 10s old
+	// (< 15s max age).
+	now = start.Add(17 * time.Second)
+	lookupErr = nil
+	reenter = true
+	assert.Equal(t, http.StatusForbidden, send())
+	assert.Equal(t, http.StatusForbidden, nestedCode)
+	assert.Equal(t, 6, lookups)
 }
 
 func TestArrearsFloodGuardClaimsBeforeFirstConfirmation(t *testing.T) {

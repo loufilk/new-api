@@ -20,11 +20,11 @@ import (
 // configured number of billing refusals within ten seconds. Every account
 // lookup is claimed per user so at most one request queries the account per
 // interval (1s, 2s, 4s, capped at 5s). Once exhaustion is confirmed, other
-// requests are refused from the cached decision for at most 10s after the last
-// confirmation. A failed lookup does not renew that confirmation: requests are
-// refused only while the last confirmation is younger than 10s, and once it is
-// 10s old (or before any confirmation) requests are let through so a user who
-// topped up during a database outage is not refused without bound. It also
+// requests are refused from the cached decision for at most 15s after the last
+// confirmation. A failed lookup does not renew that confirmation: one failed
+// check at the 5s cadence does not open the gate while the next lookup runs,
+// whereas two consecutive failed checks do, so a user who topped up is refused
+// for at most 15s while lookups fail and at most 5s when they work. It also
 // lets requests through at the next due check once the account has funds, when
 // a window probe is accepted by billing, or when the flood stops. While it
 // refuses, it cannot tell a request for a free model from the rest: the model
