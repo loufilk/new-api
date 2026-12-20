@@ -82,3 +82,87 @@ func TestArrearsFloodEndsWhenRequestsStopOrFundsReturn(t *testing.T) {
 	on, _ = ArrearsFloodActive(user, threshold, start.Add(2*arrearsFloodWindow))
 	assert.False(t, on, "a flood that stopped two windows ago is forgotten")
 }
+
+func TestArrearsFloodDecisionBackoffAndRecovery(t *testing.T) {
+	const user, threshold = 7304, 2
+	t.Cleanup(func() { ClearArrearsFlood(user) })
+	now := time.Unix(1_800_000_000, 0)
+	NoteArrearsRefusal(user, now)
+	NoteArrearsRefusal(user, now)
+	on, _ := ArrearsFloodActive(user, threshold, now)
+	assert.True(t, on)
+
+	// (b) Intervals: 1s, 2s, 4s, 5s, 5s.
+	for _, interval := range []time.Duration{
+		time.Second,
+		2 * time.Second,
+		4 * time.Second,
+		5 * time.Second,
+		5 * time.Second,
+	} {
+		assert.True(t, ClaimArrearsFloodCheck(user, now))
+		assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
+		assert.False(t, ClaimArrearsFloodCheck(user, now.Add(interval-time.Millisecond)))
+		now = now.Add(interval)
+	}
+	assert.True(t, ClaimArrearsFloodCheck(user, now))
+
+	// (c) Funds added: cleared at next due check, new flood starts at 1s again.
+	assert.False(t, RecordArrearsFloodCheck(user, false, false, now))
+	on, _ = ArrearsFloodActive(user, threshold, now)
+	assert.False(t, on)
+
+	NoteArrearsRefusal(user, now)
+	NoteArrearsRefusal(user, now)
+	on, _ = ArrearsFloodActive(user, threshold, now)
+	assert.True(t, on)
+	assert.True(t, ClaimArrearsFloodCheck(user, now))
+	assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
+	assert.False(t, ClaimArrearsFloodCheck(user, now.Add(999*time.Millisecond)))
+	assert.True(t, ClaimArrearsFloodCheck(user, now.Add(time.Second)))
+}
+
+func TestArrearsFloodLookupErrorBehavior(t *testing.T) {
+	const user, threshold = 7305, 2
+	t.Cleanup(func() { ClearArrearsFlood(user) })
+	now := time.Unix(1_800_000_000, 0)
+	NoteArrearsRefusal(user, now)
+	NoteArrearsRefusal(user, now)
+	on, _ := ArrearsFloodActive(user, threshold, now)
+	assert.True(t, on)
+
+	// (d) Lookup error with no confirmed decision lets the request through.
+	assert.False(t, RecordArrearsFloodCheck(user, false, true, now))
+	assert.True(t, ClaimArrearsFloodCheck(user, now))
+
+	// After a confirmed decision, a lookup error keeps refusing and backs off.
+	assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
+	now = now.Add(time.Second)
+	assert.True(t, ClaimArrearsFloodCheck(user, now))
+	assert.True(t, RecordArrearsFloodCheck(user, false, true, now))
+	assert.False(t, ClaimArrearsFloodCheck(user, now.Add(2*time.Second-time.Millisecond)))
+	assert.True(t, ClaimArrearsFloodCheck(user, now.Add(2*time.Second)))
+}
+
+func TestArrearsFloodProbeAcceptedClearsDecisionState(t *testing.T) {
+	const user, threshold = 7306, 2
+	t.Cleanup(func() { ClearArrearsFlood(user) })
+	now := time.Unix(1_800_000_000, 0)
+	NoteArrearsRefusal(user, now)
+	NoteArrearsRefusal(user, now)
+	on, _ := ArrearsFloodActive(user, threshold, now)
+	assert.True(t, on)
+	assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
+
+	// (e) Carried window probe accepted by billing clears the decision state.
+	next := now.Add(arrearsFloodWindow)
+	on, _ = ArrearsFloodActive(user, threshold, next)
+	assert.True(t, on)
+	baseline, probing := ArrearsFloodProbe(user, threshold, next)
+	assert.True(t, probing)
+	CompleteArrearsFloodProbe(user, baseline)
+
+	on, _ = ArrearsFloodActive(user, threshold, next)
+	assert.False(t, on)
+	assert.True(t, ClaimArrearsFloodCheck(user, next))
+}

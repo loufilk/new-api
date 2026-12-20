@@ -12,11 +12,18 @@ import (
 // A user whose account has nothing left to pay with may keep sending
 // requests. Each one is refused at billing, after its whole body has been
 // uploaded and parsed. Refusals are counted per user here so that the relay
-// can refuse a flood of them before it reads their bodies.
+// can refuse a flood of them before it reads their bodies. Once an account
+// lookup confirms exhaustion during a flood, the refusal decision is cached
+// per user with exponential backoff (1s, 2s, 4s, capped at 5s) so sustained
+// floods do not turn into database query pressure; lookup errors after a
+// confirmed exhaustion keep refusing and back off on the same schedule, while
+// lookup errors before any confirmation let the request through.
 
 const (
-	arrearsFloodWindow   = 10 * time.Second
-	arrearsFloodMaxUsers = 10000
+	arrearsFloodWindow        = 10 * time.Second
+	arrearsFloodMaxUsers      = 10000
+	arrearsDecisionInitialTTL = time.Second
+	arrearsDecisionMaxTTL     = 5 * time.Second
 )
 
 type arrearsFlood struct {
@@ -25,6 +32,13 @@ type arrearsFlood struct {
 	probeAvailable  bool
 	// announced is set once the window's first early refusal was reported.
 	announced bool
+	// confirmedExhausted caches a confirmed exhausted-account decision for
+	// this flood until nextCheckAt; consecutive exhausted or failed checks
+	// double checkInterval from arrearsDecisionInitialTTL up to
+	// arrearsDecisionMaxTTL.
+	confirmedExhausted bool
+	nextCheckAt        time.Time
+	checkInterval      time.Duration
 }
 
 var arrearsFloods = struct {
@@ -82,7 +96,14 @@ func ArrearsFloodActive(userID int, threshold int, now time.Time) (active bool, 
 			arrearsFloods.tracked.Store(int32(len(arrearsFloods.users)))
 			return false, false
 		}
-		*flood = arrearsFlood{windowStart: now, billingRefusals: threshold, probeAvailable: true}
+		*flood = arrearsFlood{
+			windowStart:        now,
+			billingRefusals:    threshold,
+			probeAvailable:     true,
+			confirmedExhausted: flood.confirmedExhausted,
+			nextCheckAt:        flood.nextCheckAt,
+			checkInterval:      flood.checkInterval,
+		}
 	}
 	if flood.billingRefusals < threshold {
 		return false, false
@@ -90,6 +111,64 @@ func ArrearsFloodActive(userID int, threshold int, now time.Time) (active bool, 
 	started = !flood.announced
 	flood.announced = true
 	return true, started
+}
+
+// ClaimArrearsFloodCheck reports whether this request should query the user's
+// speed-billing account at now. Before exhaustion is confirmed in a flood, no
+// decision is cached yet so every request looks up. Once exhaustion is
+// confirmed, it returns false until nextCheckAt, and when due it advances
+// nextCheckAt provisionally by the current interval so concurrent requests
+// keep using the cached decision while the single claimant runs the lookup.
+func ClaimArrearsFloodCheck(userID int, now time.Time) bool {
+	if arrearsFloods.tracked.Load() == 0 {
+		return true
+	}
+	arrearsFloods.Lock()
+	defer arrearsFloods.Unlock()
+	flood := arrearsFloods.users[userID]
+	if flood == nil || !flood.confirmedExhausted {
+		return true
+	}
+	if now.Before(flood.nextCheckAt) {
+		return false
+	}
+	flood.nextCheckAt = now.Add(flood.checkInterval)
+	return true
+}
+
+// RecordArrearsFloodCheck records the outcome of an account lookup during an
+// active flood and reports whether the request should be refused. A funded
+// account clears the flood and lets the request through. A confirmed exhausted
+// account caches the refusal with doubling backoff (1s -> 2s -> 4s -> 5s). A
+// failed lookup keeps refusing and backs off if exhaustion was already
+// confirmed in this flood, and otherwise lets the request through.
+func RecordArrearsFloodCheck(userID int, exhausted bool, lookupFailed bool, now time.Time) bool {
+	arrearsFloods.Lock()
+	defer arrearsFloods.Unlock()
+	if !lookupFailed && !exhausted {
+		delete(arrearsFloods.users, userID)
+		arrearsFloods.tracked.Store(int32(len(arrearsFloods.users)))
+		return false
+	}
+	flood := arrearsFloods.users[userID]
+	if lookupFailed {
+		if flood == nil || !flood.confirmedExhausted {
+			return false
+		}
+		flood.checkInterval = min(flood.checkInterval*2, arrearsDecisionMaxTTL)
+		flood.nextCheckAt = now.Add(flood.checkInterval)
+		return true
+	}
+	if flood != nil {
+		if !flood.confirmedExhausted || flood.checkInterval <= 0 {
+			flood.confirmedExhausted = true
+			flood.checkInterval = arrearsDecisionInitialTTL
+		} else {
+			flood.checkInterval = min(flood.checkInterval*2, arrearsDecisionMaxTTL)
+		}
+		flood.nextCheckAt = now.Add(flood.checkInterval)
+	}
+	return true
 }
 
 // ArrearsFloodProbe lets one request per carried window reach billing. The
