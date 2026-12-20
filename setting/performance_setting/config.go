@@ -47,7 +47,7 @@ type PerformanceSetting struct {
 	BodyReadGraceSeconds int `json:"body_read_grace_seconds"`
 	BodyReadMinRateKB    int `json:"body_read_min_rate_kb"`
 	// UserMaxInflight 单个用户同时进行中的转发请求数上限，超出返回 429；0 表示不限制。
-	// UserMaxInflightOverrides 按用户 ID 覆盖该上限（如 {"2538": 3000}，值为 0 表示该用户不限制）
+	// UserMaxInflightOverrides 按用户 ID 覆盖该上限（如 {"1001": 3000}，值为 0 表示该用户不限制）
 	UserMaxInflight          int            `json:"user_max_inflight"`
 	UserMaxInflightOverrides map[string]int `json:"user_max_inflight_overrides"`
 	// ReleaseRequestPayloadEnabled 大请求（超过 1MB）的上游请求体构建完成后，释放已解码的
@@ -67,8 +67,8 @@ var performanceSetting = PerformanceSetting{
 	DiskCacheThresholdMB:      10,   // 超过 10MB 使用磁盘缓存
 	DiskCacheMaxSizeMB:        1024, // 最大 1GB 磁盘缓存
 	DiskCachePath:             "",   // 空表示使用系统临时目录
-	OutboundBodyReplaySeconds: 2,
-	BodyMemoryFirstEnabled:    true,
+	OutboundBodyReplaySeconds: 0,
+	BodyMemoryFirstEnabled:    false,
 
 	MonitorEnabled:         true,
 	MonitorCPUThreshold:    90,
@@ -81,7 +81,7 @@ var performanceSetting = PerformanceSetting{
 	BodyReadMinRateKB:        32,
 
 	ReleaseRequestPayloadEnabled: true,
-	SpeedBillingSettleLingerMs:   250,
+	SpeedBillingSettleLingerMs:   0,
 }
 
 func init() {

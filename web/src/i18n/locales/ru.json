@@ -7364,7 +7364,7 @@
     "Requests": "Запросы",
     "Requests (24h)": "Запросы (24 ч)",
     "Requests / 24h": "Запросы / 24 ч",
-    "Requests one user may have in progress at the same time; further ones get 429. 0 means no limit.": "Сколько запросов один пользователь может выполнять одновременно; остальные получают 429. 0 — без ограничения.",
+    "Requests one user may have in progress at the same time per gateway instance; further ones get 429. With multiple instances behind a load balancer, a user can hold up to the limit on each instance. 0 means no limit.": "Максимальное число одновременных запросов в обработке от одного пользователя на один экземпляр шлюза; остальные получают 429. При нескольких экземплярах за балансировщиком нагрузки пользователь может удерживать до этого лимита на каждом экземпляре. 0 — без ограничений.",
     "Requests per minute": "Запросов в минуту",
     "requests served": "обслуженных запросов",
     "Requests will be forwarded to this worker. Trailing slashes are removed automatically.": "Запросы будут перенаправлены этому воркеру. Конечные слеши удаляются автоматически.",

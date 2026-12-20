@@ -7364,7 +7364,7 @@
     "Requests": "Yêu cầu",
     "Requests (24h)": "Yêu cầu (24h)",
     "Requests / 24h": "Yêu cầu / 24h",
-    "Requests one user may have in progress at the same time; further ones get 429. 0 means no limit.": "Số yêu cầu một người dùng được phép có đang xử lý cùng lúc; các yêu cầu vượt quá nhận mã 429. 0 nghĩa là không giới hạn.",
+    "Requests one user may have in progress at the same time per gateway instance; further ones get 429. With multiple instances behind a load balancer, a user can hold up to the limit on each instance. 0 means no limit.": "Số yêu cầu tối đa một người dùng có thể đang xử lý cùng lúc trên mỗi phiên bản cổng; các yêu cầu vượt quá sẽ nhận 429. Khi có nhiều phiên bản sau bộ cân bằng tải, người dùng có thể giữ tối đa giới hạn này trên mỗi phiên bản. 0 nghĩa là không giới hạn.",
     "Requests per minute": "Yêu cầu mỗi phút",
     "requests served": "yêu cầu đã phục vụ",
     "Requests will be forwarded to this worker. Trailing slashes are removed automatically.": "Các yêu cầu sẽ được chuyển tiếp đến worker này. Dấu gạch chéo ở cuối được tự động loại bỏ.",

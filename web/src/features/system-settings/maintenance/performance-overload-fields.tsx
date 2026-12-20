@@ -153,7 +153,7 @@ export function OverloadProtectionFields(props: OverloadProtectionFieldsProps) {
           name='performance_setting.user_max_inflight'
           label={t('Max Requests in Progress per User')}
           description={t(
-            'Requests one user may have in progress at the same time; further ones get 429. 0 means no limit.'
+            'Requests one user may have in progress at the same time per gateway instance; further ones get 429. With multiple instances behind a load balancer, a user can hold up to the limit on each instance. 0 means no limit.'
           )}
           min={0}
         />

@@ -34,6 +34,8 @@ func TestSyncToCommonCopiesOutboundBodyReplayWindow(t *testing.T) {
 		common.SetDiskCacheConfig(previousConfig)
 	})
 
+	assert.Zero(t, previousSetting.OutboundBodyReplaySeconds)
+
 	performanceSetting.OutboundBodyReplaySeconds = 7
 	syncToCommon()
 	assert.Equal(t, 7, common.GetDiskCacheConfig().OutboundBodyReplaySeconds)
@@ -50,6 +52,8 @@ func TestSyncToCommonClampsSpeedBillingTuning(t *testing.T) {
 		performanceSetting = previousSetting
 		common.SetSpeedBillingPerformanceConfig(previousConfig)
 	})
+
+	assert.Zero(t, previousSetting.SpeedBillingSettleLingerMs)
 
 	performanceSetting.SpeedBillingInboxGroupCommitMs = 500
 	performanceSetting.SpeedBillingSettleLingerMs = -1
@@ -71,12 +75,12 @@ func TestSyncToCommonCopiesMemoryFirstDefaultAndToggle(t *testing.T) {
 		performanceSetting = previousSetting
 		common.SetDiskCacheConfig(previousConfig)
 	})
-	assert.True(t, previousSetting.BodyMemoryFirstEnabled)
+	assert.False(t, previousSetting.BodyMemoryFirstEnabled)
 
-	performanceSetting.BodyMemoryFirstEnabled = false
-	syncToCommon()
-	assert.False(t, common.GetDiskCacheConfig().MemoryFirst)
 	performanceSetting.BodyMemoryFirstEnabled = true
 	syncToCommon()
 	assert.True(t, common.GetDiskCacheConfig().MemoryFirst)
+	performanceSetting.BodyMemoryFirstEnabled = false
+	syncToCommon()
+	assert.False(t, common.GetDiskCacheConfig().MemoryFirst)
 }

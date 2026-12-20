@@ -7364,7 +7364,7 @@
     "Requests": "リクエスト",
     "Requests (24h)": "リクエスト (24h)",
     "Requests / 24h": "リクエスト / 24h",
-    "Requests one user may have in progress at the same time; further ones get 429. 0 means no limit.": "1 人のユーザーが同時に処理中にできるリクエスト数です。超えたリクエストには 429 を返します。0 は無制限です。",
+    "Requests one user may have in progress at the same time per gateway instance; further ones get 429. With multiple instances behind a load balancer, a user can hold up to the limit on each instance. 0 means no limit.": "1人のユーザーが1つのゲートウェイインスタンスで同時に処理できるリクエスト数の上限です。超過すると429を返します。ロードバランサー配下に複数インスタンスがある場合、各インスタンスで上限まで同時に保持できます。0は無制限を意味します。",
     "Requests per minute": "1分あたりのリクエスト数",
     "requests served": "処理されたリクエスト",
     "Requests will be forwarded to this worker. Trailing slashes are removed automatically.": "リクエストはこのワーカーに転送されます。末尾のスラッシュは自動的に削除されます。",

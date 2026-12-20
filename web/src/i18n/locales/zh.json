@@ -7394,7 +7394,7 @@
     "Requests": "请求数",
     "Requests (24h)": "请求数（24 小时）",
     "Requests / 24h": "请求 / 24 小时",
-    "Requests one user may have in progress at the same time; further ones get 429. 0 means no limit.": "单个用户可同时进行的请求数；超出的请求返回 429。0 表示不限制。",
+    "Requests one user may have in progress at the same time per gateway instance; further ones get 429. With multiple instances behind a load balancer, a user can hold up to the limit on each instance. 0 means no limit.": "单个用户在单个网关实例上同时进行中的请求数上限，超出返回 429。在负载均衡器后部署多个实例时，用户可在每个实例上各占用至该上限。0 表示不限制。",
     "Requests per minute": "每分钟请求数",
     "requests served": "服务请求数",
     "Requests will be forwarded to this worker. Trailing slashes are removed automatically.": "请求将被转发到此 Worker。末尾的斜杠会自动移除。",

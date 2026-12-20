@@ -7364,7 +7364,7 @@
     "Requests": "Requêtes",
     "Requests (24h)": "Requêtes (24 h)",
     "Requests / 24h": "Requêtes / 24 h",
-    "Requests one user may have in progress at the same time; further ones get 429. 0 means no limit.": "Nombre de requêtes qu'un utilisateur peut avoir en cours en même temps ; les suivantes reçoivent un 429. 0 signifie aucune limite.",
+    "Requests one user may have in progress at the same time per gateway instance; further ones get 429. With multiple instances behind a load balancer, a user can hold up to the limit on each instance. 0 means no limit.": "Nombre maximal de requêtes simultanées en cours par utilisateur et par instance de passerelle ; les suivantes reçoivent 429. Avec plusieurs instances derrière un équilibreur de charge, un utilisateur peut atteindre cette limite sur chaque instance. 0 signifie aucune limite.",
     "Requests per minute": "Requêtes par minute",
     "requests served": "requêtes traitées",
     "Requests will be forwarded to this worker. Trailing slashes are removed automatically.": "Les requêtes seront transmises à ce worker. Les barres obliques finales sont automatiquement supprimées.",

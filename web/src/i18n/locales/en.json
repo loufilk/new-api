@@ -7364,7 +7364,7 @@
     "Requests": "Requests",
     "Requests (24h)": "Requests (24h)",
     "Requests / 24h": "Requests / 24h",
-    "Requests one user may have in progress at the same time; further ones get 429. 0 means no limit.": "Requests one user may have in progress at the same time; further ones get 429. 0 means no limit.",
+    "Requests one user may have in progress at the same time per gateway instance; further ones get 429. With multiple instances behind a load balancer, a user can hold up to the limit on each instance. 0 means no limit.": "Requests one user may have in progress at the same time per gateway instance; further ones get 429. With multiple instances behind a load balancer, a user can hold up to the limit on each instance. 0 means no limit.",
     "Requests per minute": "Requests per minute",
     "requests served": "requests served",
     "Requests will be forwarded to this worker. Trailing slashes are removed automatically.": "Requests will be forwarded to this worker. Trailing slashes are removed automatically.",

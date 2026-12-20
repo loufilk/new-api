@@ -62,7 +62,7 @@ function Fixture(props: FixtureProps) {
             'performance_setting.release_request_payload_enabled':
               props.releaseRequestPayload ?? true,
             'performance_setting.body_memory_first_enabled':
-              props.bodyMemoryFirst ?? true,
+              props.bodyMemoryFirst ?? false,
           }}
         />
       </SettingsPageProvider>
@@ -178,8 +178,8 @@ test.each([
 )
 
 test.each([
-  { stored: undefined, checked: true },
-  { stored: false, checked: false },
+  { stored: undefined, checked: false },
+  { stored: true, checked: true },
 ])(
   'memory-first body storage with stored value $stored starts at $checked and saves only the toggled option',
   async ({ stored, checked }) => {
