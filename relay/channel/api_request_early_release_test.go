@@ -17,7 +17,7 @@ import (
 func TestDoPreparedChannelHTTPRequestTracksSharedClientBodyEnded(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	t.Run("ended shared reader reports not pending and drops cursor", func(t *testing.T) {
+	t.Run("ended shared reader reports upstream body done", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.ReadAll(r.Body)
 			w.WriteHeader(http.StatusOK)

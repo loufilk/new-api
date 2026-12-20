@@ -492,7 +492,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 		info.ReasoningEffort = ""
 		info.ReasoningConversion = nil
 	} else {
-		info.ReasoningEffort = reasoningEffortFromRequest(info.Request)
+		info.ReasoningEffort = strings.Clone(reasoningEffortFromRequest(info.Request))
 		info.ReasoningConversion = nil
 	}
 
@@ -541,6 +541,9 @@ func (info *RelayInfo) ReleaseClientBodyEarly(c *gin.Context) {
 	if !info.UpstreamBodyDone {
 		return
 	}
+	if common.GetContextKeyBool(c, constant.ContextKeyRequestPluginNeedsClientBody) {
+		return
+	}
 	if raw, exists := c.Get(common.KeyBodyStorage); exists && raw != nil {
 		if bs, ok := raw.(common.BodyStorage); ok {
 			_ = bs.Close()
@@ -548,6 +551,9 @@ func (info *RelayInfo) ReleaseClientBodyEarly(c *gin.Context) {
 	}
 	if info.Request != nil {
 		info.Request = kitutil.DetachStringsAndBytes(info.Request)
+	}
+	if info.responsesToolState != nil {
+		info.responsesToolState = kitutil.DetachStringsAndBytes(info.responsesToolState)
 	}
 	info.ClientBodyReleased = true
 	common.SetContextKey(c, constant.ContextKeyClientBodyReleased, true)
@@ -1111,7 +1117,7 @@ func (info *RelayInfo) SetReasoningEffort(effort string) {
 	if info == nil {
 		return
 	}
-	info.ReasoningEffort = strings.TrimSpace(effort)
+	info.ReasoningEffort = strings.Clone(strings.TrimSpace(effort))
 }
 
 func (info *RelayInfo) ReasoningState() *dto.ReasoningConversionState {

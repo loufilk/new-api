@@ -14,7 +14,11 @@ type detachVisitKey struct {
 // DetachStringsAndBytes returns a copy of v with every string replaced by
 // strings.Clone and every byte slice (including named types such as
 // json.RawMessage) replaced by bytes.Clone, walking pointers, structs, slices,
-// arrays, maps, and interfaces. Fields that cannot be set are skipped.
+// arrays, maps, and interfaces. Unexported (unsettable) struct fields are
+// copied as they are and may still share memory with the original backing
+// array; for the relay request DTOs this is acceptable because their only
+// unexported fields (ToolCallRequest.raw and Message.parsedContent) sit under
+// fields that WithoutPayload drops before detaching.
 func DetachStringsAndBytes[T any](v T) T {
 	rv := reflect.ValueOf(&v).Elem()
 	if !rv.IsValid() || (rv.Kind() == reflect.Interface && rv.IsNil()) {

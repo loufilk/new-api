@@ -40,7 +40,7 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 	}
 
 	if request.WebSearchOptions != nil {
-		c.Set("chat_completion_web_search_context_size", request.WebSearchOptions.SearchContextSize)
+		c.Set("chat_completion_web_search_context_size", strings.Clone(request.WebSearchOptions.SearchContextSize))
 	}
 	fundedNative := service.IsFundedLaneSession(info)
 

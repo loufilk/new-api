@@ -109,6 +109,7 @@ func (p *Plan) capture(c *gin.Context, group, model string, channelType int, bou
 	if !p.reports || p.response != nil || len(p.scope(jsplugin.ReportHook, group, model, channelType, bound)) == 0 {
 		return
 	}
+	common.SetContextKey(c, constant.ContextKeyRequestPluginNeedsClientBody, true)
 	if p.socket {
 		p.response = &responseCapture{socket: true}
 		return
@@ -216,13 +217,6 @@ type reportJob struct {
 	// taskData and taskURL are the result of a task, which run reads.
 	taskData []byte
 	taskURL  string
-}
-
-// NeedsClientBodyAfterResponse reports whether the request's plugin plan may
-// read the stored client body after the upstream response finishes.
-func NeedsClientBodyAfterResponse(c *gin.Context) bool {
-	plan := planOf(c)
-	return plan != nil && plan.response != nil
 }
 
 // Report hands a finished relay request to the report hooks of its plan:

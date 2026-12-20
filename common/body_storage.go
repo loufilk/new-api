@@ -804,14 +804,9 @@ func (r *replayableBodyReader) ReleaseSent() {
 			}
 			return
 		}
-		if r.ended {
-			_ = r.storage.Close()
-		}
-		return
 	}
-	if r.ended && r.cursor != nil {
-		_ = r.cursor.Close()
-		r.cursor = nil
+	if r.owned && r.ended {
+		_ = r.storage.Close()
 	}
 }
 

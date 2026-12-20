@@ -230,8 +230,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		relayInfo.ReleaseRequestPayload = admission.ReleaseRequestPayload &&
 			storage.Size() > service.MaxScopedTextIngressBytes
 		relayInfo.ClientBodyEarlyRelease = admission.ClientBodyEarlyRelease &&
-			relayInfo.ReleaseRequestPayload &&
-			!requestplugin.NeedsClientBodyAfterResponse(c)
+			relayInfo.ReleaseRequestPayload
 	}
 
 	defer func() {

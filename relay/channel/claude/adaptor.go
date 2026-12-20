@@ -55,7 +55,7 @@ func (a *Adaptor) ConvertClaudeRequest(c *gin.Context, info *relaycommon.RelayIn
 	// a still-suffixed name back over the entry-normalized UpstreamModelName
 	// (AWS/Vertex look up getAwsModelID / claudeModelMap from that field).
 	if info.UpstreamModelName == "" {
-		info.UpstreamModelName = request.Model
+		info.UpstreamModelName = strings.Clone(request.Model)
 	}
 	return request, nil
 }
