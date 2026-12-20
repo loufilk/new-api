@@ -36,7 +36,6 @@ func TestGCHeapFloorPercent(t *testing.T) {
 	}{
 		{name: "room off", configured: 70, want: 70},
 		{name: "configured off", configured: -1, room: room, ceiling: ceiling, live: live03, want: -1},
-		{name: "live zero", configured: 70, room: room, ceiling: ceiling, want: 76800, target: room, checkGoal: true},
 		{name: "live 0.3 GiB", configured: 70, room: room, ceiling: ceiling, live: live03, want: 1001, target: live03 + room, checkGoal: true},
 		{name: "live 0.88 GiB", configured: 70, room: room, ceiling: ceiling, live: live088, want: 341, target: live088 + room, checkGoal: true},
 		{name: "live 1.7 GiB", configured: 70, room: room, ceiling: ceiling, live: live17, want: 177, target: live17 + room, checkGoal: true},
@@ -49,7 +48,7 @@ func TestGCHeapFloorPercent(t *testing.T) {
 		{name: "stack and globals counted", configured: 70, room: room, ceiling: ceiling, live: live03, stackAndGlobal: 100 * mib, want: 755, target: live03 + room, checkGoal: true},
 		{name: "configured larger than needed", configured: 500, room: room, ceiling: ceiling, live: live17, want: 500},
 		{name: "explicit room without ceiling", configured: 70, room: room, live: live03, want: 1001, target: live03 + room, checkGoal: true},
-		{name: "heap minimum bound", configured: 0, room: room, ceiling: ceiling, want: 76800, target: room, checkGoal: true},
+		{name: "heap minimum reaches target with empty heap", configured: 0, room: room, ceiling: ceiling, want: 76800, target: room, checkGoal: true},
 		{name: "int32 bound", configured: 0, room: math.MaxUint64, live: 1, want: math.MaxInt32},
 	}
 	for _, tt := range tests {
