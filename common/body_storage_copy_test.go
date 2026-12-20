@@ -5,17 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http/httptest"
 	"os"
 	"testing"
 	"testing/iotest"
 
-	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func configureDiskBodyCopyTest(t *testing.T, budgetMB int) {
+func configureDiskBodyTest(t *testing.T, budgetMB int) {
 	t.Helper()
 	WaitForDiskCacheRemover()
 	previous := GetDiskCacheConfig()
@@ -33,8 +31,8 @@ func configureDiskBodyCopyTest(t *testing.T, budgetMB int) {
 	})
 }
 
-func TestDiskStorageMemoryCopyLifecycleAndDeferredRemoval(t *testing.T) {
-	configureDiskBodyCopyTest(t, 8)
+func TestDiskStorageLifecycleAndDeferredRemoval(t *testing.T) {
+	configureDiskBodyTest(t, 8)
 	WaitForDiskCacheRemover()
 	payload := bytes.Repeat([]byte("body-copy-"), 16<<10)
 	before := GetDiskCacheStats()
@@ -42,8 +40,7 @@ func TestDiskStorageMemoryCopyLifecycleAndDeferredRemoval(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, storage.IsDisk())
 	afterCreate := GetDiskCacheStats()
-	assert.Equal(t, before.CurrentMemoryUsageBytes+int64(len(payload)), afterCreate.CurrentMemoryUsageBytes)
-	assert.Equal(t, before.ActiveMemoryBuffers, afterCreate.ActiveMemoryBuffers)
+	assert.Equal(t, before.CurrentMemoryUsageBytes, afterCreate.CurrentMemoryUsageBytes)
 	assert.Equal(t, before.CurrentDiskUsageBytes+int64(len(payload)), afterCreate.CurrentDiskUsageBytes)
 
 	reader, err := storage.NewReader()
@@ -55,14 +52,7 @@ func TestDiskStorageMemoryCopyLifecycleAndDeferredRemoval(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, payload[3:13], readAt)
 
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	c.Set(KeyBodyStorage, storage)
-	ReleaseBodyStorageCopy(c, nil)
-	ReleaseBodyStorageCopy(c, nil)
-	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
-	assert.Equal(t, before.CurrentDiskUsageBytes+int64(len(payload)), GetDiskCacheStats().CurrentDiskUsageBytes)
-
-	// A reader handed out before releasing the copy keeps its immutable bytes.
+	// A reader handed out before Close keeps the open file descriptor usable.
 	remaining, err := io.ReadAll(reader)
 	require.NoError(t, err)
 	require.NoError(t, reader.Close())
@@ -84,9 +74,9 @@ func TestDiskStorageMemoryCopyLifecycleAndDeferredRemoval(t *testing.T) {
 	assert.ErrorIs(t, err, os.ErrNotExist)
 }
 
-func TestDiskStorageCopyAdmissionRequiresBudgetRoom(t *testing.T) {
+func TestDiskStorageDoesNotReserveBodyMemory(t *testing.T) {
 	t.Run("without a budget", func(t *testing.T) {
-		configureDiskBodyCopyTest(t, -1)
+		configureDiskBodyTest(t, -1)
 		payload := bytes.Repeat([]byte("unlimited-"), 16<<10)
 		before := GetDiskCacheStats()
 		storage, err := CreateBodyStorage(payload)
@@ -97,7 +87,7 @@ func TestDiskStorageCopyAdmissionRequiresBudgetRoom(t *testing.T) {
 		WaitForDiskCacheRemover()
 	})
 
-	t.Run("over half used", func(t *testing.T) {
+	t.Run("with memory already held", func(t *testing.T) {
 		WaitForDiskCacheRemover()
 		previous := GetDiskCacheConfig()
 		t.Cleanup(func() {
@@ -123,8 +113,8 @@ func TestDiskStorageCopyAdmissionRequiresBudgetRoom(t *testing.T) {
 	})
 }
 
-func TestDiskStorageCopyGrowthRefusalFallsBackToFile(t *testing.T) {
-	configureDiskBodyCopyTest(t, 1)
+func TestDiskStorageFromReaderStaysOnDisk(t *testing.T) {
+	configureDiskBodyTest(t, 1)
 	WaitForDiskCacheRemover()
 	payload := bytes.Repeat([]byte("growth-"), 128<<10)
 	before := GetDiskCacheStats()
@@ -140,8 +130,8 @@ func TestDiskStorageCopyGrowthRefusalFallsBackToFile(t *testing.T) {
 	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
 }
 
-func TestDiskStorageCopyUploadErrorsReleaseAllReservations(t *testing.T) {
-	configureDiskBodyCopyTest(t, 8)
+func TestDiskStorageUploadErrorsReleaseAllReservations(t *testing.T) {
+	configureDiskBodyTest(t, 8)
 	WaitForDiskCacheRemover()
 	payload := bytes.Repeat([]byte("upload-"), 32<<10)
 	before := GetDiskCacheStats()
@@ -157,8 +147,8 @@ func TestDiskStorageCopyUploadErrorsReleaseAllReservations(t *testing.T) {
 	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
 }
 
-func TestOwnedReplayableBodyReleasesCopyAtEOFAndReplaysFromFile(t *testing.T) {
-	configureDiskBodyCopyTest(t, 8)
+func TestOwnedReplayableBodyReleasesDiskStorageAtEOF(t *testing.T) {
+	configureDiskBodyTest(t, 8)
 	WaitForDiskCacheRemover()
 	payload := bytes.Repeat([]byte("owned-"), 16<<10)
 	before := GetDiskCacheStats()
@@ -191,8 +181,8 @@ func TestOwnedReplayableBodyReleasesCopyAtEOFAndReplaysFromFile(t *testing.T) {
 	assert.ErrorIs(t, err, os.ErrNotExist)
 }
 
-func TestReplayableBodyCloseReleasesDiskCopy(t *testing.T) {
-	configureDiskBodyCopyTest(t, 8)
+func TestReplayableBodyCloseKeepsDiskStorage(t *testing.T) {
+	configureDiskBodyTest(t, 8)
 	WaitForDiskCacheRemover()
 	payload := bytes.Repeat([]byte("close-"), 16<<10)
 	before := GetDiskCacheStats()
@@ -563,4 +553,48 @@ func TestDiskStorageFromReaderHandlesReadsLargerThanReservationStep(t *testing.T
 			assert.Equal(t, before.CurrentMemoryUsageBytes, after.CurrentMemoryUsageBytes)
 		})
 	}
+}
+
+func TestDiskWrittenCountersIncludePartialBodiesAndSurviveReset(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled: true, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir(),
+		MemoryBudgetMB: -1, MemoryFirst: false,
+	})
+	before := GetDiskCacheStats()
+	body := bytes.Repeat([]byte("disk-counter-body"), 4000)
+	storage, err := CreateBodyStorage(body)
+	require.NoError(t, err)
+	require.True(t, storage.IsDisk())
+	require.NoError(t, storage.Close())
+	WaitForDiskCacheRemover()
+
+	spilledBody := bytes.Repeat([]byte("spilled-counter-body"), 60000)
+	spilled, err := CreateBodyStorageFromReader(bytes.NewReader(spilledBody), -1, 4<<20)
+	require.NoError(t, err)
+	require.True(t, spilled.IsDisk())
+	require.NoError(t, spilled.Close())
+	WaitForDiskCacheRemover()
+
+	broken := errors.New("disk write client abort")
+	_, err = CreateBodyStorageFromReader(io.MultiReader(bytes.NewReader(body[:100]), iotest.ErrReader(broken)), 1<<20, 2<<20)
+	require.Error(t, err)
+	filePath, err := WriteDiskCacheFile(DiskCacheTypeFile, []byte("file-cache-counter"))
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(filePath))
+	WaitForDiskCacheRemover()
+
+	after := GetDiskCacheStats()
+	assert.Equal(t, before.DiskWrittenFiles+4, after.DiskWrittenFiles)
+	assert.Equal(t, before.DiskWrittenBytes+int64(len(body)+len(spilledBody)+100+len("file-cache-counter")), after.DiskWrittenBytes)
+	assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+	ResetDiskCacheStats()
+	reset := GetDiskCacheStats()
+	assert.Equal(t, after.DiskWrittenFiles, reset.DiskWrittenFiles)
+	assert.Equal(t, after.DiskWrittenBytes, reset.DiskWrittenBytes)
 }

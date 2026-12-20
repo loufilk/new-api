@@ -143,6 +143,7 @@ func CreateDiskCacheFile(cacheType DiskCacheType) (string, *os.File, error) {
 		return "", nil, fmt.Errorf("failed to secure cache file: %w", err)
 	}
 
+	atomic.AddInt64(&diskCacheStats.DiskWrittenFiles, 1)
 	return filePath, file, nil
 }
 
@@ -154,7 +155,8 @@ func WriteDiskCacheFile(cacheType DiskCacheType, data []byte) (string, error) {
 		return "", err
 	}
 
-	_, err = file.Write(data)
+	n, err := file.Write(data)
+	recordDiskCacheBytesWritten(n)
 	if err != nil {
 		file.Close()
 		os.Remove(filePath)

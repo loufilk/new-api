@@ -63,3 +63,20 @@ func TestSyncToCommonClampsSpeedBillingTuning(t *testing.T) {
 	assert.Zero(t, common.GetSpeedBillingPerformanceConfig().InboxGroupCommitMs)
 	assert.Equal(t, 5000, common.GetSpeedBillingPerformanceConfig().SettleLingerMs)
 }
+
+func TestSyncToCommonCopiesMemoryFirstDefaultAndToggle(t *testing.T) {
+	previousSetting := performanceSetting
+	previousConfig := common.GetDiskCacheConfig()
+	t.Cleanup(func() {
+		performanceSetting = previousSetting
+		common.SetDiskCacheConfig(previousConfig)
+	})
+	assert.True(t, previousSetting.BodyMemoryFirstEnabled)
+
+	performanceSetting.BodyMemoryFirstEnabled = false
+	syncToCommon()
+	assert.False(t, common.GetDiskCacheConfig().MemoryFirst)
+	performanceSetting.BodyMemoryFirstEnabled = true
+	syncToCommon()
+	assert.True(t, common.GetDiskCacheConfig().MemoryFirst)
+}

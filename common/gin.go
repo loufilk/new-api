@@ -214,25 +214,6 @@ func CachedNativeBodyStorage(c *gin.Context) (BodyStorage, bool) {
 	return nil, false
 }
 
-// ReleaseBodyStorageCopy releases only the optional in-memory copy retained by
-// a disk-backed request body. The disk file remains available for replay and
-// CleanupBodyStorage still owns the storage itself.
-func ReleaseBodyStorageCopy(c *gin.Context, outbound io.Reader) {
-	storage, ok := CachedNativeBodyStorage(c)
-	if !ok {
-		return
-	}
-	if bodyStorage, ok := outbound.(BodyStorage); ok && bodyStorage == storage {
-		return
-	}
-	if backed, ok := outbound.(interface{ BodyStorage() BodyStorage }); ok && backed.BodyStorage() == storage {
-		return
-	}
-	if disk, ok := storage.(*diskStorage); ok {
-		disk.releaseMemoryCopy()
-	}
-}
-
 // CleanupBodyStorage 清理请求体存储（应在请求结束时调用）
 func CleanupBodyStorage(c *gin.Context) {
 	if storage, exists := c.Get(KeyBodyStorage); exists && storage != nil {

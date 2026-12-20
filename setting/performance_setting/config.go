@@ -18,11 +18,14 @@ type PerformanceSetting struct {
 	DiskCacheMaxSizeMB int `json:"disk_cache_max_size_mb"`
 	// DiskCachePath 磁盘缓存目录
 	DiskCachePath string `json:"disk_cache_path"`
-	// BodyMemoryBudgetMB 内存中请求体与上游请求体的总预算（MB）：
-	// 0 按进程内存上限的四分之一自动取值，负数表示不限制
+	// BodyMemoryBudgetMB 内存中请求体与上游请求体的总预算（MB）。小请求体可使用全部预算，
+	// 大请求体保留十六分之一给突发流量，上游请求体可使用全部预算；超出时优先写入磁盘，
+	// 无法写入则拒绝请求。0 按进程限制的一半或容器限制的四分之一自动取值，负数表示不限制。
 	BodyMemoryBudgetMB int `json:"body_memory_budget_mb"`
 	// OutboundBodyReplaySeconds 上游请求体发送完成后保留内存以便传输层重放，0 表示使用磁盘缓存
 	OutboundBodyReplaySeconds int `json:"outbound_body_replay_seconds"`
+	// BodyMemoryFirstEnabled 磁盘阈值以上的请求体有预算时优先保存在内存
+	BodyMemoryFirstEnabled bool `json:"body_memory_first_enabled"`
 
 	// MonitorEnabled 是否启用性能监控
 	MonitorEnabled bool `json:"monitor_enabled"`
@@ -65,6 +68,7 @@ var performanceSetting = PerformanceSetting{
 	DiskCacheMaxSizeMB:        1024, // 最大 1GB 磁盘缓存
 	DiskCachePath:             "",   // 空表示使用系统临时目录
 	OutboundBodyReplaySeconds: 2,
+	BodyMemoryFirstEnabled:    true,
 
 	MonitorEnabled:         true,
 	MonitorCPUThreshold:    90,
@@ -96,6 +100,7 @@ func syncToCommon() {
 
 		MemoryBudgetMB:            performanceSetting.BodyMemoryBudgetMB,
 		OutboundBodyReplaySeconds: max(performanceSetting.OutboundBodyReplaySeconds, 0),
+		MemoryFirst:               performanceSetting.BodyMemoryFirstEnabled,
 	})
 
 	common.SetPerformanceMonitorConfig(common.PerformanceMonitorConfig{

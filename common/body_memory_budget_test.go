@@ -38,6 +38,22 @@ type countingReader struct {
 	read   int
 }
 
+type observingBodyReader struct {
+	source      io.Reader
+	firstBuffer int
+	firstUsage  int64
+	readCount   int
+}
+
+func (r *observingBodyReader) Read(p []byte) (int, error) {
+	if r.readCount == 0 {
+		r.firstBuffer = len(p)
+		r.firstUsage = GetDiskCacheStats().CurrentMemoryUsageBytes
+	}
+	r.readCount++
+	return r.source.Read(p)
+}
+
 func (r *countingReader) Read(p []byte) (int, error) {
 	n, err := r.source.Read(p)
 	r.read += n
@@ -85,6 +101,171 @@ func TestBodyStorageFromReaderDoesNotReserveDeclaredBytesBeforeReading(t *testin
 	require.NoError(t, err)
 	assert.Equal(t, int64(bodyReadUpfront+1), bodyMemoryHeld()-before)
 	require.NoError(t, storage.Close())
+}
+
+func TestMemoryFirstDeclaredAdmissionAndBoundedGrowth(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
+	before := GetDiskCacheStats()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled: true, ThresholdMB: 1, MaxSizeMB: 16, Path: t.TempDir(),
+		MemoryBudgetMB: 8, MemoryFirst: true,
+	})
+	payload := bytes.Repeat([]byte("memory-first"), (1<<20)/len("memory-first"))
+	reader := &observingBodyReader{source: bytes.NewReader(payload)}
+	storage, err := CreateBodyStorageFromReader(reader, 2<<20, 4<<20)
+	require.NoError(t, err)
+	require.False(t, storage.IsDisk())
+	assert.GreaterOrEqual(t, reader.firstUsage-before.CurrentMemoryUsageBytes, int64(2<<20)+1)
+	assert.Equal(t, int64(cap(storage.(*memoryStorage).data)), GetDiskCacheStats().CurrentMemoryUsageBytes-before.CurrentMemoryUsageBytes)
+	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
+	require.NoError(t, storage.Close())
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+	direct, err := CreateBodyStorage(bytes.Clone(payload))
+	require.NoError(t, err)
+	require.False(t, direct.IsDisk())
+	assert.Equal(t, before.CurrentMemoryUsageBytes+int64(len(payload)), GetDiskCacheStats().CurrentMemoryUsageBytes)
+	require.NoError(t, direct.Close())
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+}
+
+func TestMemoryFirstAdmissionLimitsAndSpill(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
+	before := GetDiskCacheStats()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled: true, ThresholdMB: 1, MaxSizeMB: 32, Path: t.TempDir(),
+		MemoryBudgetMB: 8, MemoryFirst: true, OutboundBodyReplaySeconds: 2,
+	})
+	holder := newMemoryStorage(make([]byte, 6<<20))
+	t.Cleanup(func() { _ = holder.Close() })
+	largeReader := &observingBodyReader{source: bytes.NewReader(bytes.Repeat([]byte("disk-first"), (2<<20)/len("disk-first")))}
+	storage, err := CreateBodyStorageFromReader(largeReader, 2<<20, 4<<20)
+	require.NoError(t, err)
+	require.True(t, storage.IsDisk())
+	assert.LessOrEqual(t, largeReader.firstBuffer, 32<<10)
+	assert.Equal(t, before.CurrentMemoryUsageBytes+int64(6<<20), GetDiskCacheStats().CurrentMemoryUsageBytes)
+
+	small, err := CreateBodyStorageFromReader(bytes.NewReader(make([]byte, 32<<10)), 32<<10, 1<<20)
+	require.NoError(t, err)
+	require.False(t, small.IsDisk())
+	outbound, err := CreateOutboundBodyStorage(make([]byte, 1<<20))
+	require.NoError(t, err)
+	require.IsType(t, &outboundMemoryStorage{}, outbound)
+
+	require.NoError(t, storage.Close())
+	require.NoError(t, small.Close())
+	require.NoError(t, outbound.Close())
+	require.NoError(t, holder.Close())
+	WaitForDiskCacheRemover()
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+}
+
+func TestMemoryFirstUsesWholeBudgetWhenDiskCannotSpill(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
+	before := GetDiskCacheStats()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled: true, ThresholdMB: 0, MaxSizeMB: 1, Path: t.TempDir(),
+		MemoryBudgetMB: 8, MemoryFirst: true,
+	})
+	disk, err := newDiskStorage(make([]byte, 1<<20), GetDiskCachePath())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = disk.Close() })
+	holder := newMemoryStorage(make([]byte, (15<<20)/2))
+	t.Cleanup(func() { _ = holder.Close() })
+	// The holder is above budget-budget/16 but leaves room under the whole
+	// budget for this small threshold-zero body.
+	unknown, err := CreateBodyStorageFromReader(bytes.NewReader(make([]byte, 2<<10)), -1, 1<<20)
+	require.NoError(t, err)
+	require.False(t, unknown.IsDisk())
+	declared, err := CreateBodyStorageFromReader(bytes.NewReader(make([]byte, 2<<10)), 2<<10, 1<<20)
+	require.NoError(t, err)
+	require.False(t, declared.IsDisk())
+	require.NoError(t, unknown.Close())
+	require.NoError(t, declared.Close())
+	require.NoError(t, holder.Close())
+	require.NoError(t, disk.Close())
+	WaitForDiskCacheRemover()
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
+}
+
+func TestMemoryFirstUnknownBodySpillsWithReservationHeldUntilDisk(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
+	before := GetDiskCacheStats()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled: true, ThresholdMB: 1, MaxSizeMB: 16, Path: t.TempDir(),
+		MemoryBudgetMB: 8, MemoryFirst: true,
+	})
+	payload := bytes.Repeat([]byte("unknown-memory-first"), (2<<20)/len("unknown-memory-first"))
+	inMemory, err := CreateBodyStorageFromReader(bytes.NewReader(payload), -1, 4<<20)
+	require.NoError(t, err)
+	require.False(t, inMemory.IsDisk())
+	require.NoError(t, inMemory.Close())
+
+	holder := newMemoryStorage(make([]byte, 7<<20))
+	t.Cleanup(func() { _ = holder.Close() })
+	spillBefore := GetDiskCacheStats()
+	spilled, err := CreateBodyStorageFromReader(bytes.NewReader(payload), -1, 4<<20)
+	require.NoError(t, err)
+	require.True(t, spilled.IsDisk())
+	got, err := spilled.Bytes()
+	require.NoError(t, err)
+	assert.Equal(t, payload, got)
+	assert.Equal(t, spillBefore.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+	require.NoError(t, spilled.Close())
+	require.NoError(t, holder.Close())
+	WaitForDiskCacheRemover()
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+}
+
+func TestMemoryFirstDisabledOrUnlimitedKeepsDiskPath(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() { SetDiskCacheConfig(previous); WaitForDiskCacheRemover() })
+	for _, config := range []DiskCacheConfig{
+		{Enabled: true, ThresholdMB: 1, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: 8, MemoryFirst: false},
+		{Enabled: true, ThresholdMB: 1, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: -1, MemoryFirst: true},
+	} {
+		SetDiskCacheConfig(config)
+		storage, err := CreateBodyStorageFromReader(bytes.NewReader(make([]byte, 1<<20)), 1<<20, 2<<20)
+		require.NoError(t, err)
+		require.True(t, storage.IsDisk())
+		require.NoError(t, storage.Close())
+		WaitForDiskCacheRemover()
+	}
+}
+
+func TestMemoryFirstErrorsReturnReservation(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() { SetDiskCacheConfig(previous); WaitForDiskCacheRemover() })
+	SetDiskCacheConfig(DiskCacheConfig{Enabled: true, ThresholdMB: 1, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: 8, MemoryFirst: true})
+	payload := bytes.Repeat([]byte("error-memory-first"), 10000)
+	before := GetDiskCacheStats()
+	broken := errors.New("client aborted")
+	_, err := CreateBodyStorageFromReader(io.MultiReader(bytes.NewReader(payload[:100]), iotest.ErrReader(broken)), 2<<20, 4<<20)
+	require.ErrorIs(t, err, broken)
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+	_, err = CreateBodyStorageFromReader(bytes.NewReader(payload), 2<<20, 100<<10)
+	require.ErrorIs(t, err, ErrRequestBodyTooLarge)
+	assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
 }
 
 func TestBodyStorageFromReaderRefusesWhenMemoryIsExhausted(t *testing.T) {
@@ -180,7 +361,7 @@ func TestBodyStorageGoesToDiskWhenMemoryIsExhausted(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, storage.IsDisk())
 		assert.Equal(t, large, read(t, storage))
-		assert.Greater(t, bodyMemoryHeld(), before, "a disk body keeps its optional memory copy while open")
+		assert.Equal(t, before, bodyMemoryHeld(), "a disk body holds no body-memory copy")
 		require.NoError(t, storage.Close())
 		WaitForDiskCacheRemover()
 	})
