@@ -351,7 +351,7 @@ func TestTokenRoutingMetricAggregatePoisonRowDoesNotBlockValidRows(t *testing.T)
 		tokenRoutingMetricAggregates.Unlock()
 	})
 
-	require.Error(t, FlushTokenRoutingMetrics(context.Background()))
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
 
 	for _, name := range []string{"routing-good-1", "routing-good-2"} {
 		rows, err := model.GetTokenRoutingMetrics(context.Background(), name, []string{"route-a"})
@@ -361,10 +361,10 @@ func TestTokenRoutingMetricAggregatePoisonRowDoesNotBlockValidRows(t *testing.T)
 	}
 
 	tokenRoutingMetricAggregates.Lock()
-	defer tokenRoutingMetricAggregates.Unlock()
-	require.Len(t, tokenRoutingMetricAggregates.rows, 1)
-	_, hasPoison := tokenRoutingMetricAggregates.rows[poisonKey]
-	require.True(t, hasPoison, "only the poison row should be merged back")
+	require.Empty(t, tokenRoutingMetricAggregates.rows, "refused row must be dropped when DB is working")
+	tokenRoutingMetricAggregates.Unlock()
+
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
 }
 
 func TestTokenRoutingPostgresOnlyOneEligibleGroupPreservesFailure(t *testing.T) {

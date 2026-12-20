@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -60,6 +61,12 @@ func recordTokenRoutingObservation(channelID int, modelName, group string, succe
 	if len(group) > model.TokenRoutingMetricMaxGroupLen && utf8.RuneCountInString(group) > model.TokenRoutingMetricMaxGroupLen {
 		return
 	}
+	if strings.IndexByte(modelName, 0) >= 0 || !utf8.ValidString(modelName) {
+		return
+	}
+	if strings.IndexByte(group, 0) >= 0 || !utf8.ValidString(group) {
+		return
+	}
 	now := time.Now().Unix()
 	key := tokenRoutingMetricKey{channelID: channelID, model: modelName, group: group, bucket: now - now%tokenRoutingMetricBucket}
 	tokenRoutingMetricAggregates.Lock()
@@ -80,8 +87,11 @@ func recordTokenRoutingObservation(channelID int, modelName, group string, succe
 
 // FlushTokenRoutingMetrics swaps the current observations before writing so
 // request handlers never wait on database I/O. Failed chunks fall back to
-// single-row writes (stopping after 3 consecutive failures or a done context)
-// and remaining failed rows are merged back up to the key cap and age limit.
+// single-row writes (stopping after 3 consecutive failures only while no
+// statement has succeeded in this flush, or on a done context). Individually
+// failed rows are dropped when the database succeeded on at least one
+// statement in this flush; otherwise all failed/untried rows are merged back
+// up to the key cap and age limit. Returns an error only if rows remain pending.
 func FlushTokenRoutingMetrics(ctx context.Context) error {
 	tokenRoutingMetricAggregates.Lock()
 	pending := tokenRoutingMetricAggregates.rows
@@ -93,7 +103,7 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 
 	if len(pending) == 0 {
 		if droppedForCap > 0 {
-			common.SysError(common.LogText("token routing metrics dropped %d observations: %d over the limit of %d keys, %d from buckets older than one hour", droppedForCap, droppedForCap, capLimit, 0))
+			common.SysError(common.LogText("token routing metrics dropped %d observations: %d over the limit of %d keys, %d from buckets older than one hour, %d refused by the database", droppedForCap, droppedForCap, capLimit, 0, 0))
 		}
 		return nil
 	}
@@ -111,18 +121,22 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 		})
 	}
 
-	var failed []model.TokenRoutingMetric
+	var individuallyFailed []model.TokenRoutingMetric
+	var untried []model.TokenRoutingMetric
 	var flushErr error
+	anySucceeded := false
+	singleWritten := 0
+
 	if model.DB == nil {
 		flushErr = errors.New("token routing metrics database is unavailable")
-		failed = batch
+		untried = batch
 	} else {
 		aborted := false
 		for start := 0; start < len(batch); start += model.TokenRoutingMetricBatchSize {
 			end := min(start+model.TokenRoutingMetricBatchSize, len(batch))
 			chunk := batch[start:end]
 			if aborted || ctx.Err() != nil {
-				failed = append(failed, chunk...)
+				untried = append(untried, chunk...)
 				if flushErr == nil {
 					flushErr = ctx.Err()
 				}
@@ -130,6 +144,7 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 			}
 			err := recordTokenRoutingMetricsBatch(ctx, chunk)
 			if err == nil {
+				anySucceeded = true
 				continue
 			}
 			if flushErr == nil {
@@ -137,26 +152,28 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 			}
 			if ctx.Err() != nil {
 				aborted = true
-				failed = append(failed, chunk...)
+				untried = append(untried, chunk...)
 				continue
 			}
 			consecutiveErrors := 0
 			for i, row := range chunk {
 				if ctx.Err() != nil {
 					aborted = true
-					failed = append(failed, chunk[i:]...)
+					untried = append(untried, chunk[i:]...)
 					break
 				}
 				rowErr := recordTokenRoutingMetricRow(ctx, row.ChannelID, row.ModelName, row.Group, row.BucketTs, row.RequestCount, row.SuccessCount, row.TotalLatencyMs)
 				if rowErr == nil {
+					anySucceeded = true
+					singleWritten++
 					consecutiveErrors = 0
 					continue
 				}
-				failed = append(failed, row)
+				individuallyFailed = append(individuallyFailed, row)
 				consecutiveErrors++
-				if consecutiveErrors >= tokenRoutingMetricMaxConsecutiveRowErrors {
+				if !anySucceeded && consecutiveErrors >= tokenRoutingMetricMaxConsecutiveRowErrors {
 					aborted = true
-					failed = append(failed, chunk[i+1:]...)
+					untried = append(untried, chunk[i+1:]...)
 					break
 				}
 			}
@@ -164,11 +181,23 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 	}
 
 	var droppedForAge int64
-	if len(failed) > 0 {
+	var droppedForRefused int64
+	var toMerge []model.TokenRoutingMetric
+	if anySucceeded {
+		for _, row := range individuallyFailed {
+			droppedForRefused += row.RequestCount
+		}
+		toMerge = untried
+	} else {
+		toMerge = append(individuallyFailed, untried...)
+	}
+
+	mergedBack := 0
+	if len(toMerge) > 0 {
 		now := time.Now().Unix()
 		minBucket := now - now%tokenRoutingMetricBucket - tokenRoutingMetricMaxRetryAge
 		tokenRoutingMetricAggregates.Lock()
-		for _, row := range failed {
+		for _, row := range toMerge {
 			if row.BucketTs < minBucket {
 				droppedForAge += row.RequestCount
 				continue
@@ -188,14 +217,21 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 			current.successCount += row.SuccessCount
 			current.totalLatencyMs += row.TotalLatencyMs
 			tokenRoutingMetricAggregates.rows[key] = current
+			mergedBack++
 		}
 		tokenRoutingMetricAggregates.Unlock()
-		common.SysError("token routing metrics flush failed: " + common.MaskSensitiveLogInfo(flushErr.Error()))
 	}
-	if totalDropped := droppedForCap + droppedForAge; totalDropped > 0 {
-		common.SysError(common.LogText("token routing metrics dropped %d observations: %d over the limit of %d keys, %d from buckets older than one hour", totalDropped, droppedForCap, capLimit, droppedForAge))
+
+	if flushErr != nil {
+		common.SysError(common.LogText("token routing metrics flush failed: %s (%d rows written singly)", common.MaskSensitiveLogInfo(flushErr.Error()), singleWritten))
 	}
-	return flushErr
+	if totalDropped := droppedForCap + droppedForAge + droppedForRefused; totalDropped > 0 {
+		common.SysError(common.LogText("token routing metrics dropped %d observations: %d over the limit of %d keys, %d from buckets older than one hour, %d refused by the database", totalDropped, droppedForCap, capLimit, droppedForAge, droppedForRefused))
+	}
+	if mergedBack > 0 {
+		return flushErr
+	}
+	return nil
 }
 
 // DrainTokenRoutingMetrics flushes observations after request workers have
