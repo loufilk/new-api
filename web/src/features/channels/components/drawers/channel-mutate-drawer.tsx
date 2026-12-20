@@ -203,6 +203,10 @@ import {
   supportsNewAPIUpstream,
 } from '../../lib/channel-plugin-extensions'
 import { getChannelTypeConfig } from '../../lib/channel-type-config'
+import {
+  getHeaderPassthroughState,
+  setHeaderPassthrough,
+} from '../../lib/header-passthrough'
 import { isBuiltinChannelModelFetchable } from '../../lib/model-discovery-capability'
 import {
   collectInvalidStatusCodeEntries,
@@ -2076,6 +2080,76 @@ export function ChannelMutateDrawer({
         </FormItem>
       )}
     />
+  )
+
+  const requestHeaderState = getHeaderPassthroughState(
+    formValues.header_override
+  )
+  const requestHeaderEnabled =
+    !formValues.header_override?.trim() &&
+    formValues.header_passthrough_enabled !== undefined
+      ? formValues.header_passthrough_enabled
+      : requestHeaderState === 'enabled'
+  const fullRequestPassthroughEnabled =
+    formValues.pass_through_body_enabled === true && requestHeaderEnabled
+  const fullRequestPassthroughDescription =
+    requestHeaderState === 'invalid'
+      ? t('Fix the Request Header Override JSON first')
+      : formValues.pass_through_body_enabled !== true && !requestHeaderEnabled
+        ? t(
+            'Enable request body and eligible client headers together. Advanced body and header controls remain below.'
+          )
+        : !fullRequestPassthroughEnabled
+          ? t(
+              'Request body and client headers are partly enabled. Review the advanced controls below.'
+            )
+          : t(
+              'Request body and eligible client headers are enabled. Model conversion and parameter rewriting are bypassed.'
+            )
+  const applyFullRequestPassthrough = useCallback(
+    (value: boolean) => {
+      const raw = form.getValues('header_override')
+      const explicit = form.getValues('header_passthrough_enabled')
+      form.setValue('pass_through_body_enabled', value, {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+      if (!raw?.trim() && explicit !== undefined) {
+        form.setValue('header_passthrough_enabled', value, {
+          shouldDirty: true,
+          shouldValidate: true,
+        })
+      } else {
+        form.setValue('header_override', setHeaderPassthrough(raw, value), {
+          shouldDirty: true,
+          shouldValidate: true,
+        })
+      }
+    },
+    [form]
+  )
+  const fullRequestPassthroughFields = currentType !==
+    CHANNEL_TYPE_TASK_PLUGIN && (
+    <FormItem className='flex items-center justify-between gap-4 border-b px-4 py-3'>
+      <div className='space-y-0.5'>
+        <FormLabel>{t('Full Request Passthrough')}</FormLabel>
+        <FormDescription>{fullRequestPassthroughDescription}</FormDescription>
+      </div>
+      <Switch
+        aria-label={t('Full Request Passthrough')}
+        checked={fullRequestPassthroughEnabled}
+        disabled={sensitiveLocked || requestHeaderState === 'invalid'}
+        onCheckedChange={(value) => {
+          if (!value) {
+            applyFullRequestPassthrough(false)
+            return
+          }
+          void confirmEnablePassthrough('request').then((confirmed) => {
+            if (confirmed) applyFullRequestPassthrough(true)
+          })
+        }}
+      />
+    </FormItem>
   )
 
   const thinkingFields = (
@@ -5121,6 +5195,7 @@ export function ChannelMutateDrawer({
                 {formatFields}
                 {ollamaOpenAIChatFields}
                 {thinkingFields}
+                {fullRequestPassthroughFields}
                 {passthroughFields}
                 {systemPromptFields}
                 {systemPromptOverrideFields}

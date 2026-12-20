@@ -3332,6 +3332,31 @@ test('header passthrough quick option confirms before writing the wildcard rule 
   expect(JSON.parse(payload.header_override)).toEqual({ '*': true })
 })
 
+test('full request passthrough enables the body and eligible headers together', async () => {
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  await user.click(screen.getByRole('tab', { name: /Request & Response/ }))
+
+  const full = screen.getByRole('switch', { name: 'Full Request Passthrough' })
+  expect(full).not.toBeChecked()
+  await user.click(full)
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Enable passthrough',
+    })
+  )
+
+  expect(full).toBeChecked()
+  expect(
+    screen.getByRole('switch', { name: 'Pass Through Body' })
+  ).toBeChecked()
+  const editor = screen.getByLabelText(
+    'Request Header Override'
+  ) as HTMLTextAreaElement
+  expect(JSON.parse(editor.value)).toEqual({ '*': true })
+})
+
 test('the header override passthrough template button confirms before filling the wildcard rule', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)

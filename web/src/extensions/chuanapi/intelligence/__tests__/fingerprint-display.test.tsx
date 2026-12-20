@@ -539,7 +539,7 @@ test.each([
 ])(
   'report percentages follow $language typography with a safe fallback',
   async ({ language, expected }) => {
-    const resources: Record<string, typeof en.translation> = {
+    const resources: Record<string, Record<string, string>> = {
       en: en.translation,
       zhCN: zh.translation,
       zhTW: zhTW.translation,
