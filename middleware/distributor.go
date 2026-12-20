@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -383,23 +384,43 @@ type jsonModelKeyCounter struct {
 }
 
 func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
-	for _, current := range data {
+	written := len(data)
+	for len(data) > 0 {
 		if c.inString {
+			quote := bytes.IndexByte(data, '"')
+			segment := data
+			if quote >= 0 {
+				segment = data[:quote]
+			}
+			if len(segment) > 0 {
+				if c.isKey {
+					if c.keyLen < len(c.key) {
+						copy(c.key[c.keyLen:], segment[:min(len(segment), len(c.key)-c.keyLen)])
+					}
+					c.keyLen += len(segment)
+				}
+				backslashes := 0
+				for i := len(segment) - 1; i >= 0 && segment[i] == '\\'; i-- {
+					backslashes++
+				}
+				if backslashes == len(segment) {
+					c.escaped = c.escaped != (backslashes%2 == 1)
+				} else {
+					c.escaped = backslashes%2 == 1
+				}
+			}
+			if quote < 0 {
+				break
+			}
 			if c.isKey {
 				if c.keyLen < len(c.key) {
-					c.key[c.keyLen] = current
+					c.key[c.keyLen] = '"'
 				}
 				c.keyLen++
 			}
 			if c.escaped {
 				c.escaped = false
-				continue
-			}
-			if current == '\\' {
-				c.escaped = true
-				continue
-			}
-			if current != '"' {
+				data = data[quote+1:]
 				continue
 			}
 			c.inString = false
@@ -411,8 +432,11 @@ func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
 				c.expectingKey = false
 				c.isKey = false
 			}
+			data = data[quote+1:]
 			continue
 		}
+		current := data[0]
+		data = data[1:]
 		switch current {
 		case '"':
 			c.inString = true
@@ -435,7 +459,7 @@ func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
 			}
 		}
 	}
-	return len(data), nil
+	return written, nil
 }
 
 func getJSONStringValue(result ojson.Result, field string) (string, error) {

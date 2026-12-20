@@ -36,6 +36,8 @@ func TestJSONModelRoutingUsesReadersForDiskBodies(t *testing.T) {
 	large := strings.Repeat("image-data", 32<<10)
 	prefix := `{"model":"model-a",`
 	acrossRead := prefix + strings.Repeat(" ", (64<<10)-len(prefix)-3) + `"\u006d\u006f\u0064\u0065\u006c":"model-b"}`
+	longEven := strings.Repeat("a", 64<<10) + `\\`
+	longOdd := strings.Repeat("a", 64<<10) + `\"` + `,\"model\":\"x`
 	for _, disk := range []bool{false, true} {
 		storageName := "memory"
 		if disk {
@@ -53,6 +55,8 @@ func TestJSONModelRoutingUsesReadersForDiskBodies(t *testing.T) {
 				{"long unrelated key", `{"` + large + `":"x","model":"model-a"}`, "model-a", "", ""},
 				{"duplicate model", `{"model":"model-a","model":"model-b"}`, "", "", "model must be provided once"},
 				{"duplicate key across reads", acrossRead, "", "", "model must be provided once"},
+				{"duplicate after long even backslash string", `{"model":"model-a","input":"` + longEven + `","model":"model-b"}`, "", "", "model must be provided once"},
+				{"model-like text after escaped quote", `{"model":"model-a","input":"` + longOdd + `"}`, "model-a", "", ""},
 				{"wrong model type", `{"model":false}`, "", "", "field model must be a string"},
 				{"wrong group type", `{"model":"model-a","group":[]}`, "", "", "field group must be a string"},
 				{"trailing JSON", `{"model":"model-a"} {}`, "", "", "invalid JSON request body"},
@@ -90,6 +94,70 @@ func TestJSONModelRoutingUsesReadersForDiskBodies(t *testing.T) {
 					replayed, err := io.ReadAll(c.Request.Body)
 					require.NoError(t, err)
 					assert.Equal(t, tt.body, string(replayed))
+				})
+			}
+		})
+	}
+}
+
+func TestJSONModelKeyCounterMatchesEveryChunking(t *testing.T) {
+	longString := strings.Repeat("a", 64<<10)
+	longKey := "model" + strings.Repeat("x", 32)
+	tests := []struct {
+		name, body string
+		count      int
+	}{
+		{"plain key", `{"model":"x"}`, 1},
+		{"escaped key", `{"\u006d\u006f\u0064\u0065\u006c":"x"}`, 1},
+		{"duplicate escaped and plain keys", `{"model":"x","\u006d\u006f\u0064\u0065\u006c":"y"}`, 2},
+		{"even backslash run", `{"value":"a\\","model":"x"}`, 1},
+		{"odd backslash run", `{"value":"a\\\"","model":"x"}`, 1},
+		{"escaped quote before key-like text", `{"x":"\",\"model\":\"","model":"x"}`, 1},
+		{"punctuation in value", `{"value":"{}[],","model":"x"}`, 1},
+		{"nested objects and arrays", `{"nested":{"model":"a"},"items":[{"model":"b"}],"model":"x"}`, 1},
+		{"root array", `[{"model":"x"}]`, 0},
+		{"root string", `"model"`, 0},
+		{"long unrelated key", `{"` + longKey + `":"x","model":"y"}`, 1},
+		{"over-escaped key", `{"\u006d\u006f\u0064\u0065\u006c\u0020":"x","model":"y"}`, 1},
+		{"empty key", `{"":"x","model":"y"}`, 1},
+		{"whitespace between tokens", "{\n\t\"model\" \t:\n \"x\"\n}", 1},
+		{"model after long string", `{"text":"` + longString + `","model":"x"}`, 1},
+		{"invalid truncated object", `{"model":"x"`, 1},
+		{"invalid unterminated string", `{"value":"model`, 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			for _, mode := range []string{"whole", "one byte", "every split"} {
+				t.Run(mode, func(t *testing.T) {
+					if mode == "whole" {
+						var counter jsonModelKeyCounter
+						n, err := counter.Write([]byte(test.body))
+						require.NoError(t, err)
+						assert.Equal(t, len(test.body), n)
+						assert.Equal(t, test.count, counter.count)
+						return
+					}
+					for split := 0; split <= len(test.body); split++ {
+						var counter jsonModelKeyCounter
+						if mode == "one byte" {
+							for i := 0; i < len(test.body); i++ {
+								n, err := counter.Write([]byte(test.body[i : i+1]))
+								require.NoError(t, err)
+								assert.Equal(t, 1, n)
+							}
+						} else {
+							n, err := counter.Write([]byte(test.body[:split]))
+							require.NoError(t, err)
+							assert.Equal(t, split, n)
+							n, err = counter.Write([]byte(test.body[split:]))
+							require.NoError(t, err)
+							assert.Equal(t, len(test.body)-split, n)
+						}
+						assert.Equal(t, test.count, counter.count, "split %d", split)
+						if mode == "one byte" {
+							break
+						}
+					}
 				})
 			}
 		})
