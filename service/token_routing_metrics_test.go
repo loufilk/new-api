@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -177,7 +178,7 @@ func TestTokenRoutingMetricStopRuleAfterThreeConsecutiveRowFailures(t *testing.T
 
 	require.ErrorIs(t, FlushTokenRoutingMetrics(context.Background()), dbErr)
 	assert.Equal(t, 1, batchCalls, "second chunk must not be attempted after abort")
-	assert.Equal(t, tokenRoutingMetricMaxConsecutiveRowErrors, rowCalls, "must stop after 3 consecutive single-row failures")
+	assert.Equal(t, tokenRoutingMetricMaxConsecutiveRowErrorsOutage, rowCalls, "must stop after 3 consecutive single-row failures")
 
 	tokenRoutingMetricAggregates.Lock()
 	assert.Len(t, tokenRoutingMetricAggregates.rows, totalKeys, "all failed and untried rows must be merged back")
@@ -286,7 +287,7 @@ func TestTokenRoutingMetricRefusedAndValidConverge(t *testing.T) {
 	stored := map[string]bool{}
 	recordTokenRoutingMetricsBatch = func(ctx context.Context, rows []model.TokenRoutingMetric) error {
 		for _, r := range rows {
-			if strings.HasPrefix(r.ModelName, "refused-") {
+			if strings.HasSuffix(r.ModelName, "-r") {
 				return errors.New("row refused")
 			}
 		}
@@ -296,7 +297,7 @@ func TestTokenRoutingMetricRefusedAndValidConverge(t *testing.T) {
 		return nil
 	}
 	recordTokenRoutingMetricRow = func(ctx context.Context, channelID int, modelName, group string, bucketTs, requestCount, successCount, totalLatencyMs int64) error {
-		if strings.HasPrefix(modelName, "refused-") {
+		if strings.HasSuffix(modelName, "-r") {
 			return errors.New("row refused")
 		}
 		stored[modelName] = true
@@ -306,24 +307,219 @@ func TestTokenRoutingMetricRefusedAndValidConverge(t *testing.T) {
 	const validCount = 100
 	const refusedCount = 100
 	for i := range validCount {
-		recordTokenRoutingObservation(1, "valid-"+strconv.Itoa(i), "g", true, 10*time.Millisecond)
+		recordTokenRoutingObservation(1, fmt.Sprintf("k-%03d-v", i), "g", true, 10*time.Millisecond)
 	}
 	for i := range refusedCount {
-		recordTokenRoutingObservation(1, "refused-"+strconv.Itoa(i), "g", true, 10*time.Millisecond)
+		recordTokenRoutingObservation(1, fmt.Sprintf("k-%03d-r", i), "g", true, 10*time.Millisecond)
 	}
 
-	// Because consecutive-failure stopping only applies while !anySucceeded,
-	// any flush that hits a valid row in its first 3 attempts finishes all
-	// 200 rows in one pass. 16 flushes is a safe upper bound.
-	const maxFlushes = 16
-	for range maxFlushes {
-		if err := FlushTokenRoutingMetrics(context.Background()); err == nil {
-			break
-		}
-	}
+	// In canonical sorted order ("k-000-r" < "k-000-v" < ... < "k-099-v"),
+	// every refused run has length 1 (< 3 before first success, < 16 after)
+	// and every refused row has a later valid row, so 1 flush converges.
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
 
 	assert.Len(t, stored, validCount)
 	tokenRoutingMetricAggregates.Lock()
 	assert.Empty(t, tokenRoutingMetricAggregates.rows)
 	tokenRoutingMetricAggregates.Unlock()
+}
+
+func TestTokenRoutingMetricMidFlushOutageRetainsRemainingRows(t *testing.T) {
+	resetTokenRoutingMetricState(t, 1024)
+	prevDB := model.DB
+	prevBatch := recordTokenRoutingMetricsBatch
+	prevRow := recordTokenRoutingMetricRow
+	model.DB = &gorm.DB{}
+	t.Cleanup(func() {
+		model.DB = prevDB
+		recordTokenRoutingMetricsBatch = prevBatch
+		recordTokenRoutingMetricRow = prevRow
+	})
+
+	connErr := errors.New("connection refused")
+	batchCalls := 0
+	rowCalls := 0
+	written := 0
+	recordTokenRoutingMetricsBatch = func(ctx context.Context, rows []model.TokenRoutingMetric) error {
+		batchCalls++
+		if batchCalls == 1 {
+			written += len(rows)
+			return nil
+		}
+		return connErr
+	}
+	recordTokenRoutingMetricRow = func(ctx context.Context, channelID int, modelName, group string, bucketTs, requestCount, successCount, totalLatencyMs int64) error {
+		rowCalls++
+		return connErr
+	}
+
+	const totalKeys = 773
+	for i := range totalKeys {
+		recordTokenRoutingObservation(1, fmt.Sprintf("m-%04d", i), "g", true, 10*time.Millisecond)
+	}
+
+	require.ErrorIs(t, FlushTokenRoutingMetrics(context.Background()), connErr)
+	assert.Equal(t, model.TokenRoutingMetricBatchSize, written)
+	assert.LessOrEqual(t, rowCalls, tokenRoutingMetricMaxConsecutiveRowErrorsAfterSuccess)
+	assert.Equal(t, tokenRoutingMetricMaxConsecutiveRowErrorsAfterSuccess, rowCalls)
+
+	tokenRoutingMetricAggregates.Lock()
+	defer tokenRoutingMetricAggregates.Unlock()
+	assert.Len(t, tokenRoutingMetricAggregates.rows, totalKeys-model.TokenRoutingMetricBatchSize)
+}
+
+func TestTokenRoutingMetricRefusedRowInMiddleDropped(t *testing.T) {
+	resetTokenRoutingMetricState(t, 64)
+	prevDB := model.DB
+	prevBatch := recordTokenRoutingMetricsBatch
+	prevRow := recordTokenRoutingMetricRow
+	model.DB = &gorm.DB{}
+	t.Cleanup(func() {
+		model.DB = prevDB
+		recordTokenRoutingMetricsBatch = prevBatch
+		recordTokenRoutingMetricRow = prevRow
+	})
+
+	written := map[string]bool{}
+	recordTokenRoutingMetricsBatch = func(ctx context.Context, rows []model.TokenRoutingMetric) error {
+		return errors.New("chunk contains refused row")
+	}
+	recordTokenRoutingMetricRow = func(ctx context.Context, channelID int, modelName, group string, bucketTs, requestCount, successCount, totalLatencyMs int64) error {
+		if modelName == "m-1" {
+			return errors.New("row refused")
+		}
+		written[modelName] = true
+		return nil
+	}
+
+	recordTokenRoutingObservation(1, "m-0", "g", true, 10*time.Millisecond)
+	recordTokenRoutingObservation(1, "m-1", "g", true, 10*time.Millisecond)
+	recordTokenRoutingObservation(1, "m-2", "g", true, 10*time.Millisecond)
+
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
+	assert.Equal(t, map[string]bool{"m-0": true, "m-2": true}, written)
+
+	tokenRoutingMetricAggregates.Lock()
+	defer tokenRoutingMetricAggregates.Unlock()
+	assert.Empty(t, tokenRoutingMetricAggregates.rows)
+}
+
+func TestTokenRoutingMetricRefusedRowsAtEndMergedBack(t *testing.T) {
+	resetTokenRoutingMetricState(t, 64)
+	prevDB := model.DB
+	prevBatch := recordTokenRoutingMetricsBatch
+	prevRow := recordTokenRoutingMetricRow
+	model.DB = &gorm.DB{}
+	t.Cleanup(func() {
+		model.DB = prevDB
+		recordTokenRoutingMetricsBatch = prevBatch
+		recordTokenRoutingMetricRow = prevRow
+	})
+
+	rowErr := errors.New("tail failure")
+	written := map[string]bool{}
+	recordTokenRoutingMetricsBatch = func(ctx context.Context, rows []model.TokenRoutingMetric) error {
+		return rowErr
+	}
+	recordTokenRoutingMetricRow = func(ctx context.Context, channelID int, modelName, group string, bucketTs, requestCount, successCount, totalLatencyMs int64) error {
+		if modelName >= "m-2" {
+			return rowErr
+		}
+		written[modelName] = true
+		return nil
+	}
+
+	for i := range 4 {
+		recordTokenRoutingObservation(1, fmt.Sprintf("m-%d", i), "g", true, 10*time.Millisecond)
+	}
+
+	require.ErrorIs(t, FlushTokenRoutingMetrics(context.Background()), rowErr)
+	assert.Equal(t, map[string]bool{"m-0": true, "m-1": true}, written)
+
+	tokenRoutingMetricAggregates.Lock()
+	defer tokenRoutingMetricAggregates.Unlock()
+	assert.Len(t, tokenRoutingMetricAggregates.rows, 2)
+}
+
+func TestTokenRoutingMetricAfterSuccessConsecutiveFailureBounds(t *testing.T) {
+	t.Run("17 consecutive refused rows after a success stop at 16 and merge back rest", func(t *testing.T) {
+		resetTokenRoutingMetricState(t, 64)
+		prevDB := model.DB
+		prevBatch := recordTokenRoutingMetricsBatch
+		prevRow := recordTokenRoutingMetricRow
+		model.DB = &gorm.DB{}
+		t.Cleanup(func() {
+			model.DB = prevDB
+			recordTokenRoutingMetricsBatch = prevBatch
+			recordTokenRoutingMetricRow = prevRow
+		})
+
+		rowErr := errors.New("refused")
+		rowFailures := 0
+		written := map[string]bool{}
+		recordTokenRoutingMetricsBatch = func(ctx context.Context, rows []model.TokenRoutingMetric) error {
+			return rowErr
+		}
+		recordTokenRoutingMetricRow = func(ctx context.Context, channelID int, modelName, group string, bucketTs, requestCount, successCount, totalLatencyMs int64) error {
+			if strings.HasPrefix(modelName, "b-refused-") {
+				rowFailures++
+				return rowErr
+			}
+			written[modelName] = true
+			return nil
+		}
+
+		recordTokenRoutingObservation(1, "a-ok", "g", true, 10*time.Millisecond)
+		for i := range 17 {
+			recordTokenRoutingObservation(1, fmt.Sprintf("b-refused-%02d", i), "g", true, 10*time.Millisecond)
+		}
+		recordTokenRoutingObservation(1, "c-after", "g", true, 10*time.Millisecond)
+
+		require.ErrorIs(t, FlushTokenRoutingMetrics(context.Background()), rowErr)
+		assert.Equal(t, tokenRoutingMetricMaxConsecutiveRowErrorsAfterSuccess, rowFailures)
+		assert.Equal(t, map[string]bool{"a-ok": true}, written)
+
+		tokenRoutingMetricAggregates.Lock()
+		defer tokenRoutingMetricAggregates.Unlock()
+		assert.Len(t, tokenRoutingMetricAggregates.rows, 18)
+	})
+
+	t.Run("15 consecutive refused rows followed by valid are stepped over and dropped", func(t *testing.T) {
+		resetTokenRoutingMetricState(t, 64)
+		prevDB := model.DB
+		prevBatch := recordTokenRoutingMetricsBatch
+		prevRow := recordTokenRoutingMetricRow
+		model.DB = &gorm.DB{}
+		t.Cleanup(func() {
+			model.DB = prevDB
+			recordTokenRoutingMetricsBatch = prevBatch
+			recordTokenRoutingMetricRow = prevRow
+		})
+
+		rowErr := errors.New("refused")
+		written := map[string]bool{}
+		recordTokenRoutingMetricsBatch = func(ctx context.Context, rows []model.TokenRoutingMetric) error {
+			return rowErr
+		}
+		recordTokenRoutingMetricRow = func(ctx context.Context, channelID int, modelName, group string, bucketTs, requestCount, successCount, totalLatencyMs int64) error {
+			if strings.HasPrefix(modelName, "b-refused-") {
+				return rowErr
+			}
+			written[modelName] = true
+			return nil
+		}
+
+		recordTokenRoutingObservation(1, "a-ok", "g", true, 10*time.Millisecond)
+		for i := range 15 {
+			recordTokenRoutingObservation(1, fmt.Sprintf("b-refused-%02d", i), "g", true, 10*time.Millisecond)
+		}
+		recordTokenRoutingObservation(1, "c-after", "g", true, 10*time.Millisecond)
+
+		require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
+		assert.Equal(t, map[string]bool{"a-ok": true, "c-after": true}, written)
+
+		tokenRoutingMetricAggregates.Lock()
+		defer tokenRoutingMetricAggregates.Unlock()
+		assert.Empty(t, tokenRoutingMetricAggregates.rows)
+	})
 }

@@ -218,3 +218,63 @@ func TestTokenRoutingMetricBatchUpsertDryRunDialects(t *testing.T) {
 		})
 	}
 }
+
+func TestTokenRoutingMetricPostgresConcurrentOppositeOrderNoDeadlock(t *testing.T) {
+	if os.Getenv("TEST_MODEL_POSTGRES_DSN") == "" {
+		t.Skip("requires disposable PostgreSQL fixture")
+	}
+	require.NoError(t, DB.AutoMigrate(&TokenRoutingMetric{}))
+	const channelID = 95403
+	const group = "route-metric-deadlock-regression"
+	bucket := time.Now().Unix()
+	bucket -= bucket % 1800
+	require.NoError(t, DB.Where("channel_id = ?", channelID).Delete(&TokenRoutingMetric{}).Error)
+	t.Cleanup(func() {
+		require.NoError(t, DB.Where("channel_id = ?", channelID).Delete(&TokenRoutingMetric{}).Error)
+	})
+
+	const keyCount = TokenRoutingMetricBatchSize
+	const iterations = 50
+	forward := make([]TokenRoutingMetric, keyCount)
+	reverse := make([]TokenRoutingMetric, keyCount)
+	for i := range keyCount {
+		row := TokenRoutingMetric{
+			ChannelID:      channelID,
+			ModelName:      fmt.Sprintf("deadlock-model-%03d", i),
+			Group:          group,
+			BucketTs:       bucket,
+			RequestCount:   1,
+			SuccessCount:   1,
+			TotalLatencyMs: 10,
+		}
+		forward[i] = row
+		reverse[keyCount-1-i] = row
+	}
+
+	start := make(chan struct{})
+	errs := make(chan error, 2*iterations)
+	var wg sync.WaitGroup
+	for _, batch := range [][]TokenRoutingMetric{forward, reverse} {
+		wg.Go(func() {
+			<-start
+			for range iterations {
+				errs <- RecordTokenRoutingMetrics(t.Context(), batch)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+
+	var stored []TokenRoutingMetric
+	require.NoError(t, DB.Where("channel_id = ? AND "+commonGroupCol+" = ?", channelID, group).Find(&stored).Error)
+	require.Len(t, stored, keyCount)
+	for _, row := range stored {
+		assert.EqualValues(t, 2*iterations, row.RequestCount)
+		assert.EqualValues(t, 2*iterations, row.SuccessCount)
+		assert.EqualValues(t, 2*iterations*10, row.TotalLatencyMs)
+	}
+}

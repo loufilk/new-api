@@ -1,7 +1,9 @@
 package model
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,6 +67,18 @@ func RecordTokenRoutingMetrics(ctx context.Context, rows []TokenRoutingMetric) e
 	if len(valid) == 0 {
 		return nil
 	}
+	slices.SortFunc(valid, func(a, b TokenRoutingMetric) int {
+		if c := cmp.Compare(a.BucketTs, b.BucketTs); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.ChannelID, b.ChannelID); c != 0 {
+			return c
+		}
+		if c := strings.Compare(a.ModelName, b.ModelName); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Group, b.Group)
+	})
 	db := DB.WithContext(ctx).Session(&gorm.Session{SkipDefaultTransaction: true})
 	assignments := make(map[string]any, 3)
 	for _, column := range []string{"request_count", "success_count", "total_latency_ms"} {

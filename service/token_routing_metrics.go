@@ -1,8 +1,10 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,8 +24,12 @@ const (
 	tokenRoutingMetricMaxKeys = 16384
 	// Failed rows older than 2 buckets (1 hour) are dropped on merge-back so
 	// persistently failing rows are not retried forever.
-	tokenRoutingMetricMaxRetryAge             = 2 * tokenRoutingMetricBucket
-	tokenRoutingMetricMaxConsecutiveRowErrors = 3
+	tokenRoutingMetricMaxRetryAge = 2 * tokenRoutingMetricBucket
+	// Keep a full database outage to at most 3 extra single-row statements per flush.
+	tokenRoutingMetricMaxConsecutiveRowErrorsOutage = 3
+	// Bound a flush in which an outage begins mid-flush while still stepping
+	// over a short run of refused rows.
+	tokenRoutingMetricMaxConsecutiveRowErrorsAfterSuccess = 16
 )
 
 var (
@@ -86,12 +92,13 @@ func recordTokenRoutingObservation(channelID int, modelName, group string, succe
 }
 
 // FlushTokenRoutingMetrics swaps the current observations before writing so
-// request handlers never wait on database I/O. Failed chunks fall back to
-// single-row writes (stopping after 3 consecutive failures only while no
-// statement has succeeded in this flush, or on a done context). Individually
-// failed rows are dropped when the database succeeded on at least one
-// statement in this flush; otherwise all failed/untried rows are merged back
-// up to the key cap and age limit. Returns an error only if rows remain pending.
+// request handlers never wait on database I/O. Rows are sorted into canonical
+// key order before chunking. Failed chunks fall back to single-row writes
+// (stopping after 3 consecutive failures while nothing has succeeded, 16
+// consecutive failures otherwise, or on a done context). An individually failed
+// row is dropped as refused only when a later statement in the same flush
+// succeeds; rows with no later success and untried rows are merged back up to
+// the key cap and age limit. Returns an error only if rows remain pending.
 func FlushTokenRoutingMetrics(ctx context.Context) error {
 	tokenRoutingMetricAggregates.Lock()
 	pending := tokenRoutingMetricAggregates.rows
@@ -120,10 +127,23 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 			TotalLatencyMs: row.totalLatencyMs,
 		})
 	}
+	slices.SortFunc(batch, func(a, b model.TokenRoutingMetric) int {
+		if c := cmp.Compare(a.BucketTs, b.BucketTs); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.ChannelID, b.ChannelID); c != 0 {
+			return c
+		}
+		if c := strings.Compare(a.ModelName, b.ModelName); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Group, b.Group)
+	})
 
-	var individuallyFailed []model.TokenRoutingMetric
+	var pendingRefused []model.TokenRoutingMetric
 	var untried []model.TokenRoutingMetric
 	var flushErr error
+	var droppedForRefused int64
 	anySucceeded := false
 	singleWritten := 0
 
@@ -145,6 +165,10 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 			err := recordTokenRoutingMetricsBatch(ctx, chunk)
 			if err == nil {
 				anySucceeded = true
+				for _, row := range pendingRefused {
+					droppedForRefused += row.RequestCount
+				}
+				pendingRefused = pendingRefused[:0]
 				continue
 			}
 			if flushErr == nil {
@@ -167,11 +191,19 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 					anySucceeded = true
 					singleWritten++
 					consecutiveErrors = 0
+					for _, failedRow := range pendingRefused {
+						droppedForRefused += failedRow.RequestCount
+					}
+					pendingRefused = pendingRefused[:0]
 					continue
 				}
-				individuallyFailed = append(individuallyFailed, row)
+				pendingRefused = append(pendingRefused, row)
 				consecutiveErrors++
-				if !anySucceeded && consecutiveErrors >= tokenRoutingMetricMaxConsecutiveRowErrors {
+				stopLimit := tokenRoutingMetricMaxConsecutiveRowErrorsOutage
+				if anySucceeded {
+					stopLimit = tokenRoutingMetricMaxConsecutiveRowErrorsAfterSuccess
+				}
+				if consecutiveErrors >= stopLimit {
 					aborted = true
 					untried = append(untried, chunk[i+1:]...)
 					break
@@ -181,17 +213,7 @@ func FlushTokenRoutingMetrics(ctx context.Context) error {
 	}
 
 	var droppedForAge int64
-	var droppedForRefused int64
-	var toMerge []model.TokenRoutingMetric
-	if anySucceeded {
-		for _, row := range individuallyFailed {
-			droppedForRefused += row.RequestCount
-		}
-		toMerge = untried
-	} else {
-		toMerge = append(individuallyFailed, untried...)
-	}
-
+	toMerge := append(pendingRefused, untried...)
 	mergedBack := 0
 	if len(toMerge) > 0 {
 		now := time.Now().Unix()

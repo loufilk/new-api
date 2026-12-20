@@ -333,7 +333,7 @@ func TestTokenRoutingMetricAggregateBatchFlushOverlapAndChunkBoundary(t *testing
 func TestTokenRoutingMetricAggregatePoisonRowDoesNotBlockValidRows(t *testing.T) {
 	tokenRoutingFixture(t)
 	recordTokenRoutingObservation(94001, "routing-good-1", "route-a", true, 20*time.Millisecond)
-	recordTokenRoutingObservation(94001, "routing-good-2", "route-a", true, 30*time.Millisecond)
+	recordTokenRoutingObservation(94001, "z-routing-good-2", "route-a", true, 30*time.Millisecond)
 
 	now := time.Now().Unix()
 	poisonKey := tokenRoutingMetricKey{
@@ -353,7 +353,7 @@ func TestTokenRoutingMetricAggregatePoisonRowDoesNotBlockValidRows(t *testing.T)
 
 	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
 
-	for _, name := range []string{"routing-good-1", "routing-good-2"} {
+	for _, name := range []string{"routing-good-1", "z-routing-good-2"} {
 		rows, err := model.GetTokenRoutingMetrics(context.Background(), name, []string{"route-a"})
 		require.NoError(t, err)
 		require.Len(t, rows, 1, "valid row %s must be written despite poison row in same chunk", name)
