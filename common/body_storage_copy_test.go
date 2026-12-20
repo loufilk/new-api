@@ -3,6 +3,7 @@ package common
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -206,6 +207,194 @@ func TestReplayableBodyCloseReleasesDiskCopy(t *testing.T) {
 	require.NoError(t, storage.Close())
 	WaitForDiskCacheRemover()
 	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
+}
+
+func TestOutboundMemoryStorageAdmissionAndWindow(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() {
+		WaitForDiskCacheRemover()
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+
+	const payloadSize = 64 << 10
+	payload := bytes.Repeat([]byte("outbound-memory-"), payloadSize/len("outbound-memory-")+1)[:payloadSize]
+
+	t.Run("granted without a cache file", func(t *testing.T) {
+		SetDiskCacheConfig(DiskCacheConfig{
+			Enabled:                   true,
+			ThresholdMB:               0,
+			MaxSizeMB:                 32,
+			Path:                      t.TempDir(),
+			MemoryBudgetMB:            8,
+			OutboundBodyReplaySeconds: 2,
+		})
+		WaitForDiskCacheRemover()
+		before := GetDiskCacheStats()
+
+		storage, err := CreateOutboundBodyStorage(payload)
+		require.NoError(t, err)
+		require.IsType(t, &outboundMemoryStorage{}, storage)
+		assert.False(t, storage.IsDisk())
+		stats := GetDiskCacheStats()
+		assert.Equal(t, before.CurrentMemoryUsageBytes+int64(len(payload)), stats.CurrentMemoryUsageBytes)
+		assert.Equal(t, before.ActiveMemoryBuffers+1, stats.ActiveMemoryBuffers)
+		assert.Equal(t, before.CurrentDiskUsageBytes, stats.CurrentDiskUsageBytes)
+		fileCount, _, err := GetDiskCacheInfo()
+		require.NoError(t, err)
+		assert.Zero(t, fileCount)
+
+		require.NoError(t, storage.Close())
+		WaitForDiskCacheRemover()
+		after := GetDiskCacheStats()
+		assert.Equal(t, before.CurrentMemoryUsageBytes, after.CurrentMemoryUsageBytes)
+		assert.Equal(t, before.ActiveMemoryBuffers, after.ActiveMemoryBuffers)
+	})
+
+	t.Run("refused past three quarters falls back to disk", func(t *testing.T) {
+		SetDiskCacheConfig(DiskCacheConfig{
+			Enabled:        false,
+			MaxSizeMB:      32,
+			Path:           t.TempDir(),
+			MemoryBudgetMB: 8,
+		})
+		WaitForDiskCacheRemover()
+		before := GetDiskCacheStats()
+		holder := newMemoryStorage(make([]byte, 7<<20))
+		defer holder.Close()
+		SetDiskCacheConfig(DiskCacheConfig{
+			Enabled:                   true,
+			ThresholdMB:               0,
+			MaxSizeMB:                 32,
+			Path:                      GetDiskCachePath(),
+			MemoryBudgetMB:            8,
+			OutboundBodyReplaySeconds: 2,
+		})
+		WaitForDiskCacheRemover()
+
+		storage, err := CreateOutboundBodyStorage(payload)
+		require.NoError(t, err)
+		require.IsType(t, &diskStorage{}, storage)
+		assert.Equal(t, before.CurrentMemoryUsageBytes+int64(7<<20), GetDiskCacheStats().CurrentMemoryUsageBytes)
+		require.NoError(t, storage.Close())
+		WaitForDiskCacheRemover()
+		require.NoError(t, holder.Close())
+		after := GetDiskCacheStats()
+		assert.Equal(t, before.CurrentMemoryUsageBytes, after.CurrentMemoryUsageBytes)
+		assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+		assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+	})
+
+	t.Run("zero window keeps disk storage", func(t *testing.T) {
+		SetDiskCacheConfig(DiskCacheConfig{
+			Enabled:        true,
+			ThresholdMB:    0,
+			MaxSizeMB:      32,
+			Path:           t.TempDir(),
+			MemoryBudgetMB: 8,
+		})
+		WaitForDiskCacheRemover()
+
+		storage, err := CreateOutboundBodyStorage(payload)
+		require.NoError(t, err)
+		require.IsType(t, &diskStorage{}, storage)
+		require.NoError(t, storage.Close())
+		WaitForDiskCacheRemover()
+	})
+
+	t.Run("unlimited budget keeps disk storage", func(t *testing.T) {
+		SetDiskCacheConfig(DiskCacheConfig{
+			Enabled:                   true,
+			ThresholdMB:               0,
+			MaxSizeMB:                 32,
+			Path:                      t.TempDir(),
+			MemoryBudgetMB:            -1,
+			OutboundBodyReplaySeconds: 2,
+		})
+		WaitForDiskCacheRemover()
+
+		storage, err := CreateOutboundBodyStorage(payload)
+		require.NoError(t, err)
+		require.IsType(t, &diskStorage{}, storage)
+		require.NoError(t, storage.Close())
+		WaitForDiskCacheRemover()
+	})
+
+	t.Run("release paths are idempotent in any order", func(t *testing.T) {
+		actions := []struct {
+			name string
+			run  func(*outboundMemoryStorage, *replayableBodyReader)
+		}{
+			{name: "sent", run: func(_ *outboundMemoryStorage, body *replayableBodyReader) { body.ReleaseSent() }},
+			{name: "closer", run: func(storage *outboundMemoryStorage, _ *replayableBodyReader) { _ = storage.Close() }},
+			{name: "window", run: func(storage *outboundMemoryStorage, _ *replayableBodyReader) { storage.expireReplayWindow() }},
+		}
+		orders := [][]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}}
+		for _, order := range orders {
+			t.Run(fmt.Sprint(order), func(t *testing.T) {
+				SetDiskCacheConfig(DiskCacheConfig{
+					Enabled:                   true,
+					ThresholdMB:               0,
+					MaxSizeMB:                 32,
+					Path:                      t.TempDir(),
+					MemoryBudgetMB:            8,
+					OutboundBodyReplaySeconds: 2,
+				})
+				WaitForDiskCacheRemover()
+				before := GetDiskCacheStats()
+				storage, err := CreateOutboundBodyStorage(payload)
+				require.NoError(t, err)
+				outbound := storage.(*outboundMemoryStorage)
+				body := NewOwnedReplayableBodyReader(storage).(*replayableBodyReader)
+				_, err = io.ReadAll(body)
+				require.NoError(t, err)
+
+				for _, index := range order {
+					actions[index].run(outbound, body)
+				}
+				for _, action := range actions {
+					action.run(outbound, body)
+				}
+				assert.Equal(t, before.CurrentMemoryUsageBytes, GetDiskCacheStats().CurrentMemoryUsageBytes)
+				assert.Equal(t, before.ActiveMemoryBuffers, GetDiskCacheStats().ActiveMemoryBuffers)
+			})
+		}
+	})
+
+	t.Run("window waits for EOF and preserves open cursors", func(t *testing.T) {
+		SetDiskCacheConfig(DiskCacheConfig{
+			Enabled:                   true,
+			ThresholdMB:               0,
+			MaxSizeMB:                 32,
+			Path:                      t.TempDir(),
+			MemoryBudgetMB:            8,
+			OutboundBodyReplaySeconds: 2,
+		})
+		WaitForDiskCacheRemover()
+		before := GetDiskCacheStats()
+		storage, err := CreateOutboundBodyStorage(payload)
+		require.NoError(t, err)
+		outbound := storage.(*outboundMemoryStorage)
+		outbound.expireReplayWindow()
+		assert.Equal(t, before.CurrentMemoryUsageBytes+int64(len(payload)), GetDiskCacheStats().CurrentMemoryUsageBytes)
+
+		cursor, err := storage.NewReader()
+		require.NoError(t, err)
+		body := NewOwnedReplayableBodyReader(storage)
+		got, err := io.ReadAll(body)
+		require.NoError(t, err)
+		assert.Equal(t, payload, got)
+		outbound.expireReplayWindow()
+		_, err = storage.NewReader()
+		require.ErrorIs(t, err, ErrStorageClosed)
+		_, err = storage.Bytes()
+		require.ErrorIs(t, err, ErrStorageClosed)
+		got, err = io.ReadAll(cursor)
+		require.NoError(t, err)
+		assert.Equal(t, payload, got)
+		require.NoError(t, cursor.Close())
+		body.(interface{ ReleaseSent() }).ReleaseSent()
+	})
 }
 
 type cappedBodyReader struct {

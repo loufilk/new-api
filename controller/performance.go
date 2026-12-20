@@ -86,6 +86,8 @@ type PerformanceConfig struct {
 	MonitorGoMemoryThreshold int `json:"monitor_go_memory_threshold"`
 	// BodyMemoryBudgetMB 请求体内存预算设置（MB），0 为自动；生效值见 cache_stats.memory_budget_bytes
 	BodyMemoryBudgetMB int `json:"body_memory_budget_mb"`
+	// OutboundBodyReplaySeconds 上游请求体发送完成后保留内存以便传输层重放
+	OutboundBodyReplaySeconds int `json:"outbound_body_replay_seconds"`
 	// ArrearsRejectThreshold 欠费用户提前拒绝的触发次数（每 10 秒），0 为关闭
 	ArrearsRejectThreshold int `json:"arrears_reject_threshold"`
 	// BodyReadGraceSeconds / BodyReadMinRateKB 请求体上传时限：宽限秒数与最低速率（KB/s，0 为不限）
@@ -125,12 +127,13 @@ func GetPerformanceStats(c *gin.Context) {
 		MonitorMemoryThreshold: monitorConfig.MemoryThreshold,
 		MonitorDiskThreshold:   monitorConfig.DiskThreshold,
 
-		MonitorGoMemoryThreshold: monitorConfig.GoMemoryThreshold,
-		BodyMemoryBudgetMB:       diskConfig.MemoryBudgetMB,
-		ArrearsRejectThreshold:   admission.ArrearsRejectThreshold,
-		BodyReadGraceSeconds:     int(admission.BodyReadGrace / time.Second),
-		BodyReadMinRateKB:        int(admission.BodyReadMinBytesPerSec >> 10),
-		UserMaxInflight:          admission.UserMaxInFlight,
+		MonitorGoMemoryThreshold:  monitorConfig.GoMemoryThreshold,
+		BodyMemoryBudgetMB:        diskConfig.MemoryBudgetMB,
+		OutboundBodyReplaySeconds: diskConfig.OutboundBodyReplaySeconds,
+		ArrearsRejectThreshold:    admission.ArrearsRejectThreshold,
+		BodyReadGraceSeconds:      int(admission.BodyReadGrace / time.Second),
+		BodyReadMinRateKB:         int(admission.BodyReadMinBytesPerSec >> 10),
+		UserMaxInflight:           admission.UserMaxInFlight,
 
 		ReleaseRequestPayloadEnabled: admission.ReleaseRequestPayload,
 	}

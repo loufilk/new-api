@@ -21,6 +21,8 @@ type PerformanceSetting struct {
 	// BodyMemoryBudgetMB 内存中请求体与上游请求体的总预算（MB）：
 	// 0 按进程内存上限的四分之一自动取值，负数表示不限制
 	BodyMemoryBudgetMB int `json:"body_memory_budget_mb"`
+	// OutboundBodyReplaySeconds 上游请求体发送完成后保留内存以便传输层重放，0 表示使用磁盘缓存
+	OutboundBodyReplaySeconds int `json:"outbound_body_replay_seconds"`
 
 	// MonitorEnabled 是否启用性能监控
 	MonitorEnabled bool `json:"monitor_enabled"`
@@ -52,10 +54,11 @@ type PerformanceSetting struct {
 
 // 默认配置
 var performanceSetting = PerformanceSetting{
-	DiskCacheEnabled:     false,
-	DiskCacheThresholdMB: 10,   // 超过 10MB 使用磁盘缓存
-	DiskCacheMaxSizeMB:   1024, // 最大 1GB 磁盘缓存
-	DiskCachePath:        "",   // 空表示使用系统临时目录
+	DiskCacheEnabled:          false,
+	DiskCacheThresholdMB:      10,   // 超过 10MB 使用磁盘缓存
+	DiskCacheMaxSizeMB:        1024, // 最大 1GB 磁盘缓存
+	DiskCachePath:             "",   // 空表示使用系统临时目录
+	OutboundBodyReplaySeconds: 2,
 
 	MonitorEnabled:         true,
 	MonitorCPUThreshold:    90,
@@ -85,7 +88,8 @@ func syncToCommon() {
 		MaxSizeMB:   performanceSetting.DiskCacheMaxSizeMB,
 		Path:        performanceSetting.DiskCachePath,
 
-		MemoryBudgetMB: performanceSetting.BodyMemoryBudgetMB,
+		MemoryBudgetMB:            performanceSetting.BodyMemoryBudgetMB,
+		OutboundBodyReplaySeconds: max(performanceSetting.OutboundBodyReplaySeconds, 0),
 	})
 
 	common.SetPerformanceMonitorConfig(common.PerformanceMonitorConfig{

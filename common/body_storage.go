@@ -153,6 +153,86 @@ func (m *memoryStorage) IsDisk() bool {
 	return false
 }
 
+// reserveOutboundBodyMemory lets an outbound body use up to three quarters of
+// the body budget. This is higher than the half-budget inbound copy rule because
+// it avoids a disk write and unlink, while an inbound copy only avoids a file read.
+func reserveOutboundBodyMemory(size int64) bool {
+	budget := GetBodyMemoryBudgetBytes()
+	if budget <= 0 || size <= 0 {
+		return false
+	}
+	limit := budget/4*3 + budget%4*3/4
+	for {
+		current := atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)
+		if current > limit || size > limit-current {
+			return false
+		}
+		if atomic.CompareAndSwapInt64(&diskCacheStats.CurrentMemoryUsageBytes, current, current+size) {
+			return true
+		}
+	}
+}
+
+type outboundMemoryStorage struct {
+	*memoryStorage
+	replayWindow time.Duration
+	timerMu      sync.Mutex
+	timer        *time.Timer
+	released     bool
+}
+
+func newOutboundMemoryStorage(data []byte, replayWindow time.Duration) *outboundMemoryStorage {
+	size := int64(len(data))
+	if !reserveOutboundBodyMemory(size) {
+		return nil
+	}
+	atomic.AddInt64(&diskCacheStats.ActiveMemoryBuffers, 1)
+	return &outboundMemoryStorage{
+		memoryStorage: &memoryStorage{data: data, reader: bytes.NewReader(data), size: size, charged: size},
+		replayWindow:  replayWindow,
+	}
+}
+
+func (s *outboundMemoryStorage) startReplayWindow() {
+	if s.replayWindow <= 0 {
+		return
+	}
+	s.timerMu.Lock()
+	defer s.timerMu.Unlock()
+	if s.timer == nil && !s.released && atomic.LoadInt32(&s.closed) == 0 {
+		s.timer = time.AfterFunc(s.replayWindow, s.expireReplayWindow)
+	}
+}
+
+func (s *outboundMemoryStorage) expireReplayWindow() {
+	s.timerMu.Lock()
+	if s.released || s.timer == nil {
+		s.timerMu.Unlock()
+		return
+	}
+	s.released = true
+	s.timer = nil
+	s.timerMu.Unlock()
+	_ = s.memoryStorage.Close()
+}
+
+func (s *outboundMemoryStorage) releaseOutboundBody() {
+	_ = s.Close()
+}
+
+func (s *outboundMemoryStorage) Close() error {
+	s.timerMu.Lock()
+	timer := s.timer
+	s.timer = nil
+	s.released = true
+	if timer != nil {
+		timer.Stop()
+	}
+	err := s.memoryStorage.Close()
+	s.timerMu.Unlock()
+	return err
+}
+
 // diskStorage 磁盘存储实现
 type diskStorage struct {
 	file          *os.File
@@ -510,6 +590,18 @@ func bodyGoesToDisk(size int64) bool {
 		(size >= GetDiskCacheThresholdBytes() || !bodyMemoryFits(size))
 }
 
+// CreateOutboundBodyStorage prefers a budgeted memory body for payloads that
+// would otherwise use the disk cache when the replay window is enabled.
+func CreateOutboundBodyStorage(data []byte) (BodyStorage, error) {
+	config := GetDiskCacheConfig()
+	if config.OutboundBodyReplaySeconds > 0 && bodyGoesToDisk(int64(len(data))) {
+		if storage := newOutboundMemoryStorage(data, time.Duration(config.OutboundBodyReplaySeconds)*time.Second); storage != nil {
+			return storage, nil
+		}
+	}
+	return CreateBodyStorage(data)
+}
+
 // CreateBodyStorage stores data in memory or on disk according to cache settings.
 // It takes ownership of data; callers must keep its backing array immutable.
 func CreateBodyStorage(data []byte) (BodyStorage, error) {
@@ -633,7 +725,8 @@ func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes
 // replayableBodyReader is the body of one outbound request. It reads through a
 // cursor of its own, opened on the first Read: the shared storage cursor would
 // let a transport still writing an earlier attempt, or any GetBodyStorage seek,
-// move the position of this one. EOF and Close release only that cursor.
+// move the position of this one. EOF and Close release only that cursor; an
+// outbound memory storage starts its replay window at EOF.
 type replayableBodyReader struct {
 	storage BodyStorage
 	// owned marks storage created for this body alone, which ReleaseSent may
@@ -670,6 +763,9 @@ func (r *replayableBodyReader) Read(p []byte) (int, error) {
 		r.ended = true
 		_ = r.cursor.Close()
 		r.cursor = nil
+		if window, ok := r.storage.(interface{ startReplayWindow() }); ok {
+			window.startReplayWindow()
+		}
 		if disk, ok := r.storage.(*diskStorage); ok {
 			disk.releaseMemoryCopy()
 		}
@@ -706,12 +802,18 @@ func (r *replayableBodyReader) NewReader() (io.ReadCloser, error) {
 // has read the body to its end. Call it when the upstream has answered: the
 // transport replays a body only before it returns a response, so nothing reads
 // the storage again and its payload need not stay in memory, or on disk, for
-// as long as the response streams. A body not yet read to its end keeps its
-// storage, because closing it would fail the read still to come and abort the
-// request. A replay cursor already open keeps working either way.
+// as long as the response streams. An owned outbound memory body can release
+// here even when the upstream stopped reading early. A replay cursor already
+// open keeps working either way.
 func (r *replayableBodyReader) ReleaseSent() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.owned {
+		if outbound, ok := r.storage.(interface{ releaseOutboundBody() }); ok {
+			outbound.releaseOutboundBody()
+			return
+		}
+	}
 	if disk, ok := r.storage.(*diskStorage); ok {
 		disk.releaseMemoryCopy()
 	}

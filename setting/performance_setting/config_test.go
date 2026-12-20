@@ -25,3 +25,20 @@ func TestSyncToCommonFloorsGraceWhenUploadPacingIsEnabled(t *testing.T) {
 	syncToCommon()
 	assert.Zero(t, common.GetRelayAdmissionConfig().BodyReadGrace)
 }
+
+func TestSyncToCommonCopiesOutboundBodyReplayWindow(t *testing.T) {
+	previousSetting := performanceSetting
+	previousConfig := common.GetDiskCacheConfig()
+	t.Cleanup(func() {
+		performanceSetting = previousSetting
+		common.SetDiskCacheConfig(previousConfig)
+	})
+
+	performanceSetting.OutboundBodyReplaySeconds = 7
+	syncToCommon()
+	assert.Equal(t, 7, common.GetDiskCacheConfig().OutboundBodyReplaySeconds)
+
+	performanceSetting.OutboundBodyReplaySeconds = 0
+	syncToCommon()
+	assert.Zero(t, common.GetDiskCacheConfig().OutboundBodyReplaySeconds)
+}

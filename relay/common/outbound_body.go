@@ -38,9 +38,8 @@ func MarshalOutboundRequest(value any) ([]byte, error) {
 
 // NewOutboundJSONBody wraps the already-marshaled upstream request body into a
 // BodyStorage. When disk cache is enabled and the payload exceeds the configured
-// threshold, the data is written to a temp file and the original []byte can be
-// GC'd, significantly reducing the heap residency while waiting for the
-// upstream provider to respond (the dominant cost for large base64 payloads).
+// threshold, a positive outbound replay window first tries a budgeted in-memory
+// body. If that reservation is refused, the existing disk-backed path remains.
 //
 // In memory mode the underlying memoryStorage reuses the same backing array,
 // so this is equivalent to bytes.NewReader(data) in terms of memory usage.
@@ -56,7 +55,7 @@ func MarshalOutboundRequest(value any) ([]byte, error) {
 // only its cursor; the caller retains ownership of the underlying storage
 // through the separately returned closer.
 func NewOutboundJSONBody(data []byte) (body common.ReplayableBody, closer io.Closer, err error) {
-	storage, err := common.CreateBodyStorage(data)
+	storage, err := common.CreateOutboundBodyStorage(data)
 	if err != nil {
 		return nil, nil, err
 	}

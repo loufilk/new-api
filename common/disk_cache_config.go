@@ -20,6 +20,9 @@ type DiskCacheConfig struct {
 	// MB. Zero derives the limit from the process memory limit; a negative
 	// value removes it.
 	MemoryBudgetMB int
+	// OutboundBodyReplaySeconds keeps an outbound memory body available for
+	// transport replay after its first send. Zero keeps disk-backed behavior.
+	OutboundBodyReplaySeconds int
 }
 
 // 全局磁盘缓存配置
