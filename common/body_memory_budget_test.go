@@ -18,6 +18,7 @@ import (
 // bytes are left of it, whatever the other tests of the package still hold.
 func limitBodyMemory(t *testing.T, room int64, disk DiskCacheConfig) {
 	t.Helper()
+	WaitForDiskCacheRemover()
 	previous := GetDiskCacheConfig()
 	held := GetDiskCacheStats().CurrentMemoryUsageBytes
 	disk.MemoryBudgetMB = int((held+room)>>20) + 1
@@ -179,16 +180,19 @@ func TestBodyStorageGoesToDiskWhenMemoryIsExhausted(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, storage.IsDisk())
 		assert.Equal(t, large, read(t, storage))
-		assert.Equal(t, before, bodyMemoryHeld())
+		assert.Greater(t, bodyMemoryHeld(), before, "a disk body keeps its optional memory copy while open")
 		require.NoError(t, storage.Close())
+		WaitForDiskCacheRemover()
 	})
 }
 
 func TestBodyStorageFromReaderAdmitsDiskBodiesBeforeReading(t *testing.T) {
 	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
 	before := GetDiskCacheStats()
 	t.Cleanup(func() {
 		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
 		assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
 		assert.Equal(t, before.ActiveDiskFiles, GetDiskCacheStats().ActiveDiskFiles)
 	})
@@ -218,6 +222,7 @@ func TestDiskStorageFromReaderKeepsBodiesLongerThanDeclaredLength(t *testing.T) 
 
 	t.Run("straight to disk", func(t *testing.T) {
 		SetDiskCacheConfig(DiskCacheConfig{Enabled: true, ThresholdMB: 0, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: -1})
+		WaitForDiskCacheRemover()
 		before := GetDiskCacheStats().CurrentDiskUsageBytes
 		storage, err := CreateBodyStorageFromReader(bytes.NewReader(payload), 100, 8<<20)
 		require.NoError(t, err)
@@ -227,11 +232,13 @@ func TestDiskStorageFromReaderKeepsBodiesLongerThanDeclaredLength(t *testing.T) 
 		assert.Equal(t, payload, data)
 		assert.Equal(t, before+int64(len(payload)), GetDiskCacheStats().CurrentDiskUsageBytes)
 		require.NoError(t, storage.Close())
+		WaitForDiskCacheRemover()
 		assert.Equal(t, before, GetDiskCacheStats().CurrentDiskUsageBytes)
 	})
 
 	t.Run("after spilling from memory", func(t *testing.T) {
 		SetDiskCacheConfig(DiskCacheConfig{Enabled: true, ThresholdMB: 1, MaxSizeMB: 8, Path: t.TempDir(), MemoryBudgetMB: 3})
+		WaitForDiskCacheRemover()
 		largePayload := bytes.Repeat([]byte("q"), 2<<20)
 		before := GetDiskCacheStats().CurrentDiskUsageBytes
 		storage, err := CreateBodyStorageFromReader(bytes.NewReader(largePayload), 100, 8<<20)
@@ -242,12 +249,14 @@ func TestDiskStorageFromReaderKeepsBodiesLongerThanDeclaredLength(t *testing.T) 
 		assert.Equal(t, largePayload, data)
 		assert.Equal(t, before+int64(len(largePayload)), GetDiskCacheStats().CurrentDiskUsageBytes)
 		require.NoError(t, storage.Close())
+		WaitForDiskCacheRemover()
 		assert.Equal(t, before, GetDiskCacheStats().CurrentDiskUsageBytes)
 	})
 }
 
 func TestUnknownDiskBodiesReleaseReservationsWhenTheCapIsReached(t *testing.T) {
 	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
 	before := GetDiskCacheStats()
 	t.Cleanup(func() {
 		SetDiskCacheConfig(previous)
@@ -278,6 +287,7 @@ func TestUnknownDiskBodiesReleaseReservationsWhenTheCapIsReached(t *testing.T) {
 	for _, storage := range stored {
 		require.NoError(t, storage.Close())
 	}
+	WaitForDiskCacheRemover()
 	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
 }
 

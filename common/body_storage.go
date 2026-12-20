@@ -155,18 +155,63 @@ func (m *memoryStorage) IsDisk() bool {
 
 // diskStorage 磁盘存储实现
 type diskStorage struct {
-	file     *os.File
-	filePath string
-	size     int64
-	reserved int64
-	closed   int32
-	mu       sync.Mutex
+	file          *os.File
+	filePath      string
+	size          int64
+	reserved      int64
+	memoryCopy    []byte
+	memoryCharged int64
+	closed        int32
+	mu            sync.Mutex
+}
+
+type diskMemoryReader struct {
+	*bytes.Reader
+}
+
+func (r *diskMemoryReader) Close() error { return nil }
+
+func reserveDiskBodyMemory(size int64) bool {
+	budget := GetBodyMemoryBudgetBytes()
+	if budget <= 0 || size <= 0 {
+		return false
+	}
+	for {
+		current := atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)
+		if current+size > budget/2 {
+			return false
+		}
+		if atomic.CompareAndSwapInt64(&diskCacheStats.CurrentMemoryUsageBytes, current, current+size) {
+			return true
+		}
+	}
+}
+
+func releaseDiskBodyMemory(size int64) {
+	if size > 0 {
+		releaseBodyMemory(size)
+	}
+}
+
+func (d *diskStorage) releaseMemoryCopyLocked() {
+	if d.memoryCopy == nil {
+		return
+	}
+	d.memoryCopy = nil
+	releaseDiskBodyMemory(d.memoryCharged)
+	d.memoryCharged = 0
 }
 
 func newDiskStorage(data []byte, cachePath string) (*diskStorage, error) {
+	var memoryCharged int64
+	if reserveDiskBodyMemory(int64(len(data))) {
+		memoryCharged = int64(len(data))
+	}
+
 	// 使用统一的缓存目录管理
 	filePath, file, err := CreateDiskCacheFile(DiskCacheTypeBody)
 	if err != nil {
+		releaseDiskBodyMemory(memoryCharged)
 		return nil, err
 	}
 
@@ -177,24 +222,38 @@ func newDiskStorage(data []byte, cachePath string) (*diskStorage, error) {
 	if err != nil {
 		file.Close()
 		os.Remove(filePath)
+		releaseDiskBodyMemory(memoryCharged)
 		return nil, fmt.Errorf("failed to write to temp file: %w", err)
+	}
+	if n != len(data) {
+		file.Close()
+		os.Remove(filePath)
+		releaseDiskBodyMemory(memoryCharged)
+		return nil, io.ErrShortWrite
 	}
 
 	// 重置文件指针
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		file.Close()
 		os.Remove(filePath)
+		releaseDiskBodyMemory(memoryCharged)
 		return nil, fmt.Errorf("failed to seek temp file: %w", err)
 	}
 
 	size := int64(n)
+	var memoryCopy []byte
+	if memoryCharged > 0 {
+		memoryCopy = data
+	}
 	IncrementDiskFiles(size)
 
 	return &diskStorage{
-		file:     file,
-		filePath: filePath,
-		size:     size,
-		reserved: size,
+		file:          file,
+		filePath:      filePath,
+		size:          size,
+		reserved:      size,
+		memoryCopy:    memoryCopy,
+		memoryCharged: memoryCharged,
 	}, nil
 }
 
@@ -212,6 +271,10 @@ func (e *diskReservationError) Unwrap() error {
 
 const diskReservationStep = int64(4 << 20)
 
+// Grow optional disk copies by 8 instead of 2 to reduce repeated reallocation
+// and copying. The regular in-memory body builder keeps its factor-two growth.
+const diskBodyCopyGrowthFactor int64 = 8
+
 func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cachePath string) (*diskStorage, error) {
 	// 使用统一的缓存目录管理
 	filePath, file, err := CreateDiskCacheFile(DiskCacheTypeBody)
@@ -228,18 +291,68 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cacheP
 			return nil, &diskReservationError{}
 		}
 	}
-	buffer := make([]byte, 32<<10)
+	var memoryCopy []byte
+	var memoryCharged int64
+	copyCapacity := int64(bodyReadChunk)
+	if declared > 0 {
+		copyCapacity = min(declared, bodyReadUpfront) + 1
+	}
+	if reserveDiskBodyMemory(copyCapacity) {
+		memoryCopy = make([]byte, 0, copyCapacity)
+		memoryCharged = copyCapacity
+	}
+	var buffer []byte
+	cleanup := func(err error) (*diskStorage, error) {
+		if memoryCharged > 0 {
+			releaseDiskBodyMemory(memoryCharged)
+			memoryCharged = 0
+		}
+		if reserved > 0 {
+			releaseDiskCacheBytes(reserved)
+			reserved = 0
+		}
+		_ = file.Close()
+		_ = os.Remove(filePath)
+		return nil, err
+	}
 	for written <= maxBytes {
 		remaining := maxBytes + 1 - written
-		chunk := min(int64(len(buffer)), remaining)
-		n, readErr := reader.Read(buffer[:chunk])
+		var readBuffer []byte
+		if memoryCopy != nil && len(memoryCopy) == cap(memoryCopy) {
+			capacity := int64(cap(memoryCopy))
+			growth := maxBytes + 2 - capacity
+			if capacity <= (1<<63-1)/(diskBodyCopyGrowthFactor-1) {
+				growth = min(growth, capacity*(diskBodyCopyGrowthFactor-1))
+			}
+			if declared >= capacity {
+				growth = min(growth, declared+1-capacity)
+			}
+			if growth <= 0 || !reserveDiskBodyMemory(growth) {
+				releaseDiskBodyMemory(memoryCharged)
+				memoryCharged = 0
+				memoryCopy = nil
+			} else {
+				grown := make([]byte, len(memoryCopy), capacity+growth)
+				copy(grown, memoryCopy)
+				memoryCopy = grown
+				memoryCharged += growth
+			}
+		}
+		if memoryCopy != nil {
+			chunk := min(int64(cap(memoryCopy)-len(memoryCopy)), remaining)
+			readBuffer = memoryCopy[len(memoryCopy) : len(memoryCopy)+int(chunk)]
+		} else {
+			if buffer == nil {
+				buffer = make([]byte, 32<<10)
+			}
+			chunk := min(int64(len(buffer)), remaining)
+			readBuffer = buffer[:chunk]
+		}
+		n, readErr := reader.Read(readBuffer)
 		if n > 0 {
 			needed := written + int64(n)
 			if needed > maxBytes {
-				releaseDiskCacheBytes(reserved)
-				file.Close()
-				os.Remove(filePath)
-				return nil, ErrRequestBodyTooLarge
+				return cleanup(ErrRequestBodyTooLarge)
 			}
 			if needed > reserved {
 				target := reserved
@@ -251,25 +364,19 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cacheP
 				}
 				target = min(target, maxBytes)
 				if target < needed || !reserveDiskCacheBytes(target-reserved) {
-					file.Close()
-					os.Remove(filePath)
-					releaseDiskCacheBytes(reserved)
-					return nil, &diskReservationError{read: written > 0 || n > 0}
+					return cleanup(&diskReservationError{read: written > 0 || n > 0})
 				}
 				reserved = target
 			}
-			writtenNow, writeErr := file.Write(buffer[:n])
+			writtenNow, writeErr := file.Write(readBuffer[:n])
 			if writeErr != nil {
-				file.Close()
-				os.Remove(filePath)
-				releaseDiskCacheBytes(reserved)
-				return nil, fmt.Errorf("failed to write to temp file: %w", writeErr)
+				return cleanup(fmt.Errorf("failed to write to temp file: %w", writeErr))
 			}
 			if writtenNow != n {
-				file.Close()
-				os.Remove(filePath)
-				releaseDiskCacheBytes(reserved)
-				return nil, io.ErrShortWrite
+				return cleanup(io.ErrShortWrite)
+			}
+			if memoryCopy != nil {
+				memoryCopy = memoryCopy[:len(memoryCopy)+n]
 			}
 			written += int64(n)
 		}
@@ -277,19 +384,13 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cacheP
 			break
 		}
 		if readErr != nil {
-			releaseDiskCacheBytes(reserved)
-			file.Close()
-			os.Remove(filePath)
-			return nil, fmt.Errorf("failed to write to temp file: %w", readErr)
+			return cleanup(fmt.Errorf("failed to write to temp file: %w", readErr))
 		}
 	}
 
 	// 重置文件指针
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		releaseDiskCacheBytes(reserved)
-		file.Close()
-		os.Remove(filePath)
-		return nil, fmt.Errorf("failed to seek temp file: %w", err)
+		return cleanup(fmt.Errorf("failed to seek temp file: %w", err))
 	}
 
 	if reserved > written {
@@ -298,10 +399,12 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cacheP
 	incrementDiskFileCount()
 
 	return &diskStorage{
-		file:     file,
-		filePath: filePath,
-		size:     written,
-		reserved: written,
+		file:          file,
+		filePath:      filePath,
+		size:          written,
+		reserved:      written,
+		memoryCopy:    memoryCopy,
+		memoryCharged: memoryCharged,
 	}, nil
 }
 
@@ -325,12 +428,11 @@ func (d *diskStorage) Seek(offset int64, whence int) (int64, error) {
 
 func (d *diskStorage) Close() error {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	if atomic.CompareAndSwapInt32(&d.closed, 0, 1) {
-		d.file.Close()
-		os.Remove(d.filePath)
-		DecrementDiskFiles(d.reserved)
+		d.releaseMemoryCopyLocked()
+		enqueueDiskCacheRemoval(diskCacheRemoval{file: d.file, path: d.filePath, size: d.reserved})
 	}
+	d.mu.Unlock()
 	return nil
 }
 
@@ -340,6 +442,9 @@ func (d *diskStorage) Bytes() ([]byte, error) {
 
 	if atomic.LoadInt32(&d.closed) == 1 {
 		return nil, ErrStorageClosed
+	}
+	if d.memoryCopy != nil {
+		return d.memoryCopy[:len(d.memoryCopy):len(d.memoryCopy)], nil
 	}
 
 	// 保存当前位置
@@ -373,6 +478,9 @@ func (d *diskStorage) NewReader() (io.ReadCloser, error) {
 	defer d.mu.Unlock()
 	if atomic.LoadInt32(&d.closed) == 1 {
 		return nil, ErrStorageClosed
+	}
+	if d.memoryCopy != nil {
+		return &diskMemoryReader{Reader: bytes.NewReader(d.memoryCopy)}, nil
 	}
 	// A separate file descriptor over the same cache file: an independent
 	// cursor at zero copy cost. Closing the returned reader closes only that
@@ -537,6 +645,10 @@ type replayableBodyReader struct {
 	closed bool
 }
 
+func (r *replayableBodyReader) BodyStorage() BodyStorage {
+	return r.storage
+}
+
 func (r *replayableBodyReader) Read(p []byte) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -558,6 +670,9 @@ func (r *replayableBodyReader) Read(p []byte) (int, error) {
 		r.ended = true
 		_ = r.cursor.Close()
 		r.cursor = nil
+		if disk, ok := r.storage.(*diskStorage); ok {
+			disk.releaseMemoryCopy()
+		}
 	}
 	return n, err
 }
@@ -568,11 +683,14 @@ func (r *replayableBodyReader) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.closed = true
-	if r.cursor == nil {
-		return nil
+	var err error
+	if r.cursor != nil {
+		err = r.cursor.Close()
+		r.cursor = nil
 	}
-	err := r.cursor.Close()
-	r.cursor = nil
+	if disk, ok := r.storage.(*diskStorage); ok {
+		disk.releaseMemoryCopy()
+	}
 	return err
 }
 
@@ -594,9 +712,18 @@ func (r *replayableBodyReader) NewReader() (io.ReadCloser, error) {
 func (r *replayableBodyReader) ReleaseSent() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if disk, ok := r.storage.(*diskStorage); ok {
+		disk.releaseMemoryCopy()
+	}
 	if r.owned && r.ended {
 		_ = r.storage.Close()
 	}
+}
+
+func (d *diskStorage) releaseMemoryCopy() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.releaseMemoryCopyLocked()
 }
 
 // NewReplayableBodyReader returns a request body over storage with its own

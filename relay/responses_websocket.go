@@ -331,6 +331,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 			recordResponsesWSPluginError(c, info, apiErr)
 			return apiErr
 		}
+		common.ReleaseBodyStorageCopy(c, nil)
 		c.Set(requestBillingNotSubmittedKey, false)
 		if err := s.writeTarget(websocket.TextMessage, payload); err != nil {
 			preserveUnknownRequestBilling(c, info)
@@ -379,6 +380,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 				recordResponsesWSPluginError(c, info, apiErr)
 				return apiErr
 			}
+			common.ReleaseBodyStorageCopy(c, nil)
 			adaptor := GetAdaptor(info.ApiType)
 			adaptor.Init(info)
 			target, dialErr := relaychannel.DoWssRequest(adaptor, c, info, nil)

@@ -682,6 +682,7 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 	}
 	applySingleAttemptTransportPolicy(c, req)
 	tracedReq, finishTiming := relay_timing.TraceUpstream(c, req)
+	common2.ReleaseBodyStorageCopy(c, tracedReq.Body)
 	var resp *http.Response
 	var err error
 	if fundedAttempt {

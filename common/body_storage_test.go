@@ -26,7 +26,10 @@ func TestReplayableBodiesOverOneStorageKeepOwnCursors(t *testing.T) {
 			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
 			storage, err := CreateBodyStorage(payload)
 			require.NoError(t, err)
-			t.Cleanup(func() { require.NoError(t, storage.Close()) })
+			t.Cleanup(func() {
+				require.NoError(t, storage.Close())
+				WaitForDiskCacheRemover()
+			})
 			require.Equal(t, disk, storage.IsDisk())
 
 			// The transport may still be writing attempt 1 when the retry loop
@@ -82,7 +85,10 @@ func TestUnmarshalBodyReusableNoCopySurvivesBodyReplacement(t *testing.T) {
 			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
 			storage, err := CreateBodyStorage(payload)
 			require.NoError(t, err)
-			t.Cleanup(func() { require.NoError(t, storage.Close()) })
+			t.Cleanup(func() {
+				require.NoError(t, storage.Close())
+				WaitForDiskCacheRemover()
+			})
 			require.Equal(t, disk, storage.IsDisk())
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(payload))
@@ -287,6 +293,7 @@ func TestOwnedReplayableBodyReleasesStorageOnceSent(t *testing.T) {
 	for _, disk := range []bool{false, true} {
 		t.Run(map[bool]string{false: "memory", true: "file"}[disk], func(t *testing.T) {
 			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
+			WaitForDiskCacheRemover()
 			buffersBefore := GetDiskCacheStats().ActiveMemoryBuffers
 			filesBefore := GetDiskCacheStats().ActiveDiskFiles
 			storage, err := CreateBodyStorage(bytes.Clone(payload))
@@ -309,6 +316,7 @@ func TestOwnedReplayableBodyReleasesStorageOnceSent(t *testing.T) {
 			assert.Equal(t, payload, append(head, rest...))
 
 			release.ReleaseSent()
+			WaitForDiskCacheRemover()
 			_, err = body.NewReader()
 			assert.ErrorIs(t, err, ErrStorageClosed)
 			_, err = storage.Bytes()
@@ -324,6 +332,7 @@ func TestOwnedReplayableBodyReleasesStorageOnceSent(t *testing.T) {
 
 			// The handler's deferred close finds nothing left to release.
 			require.NoError(t, storage.Close())
+			WaitForDiskCacheRemover()
 			assert.Equal(t, buffersBefore, GetDiskCacheStats().ActiveMemoryBuffers)
 			assert.Equal(t, filesBefore, GetDiskCacheStats().ActiveDiskFiles)
 		})

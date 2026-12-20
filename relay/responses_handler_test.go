@@ -115,6 +115,7 @@ func TestPrepareResponsesPassThroughBodyCleansDiskBackedStorage(t *testing.T) {
 	common.CleanupBodyStorage(c)
 	_, err = originalStorage.Bytes()
 	require.ErrorIs(t, err, common.ErrStorageClosed)
+	common.WaitForDiskCacheRemover()
 
 	var cachedFiles []string
 	err = filepath.WalkDir(filepath.Clean(cacheDir), func(path string, entry os.DirEntry, walkErr error) error {

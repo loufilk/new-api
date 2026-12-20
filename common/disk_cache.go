@@ -5,10 +5,90 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+const diskCacheRemovalQueueSize = 64
+
+type diskCacheRemoval struct {
+	file *os.File
+	path string
+	size int64
+}
+
+var diskCacheRemover struct {
+	startOnce sync.Once
+	queue     chan diskCacheRemoval
+	mu        sync.Mutex
+	cond      *sync.Cond
+	pending   int
+	started   atomic.Bool
+}
+
+func startDiskCacheRemover() {
+	diskCacheRemover.startOnce.Do(func() {
+		diskCacheRemover.queue = make(chan diskCacheRemoval, diskCacheRemovalQueueSize)
+		diskCacheRemover.cond = sync.NewCond(&diskCacheRemover.mu)
+		diskCacheRemover.started.Store(true)
+		for range 2 {
+			go diskCacheRemovalWorker()
+		}
+	})
+}
+
+func diskCacheRemovalWorker() {
+	for removal := range diskCacheRemover.queue {
+		removeDiskCacheFile(removal)
+		diskCacheRemover.mu.Lock()
+		diskCacheRemover.pending--
+		if diskCacheRemover.pending == 0 {
+			diskCacheRemover.cond.Broadcast()
+		}
+		diskCacheRemover.mu.Unlock()
+	}
+}
+
+func removeDiskCacheFile(removal diskCacheRemoval) {
+	_ = removal.file.Close()
+	_ = os.Remove(removal.path)
+	DecrementDiskFiles(removal.size)
+}
+
+func enqueueDiskCacheRemoval(removal diskCacheRemoval) {
+	startDiskCacheRemover()
+	diskCacheRemover.mu.Lock()
+	diskCacheRemover.pending++
+	diskCacheRemover.mu.Unlock()
+	select {
+	case diskCacheRemover.queue <- removal:
+		return
+	default:
+		removeDiskCacheFile(removal)
+		diskCacheRemover.mu.Lock()
+		diskCacheRemover.pending--
+		if diskCacheRemover.pending == 0 {
+			diskCacheRemover.cond.Broadcast()
+		}
+		diskCacheRemover.mu.Unlock()
+	}
+}
+
+// WaitForDiskCacheRemover waits until all deferred body-cache removals have
+// closed their file handles and completed their unlink/accounting work.
+func WaitForDiskCacheRemover() {
+	if !diskCacheRemover.started.Load() {
+		return
+	}
+	diskCacheRemover.mu.Lock()
+	for diskCacheRemover.pending > 0 {
+		diskCacheRemover.cond.Wait()
+	}
+	diskCacheRemover.mu.Unlock()
+}
 
 // DiskCacheType 磁盘缓存类型
 type DiskCacheType string
