@@ -100,12 +100,16 @@ func TestArrearsFloodDecisionBackoffAndRecovery(t *testing.T) {
 		5 * time.Second,
 		5 * time.Second,
 	} {
-		assert.True(t, ClaimArrearsFloodCheck(user, now))
+		claim, _ := ClaimArrearsFloodCheck(user, now)
+		assert.True(t, claim)
 		assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
-		assert.False(t, ClaimArrearsFloodCheck(user, now.Add(interval-time.Millisecond)))
+		claim, refuse := ClaimArrearsFloodCheck(user, now.Add(interval-time.Millisecond))
+		assert.False(t, claim)
+		assert.True(t, refuse)
 		now = now.Add(interval)
 	}
-	assert.True(t, ClaimArrearsFloodCheck(user, now))
+	claim, _ := ClaimArrearsFloodCheck(user, now)
+	assert.True(t, claim)
 
 	// (c) Funds added: cleared at next due check, new flood starts at 1s again.
 	assert.False(t, RecordArrearsFloodCheck(user, false, false, now))
@@ -116,10 +120,14 @@ func TestArrearsFloodDecisionBackoffAndRecovery(t *testing.T) {
 	NoteArrearsRefusal(user, now)
 	on, _ = ArrearsFloodActive(user, threshold, now)
 	assert.True(t, on)
-	assert.True(t, ClaimArrearsFloodCheck(user, now))
+	claim, _ = ClaimArrearsFloodCheck(user, now)
+	assert.True(t, claim)
 	assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
-	assert.False(t, ClaimArrearsFloodCheck(user, now.Add(999*time.Millisecond)))
-	assert.True(t, ClaimArrearsFloodCheck(user, now.Add(time.Second)))
+	claim, refuse := ClaimArrearsFloodCheck(user, now.Add(999*time.Millisecond))
+	assert.False(t, claim)
+	assert.True(t, refuse)
+	claim, _ = ClaimArrearsFloodCheck(user, now.Add(time.Second))
+	assert.True(t, claim)
 }
 
 func TestArrearsFloodLookupErrorBehavior(t *testing.T) {
@@ -131,17 +139,30 @@ func TestArrearsFloodLookupErrorBehavior(t *testing.T) {
 	on, _ := ArrearsFloodActive(user, threshold, now)
 	assert.True(t, on)
 
-	// (d) Lookup error with no confirmed decision lets the request through.
+	// Lookup error with no confirmed decision lets the request through and
+	// schedules the next check 1s later.
+	claim, _ := ClaimArrearsFloodCheck(user, now)
+	assert.True(t, claim)
 	assert.False(t, RecordArrearsFloodCheck(user, false, true, now))
-	assert.True(t, ClaimArrearsFloodCheck(user, now))
+	claim, refuse := ClaimArrearsFloodCheck(user, now.Add(500*time.Millisecond))
+	assert.False(t, claim)
+	assert.False(t, refuse)
 
-	// After a confirmed decision, a lookup error keeps refusing and backs off.
-	assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
+	// After a confirmed decision, a lookup error keeps refusing while within
+	// the 10s confirmation bound and backs off.
 	now = now.Add(time.Second)
-	assert.True(t, ClaimArrearsFloodCheck(user, now))
+	claim, _ = ClaimArrearsFloodCheck(user, now)
+	assert.True(t, claim)
+	assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
+	now = now.Add(2 * time.Second)
+	claim, _ = ClaimArrearsFloodCheck(user, now)
+	assert.True(t, claim)
 	assert.True(t, RecordArrearsFloodCheck(user, false, true, now))
-	assert.False(t, ClaimArrearsFloodCheck(user, now.Add(2*time.Second-time.Millisecond)))
-	assert.True(t, ClaimArrearsFloodCheck(user, now.Add(2*time.Second)))
+	claim, refuse = ClaimArrearsFloodCheck(user, now.Add(4*time.Second-time.Millisecond))
+	assert.False(t, claim)
+	assert.True(t, refuse)
+	claim, _ = ClaimArrearsFloodCheck(user, now.Add(4*time.Second))
+	assert.True(t, claim)
 }
 
 func TestArrearsFloodProbeAcceptedClearsDecisionState(t *testing.T) {
@@ -152,9 +173,11 @@ func TestArrearsFloodProbeAcceptedClearsDecisionState(t *testing.T) {
 	NoteArrearsRefusal(user, now)
 	on, _ := ArrearsFloodActive(user, threshold, now)
 	assert.True(t, on)
+	claim, _ := ClaimArrearsFloodCheck(user, now)
+	assert.True(t, claim)
 	assert.True(t, RecordArrearsFloodCheck(user, true, false, now))
 
-	// (e) Carried window probe accepted by billing clears the decision state.
+	// Carried window probe accepted by billing clears the decision state.
 	next := now.Add(arrearsFloodWindow)
 	on, _ = ArrearsFloodActive(user, threshold, next)
 	assert.True(t, on)
@@ -164,5 +187,7 @@ func TestArrearsFloodProbeAcceptedClearsDecisionState(t *testing.T) {
 
 	on, _ = ArrearsFloodActive(user, threshold, next)
 	assert.False(t, on)
-	assert.True(t, ClaimArrearsFloodCheck(user, next))
+	claim, refuse := ClaimArrearsFloodCheck(user, next)
+	assert.False(t, claim)
+	assert.False(t, refuse)
 }

@@ -127,12 +127,14 @@ func TestArrearsFloodGuardCachesDecisionAndBacksOffLookups(t *testing.T) {
 	service.NoteArrearsRefusal(userID, now)
 	service.NoteArrearsRefusal(userID, now)
 
-	// (d) Lookup error before any confirmation lets the request through.
+	// Lookup error before any confirmation lets the request through and claims
+	// the 1s interval; the next lookup happens at +1s.
 	lookupErr = errors.New("db down")
 	assert.Equal(t, http.StatusNoContent, send())
 	assert.Equal(t, 1, lookups)
 
-	// (a) First confirmed exhausted lookup caches for 1s; N requests cause 0 lookups.
+	// First confirmed exhausted lookup at +1s backs off to 2s; N requests cause 0 lookups.
+	now = now.Add(time.Second)
 	lookupErr = nil
 	assert.Equal(t, http.StatusForbidden, send())
 	assert.Equal(t, 2, lookups)
@@ -141,17 +143,17 @@ func TestArrearsFloodGuardCachesDecisionAndBacksOffLookups(t *testing.T) {
 	}
 	assert.Equal(t, 2, lookups)
 
-	// (d) Lookup error after confirmation keeps refusing and backs off to 2s.
-	now = now.Add(time.Second)
+	// Lookup error after confirmation keeps refusing and backs off to 4s.
+	now = now.Add(2 * time.Second)
 	lookupErr = errors.New("db down")
 	assert.Equal(t, http.StatusForbidden, send())
 	assert.Equal(t, 3, lookups)
-	now = now.Add(time.Second)
+	now = now.Add(2 * time.Second)
 	assert.Equal(t, http.StatusForbidden, send())
-	assert.Equal(t, 3, lookups, "still within 2s backoff window")
+	assert.Equal(t, 3, lookups, "still within 4s backoff window")
 
-	// (c) Funds added: let through at next due check (at +2s) and state cleared.
-	now = now.Add(time.Second)
+	// Funds added: let through at next due check (at +4s) and state cleared.
+	now = now.Add(2 * time.Second)
 	lookupErr = nil
 	account = model.SpeedBillingAccount{Paid: 1000}
 	assert.Equal(t, http.StatusNoContent, send())
@@ -224,4 +226,126 @@ func TestArrearsFloodGuardClaimsDueCheckForSingleCaller(t *testing.T) {
 			assert.Equal(t, 1, lookups)
 		})
 	}
+}
+
+func TestArrearsFloodGuardBoundsRefusalOnFailingLookups(t *testing.T) {
+	const userID = 7414
+	previousAdmission := common.GetRelayAdmissionConfig()
+	common.SetRelayAdmissionConfig(common.RelayAdmissionConfig{ArrearsRejectThreshold: 2})
+	t.Cleanup(func() {
+		service.ClearArrearsFlood(userID)
+		common.SetRelayAdmissionConfig(previousAdmission)
+	})
+
+	start := time.Unix(1_800_000_000, 0)
+	now := start
+	lookups := 0
+	var lookupErr error
+
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(func(c *gin.Context) {
+		c.Set("id", userID)
+		c.Set(common.RequestIdKey, "req-bound")
+	})
+	engine.Use(arrearsFloodGuard(func() time.Time { return now }, func(_ context.Context, _ int) (model.SpeedBillingAccount, error) {
+		lookups++
+		return model.SpeedBillingAccount{Paid: -100}, lookupErr
+	}))
+	engine.POST("/v1/chat/completions", func(c *gin.Context) {
+		c.Status(http.StatusNoContent)
+	})
+	send := func() int {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{}`)))
+		return rec.Code
+	}
+
+	service.NoteArrearsRefusal(userID, start)
+	service.NoteArrearsRefusal(userID, start)
+
+	// Confirmed exhausted at t+0.
+	assert.Equal(t, http.StatusForbidden, send())
+	assert.Equal(t, 1, lookups)
+
+	// Lookups fail from t+1 onward: refused up to t+9s, let through from t+10s,
+	// with at most one lookup per backoff interval (t+1, t+3, t+7, t+12).
+	lookupErr = errors.New("db down")
+	for _, tc := range []struct {
+		offset      time.Duration
+		wantCode    int
+		wantLookups int
+	}{
+		{time.Second, http.StatusForbidden, 2},
+		{2 * time.Second, http.StatusForbidden, 2},
+		{3 * time.Second, http.StatusForbidden, 3},
+		{5 * time.Second, http.StatusForbidden, 3},
+		{7 * time.Second, http.StatusForbidden, 4},
+		{9 * time.Second, http.StatusForbidden, 4},
+		{10 * time.Second, http.StatusNoContent, 4},
+		{10 * time.Second, http.StatusNoContent, 4},
+		{12 * time.Second, http.StatusNoContent, 5},
+		{13 * time.Second, http.StatusNoContent, 5},
+	} {
+		now = start.Add(tc.offset)
+		assert.Equal(t, tc.wantCode, send(), "offset %s", tc.offset)
+		assert.Equal(t, tc.wantLookups, lookups, "offset %s", tc.offset)
+	}
+}
+
+func TestArrearsFloodGuardClaimsBeforeFirstConfirmation(t *testing.T) {
+	const userID = 7415
+	previousAdmission := common.GetRelayAdmissionConfig()
+	common.SetRelayAdmissionConfig(common.RelayAdmissionConfig{ArrearsRejectThreshold: 2})
+	t.Cleanup(func() {
+		service.ClearArrearsFlood(userID)
+		common.SetRelayAdmissionConfig(previousAdmission)
+	})
+
+	start := time.Unix(1_800_000_000, 0)
+	now := start
+	lookups := 0
+	nestedLeft := 3
+	var nestedCodes []int
+	var send func() int
+
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(func(c *gin.Context) {
+		c.Set("id", userID)
+		c.Set(common.RequestIdKey, "req-first-claim")
+	})
+	engine.Use(arrearsFloodGuard(func() time.Time { return now }, func(_ context.Context, _ int) (model.SpeedBillingAccount, error) {
+		lookups++
+		for nestedLeft > 0 {
+			nestedLeft--
+			nestedCodes = append(nestedCodes, send())
+		}
+		return model.SpeedBillingAccount{Paid: -100}, nil
+	}))
+	engine.POST("/v1/chat/completions", func(c *gin.Context) {
+		c.Status(http.StatusNoContent)
+	})
+	send = func() int {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{}`)))
+		return rec.Code
+	}
+
+	service.NoteArrearsRefusal(userID, start)
+	service.NoteArrearsRefusal(userID, start)
+
+	// Four concurrent requests before first confirmation: 1 lookup, 3 nested
+	// requests let through, claimant refused, next check due at +1s.
+	assert.Equal(t, http.StatusForbidden, send())
+	assert.Equal(t, 1, lookups)
+	assert.Equal(t, []int{http.StatusNoContent, http.StatusNoContent, http.StatusNoContent}, nestedCodes)
+
+	now = start.Add(999 * time.Millisecond)
+	assert.Equal(t, http.StatusForbidden, send())
+	assert.Equal(t, 1, lookups)
+
+	now = start.Add(time.Second)
+	assert.Equal(t, http.StatusForbidden, send())
+	assert.Equal(t, 2, lookups)
 }

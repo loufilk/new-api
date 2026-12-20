@@ -12,18 +12,24 @@ import (
 // A user whose account has nothing left to pay with may keep sending
 // requests. Each one is refused at billing, after its whole body has been
 // uploaded and parsed. Refusals are counted per user here so that the relay
-// can refuse a flood of them before it reads their bodies. Once an account
-// lookup confirms exhaustion during a flood, the refusal decision is cached
-// per user with exponential backoff (1s, 2s, 4s, capped at 5s) so sustained
-// floods do not turn into database query pressure; lookup errors after a
-// confirmed exhaustion keep refusing and back off on the same schedule, while
-// lookup errors before any confirmation let the request through.
+// can refuse a flood of them before it reads their bodies. Every account
+// lookup during an active flood is claimed so at most one request per user
+// queries the account per interval (1s, 2s, 4s, capped at 5s). Once a lookup
+// confirms exhaustion, other requests are refused from the cached decision for
+// up to arrearsDecisionMaxAge (10s) after the last confirmation. If lookups
+// fail, the confirmation is not renewed: requests are refused only while the
+// last confirmation is younger than 10s, and once it reaches 10s (or before
+// any confirmation) requests are let through without a lookup so a user who
+// topped up during a database outage is not refused without bound.
 
 const (
 	arrearsFloodWindow        = 10 * time.Second
 	arrearsFloodMaxUsers      = 10000
 	arrearsDecisionInitialTTL = time.Second
 	arrearsDecisionMaxTTL     = 5 * time.Second
+	// arrearsDecisionMaxAge bounds how long a confirmed exhaustion may keep
+	// refusing requests when subsequent account lookups fail.
+	arrearsDecisionMaxAge = 2 * arrearsDecisionMaxTTL
 )
 
 type arrearsFlood struct {
@@ -32,13 +38,14 @@ type arrearsFlood struct {
 	probeAvailable  bool
 	// announced is set once the window's first early refusal was reported.
 	announced bool
-	// confirmedExhausted caches a confirmed exhausted-account decision for
-	// this flood until nextCheckAt; consecutive exhausted or failed checks
-	// double checkInterval from arrearsDecisionInitialTTL up to
-	// arrearsDecisionMaxTTL.
-	confirmedExhausted bool
-	nextCheckAt        time.Time
-	checkInterval      time.Duration
+	// confirmedAt is the time of the last lookup that confirmed the account
+	// was exhausted in this flood. Requests that do not claim a lookup are
+	// refused only while now.Sub(confirmedAt) < arrearsDecisionMaxAge.
+	// nextCheckAt and checkInterval pace claimed lookups from
+	// arrearsDecisionInitialTTL up to arrearsDecisionMaxTTL.
+	confirmedAt   time.Time
+	nextCheckAt   time.Time
+	checkInterval time.Duration
 }
 
 var arrearsFloods = struct {
@@ -97,12 +104,12 @@ func ArrearsFloodActive(userID int, threshold int, now time.Time) (active bool, 
 			return false, false
 		}
 		*flood = arrearsFlood{
-			windowStart:        now,
-			billingRefusals:    threshold,
-			probeAvailable:     true,
-			confirmedExhausted: flood.confirmedExhausted,
-			nextCheckAt:        flood.nextCheckAt,
-			checkInterval:      flood.checkInterval,
+			windowStart:     now,
+			billingRefusals: threshold,
+			probeAvailable:  true,
+			confirmedAt:     flood.confirmedAt,
+			nextCheckAt:     flood.nextCheckAt,
+			checkInterval:   flood.checkInterval,
 		}
 	}
 	if flood.billingRefusals < threshold {
@@ -113,35 +120,42 @@ func ArrearsFloodActive(userID int, threshold int, now time.Time) (active bool, 
 	return true, started
 }
 
-// ClaimArrearsFloodCheck reports whether this request should query the user's
-// speed-billing account at now. Before exhaustion is confirmed in a flood, no
-// decision is cached yet so every request looks up. Once exhaustion is
-// confirmed, it returns false until nextCheckAt, and when due it advances
-// nextCheckAt provisionally by the current interval so concurrent requests
-// keep using the cached decision while the single claimant runs the lookup.
-func ClaimArrearsFloodCheck(userID int, now time.Time) bool {
+// ClaimArrearsFloodCheck decides whether this request should claim the next
+// account lookup at now, and if not, whether it should be refused on the
+// cached decision. Every lookup during a flood (including before the first
+// confirmation) is claimed by advancing nextCheckAt provisionally, so at most
+// one request queries the account per interval. Non-claimants are refused only
+// if exhaustion was confirmed less than arrearsDecisionMaxAge (10s) ago;
+// otherwise they are let through without a lookup.
+func ClaimArrearsFloodCheck(userID int, now time.Time) (claim bool, refuse bool) {
 	if arrearsFloods.tracked.Load() == 0 {
-		return true
+		return false, false
 	}
 	arrearsFloods.Lock()
 	defer arrearsFloods.Unlock()
 	flood := arrearsFloods.users[userID]
-	if flood == nil || !flood.confirmedExhausted {
-		return true
+	if flood == nil {
+		return false, false
 	}
-	if now.Before(flood.nextCheckAt) {
-		return false
+	if flood.nextCheckAt.IsZero() || !now.Before(flood.nextCheckAt) {
+		provisional := flood.checkInterval
+		if provisional <= 0 {
+			provisional = arrearsDecisionInitialTTL
+		}
+		flood.nextCheckAt = now.Add(provisional)
+		return true, false
 	}
-	flood.nextCheckAt = now.Add(flood.checkInterval)
-	return true
+	refuse = !flood.confirmedAt.IsZero() && now.Sub(flood.confirmedAt) < arrearsDecisionMaxAge
+	return false, refuse
 }
 
-// RecordArrearsFloodCheck records the outcome of an account lookup during an
-// active flood and reports whether the request should be refused. A funded
-// account clears the flood and lets the request through. A confirmed exhausted
-// account caches the refusal with doubling backoff (1s -> 2s -> 4s -> 5s). A
-// failed lookup keeps refusing and backs off if exhaustion was already
-// confirmed in this flood, and otherwise lets the request through.
+// RecordArrearsFloodCheck records a claimant's account lookup outcome and
+// reports whether the request should be refused. A funded account clears the
+// flood and lets the request through. Exhausted or failed lookups advance
+// checkInterval (1s -> 2s -> 4s -> 5s) and schedule nextCheckAt from now.
+// Exhaustion renews confirmedAt and refuses; a failed lookup does not renew
+// confirmedAt and refuses only while the last confirmation is younger than
+// arrearsDecisionMaxAge (10s).
 func RecordArrearsFloodCheck(userID int, exhausted bool, lookupFailed bool, now time.Time) bool {
 	arrearsFloods.Lock()
 	defer arrearsFloods.Unlock()
@@ -151,23 +165,19 @@ func RecordArrearsFloodCheck(userID int, exhausted bool, lookupFailed bool, now 
 		return false
 	}
 	flood := arrearsFloods.users[userID]
-	if lookupFailed {
-		if flood == nil || !flood.confirmedExhausted {
-			return false
-		}
+	if flood == nil {
+		return !lookupFailed
+	}
+	if flood.checkInterval <= 0 {
+		flood.checkInterval = arrearsDecisionInitialTTL
+	} else {
 		flood.checkInterval = min(flood.checkInterval*2, arrearsDecisionMaxTTL)
-		flood.nextCheckAt = now.Add(flood.checkInterval)
-		return true
 	}
-	if flood != nil {
-		if !flood.confirmedExhausted || flood.checkInterval <= 0 {
-			flood.confirmedExhausted = true
-			flood.checkInterval = arrearsDecisionInitialTTL
-		} else {
-			flood.checkInterval = min(flood.checkInterval*2, arrearsDecisionMaxTTL)
-		}
-		flood.nextCheckAt = now.Add(flood.checkInterval)
+	flood.nextCheckAt = now.Add(flood.checkInterval)
+	if lookupFailed {
+		return !flood.confirmedAt.IsZero() && now.Sub(flood.confirmedAt) < arrearsDecisionMaxAge
 	}
+	flood.confirmedAt = now
 	return true
 }
 
