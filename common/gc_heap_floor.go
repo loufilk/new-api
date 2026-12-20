@@ -16,6 +16,21 @@ var configuredGCHeapFloor = sync.OnceValue(func() uint64 {
 	return resolveGCHeapFloorBytes(GetEnvOrDefault("GC_HEAP_FLOOR_MB", 0), goMemoryLimit())
 })
 
+// gcHeapFloorToApply returns the configured floor only when this process has
+// a usable, enabled GOGC setting.
+func gcHeapFloorToApply() (uint64, int) {
+	sample := []metrics.Sample{{Name: "/gc/gogc:percent"}}
+	metrics.Read(sample)
+	if sample[0].Value.Kind() != metrics.KindUint64 {
+		return 0, 0
+	}
+	configuredValue := sample[0].Value.Uint64()
+	if configuredValue > math.MaxInt32 {
+		return 0, 0
+	}
+	return configuredGCHeapFloor(), int(configuredValue)
+}
+
 // resolveGCHeapFloorBytes turns the GC_HEAP_FLOOR_MB setting into a byte
 // budget. Zero derives a quarter of GOMEMLIMIT, while a negative value turns
 // the floor off.
@@ -80,9 +95,7 @@ func gcHeapFloorPercent(configured int, floor, live, stackAndGlobals uint64) int
 	if productRemainder != 0 {
 		percent++
 	}
-	if percent > heapMinimumPercent {
-		percent = heapMinimumPercent
-	}
+	percent = min(percent, heapMinimumPercent)
 	if percent > math.MaxInt32 {
 		return math.MaxInt32
 	}
@@ -95,26 +108,16 @@ func gcHeapFloorPercent(configured int, floor, live, stackAndGlobals uint64) int
 // RunGCHeapFloor keeps the next heap goal above the configured floor while
 // retaining the process's original GOGC setting when the worker exits.
 func RunGCHeapFloor(schedule, work context.Context) {
-	gogcSample := []metrics.Sample{{Name: "/gc/gogc:percent"}}
-	metrics.Read(gogcSample)
-	if gogcSample[0].Value.Kind() != metrics.KindUint64 {
-		return
-	}
-	configuredValue := gogcSample[0].Value.Uint64()
-	if configuredValue > math.MaxInt32 {
-		return
-	}
-	configured := int(configuredValue)
-	floor := configuredGCHeapFloor()
+	floor, configured := gcHeapFloorToApply()
 	if floor == 0 {
 		return
 	}
 
 	samples := []metrics.Sample{
+		{Name: "/gc/cycles/total:gc-cycles"},
 		{Name: "/gc/heap/live:bytes"},
 		{Name: "/gc/scan/stack:bytes"},
 		{Name: "/gc/scan/globals:bytes"},
-		{Name: "/gc/cycles/total:gc-cycles"},
 	}
 
 	setPercent := configured
@@ -132,13 +135,13 @@ func RunGCHeapFloor(schedule, work context.Context) {
 				return
 			}
 		}
-		cycles := samples[3].Value.Uint64()
+		cycles := samples[0].Value.Uint64()
 		if cycles == lastCycles {
 			return
 		}
 		lastCycles = cycles
-		percent := gcHeapFloorPercent(configured, floor, samples[0].Value.Uint64(),
-			samples[1].Value.Uint64()+samples[2].Value.Uint64())
+		percent := gcHeapFloorPercent(configured, floor, samples[1].Value.Uint64(),
+			samples[2].Value.Uint64()+samples[3].Value.Uint64())
 		if percent != setPercent {
 			debug.SetGCPercent(percent)
 			setPercent = percent
