@@ -125,6 +125,46 @@ func TestJSONModelKeyCounterMatchesEveryChunking(t *testing.T) {
 		{"invalid truncated object", `{"model":"x"`, 1},
 		{"invalid unterminated string", `{"value":"model`, 0},
 	}
+	for length := 7; length <= 9; length++ {
+		tests = append(tests, struct {
+			name, body string
+			count      int
+		}{
+			name:  fmt.Sprintf("plain probe boundary %d", length),
+			body:  `{"value":"` + strings.Repeat("a", length) + `\",\"model\":\"x","model":"y"}`,
+			count: 1,
+		})
+	}
+	for boundary := 8; boundary <= 9; boundary++ {
+		for run := 1; run <= 3; run++ {
+			tests = append(tests, struct {
+				name, body string
+				count      int
+			}{
+				name:  fmt.Sprintf("backslash probe boundary %d run %d", boundary, run),
+				body:  `{"value":"` + strings.Repeat("a", boundary-run) + strings.Repeat(`\`, run) + `","model":"x"}`,
+				count: map[int]int{1: 0, 2: 1, 3: 0}[run],
+			})
+		}
+	}
+	tests = append(tests,
+		struct {
+			name, body string
+			count      int
+		}{"escaped key suffix", `{"mod\u0065l":"x"}`, 1},
+		struct {
+			name, body string
+			count      int
+		}{"model value", `{"a":"model","model":"x"}`, 1},
+		struct {
+			name, body string
+			count      int
+		}{"duplicate after quote pairs", `{"model":"a","value":"\"\"\"\"","model":"b"}`, 2},
+		struct {
+			name, body string
+			count      int
+		}{"duplicate after long quote pairs", `{"model":"a","value":"` + strings.Repeat("a", 8) + strings.Repeat(`\\`, 40) + `","model":"b"}`, 2},
+	)
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			for _, mode := range []string{"whole", "one byte", "every split"} {

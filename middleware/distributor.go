@@ -384,43 +384,50 @@ type jsonModelKeyCounter struct {
 }
 
 func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
-	written := len(data)
-	for len(data) > 0 {
+	for i := 0; i < len(data); i++ {
+		current := data[i]
 		if c.inString {
-			quote := bytes.IndexByte(data, '"')
-			segment := data
-			if quote >= 0 {
-				segment = data[:quote]
-			}
-			if len(segment) > 0 {
+			if !c.escaped && current != '\\' && current != '"' {
+				rest := data[i:]
+				end := 1
+				for end < len(rest) && end < 8 && rest[end] != '"' && rest[end] != '\\' {
+					end++
+				}
+				if end == 8 {
+					quote := bytes.IndexByte(rest[end:], '"')
+					if quote < 0 {
+						end = len(rest)
+					} else {
+						end += quote
+					}
+					for rest[end-1] == '\\' {
+						end--
+					}
+				}
 				if c.isKey {
 					if c.keyLen < len(c.key) {
-						copy(c.key[c.keyLen:], segment[:min(len(segment), len(c.key)-c.keyLen)])
+						copy(c.key[c.keyLen:], rest[:min(end, len(c.key)-c.keyLen)])
 					}
-					c.keyLen += len(segment)
+					c.keyLen += end
 				}
-				backslashes := 0
-				for i := len(segment) - 1; i >= 0 && segment[i] == '\\'; i-- {
-					backslashes++
-				}
-				if backslashes == len(segment) {
-					c.escaped = c.escaped != (backslashes%2 == 1)
-				} else {
-					c.escaped = backslashes%2 == 1
-				}
-			}
-			if quote < 0 {
-				break
+				i += end - 1
+				continue
 			}
 			if c.isKey {
 				if c.keyLen < len(c.key) {
-					c.key[c.keyLen] = '"'
+					c.key[c.keyLen] = current
 				}
 				c.keyLen++
 			}
 			if c.escaped {
 				c.escaped = false
-				data = data[quote+1:]
+				continue
+			}
+			if current == '\\' {
+				c.escaped = true
+				continue
+			}
+			if current != '"' {
 				continue
 			}
 			c.inString = false
@@ -432,11 +439,8 @@ func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
 				c.expectingKey = false
 				c.isKey = false
 			}
-			data = data[quote+1:]
 			continue
 		}
-		current := data[0]
-		data = data[1:]
 		switch current {
 		case '"':
 			c.inString = true
@@ -459,7 +463,7 @@ func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
 			}
 		}
 	}
-	return written, nil
+	return len(data), nil
 }
 
 func getJSONStringValue(result ojson.Result, field string) (string, error) {
