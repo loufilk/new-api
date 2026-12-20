@@ -15,6 +15,7 @@ import (
 
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -498,6 +499,46 @@ func TestWriteReservedDiskCacheFileCapDuringWriteAndRollback(t *testing.T) {
 	entries, err := os.ReadDir(GetDiskCacheDir())
 	require.NoError(t, err)
 	assert.Empty(t, entries)
+}
+
+func TestCachedFileDataCloseReleasesReservationWhenFileRemoved(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	WaitForDiskCacheRemover()
+	t.Cleanup(func() {
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+	SetDiskCacheConfig(DiskCacheConfig{
+		Enabled:     true,
+		ThresholdMB: 1,
+		MaxSizeMB:   2,
+		Path:        t.TempDir(),
+	})
+	before := GetDiskCacheStats()
+	size := int64(1 << 20)
+
+	diskPath, release, err := WriteReservedDiskCacheFile(DiskCacheTypeFile, make([]byte, size))
+	require.NoError(t, err)
+
+	cached := types.NewDiskCachedData(diskPath, "application/octet-stream", size)
+	cached.DiskSize = size
+	cached.OnClose = func(int64) {
+		release()
+	}
+
+	during := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles+1, during.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes+size, during.CurrentDiskUsageBytes)
+
+	// Simulate CleanupOldDiskCacheFiles removing the file before Close.
+	require.NoError(t, os.Remove(diskPath))
+
+	require.NoError(t, cached.Close())
+	require.NoError(t, cached.Close())
+
+	after := GetDiskCacheStats()
+	assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+	assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
 }
 
 func TestCreateBodyStorageDiskReservationCapConcurrent(t *testing.T) {
