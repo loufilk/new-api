@@ -13,7 +13,7 @@ import (
 
 func TestDiskCacheCleanupKeepsLiveReplayAndAccounting(t *testing.T) {
 	previous := GetDiskCacheConfig()
-	SetDiskCacheConfig(DiskCacheConfig{Path: t.TempDir()})
+	SetDiskCacheConfig(DiskCacheConfig{MaxSizeMB: 16, Path: t.TempDir()})
 	t.Cleanup(func() { SetDiskCacheConfig(previous) })
 	WaitForDiskCacheRemover()
 	before := GetDiskCacheStats()

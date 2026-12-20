@@ -258,38 +258,44 @@ type diskStorage struct {
 	mu       sync.Mutex
 }
 
+var writeDiskStorageFile = func(file *os.File, data []byte) (int, error) {
+	return file.Write(data)
+}
+
 func newDiskStorage(data []byte, cachePath string) (*diskStorage, error) {
+	size := int64(len(data))
+	if !reserveDiskCacheBytes(size) {
+		return nil, &diskReservationError{}
+	}
+
 	// 使用统一的缓存目录管理
 	filePath, file, err := CreateDiskCacheFile(DiskCacheTypeBody)
 	if err != nil {
+		releaseDiskCacheBytes(size)
+		return nil, err
+	}
+	cleanup := func(err error) (*diskStorage, error) {
+		releaseDiskCacheBytes(size)
+		_ = file.Close()
+		_ = os.Remove(filePath)
 		return nil, err
 	}
 
-	// 写入数据。The caller has already checked whether this complete body can
-	// use the cache, so a completed body must still be counted when the cap is
-	// currently unavailable.
-	n, err := file.Write(data)
+	n, err := writeDiskStorageFile(file, data)
 	recordDiskCacheBytesWritten(n)
 	if err != nil {
-		file.Close()
-		os.Remove(filePath)
-		return nil, fmt.Errorf("failed to write to temp file: %w", err)
+		return cleanup(fmt.Errorf("failed to write to temp file: %w", err))
 	}
 	if n != len(data) {
-		file.Close()
-		os.Remove(filePath)
-		return nil, io.ErrShortWrite
+		return cleanup(io.ErrShortWrite)
 	}
 
 	// 重置文件指针
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		file.Close()
-		os.Remove(filePath)
-		return nil, fmt.Errorf("failed to seek temp file: %w", err)
+		return cleanup(fmt.Errorf("failed to seek temp file: %w", err))
 	}
 
-	size := int64(n)
-	IncrementDiskFiles(size)
+	incrementDiskFileCount()
 
 	return &diskStorage{
 		file:     file,
@@ -519,8 +525,11 @@ func CreateBodyStorage(data []byte) (BodyStorage, error) {
 	if bodyGoesToDisk(size) {
 		storage, err := newDiskStorage(data, GetDiskCachePath())
 		if err != nil {
-			// 如果磁盘存储失败，回退到内存存储
-			SysError(LogText("failed to create disk storage, falling back to memory: %v", err))
+			var reservationErr *diskReservationError
+			if !errors.As(err, &reservationErr) {
+				// 如果磁盘存储失败，回退到内存存储
+				SysError(LogText("failed to create disk storage, falling back to memory: %v", err))
+			}
 			return newMemoryStorage(data), nil
 		}
 		return storage, nil
