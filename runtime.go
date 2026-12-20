@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"runtime"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -150,6 +151,12 @@ func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balance
 		})
 	}
 	if enablePprof {
+		if mutexFraction := common.GetEnvOrDefault("GO_MUTEX_PROFILE_FRACTION", 0); mutexFraction != 0 {
+			runtime.SetMutexProfileFraction(mutexFraction)
+		}
+		if blockRate := common.GetEnvOrDefault("GO_BLOCK_PROFILE_RATE", 0); blockRate != 0 {
+			runtime.SetBlockProfileRate(blockRate)
+		}
 		app.workers.Go("cpu-profile-monitor", common.RunCPUProfileMonitor)
 		listener, err := net.Listen("tcp", "127.0.0.1:8005")
 		if err != nil {
