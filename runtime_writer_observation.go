@@ -46,7 +46,9 @@ func newApplicationRuntimeWithScopedWriterObservation(generation uint64, joinAdd
 	app.writerObservation = &runtimeWriterObservation{
 		batch: batch, joinAdditional: joinAdditionalProducers,
 		legacy:    func(ctx context.Context) error { _, err := legacy.Drain(ctx); return err },
-		immediate: immediate.Drain, hydration: hydration.Drain, metrics: perfmetrics.Drain,
+		immediate: immediate.Drain, hydration: hydration.Drain, metrics: func(ctx context.Context) error {
+			return errors.Join(perfmetrics.Drain(ctx), service.DrainTokenRoutingMetrics(ctx))
+		},
 		finalBatch:   func(ctx context.Context) error { return model.FlushRuntimeDataWithBatchObservation(ctx, batch) },
 		stopProfiler: func(context.Context) error { return common.StopPyroScope() },
 	}

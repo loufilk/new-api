@@ -25,22 +25,17 @@ type TokenRoutingMetric struct {
 	TotalLatencyMs int64
 }
 
-func RecordTokenRoutingMetric(ctx context.Context, channelID int, modelName, group string, success bool, latency time.Duration) error {
-	if channelID <= 0 || modelName == "" || group == "" || group == "auto" {
+func RecordTokenRoutingMetric(ctx context.Context, channelID int, modelName, group string, bucketTs, requestCount, successCount, totalLatencyMs int64) error {
+	if channelID <= 0 || modelName == "" || group == "" || group == "auto" || requestCount <= 0 || successCount < 0 || totalLatencyMs < 0 {
 		return nil
 	}
-	now := time.Now().Unix()
-	row := TokenRoutingMetric{ChannelID: channelID, ModelName: modelName, Group: group, BucketTs: now - now%1800, RequestCount: 1}
-	if success {
-		row.SuccessCount = 1
-		row.TotalLatencyMs = max(0, latency.Milliseconds())
-	}
+	row := TokenRoutingMetric{ChannelID: channelID, ModelName: modelName, Group: group, BucketTs: bucketTs, RequestCount: requestCount, SuccessCount: successCount, TotalLatencyMs: totalLatencyMs}
 	// This hook-free aggregate is one atomic upsert. An outer transaction only
 	// adds BEGIN/COMMIT round trips to the request's advisory observation.
 	return DB.WithContext(ctx).Session(&gorm.Session{SkipDefaultTransaction: true}).Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "channel_id"}, {Name: "model_name"}, {Name: "group"}, {Name: "bucket_ts"}},
 		DoUpdates: clause.Assignments(map[string]any{
-			"request_count":    gorm.Expr("token_routing_metrics.request_count + 1"),
+			"request_count":    gorm.Expr("token_routing_metrics.request_count + ?", row.RequestCount),
 			"success_count":    gorm.Expr("token_routing_metrics.success_count + ?", row.SuccessCount),
 			"total_latency_ms": gorm.Expr("token_routing_metrics.total_latency_ms + ?", row.TotalLatencyMs),
 		}),

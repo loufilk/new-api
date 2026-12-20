@@ -19,6 +19,8 @@ func TestTokenRoutingMetricPostgresAtomicCountersAndCancellation(t *testing.T) {
 	const channelID = 95401
 	const modelName = "route-metric-regression"
 	const group = "route-metric-regression"
+	bucket := time.Now().Unix()
+	bucket -= bucket % 1800
 	require.NoError(t, DB.Where("channel_id = ?", channelID).Delete(&TokenRoutingMetric{}).Error)
 	t.Cleanup(func() {
 		require.NoError(t, DB.Where("channel_id = ?", channelID).Delete(&TokenRoutingMetric{}).Error)
@@ -39,7 +41,13 @@ func TestTokenRoutingMetricPostgresAtomicCountersAndCancellation(t *testing.T) {
 	var workers sync.WaitGroup
 	for _, sample := range samples {
 		workers.Go(func() {
-			errs <- RecordTokenRoutingMetric(t.Context(), channelID, modelName, group, sample.success, sample.latency)
+			successCount := int64(0)
+			latencyMs := int64(0)
+			if sample.success {
+				successCount = 1
+				latencyMs = max(0, sample.latency.Milliseconds())
+			}
+			errs <- RecordTokenRoutingMetric(t.Context(), channelID, modelName, group, bucket, 1, successCount, latencyMs)
 		})
 	}
 	workers.Wait()
@@ -56,12 +64,12 @@ func TestTokenRoutingMetricPostgresAtomicCountersAndCancellation(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	err = RecordTokenRoutingMetric(cancelled, channelID, modelName, group, true, time.Second)
+	err = RecordTokenRoutingMetric(cancelled, channelID, modelName, group, bucket, 1, 1, 1000)
 	require.ErrorIs(t, err, context.Canceled)
-	require.NoError(t, RecordTokenRoutingMetric(t.Context(), 0, modelName, group, true, time.Second))
-	require.NoError(t, RecordTokenRoutingMetric(t.Context(), channelID, "", group, true, time.Second))
-	require.NoError(t, RecordTokenRoutingMetric(t.Context(), channelID, modelName, "", true, time.Second))
-	require.NoError(t, RecordTokenRoutingMetric(t.Context(), channelID, modelName, "auto", true, time.Second))
+	require.NoError(t, RecordTokenRoutingMetric(t.Context(), 0, modelName, group, bucket, 1, 1, 1000))
+	require.NoError(t, RecordTokenRoutingMetric(t.Context(), channelID, "", group, bucket, 1, 1, 1000))
+	require.NoError(t, RecordTokenRoutingMetric(t.Context(), channelID, modelName, "", bucket, 1, 1, 1000))
+	require.NoError(t, RecordTokenRoutingMetric(t.Context(), channelID, modelName, "auto", bucket, 1, 1, 1000))
 	unchanged, err := GetTokenRoutingMetrics(t.Context(), modelName, []string{group})
 	require.NoError(t, err)
 	assert.Equal(t, rows, unchanged, "cancelled and invalid observations must not alter route health")

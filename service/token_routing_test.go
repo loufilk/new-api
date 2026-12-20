@@ -29,6 +29,7 @@ func tokenRoutingFixture(t *testing.T) {
 		t.Skip("requires disposable PostgreSQL fixture")
 	}
 	require.Equal(t, "postgres", model.DB.Dialector.Name())
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
 	savedGroups, savedRatios, savedAuto := setting.UserUsableGroups2JSONString(), ratio_setting.GroupRatio2JSONString(), setting.AutoGroups2JsonString()
 	savedLimit, savedRetries := setting.GetMaxTokenAutoGroups(), common.RetryTimes
 	require.True(t, perf_metrics_setting.GetSetting().Enabled)
@@ -188,7 +189,7 @@ func TestTokenRoutingPostgresMetricsAtomicDeduplicatedAndAdvisory(t *testing.T) 
 	errs := make(chan error, 20)
 	for range 20 {
 		wg.Go(func() {
-			errs <- model.RecordTokenRoutingMetric(context.Background(), 94001, "routing-fixture", "route-a", true, 100*time.Millisecond)
+			errs <- model.RecordTokenRoutingMetric(context.Background(), 94001, "routing-fixture", "route-a", time.Now().Unix()/1800*1800, 1, 1, 100)
 		})
 	}
 	wg.Wait()
@@ -200,6 +201,7 @@ func TestTokenRoutingPostgresMetricsAtomicDeduplicatedAndAdvisory(t *testing.T) 
 	RequestPolicy(c).BeginAttempt(&model.Channel{Id: 94001}, "route-a")
 	MarkRequestPolicySuccess(c, nil)
 	MarkRequestPolicySuccess(c, nil)
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
 	stats, err := model.GetTokenRoutingMetrics(context.Background(), "routing-fixture", []string{"route-a"})
 	require.NoError(t, err)
 	require.Len(t, stats, 1)
@@ -215,6 +217,82 @@ func TestTokenRoutingPostgresMetricsAtomicDeduplicatedAndAdvisory(t *testing.T) 
 	var count int64
 	require.NoError(t, model.DB.Model(&model.TokenRoutingMetric{}).Where("channel_id = ?", 94001).Count(&count).Error)
 	require.Zero(t, count)
+}
+
+func TestTokenRoutingMetricAggregateFlushesSummedBatches(t *testing.T) {
+	tokenRoutingFixture(t)
+	for _, sample := range []struct {
+		success bool
+		latency time.Duration
+	}{
+		{true, 123 * time.Millisecond},
+		{true, -10 * time.Millisecond},
+		{false, time.Second},
+		{true, 20 * time.Millisecond},
+	} {
+		recordTokenRoutingObservation(94001, "routing-fixture", "route-a", sample.success, sample.latency)
+	}
+	recordTokenRoutingObservation(94002, "routing-fixture", "route-b", true, 50*time.Millisecond)
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
+
+	rows, err := model.GetTokenRoutingMetrics(context.Background(), "routing-fixture", []string{"route-a", "route-b"})
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	byGroup := map[string]model.TokenRoutingMetric{}
+	for _, row := range rows {
+		byGroup[row.Group] = row
+	}
+	require.EqualValues(t, 4, byGroup["route-a"].RequestCount)
+	require.EqualValues(t, 3, byGroup["route-a"].SuccessCount)
+	require.EqualValues(t, 143, byGroup["route-a"].TotalLatencyMs)
+	require.EqualValues(t, 1, byGroup["route-b"].RequestCount)
+
+	recordTokenRoutingObservation(94001, "routing-fixture", "route-a", true, 7*time.Millisecond)
+	recordTokenRoutingObservation(94001, "routing-fixture", "route-a", false, time.Second)
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
+	rows, err = model.GetTokenRoutingMetrics(context.Background(), "routing-fixture", []string{"route-a"})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.EqualValues(t, 6, rows[0].RequestCount)
+	require.EqualValues(t, 4, rows[0].SuccessCount)
+	require.EqualValues(t, 150, rows[0].TotalLatencyMs)
+}
+
+func TestTokenRoutingMetricAggregateIgnoresInvalidObservations(t *testing.T) {
+	tokenRoutingFixture(t)
+	recordTokenRoutingObservation(0, "routing-fixture", "route-a", true, time.Second)
+	recordTokenRoutingObservation(94001, "routing-fixture", "", true, time.Second)
+	recordTokenRoutingObservation(94001, "routing-fixture", "auto", true, time.Second)
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
+	rows, err := model.GetTokenRoutingMetrics(context.Background(), "routing-fixture", []string{"route-a"})
+	require.NoError(t, err)
+	require.Empty(t, rows)
+}
+
+func TestTokenRoutingMetricAggregateRetainsFailedFlush(t *testing.T) {
+	tokenRoutingFixture(t)
+	recordTokenRoutingObservation(94001, "routing-fixture", "route-a", true, 25*time.Millisecond)
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	require.ErrorIs(t, FlushTokenRoutingMetrics(cancelled), context.Canceled)
+	rows, err := model.GetTokenRoutingMetrics(context.Background(), "routing-fixture", []string{"route-a"})
+	require.NoError(t, err)
+	require.Empty(t, rows)
+	require.NoError(t, FlushTokenRoutingMetrics(context.Background()))
+	rows, err = model.GetTokenRoutingMetrics(context.Background(), "routing-fixture", []string{"route-a"})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.EqualValues(t, 1, rows[0].RequestCount)
+}
+
+func TestTokenRoutingMetricDrainFlushesPendingObservations(t *testing.T) {
+	tokenRoutingFixture(t)
+	recordTokenRoutingObservation(94001, "routing-fixture", "route-a", true, 12*time.Millisecond)
+	require.NoError(t, DrainTokenRoutingMetrics(context.Background()))
+	rows, err := model.GetTokenRoutingMetrics(context.Background(), "routing-fixture", []string{"route-a"})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.EqualValues(t, 1, rows[0].RequestCount)
 }
 
 func TestTokenRoutingPostgresOnlyOneEligibleGroupPreservesFailure(t *testing.T) {

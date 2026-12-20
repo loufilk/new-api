@@ -142,6 +142,7 @@ func (app *applicationRuntime) StartProcess(policy servingProcessPolicy, balance
 	app.workers.Go("system-monitor", common.RunSystemMonitor)
 	app.workers.Go("gc-heap-floor", common.RunGCHeapFloor)
 	app.workers.Go("performance-flush", perfmetrics.RunFlush)
+	app.workers.Go("token-routing-metric-flush", service.RunTokenRoutingMetricFlush)
 	if common.SyncFrequency > 0 {
 		app.workers.Go("authorization-policy-sync", func(schedule, work context.Context) {
 			lifecycle.Periodic(schedule, work, func() time.Duration { return time.Duration(common.SyncFrequency) * time.Second }, false, func(context.Context) {
@@ -272,6 +273,10 @@ func (app *applicationRuntime) Shutdown(server *http.Server) bool {
 			}
 		}
 		if err := app.drainAdditionalBilling(cleanup); err != nil {
+			done <- err
+			return
+		}
+		if err := service.DrainTokenRoutingMetrics(cleanup); err != nil {
 			done <- err
 			return
 		}
