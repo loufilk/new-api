@@ -360,7 +360,7 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes, declared int64, cacheP
 					target = min(declared, maxBytes)
 				}
 				if target < needed {
-					target = reserved + diskReservationStep
+					target = max(needed, reserved+diskReservationStep)
 				}
 				target = min(target, maxBytes)
 				if target < needed || !reserveDiskCacheBytes(target-reserved) {

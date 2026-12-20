@@ -207,3 +207,114 @@ func TestReplayableBodyCloseReleasesDiskCopy(t *testing.T) {
 	WaitForDiskCacheRemover()
 	assert.Equal(t, before.CurrentDiskUsageBytes, GetDiskCacheStats().CurrentDiskUsageBytes)
 }
+
+type cappedBodyReader struct {
+	reader io.Reader
+	limit  int
+}
+
+func (r *cappedBodyReader) Read(p []byte) (int, error) {
+	if len(p) > r.limit {
+		p = p[:r.limit]
+	}
+	return r.reader.Read(p)
+}
+
+func TestDiskStorageFromReaderHandlesReadsLargerThanReservationStep(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() {
+		WaitForDiskCacheRemover()
+		SetDiskCacheConfig(previous)
+		WaitForDiskCacheRemover()
+	})
+
+	const maxBytes = int64(128 << 20)
+	cases := []struct {
+		name          string
+		thresholdMB   int
+		maxSizeMB     int
+		contentLength int64
+		size          int
+		reader        func([]byte) io.Reader
+		wantError     bool
+	}{
+		{
+			name:          "unknown length whole buffer reads",
+			thresholdMB:   1,
+			maxSizeMB:     1024,
+			contentLength: -1,
+			size:          24 << 20,
+			reader:        func(payload []byte) io.Reader { return bytes.NewReader(payload) },
+		},
+		{
+			name:          "unknown length capped reads",
+			thresholdMB:   20,
+			maxSizeMB:     1024,
+			contentLength: -1,
+			size:          40 << 20,
+			reader: func(payload []byte) io.Reader {
+				return &cappedBodyReader{reader: bytes.NewReader(payload), limit: 16 << 10}
+			},
+		},
+		{
+			name:          "body longer than declared",
+			thresholdMB:   10,
+			maxSizeMB:     1024,
+			contentLength: 300000,
+			size:          20 << 20,
+			reader: func(payload []byte) io.Reader {
+				return &cappedBodyReader{reader: bytes.NewReader(payload), limit: 16 << 10}
+			},
+		},
+		{
+			name:          "disk cap refusal",
+			thresholdMB:   1,
+			maxSizeMB:     8,
+			contentLength: -1,
+			size:          24 << 20,
+			reader:        func(payload []byte) io.Reader { return bytes.NewReader(payload) },
+			wantError:     true,
+		},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			payload := bytes.Repeat([]byte("large-read-body"), tt.size/len("large-read-body")+1)[:tt.size]
+			SetDiskCacheConfig(DiskCacheConfig{
+				Enabled:        true,
+				ThresholdMB:    tt.thresholdMB,
+				MaxSizeMB:      tt.maxSizeMB,
+				Path:           t.TempDir(),
+				MemoryBudgetMB: 2048,
+			})
+			WaitForDiskCacheRemover()
+			before := GetDiskCacheStats()
+
+			storage, err := CreateBodyStorageFromReader(tt.reader(payload), tt.contentLength, maxBytes)
+			if tt.wantError {
+				require.ErrorIs(t, err, ErrBodyMemoryExhausted)
+				require.Nil(t, storage)
+				after := GetDiskCacheStats()
+				assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+				assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+				assert.Equal(t, before.CurrentMemoryUsageBytes, after.CurrentMemoryUsageBytes)
+				return
+			}
+
+			require.NoError(t, err)
+			require.True(t, storage.IsDisk())
+			got, err := storage.Bytes()
+			require.NoError(t, err)
+			assert.Equal(t, payload, got)
+			live := GetDiskCacheStats()
+			assert.Equal(t, before.CurrentDiskUsageBytes+int64(len(payload)), live.CurrentDiskUsageBytes)
+
+			require.NoError(t, storage.Close())
+			WaitForDiskCacheRemover()
+			after := GetDiskCacheStats()
+			assert.Equal(t, before.CurrentDiskUsageBytes, after.CurrentDiskUsageBytes)
+			assert.Equal(t, before.ActiveDiskFiles, after.ActiveDiskFiles)
+			assert.Equal(t, before.CurrentMemoryUsageBytes, after.CurrentMemoryUsageBytes)
+		})
+	}
+}
