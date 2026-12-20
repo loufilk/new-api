@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -21,17 +22,39 @@ import (
 
 type pacedBodyLoopbackResult struct {
 	data       []byte
-	reads      int
 	marks      []int
+	setMarks   []int
 	finalMark  int
 	firstBytes int
 	firstErr   error
 	initial    time.Time
-	releaseAt  time.Time
-	returnedAt time.Time
 	moved      time.Time
 	secondErr  error
 	err        error
+}
+
+type observingReceiveLowWaterMarkSocket struct {
+	inner    receiveLowWaterMarkSocket
+	onRaise  func(int)
+	mu       sync.Mutex
+	setMarks []int
+}
+
+func (s *observingReceiveLowWaterMarkSocket) set(mark int) error {
+	err := s.inner.set(mark)
+	s.mu.Lock()
+	s.setMarks = append(s.setMarks, mark)
+	s.mu.Unlock()
+	if err == nil && mark > 1 && s.onRaise != nil {
+		s.onRaise(mark)
+	}
+	return err
+}
+
+func (s *observingReceiveLowWaterMarkSocket) snapshot() []int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]int(nil), s.setMarks...)
 }
 
 func newPacedBodyLoopbackServer(t *testing.T, handler gin.HandlerFunc) *httptest.Server {
@@ -97,19 +120,15 @@ func installPacedBody(c *gin.Context) (*pacedBody, *RequestBodyByteCounter, func
 	return paced, wire, readOver, nil
 }
 
-func writePacedBody(t *testing.T, conn *net.TCPConn, body []byte, chunk int) int {
+func writePacedBody(t *testing.T, conn *net.TCPConn, body []byte, chunk int) {
 	t.Helper()
-	writes := 0
 	for len(body) > 0 {
 		n := min(chunk, len(body))
 		written, err := conn.Write(body[:n])
 		require.NoError(t, err)
 		require.Equal(t, n, written)
 		body = body[n:]
-		writes++
-		time.Sleep(time.Millisecond)
 	}
-	return writes
 }
 
 func TestPacedBodyRaisesLowWaterMarkOnlyDuringReads(t *testing.T) {
@@ -130,12 +149,14 @@ func TestPacedBodyRaisesLowWaterMarkOnlyDuringReads(t *testing.T) {
 			return
 		}
 		defer func() { _ = wireBody.Close() }()
+		observer := &observingReceiveLowWaterMarkSocket{inner: wireBody.lowWaterMark.state.socket}
+		wireBody.lowWaterMark.state.socket = observer
+
 		result := pacedBodyLoopbackResult{}
 		buffer := make([]byte, 256<<10)
 		for {
 			n, readErr := paced.Read(buffer)
 			result.data = append(result.data, buffer[:n]...)
-			result.reads++
 			mark, markErr := receiveLowWaterMark(requestConnMust(c))
 			if markErr != nil {
 				result.err = markErr
@@ -151,6 +172,7 @@ func TestPacedBodyRaisesLowWaterMarkOnlyDuringReads(t *testing.T) {
 			}
 		}
 		readOver()
+		result.setMarks = observer.snapshot()
 		result.finalMark, err = receiveLowWaterMark(requestConnMust(c))
 		if result.err == nil {
 			result.err = err
@@ -160,12 +182,14 @@ func TestPacedBodyRaisesLowWaterMarkOnlyDuringReads(t *testing.T) {
 	})
 
 	conn := openPacedBodyRequest(t, server, int64(len(body)))
-	writes := writePacedBody(t, conn, body, 32<<10)
+	writePacedBody(t, conn, body, 32<<10)
 	readPacedBodyResponse(t, conn)
 	result := <-results
 	require.NoError(t, result.err)
 	assert.Equal(t, body, result.data)
-	assert.Less(t, result.reads, writes)
+	require.NotEmpty(t, result.setMarks)
+	assert.Greater(t, result.setMarks[0], 1)
+	assert.Equal(t, 1, result.setMarks[len(result.setMarks)-1])
 	assert.NotEmpty(t, result.marks)
 	for _, mark := range result.marks {
 		assert.Equal(t, 1, mark)
@@ -190,7 +214,7 @@ func TestPacedBodyLowWaterMarkGuardRefreshesDeadlineThenCutsOff(t *testing.T) {
 	SetRelayAdmissionConfig(config)
 
 	payload := bytes.Repeat([]byte("x"), 32<<10)
-	ready := make(chan struct{}, 1)
+	raised := make(chan int, 1)
 	results := make(chan pacedBodyLoopbackResult, 1)
 	server := newPacedBodyLoopbackServer(t, func(c *gin.Context) {
 		paced, wireBody, readOver, err := installPacedBody(c)
@@ -200,25 +224,31 @@ func TestPacedBodyLowWaterMarkGuardRefreshesDeadlineThenCutsOff(t *testing.T) {
 			return
 		}
 		defer func() { _ = wireBody.Close() }()
-		paced.lowWaterMark.guard = 200 * time.Millisecond
+		wireBody.lowWaterMark.state.guard = 200 * time.Millisecond
+		observer := &observingReceiveLowWaterMarkSocket{
+			inner: wireBody.lowWaterMark.state.socket,
+			onRaise: func(mark int) {
+				select {
+				case raised <- mark:
+				default:
+				}
+			},
+		}
+		wireBody.lowWaterMark.state.socket = observer
 		initialDeadline := paced.deadline
-		releaseAt := initialDeadline.Add(-paced.lowWaterMark.guard)
-		ready <- struct{}{}
 
 		buffer := make([]byte, 64<<10)
 		firstBytes, firstErr := paced.Read(buffer)
 		firstData := append([]byte(nil), buffer[:firstBytes]...)
-		returnedAt := time.Now()
 		moved := paced.deadline
 		_, secondErr := paced.Read(buffer)
 		readOver()
 		results <- pacedBodyLoopbackResult{
 			data:       firstData,
+			setMarks:   observer.snapshot(),
 			firstBytes: firstBytes,
 			firstErr:   firstErr,
 			initial:    initialDeadline,
-			releaseAt:  releaseAt,
-			returnedAt: returnedAt,
 			moved:      moved,
 			secondErr:  secondErr,
 		}
@@ -226,8 +256,8 @@ func TestPacedBodyLowWaterMarkGuardRefreshesDeadlineThenCutsOff(t *testing.T) {
 	})
 
 	conn := openPacedBodyRequest(t, server, 128<<10)
-	<-ready
-	time.Sleep(50 * time.Millisecond)
+	raisedMark := <-raised
+	assert.Equal(t, pacedBodyLowWaterMarkMin, raisedMark)
 	_, err := conn.Write(payload)
 	require.NoError(t, err)
 	readPacedBodyResponse(t, conn)
@@ -235,7 +265,7 @@ func TestPacedBodyLowWaterMarkGuardRefreshesDeadlineThenCutsOff(t *testing.T) {
 	require.NoError(t, result.firstErr)
 	assert.Equal(t, len(payload), result.firstBytes)
 	assert.Equal(t, payload, result.data)
-	assert.GreaterOrEqual(t, result.returnedAt, result.releaseAt)
+	assert.Equal(t, []int{pacedBodyLowWaterMarkMin, 1}, result.setMarks)
 	assert.Equal(t, time.Second, result.moved.Sub(result.initial))
 	assert.ErrorIs(t, result.secondErr, ErrRequestBodyTooSlow)
 }
@@ -261,11 +291,13 @@ func TestPacedBodyLeavesTailBelowMarkToReadAndFinish(t *testing.T) {
 			return
 		}
 		defer func() { _ = wireBody.Close() }()
+		observer := &observingReceiveLowWaterMarkSocket{inner: wireBody.lowWaterMark.state.socket}
+		wireBody.lowWaterMark.state.socket = observer
+
 		result := pacedBodyLoopbackResult{}
 		buffer := make([]byte, 256<<10)
 		n, readErr := paced.Read(buffer)
 		result.data = append(result.data, buffer[:n]...)
-		result.reads++
 		firstRead <- struct{}{}
 		if readErr == nil {
 			for {
@@ -289,6 +321,7 @@ func TestPacedBodyLeavesTailBelowMarkToReadAndFinish(t *testing.T) {
 			result.err = readErr
 		}
 		readOver()
+		result.setMarks = observer.snapshot()
 		result.finalMark, _ = receiveLowWaterMark(requestConnMust(c))
 		results <- result
 		c.Status(http.StatusOK)
@@ -303,6 +336,8 @@ func TestPacedBodyLeavesTailBelowMarkToReadAndFinish(t *testing.T) {
 	result := <-results
 	require.NoError(t, result.err)
 	assert.Equal(t, body, result.data)
+	require.NotEmpty(t, result.setMarks)
+	assert.Equal(t, 1, result.setMarks[len(result.setMarks)-1])
 	for _, mark := range result.marks {
 		assert.Equal(t, 1, mark)
 	}

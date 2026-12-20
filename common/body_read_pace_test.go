@@ -3,8 +3,10 @@ package common
 import (
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -56,17 +59,6 @@ func TestPacedBodyUsesWireBytesForCompressedRequests(t *testing.T) {
 	assert.Equal(t, start.Add(time.Second+time.Second/32), paced.allowedUntil())
 }
 
-type countingWireReader struct {
-	reader *bytes.Reader
-	wire   int64
-}
-
-func (r *countingWireReader) Read(p []byte) (int, error) {
-	n, err := r.reader.Read(p)
-	r.wire += int64(n)
-	return n, err
-}
-
 type recordingReceiveLowWaterMarkSocket struct {
 	marks []int
 }
@@ -97,19 +89,20 @@ func TestPacedBodyCarriesShortMarkedReads(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			start := time.Now()
-			source := &countingWireReader{reader: bytes.NewReader(body)}
+			wire := NewRequestBodyByteCounter(io.NopCloser(bytes.NewReader(body)))
 			socket := &recordingReceiveLowWaterMarkSocket{}
 			paced := &pacedBody{
-				body:          source,
-				setDeadline:   func(time.Time) error { return nil },
-				start:         start,
-				grace:         time.Hour,
-				bytesPerSec:   1 << 30,
-				wireBytes:     func() int64 { return source.wire },
-				deadline:      start.Add(time.Hour),
-				contentLength: int64(len(body)),
-				lowWaterMark:  &pacedBodyLowWaterMarkState{socket: socket, guard: time.Second},
+				body:        wire,
+				setDeadline: func(time.Time) error { return nil },
+				start:       start,
+				grace:       time.Hour,
+				bytesPerSec: 1 << 30,
+				wireBytes:   wire.BytesRead,
+				deadline:    start.Add(time.Hour),
 			}
+			wire.enableLowWaterMark(int64(len(body)), socket, time.Second, paced.currentDeadline)
+			defer wire.disableLowWaterMark()
+
 			buffer := make([]byte, tc.bufferSize)
 			var got []byte
 			for {
@@ -124,6 +117,185 @@ func TestPacedBodyCarriesShortMarkedReads(t *testing.T) {
 			assert.Equal(t, tc.marks, socket.marks)
 		})
 	}
+}
+
+type chunkedWireReader struct {
+	data  []byte
+	chunk int
+}
+
+func (r *chunkedWireReader) Read(p []byte) (int, error) {
+	if len(r.data) == 0 {
+		return 0, io.EOF
+	}
+	n := min(len(p), r.chunk, len(r.data))
+	copy(p, r.data[:n])
+	r.data = r.data[n:]
+	return n, nil
+}
+
+func (r *chunkedWireReader) Close() error { return nil }
+
+type recordedLowatEvent struct {
+	mark          int
+	wireRemaining int64
+}
+
+type checkingLowatSocket struct {
+	wire          *RequestBodyByteCounter
+	contentLength int64
+	events        []recordedLowatEvent
+}
+
+func (s *checkingLowatSocket) set(mark int) error {
+	s.events = append(s.events, recordedLowatEvent{
+		mark:          mark,
+		wireRemaining: s.contentLength - s.wire.BytesRead(),
+	})
+	return nil
+}
+
+func pseudoRandomPayload(size int) []byte {
+	rng := rand.New(rand.NewPCG(1, 2))
+	buf := make([]byte, size)
+	for i := 0; i < len(buf); i += 8 {
+		v := rng.Uint64()
+		for j := 0; j < 8 && i+j < len(buf); j++ {
+			buf[i+j] = byte(v >> (8 * j))
+		}
+	}
+	return buf
+}
+
+func TestPacedBodyLowatZstdDoesNotExceedRemainingWireBytes(t *testing.T) {
+	plain := pseudoRandomPayload(320 << 10)
+	var compressed bytes.Buffer
+	enc, err := zstd.NewWriter(&compressed)
+	require.NoError(t, err)
+	_, err = enc.Write(plain)
+	require.NoError(t, err)
+	require.NoError(t, enc.Close())
+	wireData := compressed.Bytes()
+	require.Greater(t, len(wireData), pacedBodyLowWaterMarkTail+pacedBodyLowWaterMarkMin)
+
+	wire := NewRequestBodyByteCounter(&chunkedWireReader{data: wireData, chunk: 16 << 10})
+	dec, err := zstd.NewReader(wire,
+		zstd.WithDecoderMaxWindow(8<<20),
+		zstd.WithDecoderMaxMemory(32<<20),
+		zstd.WithDecoderConcurrency(1),
+	)
+	require.NoError(t, err)
+	defer dec.Close()
+
+	body := http.MaxBytesReader(nil, io.NopCloser(dec), 32<<20)
+	start := time.Now()
+	paced := &pacedBody{
+		body:        body,
+		setDeadline: func(time.Time) error { return nil },
+		start:       start,
+		grace:       30 * time.Second,
+		bytesPerSec: 32 << 10,
+		wireBytes:   wire.BytesRead,
+		deadline:    start.Add(30 * time.Second),
+	}
+	socket := &checkingLowatSocket{wire: wire, contentLength: int64(len(wireData))}
+	wire.enableLowWaterMark(int64(len(wireData)), socket, pacedBodyLowWaterMarkGuard, paced.currentDeadline)
+	defer wire.disableLowWaterMark()
+
+	got, err := io.ReadAll(paced)
+	require.NoError(t, err)
+	assert.Equal(t, plain, got)
+	require.NotEmpty(t, socket.events)
+
+	raised := 0
+	for _, ev := range socket.events {
+		if ev.mark > 1 {
+			raised++
+			assert.LessOrEqual(t, int64(ev.mark), ev.wireRemaining)
+		}
+	}
+	assert.Greater(t, raised, 0)
+	assert.Equal(t, 1, socket.events[len(socket.events)-1].mark)
+}
+
+func TestPacedBodyLowatGzipDoesNotExceedRemainingWireBytes(t *testing.T) {
+	plain := pseudoRandomPayload(320 << 10)
+	var compressed bytes.Buffer
+	enc := gzip.NewWriter(&compressed)
+	_, err := enc.Write(plain)
+	require.NoError(t, err)
+	require.NoError(t, enc.Close())
+	wireData := compressed.Bytes()
+	require.Greater(t, len(wireData), pacedBodyLowWaterMarkTail+pacedBodyLowWaterMarkMin)
+
+	wire := NewRequestBodyByteCounter(&chunkedWireReader{data: wireData, chunk: 16 << 10})
+	dec, err := gzip.NewReader(wire)
+	require.NoError(t, err)
+	defer func() { _ = dec.Close() }()
+
+	body := http.MaxBytesReader(nil, io.NopCloser(dec), 32<<20)
+	start := time.Now()
+	paced := &pacedBody{
+		body:        body,
+		setDeadline: func(time.Time) error { return nil },
+		start:       start,
+		grace:       30 * time.Second,
+		bytesPerSec: 32 << 10,
+		wireBytes:   wire.BytesRead,
+		deadline:    start.Add(30 * time.Second),
+	}
+	socket := &checkingLowatSocket{wire: wire, contentLength: int64(len(wireData))}
+	wire.enableLowWaterMark(int64(len(wireData)), socket, pacedBodyLowWaterMarkGuard, paced.currentDeadline)
+	defer wire.disableLowWaterMark()
+
+	got, err := io.ReadAll(paced)
+	require.NoError(t, err)
+	assert.Equal(t, plain, got)
+	require.NotEmpty(t, socket.events)
+
+	raised := 0
+	for _, ev := range socket.events {
+		if ev.mark > 1 {
+			raised++
+			assert.LessOrEqual(t, int64(ev.mark), ev.wireRemaining)
+		}
+	}
+	assert.Greater(t, raised, 0)
+	assert.Equal(t, 1, socket.events[len(socket.events)-1].mark)
+}
+
+func TestPacedBodyLowatIdentityRaisesMark(t *testing.T) {
+	plain := bytes.Repeat([]byte("body"), 128<<10)
+	wire := NewRequestBodyByteCounter(&chunkedWireReader{data: plain, chunk: 32 << 10})
+	body := http.MaxBytesReader(nil, wire, 32<<20)
+	start := time.Now()
+	paced := &pacedBody{
+		body:        body,
+		setDeadline: func(time.Time) error { return nil },
+		start:       start,
+		grace:       30 * time.Second,
+		bytesPerSec: 32 << 10,
+		wireBytes:   wire.BytesRead,
+		deadline:    start.Add(30 * time.Second),
+	}
+	socket := &checkingLowatSocket{wire: wire, contentLength: int64(len(plain))}
+	wire.enableLowWaterMark(int64(len(plain)), socket, pacedBodyLowWaterMarkGuard, paced.currentDeadline)
+	defer wire.disableLowWaterMark()
+
+	got, err := io.ReadAll(paced)
+	require.NoError(t, err)
+	assert.Equal(t, plain, got)
+	require.NotEmpty(t, socket.events)
+
+	raised := 0
+	for _, ev := range socket.events {
+		if ev.mark > 1 {
+			raised++
+			assert.LessOrEqual(t, int64(ev.mark), ev.wireRemaining)
+		}
+	}
+	assert.Greater(t, raised, 0)
+	assert.Equal(t, 1, socket.events[len(socket.events)-1].mark)
 }
 
 func TestPacedBodyReportsAnExpiredDeadlineAsTooSlow(t *testing.T) {

@@ -93,48 +93,19 @@ func (s *pacedBodyLowWaterMarkState) restore() {
 // need at the minimum rate. A client that stalls or trickles is cut off, and
 // what was read of its body is freed, instead of holding it for minutes.
 type pacedBody struct {
-	body          io.Reader
-	setDeadline   func(time.Time) error
-	start         time.Time
-	grace         time.Duration
-	bytesPerSec   int64
-	wireBytes     func() int64
-	received      int64
-	deadline      time.Time
-	contentLength int64
-	lowWaterMark  *pacedBodyLowWaterMarkState
-	// A short marked read carries its unconsumed wire-byte difference into following reads,
-	// skipping socket changes. If the estimate is wrong, those reads remain ordinary and cannot stall.
-	lowWaterMarkCarry int64
+	body        io.Reader
+	setDeadline func(time.Time) error
+	start       time.Time
+	grace       time.Duration
+	bytesPerSec int64
+	wireBytes   func() int64
+	received    int64
+	deadline    time.Time
 }
 
 func (b *pacedBody) Read(p []byte) (int, error) {
-	carriedBefore := int64(0)
-	raisedMark := 0
-	wireBefore := int64(0)
-	if b.lowWaterMark != nil {
-		carriedBefore = b.lowWaterMarkCarry
-		if carriedBefore > 0 {
-			wireBefore = b.wireBytes()
-		} else if mark := b.lowWaterMarkForRead(); mark > 0 && b.lowWaterMark.raise(mark, b.deadline) {
-			raisedMark = mark
-			wireBefore = b.wireBytes()
-			defer b.lowWaterMark.restore()
-		}
-	}
 	n, err := b.body.Read(p)
 	b.received += int64(n)
-	if carriedBefore > 0 || raisedMark > 0 {
-		wireRead := b.wireBytes() - wireBefore
-		if wireRead < 0 {
-			wireRead = 0
-		}
-		if carriedBefore > 0 {
-			b.lowWaterMarkCarry = max(carriedBefore-wireRead, int64(0))
-		} else {
-			b.lowWaterMarkCarry = max(int64(raisedMark)-wireRead, int64(0))
-		}
-	}
 	if err != nil {
 		if errors.Is(err, os.ErrDeadlineExceeded) {
 			err = ErrRequestBodyTooSlow
@@ -151,15 +122,8 @@ func (b *pacedBody) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-func (b *pacedBody) lowWaterMarkForRead() int {
-	if b.lowWaterMarkCarry > 0 {
-		return 0
-	}
-	remaining := b.contentLength - b.wireBytes() - pacedBodyLowWaterMarkTail
-	if remaining < pacedBodyLowWaterMarkMin {
-		return 0
-	}
-	return int(min(int64(pacedBodyLowWaterMarkMax), remaining))
+func (b *pacedBody) currentDeadline() time.Time {
+	return b.deadline
 }
 
 func (b *pacedBody) allowedUntil() time.Time {
@@ -188,8 +152,12 @@ func paceRequestBody(c *gin.Context) (io.Reader, func()) {
 		grace:       config.BodyReadGrace,
 		bytesPerSec: config.BodyReadMinBytesPerSec,
 	}
+	var wireCounter *RequestBodyByteCounter
 	if counter, ok := c.Get(KeyRequestWireBytes); ok {
-		if byteCounter, ok := counter.(interface{ BytesRead() int64 }); ok {
+		if rc, ok := counter.(*RequestBodyByteCounter); ok {
+			wireCounter = rc
+			paced.wireBytes = rc.BytesRead
+		} else if byteCounter, ok := counter.(interface{ BytesRead() int64 }); ok {
 			paced.wireBytes = byteCounter.BytesRead
 		}
 	}
@@ -197,13 +165,19 @@ func paceRequestBody(c *gin.Context) (io.Reader, func()) {
 	if control.SetReadDeadline(paced.deadline) != nil {
 		return c.Request.Body, func() {}
 	}
-	if paced.wireBytes != nil && c.Request.ProtoMajor == 1 && c.Request.ContentLength >= pacedBodyLowWaterMarkTail+pacedBodyLowWaterMarkMin {
+	var clearLowWaterMark func()
+	if wireCounter != nil && c.Request.ProtoMajor == 1 && c.Request.ContentLength >= pacedBodyLowWaterMarkTail+pacedBodyLowWaterMarkMin {
 		if conn, ok := requestConn(c.Request.Context()); ok {
 			if socket, ok := newReceiveLowWaterMarkSocket(conn); ok {
-				paced.contentLength = c.Request.ContentLength
-				paced.lowWaterMark = &pacedBodyLowWaterMarkState{socket: socket, guard: pacedBodyLowWaterMarkGuard}
+				wireCounter.enableLowWaterMark(c.Request.ContentLength, socket, pacedBodyLowWaterMarkGuard, paced.currentDeadline)
+				clearLowWaterMark = wireCounter.disableLowWaterMark
 			}
 		}
 	}
-	return paced, func() { _ = control.SetReadDeadline(time.Time{}) }
+	return paced, func() {
+		if clearLowWaterMark != nil {
+			clearLowWaterMark()
+		}
+		_ = control.SetReadDeadline(time.Time{})
+	}
 }
