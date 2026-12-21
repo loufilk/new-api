@@ -16,6 +16,7 @@ import (
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	kitreasoning "github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/model_setting"
@@ -212,8 +213,15 @@ type RelayInfo struct {
 	// payload-free copy once the upstream body is built; the relay loop that
 	// sets it decodes the request again before another attempt.
 	// RequestPayloadReleased is set while Request is such a copy.
-	ReleaseRequestPayload     bool
-	RequestPayloadReleased    bool
+	ReleaseRequestPayload  bool
+	RequestPayloadReleased bool
+	// ClientBodyEarlyRelease permits closing the stored client body once the
+	// first real stream event has been written to the client.
+	ClientBodyEarlyRelease bool
+	ClientBodyReleased     bool
+	// UpstreamBodyDone is set to true once the shared HTTP path confirms the
+	// upstream has answered and the stored client body is no longer being read.
+	UpstreamBodyDone          bool
 	LastError                 *types.NewAPIError
 	channelEgressAttempt      uint64
 	channelRequestURLPath     string
@@ -478,12 +486,13 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	info.VendorToolUsage = nil
 	info.WebSearchBillingKey = ""
 	info.WebFetchBillingKey = ""
+	info.UpstreamBodyDone = false
 	info.dropRequestInferredToolCall()
 	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || channelMeta.ChannelSetting.PassThroughBodyEnabled {
 		info.ReasoningEffort = ""
 		info.ReasoningConversion = nil
 	} else {
-		info.ReasoningEffort = reasoningEffortFromRequest(info.Request)
+		info.ReasoningEffort = strings.Clone(reasoningEffortFromRequest(info.Request))
 		info.ReasoningConversion = nil
 	}
 
@@ -511,6 +520,43 @@ func (info *RelayInfo) ReleaseBuiltRequestPayload() {
 		info.Request = request.WithoutPayload()
 		info.RequestPayloadReleased = true
 	}
+}
+
+// ReleaseClientBodyEarly closes the stored client request body and detaches
+// any remaining strings or byte slices in Request from its backing array once
+// the first real stream event has been written to the client.
+func (info *RelayInfo) ReleaseClientBodyEarly(c *gin.Context) {
+	if info == nil || c == nil {
+		return
+	}
+	if !info.ClientBodyEarlyRelease || info.ClientBodyReleased {
+		return
+	}
+	if !info.RequestPayloadReleased {
+		return
+	}
+	if info.BillingRequestInput != nil && len(info.BillingRequestInput.Body) > 0 {
+		return
+	}
+	if !info.UpstreamBodyDone {
+		return
+	}
+	if common.GetContextKeyBool(c, constant.ContextKeyRequestPluginNeedsClientBody) {
+		return
+	}
+	if raw, exists := c.Get(common.KeyBodyStorage); exists && raw != nil {
+		if bs, ok := raw.(common.BodyStorage); ok {
+			_ = bs.Close()
+		}
+	}
+	if info.Request != nil {
+		info.Request = kitutil.DetachStringsAndBytes(info.Request)
+	}
+	if info.responsesToolState != nil {
+		info.responsesToolState = kitutil.DetachStringsAndBytes(info.responsesToolState)
+	}
+	info.ClientBodyReleased = true
+	common.SetContextKey(c, constant.ContextKeyClientBodyReleased, true)
 }
 
 func (info *RelayInfo) ToString() string {
@@ -1071,7 +1117,7 @@ func (info *RelayInfo) SetReasoningEffort(effort string) {
 	if info == nil {
 		return
 	}
-	info.ReasoningEffort = strings.TrimSpace(effort)
+	info.ReasoningEffort = strings.Clone(strings.TrimSpace(effort))
 }
 
 func (info *RelayInfo) ReasoningState() *dto.ReasoningConversionState {

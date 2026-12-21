@@ -83,6 +83,9 @@ type RelayAdmissionConfig struct {
 	// ReleaseRequestPayload lets the relay drop the decoded messages of a
 	// large request once its upstream body is built.
 	ReleaseRequestPayload bool
+	// ClientBodyEarlyRelease lets the relay close the stored client body and
+	// detach the remaining request once the first stream event reaches the client.
+	ClientBodyEarlyRelease bool
 }
 
 var relayAdmissionConfig atomic.Value

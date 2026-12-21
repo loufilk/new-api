@@ -109,6 +109,7 @@ func (p *Plan) capture(c *gin.Context, group, model string, channelType int, bou
 	if !p.reports || p.response != nil || len(p.scope(jsplugin.ReportHook, group, model, channelType, bound)) == 0 {
 		return
 	}
+	common.SetContextKey(c, constant.ContextKeyRequestPluginNeedsClientBody, true)
 	if p.socket {
 		p.response = &responseCapture{socket: true}
 		return

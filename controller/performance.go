@@ -99,6 +99,8 @@ type PerformanceConfig struct {
 	UserMaxInflight int `json:"user_max_inflight"`
 	// ReleaseRequestPayloadEnabled 大请求发往上游后是否释放已解码的 messages / input / tools
 	ReleaseRequestPayloadEnabled bool `json:"release_request_payload_enabled"`
+	// ClientBodyEarlyReleaseEnabled 流式响应向客户端写出首个事件后是否提前释放已保存的客户端请求体
+	ClientBodyEarlyReleaseEnabled bool `json:"client_body_early_release_enabled"`
 }
 
 // GetPerformanceStats 获取性能统计信息
@@ -138,7 +140,8 @@ func GetPerformanceStats(c *gin.Context) {
 		BodyReadMinRateKB:         int(admission.BodyReadMinBytesPerSec >> 10),
 		UserMaxInflight:           admission.UserMaxInFlight,
 
-		ReleaseRequestPayloadEnabled: admission.ReleaseRequestPayload,
+		ReleaseRequestPayloadEnabled:  admission.ReleaseRequestPayload,
+		ClientBodyEarlyReleaseEnabled: admission.ClientBodyEarlyRelease,
 	}
 
 	// 获取磁盘空间信息

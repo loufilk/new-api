@@ -39,7 +39,8 @@ func DecideRelayRetry(c *gin.Context, err *types.NewAPIError, retryTimes int) Po
 	// Keep this guard in the shared decision entry point, ahead of channel-error
 	// retries (which otherwise bypass the ordinary retry budget).
 	if c != nil && (common.GetContextKeyBool(c, constant.ContextKeyResponsesStreamErrorHandled) ||
-		common.GetContextKeyBool(c, constant.ContextKeyStreamErrorHandled)) {
+		common.GetContextKeyBool(c, constant.ContextKeyStreamErrorHandled) ||
+		common.GetContextKeyBool(c, constant.ContextKeyClientBodyReleased)) {
 		return PolicyDecision{Action: "stop", Reason: "non_retryable_error", Source: "system"}
 	}
 	if ShouldSkipRetryAfterChannelAffinityFailure(c) {

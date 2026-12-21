@@ -226,8 +226,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	// the scoped text paths, which take bodies up to that size only, compare
 	// the request with the one they admitted.
 	if storage, storageErr := common.GetBodyStorage(c); storageErr == nil {
-		relayInfo.ReleaseRequestPayload = common.GetRelayAdmissionConfig().ReleaseRequestPayload &&
+		admission := common.GetRelayAdmissionConfig()
+		relayInfo.ReleaseRequestPayload = admission.ReleaseRequestPayload &&
 			storage.Size() > service.MaxScopedTextIngressBytes
+		relayInfo.ClientBodyEarlyRelease = admission.ClientBodyEarlyRelease &&
+			relayInfo.ReleaseRequestPayload
 	}
 
 	defer func() {

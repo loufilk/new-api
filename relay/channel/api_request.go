@@ -598,6 +598,9 @@ func beginChannelDispatch(c *gin.Context) {
 }
 
 func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *common.RelayInfo, origin channelOrigin, client *http.Client) (*http.Response, error) {
+	if info != nil {
+		info.UpstreamBodyDone = false
+	}
 	if stopped := service.RelayRequestCancellation(c); stopped != nil {
 		return nil, stopped
 	}
@@ -749,6 +752,10 @@ func doPreparedChannelHTTPRequest(c *gin.Context, req *http.Request, info *commo
 	// Each attempt builds its own, and this one is no longer needed.
 	if sent, ok := req.Body.(interface{ ReleaseSent() }); ok {
 		sent.ReleaseSent()
+	}
+	if !fundedAttempt && info != nil {
+		pending, ok := req.Body.(interface{ ClientBodyPending() bool })
+		info.UpstreamBodyDone = !ok || !pending.ClientBodyPending()
 	}
 	return resp, nil
 }
