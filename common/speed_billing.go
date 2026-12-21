@@ -49,7 +49,7 @@ func DefaultSpeedBillingConfig() SpeedBillingConfig {
 		RedisTimeout: 100 * time.Millisecond, DBTimeout: 5 * time.Second, HoldTTL: 30 * time.Minute,
 		BalanceCacheTTL: 5 * time.Second, ClaimInterval: time.Minute, ClaimMinIdle: 5 * time.Minute,
 		RetentionInterval: time.Hour, RetentionBatchSize: 1000, RetentionBatches: 16,
-		OutputEstimateTokens: 128 * 1024}
+		OutputEstimateTokens: 32 * 1024}
 }
 
 func ConfigureSpeedBillingFromEnv() error {

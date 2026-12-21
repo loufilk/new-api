@@ -16,7 +16,7 @@ im.26 支持全局固定速度优先：显式配置 `BILLING_MODE=speed_first` �
 ## 请求与结算
 
 1. 通过现有 Key 身份、有效期、IP 和权限认证后，从短缓存取得钱包/订阅余额。普通配置使用本节点已应用版本；通知和三秒巡检更新配置。个人价格和专属分组缓存一秒。
-2. 以文本近似 token 数和至多 128k（131,072）个预计输出 token 估算费用。设置 `SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS` 可调整这个上限；请求明确给出较低输出上限时按较低值估算。这个数只用于请求准入，不改写用户给上游的输出上限。输出估价只做数值计价，不生成或遍历 128k 个 token，增加的是冻结额度而不是相应倍数的计算量；低余额账户和同账户高并发更容易触发可用余额不足。设置 `SPEED_BILLING_EXACT_TOKEN_ESTIMATE=true` 可恢复原输入估算器。
+2. 以输入 token 估算值和预计输出量计算在途预留额度。输出估价默认上限为 32,768 token，可通过 `SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS` 调整。请求指定更低输出上限时按较低值估算。网关保留发往上游的输出参数，最终按实际用量结算。调低估价可减少并发请求占用的余额，长输出的实际费用也可能超过预留额。设置 `SPEED_BILLING_EXACT_TOKEN_ESTIMATE=true` 可恢复原输入估算器。
 3. Redis Lua 原子增加账户及 Key 的在途冻结额。请求 ID 固定，增加预估只补增量；活跃请求不逐项扫描。冻结额不足会拒绝，Redis 故障则按已有正余额视图继续请求并累计 `hold_fail_open`。
 4. 请求结束按实际费用形成固定事件 ID，写入 Redis Stream 后返回。XADD 失败执行一次有界数据库直接结算；两种方式均失败时记录请求 ID、金额及 `lost` 指标。
 5. Worker 按用户聚合微批，默认每 100ms 或达到 256 条提交。一个用户的批次在同一事务中写入唯一事件凭证、逐请求资金流水、一次钱包更新、Key 用量和 UTC 15 分钟统计桶；渠道总用量在提交后合并更新。付费余额允许为负。
@@ -62,7 +62,7 @@ Stream 默认近似上限 100,000 条。这个上限在持续 10k RPM 时约覆�
 | `SPEED_BILLING_FLUSH_INTERVAL` | 100ms | 微批最大等待 |
 | `SPEED_BILLING_STREAM_MAX_LEN` | 100000 | Redis 队列近似长度上限 |
 | `SPEED_BILLING_BALANCE_CACHE_TTL` | 5s | 跨节点余额视图最大普通缓存时间 |
-| `SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS` | 131072 | 输出费用估价上限；不修改实际发送上游的输出上限 |
+| `SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS` | 32768 | 仅用于预留额度，保留上游输出上限 |
 | `SPEED_BILLING_HOLD_TTL` | 30m | 异常未释放冻结的到期时间 |
 | `SPEED_BILLING_REDIS_TIMEOUT` | 100ms | 冻结/入队超时 |
 | `SPEED_BILLING_DB_TIMEOUT` | 5s | 后台批次及直接回退超时 |
