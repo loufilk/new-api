@@ -2,7 +2,9 @@ package common
 
 import (
 	"fmt"
+	"math"
 	"runtime"
+	"runtime/metrics"
 	"sync/atomic"
 	"time"
 
@@ -27,11 +29,23 @@ type SystemStatus struct {
 	CPUUsage    float64
 	MemoryUsage float64
 	DiskUsage   float64
-	SampledAt   time.Time
+	// GoMemoryUsage is the memory the Go runtime cannot give back, in percent
+	// of GOMEMLIMIT; zero when no limit is set. Above the limit less that
+	// memory is all the collector has to work in, and near it the collector
+	// runs without pause.
+	GoMemoryUsage float64
+	// GoMemoryLimit is GOMEMLIMIT in bytes, zero when it is not set.
+	GoMemoryLimit uint64
+	// GCCPUUsage is the share of the available CPU time the collector took
+	// since the previous sample, in percent.
+	GCCPUUsage float64
+	SampledAt  time.Time
 	// 过载判定带连续性要求：单一采样尖峰不再直接熔断，需连续多次超阈值。
 	CPUOverloaded    bool
 	MemoryOverloaded bool
 	DiskOverloaded   bool
+
+	GoMemoryOverloaded bool
 }
 
 // SystemOverload 是哨兵据以拒绝请求的过载项，Error 文本带当前值与生效阈值。
@@ -67,12 +81,15 @@ type overloadDetector struct {
 	cpuSamples    int
 	memorySamples int
 	diskSamples   int
+
+	goMemorySamples int
 }
 
 func (d *overloadDetector) mark(status *SystemStatus, config PerformanceMonitorConfig) {
 	status.CPUOverloaded = countOverloadSample(&d.cpuSamples, exceedsThreshold(status.CPUUsage, config.CPUThreshold))
 	status.MemoryOverloaded = countOverloadSample(&d.memorySamples, exceedsThreshold(status.MemoryUsage, config.MemoryThreshold))
 	status.DiskOverloaded = countOverloadSample(&d.diskSamples, exceedsThreshold(status.DiskUsage, config.DiskThreshold))
+	status.GoMemoryOverloaded = countOverloadSample(&d.goMemorySamples, exceedsThreshold(status.GoMemoryUsage, config.GoMemoryThreshold))
 }
 
 func countOverloadSample(samples *int, over bool) bool {
@@ -89,9 +106,89 @@ func exceedsThreshold(usage float64, threshold int) bool {
 	return threshold > 0 && int(usage) > threshold
 }
 
-func collectSystemStatus(usage *containerUsage) SystemStatus {
+// goRuntimeUsage reads the memory and collector load of the Go runtime. The
+// container figures do not show them: with GOMEMLIMIT well below the
+// container limit the collector is out of room long before the container is.
+type goRuntimeUsage struct {
+	samples []metrics.Sample
+	// Collector and available CPU seconds at the previous sample.
+	gcCPU, availableCPU float64
+	gcCycles            uint64
+}
+
+const (
+	goMetricLive = iota
+	goMetricTotal
+	goMetricReleased
+	goMetricObjects
+	goMetricFree
+	goMetricUnused
+	goMetricGCCPU
+	goMetricAvailableCPU
+	goMetricGCCycles
+)
+
+func newGoRuntimeUsage() *goRuntimeUsage {
+	return &goRuntimeUsage{samples: []metrics.Sample{
+		goMetricLive:         {Name: "/gc/heap/live:bytes"},
+		goMetricTotal:        {Name: "/memory/classes/total:bytes"},
+		goMetricReleased:     {Name: "/memory/classes/heap/released:bytes"},
+		goMetricObjects:      {Name: "/memory/classes/heap/objects:bytes"},
+		goMetricFree:         {Name: "/memory/classes/heap/free:bytes"},
+		goMetricUnused:       {Name: "/memory/classes/heap/unused:bytes"},
+		goMetricGCCPU:        {Name: "/cpu/classes/gc/total:cpu-seconds"},
+		goMetricAvailableCPU: {Name: "/cpu/classes/total:cpu-seconds"},
+		goMetricGCCycles:     {Name: "/gc/cycles/total:gc-cycles"},
+	}}
+}
+
+func (u *goRuntimeUsage) sample(status *SystemStatus) {
+	metrics.Read(u.samples)
+	bytes := func(metric int) uint64 {
+		if u.samples[metric].Value.Kind() != metrics.KindUint64 {
+			return 0
+		}
+		return u.samples[metric].Value.Uint64()
+	}
+	seconds := func(metric int) float64 {
+		if u.samples[metric].Value.Kind() != metrics.KindFloat64 {
+			return 0
+		}
+		return u.samples[metric].Value.Float64()
+	}
+	status.GoMemoryUsage, status.GoMemoryLimit = goMemoryUsage(goMemoryLimit(), bytes(goMetricLive),
+		bytes(goMetricTotal), bytes(goMetricReleased)+bytes(goMetricObjects)+bytes(goMetricFree)+bytes(goMetricUnused))
+	u.gcCycles = bytes(goMetricGCCycles)
+
+	gcCPU, availableCPU := seconds(goMetricGCCPU), seconds(goMetricAvailableCPU)
+	if u.availableCPU > 0 && availableCPU > u.availableCPU {
+		status.GCCPUUsage = max(0, gcCPU-u.gcCPU) / (availableCPU - u.availableCPU) * 100
+	}
+	u.gcCPU, u.availableCPU = gcCPU, availableCPU
+}
+
+// goMemoryUsage returns, in percent of the limit, what the collector cannot
+// free: the heap that survived the last collection, and everything the
+// runtime maps that is not heap (stacks, its own structures). heapAndReleased
+// is the mapped memory that is heap or was returned to the system. Garbage is
+// left out on purpose: the heap is allowed to fill up to the limit between
+// collections, so the total says nothing about how close the process is.
+func goMemoryUsage(limit, live, total, heapAndReleased uint64) (percent float64, effectiveLimit uint64) {
+	if limit == 0 || limit >= math.MaxInt64 {
+		return 0, 0
+	}
+	return float64(live+total-min(heapAndReleased, total)) / float64(limit) * 100, limit
+}
+
+func collectSystemStatus(usage *containerUsage, goRuntime *goRuntimeUsage, goThreshold int) SystemStatus {
 	now := time.Now()
 	status := SystemStatus{SampledAt: now}
+	previousCycles := goRuntime.gcCycles
+	goRuntime.sample(&status)
+	if shouldCollectGoMemory(status.GoMemoryUsage, goThreshold, previousCycles, goRuntime.gcCycles) {
+		runtime.GC()
+		goRuntime.sample(&status)
+	}
 
 	// CPU / 内存优先按容器 cgroup 配额计算；容器口径不可用时回退宿主机口径，
 	// 保持对未限制资源或被挂载为宿主 cgroup 的环境的兼容。
@@ -120,6 +217,10 @@ func collectSystemStatus(usage *containerUsage) SystemStatus {
 	return status
 }
 
+func shouldCollectGoMemory(usage float64, threshold int, previousCycles, currentCycles uint64) bool {
+	return exceedsThreshold(usage, threshold) && previousCycles == currentCycles
+}
+
 // GetSystemStatus 获取当前系统状态
 func GetSystemStatus() SystemStatus {
 	return latestSystemStatus.Load().(SystemStatus)
@@ -134,6 +235,9 @@ func CheckSystemOverload(status SystemStatus, config PerformanceMonitorConfig, n
 	}
 	if status.CPUOverloaded && exceedsThreshold(status.CPUUsage, config.CPUThreshold) {
 		return &SystemOverload{Code: "system_cpu_overloaded", Resource: "cpu", Usage: status.CPUUsage, Threshold: config.CPUThreshold}
+	}
+	if status.GoMemoryOverloaded && exceedsThreshold(status.GoMemoryUsage, config.GoMemoryThreshold) {
+		return &SystemOverload{Code: "system_memory_overloaded", Resource: "go memory", Usage: status.GoMemoryUsage, Threshold: config.GoMemoryThreshold}
 	}
 	if status.MemoryOverloaded && exceedsThreshold(status.MemoryUsage, config.MemoryThreshold) {
 		return &SystemOverload{Code: "system_memory_overloaded", Resource: "memory", Usage: status.MemoryUsage, Threshold: config.MemoryThreshold}

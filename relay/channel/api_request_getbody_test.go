@@ -605,3 +605,51 @@ func TestUpstreamGetBody_HTTP2CannotRetryWithoutGetBody(t *testing.T) {
 	require.Len(t, srv.attemptBodies, 1)
 	assert.Equal(t, payload, srv.attemptBodies[0])
 }
+
+// A converted body exists for one upstream attempt. Once the upstream has
+// answered it, the dispatch drops the payload instead of holding it for the
+// whole response; the client's own request body is left to its owner.
+func TestDoRequestReleasesAnsweredOutboundBody(t *testing.T) {
+	service.InitHttpClient()
+	payload := []byte(`{"model":"test-model","messages":[{"role":"user","content":"release me"}]}`)
+
+	received := make(chan []byte, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		received <- body
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	send := func(t *testing.T, body common.ReplayableBody) *http.Request {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(payload))
+		req, err := http.NewRequest(http.MethodPost, server.URL, body)
+		require.NoError(t, err)
+		ApplyUpstreamBodyMetadata(req, body)
+		resp, err := doRequest(ctx, req, &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}})
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		assert.Equal(t, payload, <-received)
+		return req
+	}
+
+	t.Run("converted body", func(t *testing.T) {
+		body, closer, err := relaycommon.NewOutboundJSONBody(bytes.Clone(payload))
+		require.NoError(t, err)
+		req := send(t, body)
+		_, err = req.GetBody()
+		assert.ErrorIs(t, err, common.ErrStorageClosed)
+		require.NoError(t, closer.Close())
+	})
+
+	t.Run("pass-through body", func(t *testing.T) {
+		body, storage := newPassThroughBody(t, bytes.Clone(payload))
+		defer storage.Close()
+		send(t, body)
+		kept, err := storage.Bytes()
+		require.NoError(t, err)
+		assert.Equal(t, payload, kept)
+	})
+}

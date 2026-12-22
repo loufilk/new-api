@@ -1,6 +1,9 @@
 package common
 
-import "sync/atomic"
+import (
+	"sync/atomic"
+	"time"
+)
 
 // PerformanceMonitorConfig 性能监控配置
 type PerformanceMonitorConfig struct {
@@ -8,6 +11,9 @@ type PerformanceMonitorConfig struct {
 	CPUThreshold    int
 	MemoryThreshold int
 	DiskThreshold   int
+	// GoMemoryThreshold is the share of GOMEMLIMIT, in percent, that the
+	// memory the Go runtime cannot give back may take. Zero does not check.
+	GoMemoryThreshold int
 }
 
 var performanceMonitorConfig atomic.Value
@@ -19,6 +25,8 @@ func init() {
 		CPUThreshold:    90,
 		MemoryThreshold: 90,
 		DiskThreshold:   90,
+
+		GoMemoryThreshold: 85,
 	})
 }
 
@@ -30,4 +38,45 @@ func GetPerformanceMonitorConfig() PerformanceMonitorConfig {
 // SetPerformanceMonitorConfig 设置性能监控配置
 func SetPerformanceMonitorConfig(config PerformanceMonitorConfig) {
 	performanceMonitorConfig.Store(config)
+}
+
+// RelayAdmissionConfig holds the limits the relay applies to a request before
+// it reads the body.
+type RelayAdmissionConfig struct {
+	// ArrearsRejectThreshold is how many requests of one user may be refused
+	// for an exhausted account within ten seconds before further ones are
+	// refused without reading their bodies. Zero turns the guard off.
+	ArrearsRejectThreshold int
+	// BodyReadGrace and BodyReadMinBytesPerSec bound the upload of a request
+	// body: it may take the grace period plus the time its bytes need at the
+	// minimum rate. A rate of zero does not bound it.
+	BodyReadGrace          time.Duration
+	BodyReadMinBytesPerSec int64
+	// UserMaxInFlight is how many relay requests one user may have in
+	// progress; zero does not limit. UserMaxInFlightOverrides replaces it for
+	// the users it names, by ID. It is read, never written, once stored.
+	UserMaxInFlight          int
+	UserMaxInFlightOverrides map[int]int
+	// ReleaseRequestPayload lets the relay drop the decoded messages of a
+	// large request once its upstream body is built.
+	ReleaseRequestPayload bool
+}
+
+var relayAdmissionConfig atomic.Value
+
+func init() {
+	relayAdmissionConfig.Store(RelayAdmissionConfig{
+		ArrearsRejectThreshold: 20,
+		BodyReadGrace:          30 * time.Second,
+		BodyReadMinBytesPerSec: 32 << 10,
+		ReleaseRequestPayload:  true,
+	})
+}
+
+func GetRelayAdmissionConfig() RelayAdmissionConfig {
+	return relayAdmissionConfig.Load().(RelayAdmissionConfig)
+}
+
+func SetRelayAdmissionConfig(config RelayAdmissionConfig) {
+	relayAdmissionConfig.Store(config)
 }

@@ -41,6 +41,12 @@ type MemoryStats struct {
 	NumGC uint32 `json:"num_gc"`
 	// Goroutine 数量
 	NumGoroutine int `json:"num_goroutine"`
+	// GOMEMLIMIT（字节），未设置为 0
+	GoMemoryLimit uint64 `json:"go_memory_limit"`
+	// 存活堆加栈与运行时元数据占 GOMEMLIMIT 的比例（%），来自最近一次监控采样
+	GoMemoryUsage float64 `json:"go_memory_usage"`
+	// 最近一个采样间隔内 GC 占可用 CPU 时间的比例（%）
+	GCCPUUsage float64 `json:"gc_cpu_usage"`
 }
 
 // DiskCacheInfo 磁盘缓存目录信息
@@ -76,6 +82,19 @@ type PerformanceConfig struct {
 	MonitorMemoryThreshold int `json:"monitor_memory_threshold"`
 	// MonitorDiskThreshold 磁盘使用率阈值（%）
 	MonitorDiskThreshold int `json:"monitor_disk_threshold"`
+	// MonitorGoMemoryThreshold Go 内存占 GOMEMLIMIT 的比例阈值（%）
+	MonitorGoMemoryThreshold int `json:"monitor_go_memory_threshold"`
+	// BodyMemoryBudgetMB 请求体内存预算设置（MB），0 为自动；生效值见 cache_stats.memory_budget_bytes
+	BodyMemoryBudgetMB int `json:"body_memory_budget_mb"`
+	// ArrearsRejectThreshold 欠费用户提前拒绝的触发次数（每 10 秒），0 为关闭
+	ArrearsRejectThreshold int `json:"arrears_reject_threshold"`
+	// BodyReadGraceSeconds / BodyReadMinRateKB 请求体上传时限：宽限秒数与最低速率（KB/s，0 为不限）
+	BodyReadGraceSeconds int `json:"body_read_grace_seconds"`
+	BodyReadMinRateKB    int `json:"body_read_min_rate_kb"`
+	// UserMaxInflight 单用户在途请求上限，0 为不限
+	UserMaxInflight int `json:"user_max_inflight"`
+	// ReleaseRequestPayloadEnabled 大请求发往上游后是否释放已解码的 messages / input / tools
+	ReleaseRequestPayloadEnabled bool `json:"release_request_payload_enabled"`
 }
 
 // GetPerformanceStats 获取性能统计信息
@@ -94,6 +113,7 @@ func GetPerformanceStats(c *gin.Context) {
 	// 获取配置信息
 	diskConfig := common.GetDiskCacheConfig()
 	monitorConfig := common.GetPerformanceMonitorConfig()
+	admission := common.GetRelayAdmissionConfig()
 	config := PerformanceConfig{
 		DiskCacheEnabled:       diskConfig.Enabled,
 		DiskCacheThresholdMB:   diskConfig.ThresholdMB,
@@ -104,6 +124,15 @@ func GetPerformanceStats(c *gin.Context) {
 		MonitorCPUThreshold:    monitorConfig.CPUThreshold,
 		MonitorMemoryThreshold: monitorConfig.MemoryThreshold,
 		MonitorDiskThreshold:   monitorConfig.DiskThreshold,
+
+		MonitorGoMemoryThreshold: monitorConfig.GoMemoryThreshold,
+		BodyMemoryBudgetMB:       diskConfig.MemoryBudgetMB,
+		ArrearsRejectThreshold:   admission.ArrearsRejectThreshold,
+		BodyReadGraceSeconds:     int(admission.BodyReadGrace / time.Second),
+		BodyReadMinRateKB:        int(admission.BodyReadMinBytesPerSec >> 10),
+		UserMaxInflight:          admission.UserMaxInFlight,
+
+		ReleaseRequestPayloadEnabled: admission.ReleaseRequestPayload,
 	}
 
 	// 获取磁盘空间信息
@@ -126,6 +155,10 @@ func GetPerformanceStats(c *gin.Context) {
 			Sys:          memStats.Sys,
 			NumGC:        memStats.NumGC,
 			NumGoroutine: runtime.NumGoroutine(),
+
+			GoMemoryLimit: systemStatus.GoMemoryLimit,
+			GoMemoryUsage: systemStatus.GoMemoryUsage,
+			GCCPUUsage:    systemStatus.GCCPUUsage,
 		},
 		DiskCacheInfo: diskCacheInfo,
 		DiskSpaceInfo: diskSpaceInfo,

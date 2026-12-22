@@ -1,6 +1,9 @@
 package performance_setting
 
 import (
+	"strconv"
+	"time"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
 )
@@ -15,6 +18,9 @@ type PerformanceSetting struct {
 	DiskCacheMaxSizeMB int `json:"disk_cache_max_size_mb"`
 	// DiskCachePath 磁盘缓存目录
 	DiskCachePath string `json:"disk_cache_path"`
+	// BodyMemoryBudgetMB 内存中请求体与上游请求体的总预算（MB）：
+	// 0 按进程内存上限的四分之一自动取值，负数表示不限制
+	BodyMemoryBudgetMB int `json:"body_memory_budget_mb"`
 
 	// MonitorEnabled 是否启用性能监控
 	MonitorEnabled bool `json:"monitor_enabled"`
@@ -24,6 +30,24 @@ type PerformanceSetting struct {
 	MonitorMemoryThreshold int `json:"monitor_memory_threshold"`
 	// MonitorDiskThreshold 磁盘使用率阈值（%）
 	MonitorDiskThreshold int `json:"monitor_disk_threshold"`
+	// MonitorGoMemoryThreshold Go 运行时无法归还的内存（存活堆 + 栈与元数据）
+	// 占 GOMEMLIMIT 的比例阈值（%）；未设置 GOMEMLIMIT 或为 0 时不检查
+	MonitorGoMemoryThreshold int `json:"monitor_go_memory_threshold"`
+
+	// ArrearsRejectThreshold 同一用户 10 秒内因账户无可用资金被拒绝的请求数达到该值后，
+	// 后续请求不再读取请求体直接拒绝；0 表示关闭
+	ArrearsRejectThreshold int `json:"arrears_reject_threshold"`
+	// BodyReadGraceSeconds / BodyReadMinRateKB 请求体上传的时限：宽限秒数加上
+	// 已收字节按最低速率（KB/s）所需的时间，超时返回 408；最低速率为 0 表示不限制
+	BodyReadGraceSeconds int `json:"body_read_grace_seconds"`
+	BodyReadMinRateKB    int `json:"body_read_min_rate_kb"`
+	// UserMaxInflight 单个用户同时进行中的转发请求数上限，超出返回 429；0 表示不限制。
+	// UserMaxInflightOverrides 按用户 ID 覆盖该上限（如 {"1001": 3000}，值为 0 表示该用户不限制）
+	UserMaxInflight          int            `json:"user_max_inflight"`
+	UserMaxInflightOverrides map[string]int `json:"user_max_inflight_overrides"`
+	// ReleaseRequestPayloadEnabled 大请求（超过 1MB）的上游请求体构建完成后，释放已解码的
+	// messages / input / tools；重试时从保存的请求体重新解码
+	ReleaseRequestPayloadEnabled bool `json:"release_request_payload_enabled"`
 }
 
 // 默认配置
@@ -37,6 +61,13 @@ var performanceSetting = PerformanceSetting{
 	MonitorCPUThreshold:    90,
 	MonitorMemoryThreshold: 90,
 	MonitorDiskThreshold:   95,
+
+	MonitorGoMemoryThreshold: 85,
+	ArrearsRejectThreshold:   20,
+	BodyReadGraceSeconds:     30,
+	BodyReadMinRateKB:        32,
+
+	ReleaseRequestPayloadEnabled: true,
 }
 
 func init() {
@@ -53,6 +84,8 @@ func syncToCommon() {
 		ThresholdMB: performanceSetting.DiskCacheThresholdMB,
 		MaxSizeMB:   performanceSetting.DiskCacheMaxSizeMB,
 		Path:        performanceSetting.DiskCachePath,
+
+		MemoryBudgetMB: performanceSetting.BodyMemoryBudgetMB,
 	})
 
 	common.SetPerformanceMonitorConfig(common.PerformanceMonitorConfig{
@@ -60,6 +93,27 @@ func syncToCommon() {
 		CPUThreshold:    performanceSetting.MonitorCPUThreshold,
 		MemoryThreshold: performanceSetting.MonitorMemoryThreshold,
 		DiskThreshold:   performanceSetting.MonitorDiskThreshold,
+
+		GoMemoryThreshold: performanceSetting.MonitorGoMemoryThreshold,
+	})
+
+	overrides := make(map[int]int, len(performanceSetting.UserMaxInflightOverrides))
+	for user, limit := range performanceSetting.UserMaxInflightOverrides {
+		if id, err := strconv.Atoi(user); err == nil && id > 0 {
+			overrides[id] = limit
+		}
+	}
+	graceSeconds := max(performanceSetting.BodyReadGraceSeconds, 0)
+	if performanceSetting.BodyReadMinRateKB > 0 {
+		graceSeconds = max(graceSeconds, 1)
+	}
+	common.SetRelayAdmissionConfig(common.RelayAdmissionConfig{
+		ArrearsRejectThreshold:   performanceSetting.ArrearsRejectThreshold,
+		BodyReadGrace:            time.Duration(graceSeconds) * time.Second,
+		BodyReadMinBytesPerSec:   int64(performanceSetting.BodyReadMinRateKB) << 10,
+		UserMaxInFlight:          performanceSetting.UserMaxInflight,
+		UserMaxInFlightOverrides: overrides,
+		ReleaseRequestPayload:    performanceSetting.ReleaseRequestPayloadEnabled,
 	})
 }
 

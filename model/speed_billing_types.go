@@ -167,6 +167,23 @@ type SpeedBillingAccount struct {
 	Subscriptions []SpeedBillingSubscription `json:"subscriptions"`
 }
 
+// Exhausted reports whether no funding source of the account could pay for
+// any billable request: the whole wallet, bonus included, is at or below zero
+// and no running subscription has quota left. Holds and the price of a
+// request are not considered, so an account that is not exhausted may still
+// be refused.
+func (a SpeedBillingAccount) Exhausted(now int64) bool {
+	if int64(a.Paid)+int64(a.Reward)+int64(a.Bonus) > 0 {
+		return false
+	}
+	for _, subscription := range a.Subscriptions {
+		if subscription.EndTime > now && (subscription.AmountTotal <= 0 || subscription.AmountUsed < subscription.AmountTotal) {
+			return false
+		}
+	}
+	return true
+}
+
 type speedBillingAccountSnapshot struct {
 	account SpeedBillingAccount
 	expires time.Time

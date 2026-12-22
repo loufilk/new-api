@@ -121,11 +121,7 @@ func CheckTaskRequestSensitiveText(c *gin.Context) *types.NewAPIError {
 		err = common.UnmarshalBodyReusable(c, &body)
 	}
 	if err != nil {
-		status := http.StatusBadRequest
-		if common.IsRequestBodyTooLargeError(err) || errors.Is(err, common.ErrRequestBodyTooLarge) {
-			status = http.StatusRequestEntityTooLarge
-		}
-		return types.NewErrorWithStatusCode(err, types.ErrorCodeInvalidRequest, status, types.ErrOptionWithSkipRetry())
+		return types.NewErrorWithStatusCode(err, types.ErrorCodeInvalidRequest, common.RequestBodyErrorStatus(err), types.ErrOptionWithSkipRetry())
 	}
 	appendTaskRequestText(&text, body, false)
 	return CheckRequestSensitiveText(c, text.String())

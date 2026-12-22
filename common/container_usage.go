@@ -69,6 +69,20 @@ func (u *containerUsage) cpuSaturation(now time.Time) (float64, bool) {
 	return usedCores / limitCores * 100, true
 }
 
+// memoryLimit returns the container memory limit in bytes. ok=false when the
+// memory is not limited or the limit cannot be read.
+func (u *containerUsage) memoryLimit() (uint64, bool) {
+	limitPath := filepath.Join(u.cgroupRoot, "memory.max")
+	if _, err := os.Stat(limitPath); err != nil {
+		limitPath = filepath.Join(u.cgroupRoot, "memory", "memory.limit_in_bytes")
+	}
+	limit, ok := readCgroupUint(limitPath)
+	if !ok || limit == 0 || limit >= unlimitedMemoryBytes {
+		return 0, false
+	}
+	return limit, true
+}
+
 // memoryUsage 返回容器内存工作集相对上限的使用率（百分比）。
 // 工作集 = 用量 - 非活跃文件缓存，与 docker stats、kubelet 一致：用量包含可回收的
 // 页缓存，写日志或文件后会长期贴近上限，不代表内存压力。

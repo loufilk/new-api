@@ -17,6 +17,8 @@ func SetTaskRouter(router *gin.Engine) {
 		middleware.RouteTag("relay"),
 		middleware.SystemPerformanceCheck(),
 		middleware.TokenAuth(),
+		middleware.UserInFlightLimit(),
+		middleware.ArrearsFloodGuard(),
 		middleware.ModelRequestRateLimit(),
 	)
 	{

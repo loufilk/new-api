@@ -133,8 +133,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			} else {
 				logger.LogError(c, fmt.Sprintf("relay error: %s", common.LocalLogPreview(newAPIError.Error())))
 			}
+			bodyReadRefusal := errors.Is(newAPIError, common.ErrRequestBodyTooSlow) ||
+				errors.Is(newAPIError, common.ErrBodyMemoryExhausted) ||
+				common.IsRequestBodyTooLargeError(newAPIError)
 			newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
-			if service.RelayRequestCancellation(c) != nil {
+			if service.RelayRequestCancellation(c) != nil && !bodyReadRefusal {
 				return
 			}
 			if common.GetContextKeyBool(c, constant.ContextKeyResponsesStreamErrorHandled) ||
@@ -188,11 +191,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 
 	request, err := helper.GetAndValidateRequest(c, relayFormat)
 	if err != nil {
-		// Map "request body too large" to 413 so clients can handle it correctly
-		if common.IsRequestBodyTooLargeError(err) || errors.Is(err, common.ErrRequestBodyTooLarge) {
-			newAPIError = types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusRequestEntityTooLarge, types.ErrOptionWithSkipRetry())
+		if errors.Is(err, common.ErrRequestBodyTooSlow) ||
+			errors.Is(err, common.ErrBodyMemoryExhausted) ||
+			common.IsRequestBodyTooLargeError(err) {
+			newAPIError = types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, common.RequestBodyErrorStatus(err), types.ErrOptionWithSkipRetry())
 		} else {
-			newAPIError = types.NewError(err, types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
+			newAPIError = types.NewErrorWithStatusCode(err, types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 		}
 		return
 	}
@@ -203,6 +207,13 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		return
 	}
 	relayInfo.SetRequestPluginIngress(ingressSteps, ingressRecord)
+	// Small requests keep their decoded form: there is little to gain, and
+	// the scoped text paths, which take bodies up to that size only, compare
+	// the request with the one they admitted.
+	if storage, storageErr := common.GetBodyStorage(c); storageErr == nil {
+		relayInfo.ReleaseRequestPayload = common.GetRelayAdmissionConfig().ReleaseRequestPayload &&
+			storage.Size() > service.MaxScopedTextIngressBytes
+	}
 
 	defer func() {
 		recovered := recover()
@@ -255,6 +266,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			newAPIError = stopped
 			break
 		}
+		if restoreErr := helper.RestoreRequestPayload(c, relayInfo, relayFormat); restoreErr != nil {
+			newAPIError = types.NewErrorWithStatusCode(restoreErr, types.ErrorCodeReadRequestBodyFailed, common.RequestBodyErrorStatus(restoreErr), types.ErrOptionWithSkipRetry())
+			break
+		}
 		relayInfo.PerformanceBusinessRejection = false
 		relayInfo.PerformanceOutputTokens = 0
 		relayInfo.PerformanceCacheMeasured = false
@@ -284,11 +299,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		bodyStorage, bodyErr := common.GetBodyStorage(c)
 		if bodyErr != nil {
 			// Ensure consistent 413 for oversized bodies even when error occurs later (e.g., retry path)
-			if common.IsRequestBodyTooLargeError(bodyErr) || errors.Is(bodyErr, common.ErrRequestBodyTooLarge) {
-				newAPIError = types.NewErrorWithStatusCode(bodyErr, types.ErrorCodeReadRequestBodyFailed, http.StatusRequestEntityTooLarge, types.ErrOptionWithSkipRetry())
-			} else {
-				newAPIError = types.NewErrorWithStatusCode(bodyErr, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
-			}
+			newAPIError = types.NewErrorWithStatusCode(bodyErr, types.ErrorCodeReadRequestBodyFailed, common.RequestBodyErrorStatus(bodyErr), types.ErrOptionWithSkipRetry())
 			break
 		}
 		c.Request.Body = io.NopCloser(bodyStorage)
@@ -823,11 +834,7 @@ func executeTaskSubmissionWith(
 		bodyStorage, bodyErr := common.GetBodyStorage(c)
 		if bodyErr != nil {
 			stage = "read_body"
-			if common.IsRequestBodyTooLargeError(bodyErr) || errors.Is(bodyErr, common.ErrRequestBodyTooLarge) {
-				taskErr = service.TaskErrorWrapperLocal(bodyErr, "read_request_body_failed", http.StatusRequestEntityTooLarge)
-			} else {
-				taskErr = service.TaskErrorWrapperLocal(bodyErr, "read_request_body_failed", http.StatusBadRequest)
-			}
+			taskErr = service.TaskErrorWrapperLocal(bodyErr, "read_request_body_failed", common.RequestBodyErrorStatus(bodyErr))
 			break
 		}
 		c.Request.Body = io.NopCloser(bodyStorage)

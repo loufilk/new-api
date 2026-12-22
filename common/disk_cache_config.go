@@ -1,6 +1,7 @@
 package common
 
 import (
+	"errors"
 	"sync"
 	"sync/atomic"
 )
@@ -15,6 +16,10 @@ type DiskCacheConfig struct {
 	MaxSizeMB int
 	// Path 磁盘缓存目录
 	Path string
+	// MemoryBudgetMB limits the request and upstream bodies held in memory, in
+	// MB. Zero derives the limit from the process memory limit; a negative
+	// value removes it.
+	MemoryBudgetMB int
 }
 
 // 全局磁盘缓存配置
@@ -68,6 +73,65 @@ func GetDiskCachePath() string {
 	return diskCacheConfig.Path
 }
 
+// ErrBodyMemoryExhausted refuses a request body that neither fits the body
+// memory budget nor can go to the disk cache.
+var ErrBodyMemoryExhausted = errors.New("request body memory is exhausted")
+
+// automaticBodyMemoryBudget is a quarter of the memory the process may use:
+// GOMEMLIMIT when it is set, else the container limit. Bodies are held along
+// with what is decoded from them and built for the upstream, so a larger share
+// would let in-flight requests alone carry the heap to the limit, where the
+// collector runs without pause. Zero means no limit is known.
+var automaticBodyMemoryBudget = sync.OnceValue(func() int64 {
+	if limit := goMemoryLimit(); limit > 0 {
+		return int64(limit / 4)
+	}
+	if limit, ok := newContainerUsage().memoryLimit(); ok {
+		return int64(limit / 4)
+	}
+	return 0
+})
+
+// GetBodyMemoryBudgetBytes returns the body memory budget in bytes, zero when
+// bodies in memory are not limited.
+func GetBodyMemoryBudgetBytes() int64 {
+	diskCacheConfigMu.RLock()
+	configured := diskCacheConfig.MemoryBudgetMB
+	diskCacheConfigMu.RUnlock()
+	switch {
+	case configured > 0:
+		return int64(configured) << 20
+	case configured < 0:
+		return 0
+	default:
+		return automaticBodyMemoryBudget()
+	}
+}
+
+func bodyMemoryFits(size int64) bool {
+	budget := GetBodyMemoryBudgetBytes()
+	return budget <= 0 || atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)+size <= budget
+}
+
+// reserveBodyMemory charges size bytes to the budget, or charges nothing and
+// reports false when they do not fit.
+func reserveBodyMemory(size int64) bool {
+	budget := GetBodyMemoryBudgetBytes()
+	for {
+		current := atomic.LoadInt64(&diskCacheStats.CurrentMemoryUsageBytes)
+		if budget > 0 && current+size > budget {
+			return false
+		}
+		if atomic.CompareAndSwapInt64(&diskCacheStats.CurrentMemoryUsageBytes, current, current+size) {
+			return true
+		}
+	}
+}
+
+func releaseBodyMemory(size int64) {
+	atomic.AddInt64(&diskCacheStats.CurrentMemoryUsageBytes, -size)
+}
+
 // DiskCacheStats 磁盘缓存统计信息
 type DiskCacheStats struct {
 	// 当前活跃的磁盘缓存文件数
@@ -86,6 +150,8 @@ type DiskCacheStats struct {
 	DiskCacheMaxBytes int64 `json:"disk_cache_max_bytes"`
 	// 磁盘缓存阈值（字节）
 	DiskCacheThresholdBytes int64 `json:"disk_cache_threshold_bytes"`
+	// 内存中请求体的预算（字节），0 表示不限制
+	MemoryBudgetBytes int64 `json:"memory_budget_bytes"`
 }
 
 var diskCacheStats DiskCacheStats
@@ -101,6 +167,7 @@ func GetDiskCacheStats() DiskCacheStats {
 		MemoryCacheHits:         atomic.LoadInt64(&diskCacheStats.MemoryCacheHits),
 		DiskCacheMaxBytes:       GetDiskCacheMaxSizeBytes(),
 		DiskCacheThresholdBytes: GetDiskCacheThresholdBytes(),
+		MemoryBudgetBytes:       GetBodyMemoryBudgetBytes(),
 	}
 	return stats
 }
@@ -119,6 +186,32 @@ func DecrementDiskFiles(size int64) {
 	if atomic.AddInt64(&diskCacheStats.CurrentDiskUsageBytes, -size) < 0 {
 		atomic.StoreInt64(&diskCacheStats.CurrentDiskUsageBytes, 0)
 	}
+}
+
+func reserveDiskCacheBytes(size int64) bool {
+	if size <= 0 {
+		return true
+	}
+	maxBytes := GetDiskCacheMaxSizeBytes()
+	for {
+		current := atomic.LoadInt64(&diskCacheStats.CurrentDiskUsageBytes)
+		if maxBytes <= 0 || current+size > maxBytes {
+			return false
+		}
+		if atomic.CompareAndSwapInt64(&diskCacheStats.CurrentDiskUsageBytes, current, current+size) {
+			return true
+		}
+	}
+}
+
+func releaseDiskCacheBytes(size int64) {
+	if size > 0 {
+		atomic.AddInt64(&diskCacheStats.CurrentDiskUsageBytes, -size)
+	}
+}
+
+func incrementDiskFileCount() {
+	atomic.AddInt64(&diskCacheStats.ActiveDiskFiles, 1)
 }
 
 // IncrementMemoryBuffers 增加内存缓存计数
