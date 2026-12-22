@@ -126,6 +126,11 @@ func TestTokenUpdateSynchronouslyNarrowsPreheatedAutoGroupsCache(t *testing.T) {
 // 模拟“已水合”的缓存状态。
 func cacheSetTokenForTest(token Token) error {
 	token.CacheRevision = max(token.CacheRevision, 1)
-	_, err := cacheInitTokenAtAuthority(context.Background(), token, true)
+	pending, _ := tokenPermissionKeys(token.Key)
+	claim, err := claimPermissionCacheAuthority(context.Background(), pending)
+	if err != nil {
+		return err
+	}
+	_, err = publishTokenSnapshot(context.Background(), token, claim)
 	return err
 }

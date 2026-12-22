@@ -28,6 +28,7 @@ type speedBillingRuntime struct {
 	queues   []chan speedBillingTicket
 	inflight sync.Map
 	wg       sync.WaitGroup
+	inbox    *speedInbox
 }
 
 var activeSpeedBilling atomic.Pointer[speedBillingRuntime]
@@ -45,7 +46,14 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 	cfg := common.SpeedBillingConfigSnapshot()
 	readerCtx, cancel := context.WithCancel(parent)
 	r := &speedBillingRuntime{config: cfg, consume: consume, cancel: cancel, done: make(chan struct{})}
+	inbox, err := openSpeedInbox(readerCtx, cfg, consume)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	r.inbox = inbox
 	if !activeSpeedBilling.CompareAndSwap(nil, r) {
+		inbox.close()
 		cancel()
 		return nil, errors.New("speed billing runtime is already running")
 	}
@@ -83,6 +91,12 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 			return nil, fmt.Errorf("speed billing Redis consumer is not ready: %w", readyErr)
 		}
 	}
+	if inbox != nil && inbox.worker {
+		r.wg.Go(func() { inbox.recoverFiles(readerCtx) })
+		for range 4 {
+			r.wg.Go(func() { inbox.process(readerCtx) })
+		}
+	}
 	if consume {
 		for range cfg.Workers {
 			queue := make(chan speedBillingTicket, max(cfg.BatchSize, cfg.LocalBuffer/cfg.Workers))
@@ -108,6 +122,7 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 			}
 			r.gate.Unlock()
 			r.wg.Wait()
+			inbox.close()
 			activeSpeedBilling.CompareAndSwap(r, nil)
 			close(r.done)
 		}()
@@ -117,6 +132,7 @@ func StartSpeedBilling(parent context.Context, consume bool) (func(context.Conte
 			r.gate.Lock()
 			r.stopping.Store(true)
 			r.gate.Unlock()
+			inbox.close()
 			activeSpeedBilling.CompareAndSwap(r, nil)
 			close(r.done)
 		}()
@@ -135,6 +151,18 @@ func (r *speedBillingRuntime) stop(ctx context.Context) error {
 	case <-ctx.Done():
 		return fmt.Errorf("speed billing drain: %w", ctx.Err())
 	}
+}
+
+func (r *speedBillingRuntime) enqueueRedis(payload []byte) error {
+	// Usage belongs to the request even after its client disconnected.
+	ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
+	defer cancel()
+	err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: r.config.Stream,
+		MaxLen: r.config.StreamMaxLen, Approx: true, Values: map[string]any{"event": string(payload)}}).Err()
+	if err == nil {
+		speedBillingCounters.enqueued.Add(1)
+	}
+	return err
 }
 
 // EnqueueSpeedBilling never waits for a normal PostgreSQL settlement. Redis
@@ -166,18 +194,22 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	if r.stopping.Load() {
 		return ErrSpeedBillingUnavailable
 	}
+	if r.inbox != nil {
+		if err := r.inbox.accept(event); err != nil {
+			RecordSpeedBillingLoss(event, err)
+			return err
+		}
+		speedBillingCounters.enqueued.Add(1)
+		return nil
+	}
+	var payload []byte
 	if common.RedisEnabled && common.RDB != nil {
-		payload, err := common.Marshal(event)
+		var err error
+		payload, err = common.Marshal(event)
 		if err != nil {
 			return err
 		}
-		// Usage belongs to the request even after its client disconnected.
-		queueCtx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
-		err = common.RDB.XAdd(queueCtx, &redis.XAddArgs{Stream: r.config.Stream,
-			MaxLen: r.config.StreamMaxLen, Approx: true, Values: map[string]any{"event": string(payload)}}).Err()
-		cancel()
-		if err == nil {
-			speedBillingCounters.enqueued.Add(1)
+		if r.enqueueRedis(payload) == nil {
 			return nil
 		}
 	} else if r.consume {
@@ -196,6 +228,14 @@ func EnqueueSpeedBilling(ctx context.Context, event SpeedBillingEvent) error {
 	defer cancel()
 	_, err := SettleSpeedBillingBatch(directCtx, []SpeedBillingEvent{event})
 	if err != nil {
+		// The Redis path can recover while the wallet row is blocked. Either
+		// write may have committed without an acknowledgement. Reuse the exact
+		// original event so the worker's receipt check covers both races.
+		if payload != nil && (errors.Is(err, context.DeadlineExceeded) || directCtx.Err() == context.DeadlineExceeded) {
+			if r.enqueueRedis(payload) == nil {
+				return nil
+			}
+		}
 		RecordSpeedBillingLoss(event, err)
 		return err
 	}

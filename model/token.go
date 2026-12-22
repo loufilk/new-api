@@ -387,20 +387,41 @@ func GetTokenByKey(key string, fromDB bool) (token *Token, err error) {
 			return token, nil
 		}
 	}
+	if fromDB {
+		return loadTokenAuthority(key, true)
+	}
+	return coalescePermissionRepair(pending,
+		func() (*Token, error) { return cacheGetTokenByKey(key) },
+		func(publish bool) (*Token, error) { return loadTokenAuthority(key, publish) })
+}
+
+func loadTokenAuthority(key string, publish bool) (*Token, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), permissionCacheReadTimeout)
 	defer cancel()
-	err = DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	token := &Token{}
+	var claim string
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockForUpdate(tx).Where(commonKeyCol+" = ?", key).First(token).Error; err != nil {
 			return err
 		}
-		_, cacheErr := cacheInitTokenAtAuthority(ctx, *token, true)
-		if errors.Is(cacheErr, ErrPermissionCacheStale) {
-			return cacheErr
+		if token.CacheRevision < 1 || token.CacheRevision > maxPermissionRevision {
+			return ErrPermissionCacheStale
+		}
+		if publish {
+			pending, _ := tokenPermissionKeys(key)
+			claim, _ = claimPermissionCacheAuthority(ctx, pending)
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if claim != "" {
+		if _, err := publishTokenSnapshot(ctx, *token, claim); errors.Is(err, ErrPermissionCacheStale) {
+			return nil, err
+		} else if err != nil {
+			return loadTokenAuthority(key, false)
+		}
 	}
 	return token, nil
 }

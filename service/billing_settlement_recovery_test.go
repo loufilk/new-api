@@ -237,12 +237,25 @@ func TestBillingSettlementRecoveryProjectionPostgres(t *testing.T) {
 		require.Error(t, model.ReconcileBillingSettlementLog(t.Context(), receipt))
 		require.Positive(t, lifecycleOwner(t, receipt.RequestID).SettlementLogRetryAt)
 		assertRecoveryAccounting(t, 180)
+		// The missing historical record must not occupy recovery slots. The
+		// settled owner stays intact, and a matching new log revives the check.
+		require.Same(t, model.DB, model.LOG_DB)
+		require.NoError(t, model.DB.Model(&model.BillingFinalization{}).Where("request_id = ?", receipt.RequestID).
+			Updates(map[string]any{"created_at": common.GetTimestamp() - 2*86400, "settlement_log_retry_at": common.GetTimestamp() - 1}).Error)
+		ready, err := model.GetReadyBillingSettlementLogs(t.Context(), 10)
+		require.NoError(t, err)
+		require.Empty(t, ready)
+		require.Positive(t, lifecycleOwner(t, receipt.RequestID).SettlementLogRetryAt)
 		other := model.NewLogOther()
 		other.SetPublic("billing_status", "settlement_unconfirmed")
 		other.SetAdmin("billing_calculated_quota", 181)
 		log := model.Log{UserId: receipt.UserID, RequestId: receipt.RequestID, TokenId: receipt.TokenID, Type: model.LogTypeError, Other: other.JSONString()}
 		require.NoError(t, model.LOG_DB.Create(&log).Error)
 		t.Cleanup(func() { require.NoError(t, model.LOG_DB.Delete(&log).Error) })
+		ready, err = model.GetReadyBillingSettlementLogs(t.Context(), 10)
+		require.NoError(t, err)
+		require.Len(t, ready, 1)
+		require.Equal(t, receipt.RequestID, ready[0].RequestID)
 		require.Error(t, model.ReconcileBillingSettlementLog(t.Context(), receipt))
 		require.NoError(t, model.LOG_DB.First(&log, log.Id).Error)
 		require.Equal(t, model.LogTypeError, log.Type)
