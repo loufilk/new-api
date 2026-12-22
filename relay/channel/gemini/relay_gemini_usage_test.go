@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,9 +11,12 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relaymode "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/tokenkit"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -863,4 +867,76 @@ func TestGeminiEmbeddingHandlersPreferReportedUsageAndPreserveFallback(t *testin
 			})
 		}
 	}
+}
+
+func TestNativeImageQuotaAtSettlement(t *testing.T) {
+	previous := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = previous })
+
+	const image = `{"inlineData":{"mimeType":"image/png","data":"aQ=="}}`
+	const draft = `{"thought":true,"inlineData":{"mimeType":"image/jpeg","data":"YQ=="}}`
+	const empty = `{"inlineData":{"mimeType":"image/png","data":" "}}`
+	const pattern = `{"candidates":[{"content":{"parts":[%s]}}],"usageMetadata":{"promptTokenCount":2,"candidatesTokenCount":8,"totalTokenCount":10}}`
+	const expr = `tier("render", fixed(0.01)) * image_count`
+	frame := fmt.Sprintf(pattern, image)
+	mixed := fmt.Sprintf(pattern, strings.Join([]string{image, draft, empty, image, image}, ","))
+	const end = "data: {\"candidates\":[{\"finishReason\":\"STOP\"}]}\n\n"
+	single := "data: " + frame + "\n\n"
+	for _, tc := range []struct {
+		name     string
+		body     string
+		reserved int
+		want     int
+	}{
+		{"metadata does not hide rendered images", mixed, 1, 15000},
+		{"only drafts and placeholders", fmt.Sprintf(pattern, draft+","+empty), 2, 10000},
+		{"untrusted excess", fmt.Sprintf(pattern, strings.Repeat(image+",", dto.MaxImageN)+image), 2, 10000},
+		{"no token metadata", geminiInlineFrame("image/jpeg", "Zg=="), 3, 5000},
+		{"complete stream", single + single + end, 3, 10000},
+		{"done marker", single + "data: [DONE]\n\n", 2, 5000},
+		{"cut short", single, 2, 10000},
+		{"cut after additional output", single + single, 1, 10000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1beta/models/test:generateContent", nil)
+			info := &relaycommon.RelayInfo{
+				RelayMode: relaymode.RelayModeGemini, IsStream: strings.HasPrefix(tc.body, "data:"),
+				ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gemini-test"},
+				TieredBillingSnapshot: &billingexpr.BillingSnapshot{
+					BillingMode: "tiered_expr", ExprString: expr, ExprHash: billingexpr.ExprHashString(expr),
+					QuotaPerUnit: 500000, GroupRatio: 1, EstimatedImageCount: new(tc.reserved),
+				},
+			}
+			_, apiErr := new(Adaptor).DoResponse(c, &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(tc.body))}, info)
+			require.Equal(t, strings.HasPrefix(tc.name, "cut"), apiErr != nil, "only a cut stream fails")
+			ok, cost, result := service.TryTieredSettle(info, billingexpr.TokenParams{})
+			require.True(t, ok)
+			require.NotNil(t, result)
+			assert.Equal(t, tc.want, cost)
+			assert.Equal(t, tc.reserved, info.RequestedImageCount())
+			assert.Contains(t, w.Body.String(), "inlineData")
+		})
+	}
+
+	t.Run("flat price stays per request", func(t *testing.T) {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1beta/models/test:generateContent", nil)
+		info := &relaycommon.RelayInfo{RelayMode: relaymode.RelayModeGemini, ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gemini-test"}}
+		info.PriceData.UsePrice = true
+		_, err := GeminiTextGenerationHandler(c, info, &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(mixed))})
+		require.Nil(t, err)
+		assert.NotContains(t, info.PriceData.OtherRatios(), "n")
+	})
+	t.Run("conversion can discard image candidates", func(t *testing.T) {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+		info := newGeminiResponsesRelayInfo(false)
+		info.TieredBillingSnapshot = &billingexpr.BillingSnapshot{BillingMode: "tiered_expr", EstimatedImageCount: new(1)}
+		_, err := GeminiResponsesHandler(c, info, &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(mixed))})
+		require.Nil(t, err)
+		assert.Nil(t, info.BillingImageCount)
+	})
 }
