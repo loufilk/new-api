@@ -22,7 +22,7 @@ func TestReplayableBodiesOverOneStorageKeepOwnCursors(t *testing.T) {
 	t.Cleanup(func() { SetDiskCacheConfig(previous) })
 	payload := []byte(`{"model":"test-model","input":"` + strings.Repeat("x", 4<<10) + `"}`)
 	for _, disk := range []bool{false, true} {
-		t.Run(map[bool]string{false: "memory", true: "file"}[disk], func(t *testing.T) {
+		t.Run(map[bool]string{false: "memory", true: "disk"}[disk], func(t *testing.T) {
 			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
 			storage, err := CreateBodyStorage(payload)
 			require.NoError(t, err)
@@ -131,7 +131,7 @@ func TestMultipartBodyStorageReplaysFilesAndFields(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, writer.Close())
 	for _, disk := range []bool{false, true} {
-		t.Run(map[bool]string{false: "memory", true: "file"}[disk], func(t *testing.T) {
+		t.Run(map[bool]string{false: "memory", true: "disk"}[disk], func(t *testing.T) {
 			SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
 			storage, err := CreateBodyStorage(payload.Bytes())
 			require.NoError(t, err)
@@ -170,7 +170,7 @@ func TestReusableJSONBodyRequiresOneCompleteValue(t *testing.T) {
 	for _, contentType := range []string{"application/json", "multipart/form-data"} {
 		for _, disk := range []bool{false, true} {
 			for _, suffix := range []string{" \n\t", " {}", " null", " garbage"} {
-				t.Run(contentType+"/"+map[bool]string{false: "memory", true: "file"}[disk]+"/"+suffix, func(t *testing.T) {
+				t.Run(contentType+"/"+map[bool]string{false: "memory", true: "disk"}[disk]+"/"+suffix, func(t *testing.T) {
 					SetDiskCacheConfig(DiskCacheConfig{Enabled: disk, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
 					body := `{"ignored":"` + strings.Repeat("a", 256<<10) + `","n":0}` + suffix
 					c, _ := gin.CreateTestContext(httptest.NewRecorder())

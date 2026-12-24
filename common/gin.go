@@ -63,7 +63,14 @@ func getRequestBody(c *gin.Context, inspectionLimit int64) (io.Seeker, error) {
 		}
 	}
 	// 首先检查是否有 BodyStorage 缓存
-	if storage, exists := c.Get(KeyBodyStorage); exists && storage != nil {
+	storageValue, exists := c.Get(KeyBodyStorage)
+	if cached, ok := c.Get(chatReplayKey{}); ok {
+		entry := cached.(*chatReplay)
+		if entry.owner != c || entry.storage != storageValue {
+			c.Delete(chatReplayKey{})
+		}
+	}
+	if storage := storageValue; exists && storage != nil {
 		if bs, ok := storage.(BodyStorage); ok {
 			if inspectionLimit > 0 && bs.Size() > inspectionLimit {
 				return nil, ErrRequestBodyTooLarge
@@ -192,6 +199,7 @@ func CachedNativeBodyStorage(c *gin.Context) (BodyStorage, bool) {
 
 // CleanupBodyStorage 清理请求体存储（应在请求结束时调用）
 func CleanupBodyStorage(c *gin.Context) {
+	c.Delete(chatReplayKey{})
 	if storage, exists := c.Get(KeyBodyStorage); exists && storage != nil {
 		if bs, ok := storage.(BodyStorage); ok {
 			bs.Close()
@@ -205,7 +213,7 @@ func UnmarshalBodyReusable(c *gin.Context, v any) error {
 }
 
 // UnmarshalBodyReusableNoCopy borrows from immutable memory bodies and decodes
-// disk bodies through a file reader. Clone the decoded request before applying
+// disk bodies using bounded snapshots or a file reader. Clone the decoded request before applying
 // per-attempt edits, including edits to raw JSON, so retries keep their input.
 func UnmarshalBodyReusableNoCopy(c *gin.Context, v any) error {
 	return unmarshalBodyReusable(c, v, true)
@@ -216,27 +224,51 @@ func unmarshalBodyReusable(c *gin.Context, v any, noCopy bool) error {
 	if err != nil {
 		return err
 	}
+	replay := invalidateChatReplayIfNonZero(c, v)
 	contentType := c.Request.Header.Get("Content-Type")
 
 	switch {
 	case strings.HasPrefix(contentType, "application/json"):
-		if storage.IsDisk() {
-			// Seek lets the decoder read large values through a bounded window.
-			reader, readErr := storage.NewReader()
-			if readErr != nil {
-				return readErr
+		switch native := storage.(type) {
+		case *diskStorage:
+			if native.size > 0 && native.size <= maxDiskSnapshotBytes {
+				data, readErr := native.Bytes()
+				if readErr != nil {
+					return readErr
+				}
+				err = decodeNativeBody(c, native, data, v, replay)
+			} else {
+				err = native.decodeStream(v)
 			}
-			defer reader.Close()
-			err = DecodeJsonBody(reader, v)
-		} else {
-			requestBody, readErr := storage.Bytes()
+		case *memoryStorage:
+			data, readErr := native.Bytes()
 			if readErr != nil {
 				return readErr
 			}
 			if noCopy {
-				err = UnmarshalNoCopy(requestBody, v)
+				err = UnmarshalNoCopy(data, v)
 			} else {
-				err = Unmarshal(requestBody, v)
+				err = decodeNativeBody(c, native, data, v, replay)
+			}
+		default:
+			if storage.IsDisk() {
+				// Seek lets the decoder read large values through a bounded window.
+				reader, readErr := storage.NewReader()
+				if readErr != nil {
+					return readErr
+				}
+				defer reader.Close()
+				err = DecodeJsonBody(reader, v)
+			} else {
+				requestBody, readErr := storage.Bytes()
+				if readErr != nil {
+					return readErr
+				}
+				if noCopy {
+					err = UnmarshalNoCopy(requestBody, v)
+				} else {
+					err = Unmarshal(requestBody, v)
+				}
 			}
 		}
 	case strings.Contains(contentType, gin.MIMEPOSTForm):
@@ -249,13 +281,21 @@ func unmarshalBodyReusable(c *gin.Context, v any, noCopy bool) error {
 		err = parseMultipartFormData(c, v)
 	}
 	if err != nil {
+		_, _ = storage.Seek(0, io.SeekStart)
 		return err
 	}
 	// Reset request body
 	if _, seekErr := storage.Seek(0, io.SeekStart); seekErr != nil {
 		return seekErr
 	}
-	c.Request.Body = io.NopCloser(storage)
+	switch native := storage.(type) {
+	case *memoryStorage:
+		c.Request.Body = &native.bodyCloser
+	case *diskStorage:
+		c.Request.Body = &native.bodyCloser
+	default:
+		c.Request.Body = io.NopCloser(storage)
+	}
 	return nil
 }
 

@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/MoeForge/moego/json"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/gin-gonic/gin/binding"
 )
@@ -43,6 +44,8 @@ func (hostJSONCodec) Valid(data []byte) bool {
 
 func init() {
 	kitutil.SetCodec(hostJSONCodec{})
+	var warm dto.GeneralOpenAIRequest
+	_ = Unmarshal([]byte("{}"), &warm)
 }
 
 func Unmarshal(data []byte, v any) error {
@@ -61,6 +64,15 @@ func UnmarshalJsonStr(data string, v any) error {
 
 func DecodeJson(reader io.Reader, v any) error {
 	return kitutil.DecodeJson(reader, v)
+}
+
+// Choose the decoder before touching v. Only the stream decoder distinguishes
+// trailing values from malformed input and preserves first-value side effects.
+func decodeSingleJSONBytes(data []byte, v any) error {
+	if !json.Valid(data) {
+		return DecodeJsonBody(bytes.NewReader(data), v)
+	}
+	return Unmarshal(data, v)
 }
 
 // DecodeJsonBody reads one JSON value and requires EOF after trailing whitespace.
