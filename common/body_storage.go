@@ -9,6 +9,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unsafe"
+	"weak"
 
 	"github.com/MoeForge/moego/ojson"
 )
@@ -64,8 +66,14 @@ func ReadBodyJSONFields(storage BodyStorage, paths ...string) ([]ojson.Result, e
 // ErrStorageClosed 存储已关闭错误
 var ErrStorageClosed = fmt.Errorf("body storage is closed")
 
+// Request.Body borrows storage. Only request cleanup owns Close.
+type bodyCloser struct{ io.Reader }
+
+func (*bodyCloser) Close() error { return nil }
+
 // memoryStorage 内存存储实现
 type memoryStorage struct {
+	bodyCloser
 	data   []byte
 	reader *bytes.Reader
 	size   int64
@@ -76,11 +84,13 @@ type memoryStorage struct {
 func newMemoryStorage(data []byte) *memoryStorage {
 	size := int64(len(data))
 	IncrementMemoryBuffers(size)
-	return &memoryStorage{
+	m := &memoryStorage{
 		data:   data,
 		reader: bytes.NewReader(data),
 		size:   size,
 	}
+	m.bodyCloser.Reader = m
+	return m
 }
 
 func (m *memoryStorage) Read(p []byte) (n int, err error) {
@@ -141,8 +151,15 @@ func (m *memoryStorage) IsDisk() bool {
 	return false
 }
 
+// Limit both the heap input and the full-buffer JSON validation tables.
+const maxDiskSnapshotBytes = 2 << 20
+
 // diskStorage 磁盘存储实现
 type diskStorage struct {
+	bodyCloser
+	fileRefs int // owner plus active section readers, protected by mu
+	snapshot weak.Pointer[byte]
+	pos      int64
 	file     *os.File
 	filePath string
 	size     int64
@@ -173,13 +190,7 @@ func newDiskStorage(data []byte, cachePath string) (*diskStorage, error) {
 	}
 
 	size := int64(n)
-	IncrementDiskFiles(size)
-
-	return &diskStorage{
-		file:     file,
-		filePath: filePath,
-		size:     size,
-	}, nil
+	return openDiskStorage(file, filePath, size), nil
 }
 
 func newDiskStorageFromReader(reader io.Reader, maxBytes int64, cachePath string) (*diskStorage, error) {
@@ -210,13 +221,14 @@ func newDiskStorageFromReader(reader io.Reader, maxBytes int64, cachePath string
 		return nil, fmt.Errorf("failed to seek temp file: %w", err)
 	}
 
-	IncrementDiskFiles(written)
+	return openDiskStorage(file, filePath, written), nil
+}
 
-	return &diskStorage{
-		file:     file,
-		filePath: filePath,
-		size:     written,
-	}, nil
+func openDiskStorage(file *os.File, filePath string, size int64) *diskStorage {
+	IncrementDiskFiles(size)
+	d := &diskStorage{file: file, filePath: filePath, size: size, fileRefs: 1}
+	d.bodyCloser.Reader = d
+	return d
 }
 
 func (d *diskStorage) Read(p []byte) (n int, err error) {
@@ -225,7 +237,9 @@ func (d *diskStorage) Read(p []byte) (n int, err error) {
 	if atomic.LoadInt32(&d.closed) == 1 {
 		return 0, ErrStorageClosed
 	}
-	return d.file.Read(p)
+	n, err = d.file.Read(p)
+	d.pos += int64(n)
+	return n, err
 }
 
 func (d *diskStorage) Seek(offset int64, whence int) (int64, error) {
@@ -234,52 +248,87 @@ func (d *diskStorage) Seek(offset int64, whence int) (int64, error) {
 	if atomic.LoadInt32(&d.closed) == 1 {
 		return 0, ErrStorageClosed
 	}
-	return d.file.Seek(offset, whence)
+	if offset == 0 && whence == io.SeekStart && d.pos == 0 {
+		return 0, nil
+	}
+	pos, err := d.file.Seek(offset, whence)
+	if err == nil {
+		d.pos = pos
+	}
+	return pos, err
 }
 
 func (d *diskStorage) Close() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if atomic.CompareAndSwapInt32(&d.closed, 0, 1) {
-		d.file.Close()
-		os.Remove(d.filePath)
-		DecrementDiskFiles(d.size)
+		d.snapshot = weak.Pointer[byte]{}
+		d.releaseFileLocked()
 	}
 	return nil
 }
 
+func (d *diskStorage) releaseFileLocked() {
+	d.fileRefs--
+	if d.fileRefs == 0 {
+		d.file.Close()
+		os.Remove(d.filePath)
+		DecrementDiskFiles(d.size)
+	}
+}
+
 func (d *diskStorage) Bytes() ([]byte, error) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
-
 	if atomic.LoadInt32(&d.closed) == 1 {
+		d.mu.Unlock()
 		return nil, ErrStorageClosed
 	}
+	// A weak reference to the backing array survives as long as any caller
+	// holds its slice, without retaining a large buffer for the storage lifetime.
+	if first := d.snapshot.Value(); first != nil {
+		size := d.size
+		d.mu.Unlock()
+		return unsafe.Slice(first, int(size)), nil
+	}
+	// Keep the descriptor alive and Close waiting while reading without mu.
+	d.fileRefs++
+	size := d.size
+	d.mu.Unlock()
 
-	// 保存当前位置
-	currentPos, err := d.file.Seek(0, io.SeekCurrent)
+	data := make([]byte, size)
+	// ReadAt does not touch the shared offset and is safe alongside other reads.
+	n, err := d.file.ReadAt(data, 0)
+	d.mu.Lock()
+	d.releaseFileLocked()
+	if err == nil && len(data) > 0 && atomic.LoadInt32(&d.closed) == 0 && d.snapshot.Value() == nil {
+		d.snapshot = weak.Make(&data[0])
+	}
+	d.mu.Unlock()
 	if err != nil {
+		if n > 0 && err == io.EOF {
+			err = io.ErrUnexpectedEOF
+		}
 		return nil, err
 	}
-
-	// 移动到开头
-	if _, err := d.file.Seek(0, io.SeekStart); err != nil {
-		return nil, err
-	}
-
-	// 读取全部内容
-	data := make([]byte, d.size)
-	_, err = io.ReadFull(d.file, data)
-	if err != nil {
-		return nil, err
-	}
-
-	// 恢复位置
-	if _, err := d.file.Seek(currentPos, io.SeekStart); err != nil {
-		return nil, err
-	}
-
 	return data, nil
+}
+
+// A callback can close storage during Decode. Keep the descriptor alive
+// until the last decoder returns without holding mu across callbacks.
+func (d *diskStorage) decodeStream(v any) error {
+	d.mu.Lock()
+	if d.closed != 0 {
+		d.mu.Unlock()
+		return ErrStorageClosed
+	}
+	d.fileRefs++
+	d.mu.Unlock()
+	defer func() {
+		d.mu.Lock()
+		d.releaseFileLocked()
+		d.mu.Unlock()
+	}()
+	return DecodeJsonBody(io.NewSectionReader(d.file, 0, d.size), v)
 }
 
 func (d *diskStorage) NewReader() (io.ReadCloser, error) {
