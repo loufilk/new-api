@@ -246,7 +246,8 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
       noticeLoading ||
       statusLoading ||
       closedUntilDate === new Date().toDateString() ||
-      (!noticeContent && unreadCounts.announcements === 0)
+      // Content the user has already opened must not cover the page again.
+      unreadCounts.total === 0
     ) {
       return
     }
@@ -271,6 +272,7 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
     closedUntilDate,
     noticeContent,
     unreadCounts.announcements,
+    unreadCounts.total,
     handleOpenPopover,
   ])
 

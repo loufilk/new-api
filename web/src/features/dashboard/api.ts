@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { api } from '@/lib/api'
 
 import type {
+  AdminOverview,
   FlowQuotaDataItem,
   QuotaDataItem,
   UptimeGroupResult,
@@ -81,6 +82,16 @@ export async function getFlowQuotaDates(
     data?: FlowQuotaDataItem[]
     message?: string
   }>(endpoint, { params })
+  return res.data
+}
+
+// Site-wide figures for administrators. `dayStart` is the viewer's local midnight.
+export async function getAdminOverview(dayStart: number) {
+  const res = await api.get<{
+    success: boolean
+    message?: string
+    data: AdminOverview
+  }>('/api/data/admin-overview', { params: { day_start: dayStart } })
   return res.data
 }
 

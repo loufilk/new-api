@@ -276,3 +276,28 @@ export interface FAQItem {
   question: string
   answer: string
 }
+
+type AdminUsageTotals = { quota: number; requests: number; users: number }
+
+export type AdminOverview = {
+  sampled_at: number
+  day_start: number
+  today: AdminUsageTotals
+  yesterday: AdminUsageTotals
+  top_ups: {
+    currency: string
+    exponent: number
+    amount_minor: number
+    orders: number
+  }[]
+  channels: {
+    enabled: number
+    manually_disabled: number
+    auto_disabled: number
+  }
+  arrears: { users: number; quota: number }
+  tickets_awaiting_reply: number
+  /** Null when the source could not be read. */
+  errors: number | null
+  billing_failed: number | null
+}

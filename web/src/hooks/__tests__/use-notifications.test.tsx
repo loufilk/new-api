@@ -38,8 +38,10 @@ vi.mock('@/hooks/use-status', () => ({
   useStatus: () => statusState,
 }))
 
+const noticeState = { data: '' }
+
 vi.mock('@/lib/api', () => ({
-  getNotice: async () => ({ success: true, data: '' }),
+  getNotice: async () => ({ success: true, data: noticeState.data }),
 }))
 
 const { useNotifications } = await import('../use-notifications')
@@ -54,12 +56,38 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   localStorage.clear()
+  noticeState.data = ''
   statusState.status.announcements = initialAnnouncements
   useNotificationStore.setState({
     lastReadNotice: '',
     readAnnouncementKeys: [],
     closedUntilDate: null,
     autoPopupShown: false,
+  })
+})
+
+describe('automatic notification popup', () => {
+  test('opens for unread content and stays closed once everything was read', async () => {
+    noticeState.data = 'Maintenance tonight'
+    const first = renderHook(() => useNotifications({ autoOpen: true }), {
+      wrapper,
+    })
+    await waitFor(() => expect(first.result.current.popoverOpen).toBe(true))
+    act(() => first.result.current.openPopover('announcements'))
+    await waitFor(() => expect(first.result.current.unreadCount).toBe(0))
+    first.unmount()
+
+    // A later page load starts without the per-page marker.
+    useNotificationStore.setState({ autoPopupShown: false })
+    const second = renderHook(() => useNotifications({ autoOpen: true }), {
+      wrapper,
+    })
+    await waitFor(() => {
+      expect(second.result.current.notice).toBe('Maintenance tonight')
+      expect(second.result.current.loading).toBe(false)
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(second.result.current.popoverOpen).toBe(false)
   })
 })
 

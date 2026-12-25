@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Menu } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -35,6 +35,7 @@ import { useTopNavLinks } from '@/hooks/use-top-nav-links'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { defaultTopNavLinks } from '../config/top-nav.config'
+import { useConsoleTopNavLinks } from '../lib/use-console-top-nav-links'
 import type { TopNavLink } from '../types'
 import { Header } from './header'
 import { HeaderLogo } from './header-logo'
@@ -118,7 +119,9 @@ export function AppHeader({
   const { t } = useTranslation()
   // Prioritize dynamically generated links from backend
   const dynamicLinks = useTopNavLinks()
-  const links = dynamicLinks.length > 0 ? dynamicLinks : navLinks
+  const links = useConsoleTopNavLinks(
+    dynamicLinks.length > 0 ? dynamicLinks : navLinks
+  )
 
   // Notifications hook
   const notifications = useNotifications({ autoOpen: showNotifications })
@@ -130,9 +133,8 @@ export function AppHeader({
   const { systemName, loading } = useSystemConfig()
   const user = useAuthStore((state) => state.auth.user)
 
-  useEffect(() => {
-    if (openMobile) setMobileNavOpen(false)
-  }, [openMobile])
+  // The sidebar can also open by itself (shortcut, swipe), not only from here.
+  if (openMobile && mobileNavOpen) setMobileNavOpen(false)
 
   const openMobileNavigation = () => {
     setOpenMobile(false)
