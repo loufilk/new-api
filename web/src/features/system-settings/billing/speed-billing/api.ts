@@ -69,6 +69,9 @@ export const speedBillingStatusSchema = z.object({
     last_error_at: count,
   }),
   tasks: z.object({ unknown_delivery_estimates: count }),
+  failed: z
+    .object({ dead_letters: count, inbox_review: count, total: count })
+    .nullish(),
   configuration: z.object({
     workers: count,
     batch_size: count,
@@ -160,4 +163,24 @@ export async function replaySpeedBillingDeadLetter(id: string): Promise<void> {
     }
   )
   requireServerSuccess(response.data)
+}
+
+const replayResultSchema = z.object({
+  replayed: count,
+  skipped: count,
+  remaining: count,
+})
+export type SpeedBillingReplayResult = z.infer<typeof replayResultSchema>
+
+export async function replayFailedSpeedBilling(): Promise<SpeedBillingReplayResult> {
+  const response = await api.post(
+    '/api/billing/speed/failed/replay',
+    undefined,
+    {
+      skipBusinessError: true,
+      skipErrorHandler: true,
+      skipAuthRefresh: true,
+    }
+  )
+  return replayResultSchema.parse(responseData(response.data))
 }

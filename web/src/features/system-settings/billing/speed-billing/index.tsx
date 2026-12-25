@@ -122,6 +122,7 @@ function SpeedBillingMonitor(props: { userId: number }) {
       <SpeedBillingDeadLetters
         userId={props.userId}
         redisEnabled={data.storage.redis_enabled}
+        failed={data.failed}
       />
     </div>
   )

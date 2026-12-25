@@ -378,3 +378,52 @@ test('leaving the super administrator role removes sensitive data and the open c
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   expect(screen.queryByText('Node: gateway-east')).not.toBeInTheDocument()
 })
+
+test('replay all covers shared and durable failures after one confirmation', async () => {
+  const status = structuredClone(statusFixture)
+  status.failed = { dead_letters: 60, inbox_review: 3, total: 63 }
+  const { response, user } = renderPanel({ status })
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { replayed: 62, skipped: 1, remaining: 1 } },
+  })
+  expect(
+    await screen.findByText(
+      '3 charges in the durable inbox stopped after repeated failures. They are not listed below, but Replay all includes them.'
+    )
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Replay all (63)' }))
+  const dialog = await screen.findByRole('alertdialog', {
+    name: 'Replay all failed charges?',
+  })
+  expect(post).not.toHaveBeenCalled()
+  response.rows = []
+  response.status.failed = { dead_letters: 0, inbox_review: 0, total: 0 }
+  await user.click(within(dialog).getByRole('button', { name: 'Queue replay' }))
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    '/api/billing/speed/failed/replay',
+    undefined,
+    expect.objectContaining({ skipAuthRefresh: true })
+  )
+  expect(
+    await screen.findByText('62 charges queued for replay')
+  ).toBeInTheDocument()
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: /^Replay all/ })
+    ).not.toBeInTheDocument()
+  )
+})
+
+test('an unreadable failure count offers no bulk replay', async () => {
+  const status = structuredClone(statusFixture)
+  status.failed = null
+  renderPanel({ status })
+  expect(
+    await screen.findByRole('button', {
+      name: 'Replay billing event 1796687999000-0',
+    })
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: /^Replay all/ })
+  ).not.toBeInTheDocument()
+})

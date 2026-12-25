@@ -49,13 +49,16 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import {
   getSpeedBillingDeadLetters,
+  replayFailedSpeedBilling,
   replaySpeedBillingDeadLetter,
   type SpeedBillingDeadLetter,
+  type SpeedBillingStatus,
 } from './api'
 
 export function SpeedBillingDeadLetters(props: {
   userId: number
   redisEnabled: boolean
+  failed?: SpeedBillingStatus['failed']
 }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -78,6 +81,34 @@ export function SpeedBillingDeadLetters(props: {
     onSuccess: async () => {
       setSelectedId(null)
       toast.success(t('Billing event queued for replay'))
+      await Promise.all([
+        client.invalidateQueries({ queryKey }),
+        client.invalidateQueries({
+          queryKey: ['speed-billing-status', props.userId],
+        }),
+      ])
+    },
+    onError: (error) => handleServerError(error),
+  })
+  const [confirmAll, setConfirmAll] = useState(false)
+  const failedTotal = props.failed?.total ?? 0
+  const inboxReview = props.failed?.inbox_review ?? 0
+  const replayAll = useMutation({
+    mutationFn: replayFailedSpeedBilling,
+    retry: false,
+    onSuccess: async (result) => {
+      setConfirmAll(false)
+      toast.success(
+        t('{{count}} charges queued for replay', { count: result.replayed }),
+        result.remaining > 0
+          ? {
+              description: t(
+                '{{count}} failed charges remain. Replay again, or inspect the entries that cannot be read.',
+                { count: result.remaining }
+              ),
+            }
+          : undefined
+      )
       await Promise.all([
         client.invalidateQueries({ queryKey }),
         client.invalidateQueries({
@@ -233,20 +264,57 @@ export function SpeedBillingDeadLetters(props: {
               )}
             </CardDescription>
           </div>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={
-              !props.redisEnabled || query.isFetching || mutation.isPending
-            }
-            onClick={() => void query.refetch()}
-          >
-            {t('Refresh failed events')}
-          </Button>
+          <div className='flex flex-wrap items-center gap-2'>
+            {failedTotal > 0 && (
+              <Button
+                size='sm'
+                disabled={replayAll.isPending || mutation.isPending}
+                onClick={() => setConfirmAll(true)}
+              >
+                <RotateCcw aria-hidden='true' />
+                {t('Replay all ({{count}})', { count: failedTotal })}
+              </Button>
+            )}
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={
+                !props.redisEnabled || query.isFetching || mutation.isPending
+              }
+              onClick={() => void query.refetch()}
+            >
+              {t('Refresh failed events')}
+            </Button>
+          </div>
         </div>
       </CardHeader>
-      <CardContent className='min-w-0'>
+      <CardContent className='min-w-0 space-y-3'>
+        {inboxReview > 0 && (
+          <Alert>
+            <AlertDescription>
+              {t(
+                '{{count}} charges in the durable inbox stopped after repeated failures. They are not listed below, but Replay all includes them.',
+                { count: inboxReview }
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
         {content}
+        <ConfirmDialog
+          open={confirmAll}
+          onOpenChange={(open) => {
+            if (!replayAll.isPending) setConfirmAll(open)
+          }}
+          title={t('Replay all failed charges?')}
+          desc={t(
+            'Up to 1,000 charges are queued again, oldest first. Every charge keeps its original ID, so none is applied twice.'
+          )}
+          confirmText={t('Queue replay')}
+          isLoading={replayAll.isPending}
+          handleConfirm={() => {
+            if (!replayAll.isPending) replayAll.mutate()
+          }}
+        />
         <ConfirmDialog
           open={selectedId !== null}
           onOpenChange={(open) => {
