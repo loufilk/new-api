@@ -135,10 +135,6 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	if claudeResponse.Delta != nil && claudeResponse.Delta.StopReason != nil {
 		maybeMarkClaudeRefusal(c, info, *claudeResponse.Delta.StopReason)
 	}
-	if claudeResponse.Type == "message_stop" && info.RelayFormat == types.RelayFormatOpenAI {
-		// Chat writes its own terminal after the transport has been checked.
-		info.StreamStatus.MarkCompleted()
-	}
 	if info.RelayFormat == types.RelayFormatClaude {
 		prepareClaudeFrame(info, &claudeResponse, nil, claudeInfo)
 
@@ -170,19 +166,23 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 			return types.NewError(err, types.ErrorCodeBadResponseBody)
 		}
 
-		if !prepareClaudeFrame(info, &claudeResponse, response, claudeInfo) {
-			return nil
+		prepareClaudeFrame(info, &claudeResponse, response, claudeInfo)
+		if response != nil {
+			response.Id, response.Created, response.Model = claudeInfo.ResponseId, claudeInfo.Created, claudeInfo.Model
+			if err := helper.ObjectData(c, response); err != nil {
+				if helper.IsStreamWriteError(err) {
+					return service.NewRelayClientGoneError(err)
+				}
+				return types.NewError(err, types.ErrorCodeJsonMarshalFailed)
+			}
 		}
-
+		if claudeResponse.Type == "message_stop" {
+			// Chat writes [DONE] after the transport has been checked. The
+			// stop itself can still carry a finish reason to deliver first.
+			info.StreamStatus.MarkCompleted()
+		}
 		if response == nil {
 			return nil
-		}
-		err = helper.ObjectData(c, response)
-		if err != nil {
-			if helper.IsStreamWriteError(err) {
-				return service.NewRelayClientGoneError(err)
-			}
-			return types.NewError(err, types.ErrorCodeJsonMarshalFailed)
 		}
 	} else if info.RelayFormat == types.RelayFormatGemini {
 		state, err := claudeToGeminiStreamState(info)
@@ -202,6 +202,10 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		if claudeResponse.Type == "message_stop" {
 			// A pending functionCall may be the first downstream write.
 			// Do not make completion sticky until it has also flushed.
+			// A usage-only message_delta need not produce a chunk, so give
+			// Gemini the final counters here.
+			usage := buildOpenAIStyleUsageFromClaudeUsage(claudeInfo.Usage)
+			state.SetUsage(&usage)
 			final, err := service.FinalizeStreamResponse(c, info, state)
 			if err != nil {
 				return types.NewError(err, types.ErrorCodeBadResponseBody)
