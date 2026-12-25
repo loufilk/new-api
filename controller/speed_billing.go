@@ -159,8 +159,15 @@ func GetSpeedBillingStatus(c *gin.Context) {
 			queue["error"] = "redis_queue_unavailable"
 		}
 	}
+	// Null when unknown: a failed read must not look like an empty queue.
+	var failed *model.SpeedBillingFailures
+	failedCtx, failedCancel := context.WithTimeout(c.Request.Context(), time.Second)
+	defer failedCancel()
+	if counts, err := model.CountFailedSpeedBilling(failedCtx); err == nil {
+		failed = &counts
+	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
-		"node_name": common.NodeName, "sampled_at": time.Now().Unix(),
+		"failed": failed, "node_name": common.NodeName, "sampled_at": time.Now().Unix(),
 		"accounting": model.SpeedBillingStatus(), "display_logs": model.SpeedLogMetrics(),
 		"tasks": service.SpeedTaskBillingStatus(),
 		"queue": queue,
@@ -221,4 +228,17 @@ func ReplaySpeedBillingDeadLetter(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": "event queued for replay"})
+}
+
+// ReplayFailedSpeedBilling requeues failed charges in bulk after an outage. A
+// call handles a bounded number; the caller repeats it while some remain.
+func ReplayFailedSpeedBilling(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 20*time.Second)
+	defer cancel()
+	result, err := model.ReplayFailedSpeedBilling(ctx, 1000)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, result)
 }

@@ -128,6 +128,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PUT /api/billing/speed/mode":                     accessTokenScopeRule("billing:write"),
 	"GET /api/billing/speed/dead-letters":             accessTokenScopeRule("billing:read"),
 	"POST /api/billing/speed/dead-letters/:id/replay": accessTokenScopeRule("billing:write"),
+	"POST /api/billing/speed/failed/replay":           accessTokenScopeRule("billing:write"),
 
 	// The USDT wallet is interactive. Do not grant scoped or legacy PATs
 	// access to user order history, addresses, or checkout creation.
@@ -414,6 +415,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/log/export":                       accessTokenScopeRule("log:read"),
 	"GET /api/log/self/export":                  accessTokenScopeRule("usage:read"),
 	"GET /api/data/":                            accessTokenScopeRule("log:read"),
+	"GET /api/data/admin-overview":              accessTokenScopeRule("log:read"),
 	"GET /api/data/perf-metrics/summary":        accessTokenScopeRule("log:read"),
 	"GET /api/data/users":                       accessTokenScopeRule("log:read"),
 	"GET /api/data/self":                        accessTokenScopeRule("usage:read"),

@@ -276,11 +276,16 @@ func (r *speedBillingRuntime) readStream(ctx context.Context, firstRead []redis.
 					Group: r.config.Group, Consumer: r.config.Consumer, MinIdle: r.config.ClaimMinIdle,
 					Start: claimCursor, Count: int64(r.config.BatchSize)}).Result()
 				cancel()
+				nextClaim = now.Add(r.config.ClaimInterval)
 				if claimErr == nil {
 					claimCursor = cursor
 					r.dispatch(ctx, messages)
+					// A full page means more idle work is waiting, for example
+					// after an outage. Continue instead of one page a minute.
+					if len(messages) >= r.config.BatchSize {
+						nextClaim = time.Now()
+					}
 				}
-				nextClaim = now.Add(r.config.ClaimInterval)
 			}
 			if now.After(nextMetrics) {
 				metricsCtx, cancel := context.WithTimeout(ctx, r.config.RedisTimeout)
@@ -398,6 +403,13 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 				break
 			}
 			speedBillingCounters.failures.Add(1)
+			// During a database outage every event fails for the same reason.
+			// Keep queued events pending without spending their retry budget;
+			// readStream claims them again once they have been idle.
+			if group[0].id != "" && !speedBillingDatabaseReachable() {
+				common.SysError(fmt.Sprintf("speed billing database unavailable; %d events stay pending", len(group)))
+				break
+			}
 			maxAttempts := attempt
 			if common.RedisEnabled && common.RDB != nil {
 				ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
@@ -418,9 +430,7 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 				}
 			}
 			if maxAttempts >= r.config.MaxRetries {
-				for _, ticket := range group {
-					r.deadLetter(ticket, err, maxAttempts)
-				}
+				r.settleSeparately(group, err, maxAttempts)
 				break
 			}
 			// Retry work is bounded and belongs to the background worker. It
@@ -432,6 +442,28 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 				r.inflight.Delete(ticket.id)
 			}
 		}
+	}
+}
+
+// settleSeparately gives every event of a failed batch its own transaction, so
+// one event that cannot settle does not take the account's valid charges with
+// it to the dead-letter stream.
+func (r *speedBillingRuntime) settleSeparately(group []speedBillingTicket, cause error, attempts int) {
+	for _, ticket := range group {
+		err := cause
+		if len(group) > 1 {
+			ctx, cancel := context.WithTimeout(context.Background(), r.config.DBTimeout)
+			_, err = SettleSpeedBillingBatch(ctx, []SpeedBillingEvent{ticket.event})
+			cancel()
+			if err == nil {
+				r.acknowledge([]speedBillingTicket{ticket})
+				continue
+			}
+			if ticket.id != "" && !speedBillingDatabaseReachable() {
+				continue
+			}
+		}
+		r.deadLetter(ticket, err, attempts)
 	}
 }
 

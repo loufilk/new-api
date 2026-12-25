@@ -69,6 +69,7 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 		speedBillingRouter.GET("/status", controller.GetSpeedBillingStatus)
 		speedBillingRouter.GET("/dead-letters", controller.GetSpeedBillingDeadLetters)
 		speedBillingRouter.POST("/dead-letters/:id/replay", middleware.CriticalRateLimit(), controller.ReplaySpeedBillingDeadLetter)
+		speedBillingRouter.POST("/failed/replay", middleware.CriticalRateLimit(), controller.ReplayFailedSpeedBilling)
 		billingModeRouter := apiRouter.Group("/billing/speed")
 		billingModeRouter.Use(middleware.DisableCache(), middleware.RootAuth())
 		billingModeRouter.GET("/mode", controller.GetBillingModeStatus)
@@ -436,6 +437,7 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 
 		dataRoute := apiRouter.Group("/data")
 		dataRoute.GET("/perf-metrics/summary", middleware.DisableCache(), middleware.AdminAuth(), controller.GetDashboardPerfMetricsSummary)
+		dataRoute.GET("/admin-overview", middleware.DisableCache(), middleware.AdminAuth(), controller.GetAdminOverview)
 		dataRoute.GET("/", middleware.AdminAuth(), controller.GetAllQuotaDates)
 		dataRoute.GET("/users", middleware.AdminAuth(), controller.GetQuotaDatesByUser)
 		dataRoute.GET("/self", middleware.UserAuth(), controller.GetUserQuotaDates)
