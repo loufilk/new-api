@@ -77,11 +77,11 @@ return redis.call('DEL', KEYS[2])`
 // compare the observed MAC to avoid replacing a concurrent publication.
 // Returns 0 when fenced, 1 after initialization, or 2 for an existing hash.
 func cacheInitToken(token Token) (int, error) {
-	return cacheInitTokenAtAuthority(context.Background(), token, false)
+	return publishTokenSnapshot(context.Background(), token, "")
 }
 
-// authoritative may only be set while holding the token's DB row lock.
-func cacheInitTokenAtAuthority(ctx context.Context, token Token, authoritative bool) (int, error) {
+// A nonempty claim must have been obtained while holding this row's lock.
+func publishTokenSnapshot(ctx context.Context, token Token, expectedPending string) (int, error) {
 	if !common.RedisEnabled {
 		return 0, nil
 	}
@@ -91,18 +91,10 @@ func cacheInitTokenAtAuthority(ctx context.Context, token Token, authoritative b
 	ctx, cancel := context.WithTimeout(ctx, permissionCacheTimeout)
 	defer cancel()
 	authority := "0"
-	if authoritative {
+	if expectedPending != "" {
 		authority = "1"
 	}
 	pendingKey, revisionKey := tokenPermissionKeys(token.Key)
-	expectedPending := ""
-	if authoritative {
-		var err error
-		expectedPending, err = claimPermissionCacheAuthority(ctx, pendingKey)
-		if err != nil {
-			return 0, err
-		}
-	}
 	allowIps := ""
 	if token.AllowIps != nil {
 		allowIps = *token.AllowIps

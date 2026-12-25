@@ -130,7 +130,9 @@ func GetUserCache(userId int) (*UserBase, error) {
 			return user.ToBaseUser(), nil
 		}
 	}
-	return readUserPermissionAuthority(userId, true)
+	return coalescePermissionRepair(pending,
+		func() (*UserBase, error) { return cacheGetUserBase(userId) },
+		func(publish bool) (*UserBase, error) { return loadUserAuthority(userId, true, publish) })
 }
 
 func cacheGetUserBase(userId int) (*UserBase, error) {

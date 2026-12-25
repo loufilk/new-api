@@ -100,6 +100,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		timings = relay_timing.Begin(c)
 		if timings != nil {
 			defer func() {
+				cancelled := c.Request.Context().Err() != nil
+				unknown := relay.RequestBillingDeliveryUnknown(c)
+				if !relay_timing.ShouldReport(newAPIError != nil, cancelled, unknown) {
+					return
+				}
 				var firstUpstreamEvent, firstUsableOutput time.Time
 				if relayInfo != nil && relayInfo.IsStream {
 					firstUpstreamEvent = relayInfo.FirstUpstreamEventTime
@@ -110,6 +115,16 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 					firstUsableOutput = relayInfo.FirstDownstreamContentTime
 				}
 				report := timings.Finish(c.Writer.Status(), newAPIError != nil, firstUpstreamEvent, firstUsableOutput)
+				report.DownstreamCancelled = cancelled
+				report.DownstreamWritten = c.Writer.Written()
+				report.DeliveryUnconfirmed = unknown
+				if relayInfo != nil {
+					report.Streaming = relayInfo.IsStream
+					report.StreamEnd = string(relayInfo.StreamStatus.OutcomeSnapshot().EndReason)
+					if relayInfo.ChannelMeta != nil {
+						report.ChannelID = relayInfo.ChannelId
+					}
+				}
 				// All fields in this report are fixed types; none are request data.
 				if encoded, err := common.Marshal(report); err == nil {
 					logger.LogInfo(c.Request.Context(), "relay_timing "+string(encoded))

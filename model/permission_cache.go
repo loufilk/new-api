@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/redis/go-redis/v9"
+	"golang.org/x/sync/singleflight"
 	"gorm.io/gorm"
 )
 
@@ -99,10 +100,35 @@ func (*permissionClaimCommand) NoRetry() bool { return true }
 
 var _ redis.Cmder = (*permissionClaimCommand)(nil)
 
+// Only the recovery owner takes the slow Redis publication path. Waiters never
+// authorize from someone else's result: revalidate the signed cache and fences,
+// or take a fresh locked SQL snapshot if the cache still cannot be trusted.
+var permissionRepairs singleflight.Group
+
+func coalescePermissionRepair[T any](key string, cached func() (*T, error), load func(bool) (*T, error)) (*T, error) {
+	owner := false
+	value, err, _ := permissionRepairs.Do(key, func() (any, error) {
+		owner = true
+		return load(true)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if owner {
+		return value.(*T), nil
+	}
+	if current, err := cached(); err == nil {
+		return current, nil
+	}
+	return load(false)
+}
+
 // Called only with the DB row locked. An acknowledged, non-empty unique claim
 // is mandatory even on a cold cache. A failed/unknown SET is not followed by
 // publication; its late arrival can only cause a cold read, never old authority.
 func claimPermissionCacheAuthority(ctx context.Context, key string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Millisecond)
+	defer cancel()
 	nonce := common.GetUUID()
 	cmd := &permissionClaimCommand{redis.NewStatusCmd(ctx, "set", key, nonce)}
 	if err := common.RDB.Process(ctx, cmd); err != nil {
@@ -146,9 +172,14 @@ func checkPermissionCacheRevision(pending, revision string, incoming int64) erro
 // pending marker. Redis errors never authorize its old hash; the current DB
 // row is still authoritative, and a retained pending marker is safe to retry.
 func readUserPermissionAuthority(userID int, includeQuota bool) (*UserBase, error) {
+	return loadUserAuthority(userID, includeQuota, true)
+}
+
+func loadUserAuthority(userID int, includeQuota, publish bool) (*UserBase, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), permissionCacheReadTimeout)
 	defer cancel()
 	var user User
+	var claim string
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockForUpdate(tx).First(&user, userID).Error; err != nil {
 			return err
@@ -156,15 +187,26 @@ func readUserPermissionAuthority(userID int, includeQuota bool) (*UserBase, erro
 		if user.CacheRevision < 1 || user.CacheRevision > maxPermissionRevision {
 			return ErrPermissionCacheStale
 		}
-		err := writeUserCacheAtAuthority(ctx, user.ToBaseUser(), includeQuota, true)
-		if errors.Is(err, ErrPermissionCacheStale) || errors.Is(err, ErrUserAuthCachePending) {
-			return err
+		if publish && common.RedisEnabled {
+			pending, _ := userPermissionKeys(userID)
+			claim, _ = claimPermissionCacheAuthority(ctx, pending)
 		}
-		// Failure to update a derived cache cannot make a freshly locked DB row stale.
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	// Publication is outside the transaction. A subsequent mutation replaces
+	// the claim before changing authority, so the Lua CAS cannot erase it.
+	if claim != "" {
+		err = publishUserSnapshot(ctx, user.ToBaseUser(), includeQuota, claim)
+		if errors.Is(err, ErrPermissionCacheStale) || errors.Is(err, ErrUserAuthCachePending) {
+			return nil, err
+		}
+		if err != nil {
+			// An unknown post-commit CAS result must not hide a later revocation.
+			return loadUserAuthority(userID, includeQuota, false)
+		}
 	}
 	return user.ToBaseUser(), nil
 }
