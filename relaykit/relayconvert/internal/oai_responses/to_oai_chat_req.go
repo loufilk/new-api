@@ -221,6 +221,10 @@ func responsesRequestMessagesToChat(ctx context.Context, req *dto.OpenAIResponse
 					return nil, responsesHistoryError(path+".type", "input item cannot be represented by Chat Completions")
 				}
 			}
+			// Reasoning between tool results must not split their batch.
+			if itemType == responsesOutputTypeReasoning {
+				continue
+			}
 			if len(pendingMedia) > 0 && itemType != responsesInputTypeFunctionCallOutput && itemType != responsesInputTypeCustomToolOutput {
 				messages = append(messages, dto.Message{Role: "user", Content: pendingMedia})
 				pendingMedia = nil
@@ -247,9 +251,6 @@ func responsesRequestMessagesToChat(ctx context.Context, req *dto.OpenAIResponse
 func responsesInputItemToChatMessages(ctx context.Context, item map[string]any, messages []dto.Message, replayReasoning bool) ([]dto.Message, []any, error) {
 	itemType := strings.TrimSpace(kitutil.Interface2String(item["type"]))
 	switch itemType {
-	case "reasoning":
-		// Reasoning history is assistant metadata, never an empty user turn.
-		return messages, nil, nil
 	case responsesInputTypeFunctionCall:
 		toolCall, err := responsesFunctionCallItemToChatToolCall(item)
 		if err != nil {
@@ -272,6 +273,10 @@ func responsesInputItemToChatMessages(ctx context.Context, item map[string]any, 
 	}
 
 	role := strings.TrimSpace(kitutil.Interface2String(item["role"]))
+	// Bookkeeping items such as item_reference are not empty user turns.
+	if role == "" && item["content"] == nil {
+		return messages, nil, nil
+	}
 	if role == "" {
 		role = "user"
 	}

@@ -105,6 +105,8 @@ func TestGeminiToOpenAIStatefulStreamTerminal(t *testing.T) {
 }
 
 func TestClaudeTargetStatefulStreamTerminalTail(t *testing.T) {
+	noArgs := terminalTestGeminiToolChunkWithoutUsage()
+	noArgs.Candidates[0].Content.Parts[0].FunctionCall.Arguments = nil
 	tests := []struct {
 		name                   string
 		from                   types.RelayFormat
@@ -126,6 +128,15 @@ func TestClaudeTargetStatefulStreamTerminalTail(t *testing.T) {
 			from: types.RelayFormatGemini,
 			chunks: []any{
 				terminalTestGeminiToolChunkWithoutUsage(),
+				terminalTestGeminiChunk("", "STOP", false),
+			},
+			wantStopReason: "tool_use",
+		},
+		{
+			name: "gemini tool call without arguments",
+			from: types.RelayFormatGemini,
+			chunks: []any{
+				noArgs,
 				terminalTestGeminiChunk("", "STOP", false),
 			},
 			wantStopReason: "tool_use",
