@@ -25,9 +25,18 @@ import {
 } from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+  vi,
+} from 'vitest'
 
 import { SearchProvider } from '@/context/search-provider'
+import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
 import { useAuthStore } from '@/stores/auth-store'
@@ -66,6 +75,11 @@ afterAll(() => {
   } else {
     Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations')
   }
+})
+
+// A real request would fail here and sign the test account out mid-test.
+beforeEach(() => {
+  vi.spyOn(api, 'get').mockResolvedValue({ data: { success: true, data: [] } })
 })
 
 afterEach(() => {

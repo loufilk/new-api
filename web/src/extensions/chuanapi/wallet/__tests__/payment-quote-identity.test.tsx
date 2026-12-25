@@ -46,7 +46,7 @@ beforeEach(() => {
       pending.push({ config, resolve, reject })
     )
     return {
-      data: { success: true, data: price },
+      data: { success: true, data: price, epay_gateway: 'a'.repeat(32) },
       status: 200,
       statusText: 'OK',
       headers: {},

@@ -263,6 +263,7 @@ describe('normalizeImageResponse handles url and b64_json payloads', () => {
       data: {
         data: [
           { url: 'https://cdn.example/a.png' },
+          { url: 'https://cdn.example/b.png' },
           { b64_json: 'aGVsbG8=' },
           {},
         ],
@@ -271,11 +272,11 @@ describe('normalizeImageResponse handles url and b64_json payloads', () => {
       model: 'dall-e-3',
       size: '1024x1024',
     })
-    expect(images).toHaveLength(2)
-    expect(images[0].url).toBe('https://cdn.example/a.png')
-    expect(images[0].source).toBe('url')
-    expect(images[1].url).toBe('data:image/png;base64,aGVsbG8=')
-    expect(images[1].source).toBe('b64')
+    // The base64 row pairs with the first URL row as the same picture.
+    expect(images.map(({ url, source }) => ({ url, source }))).toEqual([
+      { url: 'data:image/png;base64,aGVsbG8=', source: 'b64' },
+      { url: 'https://cdn.example/b.png', source: 'url' },
+    ])
   })
 
   test('returns empty for malformed payloads', () => {
@@ -287,7 +288,7 @@ describe('normalizeImageResponse handles url and b64_json payloads', () => {
   test('does not claim requested WxH values are actual image dimensions', () => {
     const images = normalizeImageResponse({
       data: {
-        data: [{ url: 'https://cdn.example/a.png' }, { b64_json: 'aGVsbG8=' }],
+        data: [{ b64_json: 'aGVsbG8=' }, { b64_json: 'd29ybGQ=' }],
       },
       prompt: 'a lake',
       model: 'gpt-image-2',

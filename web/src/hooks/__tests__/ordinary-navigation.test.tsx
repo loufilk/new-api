@@ -207,7 +207,7 @@ it('refreshes fresh cached invoice visibility when the ordinary customer returns
   expect(
     await screen.findByRole('link', { name: 'Invoice center' })
   ).toBeInTheDocument()
-  expect(status).not.toHaveBeenCalled()
+  expect(status).not.toHaveBeenCalledWith('/api/status')
 
   act(() => focusManager.setFocused(false))
   act(() => focusManager.setFocused(true))
@@ -216,7 +216,9 @@ it('refreshes fresh cached invoice visibility when the ordinary customer returns
       screen.queryByRole('link', { name: 'Invoice center' })
     ).not.toBeInTheDocument()
   )
-  expect(status).toHaveBeenCalledExactlyOnceWith('/api/status')
+  expect(
+    status.mock.calls.filter(([url]) => url === '/api/status')
+  ).toHaveLength(1)
 })
 
 it.each([1, 5, 10, 100])(

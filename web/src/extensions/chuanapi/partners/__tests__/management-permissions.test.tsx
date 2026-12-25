@@ -90,7 +90,7 @@ test('settings readers see current values without loading applications or offeri
   expect(screen.getByText('Enabled')).toBeVisible()
   expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   expect(
-    screen.queryByRole('button', { name: 'Save settings' })
+    screen.queryByRole('button', { name: 'Save Settings' })
   ).not.toBeInTheDocument()
   expect(get.mock.calls.map(([url]) => url)).toEqual([`${base}/settings`])
 })
@@ -158,7 +158,7 @@ test.each([
     await user.click(toggle)
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Save settings' })
+        screen.getByRole('button', { name: 'Save Settings' })
       ).toBeEnabled()
     )
     await user.click(
