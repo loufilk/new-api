@@ -2,6 +2,7 @@ package openai
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -82,8 +83,7 @@ func HandleStreamFormat(c *gin.Context, info *relaycommon.RelayInfo, data string
 		info.SendResponseCount++
 		return sendStreamData(c, info, data, forceFormat, thinkToContent)
 	case types.RelayFormatClaude:
-		info.SendResponseCount++
-		return handleClaudeFormat(c, data, info)
+		return handleClaudeFormat(c, data, info, nil)
 	case types.RelayFormatGemini:
 		// The stateful relaykit path owns its chunk counter so multi-hop and
 		// direct conversions observe the same stream state semantics.
@@ -120,15 +120,18 @@ func isClientGoneStreamError(apiErr *types.NewAPIError) bool {
 	return apiErr != nil && apiErr.GetErrorType() == types.ErrorTypeNewAPIError && apiErr.GetErrorCode() == service.ClientGoneErrorCode
 }
 
-func handleClaudeFormat(c *gin.Context, data string, info *relaycommon.RelayInfo) error {
+func handleClaudeFormat(c *gin.Context, data string, info *relaycommon.RelayInfo, finalUsage *dto.Usage) error {
 	var streamResponse dto.ChatCompletionsStreamResponse
 	if err := common.Unmarshal(common.StringToByteSlice(data), &streamResponse); err != nil {
 		return err
 	}
 
-	if streamResponse.Usage != nil {
-		info.EnsureClaudeConvertInfo().Usage = streamResponse.Usage
+	if usage := cmp.Or(finalUsage, streamResponse.Usage); usage != nil {
+		info.EnsureClaudeConvertInfo().Usage = usage
 	}
+	// The buffered final chunk may also be the first. Count each decoded
+	// chunk here so the converter emits message_start exactly once.
+	info.IncrSendResponseCount()
 	result, err := service.ConvertStreamResponse(c, info, types.RelayFormatClaude, &streamResponse)
 	if err != nil {
 		return err
@@ -282,25 +285,8 @@ func HandleFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, lastStream
 		return helper.StringData(c, "[DONE]")
 
 	case types.RelayFormatClaude:
-		var streamResponse dto.ChatCompletionsStreamResponse
-		if err := common.Unmarshal(common.StringToByteSlice(lastStreamData), &streamResponse); err != nil {
-			return fmt.Errorf("unmarshal final Claude stream response: %w", err)
-		}
-
-		info.EnsureClaudeConvertInfo().Usage = usage
-
-		result, err := service.ConvertStreamResponse(c, info, types.RelayFormatClaude, &streamResponse)
-		if err != nil {
+		if err := handleClaudeFormat(c, lastStreamData, info, usage); err != nil {
 			return fmt.Errorf("convert final Claude stream response: %w", err)
-		}
-		claudeResponses, ok := result.Value.([]*dto.ClaudeResponse)
-		if !ok {
-			return fmt.Errorf("expected Claude stream responses, got %T", result.Value)
-		}
-		for _, resp := range claudeResponses {
-			if err := helper.ClaudeData(c, *resp); err != nil {
-				return err
-			}
 		}
 		info.ClaudeConvertInfo.Done = true
 
