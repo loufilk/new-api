@@ -190,7 +190,8 @@ function FormItem({ className, ...props }: React.ComponentProps<'div'>) {
       <div
         data-slot='form-item'
         data-form-root={formContext?.id}
-        className={cn('grid gap-2', className)}
+        // Fields sharing a grid row keep their labels aligned when hints differ.
+        className={cn('grid content-start gap-2', className)}
         {...props}
       />
     </FormItemContext.Provider>

@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   formatAgentCash,
   formatAgentQuota as formatQuota,
@@ -58,7 +59,6 @@ export function Redemptions() {
   const user = useAuthStore((state) => state.auth.user)
   const isAgent = isAgentWorkspaceUser(user)
   const search = route.useSearch()
-  const navigate = route.useNavigate()
   const agentId = isAgent ? user.id : search.agent_user_id
   const view = search.view ?? (isAgent ? 'center' : 'records')
   const center = isAgent && view === 'center'
@@ -70,6 +70,9 @@ export function Redemptions() {
     queryFn: () => getSimpleAgentBalance(),
     enabled: center,
   })
+  let title = t('Redemption Codes')
+  if (center) title = t('Redemption Code Center')
+  else if (isAgent) title = t('Redemption Code Records')
   let balanceCard: ReactNode = (
     <ErrorState onRetry={() => void balance.refetch()} />
   )
@@ -112,9 +115,7 @@ export function Redemptions() {
   return (
     <RedemptionsProvider>
       <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>
-          {center ? t('Redemption Code Center') : t('Redemption Code Records')}
-        </SectionPageLayout.Title>
+        <SectionPageLayout.Title>{title}</SectionPageLayout.Title>
         <SectionPageLayout.Actions>
           {(!isAgent || center) && (
             <RedemptionsPrimaryButtons
@@ -179,53 +180,11 @@ export function Redemptions() {
                 </Card>
               </div>
             ) : (
-              <div className='min-h-0 flex-1 space-y-4 overflow-y-auto'>
-                {isRoot && (
-                  <div className='rounded-lg border p-4'>
-                    <div className='mb-3 max-w-xs space-y-1'>
-                      <Label htmlFor='simple-code-agent-filter'>
-                        {t('Agent ID')}
-                      </Label>
-                      <Input
-                        id='simple-code-agent-filter'
-                        type='number'
-                        min={1}
-                        step={1}
-                        value={search.agent_user_id ?? ''}
-                        placeholder={t('All agents')}
-                        onChange={(event) => {
-                          const value = Number(event.target.value)
-                          void navigate({
-                            search: (previous) => ({
-                              ...previous,
-                              page: 1,
-                              agent_user_id:
-                                Number.isSafeInteger(value) && value > 0
-                                  ? value
-                                  : undefined,
-                            }),
-                          })
-                        }}
-                      />
-                    </div>
-                    <SimpleRecords key={agentId} agentUserId={agentId} />
-                  </div>
-                )}
-                {isAgent && (
-                  <div className='rounded-lg border p-4'>
-                    <SimpleRecords key={agentId} agentUserId={agentId} />
-                  </div>
-                )}
-                {!isAgent && !isRoot && <RedemptionsTable />}
-                {isRoot && (
-                  <div className='min-h-[400px] space-y-3 rounded-lg border p-4'>
-                    <h2 className='font-semibold'>
-                      {t('Platform redemption codes')}
-                    </h2>
-                    <RedemptionsTable />
-                  </div>
-                )}
-              </div>
+              <CodeRecords
+                isAgent={isAgent}
+                isRoot={isRoot}
+                agentId={agentId}
+              />
             )}
           </div>
         </SectionPageLayout.Content>
@@ -242,5 +201,82 @@ export function Redemptions() {
         <SimplePaymentForm onClose={() => setSimplePaymentOpen(false)} />
       )}
     </RedemptionsProvider>
+  )
+}
+
+/**
+ * Administrators manage platform codes here; agent sales are a separate list
+ * with its own paging, so root reads one of them at a time.
+ */
+function CodeRecords(props: {
+  isAgent: boolean
+  isRoot: boolean
+  agentId?: number
+}) {
+  const { t } = useTranslation()
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  if (props.isAgent) {
+    return (
+      <div className='min-h-0 flex-1 overflow-y-auto rounded-lg border p-4'>
+        <SimpleRecords key={props.agentId} agentUserId={props.agentId} />
+      </div>
+    )
+  }
+  if (!props.isRoot) return <RedemptionsTable />
+  return (
+    <Tabs
+      className='min-h-0 flex-1 gap-3'
+      value={search.source ?? (search.agent_user_id ? 'agents' : 'platform')}
+      onValueChange={(value) =>
+        void navigate({
+          search: (previous) => ({
+            ...previous,
+            source: value === 'agents' ? 'agents' : 'platform',
+          }),
+        })
+      }
+    >
+      <TabsList>
+        <TabsTrigger value='platform'>
+          {t('Platform redemption codes')}
+        </TabsTrigger>
+        <TabsTrigger value='agents'>{t('Issued by agents')}</TabsTrigger>
+      </TabsList>
+      <TabsContent value='platform' className='flex min-h-0 flex-col'>
+        <RedemptionsTable />
+      </TabsContent>
+      <TabsContent
+        value='agents'
+        className='min-h-0 space-y-4 overflow-y-auto rounded-lg border p-4'
+      >
+        <div className='max-w-xs space-y-1'>
+          <Label htmlFor='simple-code-agent-filter'>{t('Agent ID')}</Label>
+          <Input
+            id='simple-code-agent-filter'
+            type='number'
+            min={1}
+            step={1}
+            value={search.agent_user_id ?? ''}
+            placeholder={t('All agents')}
+            onChange={(event) => {
+              const value = Number(event.target.value)
+              void navigate({
+                search: (previous) => ({
+                  ...previous,
+                  page: 1,
+                  source: 'agents',
+                  agent_user_id:
+                    Number.isSafeInteger(value) && value > 0
+                      ? value
+                      : undefined,
+                }),
+              })
+            }}
+          />
+        </div>
+        <SimpleRecords key={props.agentId} agentUserId={props.agentId} />
+      </TabsContent>
+    </Tabs>
   )
 }

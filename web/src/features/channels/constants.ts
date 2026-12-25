@@ -267,8 +267,9 @@ export const CHANNEL_STATUS_CONFIG = {
     variant: 'success' as const,
     label: 'Enabled',
   },
+  // Switched off on purpose, so it is not an error.
   [CHANNEL_STATUS.MANUAL_DISABLED]: {
-    variant: 'danger' as const,
+    variant: 'neutral' as const,
     label: 'Disabled',
   },
   [CHANNEL_STATUS.AUTO_DISABLED]: {
@@ -450,11 +451,12 @@ export const BALANCE_THRESHOLDS = {
 // Response Time Thresholds (in ms)
 // ============================================================================
 
+// A channel test waits for a complete model reply, so a few seconds is normal.
 export const RESPONSE_TIME_THRESHOLDS = {
-  EXCELLENT: 500,
-  GOOD: 1000,
-  FAIR: 2000,
-  POOR: 5000,
+  EXCELLENT: 1500,
+  GOOD: 5000,
+  FAIR: 10000,
+  POOR: 20000,
 } as const
 
 export const RESPONSE_TIME_CONFIG = {

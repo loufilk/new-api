@@ -242,7 +242,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               aria-label={isEnabled ? t('Disable') : t('Enable')}
               className={
                 isEnabled
-                  ? 'text-destructive hover:text-destructive'
+                  ? 'text-muted-foreground hover:text-destructive'
                   : 'text-success hover:text-success'
               }
             />

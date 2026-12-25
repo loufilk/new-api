@@ -30,6 +30,7 @@ const redemptionsSearchSchema = z.object({
   pageSize: z.number().optional().catch(10),
   agent_user_id: z.number().int().positive().optional().catch(undefined),
   view: z.enum(['center', 'records']).optional().catch(undefined),
+  source: z.enum(['platform', 'agents']).optional().catch(undefined),
   filter: z.string().optional().catch(''),
   status: z.array(z.enum(REDEMPTION_FILTER_VALUES)).optional().catch([]),
 })

@@ -39,7 +39,6 @@ For commercial licensing, please contact support@quantumnous.com
 import * as React from 'react'
 
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { stringToColor } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 
 export const dotColorMap = {
@@ -130,6 +129,7 @@ export interface StatusBadgeProps extends Omit<
   size?: 'sm' | 'md' | 'lg' | null
   copyable?: boolean
   copyText?: string
+  /** Marks the label as an identity (group, tag, ID). Rendered neutral. */
   autoColor?: string
   /** Visual style. Defaults to 'badge'. Can be overridden via StatusBadgeTypeContext. */
   type?: StatusBadgeType
@@ -155,8 +155,11 @@ export function StatusBadge({
   const contextType = React.useContext(StatusBadgeTypeContext)
   const type = typeProp ?? contextType
 
-  const computedVariant: StatusVariant = autoColor
-    ? (stringToColor(autoColor) as StatusVariant)
+  // Success, warning and danger hues are reserved for state. An identity such
+  // as a group or a channel ID must never look like an error by hash accident.
+  const isIdentity = Boolean(autoColor)
+  const computedVariant: StatusVariant = isIdentity
+    ? 'neutral'
     : (variant ?? 'neutral')
 
   const handleClick = (e: React.MouseEvent<HTMLSpanElement>) => {
@@ -189,7 +192,7 @@ export function StatusBadge({
               textSizeMap[size ?? 'sm'],
               type === 'underline' && 'border-b border-current pb-px'
             ),
-        textColorMap[computedVariant],
+        isIdentity ? 'text-foreground/80' : textColorMap[computedVariant],
         pulse && 'animate-pulse',
         copyable &&
           'cursor-copy hover:brightness-95 active:scale-95 dark:hover:brightness-110',

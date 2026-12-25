@@ -413,7 +413,9 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           })
         )
       : remainingFull
-  if (!balanceQueryable) {
+  // Zero is only a balance once the upstream has actually reported it.
+  const neverQueried = !channel.balance_updated_time && balance === 0 && !detail
+  if (!balanceQueryable || neverQueried) {
     remainingFull = '-'
     remainingDisplay = '-'
   } else if (
@@ -735,7 +737,7 @@ export function useChannelsColumns(
           const id = row.getValue('id') as number
           return <TableId value={sensitiveVisible ? id : SENSITIVE_MASK} />
         },
-        size: 80,
+        size: 64,
       },
       // Name column
       {
@@ -791,7 +793,7 @@ export function useChannelsColumns(
                   <TruncatedText
                     text={sensitiveVisible ? name : SENSITIVE_MASK}
                     className='font-medium'
-                    maxWidth='max-w-full'
+                    maxWidth='max-w-48'
                   />
                   {isPassThrough && (
                     <TooltipProvider delay={100}>
@@ -845,7 +847,7 @@ export function useChannelsColumns(
             </div>
           )
         },
-        size: 260,
+        size: 220,
         minSize: 200,
       },
 
@@ -988,7 +990,7 @@ export function useChannelsColumns(
           }
           return value.includes(String(row.getValue(id)))
         },
-        size: 220,
+        size: 160,
         enableSorting: false,
       },
 
@@ -1120,7 +1122,7 @@ export function useChannelsColumns(
           }
           return false
         },
-        size: 120,
+        size: 100,
         enableSorting: false,
       },
 
@@ -1179,7 +1181,7 @@ export function useChannelsColumns(
           const groupArray = parseGroupsList(group)
           return groupArray.some((g) => value.includes(g))
         },
-        size: 150,
+        size: 170,
         enableSorting: false,
       },
 
@@ -1213,7 +1215,7 @@ export function useChannelsColumns(
         header: t('Priority'),
         meta: { mobileHidden: true },
         cell: ({ row }) => <PriorityCell channel={row.original} />,
-        size: 100,
+        size: 92,
       },
 
       // Weight column
@@ -1222,16 +1224,8 @@ export function useChannelsColumns(
         header: t('Weight'),
         meta: { mobileHidden: true },
         cell: ({ row }) => <WeightCell channel={row.original} />,
-        size: 90,
+        size: 84,
         enableSorting: false,
-      },
-
-      // Balance column (Used/Remaining)
-      {
-        accessorKey: 'balance',
-        header: t('Used / Remaining'),
-        cell: ({ row }) => <BalanceCell channel={row.original} />,
-        size: 180,
       },
 
       // Response Time column
@@ -1249,11 +1243,19 @@ export function useChannelsColumns(
               variant={config.variant}
               size='sm'
               copyable={false}
-              className='-ml-1.5'
+              className='-ml-1.5 max-w-none'
             />
           )
         },
-        size: 110,
+        size: 104,
+      },
+
+      // Balance column (Used/Remaining)
+      {
+        accessorKey: 'balance',
+        header: t('Used / Remaining'),
+        cell: ({ row }) => <BalanceCell channel={row.original} />,
+        size: 170,
       },
 
       // Test Time column
@@ -1283,7 +1285,7 @@ export function useChannelsColumns(
                       variant='neutral'
                       size='sm'
                       copyable={false}
-                      className='-ml-1.5 cursor-pointer'
+                      className='-ml-1.5 max-w-none cursor-pointer'
                     />
                   }
                 />
@@ -1294,7 +1296,7 @@ export function useChannelsColumns(
             </TooltipProvider>
           )
         },
-        size: 120,
+        size: 110,
         enableSorting: false,
       },
 
