@@ -829,3 +829,34 @@ func TestAzureHostedWebSearch(t *testing.T) {
 		})
 	}
 }
+
+func TestSearchTerminalStatusAndActionRefineDoneItems(t *testing.T) {
+	old := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = old })
+	for _, tc := range []struct {
+		partial, final string
+		want           int
+	}{
+		{`"status":"completed"`, `"status":"completed","action":{"type":"open_page","url":"https://example.invalid"}`, 0},
+		{`"status":"searching"`, `"status":"completed","action":{"type":"search","query":"go"}`, 1},
+		{`"status":"completed","action":{"type":"open_page"}`, `"status":"completed","action":{}`, 0},
+		{`"status":"completed","action":{"type":"search"}`, `"status":"failed"`, 0},
+	} {
+		body := `data: {"type":"response.output_item.done","output_index":0,"item":{"id":"ws_1","type":"web_search_call",` + tc.partial + `}}
+
+data: {"type":"response.completed","response":{"id":"resp_1","object":"response","model":"gpt-5.1","status":"completed","output":[{"id":"ws_1","type":"web_search_call",` + tc.final + `}],"usage":{"input_tokens":4,"output_tokens":2,"total_tokens":6}}}
+
+data: [DONE]
+
+`
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("POST", "/v1/responses", nil)
+		info := &relaycommon.RelayInfo{RelayMode: relayconstant.RelayModeResponses, RelayFormat: types.RelayFormatOpenAIResponses, OriginModelName: "gpt-5.1", IsStream: true, DisablePing: true, ChannelMeta: &relaycommon.ChannelMeta{ChannelType: constant.ChannelTypeOpenAI, UpstreamModelName: "gpt-5.1"}, ResponsesUsageInfo: &relaycommon.ResponsesUsageInfo{BuiltInTools: map[string]*relaycommon.BuildInToolInfo{dto.BuildInToolWebSearch: {ToolName: dto.BuildInToolWebSearch}}}}
+		(&Adaptor{}).Init(info)
+		_, e := OaiResponsesStreamHandler(c, info, &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{"Content-Type": []string{"text/event-stream"}}})
+		require.Nil(t, e)
+		got := info.BuiltInTools[dto.BuildInToolWebSearch].CallCount
+		assert.Equal(t, tc.want, got, "done=%s terminal=%s", tc.partial, tc.final)
+	}
+}

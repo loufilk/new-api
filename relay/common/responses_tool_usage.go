@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 )
@@ -14,7 +15,8 @@ import (
 // stream items and the cumulative terminal output describe the same calls.
 type ResponsesToolUsageObserver struct {
 	info         *RelayInfo
-	seen         map[string]struct{}
+	seen         map[string]int // web search aliases point to their latest observation
+	searches     []dto.ResponsesOutput
 	images       ImageGenerationCallCounter
 	vendorItems  []dto.ResponsesOutput
 	vendorCounts map[string]int
@@ -22,7 +24,7 @@ type ResponsesToolUsageObserver struct {
 }
 
 func NewResponsesToolUsageObserver(info *RelayInfo) *ResponsesToolUsageObserver {
-	return &ResponsesToolUsageObserver{info: info, seen: make(map[string]struct{})}
+	return &ResponsesToolUsageObserver{info: info, seen: make(map[string]int)}
 }
 
 func (o *ResponsesToolUsageObserver) Observe(event *dto.ResponsesStreamResponse, raw []byte) {
@@ -88,11 +90,16 @@ func (o *ResponsesToolUsageObserver) observeItem(item *dto.ResponsesOutput, outp
 		}
 		aliases = append(aliases, fmt.Sprintf("%s:payload:%x", item.Type, sha256.Sum256(encoded)))
 	}
+	if item.Type == dto.BuildInCallWebSearchCall &&
+		(o.info.WebSearchBillingKey == dto.BuildInToolWebSearch || o.info.WebSearchBillingKey == dto.BuildInToolWebSearchPreview) {
+		o.observeSearch(item, aliases)
+		return
+	}
 	duplicate := false
 	for _, alias := range aliases {
 		_, seen := o.seen[alias]
 		duplicate = duplicate || seen
-		o.seen[alias] = struct{}{}
+		o.seen[alias] = 0
 	}
 	if duplicate {
 		return
@@ -109,10 +116,38 @@ func (o *ResponsesToolUsageObserver) observeItem(item *dto.ResponsesOutput, outp
 	case "failed", "cancelled", "canceled", "incomplete", "partial", "in_progress", "searching":
 		return
 	}
-	if item.Type == dto.BuildInCallWebSearchCall && !o.info.ShouldCountResponsesWebSearch(item) {
-		return
-	}
 	o.info.CountBillableToolCall(item.Type, item.Name)
+}
+
+// Compatible streams can fill in an action or correct a status in the
+// terminal output. Merge by ID first, then by position when an ID is absent.
+// A sparse terminal item must not erase an already known open_page action.
+func (o *ResponsesToolUsageObserver) observeSearch(item *dto.ResponsesOutput, aliases []string) {
+	index := len(o.searches)
+	for _, alias := range aliases {
+		if i, ok := o.seen[alias]; ok {
+			if id := o.searches[i].ID; id == "" || item.ID == "" || id == item.ID {
+				index = i
+				break
+			}
+		}
+	}
+	if index == len(o.searches) {
+		o.searches = append(o.searches, dto.ResponsesOutput{})
+	}
+	for _, alias := range aliases {
+		o.seen[alias] = index
+	}
+	search := &o.searches[index]
+	if item.ID != "" {
+		search.ID = item.ID
+	}
+	if strings.TrimSpace(item.Status) != "" {
+		search.Status = item.Status
+	}
+	if strings.TrimSpace(ojson.GetBytes(item.Action, "type").String()) != "" {
+		search.Action = item.Action
+	}
 }
 
 // Finish commits observed calls once. Vendor cumulative counts, including
@@ -122,6 +157,11 @@ func (o *ResponsesToolUsageObserver) Finish() {
 		return
 	}
 	o.finished = true
+	for i := range o.searches {
+		if o.info.ShouldCountResponsesWebSearch(&o.searches[i]) {
+			o.info.CountBillableToolCall(dto.BuildInCallWebSearchCall, "")
+		}
+	}
 	if len(o.vendorItems) > 0 {
 		body, err := common.Marshal(struct {
 			Output []dto.ResponsesOutput `json:"output"`

@@ -157,8 +157,8 @@ func (info *RelayInfo) WebSearchToolKey() string {
 	return key
 }
 
-// ShouldCountResponsesWebSearch filters actions before JSON and stream items
-// are deduplicated. Only the OpenAI adaptor selects these two billing keys.
+// ShouldCountResponsesWebSearch classifies the merged per-call evidence.
+// Only the OpenAI adaptor selects these two billing keys.
 func (info *RelayInfo) ShouldCountResponsesWebSearch(item *dto.ResponsesOutput) bool {
 	if info == nil || item == nil {
 		return false
