@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	stdbase64 "encoding/base64"
-	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -18,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	"github.com/QuantumNous/new-api/pkg/moneyport"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
@@ -38,7 +38,7 @@ type imageReservation struct {
 
 func (s *imageReservation) Reserve(quota int) error {
 	if quota > s.limit {
-		return errors.New("insufficient image quota")
+		return moneyport.ErrWalletInsufficientBalance
 	}
 	s.held = max(s.held, quota)
 	return nil
