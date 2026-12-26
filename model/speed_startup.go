@@ -39,7 +39,10 @@ func CheckSpeedBillingSchema(ctx context.Context, db *gorm.DB) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	for _, value := range []any{&SpeedBillingReceipt{}, &SpeedBillingUsageBucket{}} {
+	// Serving with an old token table would silently treat a configured
+	// daily limit as unlimited. Probe the new admission and audit tables
+	// before accepting ingress, without granting the runtime DDL rights.
+	for _, value := range []any{&SpeedBillingReceipt{}, &SpeedBillingUsageBucket{}, &Token{}, &TokenDailyUsage{}, &TokenDailyHold{}, &GroupKeyTransfer{}, &Channel{}, &TokenRoutingMetric{}} {
 		statement := &gorm.Statement{DB: db}
 		if err := statement.Parse(value); err != nil {
 			return err

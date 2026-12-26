@@ -766,8 +766,9 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 
 		TokenId:         common.GetContextKeyInt(c, constant.ContextKeyTokenId),
 		TokenKey:        common.GetContextKeyString(c, constant.ContextKeyTokenKey),
-		TokenDailyQuota: common.GetContextKeyInt(c, constant.ContextKeyTokenDailyQuota), TokenUnlimited: common.GetContextKeyBool(c, constant.ContextKeyTokenUnlimited),
-		TokenGroup: tokenGroup,
+		TokenDailyQuota: common.GetContextKeyInt(c, constant.ContextKeyTokenDailyQuota),
+		TokenUnlimited:  common.GetContextKeyBool(c, constant.ContextKeyTokenUnlimited),
+		TokenGroup:      tokenGroup,
 
 		isFirstResponse: true,
 		RelayMode:       relayconstant.Path2RelayMode(c.Request.URL.Path),
