@@ -49,9 +49,11 @@ function Figure(props: { label: string; value: ReactNode; note: ReactNode }) {
       <dd className='mt-1 truncate text-xl font-semibold tabular-nums'>
         {props.value}
       </dd>
-      <dd className='text-muted-foreground mt-1 truncate text-xs tabular-nums'>
-        {props.note}
-      </dd>
+      {props.note != null && (
+        <dd className='text-muted-foreground mt-1 truncate text-xs tabular-nums'>
+          {props.note}
+        </dd>
+      )}
     </div>
   )
 }
@@ -131,8 +133,6 @@ export function AdminOperationsPanel() {
     })
   }
   const attention = attentionItems(data)
-  const topUp = data.top_ups.find((entry) => entry.currency !== '')
-  const orders = data.top_ups.reduce((sum, entry) => sum + entry.orders, 0)
 
   function attentionItems(overview: AdminOverview): AttentionItem[] {
     const items: AttentionItem[] = []
@@ -222,16 +222,32 @@ export function AdminOperationsPanel() {
         <Figure
           label={t('Top-ups')}
           value={
-            topUp
-              ? formatMinorMoney(
-                  String(topUp.amount_minor),
-                  topUp.currency,
-                  topUp.exponent,
-                  locale
-                )
-              : formatNumber(orders, locale)
+            data.top_ups.length === 0
+              ? formatNumber(0, locale)
+              : data.top_ups.map((topUp) => (
+                  <span
+                    key={`${topUp.currency}-${topUp.exponent}`}
+                    className='mb-1 block break-words whitespace-normal last:mb-0'
+                  >
+                    {topUp.currency
+                      ? formatMinorMoney(
+                          String(topUp.amount_minor),
+                          topUp.currency,
+                          topUp.exponent,
+                          locale
+                        )
+                      : '—'}
+                    <span className='text-muted-foreground block text-xs font-normal'>
+                      {t('{{count}} orders', { count: topUp.orders })}
+                    </span>
+                  </span>
+                ))
           }
-          note={t('{{count}} orders', { count: orders })}
+          note={
+            data.top_ups.length === 0
+              ? t('{{count}} orders', { count: 0 })
+              : null
+          }
         />
         <Figure
           label={t('Error logs')}

@@ -35,9 +35,34 @@ type AdminArrears struct {
 
 func GetAdminUsageTotals(ctx context.Context, start, end int64) (AdminUsageTotals, error) {
 	var totals AdminUsageTotals
-	err := quotaDataReadTable(ctx).
-		Select("COALESCE(SUM(quota), 0) AS quota, COALESCE(SUM(count), 0) AS requests, COUNT(DISTINCT CASE WHEN count > 0 THEN user_id END) AS users").
-		Where("created_at >= ? AND created_at < ?", start, end).Scan(&totals).Error
+	if end <= start {
+		return totals, nil
+	}
+	available, err := SpeedBillingUsageAvailable(ctx)
+	if err != nil {
+		return totals, err
+	}
+	db := DB.WithContext(ctx)
+	// Legacy quota_data has hourly timestamps only. Compare completed hours
+	// on both days rather than including the rest of yesterday's last hour.
+	legacy := db.Table("quota_data").Select("user_id, quota, count AS calls").
+		Where("created_at >= ? AND created_at <= ?", start, end-3600)
+	rows := db.Table("(?) AS activity", legacy)
+	if available {
+		// Use one total bucket per user for complete 15-minute intervals.
+		// Only the two partial edges need receipts. Aggregate once across
+		// all sources so a user active in both is counted just once.
+		fullStart := min(end, start+(900-start%900)%900)
+		fullEnd := max(fullStart, end-end%900)
+		buckets := db.Table("speed_billing_usage_buckets").Select("user_id, quota, request_count AS calls").
+			Where("bucket_at >= ? AND bucket_at < ?", fullStart, fullEnd).
+			Where("token_id = 0 AND channel_id = 0 AND model_name = '' AND use_group = '' AND node_name = ''")
+		edges := db.Table("speed_billing_receipts").Select("user_id, quota, CASE WHEN adjustment THEN 0 ELSE 1 END AS calls").
+			Where("(created_at >= ? AND created_at < ?) OR (created_at >= ? AND created_at < ?)", start, fullStart, fullEnd, end)
+		rows = db.Table("(?) AS activity", db.Raw("? UNION ALL ? UNION ALL ?", legacy, buckets, edges))
+	}
+	err = rows.Select("COALESCE(SUM(quota), 0) AS quota, COALESCE(SUM(calls), 0) AS requests, COUNT(DISTINCT CASE WHEN calls > 0 THEN user_id END) AS users").
+		Scan(&totals).Error
 	return totals, err
 }
 

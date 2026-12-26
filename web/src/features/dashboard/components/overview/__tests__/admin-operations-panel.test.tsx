@@ -116,3 +116,15 @@ it('keeps the figures and offers no comparison when yesterday had no usage', asy
   expect(screen.getByText('7')).toBeVisible()
   expect(screen.getAllByText('No data for this time yesterday')).toHaveLength(3)
 })
+
+it('shows each top-up currency with its own order count', async () => {
+  await renderPanel({
+    top_ups: [
+      { currency: 'USD', exponent: 2, amount_minor: 1200, orders: 2 },
+      { currency: 'CNY', exponent: 2, amount_minor: 998800, orders: 1 },
+    ],
+  })
+  expect(screen.getByText(/USD/)).toHaveTextContent(/12\.00.*2 orders/)
+  expect(screen.getByText(/CNY/)).toHaveTextContent(/9,?988\.00.*1 order/)
+  expect(screen.queryByText('3 orders')).not.toBeInTheDocument()
+})
