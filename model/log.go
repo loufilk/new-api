@@ -615,6 +615,7 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 // UserId is an exact ID filter, independent of Username (both intersect).
 // Self endpoints bind UserId from authentication and omit Username/Channel.
 type LogFilter struct {
+	IncludeSelfCounts bool
 	// Only list requests may opt out of an exact count (total = -1).
 	SkipTotal         bool
 	Type              int
@@ -882,9 +883,11 @@ func streamLogs(tx *gorm.DB, order string, fn func(*Log) error) error {
 }
 
 type Stat struct {
-	Quota int `json:"quota"`
-	Rpm   int `json:"rpm"`
-	Tpm   int `json:"tpm"`
+	Requests int64 `json:"-"`
+	Errors   int64 `json:"-"`
+	Quota    int   `json:"quota"`
+	Rpm      int   `json:"rpm"`
+	Tpm      int   `json:"tpm"`
 }
 
 func SumUsedQuota(filter LogFilter) (Stat, error) {
@@ -917,7 +920,16 @@ func sumDisplayLogQuotaAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (s
 	// Preserve the existing usage-stat contract: consume rows only, irrespective
 	// of the displayed log type. All identity and request filters still apply.
 	filter.Type = LogTypeConsume
-	tx, err := filter.apply(db.Table("logs").Select("COALESCE(sum(quota), 0) quota"))
+	historical := db.Table("logs").Select("COALESCE(sum(quota), 0) quota")
+	if filter.IncludeSelfCounts && filter.UserId > 0 {
+		historical = historical.Select("COALESCE(sum(quota), 0) quota, count(*) AS requests, 0 AS errors")
+		if constant.ErrorLogEnabled {
+			filter.Type = LogTypeUnknown
+			historical = historical.Where("logs.type IN ?", []int{LogTypeConsume, LogTypeError}).Select(
+				"COALESCE(SUM(CASE WHEN logs.type = ? THEN quota ELSE 0 END), 0) AS quota, COUNT(CASE WHEN logs.type = ? THEN 1 END) AS requests, COUNT(CASE WHEN logs.type = ? THEN 1 END) AS errors", LogTypeConsume, LogTypeConsume, LogTypeError)
+		}
+	}
+	tx, err := filter.apply(historical)
 	if err != nil {
 		return stat, err
 	}
@@ -925,6 +937,7 @@ func sumDisplayLogQuotaAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (s
 	// RPM/TPM describe the rolling last minute, not the selected historical
 	// time range. Reuse the same identity/request filters for both queries.
 	rateFilter := filter
+	rateFilter.Type = LogTypeConsume
 	rateFilter.StartTimestamp = sampledAt.Add(-60 * time.Second).Unix()
 	rateFilter.EndTimestamp = 0
 	rpmTpmQuery, err := rateFilter.apply(db.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm"))
@@ -938,7 +951,7 @@ func sumDisplayLogQuotaAt(db *gorm.DB, filter LogFilter, sampledAt time.Time) (s
 	// index strategy separately for the historical and recent parts.
 	if common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
 		err := runLogAggregate(db, func(conn *gorm.DB) error {
-			return conn.Raw(`SELECT historical.quota, recent.rpm, recent.tpm
+			return conn.Raw(`SELECT historical.*, recent.rpm, recent.tpm
 				FROM (?) AS historical CROSS JOIN (?) AS recent`, tx, rpmTpmQuery).Scan(&stat).Error
 		})
 		if err != nil {

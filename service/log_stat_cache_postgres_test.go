@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -18,6 +19,9 @@ import (
 )
 
 func TestSelfLogStatPostgresQueryBudgetAndIsolation(t *testing.T) {
+	prev := constant.ErrorLogEnabled
+	constant.ErrorLogEnabled = false
+	t.Cleanup(func() { constant.ErrorLogEnabled = prev })
 	if !common.UsingLogDatabase(common.DatabaseTypePostgreSQL) {
 		t.Skip("requires disposable TEST_SERVICE_POSTGRES_DSN")
 	}
@@ -56,7 +60,8 @@ func TestSelfLogStatPostgresQueryBudgetAndIsolation(t *testing.T) {
 	const callback = "self_log_stat_count"
 	require.NoError(t, model.LOG_DB.Callback().Row().Before("gorm:row").Register(callback, func(*gorm.DB) { statements.Add(1) }))
 	t.Cleanup(func() { require.NoError(t, model.LOG_DB.Callback().Row().Remove(callback)) })
-	want := model.Stat{Quota: 30, Rpm: 2, Tpm: 24}
+	filter.IncludeSelfCounts = true
+	want := model.Stat{Requests: 2, Quota: 30, Rpm: 2, Tpm: 24}
 	for range 32 {
 		stat, err := model.SumUsedQuotaAt(model.LOG_DB, filter, time.Unix(now, 0))
 		require.NoError(t, err)
@@ -106,7 +111,7 @@ func TestSelfLogStatPostgresQueryBudgetAndIsolation(t *testing.T) {
 		alter(&other)
 		stat, err := GetSelfLogStat(context.Background(), other, common.RoleCommonUser, 86400, false)
 		require.NoError(t, err)
-		assert.Equal(t, model.Stat{Quota: 100, Rpm: 1, Tpm: 200}, stat)
+		assert.Equal(t, model.Stat{Requests: 1, Quota: 100, Rpm: 1, Tpm: 200}, stat)
 	}
 	assert.EqualValues(t, 6, statements.Swap(0), "every user/filter has its own cold snapshot")
 	// A new historical row cannot freeze rates for the historical TTL.
@@ -116,12 +121,12 @@ func TestSelfLogStatPostgresQueryBudgetAndIsolation(t *testing.T) {
 	clock.Store(now + 2)
 	stat, err = GetSelfLogStat(context.Background(), filter, common.RoleCommonUser, 86400, false)
 	require.NoError(t, err)
-	assert.Equal(t, model.Stat{Quota: 30, Rpm: 1, Tpm: 13}, stat)
+	assert.Equal(t, model.Stat{Requests: 2, Quota: 30, Rpm: 1, Tpm: 13}, stat)
 	assert.EqualValues(t, 1, statements.Swap(0), "only rolling rate SQL refreshes")
 	clock.Store(now + 6)
 	stat, err = GetSelfLogStat(context.Background(), filter, common.RoleCommonUser, 86400, false)
 	require.NoError(t, err)
-	assert.Equal(t, model.Stat{Quota: 45, Rpm: 1, Tpm: 13}, stat)
+	assert.Equal(t, model.Stat{Requests: 3, Quota: 45, Rpm: 1, Tpm: 13}, stat)
 	assert.EqualValues(t, 1, statements.Swap(0), "history expiry still uses one combined SQL")
 	// Same data, but a changed visibility policy must not reuse the old entry.
 	_, err = GetSelfLogStat(context.Background(), filter, common.RoleAdminUser, 86400, false)

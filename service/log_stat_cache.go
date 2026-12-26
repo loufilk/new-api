@@ -206,6 +206,7 @@ func GetSelfLogStat(ctx context.Context, filter model.LogFilter, role int, maxRa
 	if filter.UserId <= 0 || model.LOG_DB == nil {
 		return model.Stat{}, common.NewMessage("Unauthorized, invalid user info")
 	}
+	filter.IncludeSelfCounts = true
 	filter.Type, filter.SkipTotal = model.LogTypeConsume, false
 	keyFilter := filter
 	if defaultStart {
@@ -238,5 +239,5 @@ func GetSelfLogStat(ctx context.Context, filter model.LogFilter, role int, maxRa
 	if err != nil {
 		return model.Stat{}, err
 	}
-	return model.Stat{Quota: historical.Quota, Rpm: rates.Rpm, Tpm: rates.Tpm}, nil
+	return model.Stat{Requests: historical.Requests, Errors: historical.Errors, Quota: historical.Quota, Rpm: rates.Rpm, Tpm: rates.Tpm}, nil
 }

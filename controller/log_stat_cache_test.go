@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
@@ -25,6 +26,9 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	if dsn == "" {
 		t.Skip("requires disposable loopback AUDIT_POSTGRES_DSN")
 	}
+	previous := constant.ErrorLogEnabled
+	constant.ErrorLogEnabled = true
+	t.Cleanup(func() { constant.ErrorLogEnabled = previous })
 	gin.SetMode(gin.TestMode)
 	db, _ := newAuditTestDatabase(t, "postgres", dsn)
 	useLogExportDatabases(t, db, db, common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
@@ -32,6 +36,8 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	now := time.Now().Unix()
 	for _, row := range []model.Log{
 		{UserId: 701, Type: model.LogTypeConsume, CreatedAt: now - 500, Quota: 11},
+		{UserId: 701, Type: model.LogTypeError, CreatedAt: now - 510, Quota: 800},
+		{UserId: 701, Type: model.LogTypeError, CreatedAt: now - 5, PromptTokens: 100},
 		{UserId: 702, Type: model.LogTypeConsume, CreatedAt: now - 500, Quota: 29},
 		{UserId: 701, Type: model.LogTypeConsume, CreatedAt: now - 5, PromptTokens: 13},
 		{UserId: 702, Type: model.LogTypeConsume, CreatedAt: now - 5, PromptTokens: 17},
@@ -73,6 +79,16 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 		}
 		require.NoError(t, common.Unmarshal(result.response.Body.Bytes(), &body))
 		require.True(t, body.Success)
+		var counts struct {
+			Data struct {
+				Requests int
+				Errors   *int
+			}
+		}
+		require.NoError(t, common.Unmarshal(result.response.Body.Bytes(), &counts))
+		require.Equal(t, 1, counts.Data.Requests)
+		require.NotNil(t, counts.Data.Errors)
+		require.Equal(t, 702-result.id, *counts.Data.Errors)
 		want := model.Stat{Quota: 11, Rpm: 1, Tpm: 13}
 		if result.id == 702 {
 			want = model.Stat{Quota: 29, Rpm: 1, Tpm: 17}
@@ -101,6 +117,9 @@ func TestSelfLogStatHTTPPostgres(t *testing.T) {
 	assert.Equal(t, false, denied["success"])
 	assert.NotContains(t, denied, "data")
 	assert.Zero(t, statements.Load(), "range-policy validation runs before a warm cache hit")
+	constant.ErrorLogEnabled = false
+	disabled := usageLogRequest(GetLogsSelfStat, 701, "", query)
+	require.Contains(t, disabled.Body.String(), `"errors":null`)
 }
 
 func TestSelfLogStatRangeOverflow(t *testing.T) {

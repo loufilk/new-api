@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
@@ -322,10 +323,15 @@ func GetLogsSelfStat(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	var failures *int64
+	if constant.ErrorLogEnabled {
+		failures = &quotaNum.Errors
+	}
 	c.JSON(200, gin.H{
 		"success": true,
 		"message": "",
 		"data": gin.H{
+			"requests": quotaNum.Requests, "errors": failures,
 			"quota": quotaNum.Quota,
 			"rpm":   quotaNum.Rpm,
 			"tpm":   quotaNum.Tpm,

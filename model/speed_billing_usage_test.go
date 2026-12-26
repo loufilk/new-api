@@ -83,6 +83,17 @@ func TestSpeedBillingUsagePostgresProjectionAndExactStatistics(t *testing.T) {
 	stat, err = SumUsedQuotaAt(LOG_DB.WithContext(t.Context()), filter, time.Unix(base+920, 0))
 	require.NoError(t, err)
 	require.Equal(t, Stat{Quota: 117, Rpm: 1, Tpm: 30}, stat)
+	// Reconstruct successful requests from receipts and complete buckets.
+	// Refunds and the now-pruned duplicate display rows must not count.
+	filter.IncludeSelfCounts = true
+	stat, err = SumUsedQuotaAt(LOG_DB.WithContext(t.Context()), filter, time.Unix(base+920, 0))
+	require.NoError(t, err)
+	require.EqualValues(t, 4, stat.Requests)
+	edgeFilter := filter
+	edgeFilter.StartTimestamp, edgeFilter.EndTimestamp = base+2, base+900
+	edgeStat, err := SumUsedQuotaAt(LOG_DB.WithContext(t.Context()), edgeFilter, time.Unix(base+920, 0))
+	require.NoError(t, err)
+	require.EqualValues(t, 1, edgeStat.Requests)
 	// Historical token-name and request filters retain their log-only meaning.
 	filter.RequestId = first.RequestID
 	stat, err = SumUsedQuotaAt(LOG_DB.WithContext(t.Context()), filter, time.Unix(base+920, 0))
