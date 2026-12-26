@@ -10287,6 +10287,7 @@
     "Save {{count}} rates": "Enregistrer {{count}} tarifs",
     "Search by username or user ID to add": "Rechercher un nom ou un ID à ajouter",
     "Show or hide a group for accounts in another group. Groups for authorized accounts only are not affected.": "Affiche ou masque un groupe pour les comptes d'un autre groupe. Les groupes réservés aux comptes autorisés ne sont pas concernés.",
+    "Show health to visitors": "Afficher l’état du service aux visiteurs",
     "Show to visitors": "Afficher aux visiteurs",
     "Shows the group ID when empty": "Vide : affiche l'identifiant",
     "Special rates between groups": "Tarifs spéciaux entre groupes",

@@ -186,3 +186,97 @@ it('does not throw away unsaved edits when the panel is closed', async () => {
     'GPT main!'
   )
 })
+
+it('keeps health private when only the public name changes', async () => {
+  const server = {
+    groups: groupsData({
+      public_lines: {
+        'gpt-main': {
+          label: 'Listed',
+          representative_model: 'model-test',
+          publish_health: false,
+        },
+      },
+    }),
+  }
+  const { user, drawer, put } = await openGroup('^GPT main', server)
+  await user.type(drawer.getByRole('textbox', { name: 'Public name' }), ' 2')
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  expect(put).toHaveBeenLastCalledWith(
+    '/api/option/public-model-lines',
+    expect.objectContaining({
+      groups: {
+        'gpt-main': expect.objectContaining({
+          representative_model: 'model-test',
+          publish_health: false,
+        }),
+      },
+    })
+  )
+})
+
+it.each([true, false])(
+  'can change health visibility from %s without editing the model',
+  async (published) => {
+    const { user, put, drawer } = await openGroup('^GPT main', {
+      groups: groupsData({
+        public_lines: {
+          'gpt-main': {
+            label: 'Listed',
+            representative_model: 'model-test',
+            publish_health: published,
+          },
+        },
+      }),
+    })
+    const toggle = drawer.getByRole('switch', {
+      name: 'Show health to visitors',
+    })
+    if (published) expect(toggle).toBeChecked()
+    else expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+    expect(put).toHaveBeenLastCalledWith(
+      '/api/option/public-model-lines',
+      expect.objectContaining({
+        groups: {
+          'gpt-main': expect.objectContaining({
+            representative_model: 'model-test',
+            publish_health: !published,
+          }),
+        },
+      })
+    )
+  }
+)
+
+it('requires a model and an explicit choice before displaying health to visitors', async () => {
+  const { user, drawer, put } = await openGroup('^GPT main')
+  await user.click(drawer.getByRole('switch', { name: 'Show to visitors' }))
+  const toggle = drawer.getByRole('switch', { name: 'Show health to visitors' })
+  expect(toggle).toHaveAttribute('aria-disabled', 'true')
+  await user.click(toggle)
+  expect(toggle).not.toBeChecked()
+  await user.type(
+    drawer.getByRole('textbox', { name: 'Public name' }),
+    'Listed'
+  )
+  await user.type(
+    drawer.getByRole('textbox', { name: 'Health measured on model' }),
+    'model-test'
+  )
+  expect(toggle).not.toHaveAttribute('aria-disabled', 'true')
+  expect(toggle).not.toBeChecked()
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  expect(put).toHaveBeenLastCalledWith(
+    '/api/option/public-model-lines',
+    expect.objectContaining({
+      groups: {
+        'gpt-main': expect.objectContaining({ publish_health: false }),
+      },
+    })
+  )
+})

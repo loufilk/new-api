@@ -10287,6 +10287,7 @@
     "Save {{count}} rates": "{{count}} 件の倍率を保存",
     "Search by username or user ID to add": "ユーザー名または ID で検索して追加",
     "Show or hide a group for accounts in another group. Groups for authorized accounts only are not affected.": "あるグループのアカウントに、別のグループを表示または非表示にします。「許可したアカウントのみ」のグループには影響しません。",
+    "Show health to visitors": "稼働状況を訪問者に表示",
     "Show to visitors": "訪問者に表示",
     "Shows the group ID when empty": "空欄ならグループ ID を表示",
     "Special rates between groups": "グループ間の特別倍率",

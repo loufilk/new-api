@@ -10317,6 +10317,7 @@
     "Save {{count}} rates": "儲存 {{count}} 項倍率",
     "Search by username or user ID to add": "搜尋使用者名稱或 ID 來新增",
     "Show or hide a group for accounts in another group. Groups for authorized accounts only are not affected.": "讓某個分組的使用者額外看到或看不到另一個分組。「僅授權使用者」的分組不受影響。",
+    "Show health to visitors": "向訪客顯示健康度",
     "Show to visitors": "對訪客公開",
     "Shows the group ID when empty": "留空則顯示分組識別碼",
     "Special rates between groups": "跨分組特價",

@@ -22,7 +22,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
 
 import { GroupAccounts } from '../group-accounts'
-import { groupsData, renderSettings, serve } from './fixtures'
+import { group, conflict, groupsData, renderSettings, serve } from './fixtures'
 
 afterEach(() => {
   cleanup()
@@ -123,3 +123,44 @@ it('an invalid rate cannot be saved', async () => {
   expect(await rate('GPT main')).toBeInvalid()
   expect(drawer.getByRole('button', { name: 'Save' })).toBeDisabled()
 })
+
+it.each([
+  { change: 'revocation', edit: 'Second', latest: [], expected: ['second'] },
+  {
+    change: 'grant',
+    edit: 'Private line',
+    latest: ['private', 'second'],
+    expected: ['second'],
+  },
+])(
+  'keeps another administrator’s $change when retrying an edit to $edit',
+  async ({ edit, latest, expected }) => {
+    const groups = groupsData()
+    groups.groups.push(group('second', { label: 'Second', access: 'granted' }))
+    const server = { groups, other: accountState({}, 1) }
+    const { user, drawer } = await openAlice(server)
+    await user.click(await drawer.findByRole('checkbox', { name: edit }))
+    const put = vi
+      .spyOn(api, 'put')
+      .mockImplementationOnce(async () => {
+        server.other['/api/option/group-entitlements/11'] = {
+          revision: 8,
+          groups: latest,
+        }
+        throw conflict
+      })
+      .mockResolvedValue({ data: { success: true, data: { revision: 9 } } })
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    await drawer.findByText(/This account changed while you were editing/)
+    expect(
+      drawer.getByRole('checkbox', { name: 'Private line' })
+    ).not.toBeChecked()
+    expect(drawer.getByRole('checkbox', { name: 'Second' })).toBeChecked()
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+    expect(put).toHaveBeenLastCalledWith('/api/option/group-entitlements/11', {
+      revision: 8,
+      groups: expected,
+    })
+  }
+)

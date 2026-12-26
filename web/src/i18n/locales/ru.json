@@ -10287,6 +10287,7 @@
     "Save {{count}} rates": "Сохранить коэффициенты: {{count}}",
     "Search by username or user ID to add": "Найдите по имени или ID, чтобы добавить",
     "Show or hide a group for accounts in another group. Groups for authorized accounts only are not affected.": "Показать или скрыть группу для аккаунтов другой группы. На группы только для аккаунтов с доступом не влияет.",
+    "Show health to visitors": "Показывать гостям состояние сервиса",
     "Show to visitors": "Показывать гостям",
     "Shows the group ID when empty": "Пусто — показывать ID группы",
     "Special rates between groups": "Особые коэффициенты между группами",

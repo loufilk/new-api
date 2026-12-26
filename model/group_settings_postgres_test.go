@@ -123,10 +123,14 @@ func testGroupSettings(t *testing.T) {
 	require.Contains(t, groups, "spare")
 	assert.Equal(t, "Spare", groups["spare"].Label, "a refused deletion keeps the group's settings")
 	require.NoError(t, DB.Unscoped().Delete(&token).Error)
+	// The same inter-group rate may be present under both supported option keys.
+	// Removing its last usage should clear both names in one transaction.
+	seedGroupRenameOption(t, "group_ratio_setting.group_group_ratio", option("GroupGroupRatio"))
 
 	next, err = DeleteGroupSettings(ctx, next, "spare", identity)
 	require.NoError(t, err)
 	groups, revision = read()
+	assert.JSONEq(t, option("GroupGroupRatio"), option("group_ratio_setting.group_group_ratio"))
 	assert.NotContains(t, groups, "spare")
 	assert.Equal(t, next, revision)
 	assert.JSONEq(t, `{"default":{"line":0.07}}`, option("GroupGroupRatio"))

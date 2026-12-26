@@ -10287,6 +10287,7 @@
     "Save {{count}} rates": "Lưu {{count}} hệ số",
     "Search by username or user ID to add": "Tìm theo tên hoặc ID để thêm",
     "Show or hide a group for accounts in another group. Groups for authorized accounts only are not affected.": "Hiện hoặc ẩn một nhóm với tài khoản thuộc nhóm khác. Nhóm chỉ dành cho tài khoản được phép không bị ảnh hưởng.",
+    "Show health to visitors": "Hiển thị tình trạng dịch vụ cho khách",
     "Show to visitors": "Hiện cho khách",
     "Shows the group ID when empty": "Để trống sẽ hiện ID nhóm",
     "Special rates between groups": "Hệ số đặc biệt giữa các nhóm",

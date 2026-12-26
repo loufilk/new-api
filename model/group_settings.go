@@ -437,6 +437,9 @@ func DeleteGroupSettings(ctx context.Context, revision int64, name string, ident
 		if err != nil {
 			return err
 		}
+		// Check the same post-delete values that updateGroupSettings will
+		// persist, including both legacy rate aliases.
+		synchronizeGroupOptionAliases(current, effective)
 		for key, value := range current {
 			if _, changed := effective[key]; !changed {
 				effective[key] = value
@@ -446,7 +449,6 @@ func DeleteGroupSettings(ctx context.Context, revision int64, name string, ident
 		if err != nil {
 			return err
 		}
-		delete(effective, "group_ratio_setting.group_ratio")
 		referenced, err := groupRenameNameStillReferenced(tx, name, effective, "GroupRatio", autoRefs)
 		if err != nil {
 			return err

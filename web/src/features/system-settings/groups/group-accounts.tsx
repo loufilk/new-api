@@ -211,12 +211,21 @@ function AccountDrawer(props: {
   const { t } = useTranslation()
   const client = useQueryClient()
   const query = useAccountGroups(props.account.id)
-  const [draftGrants, setDraftGrants] = useState<string[]>()
+  const [grantEdits, setGrantEdits] = useState(new Map<string, boolean>())
   const [draftRates, setDraftRates] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
 
   const saved = query.data
-  const grants = draftGrants ?? saved?.grants.groups ?? []
+  // The API replaces the entire list. Reapply only the checkboxes this
+  // administrator changed to the grants belonging to the latest revision.
+  const grants = new Set(saved?.grants.groups)
+  let grantsChanged = false
+  for (const [name, checked] of grantEdits) {
+    if (grants.has(name) === checked) continue
+    grantsChanged = true
+    if (checked) grants.add(name)
+    else grants.delete(name)
+  }
   const rules = new Map(
     saved?.rates.rules.map(({ group, ratio }) => [group, String(ratio)])
   )
@@ -233,11 +242,8 @@ function AccountDrawer(props: {
   const priced = props.data.groups.filter(
     ({ name, access }) =>
       rules.has(name) ||
-      (access === 'granted' ? grants.includes(name) : inherited.has(name))
+      (access === 'granted' ? grants.has(name) : inherited.has(name))
   )
-  const grantsChanged =
-    saved !== undefined &&
-    [...grants].sort().join('\n') !== [...saved.grants.groups].sort().join('\n')
   const rateChanges = Object.entries(draftRates).filter(
     ([group, value]) => value.trim() !== (rules.get(group) ?? '')
   )
@@ -251,8 +257,11 @@ function AccountDrawer(props: {
       if (grantsChanged) {
         await saveAccountGrants(props.account.id, {
           revision: saved.grants.revision,
-          groups: grants,
+          groups: [...grants],
         })
+        // A subsequent rate write may fail. Do not replay accepted grants
+        // against a newer revision when retrying that rate.
+        setGrantEdits(new Map())
       }
       let revision = saved.rates.revision
       for (const [group, value] of rateChanges) {
@@ -325,14 +334,19 @@ function AccountDrawer(props: {
                     className='flex cursor-pointer items-center gap-2 text-sm'
                   >
                     <Checkbox
-                      checked={grants.includes(group.name)}
-                      onCheckedChange={(checked) =>
-                        setDraftGrants(
-                          checked
-                            ? [...grants, group.name]
-                            : grants.filter((name) => name !== group.name)
-                        )
-                      }
+                      checked={grants.has(group.name)}
+                      disabled={save.isPending || query.isFetching}
+                      onCheckedChange={(checked) => {
+                        const next = new Map(grantEdits)
+                        if (
+                          checked === saved.grants.groups.includes(group.name)
+                        ) {
+                          next.delete(group.name)
+                        } else {
+                          next.set(group.name, checked)
+                        }
+                        setGrantEdits(next)
+                      }}
                     />
                     {group.label || group.name}
                   </label>

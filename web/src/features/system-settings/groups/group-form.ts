@@ -62,6 +62,7 @@ export function createGroupSchema(
       visitors: z.boolean(),
       visitor_name: z.string().max(64),
       visitor_model: z.string().max(128),
+      publish_health: z.boolean(),
       accounts: z.array(z.object({ id: z.number(), username: z.string() })),
     })
     .superRefine((value, context) => {
@@ -128,6 +129,7 @@ export function toFormValues(
     visitors: Boolean(line),
     visitor_name: line?.label ?? '',
     visitor_model: line?.representative_model ?? '',
+    publish_health: line?.publish_health ?? false,
     accounts,
   }
 }
@@ -157,6 +159,6 @@ export function toPublicLine(values: GroupFormValues): PublicLine | undefined {
     sort_order: values.sort_order,
     badges: values.badges as PublicLine['badges'],
     representative_model: model,
-    publish_health: model !== '',
+    publish_health: values.publish_health && model !== '',
   }
 }

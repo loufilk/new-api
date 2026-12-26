@@ -60,6 +60,7 @@ import { groupCatalogBadges } from '@/features/pricing/lib/group-catalog-badges'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
+import { SettingsSwitchField } from '../components/settings-form-layout'
 import {
   AccountChips,
   AccountPicker,
@@ -141,6 +142,7 @@ export function GroupDrawer(props: GroupDrawerProps) {
         dirtyFields.visitors ||
         dirtyFields.visitor_name ||
         dirtyFields.visitor_model ||
+        dirtyFields.publish_health ||
         (published && (dirtyFields.sort_order || dirtyFields.badges))
       // Closing a group to the public already withdraws its visitor listing.
       if (!lineChanged || next.access !== 'everyone') return true
@@ -582,6 +584,22 @@ export function GroupDrawer(props: GroupDrawerProps) {
                               />
                             </FormControl>
                           </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name='publish_health'
+                        render={({ field }) => (
+                          <SettingsSwitchField
+                            className='sm:col-span-2'
+                            controlId={`${formId}-publish-health`}
+                            label={t('Show health to visitors')}
+                            checked={
+                              field.value && !!values.visitor_model?.trim()
+                            }
+                            disabled={!values.visitor_model?.trim()}
+                            onCheckedChange={field.onChange}
+                          />
                         )}
                       />
                     </div>
