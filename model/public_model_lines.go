@@ -152,8 +152,7 @@ func UpdatePublicModelLines(ctx context.Context, revision int64, requested map[s
 	if revision < 0 || requested == nil || len(requested) > maxPublicModelLines {
 		return nil, ErrInvalidPublicModelLines
 	}
-	groups := make(map[string]PublicModelLineRecord, len(requested))
-	seenLabels := make(map[string]bool, len(requested))
+	var groups map[string]PublicModelLineRecord
 	var version int64
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockGroupNamespace(tx); err != nil {
@@ -169,75 +168,8 @@ func UpdatePublicModelLines(ctx context.Context, revision int64, requested map[s
 		if err != nil {
 			return err
 		}
-		if len(requested) > 0 {
-			ratios, err := groupRatioKeysTx(tx)
-			if err != nil {
-				return err
-			}
-			visibility, err := lockAndLoadGroupRenameOptions(tx, []string{"UserUsableGroups", "group_ratio_setting.group_special_usable_group"})
-			if err != nil {
-				return err
-			}
-			usable := setting.GetUserUsableGroupsCopy()
-			if raw := visibility["UserUsableGroups"]; raw != "" {
-				usable = make(map[string]string)
-				if err := common.UnmarshalJsonStr(raw, &usable); err != nil {
-					return ErrInvalidPublicModelLines
-				}
-			}
-			var rules map[string]map[string]string
-			if raw := visibility["group_ratio_setting.group_special_usable_group"]; raw != "" {
-				if err := common.UnmarshalJsonStr(raw, &rules); err != nil {
-					return ErrInvalidPublicModelLines
-				}
-			}
-			restricted := publicLineRestrictedGroups(rules)
-			catalog, err := readGroupCatalogTx(tx)
-			if err != nil {
-				return err
-			}
-			internalLabels := make(map[string]bool, len(ratios))
-			for name := range ratios {
-				internalLabels[strings.ToLower(name)] = true
-			}
-			now := time.Now().Unix()
-			for group, item := range requested {
-				if old := previous[group]; old.ID != "" && item.Equal(old.PublicModelLineSettings) {
-					seenLabels[strings.ToLower(item.Label)] = true
-				}
-			}
-			for group, item := range requested {
-				item.Label = strings.TrimSpace(item.Label)
-				item.RepresentativeModel = strings.TrimSpace(item.RepresentativeModel)
-				label := strings.ToLower(item.Label)
-				old := previous[group]
-				if old.ID != "" && requested[group].Equal(old.PublicModelLineSettings) {
-					groups[group] = old
-					continue
-				}
-				if !eligiblePublicLineGroup(group, ratios, usable, catalog[group].Exclusive, restricted) ||
-					!validPublicModelLineSettings(item) || internalLabels[label] || seenLabels[label] {
-					return ErrInvalidPublicModelLines
-				}
-				seenLabels[label] = true
-				if old.ID == "" {
-					var id [16]byte
-					if _, err := rand.Read(id[:]); err != nil {
-						return err
-					}
-					old.ID = "line-" + hex.EncodeToString(id[:])
-					old.PublishedAt = now
-				}
-				if !item.PublishHealth {
-					old.ObservedSince = 0
-				} else if !old.PublishHealth || old.RepresentativeModel != item.RepresentativeModel {
-					old.ObservedSince = max(now, old.ObservedSince+1)
-				}
-				old.PublicModelLineSettings = item
-				groups[group] = old
-			}
-		}
-		if err := writeGroupCatalogSidecarTx(tx, publicModelLinesOptionKey, groups); err != nil {
+		groups, err = replacePublicLinesTx(tx, previous, requested)
+		if err != nil {
 			return err
 		}
 		version, err = bumpGroupConfigVersionTx(tx)
@@ -248,6 +180,87 @@ func UpdatePublicModelLines(ctx context.Context, revision int64, requested map[s
 	}
 	commitGroupCatalogVersion(version)
 	return &PublicModelLineConfig{Revision: version, Groups: groups}, nil
+}
+
+// The caller owns the group namespace lock, authorization and revision.
+func replacePublicLinesTx(tx *gorm.DB, previous map[string]PublicModelLineRecord, requested map[string]PublicModelLineSettings) (map[string]PublicModelLineRecord, error) {
+	if len(requested) > maxPublicModelLines {
+		return nil, ErrInvalidPublicModelLines
+	}
+	groups := make(map[string]PublicModelLineRecord, len(requested))
+	seenLabels := make(map[string]bool, len(requested))
+	if len(requested) > 0 {
+		ratios, err := groupRatioKeysTx(tx)
+		if err != nil {
+			return nil, err
+		}
+		visibility, err := lockAndLoadGroupRenameOptions(tx, []string{"UserUsableGroups", "group_ratio_setting.group_special_usable_group"})
+		if err != nil {
+			return nil, err
+		}
+		usable := setting.GetUserUsableGroupsCopy()
+		if raw := visibility["UserUsableGroups"]; raw != "" {
+			usable = make(map[string]string)
+			if err := common.UnmarshalJsonStr(raw, &usable); err != nil {
+				return nil, ErrInvalidPublicModelLines
+			}
+		}
+		var rules map[string]map[string]string
+		if raw := visibility["group_ratio_setting.group_special_usable_group"]; raw != "" {
+			if err := common.UnmarshalJsonStr(raw, &rules); err != nil {
+				return nil, ErrInvalidPublicModelLines
+			}
+		}
+		restricted := publicLineRestrictedGroups(rules)
+		catalog, err := readGroupCatalogTx(tx)
+		if err != nil {
+			return nil, err
+		}
+		internalLabels := make(map[string]bool, len(ratios))
+		for name := range ratios {
+			internalLabels[strings.ToLower(name)] = true
+		}
+		now := time.Now().Unix()
+		for group, item := range requested {
+			if old := previous[group]; old.ID != "" && item.Equal(old.PublicModelLineSettings) {
+				seenLabels[strings.ToLower(item.Label)] = true
+			}
+		}
+		for group, item := range requested {
+			item.Label = strings.TrimSpace(item.Label)
+			item.RepresentativeModel = strings.TrimSpace(item.RepresentativeModel)
+			label := strings.ToLower(item.Label)
+			old := previous[group]
+			if old.ID != "" && requested[group].Equal(old.PublicModelLineSettings) {
+				groups[group] = old
+				continue
+			}
+			if !eligiblePublicLineGroup(group, ratios, usable, catalog[group].Exclusive, restricted) ||
+				!validPublicModelLineSettings(item) || internalLabels[label] || seenLabels[label] {
+				return nil, ErrInvalidPublicModelLines
+			}
+			seenLabels[label] = true
+			if old.ID == "" {
+				var id [16]byte
+				if _, err := rand.Read(id[:]); err != nil {
+					return nil, err
+				}
+				old.ID = "line-" + hex.EncodeToString(id[:])
+				old.PublishedAt = now
+			}
+			if !item.PublishHealth {
+				old.ObservedSince = 0
+			} else if !old.PublishHealth || old.RepresentativeModel != item.RepresentativeModel {
+				old.ObservedSince = max(now, old.ObservedSince+1)
+			}
+			old.PublicModelLineSettings = item
+			groups[group] = old
+		}
+	}
+	if err := writeGroupCatalogSidecarTx(tx, publicModelLinesOptionKey, groups); err != nil {
+		return nil, err
+	}
+	return groups, nil
 }
 
 // Retire a publication when a group ceases to be the same generally available

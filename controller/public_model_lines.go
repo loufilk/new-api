@@ -65,14 +65,33 @@ func PutPublicModelLineSettings(c *gin.Context) {
 			changed = append(changed, group)
 		}
 	}
+	if !validatePublicLineModels(c, changed, request.Groups) {
+		return
+	}
+	result, err := model.UpdatePublicModelLines(c.Request.Context(), *request.Revision, request.Groups, identity)
+	if err == model.ErrInvalidPublicModelLines {
+		common.ApiErrorStatus(c, http.StatusBadRequest, err)
+		return
+	}
+	if err != nil {
+		groupCatalogError(c, err)
+		return
+	}
+	recordManageAudit(c, "option.public_model_lines.update", map[string]any{"revision": result.Revision, "count": len(result.Groups)})
+	common.ApiSuccess(c, result)
+}
+
+// Both the standalone editor and the group drawer must check the live
+// channel/model set before publishing a line.
+func validatePublicLineModels(c *gin.Context, changed []string, entries map[string]model.PublicModelLineSettings) bool {
 	liveModels, err := model.LivePublicLineModelMembership(c.Request.Context(), changed)
 	if err != nil {
 		groupConfigReadFailure(c)
-		return
+		return false
 	}
 	snapshot := model.GetPricingCatalogSnapshot()
 	for _, group := range changed {
-		entry := request.Groups[group]
+		entry := entries[group]
 		alias := map[string]string{group: group}
 		foundModel, foundRepresentative := false, entry.RepresentativeModel == ""
 		for _, row := range snapshot.Rows {
@@ -93,18 +112,8 @@ func PutPublicModelLineSettings(c *gin.Context) {
 		}
 		if !foundModel || !foundRepresentative {
 			common.ApiErrorStatus(c, http.StatusBadRequest, model.ErrInvalidPublicModelLines)
-			return
+			return false
 		}
 	}
-	result, err := model.UpdatePublicModelLines(c.Request.Context(), *request.Revision, request.Groups, identity)
-	if err == model.ErrInvalidPublicModelLines {
-		common.ApiErrorStatus(c, http.StatusBadRequest, err)
-		return
-	}
-	if err != nil {
-		groupCatalogError(c, err)
-		return
-	}
-	recordManageAudit(c, "option.public_model_lines.update", map[string]any{"revision": result.Revision, "count": len(result.Groups)})
-	common.ApiSuccess(c, result)
+	return true
 }

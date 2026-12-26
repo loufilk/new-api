@@ -70,7 +70,6 @@ import {
   isGroupConflict,
   refreshGroups,
   saveGroup,
-  savePublicLines,
   type GroupsData,
 } from './api'
 import {
@@ -120,6 +119,14 @@ export function GroupDrawer(props: GroupDrawerProps) {
   })
   const { isDirty, dirtyFields } = form.formState
   const values = useWatch({ control: form.control }) as GroupFormValues
+  const sources = data.visibility_grants?.[values.name] ?? []
+  const visibilityNote =
+    values.access === 'assigned' && Array.isArray(sources) && sources.length > 0
+      ? t(
+          'Visibility rules also allow accounts in {{groups}} to use this group.',
+          { groups: sources.join(', ') }
+        )
+      : null
   const accessChanged = !creating && values.access !== group?.access
   const title = group?.label || props.name || ''
 
@@ -129,14 +136,6 @@ export function GroupDrawer(props: GroupDrawerProps) {
       const before = new Set(props.accounts.map(({ id }) => id))
       const after = new Set(next.accounts.map(({ id }) => id))
       const granted = next.access === 'granted'
-      const revision = await saveGroup({
-        ...settings,
-        revision: data.revision,
-        create: creating,
-        grant_users: granted ? [...after].filter((id) => !before.has(id)) : [],
-        revoke_users: granted ? [...before].filter((id) => !after.has(id)) : [],
-      })
-      const line = toPublicLine(next)
       const published = data.public_lines[settings.name]
       const lineChanged =
         dirtyFields.visitors ||
@@ -144,41 +143,22 @@ export function GroupDrawer(props: GroupDrawerProps) {
         dirtyFields.visitor_model ||
         dirtyFields.publish_health ||
         (published && (dirtyFields.sort_order || dirtyFields.badges))
-      // Closing a group to the public already withdraws its visitor listing.
-      if (!lineChanged || next.access !== 'everyone') return true
-      const { [settings.name]: _, ...others } = data.public_lines
-      const lines = line ? { ...others, [settings.name]: line } : others
-      try {
-        await savePublicLines({
-          revision,
-          groups: Object.fromEntries(
-            Object.entries(lines).map(([name, item]) => [
-              name,
-              {
-                label: item.label,
-                sort_order: item.sort_order,
-                badges: item.badges,
-                representative_model: item.representative_model,
-                publish_health: item.publish_health,
-              },
-            ])
-          ),
-        })
-        return true
-      } catch {
-        return false
-      }
+      const line = lineChanged ? toPublicLine(next) : undefined
+      return saveGroup({
+        ...settings,
+        revision: data.revision,
+        create: creating,
+        grant_users: granted ? [...after].filter((id) => !before.has(id)) : [],
+        revoke_users: granted ? [...before].filter((id) => !after.has(id)) : [],
+        ...(line && { public_line: line }),
+        ...(published &&
+          next.access === 'everyone' &&
+          !next.visitors && { unpublish: true }),
+      })
     },
-    onSuccess: async (visitorsSaved) => {
+    onSuccess: async () => {
       await refreshGroups(client)
-      if (visitorsSaved) toast.success(t('Group saved.'))
-      else {
-        toast.error(
-          t(
-            'The group was saved, but it is not shown to visitors. The public name must be unique and the model must be available in this group.'
-          )
-        )
-      }
+      toast.success(t('Group saved.'))
       props.onClose()
     },
     onError: async (error) => {
@@ -235,7 +215,7 @@ export function GroupDrawer(props: GroupDrawerProps) {
       value: 'assigned',
       label: t('Not selectable'),
       description: t(
-        'Only accounts whose own group is this one can use it, for example after buying a plan.'
+        'Accounts in this group can use it. Visibility exceptions still apply.'
       ),
     },
   ] as const
@@ -397,6 +377,11 @@ export function GroupDrawer(props: GroupDrawerProps) {
                   </FormItem>
                 )}
               />
+              {visibilityNote && (
+                <Alert>
+                  <AlertDescription>{visibilityNote}</AlertDescription>
+                </Alert>
+              )}
               {values.access === 'granted' && (
                 <FormField
                   control={form.control}
@@ -640,10 +625,18 @@ export function GroupDrawer(props: GroupDrawerProps) {
                 })}
               </p>
             )}
-            {group?.access === 'granted' && props.accounts.length > 0 && (
+            {visibilityNote && <p>{visibilityNote}</p>}
+            {group?.access === 'granted' && !usage && (
+              <p>
+                {t(
+                  'All authorizations will be removed. The total is unavailable.'
+                )}
+              </p>
+            )}
+            {group?.access === 'granted' && usage && usage.grants > 0 && (
               <p>
                 {t('Authorizations that will be removed: {{count}}', {
-                  count: props.accounts.length,
+                  count: usage.grants,
                 })}
               </p>
             )}

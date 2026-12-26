@@ -164,3 +164,31 @@ it.each([
     })
   }
 )
+
+it('drops the hidden draft rate when a new grant is undone', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true, data: { revision: 2 } } })
+  const other = accountState({}, 1)
+  other['/api/option/group-entitlements/11'].groups = []
+  other[ratesURL].available_groups = other[ratesURL].available_groups.filter(
+    (item) => item.group !== 'private'
+  )
+  const { user, drawer, rate } = await openAlice({
+    groups: groupsData(),
+    other,
+  })
+  const toggle = await drawer.findByRole('checkbox', { name: 'Private line' })
+  await user.click(toggle)
+  await user.type(await rate('Private line'), '0')
+  await user.click(toggle)
+  expect(
+    drawer.queryByRole('textbox', { name: 'Personal rate for Private line' })
+  ).toBeNull()
+  await user.type(await rate('GPT main'), '0.4')
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(put.mock.calls).toEqual([
+    [ratesURL, expect.objectContaining({ group: 'gpt-main' })],
+  ])
+})

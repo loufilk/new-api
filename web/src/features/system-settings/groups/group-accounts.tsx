@@ -245,7 +245,9 @@ function AccountDrawer(props: {
       (access === 'granted' ? grants.has(name) : inherited.has(name))
   )
   const rateChanges = Object.entries(draftRates).filter(
-    ([group, value]) => value.trim() !== (rules.get(group) ?? '')
+    ([group, value]) =>
+      priced.some((item) => item.name === group) &&
+      value.trim() !== (rules.get(group) ?? '')
   )
   const valid = rateChanges.every(
     ([, value]) => value.trim() === '' || normalizePersonalRatio(value) !== null
@@ -346,6 +348,13 @@ function AccountDrawer(props: {
                           next.set(group.name, checked)
                         }
                         setGrantEdits(next)
+                        if (!checked && !rules.has(group.name)) {
+                          // A newly drafted rate disappears with the grant.
+                          // Persisted inactive rules stay visible and editable.
+                          const remaining = { ...draftRates }
+                          delete remaining[group.name]
+                          setDraftRates(remaining)
+                        }
                       }}
                     />
                     {group.label || group.name}

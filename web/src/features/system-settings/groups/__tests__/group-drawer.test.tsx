@@ -125,7 +125,7 @@ it('asks before a change that takes a group away from existing keys', async () =
   )
 })
 
-it('publishes to visitors under the revision of the group save', async () => {
+it('publishes to visitors in the same request as the group save', async () => {
   const { user, put, drawer } = await openGroup('^GPT main')
   await user.click(drawer.getByRole('switch', { name: 'Show to visitors' }))
   const name = drawer.getByRole('textbox', { name: 'Public name' })
@@ -141,19 +141,21 @@ it('publishes to visitors under the revision of the group save', async () => {
   await user.clear(name)
   await user.type(name, 'Official GPT')
   await user.click(drawer.getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
-  expect(put).toHaveBeenLastCalledWith('/api/option/public-model-lines', {
-    revision: 8,
-    groups: {
-      'gpt-main': {
+  await waitFor(() => expect(put).toHaveBeenCalledOnce())
+  expect(put).toHaveBeenLastCalledWith(
+    '/api/option/groups',
+    expect.objectContaining({
+      revision: 7,
+      name: 'gpt-main',
+      public_line: {
         label: 'Official GPT',
         sort_order: 0,
         badges: [],
         representative_model: '',
         publish_health: false,
       },
-    },
-  })
+    })
+  )
 })
 
 it('rejects a duplicate ID and an impossible rate before sending', async () => {
@@ -202,16 +204,14 @@ it('keeps health private when only the public name changes', async () => {
   const { user, drawer, put } = await openGroup('^GPT main', server)
   await user.type(drawer.getByRole('textbox', { name: 'Public name' }), ' 2')
   await user.click(drawer.getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(put).toHaveBeenCalledOnce())
   expect(put).toHaveBeenLastCalledWith(
-    '/api/option/public-model-lines',
+    '/api/option/groups',
     expect.objectContaining({
-      groups: {
-        'gpt-main': expect.objectContaining({
-          representative_model: 'model-test',
-          publish_health: false,
-        }),
-      },
+      public_line: expect.objectContaining({
+        representative_model: 'model-test',
+        publish_health: false,
+      }),
     })
   )
 })
@@ -237,16 +237,14 @@ it.each([true, false])(
     else expect(toggle).not.toBeChecked()
     await user.click(toggle)
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(put).toHaveBeenCalledOnce())
     expect(put).toHaveBeenLastCalledWith(
-      '/api/option/public-model-lines',
+      '/api/option/groups',
       expect.objectContaining({
-        groups: {
-          'gpt-main': expect.objectContaining({
-            representative_model: 'model-test',
-            publish_health: !published,
-          }),
-        },
+        public_line: expect.objectContaining({
+          representative_model: 'model-test',
+          publish_health: !published,
+        }),
       })
     )
   }
@@ -270,13 +268,91 @@ it('requires a model and an explicit choice before displaying health to visitors
   expect(toggle).not.toHaveAttribute('aria-disabled', 'true')
   expect(toggle).not.toBeChecked()
   await user.click(drawer.getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(put).toHaveBeenCalledOnce())
   expect(put).toHaveBeenLastCalledWith(
-    '/api/option/public-model-lines',
+    '/api/option/groups',
     expect.objectContaining({
-      groups: {
-        'gpt-main': expect.objectContaining({ publish_health: false }),
-      },
+      public_line: expect.objectContaining({ publish_health: false }),
     })
   )
+})
+
+it('keeps the withdrawal draft open on conflict and retries it atomically', async () => {
+  const server = {
+    groups: groupsData({
+      public_lines: {
+        'gpt-main': {
+          label: 'Live line',
+          representative_model: 'sample',
+          publish_health: true,
+        },
+      },
+    }),
+  }
+  const { user, put, drawer } = await openGroup('^GPT main', server)
+  await user.click(drawer.getByRole('switch', { name: 'Show to visitors' }))
+  put.mockRejectedValueOnce(conflict)
+  server.groups = { ...server.groups, revision: 8 }
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await drawer.findByText(/Another administrator changed the groups/)
+  expect(put).toHaveBeenCalledExactlyOnceWith(
+    '/api/option/groups',
+    expect.objectContaining({ revision: 7, unpublish: true })
+  )
+  expect(
+    drawer.getByRole('switch', { name: 'Show to visitors' })
+  ).not.toBeChecked()
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(put).toHaveBeenLastCalledWith(
+      '/api/option/groups',
+      expect.objectContaining({ revision: 8, unpublish: true })
+    )
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('shows the full number of revocations when the account list is truncated', async () => {
+  const groups = groupsData()
+  if (!groups.usage) throw new Error('test requires a usage snapshot')
+  groups.usage.private.grants = 8
+  const accounts = Array.from({ length: 1000 }, (_, idx) => ({
+    user_id: idx + 1,
+    username: `test${idx}`,
+    display_name: '',
+    group: 'default',
+    grants: idx === 0 ? ['private'] : [],
+    rates: { 'gpt-main': 0.25 },
+  }))
+  vi.spyOn(api, 'get').mockImplementation(async (url) => ({
+    data: {
+      success: true,
+      data:
+        url === '/api/option/groups'
+          ? groups
+          : { accounts, truncated: true, personal_rates_enabled: true },
+    },
+  }))
+  const { user } = renderSettings(<GroupsSettings rules={rules} />)
+  await user.click(await screen.findByRole('button', { name: /^Private line/ }))
+  const drawer = within(await screen.findByRole('dialog'))
+  await user.click(drawer.getByRole('radio', { name: 'Not selectable' }))
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('alertdialog')
+  expect(dialog).toHaveTextContent('Authorizations that will be removed: 8')
+})
+
+it('shows access exceptions and warns when the revocation count is unknown', async () => {
+  const { user, drawer } = await openGroup('^Private line', {
+    groups: groupsData({
+      usage: null,
+      visibility_grants: { private: ['enterprise', 'vip'] },
+    }),
+  })
+  await user.click(drawer.getByRole('radio', { name: 'Not selectable' }))
+  expect(drawer.getByText(/enterprise, vip/)).toBeVisible()
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  const confirm = within(await screen.findByRole('alertdialog'))
+  expect(confirm.getByText(/enterprise, vip/)).toBeVisible()
+  expect(confirm.getByText(/All authorizations will be removed/)).toBeVisible()
 })

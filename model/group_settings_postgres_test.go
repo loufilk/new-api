@@ -143,8 +143,34 @@ func testGroupSettings(t *testing.T) {
 	// The remaining groups stay editable after a deletion.
 	line.Ratio = 0.12
 	line.Description = "Edited"
-	_, err = SaveGroupSettings(ctx, next, GroupSettingsUpdate{GroupSettings: line}, identity)
+	next, err = SaveGroupSettings(ctx, next, GroupSettingsUpdate{GroupSettings: line}, identity)
 	require.NoError(t, err)
+
+	// Publication and group settings commit under the same version.
+	published, err := SaveGroupSettings(ctx, next, GroupSettingsUpdate{
+		GroupSettings: line, PublicLine: &PublicModelLineSettings{Label: "Listed"},
+	}, identity)
+	require.NoError(t, err)
+	require.Equal(t, next+1, published)
+	line.Ratio = 0.75
+	_, err = SaveGroupSettings(ctx, published, GroupSettingsUpdate{
+		GroupSettings: line, PublicLine: &PublicModelLineSettings{Label: "default"},
+	}, identity)
+	require.ErrorIs(t, err, ErrInvalidPublicModelLines)
+	_, err = SaveGroupSettings(ctx, next, GroupSettingsUpdate{GroupSettings: line, Unpublish: true}, identity)
+	require.ErrorIs(t, err, ErrGroupConfigChanged)
+	snapshot, err := ReadGroupSettings(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, published, snapshot.Revision)
+	assert.Equal(t, "Listed", snapshot.PublicLines["line"].Label)
+	assert.JSONEq(t, `{"default":1,"line":0.12}`, option("GroupRatio"))
+	next, err = SaveGroupSettings(ctx, published, GroupSettingsUpdate{GroupSettings: line, Unpublish: true}, identity)
+	require.NoError(t, err)
+	snapshot, err = ReadGroupSettings(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, published+1, next)
+	assert.NotContains(t, snapshot.PublicLines, "line")
+	assert.JSONEq(t, `{"default":1,"line":0.75}`, option("GroupRatio"))
 
 	require.NoError(t, DB.Create(&UserGroupPricing{UserID: bob.Id, RatiosJSON: `{"line":0.05}`, Revision: 1, UpdatedAt: 1, UpdatedBy: root.Id}).Error)
 	accounts, truncated, err := ListGroupAccountRules(ctx)

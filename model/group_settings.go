@@ -48,9 +48,10 @@ type GroupSettings struct {
 }
 
 type GroupSettingsSnapshot struct {
-	Revision    int64                            `json:"revision"`
-	Groups      []GroupSettings                  `json:"groups"`
-	PublicLines map[string]PublicModelLineRecord `json:"public_lines"`
+	Revision         int64                            `json:"revision"`
+	Groups           []GroupSettings                  `json:"groups"`
+	PublicLines      map[string]PublicModelLineRecord `json:"public_lines"`
+	VisibilityGrants map[string][]string              `json:"visibility_grants"`
 }
 
 // GroupSettingsUpdate saves one group. Grant changes are deltas, so an editor
@@ -60,6 +61,8 @@ type GroupSettingsUpdate struct {
 	Create      bool
 	GrantUsers  []int
 	RevokeUsers []int
+	PublicLine  *PublicModelLineSettings
+	Unpublish   bool
 }
 
 // GroupUsage counts what still points at a group.
@@ -85,12 +88,14 @@ type GroupAccountRules struct {
 // groupSettingsDraft holds the editable maps of one transaction. Other groups'
 // numbers stay raw, so saving one group never rewrites another group's price.
 type groupSettingsDraft struct {
-	ratios        map[string]json.RawMessage
-	topups        map[string]json.RawMessage
-	usable        map[string]string
-	catalog       map[string]GroupCatalogEntry
-	extra         map[string]string
-	grantsChanged bool
+	ratios           map[string]json.RawMessage
+	topups           map[string]json.RawMessage
+	usable           map[string]string
+	catalog          map[string]GroupCatalogEntry
+	extra            map[string]string
+	grantsChanged    bool
+	publicationGroup string
+	publicLine       *PublicModelLineSettings
 }
 
 func decodeGroupOption[T any](raw string, target *T) error {
@@ -274,12 +279,12 @@ func updateGroupSettings(ctx context.Context, revision int64, identity AuthSessi
 				a.SortOrder == b.SortOrder && a.Exclusive == b.Exclusive && slices.Equal(a.Badges, b.Badges)
 		})
 		grantsChanged = draft.grantsChanged
-		if !catalogChanged && !grantsChanged && len(updates) == 0 {
+		if !catalogChanged && !grantsChanged && len(updates) == 0 && draft.publicationGroup == "" {
 			return nil
 		}
 		// Rates alone could always be edited during the staged rollout; the
 		// marketplace entry and grants belong to the newer schema.
-		if (catalogChanged || grantsChanged) && !common.IM21RolloutActive() {
+		if (catalogChanged || grantsChanged || draft.publicationGroup != "") && !common.IM21RolloutActive() {
 			return common.ErrIM21RolloutLocked
 		}
 		synchronizeGroupOptionAliases(current, updates)
@@ -296,11 +301,29 @@ func updateGroupSettings(ctx context.Context, revision int64, identity AuthSessi
 				return err
 			}
 		}
+		if draft.publicLine != nil {
+			previous, err := readPublicModelLineRecords(tx)
+			if err != nil {
+				return err
+			}
+			// Merge the one edited line into the locked snapshot. Never accept
+			// a stale client-side copy of the other groups' publications.
+			requested := make(map[string]PublicModelLineSettings, len(previous)+1)
+			for name, record := range previous {
+				requested[name] = record.PublicModelLineSettings
+			}
+			requested[draft.publicationGroup] = *draft.publicLine
+			if _, err := replacePublicLinesTx(tx, previous, requested); err != nil {
+				return err
+			}
+		}
 		version, err = advanceGroupConfigVersionTx(tx, &marketTransition{before: current, after: updates})
 		if err != nil {
 			return err
 		}
-		return retirePublicModelLinesTx(tx, func(name string) bool { return normalized[name].Exclusive })
+		return retirePublicModelLinesTx(tx, func(name string) bool {
+			return normalized[name].Exclusive || (draft.publicationGroup == name && draft.publicLine == nil)
+		})
 	})
 	if err != nil {
 		return 0, err
@@ -320,6 +343,7 @@ func SaveGroupSettings(ctx context.Context, revision int64, update GroupSettings
 		update.TopupRatio != nil && !validGroupRate(*update.TopupRatio) ||
 		!slices.Contains([]string{GroupAccessEveryone, GroupAccessGranted, GroupAccessAssigned}, update.Access) ||
 		len(update.GrantUsers)+len(update.RevokeUsers) > maxGroupAccountRules ||
+		update.PublicLine != nil && (update.Unpublish || update.Access != GroupAccessEveryone) ||
 		len(update.GrantUsers) > 0 && update.Access != GroupAccessGranted {
 		return 0, ErrInvalidGroupSettings
 	}
@@ -333,6 +357,10 @@ func SaveGroupSettings(ctx context.Context, revision int64, update GroupSettings
 		}
 		if err := draft.set(update.GroupSettings); err != nil {
 			return err
+		}
+		if update.PublicLine != nil || update.Unpublish {
+			draft.publicationGroup = update.Name
+			draft.publicLine = update.PublicLine
 		}
 		revoke := tx.Where("group_name = ?", update.Name)
 		if update.Access == GroupAccessGranted {
@@ -532,8 +560,9 @@ func (draft *groupSettingsDraft) remove(current map[string]string, name string) 
 func ReadGroupSettings(ctx context.Context) (*GroupSettingsSnapshot, error) {
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	const visibilityKey = "group_ratio_setting.group_special_usable_group"
 	keys := []string{
-		"GroupRatio", "group_ratio_setting.group_ratio", "TopupGroupRatio", "UserUsableGroups",
+		"GroupRatio", "group_ratio_setting.group_ratio", "TopupGroupRatio", "UserUsableGroups", visibilityKey,
 		groupCatalogOptionKey, groupCatalogIconsOptionKey, groupCatalogBadgesOptionKey, groupConfigVersionOptionKey,
 	}
 	var rows []Option
@@ -541,7 +570,7 @@ func ReadGroupSettings(ctx context.Context) (*GroupSettingsSnapshot, error) {
 		return nil, err
 	}
 	values := map[string]string{groupConfigVersionOptionKey: "0"}
-	for _, key := range []string{"GroupRatio", "TopupGroupRatio", "UserUsableGroups"} {
+	for _, key := range []string{"GroupRatio", "TopupGroupRatio", "UserUsableGroups", visibilityKey} {
 		values[key] = groupRenameMemoryOptionValue(key)
 	}
 	for _, row := range rows {
@@ -563,6 +592,26 @@ func ReadGroupSettings(ctx context.Context) (*GroupSettingsSnapshot, error) {
 		return nil, err
 	}
 	snapshot := &GroupSettingsSnapshot{Revision: revision, Groups: make([]GroupSettings, 0, len(draft.ratios))}
+	// The assigned mode keeps explicit additions. Report them under the
+	// same revision even for currently exclusive groups being edited.
+	var rules map[string]map[string]string
+	if err := decodeGroupOption(values[visibilityKey], &rules); err != nil {
+		return nil, err
+	}
+	snapshot.VisibilityGrants = make(map[string][]string)
+	for source, entries := range rules {
+		for key := range entries {
+			target := strings.TrimPrefix(key, "+:")
+			if strings.HasPrefix(key, "-:") || target == source {
+				continue
+			}
+			snapshot.VisibilityGrants[target] = append(snapshot.VisibilityGrants[target], source)
+		}
+	}
+	for target, sources := range snapshot.VisibilityGrants {
+		slices.Sort(sources)
+		snapshot.VisibilityGrants[target] = slices.Compact(sources)
+	}
 	for name := range draft.ratios {
 		if name == "auto" || name == "all" {
 			continue

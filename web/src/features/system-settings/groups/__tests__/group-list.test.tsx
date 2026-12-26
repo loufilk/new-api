@@ -22,7 +22,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
 
 import { GroupList } from '../group-list'
-import { groupsData, renderSettings, serve } from './fixtures'
+import { conflict, groupsData, renderSettings, serve } from './fixtures'
 
 afterEach(() => {
   cleanup()
@@ -142,4 +142,74 @@ it('still lists groups when the server could not count their usage', () => {
     .closest('tr') as HTMLElement
   expect(within(row).getAllByText('-').length).toBeGreaterThan(0)
   expect(within(row).queryByText('None enabled')).toBeNull()
+})
+
+it('bulk edits retain their starting revision until a conflict is resolved', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockRejectedValueOnce(conflict)
+    .mockResolvedValue({ data: { success: true, data: { revision: 9 } } })
+  const { user, rerender } = renderList()
+  await user.click(screen.getByRole('button', { name: 'Edit rates' }))
+  const rate = screen.getByRole('textbox', {
+    name: 'Rate multiplier of GPT main',
+  })
+  await user.clear(rate)
+  await user.type(rate, '0.4')
+  const updated = groupsData({ revision: 8 })
+  updated.groups[1].ratio = 0.9
+  rerender(<GroupList data={updated} reload={async () => updated} />)
+  await user.click(screen.getByRole('button', { name: /Save .*rates/ }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(put.mock.calls[0][1]).toMatchObject({ revision: 7 })
+  const prompt = within(await screen.findByRole('alertdialog'))
+  expect(prompt.getByText(/0\.9×.*0\.4×/)).toBeVisible()
+  await user.click(prompt.getByRole('button', { name: 'Keep my edits' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(put).toHaveBeenCalledTimes(1)
+  await user.click(screen.getByRole('button', { name: 'Save 1 rates' }))
+  await waitFor(() =>
+    expect(put).toHaveBeenLastCalledWith('/api/option/groups/rates', {
+      revision: 8,
+      rates: { 'gpt-main': 0.4 },
+    })
+  )
+})
+
+it('accepting the current price keeps unrelated bulk edits', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockRejectedValueOnce(conflict)
+    .mockResolvedValue({
+      data: { success: true, data: { revision: 9 } },
+    })
+  const { user, rerender } = renderList()
+  await user.click(screen.getByRole('button', { name: 'Edit rates' }))
+  for (const [label, value] of [
+    ['GPT main', '0.4'],
+    ['default', '0.7'],
+  ]) {
+    const input = screen.getByRole('textbox', {
+      name: `Rate multiplier of ${label}`,
+    })
+    await user.clear(input)
+    await user.type(input, value)
+  }
+  const latest = groupsData({ revision: 8 })
+  latest.groups[1].ratio = 0.9
+  rerender(<GroupList data={latest} reload={async () => latest} />)
+  await user.click(screen.getByRole('button', { name: 'Save 2 rates' }))
+  const prompt = within(await screen.findByRole('alertdialog'))
+  await user.click(prompt.getByRole('button', { name: 'Use latest rates' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(
+    screen.getByRole('textbox', { name: 'Rate multiplier of GPT main' })
+  ).toHaveValue('0.9')
+  await user.click(screen.getByRole('button', { name: 'Save 1 rates' }))
+  await waitFor(() =>
+    expect(put).toHaveBeenLastCalledWith('/api/option/groups/rates', {
+      revision: 8,
+      rates: { default: 0.7 },
+    })
+  )
 })

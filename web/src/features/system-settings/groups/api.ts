@@ -65,6 +65,7 @@ export type GroupsData = {
   /** null when the server could not count references in time. */
   usage: Record<string, GroupUsage> | null
   public_lines: Record<string, PublicLine>
+  visibility_grants?: Record<string, string[]>
 }
 
 export type GroupAccount = {
@@ -148,6 +149,8 @@ export async function saveGroup(
       create?: boolean
       grant_users?: number[]
       revoke_users?: number[]
+      public_line?: PublicLine
+      unpublish?: boolean
     }
 ) {
   return data(await api.put<Envelope<Revision>>(groupsURL, body)).revision
@@ -163,14 +166,6 @@ export async function saveGroupRates(
 export async function deleteGroup(name: string, revision: number) {
   await api
     .delete<Envelope<Revision>>(groupsURL, { params: { name, revision } })
-    .then(data)
-}
-
-export async function savePublicLines(
-  body: Revision & { groups: Record<string, PublicLine> }
-) {
-  await api
-    .put<Envelope<Revision>>('/api/option/public-model-lines', body)
     .then(data)
 }
 

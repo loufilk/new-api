@@ -27,6 +27,7 @@ func GetGroupSettings(c *gin.Context) {
 	}
 	common.ApiSuccess(c, gin.H{
 		"revision": snapshot.Revision, "groups": snapshot.Groups, "public_lines": snapshot.PublicLines, "usage": usage,
+		"visibility_grants": snapshot.VisibilityGrants,
 	})
 }
 
@@ -44,12 +45,25 @@ func GetGroupAccounts(c *gin.Context) {
 func PutGroupSettings(c *gin.Context) {
 	var request struct {
 		model.GroupSettings
-		Revision    *int64 `json:"revision"`
-		Create      bool   `json:"create"`
-		GrantUsers  []int  `json:"grant_users"`
-		RevokeUsers []int  `json:"revoke_users"`
+		// The outer pointer shadows the embedded value until presence has
+		// been checked. Only an explicit numeric zero means free.
+		Ratio       *float64                       `json:"ratio"`
+		PublicLine  *model.PublicModelLineSettings `json:"public_line"`
+		Unpublish   bool                           `json:"unpublish"`
+		Revision    *int64                         `json:"revision"`
+		Create      bool                           `json:"create"`
+		GrantUsers  []int                          `json:"grant_users"`
+		RevokeUsers []int                          `json:"revoke_users"`
 	}
 	if !decodeGroupSettings(c, &request) || !requireGroupRevision(c, request.Revision) {
+		return
+	}
+	if request.Ratio == nil || (request.PublicLine != nil && (request.Unpublish || request.Access != model.GroupAccessEveryone)) {
+		groupSettingsError(c, model.ErrInvalidGroupSettings)
+		return
+	}
+	request.GroupSettings.Ratio = *request.Ratio
+	if request.PublicLine != nil && !validatePublicLineModels(c, []string{request.Name}, map[string]model.PublicModelLineSettings{request.Name: *request.PublicLine}) {
 		return
 	}
 	action := "option.group_settings.update"
@@ -57,11 +71,13 @@ func PutGroupSettings(c *gin.Context) {
 		action = "option.group_settings.create"
 	}
 	applyGroupSettings(c, action, map[string]any{
-		"group": request.Name, "ratio": request.Ratio, "access": request.Access,
+		"group": request.Name, "ratio": *request.Ratio, "access": request.Access,
+		"publish": request.PublicLine != nil, "unpublish": request.Unpublish,
 		"granted": len(request.GrantUsers), "revoked": len(request.RevokeUsers),
 	}, func(ctx context.Context, identity model.AuthSessionIdentity) (int64, error) {
 		return model.SaveGroupSettings(ctx, *request.Revision, model.GroupSettingsUpdate{
 			GroupSettings: request.GroupSettings, Create: request.Create,
+			PublicLine: request.PublicLine, Unpublish: request.Unpublish,
 			GrantUsers: request.GrantUsers, RevokeUsers: request.RevokeUsers,
 		}, identity)
 	})
@@ -69,14 +85,22 @@ func PutGroupSettings(c *gin.Context) {
 
 func PutGroupRates(c *gin.Context) {
 	var request struct {
-		Revision *int64             `json:"revision"`
-		Rates    map[string]float64 `json:"rates"`
+		Revision *int64              `json:"revision"`
+		Rates    map[string]*float64 `json:"rates"`
 	}
 	if !decodeGroupSettings(c, &request) || !requireGroupRevision(c, request.Revision) {
 		return
 	}
-	applyGroupSettings(c, "option.group_settings.rates", map[string]any{"rates": request.Rates}, func(ctx context.Context, identity model.AuthSessionIdentity) (int64, error) {
-		return model.UpdateGroupRates(ctx, *request.Revision, request.Rates, identity)
+	rates := make(map[string]float64, len(request.Rates))
+	for name, rate := range request.Rates {
+		if rate == nil {
+			groupSettingsError(c, model.ErrInvalidGroupSettings)
+			return
+		}
+		rates[name] = *rate
+	}
+	applyGroupSettings(c, "option.group_settings.rates", map[string]any{"rates": rates}, func(ctx context.Context, identity model.AuthSessionIdentity) (int64, error) {
+		return model.UpdateGroupRates(ctx, *request.Revision, rates, identity)
 	})
 }
 
@@ -125,6 +149,8 @@ func applyGroupSettings(c *gin.Context, action string, audit map[string]any, app
 
 func groupSettingsError(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, model.ErrInvalidPublicModelLines):
+		common.ApiErrorStatus(c, http.StatusBadRequest, model.ErrInvalidPublicModelLines)
 	case errors.Is(err, model.ErrGroupExists):
 		common.ApiErrorStatus(c, http.StatusConflict, common.NewMessage("A group with this ID already exists."), gin.H{"code": "GROUP_EXISTS"})
 	case errors.Is(err, model.ErrGroupMissing):

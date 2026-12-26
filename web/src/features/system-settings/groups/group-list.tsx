@@ -22,6 +22,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
   StaticDataTable,
   type StaticDataTableColumn,
@@ -73,27 +74,38 @@ export function GroupList(props: {
   const accounts = useGroupAccounts()
   const [query, setQuery] = useState('')
   const [editor, setEditor] = useState<Editor>()
-  /** Rates typed in bulk mode; undefined while the table is read-only. */
-  const [rates, setRates] = useState<Record<string, string>>()
-  const { groups, usage } = props.data
+  // Rates and revision must come from the same snapshot, even when the
+  // query refreshes in the background while someone is typing.
+  const [bulk, setBulk] = useState<{
+    base: GroupsData
+    edits: Record<string, string>
+  }>()
+  const [conflict, setConflict] = useState<{
+    latest: GroupsData
+    changed: GroupSettings[]
+  }>()
+  const rates = bulk?.edits
+  const { groups, usage } = bulk?.base ?? props.data
 
-  const changes = Object.entries(rates ?? {}).filter(([name, value]) => {
-    const group = groups.find((item) => item.name === name)
-    return group && value.trim() !== String(group.ratio)
-  })
+  const baseRates = new Map(groups.map((group) => [group.name, group.ratio]))
+  const changes = Object.entries(rates ?? {}).filter(
+    ([name, value]) =>
+      baseRates.has(name) &&
+      (!value.trim() || Number(value) !== baseRates.get(name))
+  )
   const validRates = changes.every(
     ([, value]) => value.trim() !== '' && isGroupRate(Number(value))
   )
   const saveRates = useMutation({
-    mutationFn: () =>
+    mutationFn: (revision: number) =>
       saveGroupRates({
-        revision: props.data.revision,
+        revision,
         rates: Object.fromEntries(
           changes.map(([name, value]) => [name, Number(value)])
         ),
       }),
     onSuccess: async () => {
-      setRates(undefined)
+      setBulk(undefined)
       toast.success(t('Rates saved.'))
       await refreshGroups(client)
     },
@@ -102,7 +114,23 @@ export function GroupList(props: {
         handleServerError(error, t('Failed to save the group.'))
         return
       }
-      await props.reload()
+      const latest = await props.reload()
+      if (!latest) {
+        handleServerError(error, t('Failed to save the group.'))
+        return
+      }
+      const pending = new Map(changes)
+      const changed = latest.groups.filter(
+        ({ name, ratio }) =>
+          pending.has(name) &&
+          Number(pending.get(name)) !== ratio &&
+          baseRates.get(name) !== ratio
+      )
+      if (changed.length) {
+        setConflict({ latest, changed })
+        return
+      }
+      setBulk({ base: latest, edits: Object.fromEntries(changes) })
       toast.warning(
         t(
           'Another administrator changed the groups. The latest values are loaded and your own edits are kept. Check them and save again.'
@@ -110,6 +138,16 @@ export function GroupList(props: {
       )
     },
   })
+
+  const resolveConflict = (keepMine: boolean) => {
+    if (!conflict) return
+    const edits = Object.fromEntries(changes)
+    if (!keepMine) {
+      for (const group of conflict.changed) delete edits[group.name]
+    }
+    setBulk({ base: conflict.latest, edits })
+    setConflict(undefined)
+  }
 
   const accessLabels: Record<GroupAccess, string> = {
     everyone: t('Everyone'),
@@ -170,18 +208,28 @@ export function GroupList(props: {
             </span>
           )
         }
-        const value = rates[group.name] ?? String(group.ratio)
+        const value = Object.hasOwn(rates, group.name)
+          ? rates[group.name]
+          : String(group.ratio)
         return (
           <Input
             value={value}
+            disabled={saveRates.isPending}
             inputMode='decimal'
             aria-label={t('Rate multiplier of {{group}}', {
               group: group.label || group.name,
             })}
             aria-invalid={value.trim() === '' || !isGroupRate(Number(value))}
-            onChange={(event) =>
-              setRates({ ...rates, [group.name]: event.target.value })
-            }
+            onChange={(event) => {
+              const next = event.target.value
+              setBulk(
+                (draft) =>
+                  draft && {
+                    ...draft,
+                    edits: { ...draft.edits, [group.name]: next },
+                  }
+              )
+            }}
           />
         )
       },
@@ -320,7 +368,7 @@ export function GroupList(props: {
             <Button
               variant='outline'
               disabled={saveRates.isPending}
-              onClick={() => setRates(undefined)}
+              onClick={() => setBulk(undefined)}
             >
               {t('Cancel')}
             </Button>
@@ -328,14 +376,17 @@ export function GroupList(props: {
               disabled={
                 changes.length === 0 || !validRates || saveRates.isPending
               }
-              onClick={() => saveRates.mutate()}
+              onClick={() => bulk && saveRates.mutate(bulk.base.revision)}
             >
               {t('Save {{count}} rates', { count: changes.length })}
             </Button>
           </div>
         ) : (
           <div className='flex gap-2'>
-            <Button variant='outline' onClick={() => setRates({})}>
+            <Button
+              variant='outline'
+              onClick={() => setBulk({ base: props.data, edits: {} })}
+            >
               {t('Edit rates')}
             </Button>
             <Button onClick={() => setEditor({ kind: 'create' })}>
@@ -355,6 +406,34 @@ export function GroupList(props: {
           <EmptyState className='min-h-40' title={t('No matching groups')} />
         }
       />
+      {conflict && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) resolveConflict(false)
+          }}
+          title={t('Another administrator changed these rates')}
+          desc={
+            <ul className='space-y-1'>
+              {conflict.changed.map((group) => (
+                <li key={group.name}>
+                  {t(
+                    '{{group}} now costs {{current}}×. Your edit is {{draft}}×.',
+                    {
+                      group: group.label || group.name,
+                      current: group.ratio,
+                      draft: rates?.[group.name],
+                    }
+                  )}
+                </li>
+              ))}
+            </ul>
+          }
+          cancelBtnText={t('Use latest rates')}
+          confirmText={t('Keep my edits')}
+          handleConfirm={() => resolveConflict(true)}
+        />
+      )}
       {editor?.kind === 'create' && (
         <GroupDrawer
           data={props.data}
