@@ -644,20 +644,20 @@ func GenRelayInfoResponses(c *gin.Context, request *dto.OpenAIResponsesRequest) 
 	info := genBaseRelayInfo(c, request)
 	info.RelayMode = relayconstant.RelayModeResponses
 	info.RelayFormat = types.RelayFormatOpenAIResponses
+	info.RegisterResponsesTools(request)
+	return info
+}
 
-	info.ResponsesUsageInfo = &ResponsesUsageInfo{
-		BuiltInTools: make(map[string]*BuildInToolInfo),
-	}
-	if len(request.Tools) > 0 {
-		for _, tool := range request.GetToolsMap() {
-			toolType := common.Interface2String(tool["type"])
-			info.ResponsesUsageInfo.BuiltInTools[toolType] = &BuildInToolInfo{
-				ToolName:  toolType,
-				CallCount: 0,
-			}
+// RegisterResponsesTools records declared price keys without counting a call
+// or resetting a usage observation made earlier in the attempt.
+func (info *RelayInfo) RegisterResponsesTools(request *dto.OpenAIResponsesRequest) {
+	info.ensureBuiltInTools()
+	for _, tool := range request.GetToolsMap() {
+		name := common.Interface2String(tool["type"])
+		if info.BuiltInTools[name] == nil {
+			info.BuiltInTools[name] = &BuildInToolInfo{ToolName: name}
 		}
 	}
-	return info
 }
 
 func GenRelayInfoGemini(c *gin.Context, request dto.Request) *RelayInfo {

@@ -355,3 +355,81 @@ func TestApplySystemPromptIfNeededSkipsToolLoadingMessages(t *testing.T) {
 		})
 	}
 }
+
+func TestTextRequestViaResponsesWebSearchBilling(t *testing.T) {
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = oldTimeout })
+
+	const output = `[{"id":"ws_1","type":"web_search_call","status":"completed","action":{"type":"search","query":"go"}},` +
+		`{"id":"ws_2","type":"web_search_call","status":"completed","action":{"type":"open_page","url":"https://go.dev"}},` +
+		`{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]`
+	for _, tc := range []struct {
+		name    string
+		channel int
+		stream  bool
+		report  string
+		want    map[string]int
+	}{
+		{"one request", constant.ChannelTypeOpenAI, false, "1", map[string]int{dto.BuildInToolWebSearch: 1}},
+		{"explicit zero", constant.ChannelTypeOpenAI, false, "0", map[string]int{}},
+		{"stream without count excludes open page", constant.ChannelTypeOpenAI, true, "", map[string]int{dto.BuildInToolWebSearch: 1}},
+		{"stream uses vendor count", constant.ChannelTypeOpenAI, true, "3", map[string]int{dto.BuildInToolWebSearch: 3}},
+		{"azure keeps bing price", constant.ChannelTypeAzure, false, "4", map[string]int{"bing_web_search": 4}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response := `{"id":"resp_1","object":"response","status":"completed","model":"gpt-test","output":` + output +
+				`,"usage":{"input_tokens":3,"output_tokens":2,"total_tokens":5}`
+			if tc.report != "" {
+				response += `,"tool_usage":{"web_search":{"num_requests":` + tc.report + `}}`
+			}
+			response += "}"
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path := "/v1/responses"
+				if tc.channel == constant.ChannelTypeAzure {
+					path = "/openai/v1/responses"
+				}
+				assert.Equal(t, path, r.URL.Path)
+				if tc.stream {
+					w.Header().Set("Content-Type", "text/event-stream")
+					_, _ = io.WriteString(w, `data: {"type":"response.completed","response":`+response+"}\n\ndata: [DONE]\n\n")
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, response)
+			}))
+			defer server.Close()
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			c.Request.Header.Set("Content-Type", "application/json")
+			var request dto.GeneralOpenAIRequest
+			require.NoError(t, common.UnmarshalJsonStr(`{"model":"gpt-test","messages":[{"role":"user","content":"check"}],"web_search_options":{}}`, &request))
+			request.Stream = &tc.stream
+			info := &relaycommon.RelayInfo{
+				RelayMode:              relayconstant.RelayModeChatCompletions,
+				RelayFormat:            relaytypes.RelayFormatOpenAI,
+				OriginModelName:        "gpt-test",
+				IsStream:               tc.stream,
+				DisablePing:            true,
+				RequestConversionChain: []relaytypes.RelayFormat{relaytypes.RelayFormatOpenAI},
+				ChannelMeta: &relaycommon.ChannelMeta{
+					ChannelType: tc.channel, ChannelBaseUrl: server.URL,
+					ApiKey: "test-key", UpstreamModelName: "gpt-test",
+				},
+			}
+			adaptor := &openaichannel.Adaptor{}
+			adaptor.Init(info)
+			_, apiErr := textRequestViaResponses(c, info, adaptor, &request)
+			require.Nil(t, apiErr)
+			assert.Equal(t, relaytypes.RelayFormat(relaytypes.RelayFormatOpenAIResponses), info.GetFinalRequestRelayFormat())
+			require.NotNil(t, info.ResponsesUsageInfo)
+			billed := make(map[string]int)
+			for name, tool := range info.BuiltInTools {
+				if tool.CallCount > 0 {
+					billed[name] = tool.CallCount
+				}
+			}
+			assert.Equal(t, tc.want, billed)
+		})
+	}
+}

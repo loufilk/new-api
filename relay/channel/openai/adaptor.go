@@ -99,12 +99,7 @@ func (a *Adaptor) ConvertClaudeRequest(c *gin.Context, info *relaycommon.RelayIn
 func (a *Adaptor) Init(info *relaycommon.RelayInfo) {
 	a.ChannelType = info.ChannelType
 	if info.RelayMode == relayconstant.RelayModeResponses {
-		if info.ChannelType == constant.ChannelTypeAzure {
-			info.VendorToolUsage = responsesWebSearchUsage("bing_web_search")
-		} else {
-			info.WebSearchBillingKey = info.WebSearchToolKey()
-			info.VendorToolUsage = responsesWebSearchUsage(info.WebSearchBillingKey)
-		}
+		ConfigureResponsesWebSearch(info)
 	}
 
 	// initialize ThinkingContentInfo when thinking_to_content is enabled
@@ -678,7 +673,7 @@ func detectImageMimeType(filename string) string {
 
 func (a *Adaptor) ConvertOpenAIResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.OpenAIResponsesRequest) (any, error) {
 	if info != nil && info.ChannelType == constant.ChannelTypeAzure {
-		info.VendorToolUsage = responsesWebSearchUsage("bing_web_search")
+		ConfigureResponsesWebSearch(info)
 	}
 	//  转换模型推理力度后缀
 	effort, originModel := reasoning.ParseOpenAIReasoningEffortFromModelSuffix(request.Model)

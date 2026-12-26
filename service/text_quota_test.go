@@ -1421,6 +1421,27 @@ func TestCalculateTextToolCallSurchargeDoesNotInferSearchForResponses(t *testing
 	assert.Empty(t, summary.ToolSurchargeItems)
 }
 
+func TestCalculateTextToolCallSurchargeChatViaResponsesUsesOnlyReportedSearches(t *testing.T) {
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	for _, count := range []int{0, 1} {
+		info := &relaycommon.RelayInfo{
+			RelayMode:              relayconstant.RelayModeChatCompletions,
+			OriginModelName:        "gpt-4o-search-preview",
+			RequestConversionChain: []types.RelayFormat{types.RelayFormatOpenAI, types.RelayFormatOpenAIResponses},
+		}
+		info.SetBillableToolCount(dto.BuildInToolWebSearch, count)
+		summary := &textQuotaSummary{ModelName: info.OriginModelName, GroupRatio: 1}
+		calculateTextToolCallSurcharge(ctx, info, summary)
+		if count == 0 {
+			assert.Empty(t, summary.ToolSurchargeItems)
+			continue
+		}
+		require.Len(t, summary.ToolSurchargeItems, 1)
+		assert.Equal(t, dto.BuildInToolWebSearch, summary.ToolSurchargeItems[0].Name)
+		assert.Equal(t, count, summary.ToolSurchargeItems[0].Count)
+	}
+}
+
 // Every BuiltInTools count is bounded by MaxBillableToolCallCount at
 // settlement, whatever recorded it (upstream-reported counts and per-item
 // counts alike).

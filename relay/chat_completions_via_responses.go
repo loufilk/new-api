@@ -133,6 +133,14 @@ func relayResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, adaptor 
 	if err != nil {
 		return nil, newConvertRequestFailedError(c, info, err)
 	}
+	// Init ran in the client's mode. Let the converter install any vendor
+	// counters first, then use the Responses tool declaration for OpenAI.
+	if info.VendorToolUsage == nil && info.WebSearchBillingKey == "" {
+		if len(responsesReq.Tools) > 0 {
+			info.RegisterResponsesTools(responsesReq)
+		}
+		openaichannel.ConfigureResponsesWebSearch(info)
+	}
 	relaycommon.AppendRequestConversionFromRequest(info, convertedRequest)
 
 	jsonData, err := common.Marshal(convertedRequest)

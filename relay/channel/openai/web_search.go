@@ -5,9 +5,21 @@ import (
 	"strings"
 
 	"github.com/MoeForge/moego/ojson"
+	"github.com/QuantumNous/new-api/constant"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 )
+
+// ConfigureResponsesWebSearch uses the same counters for native Responses
+// and Chat/Claude requests routed to Responses after adaptor initialization.
+func ConfigureResponsesWebSearch(info *relaycommon.RelayInfo) {
+	if info.ChannelType == constant.ChannelTypeAzure {
+		info.VendorToolUsage = responsesWebSearchUsage("bing_web_search")
+		return
+	}
+	info.WebSearchBillingKey = info.WebSearchToolKey()
+	info.VendorToolUsage = responsesWebSearchUsage(info.WebSearchBillingKey)
+}
 
 // Only a reported whole count overrides output items. A reported zero is final.
 func responsesWebSearchUsage(key string) func([]byte) map[string]int {
