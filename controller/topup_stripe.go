@@ -131,7 +131,7 @@ func (*StripeAdaptor) RequestPay(c *gin.Context, req *StripePayRequest) {
 	}
 
 	reference := fmt.Sprintf("new-api-ref-%d-%d-%s", user.Id, time.Now().UnixMilli(), randstr.String(4))
-	referenceId := "ref_" + common.Sha1([]byte(reference))
+	referenceId := stripeBoundOrderPrefix + common.Sha1([]byte(reference))
 
 	// The order exists before any external checkout session is public.
 	topUp := &model.TopUp{
@@ -249,9 +249,38 @@ func StripeWebhook(c *gin.Context) {
 	c.Status(http.StatusOK)
 }
 
+const (
+	// Orders with this prefix are paid only through the Checkout Session that
+	// this server created for them, proven by the session's metadata.
+	stripeBoundOrderPrefix = "stripe_"
+	stripeOrderMetadataKey = "new_api_trade_no"
+)
+
+// stripeOrderReference returns the local order a Checkout event pays for. A
+// Stripe signature does not vouch for client_reference_id: anyone paying
+// through a Payment Link or pricing table of the same Stripe account can set
+// it to any order. Only the server can write session metadata.
+func stripeOrderReference(ctx context.Context, event stripe.Event) string {
+	referenceId := event.GetObjectValue("client_reference_id")
+	if referenceId == "" {
+		return ""
+	}
+	metadata, _ := event.Data.Object["metadata"].(map[string]any)
+	bound, _ := metadata[stripeOrderMetadataKey].(string)
+	if bound == referenceId {
+		return referenceId
+	}
+	// Sessions created before orders were bound carry no metadata.
+	if bound == "" && !strings.HasPrefix(referenceId, stripeBoundOrderPrefix) && event.GetObjectValue("payment_link") == "" {
+		return referenceId
+	}
+	logger.LogWarn(ctx, fmt.Sprintf("Stripe event ignored: the session was not created for this order event_id=%s trade_no=%q", event.ID, referenceId))
+	return ""
+}
+
 func sessionCompleted(ctx context.Context, event stripe.Event, callerIp string) error {
 	customerId := event.GetObjectValue("customer")
-	referenceId := event.GetObjectValue("client_reference_id")
+	referenceId := stripeOrderReference(ctx, event)
 	status := event.GetObjectValue("status")
 	if "complete" != status {
 		logger.LogWarn(ctx, common.LogText("Stripe checkout.completed has unexpected status, ignored trade_no=%s status=%s client_ip=%s", referenceId, status, callerIp))
@@ -271,7 +300,7 @@ func sessionCompleted(ctx context.Context, event stripe.Event, callerIp string) 
 // that confirm payment after the checkout session completes.
 func sessionAsyncPaymentSucceeded(ctx context.Context, event stripe.Event, callerIp string) error {
 	customerId := event.GetObjectValue("customer")
-	referenceId := event.GetObjectValue("client_reference_id")
+	referenceId := stripeOrderReference(ctx, event)
 	logger.LogInfo(ctx, common.LogText("Stripe async payment succeeded trade_no=%s client_ip=%s", referenceId, callerIp))
 
 	return fulfillOrder(ctx, event, referenceId, customerId, callerIp)
@@ -280,7 +309,7 @@ func sessionAsyncPaymentSucceeded(ctx context.Context, event stripe.Event, calle
 // sessionAsyncPaymentFailed marks orders as failed when delayed payment methods
 // ultimately fail (e.g. bank transfer not received, SEPA rejected).
 func sessionAsyncPaymentFailed(ctx context.Context, event stripe.Event, callerIp string) {
-	referenceId := event.GetObjectValue("client_reference_id")
+	referenceId := stripeOrderReference(ctx, event)
 	logger.LogWarn(ctx, common.LogText("Stripe async payment failed trade_no=%s client_ip=%s", referenceId, callerIp))
 
 	if len(referenceId) == 0 {
@@ -371,7 +400,7 @@ func fulfillOrder(ctx context.Context, event stripe.Event, referenceId string, c
 }
 
 func sessionExpired(ctx context.Context, event stripe.Event) {
-	referenceId := event.GetObjectValue("client_reference_id")
+	referenceId := stripeOrderReference(ctx, event)
 	status := event.GetObjectValue("status")
 	if "expired" != status {
 		logger.LogWarn(ctx, common.LogText("Stripe checkout.expired has unexpected status, ignored trade_no=%s status=%s", referenceId, status))
@@ -469,6 +498,7 @@ func createStripeCheckout(ctx context.Context, params *stripe.CheckoutSessionCre
 func createStripeCheckoutWithClient(ctx context.Context, client *stripe.Client, params *stripe.CheckoutSessionCreateParams) (string, error) {
 	params.Headers = http.Header{"Stripe-Version": {stripeCheckoutAPIVersion}}
 	params.SetIdempotencyKey(*params.ClientReferenceID)
+	params.AddMetadata(stripeOrderMetadataKey, *params.ClientReferenceID)
 	result, err := client.V1CheckoutSessions.Create(ctx, params)
 	if err != nil {
 		return "", err

@@ -54,6 +54,7 @@ func TestStripeCheckoutMerchantContract(t *testing.T) {
 				require.NoError(t, r.ParseForm())
 				form := r.PostForm
 				assert.Equal(t, ref, form.Get("client_reference_id"))
+				assert.Equal(t, ref, form.Get("metadata["+stripeOrderMetadataKey+"]"))
 				assert.Equal(t, tc.mode, form.Get("mode"))
 				assert.Equal(t, tc.price, form.Get("line_items[0][price]"))
 				assert.Equal(t, tc.quantity, form.Get("line_items[0][quantity]"))
@@ -94,6 +95,29 @@ func TestStripeCheckoutMerchantContract(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, "https://checkout.invalid/local", link)
+		})
+	}
+}
+
+func TestStripeOrderReferenceRequiresServerCreatedSession(t *testing.T) {
+	const order = stripeBoundOrderPrefix + "0123"
+	bound := map[string]any{stripeOrderMetadataKey: order}
+	for _, tc := range []struct {
+		name   string
+		object map[string]any
+		want   string
+	}{
+		{"session of this order", map[string]any{"client_reference_id": order, "metadata": bound}, order},
+		{"payment link naming the order", map[string]any{"client_reference_id": order, "payment_link": "plink_1", "metadata": map[string]any{}}, ""},
+		{"no metadata", map[string]any{"client_reference_id": order}, ""},
+		{"session of another order", map[string]any{"client_reference_id": order, "metadata": map[string]any{stripeOrderMetadataKey: "stripe_other"}}, ""},
+		{"order from before the upgrade", map[string]any{"client_reference_id": "ref_0123"}, "ref_0123"},
+		{"payment link naming an old order", map[string]any{"client_reference_id": "ref_0123", "payment_link": "plink_1"}, ""},
+		{"no reference", map[string]any{"metadata": bound}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			event := stripe.Event{Data: &stripe.EventData{Object: tc.object}}
+			assert.Equal(t, tc.want, stripeOrderReference(t.Context(), event))
 		})
 	}
 }

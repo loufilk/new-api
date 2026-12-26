@@ -77,7 +77,7 @@ func SubscriptionRequestStripePay(c *gin.Context) {
 	}
 
 	reference := fmt.Sprintf("sub-stripe-ref-%d-%d-%s", user.Id, time.Now().UnixMilli(), randstr.String(4))
-	referenceId := "sub_ref_" + common.Sha1([]byte(reference))
+	referenceId := stripeBoundOrderPrefix + common.Sha1([]byte(reference))
 
 	payLink, err := genStripeSubscriptionLink(c.Request.Context(), referenceId, user.StripeCustomer, user.Email, plan.StripePriceId)
 	if err != nil {
