@@ -108,12 +108,12 @@ Transitive dependencies should be audited before a final external release.
 | web      | production  | npm       | `ai`                                                    | `7.0.177`                            | Apache-2.0              |
 | web      | production  | npm       | `asn1js`                                                | `4.0.0`                              | BSD-3-Clause            |
 | web      | production  | npm       | `auto-skeleton-react`                                   | `1.0.5`                              | MIT                     |
-| web      | production  | npm       | `axios`                                                 | `1.21.1`                             | MIT                     |
+| web      | production  | npm       | `axios`                                                 | `1.23.0`                             | MIT                     |
 | web      | production  | npm       | `class-variance-authority`                              | `0.7.1`                              | Apache-2.0              |
 | web      | production  | npm       | `clsx`                                                  | `2.1.1`                              | MIT                     |
 | web      | production  | npm       | `cmdk`                                                  | `1.1.1`                              | MIT                     |
 | web      | production  | npm       | `dayjs`                                                 | `1.11.23`                            | MIT                     |
-| web      | production  | npm       | `dompurify`                                             | `3.4.18`                             | Apache-2.0 OR MPL-2.0   |
+| web      | production  | npm       | `dompurify`                                             | `3.5.1`                              | Apache-2.0 OR MPL-2.0   |
 | web      | production  | npm       | `i18next`                                               | `27.2.1`                             | MIT                     |
 | web      | production  | npm       | `i18next-browser-languagedetector`                      | `8.3.1`                              | MIT                     |
 | web      | production  | npm       | `input-otp`                                             | `1.5.0`                              | MIT                     |
