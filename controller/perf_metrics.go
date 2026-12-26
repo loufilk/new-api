@@ -80,7 +80,11 @@ func getPerfMetricsSummary(c *gin.Context, groups []string, verifyGroupScope boo
 		return
 	}
 
-	if verifyGroupScope && !metricGroupScopeStillCurrent(c) {
+	if verifyGroupScope {
+		if !metricGroupScopeStillCurrent(c) {
+			return
+		}
+		common.ApiSuccess(c, pricingSummary(result))
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -127,10 +131,15 @@ func GetPerfMetrics(c *gin.Context) {
 	if !metricGroupScopeStillCurrent(c) {
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"data":    result,
-	})
+	groupsView := make([]gin.H, 0, len(result.Groups))
+	for _, g := range result.Groups {
+		row := pricingMeasurement(g.Summary)
+		row["group"] = g.Group
+		row["series"] = pricingSeries(g.Series)
+		groupsView = append(groupsView, row)
+	}
+	common.ApiSuccess(c, gin.H{"model_name": result.ModelName, "series_schema": result.SeriesSchema,
+		"summary": pricingTotal(result.Summary), "series": pricingSeries(result.Series), "window_start": result.WindowStart, "window_end": result.WindowEnd, "groups": groupsView})
 }
 
 // Do not hold the policy lock across a potentially slow metrics query. Before
@@ -141,4 +150,60 @@ func metricGroupScopeStillCurrent(c *gin.Context) bool {
 		guard.Close()
 	}
 	return ok
+}
+
+// Keep administrative and internal routing rates intact. Marketplace users
+// receive no exact counts, including for the per-model sparkline.
+func pricingMeasurement(s perfmetrics.Summary) gin.H {
+	var rate *float64
+	if s.Samples >= publicHealthMinSamples {
+		rate = &s.SuccessRate
+	}
+	return gin.H{"sample": sampleLevel(s.Samples), "success_rate": rate, "has_ttft": s.HasTtft, "has_latency": s.HasLatency, "has_tps": s.HasTps, "avg_ttft_ms": s.AvgTtftMs, "avg_latency_ms": s.AvgLatencyMs, "avg_tps": s.AvgTps}
+}
+func pricingTotal(s *perfmetrics.Summary) gin.H {
+	if s == nil {
+		return nil
+	}
+	return pricingMeasurement(*s)
+}
+func pricingSeries(series []perfmetrics.BucketPoint) []gin.H {
+	points := make([]gin.H, 0, len(series))
+	for _, point := range series {
+		view := pricingMeasurement(point.Summary)
+		view["ts"] = point.Ts
+		points = append(points, view)
+	}
+	return points
+}
+func pricingSuccessSeries(series []perfmetrics.SuccessRatePoint) []gin.H {
+	points := make([]gin.H, 0, len(series))
+	for _, point := range series {
+		var rate *float64
+		if point.Samples >= publicHealthMinSamples {
+			rate = &point.SuccessRate
+		}
+		points = append(points, gin.H{"ts": point.Ts, "success_rate": rate, "sample": sampleLevel(point.Samples)})
+	}
+	return points
+}
+func pricingSummary(result perfmetrics.SummaryAllResult) gin.H {
+	models := make([]gin.H, 0, len(result.Models))
+	for _, m := range result.Models {
+		view := pricingMeasurement(m.Summary)
+		view["model_name"] = m.ModelName
+		if len(m.RecentSuccessSeries) > 0 {
+			view["recent_success_series"] = pricingSuccessSeries(m.RecentSuccessSeries)
+		}
+		models = append(models, view)
+	}
+	response := gin.H{"summary": pricingTotal(result.Summary), "models": models, "window_start": result.WindowStart, "window_end": result.WindowEnd}
+	if len(result.RecentSuccessSeries) > 0 {
+		recent := make(map[string][]gin.H, len(result.RecentSuccessSeries))
+		for name, series := range result.RecentSuccessSeries {
+			recent[name] = pricingSuccessSeries(series)
+		}
+		response["recent_success_series"] = recent
+	}
+	return response
 }

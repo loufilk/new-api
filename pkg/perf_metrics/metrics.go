@@ -395,7 +395,7 @@ func recentSuccessSeries(buckets map[int64]counters) []SuccessRatePoint {
 	points := make([]SuccessRatePoint, 0, len(timestamps))
 	for _, hourTs := range timestamps {
 		points = append(points, SuccessRatePoint{
-			Ts:          hourTs,
+			Ts: hourTs, Samples: hourly[hourTs].requestCount,
 			SuccessRate: math.Round(successRate(hourly[hourTs])*100) / 100,
 		})
 	}
@@ -509,6 +509,7 @@ func summarize(total counters) *Summary {
 
 func (value counters) observations() Summary {
 	return Summary{
+		Samples:      value.requestCount,
 		HasTtft:      value.ttftCount > 0,
 		HasLatency:   value.totalLatencyMs > 0,
 		HasTps:       value.outputTokens > 0 && value.generationMs > 0,

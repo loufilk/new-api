@@ -32,6 +32,7 @@ type QueryParams struct {
 
 // Summary is the request-weighted aggregate over every bucket in the window.
 type Summary struct {
+	Samples int64 `json:"-"`
 	// Availability flags distinguish a measured (possibly rounded) zero from
 	// an absent observation without disclosing private sample counts.
 	HasTtft      bool    `json:"has_ttft"`
@@ -65,6 +66,7 @@ type QueryResult struct {
 }
 
 type SuccessRatePoint struct {
+	Samples     int64   `json:"-"`
 	Ts          int64   `json:"ts"`
 	SuccessRate float64 `json:"success_rate"`
 }
