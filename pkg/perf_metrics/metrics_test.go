@@ -29,6 +29,8 @@ func TestClassifyRelayOutcome(t *testing.T) {
 		want Outcome
 	}{
 		{"success", context.Background(), nil, OutcomeSuccess},
+		{"daily allowance exhausted", context.Background(), types.NewErrorWithStatusCode(errors.New("quota"), "daily_quota_exceeded", 403), OutcomeIgnored},
+		{"upstream balance under generic validation code", context.Background(), types.WithProviderClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "用户额度不足，剩余额度 0"}, 403), OutcomeFailure},
 		{"history lacks thinking signature", context.Background(), types.WithProviderClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "messages.1.content.0.thinking.signature: Field required"}, 400), OutcomeIgnored},
 		{"adaptive thinking required", context.Background(), types.WithProviderClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "requires adaptive thinking"}, 400), OutcomeIgnored},
 		{"upstream bad request", context.Background(), types.InitOpenAIError("unknown", 400), OutcomeIgnored},

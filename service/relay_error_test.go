@@ -356,6 +356,8 @@ func TestDisableOnlyUpstreamFundingOrCredentialFailures(t *testing.T) {
 	assert.False(t, ShouldDisableChannel(failure))
 	common.AutomaticDisableChannelEnabled = true
 	assert.True(t, ShouldDisableChannel(failure))
+	assert.True(t, ShouldDisableChannel(provider(400, "invalid_request_error", "Your credit balance is too low to continue.")))
+	assert.False(t, ShouldDisableChannel(provider(403, "invalid_request_error", "messages.0.content: 用户额度不足")))
 	assert.True(t, ShouldDisableChannel(provider(403, "", "用户额度不足")))
 	assert.True(t, ShouldDisableChannel(provider(403, "invalid_api_key", "revoked")))
 	assert.False(t, ShouldDisableChannel(provider(400, "invalid_request_error", "invalid text: Permission denied 用户额度不足")))

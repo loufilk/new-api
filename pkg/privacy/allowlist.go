@@ -6,6 +6,7 @@ import "github.com/QuantumNous/new-api/relaykit/types"
 // They are either protocol-standard classifications or new-api's own stable
 // classifications, never free-form provider text.
 var clientSafeErrorTypes = map[string]struct{}{
+	"daily_quota_exceeded":                 {},
 	"user_call_intercepted":                {},
 	"user_call_interception_unavailable":   {},
 	string(types.ErrorTypeNewAPIError):     {},

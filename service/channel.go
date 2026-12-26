@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/privacy"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -98,24 +99,26 @@ func ShouldDisableChannel(err *types.NewAPIError) bool {
 	case "context_length_exceeded", "content_filter", "content_policy_violation", "prompt_blocked", "safety", "model_not_found", "rate_limit_exceeded", "rate_limit_error":
 		return false
 	}
+	message := err.ProviderMessage()
+	if message == "" {
+		message = err.Error()
+	}
+	if privacy.ProviderFundingRefusal(code, err.StatusCode, message) {
+		return true
+	}
 	switch err.StatusCode {
-	case 400, 405, 409, 413, 415, 422, 429, 499:
-		return false
-	case 401, 402, 403:
+	case 400, 401, 402, 403:
 		switch code {
-		case "invalid_api_key", "invalid_authentication", "api_key_expired", "api_key_invalid", "authentication_error", "insufficient_quota", "insufficient_user_quota", "billing_hard_limit_reached", "insufficient_balance", "token_quota_exhausted":
+		case "invalid_api_key", "invalid_authentication", "api_key_expired", "api_key_invalid", "authentication_error":
 			return true
-		}
-		message := strings.TrimSpace(err.ProviderMessage())
-		if message == "" {
-			message = strings.TrimSpace(err.Error())
-		}
-		if strings.HasPrefix(message, "用户额度不足") || strings.HasPrefix(message, "账户余额不足") || strings.HasPrefix(message, "余额不足") {
-			return true
-		}
-		if code == "invalid_request_error" || code == "invalid_request" {
+		case "invalid_request_error", "invalid_request":
 			return false
 		}
+		if err.StatusCode == 400 {
+			return false
+		}
+	case 405, 409, 413, 415, 422, 429, 499:
+		return false
 	}
 	if operation_setting.ShouldDisableByStatusCode(err.StatusCode) {
 		return true

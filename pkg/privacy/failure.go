@@ -20,6 +20,36 @@ var (
 	privateFundsDetail = regexp.MustCompile(`(?i)(?:余额|剩余(?:配额|额度|金额)|预扣(?:费|额度)|(?:account |remaining |current )?(?:balance|credits?|quota))\s*(?::|：|=|为|是|is)?\s*[-+$¥￥0-9]`)
 )
 
+// ProviderFundingRefusal is intentionally narrower than redaction. Arbitrary
+// field names and a client's text echoed by a validation error are not proof
+// that the serving account is out of credit.
+func ProviderFundingRefusal(code string, status int, message string) bool {
+	if status < 400 || status > 599 {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "rate_limit_error", "rate_limit_exceeded", "too_many_requests", "context_length_exceeded", "content_filter", "prompt_blocked":
+		return false
+	}
+	if UpstreamFundsFailure(code, "") {
+		return true
+	}
+	if status != 400 && status != 402 && status != 403 {
+		return false
+	}
+	text := strings.TrimSpace(message)
+	if strings.HasPrefix(text, "status_code=") {
+		_, text, _ = strings.Cut(text, ", ")
+	}
+	text = strings.ToLower(text)
+	for _, start := range []string{"用户额度不足", "账户余额不足", "余额不足", "账号余额不足", "your credit balance is too low", "your credit balance is exhausted", "credit balance depleted", "insufficient balance", "insufficient funds", "insufficient credits"} {
+		if strings.HasPrefix(text, start) {
+			return true
+		}
+	}
+	return false
+}
+
 func UpstreamFundsFailure(code, message string) bool {
 	switch strings.ToLower(strings.TrimSpace(code)) {
 	case "insufficient_user_quota", "insufficient_quota", "billing_hard_limit_reached", "insufficient_balance", "credit_balance_too_low", "balance_exhausted", "insufficient_funds", "token_quota_exhausted":
@@ -46,7 +76,7 @@ func projectProviderFailure(c *gin.Context, text string, labels ...string) (type
 func ClassifyFailure(source, code string, status int, message string) Failure {
 	code = strings.ToLower(strings.TrimSpace(code))
 	upstream := source == "upstream" || source == "channel" || source == "transport"
-	if upstream && UpstreamFundsFailure(code, message) {
+	if upstream && ProviderFundingRefusal(code, status, message) {
 		return Failure{Kind: "upstream", UpstreamBalanceExhausted: true}
 	}
 	return Failure{Kind: failureKind(upstream, code, status, strings.ToLower(message))}
