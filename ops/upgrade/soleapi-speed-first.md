@@ -60,7 +60,7 @@ Stream 默认近似上限 100,000 条。这个上限在持续 10k RPM 时约覆�
 | `SPEED_BILLING_WORKERS` | 4 | 单进程按用户分配的结算 worker |
 | `SPEED_BILLING_BATCH_SIZE` | 256 | 每批最大事件数 |
 | `SPEED_BILLING_FLUSH_INTERVAL` | 100ms | 微批最大等待 |
-| `SPEED_BILLING_STREAM_MAX_LEN` | 100000 | Redis 队列近似长度上限 |
+| `SPEED_BILLING_STREAM_MAX_LEN` | 100000 | Redis 主队列和死信队列各自的写入上限。主队列满时新账单尝试直接结算，死信队列满时原消息保留待重试。回放已有死信可让主队列暂时超过上限，不裁剪未结算消息。 |
 | `SPEED_BILLING_BALANCE_CACHE_TTL` | 5s | 跨节点余额视图最大普通缓存时间 |
 | `SPEED_BILLING_OUTPUT_ESTIMATE_TOKENS` | 32768 | 仅用于预留额度，保留上游输出上限 |
 | `SPEED_BILLING_HOLD_TTL` | 30m | 异常未释放冻结的到期时间 |

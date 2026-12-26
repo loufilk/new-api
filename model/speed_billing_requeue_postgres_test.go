@@ -22,7 +22,7 @@ func (*speedEnqueueFault) ProcessPipelineHook(next redis.ProcessPipelineHook) re
 }
 func (h *speedEnqueueFault) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
 	return func(ctx context.Context, cmd redis.Cmder) error {
-		if cmd.Name() == "xadd" {
+		if cmd.Name() == "evalsha" && cmd.Args()[1] == speedBillingAppend.Hash() {
 			h.calls++
 			if h.offline || h.calls == 1 {
 				if h.loseReply {
@@ -57,6 +57,9 @@ func TestSpeedBillingRequeueAfterWalletTimeout(t *testing.T) {
 			stop, err := StartSpeedBilling(t.Context(), false)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, stop(context.Background())) })
+			// Preload so each attempted write has exactly one Redis command,
+			// including the write whose reply the fault injector discards.
+			require.NoError(t, speedBillingAppend.Load(t.Context(), common.RDB).Err())
 			hook := &speedEnqueueFault{loseReply: tc.loseReply, offline: tc.offline}
 			common.RDB.AddHook(hook)
 			event := f.event(tc.name, 25)

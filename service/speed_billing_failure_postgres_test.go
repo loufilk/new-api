@@ -23,7 +23,7 @@ import (
 // The stream write reaches Redis but its reply is lost. The first release
 // fails before reaching Redis, so recovery must retry the hold, not the charge.
 type speedFailureRedisHook struct {
-	requestID              string
+	requestID, stream      string
 	lostAck, failedRelease atomic.Bool
 }
 
@@ -38,7 +38,8 @@ func (h *speedFailureRedisHook) ProcessHook(next redis.ProcessHook) redis.Proces
 			return context.DeadlineExceeded
 		}
 		err := next(ctx, cmd)
-		if err == nil && cmd.Name() == "xadd" && h.lostAck.CompareAndSwap(false, true) {
+		if err == nil && (cmd.Name() == "evalsha" || cmd.Name() == "eval") &&
+			len(args) > 3 && args[3] == h.stream && h.lostAck.CompareAndSwap(false, true) {
 			return context.DeadlineExceeded
 		}
 		return err
@@ -117,7 +118,7 @@ func TestSpeedBillingFailureRecoveryPostgres(t *testing.T) {
 			require.Nil(t, apiErr)
 			info.Billing = s
 			require.True(t, client.HExists(ctx, prefix+"amounts", requestID).Val())
-			hook := &speedFailureRedisHook{requestID: requestID}
+			hook := &speedFailureRedisHook{requestID: requestID, stream: cfg.Stream}
 			client.AddHook(hook)
 			charge := tc.charge
 			switch tc.name {

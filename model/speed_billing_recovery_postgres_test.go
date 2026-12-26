@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/url"
@@ -153,7 +154,8 @@ func TestSpeedBillingBadEventDoesNotBlockValidCharges(t *testing.T) {
 }
 
 func TestReplayFailedSpeedBillingCoversBothTransports(t *testing.T) {
-	q, f := inboxFixture(t)
+	// Replay reads the PostgreSQL queue directly, without a disk spool.
+	f := speedInboxDatabaseFixture(t)
 	speedBillingNativeRedisFixture(t, f)
 	ctx, stream := t.Context(), common.SpeedBillingConfigSnapshot().Stream
 	for _, name := range []string{"dead-a", "dead-b"} {
@@ -162,7 +164,11 @@ func TestReplayFailedSpeedBillingCoversBothTransports(t *testing.T) {
 		require.NoError(t, common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: stream + ":dead", Values: map[string]any{"event": string(payload)}}).Err())
 	}
 	require.NoError(t, common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: stream + ":dead", Values: map[string]any{"event": "not json"}}).Err())
-	require.NoError(t, q.accept(f.event("review", 10)))
+	q := speedInbox{db: DB}
+	event := f.event("review", 10)
+	payload, err := common.Marshal(event)
+	require.NoError(t, err)
+	require.NoError(t, q.insert(ctx, event, payload))
 	require.NoError(t, DB.Exec("UPDATE speed_billing_inbox SET state='review',attempts=6 WHERE user_id=?", f.user.Id).Error)
 
 	failures, err := CountFailedSpeedBilling(ctx)
@@ -182,4 +188,135 @@ func TestReplayFailedSpeedBillingCoversBothTransports(t *testing.T) {
 	require.NoError(t, DB.Raw("SELECT state, attempts FROM speed_billing_inbox WHERE user_id=?", f.user.Id).Scan(&row).Error)
 	assert.Equal(t, "pending", row.State)
 	assert.Zero(t, row.Attempts)
+}
+
+func TestSpeedBillingReplayKeepsDeadLetterOnFailedAppend(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 1000, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	ctx, stream := t.Context(), common.SpeedBillingConfigSnapshot().Stream
+	payload, err := common.Marshal(f.event("dead", 100))
+	require.NoError(t, err)
+	id, err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: stream + ":dead", Values: map[string]any{"event": payload}}).Result()
+	require.NoError(t, err)
+	require.NoError(t, common.RDB.Set(ctx, stream, "wrong-type", 0).Err())
+	_, err = ReplayFailedSpeedBilling(ctx, 1)
+	require.ErrorContains(t, err, "WRONGTYPE")
+	require.ErrorContains(t, ReplaySpeedBillingDeadLetter(ctx, id), "WRONGTYPE")
+	retained, err := common.RDB.XRange(ctx, stream+":dead", "-", "+").Result()
+	require.NoError(t, err)
+	require.Len(t, retained, 1)
+	assert.Equal(t, id, retained[0].ID)
+	assert.Equal(t, string(payload), retained[0].Values["event"])
+}
+
+func TestSpeedBillingReplayPreservesUnsettledChargesAtCapacity(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 1000, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	ctx, cfg := t.Context(), common.SpeedBillingConfigSnapshot()
+	cfg.StreamMaxLen = 100
+	require.NoError(t, common.SetSpeedBillingConfig(cfg))
+	stop, err := StartSpeedBilling(ctx, false)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, stop(context.Background())) })
+
+	// Fill one page in each stream. No consumer is running, so every
+	// original event must still be present after replay and a fresh enqueue.
+	var expected []string
+	for i := range 200 {
+		stream := cfg.Stream
+		if i >= 100 {
+			stream += ":dead"
+		}
+		payload, err := common.Marshal(f.event(fmt.Sprintf("item-%d", i), 1))
+		require.NoError(t, err)
+		expected = append(expected, string(payload))
+		require.NoError(t, common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: stream, Values: map[string]any{"event": payload}}).Err())
+	}
+	result, err := ReplayFailedSpeedBilling(ctx, 100)
+	require.NoError(t, err)
+	assert.Equal(t, SpeedBillingReplayResult{Replayed: 100}, result)
+	require.NoError(t, EnqueueSpeedBilling(ctx, f.event("new", 15)))
+	var user User
+	require.NoError(t, DB.First(&user, f.user.Id).Error)
+	assert.Equal(t, 985, user.Quota, "new arrivals settle directly while the stream is full")
+	rows, err := common.RDB.XRange(ctx, cfg.Stream, "-", "+").Result()
+	require.NoError(t, err)
+	require.Len(t, rows, len(expected))
+	for i, row := range rows {
+		assert.Equal(t, expected[i], row.Values["event"])
+	}
+}
+
+func TestSpeedBillingReplayMovesEachDeadLetterOnlyOnce(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 1000, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	ctx, stream := t.Context(), common.SpeedBillingConfigSnapshot().Stream
+	payload, err := common.Marshal(f.event("concurrent", 10))
+	require.NoError(t, err)
+	id, err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: stream + ":dead", Values: map[string]any{"event": payload}}).Result()
+	require.NoError(t, err)
+	// A bulk reader validated this payload just before a single replay.
+	require.NoError(t, ReplaySpeedBillingDeadLetter(ctx, id))
+	moved, err := moveSpeedBillingDeadLetter(ctx, stream, id, string(payload))
+	require.NoError(t, err)
+	assert.False(t, moved)
+	assert.EqualValues(t, 1, common.RDB.XLen(ctx, stream).Val())
+	assert.Zero(t, common.RDB.XLen(ctx, stream+":dead").Val())
+}
+
+func TestSpeedBillingFullDeadStreamKeepsOriginalPending(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 1000, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	ctx, cfg := t.Context(), common.SpeedBillingConfigSnapshot()
+	cfg.StreamMaxLen = 1
+	require.NoError(t, common.SetSpeedBillingConfig(cfg))
+	payload, err := common.Marshal(f.event("previous", 10))
+	require.NoError(t, err)
+	id, err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: cfg.Stream + ":dead", Values: map[string]any{"event": payload}}).Result()
+	require.NoError(t, err)
+	event := f.event("new", 20)
+	pushSpeedEvent(t, event)
+	require.NoError(t, common.RDB.XGroupCreate(ctx, cfg.Stream, cfg.Group, "0").Err())
+	read, err := common.RDB.XReadGroup(ctx, &redis.XReadGroupArgs{
+		Group: cfg.Group, Consumer: cfg.Consumer, Streams: []string{cfg.Stream, ">"}, Count: 1, Block: -1,
+	}).Result()
+	require.NoError(t, err)
+	r := speedBillingRuntime{config: cfg}
+	r.deadLetter(speedBillingTicket{id: read[0].Messages[0].ID, event: event}, context.DeadlineExceeded, cfg.MaxRetries)
+	pending, err := common.RDB.XPending(ctx, cfg.Stream, cfg.Group).Result()
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, pending.Count)
+	assert.EqualValues(t, 1, common.RDB.XLen(ctx, cfg.Stream).Val())
+	assert.EqualValues(t, 1, common.RDB.XLen(ctx, cfg.Stream+":dead").Val())
+	require.NoError(t, ReplaySpeedBillingDeadLetter(ctx, id))
+	assert.EqualValues(t, 2, common.RDB.XLen(ctx, cfg.Stream).Val())
+}
+
+func TestSpeedBillingSplitBatchSettlesSpendBeforeRefund(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 1000, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	ctx, cfg := t.Context(), common.SpeedBillingConfigSnapshot()
+	spend := f.event("job", 50)
+	refund := spend
+	refund.EventID, refund.Quota, refund.Adjustment = "refund:"+spend.RequestID, -50, true
+	bad := f.event("other", -10)
+	bad.Adjustment = true
+	r := speedBillingRuntime{config: cfg}
+	var tickets []speedBillingTicket
+	for _, event := range []SpeedBillingEvent{refund, spend, bad} {
+		payload, err := common.Marshal(event)
+		require.NoError(t, err)
+		id, err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: cfg.Stream, Values: map[string]any{"event": payload}}).Result()
+		require.NoError(t, err)
+		tickets = append(tickets, speedBillingTicket{id: id, event: event})
+	}
+	r.flush(tickets)
+	var user User
+	require.NoError(t, DB.First(&user, f.user.Id).Error)
+	assert.Equal(t, 1000, user.Quota)
+	assert.EqualValues(t, 2, settledSpeedEvents(t, user.Id))
+	dead, err := ListSpeedBillingDeadLetters(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, dead, 1)
+	assert.Equal(t, bad.EventID, dead[0].Event.EventID)
 }

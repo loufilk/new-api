@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -153,12 +154,21 @@ func (r *speedBillingRuntime) stop(ctx context.Context) error {
 	}
 }
 
+// Every entry is unsettled until the consumer removes it. MAXLEN would
+// discard unread or pending work. Refuse new writes at capacity so producers
+// fall back to PostgreSQL and failed dead-letter writes stay pending.
+var speedBillingAppend = redis.NewScript(`
+if redis.call('XLEN', KEYS[1]) >= tonumber(ARGV[1]) then
+  return redis.error_reply('ERR speed billing stream full')
+end
+return redis.call('XADD', KEYS[1], '*', unpack(ARGV, 2))`)
+
 func (r *speedBillingRuntime) enqueueRedis(payload []byte) error {
 	// Usage belongs to the request even after its client disconnected.
 	ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
 	defer cancel()
-	err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: r.config.Stream,
-		MaxLen: r.config.StreamMaxLen, Approx: true, Values: map[string]any{"event": string(payload)}}).Err()
+	err := speedBillingAppend.Run(ctx, common.RDB, []string{r.config.Stream},
+		r.config.StreamMaxLen, "event", payload).Err()
 	if err == nil {
 		speedBillingCounters.enqueued.Add(1)
 	}
@@ -449,6 +459,11 @@ func (r *speedBillingRuntime) flush(tickets []speedBillingTicket) {
 // one event that cannot settle does not take the account's valid charges with
 // it to the dead-letter stream.
 func (r *speedBillingRuntime) settleSeparately(group []speedBillingTicket, cause error, attempts int) {
+	// Preserve the batch settlement order even when a refund was delivered
+	// before its original charge. The batch transaction has rolled back.
+	sort.SliceStable(group, func(i, j int) bool {
+		return !group[i].event.Adjustment && group[j].event.Adjustment
+	})
 	for _, ticket := range group {
 		err := cause
 		if len(group) > 1 {
@@ -460,7 +475,8 @@ func (r *speedBillingRuntime) settleSeparately(group []speedBillingTicket, cause
 				continue
 			}
 			if ticket.id != "" && !speedBillingDatabaseReachable() {
-				continue
+				// Keep this spend and any dependent adjustments pending together.
+				return
 			}
 		}
 		r.deadLetter(ticket, err, attempts)
@@ -498,9 +514,9 @@ func (r *speedBillingRuntime) deadLetter(ticket speedBillingTicket, cause error,
 	payload, _ := common.Marshal(ticket.event)
 	ctx, cancel := context.WithTimeout(context.Background(), r.config.RedisTimeout)
 	defer cancel()
-	err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: r.config.Stream + ":dead", MaxLen: r.config.StreamMaxLen, Approx: true,
-		Values: map[string]any{"event": string(payload), "source_id": ticket.id, "attempts": attempts,
-			"error": common.MaskSensitiveLogInfo(cause.Error()), "failed_at": time.Now().Unix()}}).Err()
+	err := speedBillingAppend.Run(ctx, common.RDB, []string{r.config.Stream + ":dead"},
+		r.config.StreamMaxLen, "event", payload, "source_id", ticket.id, "attempts", attempts,
+		"error", common.MaskSensitiveLogInfo(cause.Error()), "failed_at", time.Now().Unix()).Err()
 	if err != nil {
 		// The original PEL item remains unacknowledged for the next claim.
 		common.SysError("speed billing dead-letter write failed; original message remains pending")
@@ -557,7 +573,7 @@ func ReplaySpeedBillingDeadLetter(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if len(messages) != 1 {
+	if len(messages) != 1 || messages[0].ID != id {
 		return errors.New("speed billing dead letter not found")
 	}
 	payload, ok := messages[0].Values["event"].(string)
@@ -571,9 +587,12 @@ func ReplaySpeedBillingDeadLetter(ctx context.Context, id string) error {
 	if err := event.normalize(); err != nil {
 		return err
 	}
-	if err := common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: cfg.Stream, MaxLen: cfg.StreamMaxLen, Approx: true,
-		Values: map[string]any{"event": payload}}).Err(); err != nil {
+	moved, err := moveSpeedBillingDeadLetter(ctx, cfg.Stream, id, payload)
+	if err != nil {
 		return err
 	}
-	return common.RDB.XDel(ctx, cfg.Stream+":dead", id).Err()
+	if !moved {
+		return errors.New("speed billing dead letter not found")
+	}
+	return nil
 }

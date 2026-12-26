@@ -13,13 +13,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func inboxFixture(t *testing.T) (*speedInbox, speedBillingFixture) {
+func speedInboxDatabaseFixture(t *testing.T) speedBillingFixture {
 	t.Helper()
 	f := newSpeedBillingPostgresFixture(t, 10000, 0, 0)
 	require.NoError(t, MigrateSpeedBillingInbox(DB))
 	t.Cleanup(func() {
 		require.NoError(t, DB.Exec("DELETE FROM speed_billing_inbox WHERE user_id=?", f.user.Id).Error)
 	})
+	return f
+}
+
+func inboxFixture(t *testing.T) (*speedInbox, speedBillingFixture) {
+	t.Helper()
+	f := speedInboxDatabaseFixture(t)
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0700))
 	t.Setenv("SQL_DSN", os.Getenv("TEST_MODEL_POSTGRES_DSN"))

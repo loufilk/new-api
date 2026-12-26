@@ -85,6 +85,27 @@ WHERE state='review' AND event_id IN (SELECT event_id FROM speed_billing_inbox W
 	return result, nil
 }
 
+// Replay transfers previously admitted work, so it may temporarily take the
+// main stream over its admission limit. Never trim another charge to make
+// room. Check the validated source again under the same script as the move:
+// concurrent replays must not duplicate it and a failed XADD must stop XDEL.
+var speedBillingReplay = redis.NewScript(`
+local entry = redis.call('XRANGE', KEYS[1], ARGV[1], ARGV[1], 'COUNT', 1)[1]
+if not entry then return 0 end
+local fields = entry[2]
+for i = 1, #fields, 2 do
+  if fields[i] == 'event' and fields[i+1] == ARGV[2] then
+    redis.call('XADD', KEYS[2], '*', 'event', ARGV[2])
+    return redis.call('XDEL', KEYS[1], ARGV[1])
+  end
+end
+return 0`)
+
+func moveSpeedBillingDeadLetter(ctx context.Context, stream, id, payload string) (bool, error) {
+	moved, err := speedBillingReplay.Run(ctx, common.RDB, []string{stream + ":dead", stream}, id, payload).Int64()
+	return moved == 1, err
+}
+
 func replayDeadLetters(ctx context.Context, limit int64, result *SpeedBillingReplayResult) error {
 	cfg := common.SpeedBillingConfigSnapshot()
 	dead, cursor := cfg.Stream+":dead", "-"
@@ -105,14 +126,13 @@ func replayDeadLetters(ctx context.Context, limit int64, result *SpeedBillingRep
 				result.Skipped++
 				continue
 			}
-			if _, err := common.RDB.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-				pipe.XAdd(ctx, &redis.XAddArgs{Stream: cfg.Stream, MaxLen: cfg.StreamMaxLen, Approx: true, Values: map[string]any{"event": payload}})
-				pipe.XDel(ctx, dead, message.ID)
-				return nil
-			}); err != nil {
+			moved, err := moveSpeedBillingDeadLetter(ctx, cfg.Stream, message.ID, payload)
+			if err != nil {
 				return err
 			}
-			result.Replayed++
+			if moved {
+				result.Replayed++
+			}
 		}
 	}
 	return nil
