@@ -204,3 +204,43 @@ func TestDailyQuotaSpeedSessionReservationAndCancel(t *testing.T) {
 	require.Nil(t, err)
 	retry.Refund(c)
 }
+
+func TestDailyQuotaWalletAndKeyCommitTogetherPostgres(t *testing.T) {
+	openTaskPollingSQLFixture(t, "postgres")
+	db := model.DB
+	require.NoError(t, db.AutoMigrate(&model.TokenDailyUsage{}, &model.TokenDailyHold{}, &model.BillingFinalization{}, &model.UserSubscription{}, &model.Midjourney{}, &model.Ability{}, &model.Model{}, &model.Vendor{}, &model.ModelBonusEligibleAudit{}, &model.SubscriptionPlan{}))
+	previous, redis := common.SpeedBillingConfigSnapshot(), common.RedisEnabled
+	common.RedisEnabled = false
+	cfg := common.DefaultSpeedBillingConfig()
+	cfg.Enabled = false
+	require.NoError(t, common.SetSpeedBillingConfig(cfg))
+	t.Cleanup(func() { common.RedisEnabled = redis; require.NoError(t, common.SetSpeedBillingConfig(previous)) })
+	user, token, channel := seedReceiptActors(t, 0, 0)
+	require.NoError(t, db.Model(token).Update("daily_quota", 100).Error)
+	c := testGinContext(t)
+	c.Set("token_quota", 2000)
+	c.Set("token_daily_quota", 100)
+	makeInfo := func(request string) *relaycommon.RelayInfo {
+		return &relaycommon.RelayInfo{UserId: user.Id, TokenId: token.Id, TokenKey: token.Key, RequestId: request, TokenDailyQuota: 100, OriginModelName: "synthetic-wallet", ChannelMeta: &relaycommon.ChannelMeta{ChannelId: channel.Id}, UserSetting: dto.UserSetting{BillingPreference: "wallet_only"}}
+	}
+	s, err := NewBillingSession(c, makeInfo("daily-strict"), 80)
+	require.Nil(t, err)
+	require.NoError(t, s.ReserveBeforeSubmit(100))
+	_, err = NewBillingSession(c, makeInfo("daily-too-much"), 1)
+	require.NotNil(t, err)
+	require.Equal(t, "daily_quota_exceeded", string(err.GetErrorCode()))
+	require.NoError(t, s.Settle(74))
+	require.NoError(t, s.Settle(74))
+	snapshot, loadErr := model.GetTokenByIds(token.Id, user.Id)
+	require.NoError(t, loadErr)
+	require.EqualValues(t, 74, snapshot.DailyUsedQuota)
+	require.EqualValues(t, 74, snapshot.UsedQuota)
+	require.Equal(t, token.RemainQuota-74, snapshot.RemainQuota)
+	var current model.User
+	require.NoError(t, db.First(&current, user.Id).Error)
+	require.Equal(t, user.Quota-74, current.Quota)
+	next, err := NewBillingSession(c, makeInfo("daily-last"), 26)
+	require.Nil(t, err)
+	require.NoError(t, next.Settle(26))
+	require.ErrorIs(t, model.ValidateUserTokenQuota(token), model.ErrTokenDailyQuota)
+}
