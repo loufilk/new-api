@@ -14,7 +14,7 @@ func TestFingerprintSiteReportedNativeUsage(t *testing.T) {
 		name, body    string
 		input, output int64
 	}{
-		{"cline", `{"success":true,"data":{"usage":{"prompt_tokens":120,"completion_tokens":100,"total_tokens":220}}}`, 120, 100},
+		{"wrapped-openai", `{"success":true,"data":{"usage":{"prompt_tokens":120,"completion_tokens":100,"total_tokens":220}}}`, 120, 100},
 		{"tencent", `{"Response":{"Usage":{"PromptTokens":120,"CompletionTokens":100,"TotalTokens":220}}}`, 120, 100},
 		{"cohere", `{"meta":{"billed_units":{"input_tokens":120,"output_tokens":100}}}`, 120, 100},
 		{"cohere-free", `{"meta":{"tokens":{"input_tokens":120,"output_tokens":100},"billed_units":{"input_tokens":0,"output_tokens":0}}}`, 120, 100},

@@ -47,7 +47,7 @@ func TestClientGoneNeverCreatesChannelErrorRows(t *testing.T) {
 	c.Set("token_name", "test-only")
 	c.Set("original_model", "deepseek/deepseek-v4.1-flash")
 	c.Set("group", "default")
-	snapshot := types.ChannelError{ChannelId: 44, ChannelType: constant.ChannelTypeCline, ChannelName: "test-pool", AutoBan: false}
+	snapshot := types.ChannelError{ChannelId: 44, ChannelType: constant.ChannelTypeDeepSeek, ChannelName: "test-pool", AutoBan: false}
 	for _, apiErr := range []*types.NewAPIError{
 		service.NewRelayClientGoneError(context.Canceled),
 		// Guard the persistence boundary even when another caller forgets NoRecord.

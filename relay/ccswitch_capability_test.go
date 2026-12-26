@@ -32,7 +32,6 @@ func TestSupportsCCSwitchModelUsesAdaptorCapabilities(t *testing.T) {
 		{name: "anthropic responses conversion", channelType: constant.ChannelTypeAnthropic, app: CCSwitchAppCodex, want: true},
 		{name: "codex native responses", channelType: constant.ChannelTypeCodex, app: CCSwitchAppCodex, want: true},
 		{name: "codex rejects claude", channelType: constant.ChannelTypeCodex, app: CCSwitchAppClaude, want: false},
-		{name: "cline responses bridge", channelType: constant.ChannelTypeCline, app: CCSwitchAppCodex, want: true},
 		{name: "dify rejects responses", channelType: constant.ChannelTypeDify, app: CCSwitchAppCodex, want: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

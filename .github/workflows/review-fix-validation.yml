@@ -70,9 +70,6 @@ jobs:
       - name: Diff whitespace check
         run: git diff --check 72838cef3f2c5bba599fb5981dde56838b3c475d..HEAD
 
-      - name: Cline focused tests
-        run: go test ./relay/channel/cline -count=1 -v
-
       - name: OpenAI relay and Responses tests
         run: |
           go test ./relay/channel/openai -count=1

@@ -42,7 +42,7 @@ export type ChannelProviderTarget =
 // request: the relay alone can verify a clean end with zero upstream events.
 const EMPTY_STREAM_WAIVER_TYPES = new Set([
   1, 3, 4, 7, 8, 14, 15, 17, 19, 20, 22, 23, 24, 25, 26, 27, 31, 33, 35, 37, 39,
-  40, 41, 42, 43, 45, 46, 47, 48, 53, 57, 59, 60, 62, 63, 64,
+  40, 41, 42, 43, 45, 46, 47, 48, 53, 57, 59, 60, 62, 63,
 ])
 
 const TEXT_STREAM_PATHS = new Set([

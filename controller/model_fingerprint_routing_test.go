@@ -20,7 +20,7 @@ import (
 )
 
 func TestFingerprintSitePostgresRoutesGroupModelAcrossProviders(t *testing.T) {
-	for _, channelType := range []int{constant.ChannelTypeNewAPI, constant.ChannelTypeAnthropic, constant.ChannelTypeGemini, constant.ChannelTypeCohere, constant.ChannelTypeCline, constant.ChannelTypeOllama, constant.ChannelTypeCoze} {
+	for _, channelType := range []int{constant.ChannelTypeNewAPI, constant.ChannelTypeAnthropic, constant.ChannelTypeGemini, constant.ChannelTypeCohere, constant.ChannelTypeOllama, constant.ChannelTypeCoze} {
 		t.Run(fmt.Sprint(channelType), func(t *testing.T) {
 			db, userID, task, target, run := setupFingerprintSiteExecution(t)
 			selectedID := target.ChannelID
@@ -95,10 +95,6 @@ func TestFingerprintSitePostgresRoutesGroupModelAcrossProviders(t *testing.T) {
 					assert.Equal(t, "/v1/chat", r.URL.Path)
 					assert.EqualValues(t, 4000, request["max_tokens"], "Cohere retains its ordinary adaptor default")
 					fmt.Fprint(w, `{"response_id":"fixture","text":"0.1, 0.2, 0.3","finish_reason":"COMPLETE","meta":{"billed_units":{"input_tokens":120,"output_tokens":100}}}`)
-				case constant.ChannelTypeCline:
-					assert.Equal(t, "/v1/chat/completions", r.URL.Path)
-					assert.NotContains(t, request, "max_tokens")
-					fmt.Fprint(w, `{"success":true,"data":{"id":"fixture","model":"gpt-fixture-mapped","choices":[{"message":{"role":"assistant","content":"0.1, 0.2, 0.3"},"finish_reason":"stop"}],"usage":{"prompt_tokens":120,"completion_tokens":100,"total_tokens":220}}}`)
 				case constant.ChannelTypeOllama:
 					assert.Equal(t, "/api/chat", r.URL.Path)
 					if options, ok := request["options"].(map[string]any); ok {

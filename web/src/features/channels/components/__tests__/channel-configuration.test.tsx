@@ -45,7 +45,6 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import type { TaskPluginOption } from '../../api'
 import {
-  CHANNEL_TYPE_CLINE,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_SGLANG,
   CHANNEL_TYPE_VLLM,
@@ -187,7 +186,6 @@ beforeEach(() => {
             24: 'https://gemini.server.example',
             43: 'https://deepseek.server.example',
             45: 'https://volcengine.server.example',
-            64: 'https://api.cline.bot/api/v1',
           },
         },
       }
@@ -283,32 +281,7 @@ test('changing built-in providers updates server-provided URL placeholders witho
   )
 })
 
-test('Cline pre-fills its /api/v1 default address without the generic /v1 warning', async () => {
-  const warning = vi.spyOn(toast, 'warning')
-  const user = userEvent.setup()
-  render(<ConfigurationHarness />)
-
-  await user.click(screen.getByRole('option', { name: /^Cline / }))
-  expect(CHANNEL_TYPE_CLINE).toBe(64)
-  const address = screen.getByRole('textbox', { name: 'Base URL' })
-  await waitFor(() =>
-    expect(address).toHaveAttribute(
-      'placeholder',
-      'https://api.cline.bot/api/v1'
-    )
-  )
-
-  await user.type(address, 'https://api.cline.bot/api/v1')
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 700))
-  })
-  expect(warning).not.toHaveBeenCalledWith(
-    expect.stringContaining('should not end with /v1'),
-    expect.anything()
-  )
-})
-
-test('other providers still warn when the base URL ends with /v1', async () => {
+test('providers warn when the base URL ends with /v1', async () => {
   const warning = vi.spyOn(toast, 'warning')
   const user = userEvent.setup()
   render(<ConfigurationHarness />)

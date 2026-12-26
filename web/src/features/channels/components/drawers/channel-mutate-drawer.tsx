@@ -145,7 +145,6 @@ import {
   ADD_MODE_OPTIONS,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   CHANNEL_STATUS_LABELS,
-  CHANNEL_TYPE_CLINE,
   CHANNEL_TYPE_NEW_API,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_OPTIONS,
@@ -1235,10 +1234,8 @@ export function ChannelMutateDrawer({
     }
   }, [form, isEditing, multiKeyMode, supportsMultiKeyAddMode])
 
-  // Validate base_url - warn if it ends with /v1, except for providers whose
-  // official base URL intentionally includes /api/v1 (Cline).
+  // Validate base_url - warn if it ends with /v1
   useEffect(() => {
-    if (currentType === CHANNEL_TYPE_CLINE) return
     if (!currentBaseUrl || !currentBaseUrl.endsWith('/v1')) return
 
     // Show warning toast
