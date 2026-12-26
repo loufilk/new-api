@@ -10268,6 +10268,7 @@
     "None enabled": "Không có kênh bật",
     "Not selectable": "Không cho chọn",
     "Only accounts whose own group is this one can use it, for example after buying a plan.": "Chỉ tài khoản thuộc nhóm này dùng được, ví dụ sau khi mua gói.",
+    "Cline (retired)": "Cline (đã ngừng hỗ trợ)",
     "Only older API keys set to Auto use this. They try the groups from top to bottom.": "Chỉ áp dụng cho khóa API cũ đặt Auto. Các nhóm được thử từ trên xuống.",
     "Only the first 1,000 accounts are listed. Search to open others.": "Chỉ hiển thị 1.000 tài khoản đầu. Hãy tìm kiếm để mở tài khoản khác.",
     "People who have not signed in can see it too.": "Người chưa đăng nhập cũng thấy được.",

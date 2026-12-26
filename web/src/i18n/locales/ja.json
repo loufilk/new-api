@@ -10268,6 +10268,7 @@
     "None enabled": "有効なものなし",
     "Not selectable": "選択不可",
     "Only accounts whose own group is this one can use it, for example after buying a plan.": "プラン購入などでこのグループに属するアカウントだけが使えます。",
+    "Cline (retired)": "Cline（廃止済み）",
     "Only older API keys set to Auto use this. They try the groups from top to bottom.": "Auto に設定された古い API キーだけが使います。上から順に試します。",
     "Only the first 1,000 accounts are listed. Search to open others.": "最初の 1,000 件だけを表示しています。他は検索して開いてください。",
     "People who have not signed in can see it too.": "ログインしていない人にも表示されます。",

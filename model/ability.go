@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
@@ -35,7 +36,7 @@ type AbilityWithChannel struct {
 func liveChannelAbilities() *gorm.DB {
 	return DB.Table("abilities").
 		Joins("join channels on abilities.channel_id = channels.id").
-		Where("abilities.enabled = ? AND channels.status = ?", true, common.ChannelStatusEnabled)
+		Where("abilities.enabled = ? AND channels.status = ? AND channels.type <> ?", true, common.ChannelStatusEnabled, constant.ChannelTypeRetiredCline)
 }
 
 func GetAllEnableAbilityWithChannels() ([]AbilityWithChannel, error) {
@@ -94,7 +95,7 @@ func GetGroupEnabledModels(group string) []string {
 func GetEnabledModels() []string {
 	var models []string
 	// Find distinct models
-	DB.Table("abilities").Where("enabled = ?", true).Distinct("model").Pluck("model", &models)
+	liveChannelAbilities().Distinct("abilities.model").Pluck("model", &models)
 	return models
 }
 

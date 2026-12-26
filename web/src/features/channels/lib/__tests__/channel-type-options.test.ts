@@ -23,6 +23,12 @@ import {
   CHANNEL_TYPE_TASK_PLUGIN,
   channelTypeOptionsForTaskPluginBind,
 } from '../../constants'
+import { getChannelTypeLabel } from '../channel-utils'
+
+test('identifies a retired Cline row without offering it for new channels', () => {
+  expect(getChannelTypeLabel(64)).toBe('Cline (retired)')
+  expect(CHANNEL_TYPE_OPTIONS.map((option) => option.value)).not.toContain(64)
+})
 
 describe('channel type options for task plugin bind', () => {
   test('hides the task plugin type when the caller cannot bind', () => {

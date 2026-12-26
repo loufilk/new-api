@@ -49,6 +49,33 @@ func TestTaskPluginChannelSelectionFiltersBothCachePaths(t *testing.T) {
 	assert.Contains(t, []string{"legacy-alpha", "legacy-beta"}, selected.Name)
 }
 
+func TestRetiredChannelIsExcludedFromRoutingAndDiscovery(t *testing.T) {
+	truncateTables(t)
+	oldCache := common.MemoryCacheEnabled
+	t.Cleanup(func() { common.MemoryCacheEnabled = oldCache })
+	priority := int64(100)
+	retired := Channel{Type: 64, Status: common.ChannelStatusEnabled, Name: "retired", Models: "shared,old-only", Group: "default", Priority: &priority}
+	live := Channel{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: "active", Models: "shared", Group: "default"}
+	require.NoError(t, retired.Insert())
+	require.NoError(t, live.Insert())
+	assert.NotContains(t, GetEnabledModels(), "old-only")
+	assert.NotContains(t, GetGroupEnabledModels("default"), "old-only")
+	assert.Contains(t, GetEnabledModels(), "shared")
+	for _, enabled := range []bool{false, true} {
+		common.MemoryCacheEnabled = enabled
+		if enabled {
+			require.NoError(t, RefreshChannelCache(t.Context()))
+		}
+		channel, err := GetRandomSatisfiedChannel("default", "shared", 0, nil)
+		require.NoError(t, err)
+		require.NotNil(t, channel)
+		assert.Equal(t, live.Id, channel.Id)
+		channel, err = GetRandomSatisfiedChannel("default", "old-only", 0, nil)
+		require.NoError(t, err)
+		assert.Nil(t, channel)
+	}
+}
+
 func identityFilters(key string, channelTypes []int) []dto.ChannelFilter {
 	return []dto.ChannelFilter{{
 		Kind:                   dto.FilterTaskPluginIdentity,

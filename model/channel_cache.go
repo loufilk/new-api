@@ -119,7 +119,7 @@ func RefreshChannelCache(ctx context.Context) (err error) {
 		newGroup2model2channels[group] = make(map[string][]int)
 	}
 	for _, channel := range channels {
-		if channel.Status != common.ChannelStatusEnabled {
+		if channel.Status != common.ChannelStatusEnabled || channel.Type == constant.ChannelTypeRetiredCline {
 			continue // skip disabled channels
 		}
 		models := channel.GetModels()

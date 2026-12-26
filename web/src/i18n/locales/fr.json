@@ -10268,6 +10268,7 @@
     "None enabled": "Aucun actif",
     "Not selectable": "Non sélectionnable",
     "Only accounts whose own group is this one can use it, for example after buying a plan.": "Seuls les comptes appartenant à ce groupe peuvent l'utiliser, par exemple après l'achat d'un forfait.",
+    "Cline (retired)": "Cline (retiré)",
     "Only older API keys set to Auto use this. They try the groups from top to bottom.": "Utilisé seulement par les anciennes clés API réglées sur Auto. Elles essaient les groupes de haut en bas.",
     "Only the first 1,000 accounts are listed. Search to open others.": "Seuls les 1 000 premiers comptes sont affichés. Recherchez les autres.",
     "People who have not signed in can see it too.": "Visible aussi sans connexion.",

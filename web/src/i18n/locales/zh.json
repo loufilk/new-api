@@ -10298,6 +10298,7 @@
     "None enabled": "无可用渠道",
     "Not selectable": "不开放选择",
     "Only accounts whose own group is this one can use it, for example after buying a plan.": "只有账号本身属于该分组的用户能用，比如买了对应套餐。",
+    "Cline (retired)": "Cline（已停用）",
     "Only older API keys set to Auto use this. They try the groups from top to bottom.": "只对设为 Auto 的旧密钥生效，从上到下依次尝试。",
     "Only the first 1,000 accounts are listed. Search to open others.": "只列出前 1,000 个用户，其他用户请搜索打开。",
     "People who have not signed in can see it too.": "没登录的访客也能看到。",

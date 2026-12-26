@@ -21,7 +21,7 @@ var filterEvalOrder = []dto.ChannelFilterKind{
 // On false, it returns the first violated filter in filterEvalOrder for error
 // attribution.
 func ChannelSatisfiesFilters(ch *Channel, modelName string, filters []dto.ChannelFilter) (bool, dto.ChannelFilterKind) {
-	if ch == nil {
+	if ch == nil || ch.Type == constant.ChannelTypeRetiredCline {
 		return false, ""
 	}
 	for _, kind := range filterEvalOrder {

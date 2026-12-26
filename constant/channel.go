@@ -61,8 +61,9 @@ const (
 	ChannelTypeTaskPlugin     = 61
 	ChannelTypeVLLM           = 62
 	ChannelTypeSGLang         = 63
-	// 64 was the removed Cline channel. Leave it unused: old rows may still carry it.
-	ChannelTypeDummy // this one is only for count, do not add any channel after this
+	// Reserved for identifying legacy rows. Never assign a new adaptor to 64.
+	ChannelTypeRetiredCline = 64
+	ChannelTypeDummy        // this one is only for count, do not add any channel after this
 
 )
 

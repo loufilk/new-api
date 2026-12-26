@@ -38,6 +38,8 @@ import type { Channel, ChannelSettings, ChannelOtherSettings } from '../types'
  * Get human-readable channel type label
  */
 export function getChannelTypeLabel(type: number): string {
+  // Type 64 can still appear on existing rows, never in the provider picker.
+  if (type === 64) return 'Cline (retired)'
   return CHANNEL_TYPES[type as keyof typeof CHANNEL_TYPES] || 'Unknown'
 }
 
