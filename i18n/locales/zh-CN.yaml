@@ -334,6 +334,8 @@ common.billing_mode_unavailable: "计费交接暂时不可用，请重试请求�
 common.user_group_pricing_unavailable: "用户分组定价暂时不可用，请重试请求。"
 
 # Minimal support ticket notifications
+key_transfer_subject: "API 密钥 #{{.ID}} 已暂停"
+key_transfer_body: "API 密钥 #{{.ID}} 的接替分组价格更高。请登录后核对新倍率，再决定是否转移。确认前，这把密钥会保持暂停。"
 support_email_subject: "工单 #{{.ID}}"
 support_email_created: "有新工单等待处理。"
 support_email_customer_reply: "客户对该工单追加了回复。"

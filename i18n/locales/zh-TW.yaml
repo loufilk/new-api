@@ -334,6 +334,8 @@ common.billing_mode_unavailable: "計費交接暫時無法使用，請重試請�
 common.user_group_pricing_unavailable: "使用者分組定價暫時無法使用，請重試請求。"
 
 # Minimal support ticket notifications
+key_transfer_subject: "API 金鑰 #{{.ID}} 已暫停"
+key_transfer_body: "API 金鑰 #{{.ID}} 的接替群組價格較高。請登入後核對新倍率，再決定是否轉移。確認前，這把金鑰會保持暫停。"
 support_email_subject: "工單 #{{.ID}}"
 support_email_created: "有新工單等待處理。"
 support_email_customer_reply: "客戶對此工單新增了回覆。"

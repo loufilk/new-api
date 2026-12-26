@@ -141,7 +141,7 @@ func TestMain(m *testing.M) {
 		&ExternalIdentityClaim{},
 		&Token{},
 		&TokenDailyUsage{},
-		&TokenDailyHold{},
+		&TokenDailyHold{}, &GroupKeyTransfer{},
 		&PasskeyCredential{},
 		&TwoFA{},
 		&TwoFABackupCode{},

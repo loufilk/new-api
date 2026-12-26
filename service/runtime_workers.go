@@ -24,6 +24,7 @@ func StartProcessRuntimeWorkers(group *lifecycle.Group, sharedAccounting, master
 		return
 	}
 	startMasterBillingSettlementRecovery(group)
+	group.Go("group-transfer-email", RunGroupTransferEmailWorker)
 	group.Go("plugin-credential-refresh", func(schedule, work context.Context) {
 		lifecycle.Periodic(schedule, work, func() time.Duration { return pluginCredentialScanInterval }, false, func(context.Context) {
 			RefreshExpiringPluginCredentials(time.Now())

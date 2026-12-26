@@ -536,7 +536,7 @@ func mainAutoMigrateModels(registry *extension.Registry) []any {
 	coreModels = append(coreModels, BonusSourceModels()...)
 	coreModels = append(coreModels, ReferralRewardModels()...)
 	coreModels = append(coreModels, CustomerInvoiceModels()...)
-	coreModels = append(coreModels, &QuotaDataFlushCursor{}, &USDTTopUpConfig{}, &USDTTopUpOrder{}, &TokenDailyUsage{}, &TokenDailyHold{})
+	coreModels = append(coreModels, &QuotaDataFlushCursor{}, &USDTTopUpConfig{}, &USDTTopUpOrder{}, &TokenDailyUsage{}, &TokenDailyHold{}, &GroupKeyTransfer{})
 	if registry == nil {
 		return coreModels
 	}

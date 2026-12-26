@@ -67,6 +67,8 @@ const (
 const (
 	MsgUserDefaultTokenName = "user.default_token_name"
 
+	MsgKeyTransferSubject        = "key_transfer_subject"
+	MsgKeyTransferBody           = "key_transfer_body"
 	MsgSupportEmailSubject       = "support_email_subject"
 	MsgSupportEmailCreated       = "support_email_created"
 	MsgSupportEmailAdminReply    = "support_email_admin_reply"

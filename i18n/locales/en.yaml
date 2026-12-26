@@ -366,6 +366,8 @@ common.billing_mode_unavailable: "Billing handover is temporarily unavailable. R
 common.user_group_pricing_unavailable: "User group pricing is temporarily unavailable. Retry the request."
 
 # Minimal support ticket notifications
+key_transfer_subject: "API key #{{.ID}} is paused"
+key_transfer_body: "The replacement group for API key #{{.ID}} costs more. Sign in and review the new rate before confirming the transfer. Your key stays paused until you decide."
 support_email_subject: "Support ticket #{{.ID}}"
 support_email_created: "A new support ticket is waiting for review."
 support_email_customer_reply: "A customer added a reply to this support ticket."

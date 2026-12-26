@@ -108,7 +108,7 @@ func TestMainAutoMigrateModelsPreservesPreRegistrySequence(t *testing.T) {
 		&USDTTopUpConfig{},
 		&USDTTopUpOrder{},
 		&TokenDailyUsage{},
-		&TokenDailyHold{},
+		&TokenDailyHold{}, &GroupKeyTransfer{},
 		&BalanceLedgerOperation{},
 		&BalanceLedger{},
 		&ModelBonusEligibleAudit{},
@@ -123,7 +123,7 @@ func TestMainAutoMigrateModelsPreservesPreRegistrySequence(t *testing.T) {
 
 func TestMainAutoMigrateModelsWithoutRegistryKeepsCoreModels(t *testing.T) {
 	models := mainAutoMigrateModels(nil)
-	require.Len(t, models, 78)
+	require.Len(t, models, 79)
 	assert.IsType(t, &Channel{}, models[0])
 	assert.IsType(t, &ReferralRewardInbox{}, models[68])
 	assert.IsType(t, &QuotaDataFlushCursor{}, models[73])

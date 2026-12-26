@@ -44,7 +44,8 @@ func (input *tokenAutoGroupsInput) UnmarshalJSON(data []byte) error {
 }
 
 type tokenRequest struct {
-	DailyQuota *int `json:"daily_quota"`
+	AutoTransfer *bool `json:"auto_transfer"`
+	DailyQuota   *int  `json:"daily_quota"`
 	model.Token
 	ExpectedVersion    *int64               `json:"expected_version"`
 	Name               *string              `json:"name"`
@@ -69,6 +70,9 @@ type tokenRequest struct {
 // Omitted PUT fields are not permission changes. Explicit false/empty values
 // still let clients disable a setting or clear a restriction deliberately.
 func (request *tokenRequest) applyEditableFields(token *model.Token) {
+	if request.AutoTransfer != nil {
+		token.AutoTransfer = *request.AutoTransfer
+	}
 	if request.DailyQuota != nil {
 		token.DailyQuota = *request.DailyQuota
 	}
@@ -742,6 +746,7 @@ func AddToken(c *gin.Context) {
 		return
 	}
 	cleanToken := model.Token{
+		AutoTransfer: token.AutoTransfer,
 		UserId:       c.GetInt("id"),
 		Name:         token.Name,
 		Key:          key,
@@ -979,6 +984,7 @@ func UpdateToken(c *gin.Context) {
 			{"name", previous.Name != cleanToken.Name},
 			{"expired_time", previous.ExpiredTime != cleanToken.ExpiredTime},
 			{"remain_quota", request.RemainQuota != nil && previous.RemainQuota != token.RemainQuota},
+			{"auto_transfer", previous.AutoTransfer != cleanToken.AutoTransfer},
 			{"daily_quota", previous.DailyQuota != cleanToken.DailyQuota},
 			{"unlimited_quota", previous.UnlimitedQuota != cleanToken.UnlimitedQuota},
 			{"model_limits_enabled", previous.ModelLimitsEnabled != cleanToken.ModelLimitsEnabled},

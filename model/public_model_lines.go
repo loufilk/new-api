@@ -305,6 +305,9 @@ func retireChangedPublicModelLinesTx(tx *gorm.DB, change *marketTransition) erro
 	if raw := effective["group_ratio_setting.group_special_usable_group"]; raw != "" && common.UnmarshalJsonStr(raw, &rules) != nil {
 		return ErrInvalidPublicModelLines
 	}
+	if err := reconcileSuccessorsTx(tx, change.mappings, ratios); err != nil {
+		return err
+	}
 	if err := reconcileGroupNoticesTx(tx, change.mappings, ratios); err != nil {
 		return err
 	}

@@ -48,6 +48,7 @@ type GroupSettings struct {
 }
 
 type GroupSettingsSnapshot struct {
+	Successors       map[string]string                `json:"successors"`
 	Notices          map[string]GroupNotice           `json:"notices"`
 	Revision         int64                            `json:"revision"`
 	Groups           []GroupSettings                  `json:"groups"`
@@ -626,6 +627,10 @@ func ReadGroupSettings(ctx context.Context) (*GroupSettingsSnapshot, error) {
 	slices.SortFunc(snapshot.Groups, func(a, b GroupSettings) int {
 		return cmp.Or(cmp.Compare(a.SortOrder, b.SortOrder), cmp.Compare(a.Name, b.Name))
 	})
+	snapshot.Successors, err = readSuccessors(DB.WithContext(bounded))
+	if err != nil {
+		return nil, err
+	}
 	snapshot.Notices, err = ActiveGroupNotices(bounded)
 	if err != nil {
 		return nil, err

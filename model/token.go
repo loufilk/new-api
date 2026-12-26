@@ -17,6 +17,8 @@ import (
 )
 
 type Token struct {
+	AutoTransfer       bool           `json:"auto_transfer" gorm:"not null;default:false"`
+	PendingTransferID  int64          `json:"pending_transfer_id,omitempty" gorm:"not null;default:0"`
 	DailyQuota         int            `json:"daily_quota" gorm:"type:bigint;not null;default:0"`
 	DailyTrackedSince  int64          `json:"-" gorm:"not null;default:0"`
 	DailyUsedQuota     int64          `json:"-" gorm:"-"`
@@ -153,6 +155,9 @@ func (token *Token) GetIpLimits() []string {
 // EffectiveStatus reports relay usability without mutating state. Persisted
 // administrative and terminal states remain authoritative until explicitly enabled.
 func (token *Token) EffectiveStatus(now int64) int {
+	if token.PendingTransferID != 0 {
+		return common.TokenStatusDisabled
+	}
 	if token.Status != common.TokenStatusEnabled {
 		return token.Status
 	}
@@ -311,7 +316,7 @@ func ValidateUserTokenIdentity(key string) (token *Token, err error) {
 	}
 	token, err = GetTokenByKey(key, false)
 	if err == nil {
-		if token.Status == common.TokenStatusExhausted ||
+		if token.PendingTransferID != 0 || token.Status == common.TokenStatusExhausted ||
 			token.Status == common.TokenStatusExpired ||
 			token.Status != common.TokenStatusEnabled {
 			return token, ErrTokenInvalid
@@ -607,6 +612,9 @@ func (token *Token) updateWithGroupConfig(groupVersion *int64, previous *Token, 
 		if err := requireBillingLaneV1TokenDrainedTx(tx, current.UserId, current.Id); err != nil {
 			return err
 		}
+		if current.PendingTransferID != 0 && (token.Status != common.TokenStatusDisabled || token.Group != current.Group || token.AutoTransfer != current.AutoTransfer) {
+			return ErrTokenSettingsChanged
+		}
 		if previous != nil {
 			if current.Id != previous.Id || current.UserId != previous.UserId ||
 				current.CacheRevision != previous.CacheRevision {
@@ -646,7 +654,7 @@ func (token *Token) updateWithGroupConfig(groupVersion *int64, previous *Token, 
 		if token.DailyQuota > 0 && token.DailyTrackedSince == 0 {
 			token.DailyTrackedSince = common.GetTimestamp()
 		}
-		return tx.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota", "daily_quota", "daily_tracked_since",
+		return tx.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota", "daily_quota", "daily_tracked_since", "auto_transfer",
 			"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups",
 			"allow_user_quota_query", "smart_routing", "routing_strategy", "no_retry_within_group", "project_label").Updates(token).Error
 	})
@@ -711,6 +719,9 @@ func (token *Token) updateStatusForOwnerTx(tx *gorm.DB, authVersion int64, group
 	}
 	previousStatus = current.Status
 	if status == common.TokenStatusEnabled {
+		if current.PendingTransferID != 0 {
+			return current, previousStatus, ErrTokenSettingsChanged
+		}
 		if err := requireBillingLaneV1TokenDrainedTx(tx, current.UserId, current.Id); err != nil {
 			return current, previousStatus, err
 		}

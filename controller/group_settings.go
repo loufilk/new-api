@@ -28,7 +28,7 @@ func GetGroupSettings(c *gin.Context) {
 	}
 	common.ApiSuccess(c, gin.H{
 		"revision": snapshot.Revision, "groups": snapshot.Groups, "public_lines": snapshot.PublicLines, "usage": usage,
-		"visibility_grants": snapshot.VisibilityGrants, "notices": snapshot.Notices,
+		"visibility_grants": snapshot.VisibilityGrants, "notices": snapshot.Notices, "successors": snapshot.Successors,
 	})
 }
 
