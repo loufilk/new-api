@@ -3,161 +3,15 @@ package oairesponses
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"testing"
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/QuantumNous/new-api/relaykit/dto"
-	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
-	"github.com/QuantumNous/new-api/relaykit/relayconvert/internal/convdiag"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
-	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func TestResponsesReasoningReplayPlaintextAndSummary(t *testing.T) {
-	for _, tc := range []struct {
-		name, item, want string
-		summary          bool
-	}{
-		{"plaintext takes precedence", `{"content":[{"type":"reasoning_text","text":"full reasoning"}],"summary":[{"type":"summary_text","text":"summary"}]}`, "full reasoning", false},
-		{"legacy summary", `{"content":null,"summary":[{"type":"summary_text","text":"first"},{"type":"summary_text","text":"second"}]}`, "first\n\nsecond", true},
-		{"empty content falls back to summary", `{"content":[{"type":"reasoning_text","text":""}],"summary":[{"type":"summary_text","text":"fallback"}]}`, "fallback", true},
-		{"empty placeholder", `{"encrypted_content":"","summary":[]}`, "", false},
-		{"null placeholder", `{"encrypted_content":null,"content":null,"summary":null}`, "", false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var item map[string]any
-			require.NoError(t, kitutil.Unmarshal([]byte(tc.item), &item))
-			item["type"] = "reasoning"
-			input := mustRawMessage(t, []any{map[string]any{"role": "user", "content": "hello"}, item, map[string]any{"role": "assistant", "content": "answer"}})
-			ctx, diagnostics := convdiag.WithCollector(context.Background())
-			got, err := ResponsesRequestToChatCompletionsRequestWithOptions(ctx, &dto.OpenAIResponsesRequest{Model: "test", Input: input}, &convmeta.Options{ReplayResponsesReasoning: true})
-			require.NoError(t, err)
-			require.Len(t, got.Messages, 2)
-			assert.Equal(t, "assistant", got.Messages[1].Role)
-			assert.Equal(t, "answer", got.Messages[1].Content)
-			assert.Equal(t, tc.want, got.Messages[1].GetReasoningContent())
-			if tc.summary {
-				require.Len(t, diagnostics.Diagnostics(), 1)
-				assert.Equal(t, "reasoning_summary_replayed", diagnostics.Diagnostics()[0].Code)
-				assert.NotContains(t, diagnostics.Diagnostics()[0].Message, tc.want)
-			} else {
-				assert.Empty(t, diagnostics.Diagnostics())
-			}
-		})
-	}
-}
-
-func TestResponsesReasoningReplayRejectsMalformedParts(t *testing.T) {
-	for _, item := range []string{
-		`{"type":"reasoning","content":"private-value"}`,
-		`{"type":"reasoning","content":[null]}`,
-		`{"type":"reasoning","content":[{"type":"output_text","text":"private-value"}]}`,
-		`{"type":"reasoning","summary":[{"type":"summary_text","text":123}]}`,
-		`{"type":"reasoning","encrypted_content":{"private-value":true}}`,
-		`{"type":"reasoning","encrypted_content":"private-value","content":[{"type":"reasoning_text","text":"plaintext cannot replace encrypted state"}]}`,
-		`{"role":"assistant","content":{"text":"private-value"}}`,
-	} {
-		t.Run(item, func(t *testing.T) {
-			_, err := ResponsesRequestToChatCompletionsRequestWithOptions(context.Background(), &dto.OpenAIResponsesRequest{Model: "test", Input: []byte("[" + item + "]")}, &convmeta.Options{ReplayResponsesReasoning: true})
-			var apiErr *types.NewAPIError
-			require.ErrorAs(t, err, &apiErr)
-			assert.Equal(t, 400, apiErr.StatusCode)
-			assert.True(t, types.IsSkipRetryError(apiErr))
-			assert.NotContains(t, err.Error(), "private-value")
-		})
-	}
-}
-
-func TestResponsesReasoningReplayKeepsAssistantPartsAndToolBatch(t *testing.T) {
-	got, err := ResponsesRequestToChatCompletionsRequestWithOptions(context.Background(), &dto.OpenAIResponsesRequest{
-		Model: "test",
-		Input: []byte(`[
-			{"role":"user","content":"inspect"},
-			{"type":"reasoning","content":[{"type":"reasoning_text","text":"plan"}]},
-			{"role":"assistant","content":"first"},
-			{"type":"function_call","call_id":"a","name":"read","arguments":"{}"},
-			{"role":"assistant","content":[{"type":"output_text","text":"second"},{"type":"refusal","refusal":"unavailable"}]},
-			{"role":"assistant","content":"third"},
-			{"role":"assistant","content":[{"type":"refusal","refusal":"still unavailable"}]},
-			{"type":"function_call","call_id":"b","name":"read","arguments":"{}"},
-			{"type":"function_call_output","call_id":"a","output":[{"type":"input_image","image_url":"https://example.com/a.png"}]},
-			{"type":"reasoning","summary":[]},
-			{"type":"function_call_output","call_id":"b","output":"second result"},
-			{"type":"reasoning","content":[{"type":"reasoning_text","text":"new plan"}]},
-			{"role":"assistant","content":"done"},
-			{"role":"user","content":"next"}
-		]`),
-	}, &convmeta.Options{ReplayResponsesReasoning: true})
-	require.NoError(t, err)
-	require.Len(t, got.Messages, 7)
-	assert.Equal(t, "plan", got.Messages[1].GetReasoningContent())
-	assert.Len(t, got.Messages[1].ParseToolCalls(), 2)
-	encoded, err := kitutil.Marshal(got)
-	require.NoError(t, err)
-	assert.JSONEq(t, `[{"type":"text","text":"first"},{"type":"text","text":"second"},{"type":"refusal","refusal":"unavailable"},{"type":"text","text":"third"},{"type":"refusal","refusal":"still unavailable"}]`, ojson.GetBytes(encoded, "messages.1.content").Raw)
-	assert.Equal(t, "a", got.Messages[2].ToolCallId)
-	assert.Equal(t, "b", got.Messages[3].ToolCallId)
-	assert.Equal(t, "user", got.Messages[4].Role)
-	assert.Equal(t, "https://example.com/a.png", ojson.GetBytes(encoded, "messages.4.content.0.image_url.url").String())
-	assert.Equal(t, "new plan", got.Messages[5].GetReasoningContent())
-	assert.Equal(t, "done", got.Messages[5].Content)
-	assert.Empty(t, got.Messages[6].GetReasoningContent())
-}
-
-func TestResponsesReasoningReplayRejectsReasoningBetweenParallelResults(t *testing.T) {
-	_, err := ResponsesRequestToChatCompletionsRequestWithOptions(context.Background(), &dto.OpenAIResponsesRequest{
-		Model: "test",
-		Input: []byte(`[
-			{"role":"user","content":"inspect"},
-			{"type":"function_call","call_id":"a","name":"read","arguments":"{}"},
-			{"type":"function_call","call_id":"b","name":"read","arguments":"{}"},
-			{"type":"function_call_output","call_id":"a","output":"first"},
-			{"type":"reasoning","content":[{"type":"reasoning_text","text":"private partial result analysis"}]},
-			{"type":"function_call_output","call_id":"b","output":"second"}
-		]`),
-	}, &convmeta.Options{ReplayResponsesReasoning: true})
-	var apiErr *types.NewAPIError
-	require.ErrorAs(t, err, &apiErr)
-	assert.Equal(t, 400, apiErr.StatusCode)
-	assert.True(t, types.IsSkipRetryError(apiErr))
-	assert.NotContains(t, err.Error(), "private partial result analysis")
-}
-
-func TestResponsesReasoningReplayPreservesParallelResultOrder(t *testing.T) {
-	for _, order := range [][2]string{{"a", "b"}, {"b", "a"}} {
-		t.Run(order[0]+" then "+order[1], func(t *testing.T) {
-			got, err := ResponsesRequestToChatCompletionsRequestWithOptions(context.Background(), &dto.OpenAIResponsesRequest{
-				Model: "test",
-				Input: []byte(fmt.Sprintf(`[
-					{"role":"user","content":"inspect"},
-					{"type":"reasoning","content":[{"type":"reasoning_text","text":"plan"}]},
-					{"type":"function_call","call_id":"a","name":"read","arguments":"{}"},
-					{"type":"function_call","call_id":"b","name":"read","arguments":"{}"},
-					{"type":"function_call_output","call_id":%q,"output":"first received result"},
-					{"type":"reasoning","content":[],"summary":[]},
-					{"type":"function_call_output","call_id":%q,"output":"second received result"},
-					{"type":"reasoning","content":[{"type":"reasoning_text","text":"both results inspected"}]},
-					{"role":"assistant","content":"done"}
-				]`, order[0], order[1])),
-			}, &convmeta.Options{ReplayResponsesReasoning: true})
-			require.NoError(t, err)
-			require.Len(t, got.Messages, 5)
-			assert.Equal(t, "plan", got.Messages[1].GetReasoningContent())
-			calls := got.Messages[1].ParseToolCalls()
-			require.Len(t, calls, 2)
-			assert.Equal(t, "a", calls[0].ID)
-			assert.Equal(t, "b", calls[1].ID)
-			assert.Equal(t, dto.Message{Role: "tool", ToolCallId: order[0], Content: "first received result"}, got.Messages[2])
-			assert.Equal(t, dto.Message{Role: "tool", ToolCallId: order[1], Content: "second received result"}, got.Messages[3])
-			assert.Equal(t, "both results inspected", got.Messages[4].GetReasoningContent())
-			assert.Equal(t, "done", got.Messages[4].Content)
-		})
-	}
-}
 
 func TestResponsesReasoningHistoryDoesNotCreateUserMessages(t *testing.T) {
 	got, err := ResponsesRequestToChatCompletionsRequest(context.Background(), &dto.OpenAIResponsesRequest{
@@ -764,4 +618,72 @@ func TestResponsesRequestToChatCompletionsRequestSkipsNonMessageItems(t *testing
 	assert.Equal(t, "tool", got.Messages[3].Role)
 	assert.Equal(t, "call_2", got.Messages[3].ToolCallId)
 	assert.Equal(t, "custom-result", got.Messages[3].StringContent())
+}
+
+func TestResponsesToolReasoningStaysWithItsAssistantTurn(t *testing.T) {
+	got, err := ResponsesRequestToChatCompletionsRequest(context.Background(), &dto.OpenAIResponsesRequest{
+		Model: "gpt-test",
+		Input: mustRawMessage(t, []map[string]any{
+			{"type": "reasoning", "summary": []any{map[string]any{"type": "summary_text", "text": "lookup plan"}}},
+			{"role": "assistant", "content": "Looking up"},
+			{"type": "function_call", "call_id": "call_1", "name": "lookup", "arguments": "{}"},
+			{"type": "reasoning", "content": []any{map[string]any{"type": "reasoning_text", "text": "read plan"}}},
+			{"type": "custom_tool_call", "call_id": "call_2", "name": "read", "input": "data"},
+			{"type": "function_call_output", "call_id": "call_1", "output": "found"},
+			{"type": "custom_tool_call_output", "call_id": "call_2", "output": "done"},
+			{"type": "reasoning", "content": []any{map[string]any{"type": "reasoning_text", "text": "previous turn"}}},
+			{"role": "assistant", "content": "All done"},
+			{"role": "user", "content": "Next"},
+			{"type": "reasoning", "encrypted_content": "opaque"},
+			{"type": "function_call", "call_id": "call_3", "name": "other", "arguments": "{}"},
+		}),
+	})
+	require.NoError(t, err)
+	require.Len(t, got.Messages, 6)
+	assert.Equal(t, "Looking up", got.Messages[0].StringContent())
+	assert.Equal(t, "lookup plan\n\nread plan", got.Messages[0].GetReasoningContent())
+	assert.Len(t, got.Messages[0].ParseToolCalls(), 2)
+	assert.Equal(t, "Next", got.Messages[4].StringContent())
+	assert.Nil(t, got.Messages[5].ReasoningContent)
+}
+
+func TestResponsesToolReasoningPrefersInlineText(t *testing.T) {
+	got, err := ResponsesRequestToChatCompletionsRequest(context.Background(), &dto.OpenAIResponsesRequest{
+		Model: "gpt-test",
+		Input: mustRawMessage(t, []map[string]any{
+			{"type": "reasoning", "summary": []any{map[string]any{"type": "summary_text", "text": "brief"}}},
+			{"type": "custom_tool_call", "call_id": "call_1", "name": "read", "input": "file", "reasoning_content": "explicit"},
+			{"type": "function_call", "call_id": "call_2", "name": "lookup", "arguments": "{}", "reasoning_content": "explicit"},
+			{"type": "function_call", "call_id": "call_3", "name": "lookup", "arguments": "{}"},
+		}),
+	})
+	require.NoError(t, err)
+	require.Len(t, got.Messages, 1)
+	assert.Equal(t, "explicit", got.Messages[0].GetReasoningContent())
+}
+
+func TestResponsesReasoningThatChatCannotCarryIsDropped(t *testing.T) {
+	got, err := ResponsesRequestToChatCompletionsRequest(context.Background(), &dto.OpenAIResponsesRequest{
+		Model: "gpt-test",
+		Input: json.RawMessage(`[
+			{"type":"reasoning","encrypted_content":"opaque","summary":[{"type":"summary_text","text":"plan"}]},
+			{"type":"function_call","call_id":"a","name":"read","arguments":"{}"},
+			{"type":"function_call","call_id":"b","name":"read","arguments":"{}"},
+			{"type":"function_call_output","call_id":"a","output":"first"},
+			{"type":"reasoning","content":[{"type":"reasoning_text","text":"between results"}]},
+			{"type":"function_call_output","call_id":"b","output":"second"},
+			{"type":"reasoning","content":"malformed"},
+			{"type":"function_call","call_id":"c","name":"read","arguments":"{}"}
+		]`),
+	})
+	require.NoError(t, err)
+	require.Len(t, got.Messages, 4)
+	assert.Equal(t, "plan", got.Messages[0].GetReasoningContent())
+	assert.Equal(t, dto.Message{Role: "tool", ToolCallId: "a", Content: "first"}, got.Messages[1])
+	assert.Equal(t, dto.Message{Role: "tool", ToolCallId: "b", Content: "second"}, got.Messages[2])
+	assert.Nil(t, got.Messages[3].ReasoningContent)
+	encoded, err := kitutil.Marshal(got)
+	require.NoError(t, err)
+	assert.NotContains(t, string(encoded), "opaque")
+	assert.NotContains(t, string(encoded), "between results")
 }

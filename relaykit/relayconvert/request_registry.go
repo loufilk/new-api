@@ -526,5 +526,5 @@ func convertResponsesRequestToChat(c context.Context, info convmeta.Meta, reques
 	if responsesRequest == nil {
 		return nil, fmt.Errorf("expected OpenAI responses request, got %T", request)
 	}
-	return oairesponses.ResponsesRequestToChatCompletionsRequestWithOptions(c, responsesRequest, convmeta.OptionsOf(info))
+	return oairesponses.ResponsesRequestToChatCompletionsRequest(c, responsesRequest)
 }
