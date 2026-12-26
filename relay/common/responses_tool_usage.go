@@ -109,6 +109,9 @@ func (o *ResponsesToolUsageObserver) observeItem(item *dto.ResponsesOutput, outp
 	case "failed", "cancelled", "canceled", "incomplete", "partial", "in_progress", "searching":
 		return
 	}
+	if item.Type == dto.BuildInCallWebSearchCall && !o.info.ShouldCountResponsesWebSearch(item) {
+		return
+	}
 	o.info.CountBillableToolCall(item.Type, item.Name)
 }
 
