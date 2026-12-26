@@ -107,7 +107,6 @@ Transitive dependencies should be audited before a final external release.
 | web      | production  | npm       | `@visactor/vchart`                                      | `2.2.2`                              | MIT                     |
 | web      | production  | npm       | `ai`                                                    | `7.0.177`                            | Apache-2.0              |
 | web      | production  | npm       | `asn1js`                                                | `4.0.0`                              | BSD-3-Clause            |
-| web      | production  | npm       | `auto-skeleton-react`                                   | `1.0.5`                              | MIT                     |
 | web      | production  | npm       | `axios`                                                 | `1.23.0`                             | MIT                     |
 | web      | production  | npm       | `class-variance-authority`                              | `0.7.1`                              | Apache-2.0              |
 | web      | production  | npm       | `clsx`                                                  | `2.1.1`                              | MIT                     |
@@ -123,7 +122,6 @@ Transitive dependencies should be audited before a final external release.
 | web      | production  | npm       | `micro-rsa-dsa-dh`                                      | `0.4.0`                              | MIT                     |
 | web      | production  | npm       | `motion`                                                | `14.14.0`                            | MIT                     |
 | web      | production  | npm       | `nanoid`                                                | `6.0.2`                              | MIT                     |
-| web      | production  | npm       | `next-themes`                                           | `0.4.6`                              | MIT                     |
 | web      | production  | npm       | `qrcode.react`                                          | `4.2.0`                              | ISC                     |
 | web      | production  | npm       | `react`                                                 | `19.3.1`                             | MIT                     |
 | web      | production  | npm       | `react-day-picker`                                      | `10.0.2`                             | MIT                     |
@@ -158,7 +156,6 @@ Transitive dependencies should be audited before a final external release.
 | web      | development | npm       | `@testing-library/react`                                | `16.3.3`                             | MIT                     |
 | web      | development | npm       | `@testing-library/user-event`                           | `14.6.13`                            | MIT                     |
 | web      | development | npm       | `@types/node`                                           | `26.6.6`                             | MIT                     |
-| web      | development | npm       | `@types/node-forge`                                     | `1.3.14`                             | MIT                     |
 | web      | development | npm       | `@types/react`                                          | `19.3.0`                             | MIT                     |
 | web      | development | npm       | `@types/react-dom`                                      | `19.3.0`                             | MIT                     |
 | web      | development | npm       | `@xyflow/react`                                         | `13.0.2`                             | MIT                     |

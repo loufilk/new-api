@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { Ban, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -50,7 +51,10 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
-import { getServerMessage } from '@/lib/server-error-message'
+import {
+  getServerMessage,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 
 import {
   getAdminPlans,
@@ -61,7 +65,7 @@ import {
   resetUserSubscriptionsByPlan,
 } from '../../api'
 import { formatTimestamp } from '../../lib'
-import type { PlanRecord, UserSubscriptionRecord } from '../../types'
+import type { UserSubscriptionRecord } from '../../types'
 
 interface Props {
   open: boolean
@@ -107,10 +111,7 @@ function SubscriptionStatusBadge(props: {
 
 export function UserSubscriptionsDialog(props: Props) {
   const { t } = useTranslation()
-  const [loading, setLoading] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [plans, setPlans] = useState<PlanRecord[]>([])
-  const [subs, setSubs] = useState<UserSubscriptionRecord[]>([])
   const [selectedPlanId, setSelectedPlanId] = useState<string>('')
   const [resetting, setResetting] = useState(false)
   const [advanceResetTime, setAdvanceResetTime] = useState(true)
@@ -123,45 +124,33 @@ export function UserSubscriptionsDialog(props: Props) {
     subId: number
   } | null>(null)
 
-  const planTitleMap = useMemo(() => {
-    const map = new Map<number, string>()
-    plans.forEach((p) => {
-      if (p.plan.id) map.set(p.plan.id, p.plan.title || `#${p.plan.id}`)
-    })
-    return map
-  }, [plans])
+  const userId = props.user?.id
+  const enabled = props.open && Boolean(userId)
+  const plansQuery = useQuery({
+    queryKey: ['user-subscriptions-dialog', 'plans'],
+    queryFn: async () => requireServerSuccess(await getAdminPlans()).data ?? [],
+    enabled,
+    staleTime: 0,
+  })
+  const subsQuery = useQuery({
+    queryKey: ['user-subscriptions-dialog', 'user', userId],
+    queryFn: async () =>
+      requireServerSuccess(await getUserSubscriptions(userId as number)).data ??
+      [],
+    enabled,
+    staleTime: 0,
+  })
+  const plans = plansQuery.data ?? []
+  const subs = subsQuery.data ?? []
+  const loading = subsQuery.isLoading
+  const planTitleMap = new Map(
+    plans.map((p) => [p.plan.id, p.plan.title || `#${p.plan.id}`])
+  )
 
-  const loadData = useCallback(async () => {
-    if (!props.user?.id) return
-    setLoading(true)
-    try {
-      const [plansRes, subsRes] = await Promise.all([
-        getAdminPlans(),
-        getUserSubscriptions(props.user.id),
-      ])
-      if (plansRes.success) {
-        setPlans(plansRes.data || [])
-      } else {
-        handleServerError(plansRes)
-      }
-      if (subsRes.success) {
-        setSubs(subsRes.data || [])
-      } else {
-        handleServerError(subsRes)
-      }
-    } catch (error) {
-      handleServerError(error, t('Loading failed'))
-    } finally {
-      setLoading(false)
-    }
-  }, [props.user?.id, t])
-
-  useEffect(() => {
-    if (props.open && props.user?.id) {
-      setSelectedPlanId('')
-      loadData()
-    }
-  }, [props.open, props.user?.id, loadData])
+  const handleOpenChange = (open: boolean) => {
+    if (!open) setSelectedPlanId('')
+    props.onOpenChange(open)
+  }
 
   const handleCreate = async () => {
     if (!props.user?.id || !selectedPlanId) {
@@ -176,7 +165,7 @@ export function UserSubscriptionsDialog(props: Props) {
       if (res.success) {
         toast.success(getServerMessage(res.data) || t('Added successfully'))
         setSelectedPlanId('')
-        await loadData()
+        await subsQuery.refetch()
         props.onSuccess?.()
       } else {
         handleServerError(res)
@@ -195,7 +184,7 @@ export function UserSubscriptionsDialog(props: Props) {
         const res = await invalidateUserSubscription(confirmAction.subId)
         if (res.success) {
           toast.success(getServerMessage(res.data) || t('Has been invalidated'))
-          await loadData()
+          await subsQuery.refetch()
           props.onSuccess?.()
         } else {
           handleServerError(res)
@@ -204,7 +193,7 @@ export function UserSubscriptionsDialog(props: Props) {
         const res = await deleteUserSubscription(confirmAction.subId)
         if (res.success) {
           toast.success(t('Deleted'))
-          await loadData()
+          await subsQuery.refetch()
           props.onSuccess?.()
         } else {
           handleServerError(res)
@@ -231,7 +220,7 @@ export function UserSubscriptionsDialog(props: Props) {
             count: res.data?.reset_count || 0,
           })
         )
-        await loadData()
+        await subsQuery.refetch()
         props.onSuccess?.()
       } else {
         handleServerError(res)
@@ -246,7 +235,7 @@ export function UserSubscriptionsDialog(props: Props) {
 
   return (
     <>
-      <Sheet open={props.open} onOpenChange={props.onOpenChange}>
+      <Sheet open={props.open} onOpenChange={handleOpenChange}>
         <SheetContent className={sideDrawerContentClassName('sm:max-w-2xl')}>
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle>{t('User Subscription Management')}</SheetTitle>
