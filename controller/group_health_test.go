@@ -2,6 +2,7 @@ package controller
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
@@ -275,6 +277,69 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 		assert.Equal(t, 40., *current.AverageTtftMs)
 		assert.Equal(t, 85., *current.CacheHitRate)
 		assert.Equal(t, "enough", current.Buckets[22].Sample)
+	})
+	t.Run("OneInvalidAggregateDoesNotHideOtherGroups", func(t *testing.T) {
+		// A combined sum exceeding a signed bigint fails in the driver. Narrow
+		// the read, not the permissions, and do not publish a partial bucket.
+		for _, name := range []string{"bad-a", "bad-b"} {
+			require.NoError(t, db.Create(&model.PerfMetric{Group: "disabled", ModelName: name, BucketTs: hour, RequestCount: math.MaxInt64}).Error)
+		}
+		out := doPath(ownerSession.AccessToken, "/api/token/group-status")
+		require.Equal(t, 200, out.Code)
+		var payload struct {
+			Data struct{ Groups []groupStatus }
+		}
+		require.NoError(t, common.Unmarshal(out.Body.Bytes(), &payload))
+		items := map[string]groupStatus{}
+		for _, g := range payload.Data.Groups {
+			items[g.Group] = g
+		}
+		require.Contains(t, items, "disabled")
+		assert.False(t, items["disabled"].MetricsAvailable)
+		assert.Nil(t, items["disabled"].SuccessRate)
+		require.NotNil(t, items["public"].SuccessRate)
+		assert.Equal(t, 43.75, *items["public"].SuccessRate)
+	})
+	t.Run("PublishedHealthUsesOpaqueScopeAndOnlyItsRepresentative", func(t *testing.T) {
+		require.NoError(t, db.AutoMigrate(&model.Model{}, &model.Vendor{}))
+		require.NoError(t, db.Model(&model.Channel{}).Where("name IN ?", []string{"fixture-public", "fixture-empty", "fixture-reserved"}).Update("type", constant.ChannelTypeOpenAI).Error)
+		model.InvalidatePricingCache()
+		defer model.InvalidatePricingCache()
+		const id = "line-00000000000000000000000000000001"
+		records := map[string]model.PublicModelLineRecord{}
+		for i, g := range []string{"public", "empty", "reserved"} {
+			records[g] = model.PublicModelLineRecord{ID: fmt.Sprintf("line-%032x", i+1), PublishedAt: hour - 4*3600, ObservedSince: hour - 4*3600 + 1, PublicModelLineSettings: model.PublicModelLineSettings{
+				Label: fmt.Sprintf("Line %d", i+1), RepresentativeModel: "fixture-model", PublishHealth: g != "empty"}}
+		}
+		encoded, err := common.Marshal(records)
+		require.NoError(t, err)
+		require.NoError(t, db.Create(&model.Option{Key: "GroupCatalogPublicLines", Value: string(encoded)}).Error)
+		require.NoError(t, db.Create(&model.PerfMetric{Group: "public", ModelName: "fixture-model", BucketTs: hour - 2*3600, RequestCount: 25, SuccessCount: 20, CacheSampleCount: 20, CacheHitCount: 15}).Error)
+		require.NoError(t, db.Create(&model.PerfMetric{Group: "public", ModelName: "fixture-model", BucketTs: hour - 4*3600, RequestCount: 100, SuccessCount: 0}).Error)
+		engine.GET("/public-api/group-status", middleware.DisableCache(), GetPublicGroupStatus)
+		out := doPath("", "/public-api/group-status")
+		require.Equal(t, 200, out.Code, out.Body.String())
+		var response struct {
+			Data struct{ Groups []groupStatus }
+		}
+		require.NoError(t, common.Unmarshal(out.Body.Bytes(), &response))
+		require.Len(t, response.Data.Groups, 1)
+		row := response.Data.Groups[0]
+		assert.Equal(t, id, row.Group)
+		require.NotNil(t, row.Notice)
+		assert.Equal(t, "maintenance", row.Notice.Message)
+		assert.Empty(t, row.Notice.SuggestGroup)
+		require.NotNil(t, row.SuccessRate)
+		assert.Equal(t, 80., *row.SuccessRate)
+		require.NotNil(t, row.CacheHitRate)
+		assert.Equal(t, 75., *row.CacheHitRate)
+		for _, private := range []string{`"group":"public"`, "fixture-", "reserved", "request_count", "channel_id", "Line 2", "Line 3"} {
+			assert.NotContains(t, out.Body.String(), private)
+		}
+		require.NoError(t, db.Where(&model.Option{Key: "GroupCatalogPublicLines"}).Delete(&model.Option{}).Error)
+		withdrawn := doPath("", "/public-api/group-status")
+		require.Equal(t, 200, withdrawn.Code)
+		assert.Contains(t, withdrawn.Body.String(), `"groups":[]`)
 	})
 	// A prior populated full hour or durable retired alias proves reuse;
 	// no later bucket can prove that it excludes a slow old stream.
