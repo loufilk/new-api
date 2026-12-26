@@ -36,13 +36,13 @@ const legacyConsoleRoutes: Record<string, string> = {
 
 const legacySettingsTabs: Record<string, string> = {
   operation: '/system-settings/operations/behavior',
-  dashboard: '/system-settings/content/dashboard',
+  dashboard: '/system-settings/operations/statistics',
   drawing: '/system-settings/content/drawing',
   payment: '/system-settings/billing/payment',
   ratio: '/system-settings/billing/model-pricing',
   ratelimit: '/system-settings/security/rate-limit',
   models: '/system-settings/models/global',
-  'model-deployment': '/system-settings/models/model-deployment',
+  'model-deployment': '/system-settings/models/global',
   performance: '/system-settings/operations/performance',
   system: '/system-settings/site/system-info',
   other: '/system-settings/site/system-info',
@@ -83,7 +83,7 @@ export function resolveLegacyRoute(rawHref: string): string | null {
   if (pathname === '/console/setting') {
     const tab = source.searchParams.get('tab') ?? ''
     if (tab === 'chats') {
-      return '/system-settings/content/dashboard'
+      return '/system-settings/operations/statistics'
     }
     const target = legacySettingsTabs[tab] ?? '/system-settings'
     return buildTargetHref(target, source)

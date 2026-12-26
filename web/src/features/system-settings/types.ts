@@ -174,7 +174,6 @@ export type SystemTaskFilters = {
 }
 
 export type SiteSettings = {
-  Notice: string
   SystemName: string
   Logo: string
   Footer: string
@@ -243,6 +242,7 @@ export type AuthSettings = {
 }
 
 export type ContentSettings = {
+  Notice: string
   'console_setting.api_info': string
   'console_setting.announcements': string
   'console_setting.faq': string
@@ -251,9 +251,6 @@ export type ContentSettings = {
   'console_setting.announcements_enabled': boolean
   'console_setting.faq_enabled': boolean
   'console_setting.uptime_kuma_enabled': boolean
-  DataExportEnabled: boolean
-  DataExportDefaultTime: string
-  DataExportInterval: number
   DrawingEnabled: boolean
   MjNotifyEnabled: boolean
   MjAccountFilterEnabled: boolean
@@ -434,6 +431,9 @@ export type OperationsSettings = {
   'performance_setting.monitor_cpu_threshold': number
   'performance_setting.monitor_memory_threshold': number
   'performance_setting.monitor_disk_threshold': number
+  DataExportEnabled: boolean
+  DataExportDefaultTime: string
+  DataExportInterval: number
   'perf_metrics_setting.enabled': boolean
   'perf_metrics_setting.flush_interval': number
   'perf_metrics_setting.bucket_time': 'hour' | 'minute' | '5min'

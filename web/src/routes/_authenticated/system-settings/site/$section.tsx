@@ -23,11 +23,14 @@ import {
   SITE_DEFAULT_SECTION,
   SITE_SECTION_IDS,
 } from '@/features/system-settings/site/section-registry.tsx'
+import { movedSettingsSection } from '@/features/system-settings/utils/moved-sections'
 
 export const Route = createFileRoute(
   '/_authenticated/system-settings/site/$section'
 )({
   beforeLoad: ({ params }) => {
+    const moved = movedSettingsSection('site', params.section)
+    if (moved) throw redirect({ href: moved, replace: true })
     const validSections = SITE_SECTION_IDS as unknown as string[]
     if (!validSections.includes(params.section)) {
       throw redirect({

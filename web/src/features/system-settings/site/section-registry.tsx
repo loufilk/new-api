@@ -16,6 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  SettingsSubsection,
+  StableDefaults,
+} from '../components/settings-subsection'
+import { AccountPoolSection } from '../content/account-pool-section'
 import { SystemInfoSection } from '../general/system-info-section'
 import {
   parseHeaderNavModules,
@@ -24,7 +29,6 @@ import {
   serializeSidebarModulesAdmin,
 } from '../maintenance/config'
 import { HeaderNavigationSection } from '../maintenance/header-navigation-section'
-import { NoticeSection } from '../maintenance/notice-section'
 import { SidebarModulesSection } from '../maintenance/sidebar-modules-section'
 import type { SiteSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
@@ -55,13 +59,6 @@ const SITE_SECTIONS = [
     ),
   },
   {
-    id: 'notice',
-    titleKey: 'System Notice',
-    build: (settings: SiteSettings) => (
-      <NoticeSection defaultValue={settings.Notice ?? ''} />
-    ),
-  },
-  {
     id: 'header-navigation',
     titleKey: 'Header navigation',
     build: (settings: SiteSettings) => {
@@ -84,10 +81,19 @@ const SITE_SECTIONS = [
       )
       const sidebarSerialized = serializeSidebarModulesAdmin(sidebarConfig)
       return (
-        <SidebarModulesSection
-          config={sidebarConfig}
-          initialSerialized={sidebarSerialized}
-        />
+        <>
+          <StableDefaults values={sidebarConfig}>
+            {(config) => (
+              <SidebarModulesSection
+                config={config}
+                initialSerialized={sidebarSerialized}
+              />
+            )}
+          </StableDefaults>
+          <SettingsSubsection titleKey='pool.title'>
+            <AccountPoolSection />
+          </SettingsSubsection>
+        </>
       )
     },
   },

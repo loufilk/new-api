@@ -57,13 +57,13 @@ describe('legacy frontend route migration', () => {
   test('maps legacy settings tabs and retains unrelated parameters', () => {
     const settingsTabs = {
       operation: '/system-settings/operations/behavior',
-      dashboard: '/system-settings/content/dashboard',
+      dashboard: '/system-settings/operations/statistics',
       drawing: '/system-settings/content/drawing',
       payment: '/system-settings/billing/payment',
       ratio: '/system-settings/billing/model-pricing',
       ratelimit: '/system-settings/security/rate-limit',
       models: '/system-settings/models/global',
-      'model-deployment': '/system-settings/models/model-deployment',
+      'model-deployment': '/system-settings/models/global',
       performance: '/system-settings/operations/performance',
       system: '/system-settings/site/system-info',
       other: '/system-settings/site/system-info',
@@ -98,7 +98,7 @@ describe('legacy frontend route migration', () => {
   test('old preset editor bookmark drops search and hash on the content fallback', () => {
     expect(
       resolveLegacyRoute('/console/setting?tab=chats&key=synthetic#old-editor')
-    ).toBe('/system-settings/content/dashboard')
+    ).toBe('/system-settings/operations/statistics')
   })
 
   test('safely redirects unknown console locations without touching new routes', () => {

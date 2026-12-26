@@ -16,62 +16,30 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { SettingsSubsection } from '../components/settings-subsection'
+import { NoticeSection } from '../maintenance/notice-section'
 import type { ContentSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
-import { AccountPoolSection } from './account-pool-section'
 import { AnnouncementsSection } from './announcements-section'
 import { ApiInfoSection } from './api-info-section'
-import { DashboardSection } from './dashboard-section'
 import { DrawingSettingsSection } from './drawing-settings-section'
 import { FAQSection } from './faq-section'
-import { SupportEmailSection } from './support-email-section'
 import { UptimeKumaSection } from './uptime-kuma-section'
 
-/**
- * Validate and coerce DataExportDefaultTime to a safe value
- */
-function validateDataExportDefaultTime(value: string): 'week' | 'hour' | 'day' {
-  if (value === 'week' || value === 'hour' || value === 'day') {
-    return value
-  }
-  // Default to 'hour' if value is unexpected
-  return 'hour'
-}
-
 const CONTENT_SECTIONS = [
-  {
-    id: 'support-email',
-    titleKey: 'Support email notifications',
-    build: () => <SupportEmailSection />,
-  },
-  {
-    id: 'account-pool',
-    titleKey: 'pool.title',
-    build: () => <AccountPoolSection />,
-  },
-  {
-    id: 'dashboard',
-    titleKey: 'Data Dashboard',
-    build: (settings: ContentSettings) => (
-      <DashboardSection
-        defaultValues={{
-          DataExportEnabled: settings.DataExportEnabled,
-          DataExportInterval: settings.DataExportInterval,
-          DataExportDefaultTime: validateDataExportDefaultTime(
-            settings.DataExportDefaultTime
-          ),
-        }}
-      />
-    ),
-  },
   {
     id: 'announcements',
     titleKey: 'Announcements',
     build: (settings: ContentSettings) => (
-      <AnnouncementsSection
-        enabled={settings['console_setting.announcements_enabled']}
-        data={settings['console_setting.announcements']}
-      />
+      <>
+        <AnnouncementsSection
+          enabled={settings['console_setting.announcements_enabled']}
+          data={settings['console_setting.announcements']}
+        />
+        <SettingsSubsection titleKey='Notice'>
+          <NoticeSection defaultValue={settings.Notice ?? ''} />
+        </SettingsSubsection>
+      </>
     ),
   },
   {
@@ -129,7 +97,7 @@ const contentRegistry = createSectionRegistry<
   ContentSettings
 >({
   sections: CONTENT_SECTIONS,
-  defaultSection: 'dashboard',
+  defaultSection: 'announcements',
   basePath: '/system-settings/content',
   urlStyle: 'path',
 })

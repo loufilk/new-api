@@ -23,11 +23,14 @@ import {
   SECURITY_DEFAULT_SECTION,
   SECURITY_SECTION_IDS,
 } from '@/features/system-settings/security/section-registry.tsx'
+import { movedSettingsSection } from '@/features/system-settings/utils/moved-sections'
 
 export const Route = createFileRoute(
   '/_authenticated/system-settings/security/$section'
 )({
   beforeLoad: ({ params }) => {
+    const moved = movedSettingsSection('security', params.section)
+    if (moved) throw redirect({ href: moved, replace: true })
     if (params.section === 'sensitive-words') {
       throw redirect({
         to: '/system-settings/request-policies/$section',

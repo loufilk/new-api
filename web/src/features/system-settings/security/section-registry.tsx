@@ -16,6 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  SettingsSubsection,
+  StableDefaults,
+} from '../components/settings-subsection'
 import { RateLimitSection } from '../request-limits/rate-limit-section'
 import { SSRFSection } from '../request-limits/ssrf-section'
 import { TokenLimitSection } from '../request-limits/token-limit-section'
@@ -27,17 +31,31 @@ const SECURITY_SECTIONS = [
     id: 'rate-limit',
     titleKey: 'Rate Limiting',
     build: (settings: SecuritySettings) => (
-      <RateLimitSection
-        defaultValues={{
-          ModelRequestRateLimitEnabled: settings.ModelRequestRateLimitEnabled,
-          ModelRequestRateLimitCount: settings.ModelRequestRateLimitCount,
-          ModelRequestRateLimitSuccessCount:
-            settings.ModelRequestRateLimitSuccessCount,
-          ModelRequestRateLimitDurationMinutes:
-            settings.ModelRequestRateLimitDurationMinutes,
-          ModelRequestRateLimitGroup: settings.ModelRequestRateLimitGroup,
-        }}
-      />
+      <>
+        <StableDefaults
+          values={{
+            ModelRequestRateLimitEnabled: settings.ModelRequestRateLimitEnabled,
+            ModelRequestRateLimitCount: settings.ModelRequestRateLimitCount,
+            ModelRequestRateLimitSuccessCount:
+              settings.ModelRequestRateLimitSuccessCount,
+            ModelRequestRateLimitDurationMinutes:
+              settings.ModelRequestRateLimitDurationMinutes,
+            ModelRequestRateLimitGroup: settings.ModelRequestRateLimitGroup,
+          }}
+        >
+          {(values) => <RateLimitSection defaultValues={values} />}
+        </StableDefaults>
+        <SettingsSubsection titleKey='Token Limits'>
+          <StableDefaults
+            values={{
+              'token_setting.max_user_tokens':
+                settings['token_setting.max_user_tokens'],
+            }}
+          >
+            {(values) => <TokenLimitSection defaultValues={values} />}
+          </StableDefaults>
+        </SettingsSubsection>
+      </>
     ),
   },
 
@@ -61,18 +79,6 @@ const SECURITY_SECTIONS = [
             settings['fetch_setting.allowed_ports'],
           'fetch_setting.apply_ip_filter_for_domain':
             settings['fetch_setting.apply_ip_filter_for_domain'],
-        }}
-      />
-    ),
-  },
-  {
-    id: 'token-limits',
-    titleKey: 'Token Limits',
-    build: (settings: SecuritySettings) => (
-      <TokenLimitSection
-        defaultValues={{
-          'token_setting.max_user_tokens':
-            settings['token_setting.max_user_tokens'],
         }}
       />
     ),

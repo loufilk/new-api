@@ -23,11 +23,14 @@ import {
   OPERATIONS_DEFAULT_SECTION,
   OPERATIONS_SECTION_IDS,
 } from '@/features/system-settings/operations/section-registry.tsx'
+import { movedSettingsSection } from '@/features/system-settings/utils/moved-sections'
 
 export const Route = createFileRoute(
   '/_authenticated/system-settings/operations/$section'
 )({
   beforeLoad: ({ params }) => {
+    const moved = movedSettingsSection('operations', params.section)
+    if (moved) throw redirect({ href: moved, replace: true })
     if (params.section === 'monitoring') {
       throw redirect({
         to: '/system-settings/request-policies/$section',

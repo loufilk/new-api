@@ -4,7 +4,7 @@
 
 ## 使用与配置
 
-- root：**系统设置 → 内容 → 工单邮件通知** (`/system-settings/content/support-email`)。
+- root：**系统设置 → 运维 → 邮件与通知** (`/system-settings/operations/email`)。
   设置持久化在专用版本化单例表，不依赖各节点的周期配置缓存。默认关闭；升级不会通知旧工单。
 - 先在现有邮件设置配置并验证所选服务（SMTP 或 Resend），再填写 1–5 个管理员收件地址、准确的公开 HTTPS 站点 origin，显式启用。
   Resend 使用已登记的 API Key 和已验证域名的发信地址。工单设置显示当前服务与配置完整性，不暴露凭据，也不是送达保证。

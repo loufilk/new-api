@@ -16,6 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  SettingsSubsection,
+  StableDefaults,
+} from '../components/settings-subsection'
+import { DashboardSection } from '../content/dashboard-section'
+import { SupportEmailSection } from '../content/support-email-section'
 import { SystemBehaviorSection } from '../general/system-behavior-section'
 import { EmailSettingsSection } from '../integrations/email-settings-section'
 import { MonitoringSettingsSection } from '../integrations/monitoring-settings-section'
@@ -26,61 +32,106 @@ import { UpdateCheckerSection } from '../maintenance/update-checker-section'
 import type { OperationsSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 
+/**
+ * Validate and coerce DataExportDefaultTime to a safe value
+ */
+function validateDataExportDefaultTime(value: string): 'week' | 'hour' | 'day' {
+  if (value === 'week' || value === 'hour' || value === 'day') {
+    return value
+  }
+  // Default to 'hour' if value is unexpected
+  return 'hour'
+}
+
 const OPERATIONS_SECTIONS = [
   {
     id: 'behavior',
     titleKey: 'System Behavior',
-    build: (settings: OperationsSettings) => (
-      <SystemBehaviorSection
-        defaultValues={{
-          DefaultCollapseSidebar: settings.DefaultCollapseSidebar,
-          DemoSiteEnabled: settings.DemoSiteEnabled,
-          SelfUseModeEnabled: settings.SelfUseModeEnabled,
-        }}
-      />
+    build: (
+      settings: OperationsSettings,
+      currentVersion?: string | null,
+      startTime?: number | null
+    ) => (
+      <>
+        <SystemBehaviorSection
+          defaultValues={{
+            DefaultCollapseSidebar: settings.DefaultCollapseSidebar,
+            DemoSiteEnabled: settings.DemoSiteEnabled,
+            SelfUseModeEnabled: settings.SelfUseModeEnabled,
+          }}
+        />
+        <SettingsSubsection titleKey='System maintenance'>
+          <UpdateCheckerSection
+            currentVersion={currentVersion}
+            startTime={startTime}
+          />
+        </SettingsSubsection>
+      </>
     ),
   },
   {
-    id: 'alerts',
-    titleKey: 'Model performance metrics',
+    id: 'statistics',
+    titleKey: 'Data Dashboard',
     build: (settings: OperationsSettings) => (
-      <MonitoringSettingsSection
-        defaultValues={{
-          'perf_metrics_setting.enabled':
-            settings['perf_metrics_setting.enabled'] ?? true,
-          'perf_metrics_setting.flush_interval':
-            settings['perf_metrics_setting.flush_interval'] ?? 5,
-          'perf_metrics_setting.bucket_time':
-            settings['perf_metrics_setting.bucket_time'] ?? 'hour',
-          'perf_metrics_setting.retention_days':
-            settings['perf_metrics_setting.retention_days'] ?? 0,
-        }}
-      />
+      <>
+        <StableDefaults
+          values={{
+            DataExportEnabled: settings.DataExportEnabled,
+            DataExportInterval: settings.DataExportInterval,
+            DataExportDefaultTime: validateDataExportDefaultTime(
+              settings.DataExportDefaultTime
+            ),
+          }}
+        >
+          {(values) => <DashboardSection defaultValues={values} />}
+        </StableDefaults>
+        <SettingsSubsection titleKey='Model performance metrics'>
+          <StableDefaults
+            values={{
+              'perf_metrics_setting.enabled':
+                settings['perf_metrics_setting.enabled'] ?? true,
+              'perf_metrics_setting.flush_interval':
+                settings['perf_metrics_setting.flush_interval'] ?? 5,
+              'perf_metrics_setting.bucket_time':
+                settings['perf_metrics_setting.bucket_time'] ?? 'hour',
+              'perf_metrics_setting.retention_days':
+                settings['perf_metrics_setting.retention_days'] ?? 0,
+            }}
+          >
+            {(values) => <MonitoringSettingsSection defaultValues={values} />}
+          </StableDefaults>
+        </SettingsSubsection>
+      </>
     ),
   },
   {
     id: 'email',
     titleKey: 'Email & Notifications',
     build: (settings: OperationsSettings) => (
-      <EmailSettingsSection
-        defaultValues={{
-          QuotaRemindEnabled: settings.QuotaRemindEnabled,
-          QuotaRemindThreshold: settings.QuotaRemindThreshold,
-          EmailProvider: settings.EmailProvider,
-          ResendApiKey: settings.ResendApiKey,
-          ResendKeyConfigured: settings.ResendKeyConfigured,
-          ResendFrom: settings.ResendFrom,
-          SMTPServer: settings.SMTPServer,
-          SMTPPort: settings.SMTPPort,
-          SMTPAccount: settings.SMTPAccount,
-          SMTPFrom: settings.SMTPFrom,
-          SMTPToken: settings.SMTPToken,
-          SMTPSSLEnabled: settings.SMTPSSLEnabled,
-          SMTPStartTLSEnabled: settings.SMTPStartTLSEnabled,
-          SMTPInsecureSkipVerify: settings.SMTPInsecureSkipVerify,
-          SMTPForceAuthLogin: settings.SMTPForceAuthLogin,
-        }}
-      />
+      <>
+        <EmailSettingsSection
+          defaultValues={{
+            QuotaRemindEnabled: settings.QuotaRemindEnabled,
+            QuotaRemindThreshold: settings.QuotaRemindThreshold,
+            EmailProvider: settings.EmailProvider,
+            ResendApiKey: settings.ResendApiKey,
+            ResendKeyConfigured: settings.ResendKeyConfigured,
+            ResendFrom: settings.ResendFrom,
+            SMTPServer: settings.SMTPServer,
+            SMTPPort: settings.SMTPPort,
+            SMTPAccount: settings.SMTPAccount,
+            SMTPFrom: settings.SMTPFrom,
+            SMTPToken: settings.SMTPToken,
+            SMTPSSLEnabled: settings.SMTPSSLEnabled,
+            SMTPStartTLSEnabled: settings.SMTPStartTLSEnabled,
+            SMTPInsecureSkipVerify: settings.SMTPInsecureSkipVerify,
+            SMTPForceAuthLogin: settings.SMTPForceAuthLogin,
+          }}
+        />
+        <SettingsSubsection titleKey='Support email notifications'>
+          <SupportEmailSection />
+        </SettingsSubsection>
+      </>
     ),
   },
   {
@@ -137,20 +188,6 @@ const OPERATIONS_SECTIONS = [
           'performance_setting.monitor_disk_threshold':
             settings['performance_setting.monitor_disk_threshold'] ?? 95,
         }}
-      />
-    ),
-  },
-  {
-    id: 'update-checker',
-    titleKey: 'System maintenance',
-    build: (
-      _settings: OperationsSettings,
-      currentVersion?: string | null,
-      startTime?: number | null
-    ) => (
-      <UpdateCheckerSection
-        currentVersion={currentVersion}
-        startTime={startTime}
       />
     ),
   },

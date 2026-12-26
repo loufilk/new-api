@@ -16,6 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  SettingsSubsection,
+  StableDefaults,
+} from '../components/settings-subsection'
 import { IoNetDeploymentSettingsSection } from '../integrations/ionet-deployment-settings-section'
 import type { ModelSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
@@ -39,29 +43,45 @@ const MODELS_SECTIONS = [
     id: 'global',
     titleKey: 'Global Model Configuration',
     build: (settings: ModelSettings) => (
-      <GlobalSettingsCard
-        defaultValues={{
-          PublicModelOwnedBy: settings.PublicModelOwnedBy || 'chuanapi',
-          global: {
-            pass_through_request_enabled:
-              settings['global.pass_through_request_enabled'],
-            thinking_model_blacklist: formatJsonForEditor(
-              settings['global.thinking_model_blacklist'],
-              '[]'
-            ),
-            chat_completions_to_responses_policy: formatJsonForEditor(
-              settings['global.chat_completions_to_responses_policy'],
-              '{}'
-            ),
-          },
-          general_setting: {
-            ping_interval_enabled:
-              settings['general_setting.ping_interval_enabled'],
-            ping_interval_seconds:
-              settings['general_setting.ping_interval_seconds'],
-          },
-        }}
-      />
+      <>
+        <StableDefaults
+          values={{
+            PublicModelOwnedBy: settings.PublicModelOwnedBy || 'chuanapi',
+            global: {
+              pass_through_request_enabled:
+                settings['global.pass_through_request_enabled'],
+              thinking_model_blacklist: formatJsonForEditor(
+                settings['global.thinking_model_blacklist'],
+                '[]'
+              ),
+              chat_completions_to_responses_policy: formatJsonForEditor(
+                settings['global.chat_completions_to_responses_policy'],
+                '{}'
+              ),
+            },
+            general_setting: {
+              ping_interval_enabled:
+                settings['general_setting.ping_interval_enabled'],
+              ping_interval_seconds:
+                settings['general_setting.ping_interval_seconds'],
+            },
+          }}
+        >
+          {(values) => <GlobalSettingsCard defaultValues={values} />}
+        </StableDefaults>
+        <SettingsSubsection titleKey='Model Deployment'>
+          <StableDefaults
+            values={{
+              enabled: settings['model_deployment.ionet.enabled'],
+              apiKey: settings['model_deployment.ionet.api_key'],
+            }}
+          >
+            {(values) => (
+              <IoNetDeploymentSettingsSection defaultValues={values} />
+            )}
+          </StableDefaults>
+        </SettingsSubsection>
+      </>
     ),
   },
 
@@ -117,19 +137,6 @@ const MODELS_SECTIONS = [
             settings['grok.violation_deduction_enabled'] ?? true,
           'grok.violation_deduction_amount':
             settings['grok.violation_deduction_amount'] ?? 0.05,
-        }}
-      />
-    ),
-  },
-
-  {
-    id: 'model-deployment',
-    titleKey: 'Model Deployment',
-    build: (settings: ModelSettings) => (
-      <IoNetDeploymentSettingsSection
-        defaultValues={{
-          enabled: settings['model_deployment.ionet.enabled'],
-          apiKey: settings['model_deployment.ionet.api_key'],
         }}
       />
     ),

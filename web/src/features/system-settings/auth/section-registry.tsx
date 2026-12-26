@@ -16,6 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  SettingsSubsection,
+  StableDefaults,
+} from '../components/settings-subsection'
 import type { AuthSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 import { BasicAuthSection } from './basic-auth-section'
@@ -29,59 +33,80 @@ const AUTH_SECTIONS = [
     id: 'basic-auth',
     titleKey: 'Basic Authentication',
     build: (settings: AuthSettings) => (
-      <BasicAuthSection
-        defaultValues={{
-          PasswordLoginEnabled: settings.PasswordLoginEnabled,
-          PasswordRegisterEnabled: settings.PasswordRegisterEnabled,
-          EmailVerificationEnabled: settings.EmailVerificationEnabled,
-          RegisterEnabled: settings.RegisterEnabled,
-          EmailDomainRestrictionEnabled: settings.EmailDomainRestrictionEnabled,
-          EmailAliasRestrictionEnabled: settings.EmailAliasRestrictionEnabled,
-          EmailDomainWhitelist: settings.EmailDomainWhitelist,
-        }}
-      />
+      <>
+        <StableDefaults
+          values={{
+            PasswordLoginEnabled: settings.PasswordLoginEnabled,
+            PasswordRegisterEnabled: settings.PasswordRegisterEnabled,
+            EmailVerificationEnabled: settings.EmailVerificationEnabled,
+            RegisterEnabled: settings.RegisterEnabled,
+            EmailDomainRestrictionEnabled:
+              settings.EmailDomainRestrictionEnabled,
+            EmailAliasRestrictionEnabled: settings.EmailAliasRestrictionEnabled,
+            EmailDomainWhitelist: settings.EmailDomainWhitelist,
+          }}
+        >
+          {(values) => <BasicAuthSection defaultValues={values} />}
+        </StableDefaults>
+        <SettingsSubsection titleKey='Bot Protection'>
+          <StableDefaults
+            values={{
+              TurnstileCheckEnabled: settings.TurnstileCheckEnabled,
+              TurnstileSiteKey: settings.TurnstileSiteKey,
+              TurnstileSecretKey: settings.TurnstileSecretKey,
+            }}
+          >
+            {(values) => <BotProtectionSection defaultValues={values} />}
+          </StableDefaults>
+        </SettingsSubsection>
+      </>
     ),
   },
   {
     id: 'oauth',
     titleKey: 'OAuth Integrations',
     build: (settings: AuthSettings) => (
-      <OAuthSection
-        serverAddress={settings.ServerAddress}
-        defaultValues={{
-          GitHubOAuthEnabled: settings.GitHubOAuthEnabled,
-          GitHubClientId: settings.GitHubClientId,
-          GitHubClientSecret: settings.GitHubClientSecret,
-          'discord.enabled': settings['discord.enabled'],
-          'discord.client_id': settings['discord.client_id'],
-          'discord.client_secret': settings['discord.client_secret'],
-          'oidc.enabled': settings['oidc.enabled'],
-          'oidc.display_name': settings['oidc.display_name'],
-          'oidc.client_id': settings['oidc.client_id'],
-          'oidc.client_secret': settings['oidc.client_secret'],
-          'oidc.well_known': settings['oidc.well_known'],
-          'oidc.authorization_endpoint':
-            settings['oidc.authorization_endpoint'],
-          'oidc.token_endpoint': settings['oidc.token_endpoint'],
-          'oidc.user_info_endpoint': settings['oidc.user_info_endpoint'],
-          GoogleOAuthEnabled: settings.GoogleOAuthEnabled,
-          'google.client_id': settings['google.client_id'],
-          'google.client_secret': '',
-          'google.client_secret_configured':
-            settings['google.client_secret_configured'],
-          TelegramOAuthEnabled: settings.TelegramOAuthEnabled,
-          'telegram.client_id': settings['telegram.client_id'],
-          'telegram.client_secret': settings['telegram.client_secret'],
-          LinuxDOOAuthEnabled: settings.LinuxDOOAuthEnabled,
-          LinuxDOClientId: settings.LinuxDOClientId,
-          LinuxDOClientSecret: settings.LinuxDOClientSecret,
-          LinuxDOMinimumTrustLevel: settings.LinuxDOMinimumTrustLevel,
-          WeChatAuthEnabled: settings.WeChatAuthEnabled,
-          WeChatServerAddress: settings.WeChatServerAddress,
-          WeChatServerToken: settings.WeChatServerToken,
-          WeChatAccountQRCodeImageURL: settings.WeChatAccountQRCodeImageURL,
-        }}
-      />
+      <>
+        <OAuthSection
+          serverAddress={settings.ServerAddress}
+          defaultValues={{
+            GitHubOAuthEnabled: settings.GitHubOAuthEnabled,
+            GitHubClientId: settings.GitHubClientId,
+            GitHubClientSecret: settings.GitHubClientSecret,
+            'discord.enabled': settings['discord.enabled'],
+            'discord.client_id': settings['discord.client_id'],
+            'discord.client_secret': settings['discord.client_secret'],
+            'oidc.enabled': settings['oidc.enabled'],
+            'oidc.display_name': settings['oidc.display_name'],
+            'oidc.client_id': settings['oidc.client_id'],
+            'oidc.client_secret': settings['oidc.client_secret'],
+            'oidc.well_known': settings['oidc.well_known'],
+            'oidc.authorization_endpoint':
+              settings['oidc.authorization_endpoint'],
+            'oidc.token_endpoint': settings['oidc.token_endpoint'],
+            'oidc.user_info_endpoint': settings['oidc.user_info_endpoint'],
+            GoogleOAuthEnabled: settings.GoogleOAuthEnabled,
+            'google.client_id': settings['google.client_id'],
+            'google.client_secret': '',
+            'google.client_secret_configured':
+              settings['google.client_secret_configured'],
+            TelegramOAuthEnabled: settings.TelegramOAuthEnabled,
+            'telegram.client_id': settings['telegram.client_id'],
+            'telegram.client_secret': settings['telegram.client_secret'],
+            LinuxDOOAuthEnabled: settings.LinuxDOOAuthEnabled,
+            LinuxDOClientId: settings.LinuxDOClientId,
+            LinuxDOClientSecret: settings.LinuxDOClientSecret,
+            LinuxDOMinimumTrustLevel: settings.LinuxDOMinimumTrustLevel,
+            WeChatAuthEnabled: settings.WeChatAuthEnabled,
+            WeChatServerAddress: settings.WeChatServerAddress,
+            WeChatServerToken: settings.WeChatServerToken,
+            WeChatAccountQRCodeImageURL: settings.WeChatAccountQRCodeImageURL,
+          }}
+        />
+        <SettingsSubsection titleKey='Custom OAuth'>
+          <CustomOAuthSection serverAddress={settings.ServerAddress} />
+        </SettingsSubsection>
+      </>
     ),
   },
   {
@@ -108,29 +133,9 @@ const AUTH_SECTIONS = [
     ),
   },
   {
-    id: 'bot-protection',
-    titleKey: 'Bot Protection',
-    build: (settings: AuthSettings) => (
-      <BotProtectionSection
-        defaultValues={{
-          TurnstileCheckEnabled: settings.TurnstileCheckEnabled,
-          TurnstileSiteKey: settings.TurnstileSiteKey,
-          TurnstileSecretKey: settings.TurnstileSecretKey,
-        }}
-      />
-    ),
-  },
-  {
     id: 'canvas',
     titleKey: 'Canvas subsite',
     build: () => null,
-  },
-  {
-    id: 'custom-oauth',
-    titleKey: 'Custom OAuth',
-    build: (settings: AuthSettings) => (
-      <CustomOAuthSection serverAddress={settings.ServerAddress} />
-    ),
   },
 ] as const
 

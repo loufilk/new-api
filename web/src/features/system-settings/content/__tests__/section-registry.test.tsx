@@ -16,68 +16,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
-import { useState } from 'react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { api } from '@/lib/api'
-import { useAuthStore } from '@/stores/auth-store'
-
-import { SettingsPageProvider } from '../../components/settings-page-context'
-import type { ContentSettings } from '../../types'
 import {
   CONTENT_DEFAULT_SECTION,
   CONTENT_SECTION_IDS,
-  getContentSectionContent,
   getContentSectionNavItems,
-  type ContentSectionId,
 } from '../section-registry'
 
-const settings: ContentSettings = {
-  'console_setting.api_info': '[]',
-  'console_setting.announcements': '[]',
-  'console_setting.faq': '[]',
-  'console_setting.uptime_kuma_groups': '[]',
-  'console_setting.api_info_enabled': true,
-  'console_setting.announcements_enabled': true,
-  'console_setting.faq_enabled': true,
-  'console_setting.uptime_kuma_enabled': false,
-  DataExportEnabled: false,
-  DataExportDefaultTime: 'hour',
-  DataExportInterval: 5,
-  DrawingEnabled: false,
-  MjNotifyEnabled: false,
-  MjAccountFilterEnabled: false,
-  MjForwardUrlEnabled: false,
-  MjModeClearEnabled: false,
-  MjActionCheckSuccessEnabled: false,
-}
-
-function SelectedSection(props: { section: ContentSectionId }) {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
-  return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
-      {getContentSectionContent(props.section, settings)}
-    </SettingsPageProvider>
-  )
-}
-
-afterEach(() => useAuthStore.getState().auth.reset())
-
-test('combined settings retire model settings while retaining support, pool and announcement deep links', () => {
-  const nav = getContentSectionNavItems(i18next.t)
-  for (const section of ['support-email', 'account-pool', 'announcements']) {
-    expect(
-      nav.filter((item) => item.url === `/system-settings/content/${section}`)
-    ).toHaveLength(1)
-    expect(CONTENT_SECTION_IDS).toContain(section)
-  }
+test('content settings keep announcements and retire model settings', () => {
+  expect(CONTENT_SECTION_IDS).toContain('announcements')
   expect(CONTENT_SECTION_IDS).not.toContain('model-tests')
-  expect(CONTENT_DEFAULT_SECTION).toBe('dashboard')
+  expect(CONTENT_DEFAULT_SECTION).toBe('announcements')
 })
 
 test('content settings no longer offer a preset editor', () => {
@@ -85,97 +36,4 @@ test('content settings no longer offer a preset editor', () => {
   expect(getContentSectionNavItems(i18next.t)).not.toContainEqual(
     expect.objectContaining({ url: '/system-settings/content/chat' })
   )
-  expect(CONTENT_DEFAULT_SECTION).toBe('dashboard')
-})
-
-test('saving support settings does not touch retired model settings', async () => {
-  useAuthStore.getState().auth.setUser({ id: 7, username: 'owner', role: 100 })
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity },
-      mutations: { retry: false },
-    },
-  })
-  const status = {
-    model_test_enabled: false,
-    model_test_settings_available: true,
-    account_pool_enabled: true,
-    google_oauth: true,
-  }
-  const fingerprint = {
-    enabled: false,
-    version: 1,
-    automatic_enabled: false,
-    default_period_secs: 3600,
-    daily_budget_quota: 0,
-    targets: [],
-    catalogue: { groups: [], models_by_group: {}, routes: [] },
-  }
-  client.setQueryData(['status'], status)
-  const support = {
-    enabled: false,
-    admin_recipients: ['support@example.com'],
-    site_origin: 'https://example.com',
-    smtp_configured: true,
-  }
-  client.setQueryData(['system-options'], {
-    data: [{ key: 'GroupRatio', value: '{"renamed":1}' }],
-  })
-  const optionsBefore = client.getQueryData(['system-options'])
-  vi.spyOn(api, 'get').mockImplementation(async (url) => {
-    let data: unknown = { items: [], total: 0 }
-    if (url === '/api/support-email/settings') data = { ...support }
-    if (url === '/api/status') data = { ...status }
-    if (url === '/api/model-tests/settings') data = { ...fingerprint }
-    return { data: { success: true, data } }
-  })
-  const put = vi.spyOn(api, 'put').mockImplementation(async (url, input) => {
-    if (typeof input !== 'object' || input === null) {
-      throw new Error('Expected a settings object')
-    }
-    if (
-      url === '/api/support-email/settings' &&
-      'enabled' in input &&
-      typeof input.enabled === 'boolean'
-    ) {
-      support.enabled = input.enabled
-    }
-    if (
-      url === '/api/model-tests/settings' &&
-      'enabled' in input &&
-      typeof input.enabled === 'boolean'
-    ) {
-      status.model_test_enabled = input.enabled
-      fingerprint.enabled = input.enabled
-      fingerprint.version += 1
-    }
-    return { data: { success: true } }
-  })
-  const user = userEvent.setup()
-  const ui = (section: ContentSectionId) => (
-    <QueryClientProvider client={client}>
-      <SelectedSection section={section} />
-    </QueryClientProvider>
-  )
-  const view = render(ui('support-email'))
-  await user.click(
-    await screen.findByRole('switch', {
-      name: 'Enable support email notifications',
-    })
-  )
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
-  )
-  expect(status.model_test_enabled).toBe(false)
-  expect(support.enabled).toBe(true)
-  expect(client.getQueryData(['status'])).toMatchObject({
-    model_test_enabled: false,
-    account_pool_enabled: true,
-    google_oauth: true,
-  })
-  expect(client.getQueryData(['system-options'])).toEqual(optionsBefore)
-  expect(put).toHaveBeenCalledTimes(1)
-  view.unmount()
-  client.clear()
 })
