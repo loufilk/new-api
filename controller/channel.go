@@ -1184,7 +1184,11 @@ func DeleteChannelBatch(c *gin.Context) {
 	return
 }
 
+var errChannelEditConflict = errors.New("Channel configuration changed; reload and try again")
+
 type PatchChannel struct {
+	ExpectedVersion *int64 `json:"expected_version"`
+	Version         *int64 `json:"version"`
 	model.Channel
 	HeaderPassthroughEnabled *bool   `json:"header_passthrough_enabled"`
 	MultiKeyMode             *string `json:"multi_key_mode"`
@@ -1248,6 +1252,11 @@ func UpdateChannel(c *gin.Context) {
 	}
 	if _, ok := requestData["status"]; ok {
 		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	if _, present := requestData["expected_version"]; present && channel.ExpectedVersion == nil ||
+		channel.ExpectedVersion != nil && channel.Version != nil && *channel.ExpectedVersion != *channel.Version {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
 		return
 	}
 	clearChannelReadOnlyFields(&channel, requestData)
@@ -1448,7 +1457,7 @@ func UpdateChannel(c *gin.Context) {
 	var credentialOrigin model.Channel
 	err = channel.UpdateWithKey(func(stored *model.Channel) error {
 		if preserved.conflicts(originChannel, stored) {
-			return errors.New("Channel configuration changed; reload and try again")
+			return errChannelEditConflict
 		}
 		// Another editor or login may have committed after originChannel was
 		// read. Authorize the actual changes against the locked row.
@@ -1474,6 +1483,15 @@ func UpdateChannel(c *gin.Context) {
 			return common.NewMessage("Unauthorized, insufficient privileges")
 		}
 
+		// Legacy clients can omit the version. They are still protected
+		// against writes interleaved during validation of this request.
+		expected := channel.ExpectedVersion
+		if expected == nil {
+			expected = channel.Version
+		}
+		if stored.EditVersion != originChannel.EditVersion || expected != nil && stored.EditVersion != *expected {
+			return errChannelEditConflict
+		}
 		if enabled := channel.HeaderPassthroughEnabled; enabled != nil {
 			override, err := patchHeaderPassthrough(stored.HeaderOverride, *enabled)
 			if err != nil {
@@ -1510,6 +1528,10 @@ func UpdateChannel(c *gin.Context) {
 		keyAfter = finalKey
 		return nil
 	})
+	if errors.Is(err, errChannelEditConflict) {
+		common.ApiErrorStatus(c, http.StatusConflict, err)
+		return
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return

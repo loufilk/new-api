@@ -39,6 +39,7 @@ func (ChannelGroupList) GormDBDataType(db *gorm.DB, _ *schema.Field) string {
 }
 
 type Channel struct {
+	EditVersion        int64            `json:"-" gorm:"not null;default:0"`
 	Id                 int              `json:"id"`
 	Type               int              `json:"type" gorm:"default:0"`
 	Key                string           `json:"key" gorm:"not null"`
@@ -726,6 +727,7 @@ func (channel *Channel) UpdateWithKey(updateKey func(stored *Channel) error) err
 				}
 			}
 		}
+		channel.EditVersion = stored.EditVersion + 1
 		if err := tx.Model(channel).Omit("key").Updates(channel).Error; err != nil {
 			return err
 		}
@@ -1092,35 +1094,35 @@ func DisableChannelByTag(tag string) error {
 }
 
 func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *string, group *string, priority *int64, weight *uint, paramOverride *string, headerOverride *string) error {
-	updateData := Channel{}
+	updateData := map[string]any{"edit_version": gorm.Expr("edit_version + 1")}
 	shouldReCreateAbilities := false
 	updatedTag := tag
 	if newTag != nil && *newTag != tag {
-		updateData.Tag = newTag
+		updateData["tag"] = newTag
 		updatedTag = *newTag
 	}
 	if modelMapping != nil {
-		updateData.ModelMapping = modelMapping
+		updateData["model_mapping"] = modelMapping
 	}
 	if models != nil && *models != "" {
 		shouldReCreateAbilities = true
-		updateData.Models = *models
+		updateData["models"] = *models
 	}
 	if group != nil && *group != "" {
 		shouldReCreateAbilities = true
-		updateData.Group = ChannelGroupList(*group)
+		updateData["group"] = ChannelGroupList(*group)
 	}
 	if priority != nil {
-		updateData.Priority = priority
+		updateData["priority"] = priority
 	}
 	if weight != nil {
-		updateData.Weight = weight
+		updateData["weight"] = weight
 	}
 	if paramOverride != nil {
-		updateData.ParamOverride = paramOverride
+		updateData["param_override"] = paramOverride
 	}
 	if headerOverride != nil {
-		updateData.HeaderOverride = headerOverride
+		updateData["header_override"] = headerOverride
 	}
 
 	if group != nil && *group != "" {
@@ -1393,7 +1395,7 @@ func BatchSetChannelTag(ids []int, tag *string) error {
 	}
 
 	// 更新标签
-	err := tx.Model(&Channel{}).Where("id in (?)", ids).Update("tag", tag).Error
+	err := tx.Model(&Channel{}).Where("id in (?)", ids).Updates(map[string]any{"tag": tag, "edit_version": gorm.Expr("edit_version + 1")}).Error
 	if err != nil {
 		tx.Rollback()
 		return err

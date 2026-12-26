@@ -138,6 +138,18 @@ func TestHeaderPassthroughPostgresRoundTrip(t *testing.T) {
 		check(w.Body.String(), want)
 	}
 	read(true)
+	version := publicChannel(&ch).Version
+	edit := func(name string) *httptest.ResponseRecorder {
+		return putUpdateChannel(t, rootID, common.RoleRootUser, fmt.Sprintf(`{"id":%d,"type":1,"name":%q,"models":"test-model","group":"default","expected_version":%d}`, ch.Id, name, version))
+	}
+	check(edit("First writer").Body.String(), true)
+	stale := edit("Stale writer")
+	require.Equal(t, http.StatusConflict, stale.Code, stale.Body.String())
+	saved, err := model.GetChannelById(ch.Id, true)
+	require.NoError(t, err)
+	require.Equal(t, "First writer", saved.Name)
+	require.Equal(t, version+1, saved.EditVersion)
+	require.Equal(t, "fixture-key", saved.Key)
 	for _, tc := range []struct {
 		fields string
 		want   bool

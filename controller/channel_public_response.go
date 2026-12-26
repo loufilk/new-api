@@ -13,6 +13,7 @@ import (
 // channelPublicResponse is an explicit read contract. A new database field
 // must not become part of the channel listing just by being added to Channel.
 type channelPublicResponse struct {
+	Version                  int64                       `json:"version"`
 	Id                       int                         `json:"id"`
 	Type                     int                         `json:"type"`
 	Key                      string                      `json:"key"` // legacy clients expect this field; always empty
@@ -67,7 +68,7 @@ func publicChannel(channel *model.Channel) *channelPublicResponse {
 		baseURL = nil
 	}
 	return &channelPublicResponse{
-		Id: channel.Id, Type: channel.Type, OpenAIOrganization: channel.OpenAIOrganization,
+		Version: channel.EditVersion, Id: channel.Id, Type: channel.Type, OpenAIOrganization: channel.OpenAIOrganization,
 		TestModel: channel.TestModel, Status: channel.Status, Name: channel.Name, Weight: channel.Weight,
 		CreatedTime: channel.CreatedTime, TestTime: channel.TestTime, ResponseTime: channel.ResponseTime,
 		BaseURL: baseURL, Other: channel.Other, Balance: channel.Balance,

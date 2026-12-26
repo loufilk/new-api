@@ -92,7 +92,7 @@ func ReorderChannelPriority(move ChannelPriorityMove) (ChannelPriorityOrder, err
 			if move.Preview {
 				continue
 			}
-			if err := tx.Model(&Channel{}).Where("id = ?", change.ID).Update("priority", change.Priority).Error; err != nil {
+			if err := tx.Model(&Channel{}).Where("id = ?", change.ID).Updates(map[string]any{"priority": change.Priority, "edit_version": gorm.Expr("edit_version + 1")}).Error; err != nil {
 				return err
 			}
 			if err := tx.Model(&Ability{}).Where("channel_id = ?", change.ID).Update("priority", change.Priority).Error; err != nil {

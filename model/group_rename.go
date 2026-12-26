@@ -1293,7 +1293,7 @@ func renameGroupChannelReferences(tx *gorm.DB, plan *groupRenamePlan, result *Gr
 		if !changed {
 			continue
 		}
-		if err := tx.Model(&Channel{}).Where("id = ?", channels[i].Id).Update("group", strings.Join(groups, ",")).Error; err != nil {
+		if err := tx.Model(&Channel{}).Where("id = ?", channels[i].Id).Updates(map[string]any{"group": strings.Join(groups, ","), "edit_version": gorm.Expr("edit_version + 1")}).Error; err != nil {
 			return err
 		}
 		result.Channels++
