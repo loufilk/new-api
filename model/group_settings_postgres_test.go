@@ -52,6 +52,17 @@ func testGroupSettings(t *testing.T) {
 		return row.Value
 	}
 
+	notice := GroupNotice{Level: "down", Message: "maintenance", SuggestGroup: "spare"}
+	require.ErrorIs(t, SaveGroupNotice(ctx, "line", notice, AuthSessionIdentity{}), ErrGroupRenamePermission)
+	require.ErrorIs(t, SaveGroupNotice(ctx, "line", GroupNotice{Level: "bad", Message: "x"}, identity), ErrInvalidGroupSettings)
+	require.ErrorIs(t, SaveGroupNotice(ctx, "line", GroupNotice{Level: "info", Message: "x", SuggestGroup: "missing"}, identity), ErrGroupMissing)
+	require.NoError(t, SaveGroupNotice(ctx, "line", notice, identity))
+	require.NoError(t, SaveGroupNotice(ctx, "spare", GroupNotice{Level: "info", Message: "expires", EndsAt: time.Now().Unix() - 1}, identity))
+	notices, err := ActiveGroupNotices(ctx)
+	require.NoError(t, err)
+	require.Equal(t, map[string]GroupNotice{"line": notice}, notices)
+	require.NoError(t, SaveGroupNotice(ctx, "spare", GroupNotice{Level: "info", Message: "incoming"}, identity))
+	require.Error(t, validateOptionValue(groupNoticeOptionKey, "{}"))
 	groups, revision := read()
 	require.Len(t, groups, 3)
 	topup := 1.2
@@ -132,6 +143,15 @@ func testGroupSettings(t *testing.T) {
 	groups, revision = read()
 	assert.JSONEq(t, option("GroupGroupRatio"), option("group_ratio_setting.group_group_ratio"))
 	assert.NotContains(t, groups, "spare")
+	afterDelete, err := ReadGroupSettings(ctx)
+	require.NoError(t, err)
+	assert.NotContains(t, afterDelete.Notices, "spare")
+	assert.Empty(t, afterDelete.Notices["line"].SuggestGroup)
+	assert.Equal(t, notice.Message, afterDelete.Notices["line"].Message)
+	require.NoError(t, SaveGroupNotice(ctx, "line", GroupNotice{Message: "  "}, identity))
+	notices, err = ActiveGroupNotices(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, notices)
 	assert.Equal(t, next, revision)
 	assert.JSONEq(t, `{"default":{"line":0.07}}`, option("GroupGroupRatio"))
 	assert.JSONEq(t, `["default"]`, option("AutoGroups"))

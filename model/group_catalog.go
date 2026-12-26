@@ -26,7 +26,7 @@ const traceableGroupBadge = "traceable"
 
 func isGroupCatalogOption(key string) bool {
 	switch key {
-	case groupCatalogOptionKey, groupCatalogIconsOptionKey, groupCatalogBadgesOptionKey:
+	case groupCatalogOptionKey, groupCatalogIconsOptionKey, groupCatalogBadgesOptionKey, groupNoticeOptionKey:
 		return true
 	default:
 		return false

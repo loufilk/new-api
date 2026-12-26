@@ -52,6 +52,7 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 		{Key: "GroupCatalogMetadata", Value: `{"reserved":{"label":"Private","exclusive":true}}`},
 		{Key: "group_ratio_setting.group_special_usable_group", Value: `{"public":{"+:legacy-private":"Legacy private"}}`},
 		{Key: "GroupConfigVersion", Value: "1"},
+		{Key: "GroupCatalogNotices", Value: `{"public":{"level":"down","message":"maintenance","suggest_group":"reserved"},"reserved":{"level":"info","message":"restricted"},"empty":{"level":"info","message":"expired","ends_at":1}}`},
 		{Key: "GroupRenameAliases", Value: `{"other-retired-name":"renamed","retired":"foreign"}`},
 		{Key: "GroupCatalogMarketActivityCursor", Value: "1"},
 		{Key: "GroupCatalogMarketActivity", Value: fmt.Sprintf(`{"recycled":{"first_configured_at":%d},"renamed":{"first_configured_at":%d},"fresh":{"first_configured_at":%d}}`, hour+120, hour-25*3600, hour+120)},
@@ -102,6 +103,7 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 	}).Error)
 
 	engine := gin.New()
+	engine.GET("/api/token/group-status", middleware.DisableCache(), middleware.TokenManagementAuth(), GetTokenGroupStatus)
 	engine.GET("/api/token/group-health", middleware.DisableCache(), middleware.TokenManagementAuth(), GetTokenGroupHealth)
 	engine.GET("/api/user/self/groups", middleware.DisableCache(), middleware.UserAuth(), GetUserGroups)
 	doPath := func(token, path string) *httptest.ResponseRecorder {
@@ -142,6 +144,12 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 
 	public := decode(do(ownerSession.AccessToken, "public"))
 	assert.True(t, public.Available)
+	require.NotNil(t, public.Notice)
+	assert.Equal(t, "reserved", public.Notice.SuggestGroup)
+	otherView := decode(do(otherSession.AccessToken, "public"))
+	require.NotNil(t, otherView.Notice)
+	assert.Empty(t, otherView.Notice.SuggestGroup)
+	assert.NotContains(t, doPath(ownerSession.AccessToken, "/api/token/group-health?group=public&view=channel-status").Body.String(), "reserved")
 	assert.True(t, public.MetricsAvailable)
 	assert.Equal(t, public.ObservedAt, public.WindowEnd)
 	assert.EqualValues(t, 0, public.WindowStart%3600)
@@ -214,6 +222,53 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 		for _, hidden := range []string{"reserved", "legacy-private", "foreign", "auto"} {
 			assert.NotContains(t, catalog.Body.String(), fmt.Sprintf("%q:", hidden))
 		}
+	})
+	t.Run("BatchStatus", func(t *testing.T) {
+		const path = "/api/token/group-status"
+		require.Equal(t, http.StatusUnauthorized, doPath("", path).Code)
+		get := func(token string) map[string]groupStatus {
+			out := doPath(token, path)
+			require.Equal(t, 200, out.Code, out.Body.String())
+			for _, name := range []string{"request_count", "ttft_sample_count", "channel_id", "fixture-", "foreign"} {
+				assert.NotContains(t, out.Body.String(), name)
+			}
+			var result struct {
+				Data struct{ Groups []groupStatus }
+			}
+			require.NoError(t, common.Unmarshal(out.Body.Bytes(), &result))
+			entries := map[string]groupStatus{}
+			for _, g := range result.Data.Groups {
+				entries[g.Group] = g
+			}
+			return entries
+		}
+		first := get(ownerSession.AccessToken)
+		require.Contains(t, first, "reserved")
+		require.NotNil(t, first["public"].Notice)
+		assert.Equal(t, "reserved", first["public"].Notice.SuggestGroup)
+		assert.Equal(t, "low", first["public"].Sample)
+		assert.True(t, first["public"].Available)
+		assert.False(t, first["disabled"].Available)
+		assert.False(t, first["recycled"].MetricsAvailable)
+		assert.Nil(t, first["public"].SuccessRate)
+		assert.Nil(t, first["public"].AverageTtftMs)
+		assert.Nil(t, first["empty"].Notice)
+		assert.Equal(t, "none", first["empty"].Sample)
+		require.NoError(t, db.Create(&model.PerfMetric{Group: "empty", ModelName: "a", BucketTs: hour, RequestCount: 25, SuccessCount: 20, TtftCount: 20, TtftSumMs: 800, CacheSampleCount: 20, CacheHitCount: 17}).Error)
+		second := get(otherSession.AccessToken)
+		assert.NotContains(t, second, "reserved")
+		require.NotNil(t, second["public"].Notice)
+		assert.Empty(t, second["public"].Notice.SuggestGroup)
+		current := second["empty"]
+		require.Len(t, current.Buckets, 24)
+		assert.Equal(t, "enough", current.Sample)
+		require.NotNil(t, current.SuccessRate)
+		require.NotNil(t, current.AverageTtftMs)
+		require.NotNil(t, current.CacheHitRate)
+		assert.Equal(t, 80., *current.SuccessRate)
+		assert.Equal(t, 40., *current.AverageTtftMs)
+		assert.Equal(t, 85., *current.CacheHitRate)
+		assert.Equal(t, "enough", current.Buckets[22].Sample)
 	})
 	// A prior populated full hour or durable retired alias proves reuse;
 	// no later bucket can prove that it excludes a slow old stream.

@@ -48,6 +48,7 @@ type GroupSettings struct {
 }
 
 type GroupSettingsSnapshot struct {
+	Notices          map[string]GroupNotice           `json:"notices"`
 	Revision         int64                            `json:"revision"`
 	Groups           []GroupSettings                  `json:"groups"`
 	PublicLines      map[string]PublicModelLineRecord `json:"public_lines"`
@@ -625,6 +626,10 @@ func ReadGroupSettings(ctx context.Context) (*GroupSettingsSnapshot, error) {
 	slices.SortFunc(snapshot.Groups, func(a, b GroupSettings) int {
 		return cmp.Or(cmp.Compare(a.SortOrder, b.SortOrder), cmp.Compare(a.Name, b.Name))
 	})
+	snapshot.Notices, err = ActiveGroupNotices(bounded)
+	if err != nil {
+		return nil, err
+	}
 	snapshot.PublicLines, err = readPublicModelLineRecords(DB.WithContext(bounded))
 	if errors.Is(err, ErrInvalidPublicModelLines) {
 		// Damaged presentation data must not hide the groups themselves.

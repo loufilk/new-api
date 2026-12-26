@@ -141,6 +141,7 @@ func TestGroupRenameMigratesEveryGroupSurface(t *testing.T) {
 	logEntry := Log{UserId: user.Id, Type: LogTypeConsume, Content: "consume", Group: "old"}
 	require.NoError(t, DB.Create(&logEntry).Error)
 
+	seedGroupRenameOption(t, groupNoticeOptionKey, `{"old":{"level":"info","message":"planned"},"keep":{"level":"down","message":"maintenance","suggest_group":"old"}}`)
 	result, err := RenameGroups([]GroupRenameMapping{{From: "old", To: "new"}})
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -156,6 +157,11 @@ func TestGroupRenameMigratesEveryGroupSurface(t *testing.T) {
 	var storedChannel Channel
 	require.NoError(t, DB.First(&storedChannel, channel.Id).Error)
 	assert.Equal(t, "new,keep", string(storedChannel.Group))
+	notices, err := ActiveGroupNotices(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, notices, "old")
+	assert.Equal(t, "planned", notices["new"].Message)
+	assert.Equal(t, "new", notices["keep"].SuggestGroup)
 
 	abilities := make([]Ability, 0)
 	require.NoError(t, DB.Find(&abilities).Error)

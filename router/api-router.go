@@ -39,6 +39,7 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 	publicApiRouter.Use(middleware.RouteTag("public-api"))
 	publicApiRouter.Use(gzip.Gzip(gzip.DefaultCompression))
 	publicApiRouter.Use(middleware.GlobalAPIRateLimit())
+	publicApiRouter.GET("/group-status", middleware.DisableCache(), controller.GetPublicGroupStatus)
 	scopes.PublicAPI = publicApiRouter
 
 	apiRouter := router.Group("/api")
@@ -296,6 +297,7 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 			optionRoute.POST("/group-rename", controller.RenameGroups)
 			optionRoute.GET("/groups", middleware.DisableCache(), controller.GetGroupSettings)
 			optionRoute.PUT("/groups", middleware.DisableCache(), controller.PutGroupSettings)
+			optionRoute.PUT("/groups/notice", middleware.DisableCache(), middleware.SessionCookieOriginGuard(), middleware.UserCriticalRateLimit("group-notice"), controller.PutGroupNotice)
 			optionRoute.DELETE("/groups", middleware.DisableCache(), controller.DeleteGroupSettings)
 			optionRoute.PUT("/groups/rates", middleware.DisableCache(), controller.PutGroupRates)
 			optionRoute.GET("/groups/accounts", middleware.DisableCache(), controller.GetGroupAccounts)
@@ -366,6 +368,7 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 		}
 		registerChannelRoutes(apiRouter)
 		registerAuthzRoutes(apiRouter)
+		apiRouter.GET("/token/group-status", middleware.DisableCache(), middleware.TokenManagementAuth(), controller.GetTokenGroupStatus)
 		apiRouter.GET("/token/group-health", middleware.DisableCache(), middleware.TokenManagementAuth(), controller.GetTokenGroupHealth)
 		tokenRoute := apiRouter.Group("/token")
 		tokenRoute.Use(middleware.TokenManagementAuth())

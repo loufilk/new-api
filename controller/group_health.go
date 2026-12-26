@@ -18,6 +18,8 @@ import (
 )
 
 type groupHealthMeasurement struct {
+	Sample        string   `json:"sample"`
+	CacheHitRate  *float64 `json:"cache_hit_rate"`
 	RequestCount  int64    `json:"request_count"`
 	SuccessCount  int64    `json:"success_count"`
 	SuccessRate   *float64 `json:"success_rate"`
@@ -31,6 +33,7 @@ type groupHealthBucket struct {
 }
 
 type groupHealthResponse struct {
+	Notice               *model.GroupNotice  `json:"notice"`
 	Group                string              `json:"group"`
 	Available            bool                `json:"available"`
 	MetricsAvailable     bool                `json:"metrics_available"`
@@ -96,6 +99,11 @@ func GetTokenGroupHealth(c *gin.Context) {
 		common.ApiErrorStatus(c, http.StatusServiceUnavailable, errors.New(i18n.T(c, i18n.MsgDatabaseError)))
 		return
 	}
+	notices, err := model.ActiveGroupNotices(c.Request.Context())
+	if err != nil {
+		groupConfigReadFailure(c)
+		return
+	}
 	// Recheck the same admission generation and exact current account grants
 	// before publishing. The potentially slower metrics query holds no lock.
 	current, ok := authorizeTokenGroupHealth(c, userID, group, channelStatus)
@@ -106,14 +114,27 @@ func GetTokenGroupHealth(c *gin.Context) {
 		metricsAvailable, rows = false, nil
 	}
 
+	var notice *model.GroupNotice
+	if n, found := notices[group]; found {
+		if n.SuggestGroup != "" {
+			// Use the audience of this exact view, not the caller's broader rights.
+			_, listed := channelStatusPublicGroups()[n.SuggestGroup]
+			if channelStatus && !listed || service.ValidateTokenGroupForUser(c.Request.Context(), userID, current.userGroup, n.SuggestGroup) != nil {
+				n.SuggestGroup = ""
+			}
+		}
+		notice = &n
+	}
 	data := groupHealthResponse{
-		Group: group, Available: available, MetricsAvailable: metricsAvailable,
+		Notice: notice,
+		Group:  group, Available: available, MetricsAvailable: metricsAvailable,
 		WindowStart: windowStart, WindowEnd: observedAt, ObservedAt: observedAt,
 		BucketSeconds:        perfmetrics.TokenGroupHistoryBucketSeconds,
 		FlushIntervalSeconds: int64(max(1, metricsSettings.FlushInterval)) * 60,
 		Buckets:              make([]groupHealthBucket, perfmetrics.TokenGroupHistoryBuckets),
 	}
 	for i := range data.Buckets {
+		data.Buckets[i].Sample = "none"
 		data.Buckets[i].BucketStart = windowStart + int64(i)*data.BucketSeconds
 	}
 	var totals model.GroupHealthCounters
@@ -127,10 +148,7 @@ func GetTokenGroupHealth(c *gin.Context) {
 			bucketStart := row.BucketTs
 			data.LatestBucketStart = &bucketStart
 		}
-		totals.RequestCount += row.RequestCount
-		totals.SuccessCount += row.SuccessCount
-		totals.TtftCount += row.TtftCount
-		totals.TtftSumMs += row.TtftSumMs
+		totals.Add(row)
 	}
 	data.groupHealthMeasurement = groupHealthMeasurementFromCounters(totals)
 	if channelStatus {
@@ -142,6 +160,8 @@ func GetTokenGroupHealth(c *gin.Context) {
 
 // A strict public projection omits both the overall and hourly sample counts.
 type channelStatusMeasurement struct {
+	Sample        string   `json:"sample"`
+	CacheHitRate  *float64 `json:"cache_hit_rate"`
 	SuccessRate   *float64 `json:"success_rate"`
 	AverageTtftMs *float64 `json:"average_ttft_ms"`
 }
@@ -152,6 +172,7 @@ type channelStatusBucket struct {
 }
 
 type channelStatusHealthResponse struct {
+	Notice           *model.GroupNotice    `json:"notice"`
 	Group            string                `json:"group"`
 	Available        bool                  `json:"available"`
 	MetricsAvailable bool                  `json:"metrics_available"`
@@ -164,23 +185,24 @@ type channelStatusHealthResponse struct {
 
 func channelStatusHealth(health groupHealthResponse) channelStatusHealthResponse {
 	data := channelStatusHealthResponse{
-		Group: health.Group, Available: health.Available, MetricsAvailable: health.MetricsAvailable,
+		Notice: health.Notice, Group: health.Group, Available: health.Available, MetricsAvailable: health.MetricsAvailable,
 		WindowStart: health.WindowStart, ObservedAt: health.ObservedAt, BucketSeconds: health.BucketSeconds,
 		Buckets: make([]channelStatusBucket, len(health.Buckets)),
 	}
 	if health.MetricsAvailable {
-		data.channelStatusMeasurement = channelStatusMeasurement{health.SuccessRate, health.AverageTtftMs}
+		data.channelStatusMeasurement = channelStatusMeasurement{Sample: health.Sample, CacheHitRate: health.CacheHitRate, SuccessRate: health.SuccessRate, AverageTtftMs: health.AverageTtftMs}
 	}
 	for i, bucket := range health.Buckets {
 		data.Buckets[i].BucketStart = bucket.BucketStart
 		if health.MetricsAvailable {
-			data.Buckets[i].channelStatusMeasurement = channelStatusMeasurement{bucket.SuccessRate, bucket.AverageTtftMs}
+			data.Buckets[i].channelStatusMeasurement = channelStatusMeasurement{Sample: bucket.Sample, CacheHitRate: bucket.CacheHitRate, SuccessRate: bucket.SuccessRate, AverageTtftMs: bucket.AverageTtftMs}
 		}
 	}
 	return data
 }
 
 type groupHealthScope struct {
+	userGroup         string
 	firstConfiguredAt int64
 	historyKnown      bool
 }
@@ -206,6 +228,7 @@ func authorizeTokenGroupHealth(c *gin.Context, userID int, group string, channel
 	}
 	var scope groupHealthScope
 	if scopeErr == nil {
+		scope.userGroup = user.Group
 		scope.firstConfiguredAt, scope.historyKnown = model.GroupHealthFirstConfiguredAt(guard.Version, group)
 	}
 	if !finishControllerGroupConfigRead(c, guard) {
@@ -225,7 +248,7 @@ func authorizeTokenGroupHealth(c *gin.Context, userID int, group string, channel
 
 func groupHealthMeasurementFromCounters(c model.GroupHealthCounters) groupHealthMeasurement {
 	data := groupHealthMeasurement{
-		RequestCount: c.RequestCount, SuccessCount: c.SuccessCount, TtftCount: c.TtftCount,
+		Sample: sampleLevel(c.RequestCount), CacheHitRate: sampledHealth(c).CacheHitRate, RequestCount: c.RequestCount, SuccessCount: c.SuccessCount, TtftCount: c.TtftCount,
 	}
 	if c.RequestCount > 0 {
 		rate := math.Round(float64(c.SuccessCount)/float64(c.RequestCount)*10000) / 100

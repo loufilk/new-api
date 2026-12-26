@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/middleware"
@@ -27,7 +28,7 @@ func GetGroupSettings(c *gin.Context) {
 	}
 	common.ApiSuccess(c, gin.H{
 		"revision": snapshot.Revision, "groups": snapshot.Groups, "public_lines": snapshot.PublicLines, "usage": usage,
-		"visibility_grants": snapshot.VisibilityGrants,
+		"visibility_grants": snapshot.VisibilityGrants, "notices": snapshot.Notices,
 	})
 }
 
@@ -162,4 +163,33 @@ func groupSettingsError(c *gin.Context, err error) {
 	default:
 		groupCatalogError(c, err)
 	}
+}
+
+func PutGroupNotice(c *gin.Context) {
+	var request struct {
+		Group        string  `json:"group"`
+		Level        string  `json:"level"`
+		Message      *string `json:"message"`
+		SuggestGroup string  `json:"suggest_group"`
+		EndsAt       int64   `json:"ends_at"`
+	}
+	if !decodeGroupSettings(c, &request) {
+		return
+	}
+	if request.Message == nil {
+		groupSettingsError(c, model.ErrInvalidGroupSettings)
+		return
+	}
+	identity, ok := middleware.GetStepUpIdentity(c)
+	if !ok || identity.UserID != c.GetInt("id") {
+		groupCatalogError(c, model.ErrGroupRenamePermission)
+		return
+	}
+	notice := model.GroupNotice{Level: request.Level, Message: strings.TrimSpace(*request.Message), SuggestGroup: request.SuggestGroup, EndsAt: request.EndsAt}
+	if err := model.SaveGroupNotice(c.Request.Context(), request.Group, notice, identity); err != nil {
+		groupSettingsError(c, err)
+		return
+	}
+	recordManageAudit(c, "option.group_settings.notice", map[string]any{"group": request.Group, "level": notice.Level, "suggest_group": notice.SuggestGroup, "ends_at": notice.EndsAt, "cleared": notice.Message == ""})
+	common.ApiSuccess(c, nil)
 }
