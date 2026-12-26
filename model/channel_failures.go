@@ -13,6 +13,7 @@ type FailureCount struct {
 	ErrorKind string `json:"error_kind"`
 	Count     int64  `json:"count"`
 }
+
 type ChannelFailureSummary struct {
 	ChannelID                int            `json:"channel_id"`
 	Requests                 int64          `json:"requests"`

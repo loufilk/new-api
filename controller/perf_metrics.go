@@ -161,12 +161,14 @@ func pricingMeasurement(s perfmetrics.Summary) gin.H {
 	}
 	return gin.H{"sample": sampleLevel(s.Samples), "success_rate": rate, "has_ttft": s.HasTtft, "has_latency": s.HasLatency, "has_tps": s.HasTps, "avg_ttft_ms": s.AvgTtftMs, "avg_latency_ms": s.AvgLatencyMs, "avg_tps": s.AvgTps}
 }
+
 func pricingTotal(s *perfmetrics.Summary) gin.H {
 	if s == nil {
 		return nil
 	}
 	return pricingMeasurement(*s)
 }
+
 func pricingSeries(series []perfmetrics.BucketPoint) []gin.H {
 	points := make([]gin.H, 0, len(series))
 	for _, point := range series {
@@ -176,6 +178,7 @@ func pricingSeries(series []perfmetrics.BucketPoint) []gin.H {
 	}
 	return points
 }
+
 func pricingSuccessSeries(series []perfmetrics.SuccessRatePoint) []gin.H {
 	points := make([]gin.H, 0, len(series))
 	for _, point := range series {
@@ -187,6 +190,7 @@ func pricingSuccessSeries(series []perfmetrics.SuccessRatePoint) []gin.H {
 	}
 	return points
 }
+
 func pricingSummary(result perfmetrics.SummaryAllResult) gin.H {
 	models := make([]gin.H, 0, len(result.Models))
 	for _, m := range result.Models {
