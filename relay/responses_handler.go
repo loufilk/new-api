@@ -2,7 +2,6 @@ package relay
 
 import (
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
-	"github.com/QuantumNous/new-api/relay/requestplugin"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
@@ -107,41 +105,6 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 	// Use the price and group authorized before this attempt was sent.
 	ConsumeResponsesQuota(c, info, usage.(*dto.Usage))
 	return nil
-}
-
-// prepareResponsesPassThroughBody preserves the original Responses payload when
-// a channel has no parameter overrides. If overrides are configured, it applies
-// them to the replayable raw JSON body so pass-through channels behave the same
-// as the Chat Completions and Claude relay paths.
-func prepareResponsesPassThroughBody(c *gin.Context, info *relaycommon.RelayInfo) (common.ReplayableBody, io.Closer, *types.NewAPIError) {
-	storage, err := common.GetBodyStorage(c)
-	if err != nil {
-		return nil, nil, types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
-	}
-	if len(info.ParamOverride) == 0 {
-		if apiErr := requestplugin.PassThrough(c, info, storage); apiErr != nil {
-			return nil, nil, apiErr
-		}
-		return common.NewReplayableBodyReader(storage), nil, nil
-	}
-
-	jsonData, err := storage.Bytes()
-	if err != nil {
-		return nil, nil, types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
-	}
-	jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
-	if err != nil {
-		return nil, nil, newAPIErrorFromParamOverride(err)
-	}
-	if apiErr := requestplugin.PassThroughBody(c, info, jsonData); apiErr != nil {
-		return nil, nil, apiErr
-	}
-	logger.LogDebug(c, "responses pass-through request body after param override: %s", jsonData)
-	body, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
-	if err != nil {
-		return nil, nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
-	}
-	return body, closer, nil
 }
 
 // ConsumeResponsesQuota applies the admitted price to HTTP and WebSocket

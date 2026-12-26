@@ -17,21 +17,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPrepareResponsesPassThroughBodyPreservesRawBodyWithoutOverride(t *testing.T) {
+func TestPreparePassThroughBodyPreservesRawBodyWithoutOverride(t *testing.T) {
 	rawBody := "{\n  \"model\": \"grok-4.6\",\n  \"include\": [\"reasoning.encrypted_content\"]\n}\n"
 	c := newResponsesPassThroughTestContext(t, rawBody)
 	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}}
 
-	body, closer, relayErr := prepareResponsesPassThroughBody(c, info)
+	body, closer, relayErr := preparePassThroughBody(c, info)
 	require.Nil(t, relayErr)
-	require.Nil(t, closer)
 
 	got, err := io.ReadAll(body)
 	require.NoError(t, err)
 	assert.Equal(t, rawBody, string(got))
+
+	require.NoError(t, closer.Close())
+	retry, err := body.NewReader()
+	require.NoError(t, err, "a later channel attempt still needs the client's body")
+	got, err = io.ReadAll(retry)
+	require.NoError(t, err)
+	assert.Equal(t, rawBody, string(got))
 }
 
-func TestPrepareResponsesPassThroughBodyAppliesOverrideAndPreservesReasoningState(t *testing.T) {
+func TestPreparePassThroughBodyAppliesOverrideAndPreservesReasoningState(t *testing.T) {
 	rawBody := `{
 		"model":"grok-4.6",
 		"reasoning_effort":"none",
@@ -52,7 +58,7 @@ func TestPrepareResponsesPassThroughBodyAppliesOverrideAndPreservesReasoningStat
 		},
 	}
 
-	body, closer, relayErr := prepareResponsesPassThroughBody(c, info)
+	body, closer, relayErr := preparePassThroughBody(c, info)
 	require.Nil(t, relayErr)
 	require.NotNil(t, closer)
 	t.Cleanup(func() { require.NoError(t, closer.Close()) })
@@ -70,7 +76,7 @@ func TestPrepareResponsesPassThroughBodyAppliesOverrideAndPreservesReasoningStat
 	assert.Contains(t, info.ParamOverrideAudit, "delete reasoning_effort")
 }
 
-func TestPrepareResponsesPassThroughBodyCleansDiskBackedStorage(t *testing.T) {
+func TestPreparePassThroughBodyCleansDiskBackedStorage(t *testing.T) {
 	previousConfig := common.GetDiskCacheConfig()
 	cacheDir := t.TempDir()
 	common.SetDiskCacheConfig(common.DiskCacheConfig{
@@ -96,7 +102,7 @@ func TestPrepareResponsesPassThroughBodyCleansDiskBackedStorage(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, originalStorage.IsDisk())
 
-	body, closer, relayErr := prepareResponsesPassThroughBody(c, info)
+	body, closer, relayErr := preparePassThroughBody(c, info)
 	require.Nil(t, relayErr)
 	require.NotNil(t, closer)
 	outboundStorage, ok := closer.(common.BodyStorage)

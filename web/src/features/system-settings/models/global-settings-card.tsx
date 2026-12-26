@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -160,7 +160,10 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
     form.reset(defaultValues as GlobalModelSettingsFormInput)
   }, [defaultValues, form])
 
-  const pingEnabled = form.watch('general_setting.ping_interval_enabled')
+  const pingEnabled = useWatch({
+    control: form.control,
+    name: 'general_setting.ping_interval_enabled',
+  })
 
   const onSubmit = async (values: GlobalModelSettingsFormValues) => {
     const flattenedDefaults = flattenGlobalValues(defaultValues)
@@ -217,10 +220,12 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
             render={({ field }) => (
               <SettingsSwitchItem>
                 <SettingsSwitchContent>
-                  <FormLabel>{t('Enable Request Passthrough')}</FormLabel>
+                  <FormLabel>
+                    {t('Pass the request body through on every channel')}
+                  </FormLabel>
                   <FormDescription>
                     {t(
-                      'Forward requests directly to upstream providers without any post-processing.'
+                      'Overrides the pass-through setting of each channel. Usually keep this off and turn it on for single channels.'
                     )}
                   </FormDescription>
                 </SettingsSwitchContent>

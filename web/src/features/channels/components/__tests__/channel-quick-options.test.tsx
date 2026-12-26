@@ -47,13 +47,11 @@ import {
 } from '../../lib/channel-form'
 import { channelSchema } from '../../types'
 import { ChannelQuickOptions } from '../channel-quick-options'
-import type { PassthroughKind } from '../dialogs/passthrough-warning-dialog'
 
 type HarnessProps = {
   channelType?: number
   layout?: 'stacked' | 'inline'
   values?: Partial<ChannelFormValues>
-  confirm: (kind: PassthroughKind) => Promise<boolean>
   onSave?: (values: ChannelFormValues) => void
 }
 
@@ -87,7 +85,6 @@ function QuickOptionsHarness(props: HarnessProps) {
               sensitiveLocked={false}
               disabled={false}
               layout={props.layout}
-              confirmEnablePassthrough={props.confirm}
             />
             <button type='submit'>Save</button>
           </form>
@@ -97,184 +94,13 @@ function QuickOptionsHarness(props: HarnessProps) {
   )
 }
 
-const HEADERS_SWITCH = { name: 'Pass Through Request Headers' }
-const BODY_SWITCH = { name: 'Pass Through Body' }
-const CLAUDE_SWITCH = { name: 'Claude native passthrough' }
-
 beforeEach(() => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: {} },
   })
 })
 
-describe('Claude native passthrough', () => {
-  test.each([14, CHANNEL_TYPE_SUB2API, CHANNEL_TYPE_NEW_API])(
-    'type %i saves and reloads the opt-in independently of body passthrough',
-    async (channelType) => {
-      const user = userEvent.setup()
-      const saved: ChannelFormValues[] = []
-      render(
-        <QuickOptionsHarness
-          channelType={channelType}
-          onSave={(values) => saved.push(values)}
-          confirm={() => Promise.resolve(true)}
-        />
-      )
-      const toggle = screen.getByRole('switch', CLAUDE_SWITCH)
-      expect(toggle).not.toBeChecked()
-      await user.click(toggle)
-      expect(toggle).toBeChecked()
-      expect(screen.getByRole('switch', BODY_SWITCH)).not.toBeChecked()
-      await user.click(screen.getByRole('button', { name: 'Save' }))
-      await waitFor(() => expect(saved).toHaveLength(1))
-      const update = transformFormDataToUpdatePayload(saved[0], 42)
-      expect(JSON.parse(update.setting ?? '{}').claude_native_passthrough).toBe(
-        true
-      )
-      const channel = channelSchema.parse({
-        setting: update.setting,
-        type: channelType,
-        id: 42,
-        name: 'Claude',
-        key: '',
-        status: 1,
-        created_time: 0,
-        test_time: 0,
-        response_time: 0,
-        balance_updated_time: 0,
-      })
-      expect(
-        transformChannelToFormDefaults(channel).claude_native_passthrough
-      ).toBe(true)
-      await user.click(toggle)
-      expect(toggle).not.toBeChecked()
-    }
-  )
-
-  test('hides the switch on an OpenAI channel', () => {
-    render(<QuickOptionsHarness confirm={() => Promise.resolve(true)} />)
-    expect(screen.queryByRole('switch', CLAUDE_SWITCH)).not.toBeInTheDocument()
-  })
-})
-
-describe('header passthrough quick option', () => {
-  test('is checked when the header override contains the wildcard rule', () => {
-    render(
-      <QuickOptionsHarness
-        values={{ header_override: '{"*": true, "X-Foo": "bar"}' }}
-        confirm={() => Promise.resolve(true)}
-      />
-    )
-    expect(screen.getByRole('switch', HEADERS_SWITCH)).toBeChecked()
-  })
-
-  test('is unchecked when the header override has no wildcard rule', () => {
-    render(
-      <QuickOptionsHarness
-        values={{ header_override: '{"X-Foo": "bar"}' }}
-        confirm={() => Promise.resolve(true)}
-      />
-    )
-    expect(screen.getByRole('switch', HEADERS_SWITCH)).not.toBeChecked()
-  })
-
-  test('enabling asks for confirmation and merges the wildcard rule into existing overrides on approval', async () => {
-    const user = userEvent.setup()
-    const confirm = vi.fn(() => Promise.resolve(true))
-    const saved: ChannelFormValues[] = []
-    render(
-      <QuickOptionsHarness
-        values={{ header_override: '{"X-Foo": "bar"}' }}
-        confirm={confirm}
-        onSave={(values) => saved.push(values)}
-      />
-    )
-    const toggle = screen.getByRole('switch', HEADERS_SWITCH)
-    await user.click(toggle)
-    expect(confirm).toHaveBeenCalledWith('headers')
-    await waitFor(() => expect(toggle).toBeChecked())
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(saved).toHaveLength(1))
-    expect(JSON.parse(saved[0].header_override ?? '')).toEqual({
-      '*': true,
-      'X-Foo': 'bar',
-    })
-  })
-
-  test('declining the confirmation leaves the header override untouched', async () => {
-    const user = userEvent.setup()
-    const saved: ChannelFormValues[] = []
-    render(
-      <QuickOptionsHarness
-        values={{ header_override: '' }}
-        confirm={() => Promise.resolve(false)}
-        onSave={(values) => saved.push(values)}
-      />
-    )
-    const toggle = screen.getByRole('switch', HEADERS_SWITCH)
-    await user.click(toggle)
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(saved).toHaveLength(1))
-    expect(toggle).not.toBeChecked()
-    expect(saved[0].header_override).toBe('')
-  })
-
-  test('disabling removes the wildcard rule immediately without asking', async () => {
-    const user = userEvent.setup()
-    const confirm = vi.fn(() => Promise.resolve(true))
-    const saved: ChannelFormValues[] = []
-    render(
-      <QuickOptionsHarness
-        values={{ header_override: '{"*": true}' }}
-        confirm={confirm}
-        onSave={(values) => saved.push(values)}
-      />
-    )
-    const toggle = screen.getByRole('switch', HEADERS_SWITCH)
-    expect(toggle).toBeChecked()
-    await user.click(toggle)
-    expect(confirm).not.toHaveBeenCalled()
-    expect(toggle).not.toBeChecked()
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(saved).toHaveLength(1))
-    expect(saved[0].header_override).toBe('')
-  })
-
-  test('invalid header override JSON disables the switch and explains why', async () => {
-    const user = userEvent.setup()
-    const confirm = vi.fn(() => Promise.resolve(true))
-    render(
-      <QuickOptionsHarness
-        values={{ header_override: '{"*": tru' }}
-        confirm={confirm}
-      />
-    )
-    const toggle = screen.getByRole('switch', HEADERS_SWITCH)
-    expect(toggle).toHaveAttribute('aria-disabled', 'true')
-    expect(toggle).not.toBeChecked()
-    expect(
-      screen.getByText('Fix the Request Header Override JSON first')
-    ).toBeVisible()
-    await user.click(toggle)
-    expect(confirm).not.toHaveBeenCalled()
-  })
-
-  test('inline layout surfaces the warning as the toggle tooltip', () => {
-    render(
-      <QuickOptionsHarness
-        layout='inline'
-        confirm={() => Promise.resolve(true)}
-      />
-    )
-    const toggle = screen.getByRole('switch', HEADERS_SWITCH)
-    expect(toggle.closest('[title]')).toHaveAttribute(
-      'title',
-      'Enable when the upstream needs client information from Codex or Claude Code headers; may expose client information'
-    )
-  })
-})
-
-describe('body passthrough quick option', () => {
+describe('stored body passthrough', () => {
   test.each([
     { channelType: 1, enabled: true },
     { channelType: CHANNEL_TYPE_ADVANCED_CUSTOM, enabled: true },
@@ -311,46 +137,6 @@ describe('body passthrough quick option', () => {
       }
     }
   )
-
-  test('enabling asks for confirmation and disabling does not', async () => {
-    const user = userEvent.setup()
-    const confirm = vi.fn(() => Promise.resolve(true))
-    render(<QuickOptionsHarness confirm={confirm} />)
-    const toggle = screen.getByRole('switch', BODY_SWITCH)
-    expect(toggle).not.toBeChecked()
-    await user.click(toggle)
-    expect(confirm).toHaveBeenCalledWith('body')
-    await waitFor(() => expect(toggle).toBeChecked())
-    await user.click(toggle)
-    expect(toggle).not.toBeChecked()
-    expect(confirm).toHaveBeenCalledTimes(1)
-  })
-
-  test('declining the confirmation keeps body passthrough off', async () => {
-    const user = userEvent.setup()
-    const saved: ChannelFormValues[] = []
-    render(
-      <QuickOptionsHarness
-        confirm={() => Promise.resolve(false)}
-        onSave={(values) => saved.push(values)}
-      />
-    )
-    const toggle = screen.getByRole('switch', BODY_SWITCH)
-    await user.click(toggle)
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(saved).toHaveLength(1))
-    expect(toggle).not.toBeChecked()
-    expect(saved[0].pass_through_body_enabled).toBe(false)
-  })
-
-  test('shows the consequence warning as the switch description', () => {
-    render(<QuickOptionsHarness confirm={() => Promise.resolve(true)} />)
-    expect(
-      screen.getByText(
-        'Preserve upstream-specific fields when API formats match; bypasses model redirect, parameter override and format conversion'
-      )
-    ).toBeVisible()
-  })
 })
 
 describe('verified empty-stream waiver quick option', () => {
@@ -359,12 +145,7 @@ describe('verified empty-stream waiver quick option', () => {
   test('enabling warns first, waives the charge only after the user confirms and shows the switch in the warning color', async () => {
     const user = userEvent.setup()
     const saved: ChannelFormValues[] = []
-    render(
-      <QuickOptionsHarness
-        confirm={() => Promise.resolve(true)}
-        onSave={(values) => saved.push(values)}
-      />
-    )
+    render(<QuickOptionsHarness onSave={(values) => saved.push(values)} />)
     const toggle = screen.getByRole('switch', NO_CHARGE_SWITCH)
     await user.click(toggle)
     const dialog = await screen.findByRole('alertdialog')
@@ -384,9 +165,9 @@ describe('verified empty-stream waiver quick option', () => {
     )
     await waitFor(() => expect(toggle).toBeChecked())
     expect(toggle).toHaveClass('data-checked:bg-warning')
-    expect(screen.getByRole('switch', BODY_SWITCH)).not.toHaveClass(
-      'data-checked:bg-warning'
-    )
+    expect(
+      screen.getByRole('switch', { name: 'Auto-disable channel' })
+    ).not.toHaveClass('data-checked:bg-warning')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0].no_charge_empty_failure).toBe(true)
@@ -394,13 +175,7 @@ describe('verified empty-stream waiver quick option', () => {
 
   test('Bedrock explains the Claude-only scope in the confirmation', async () => {
     const user = userEvent.setup()
-    render(
-      <QuickOptionsHarness
-        channelType={33}
-        layout='inline'
-        confirm={() => Promise.resolve(true)}
-      />
-    )
+    render(<QuickOptionsHarness channelType={33} layout='inline' />)
     await user.click(screen.getByRole('switch', NO_CHARGE_SWITCH))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       'On Amazon Bedrock, only Claude streams qualify, not Nova.'
@@ -416,7 +191,6 @@ describe('verified empty-stream waiver quick option', () => {
         <QuickOptionsHarness
           channelType={channelType}
           values={{ no_charge_empty_failure: true }}
-          confirm={() => Promise.resolve(true)}
           onSave={onSave}
         />
       )
@@ -435,7 +209,7 @@ describe('verified empty-stream waiver quick option', () => {
 
   test('cancelling the warning keeps charging these failures', async () => {
     const user = userEvent.setup()
-    render(<QuickOptionsHarness confirm={() => Promise.resolve(true)} />)
+    render(<QuickOptionsHarness />)
     const toggle = screen.getByRole('switch', NO_CHARGE_SWITCH)
     await user.click(toggle)
     await screen.findByRole('alertdialog')
@@ -462,7 +236,6 @@ describe('verified empty-stream waiver quick option', () => {
               advanced_routes: [{ incoming_path: path, upstream_path: path }],
             }),
           }}
-          confirm={() => Promise.resolve(true)}
         />
       )
       expect(Boolean(screen.queryByRole('switch', NO_CHARGE_SWITCH))).toBe(
@@ -473,12 +246,7 @@ describe('verified empty-stream waiver quick option', () => {
 
   test('turning the waiver off takes effect without a warning', async () => {
     const user = userEvent.setup()
-    render(
-      <QuickOptionsHarness
-        confirm={() => Promise.resolve(true)}
-        values={{ no_charge_empty_failure: true }}
-      />
-    )
+    render(<QuickOptionsHarness values={{ no_charge_empty_failure: true }} />)
     const toggle = screen.getByRole('switch', NO_CHARGE_SWITCH)
     expect(toggle).toBeChecked()
     await user.click(toggle)
@@ -521,15 +289,8 @@ describe('verified empty-stream waiver quick option', () => {
   )
 })
 
-test('task plugin channels hide both passthrough switches', () => {
-  render(
-    <QuickOptionsHarness
-      channelType={CHANNEL_TYPE_TASK_PLUGIN}
-      confirm={() => Promise.resolve(true)}
-    />
-  )
-  expect(screen.queryByRole('switch', BODY_SWITCH)).not.toBeInTheDocument()
-  expect(screen.queryByRole('switch', HEADERS_SWITCH)).not.toBeInTheDocument()
+test('task plugin channels offer no empty-stream waiver', () => {
+  render(<QuickOptionsHarness channelType={CHANNEL_TYPE_TASK_PLUGIN} />)
   expect(
     screen.queryByRole('switch', {
       name: "Don't charge for verified empty streams",
@@ -550,24 +311,14 @@ describe('responses websocket quick option', () => {
     CHANNEL_TYPE_SUB2API,
     CHANNEL_TYPE_NEW_API,
   ])('is offered for channel type %s', (channelType) => {
-    render(
-      <QuickOptionsHarness
-        channelType={channelType}
-        confirm={() => Promise.resolve(true)}
-      />
-    )
+    render(<QuickOptionsHarness channelType={channelType} />)
     expect(screen.getByRole('switch', WEBSOCKET_SWITCH)).toBeInTheDocument()
   })
 
   test.each([14, CHANNEL_TYPE_TASK_PLUGIN])(
     'is hidden for channel type %s',
     (channelType) => {
-      render(
-        <QuickOptionsHarness
-          channelType={channelType}
-          confirm={() => Promise.resolve(true)}
-        />
-      )
+      render(<QuickOptionsHarness channelType={channelType} />)
       expect(
         screen.queryByRole('switch', WEBSOCKET_SWITCH)
       ).not.toBeInTheDocument()
@@ -581,13 +332,7 @@ test.each([
 ])(
   'VolcEngine quick options honor the selected discovery endpoint $base_url',
   ({ base_url, available }) => {
-    render(
-      <QuickOptionsHarness
-        channelType={45}
-        values={{ base_url }}
-        confirm={() => Promise.resolve(true)}
-      />
-    )
+    render(<QuickOptionsHarness channelType={45} values={{ base_url }} />)
     const toggle = screen.queryByRole('switch', {
       name: 'Detect model updates',
     })

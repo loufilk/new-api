@@ -1250,7 +1250,6 @@ test('model discovery reports failures inline and allows an empty result to fall
 
 test('quick options and detailed settings share changes across tabs and save the same configuration', async () => {
   editingChannel.setting = JSON.stringify({
-    pass_through_body_enabled: true,
     responses_websocket_enabled: true,
   })
   editingChannel.settings = JSON.stringify({
@@ -1265,11 +1264,7 @@ test('quick options and detailed settings share changes across tabs and save the
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await screen.findByDisplayValue('Existing channel')
   const quick = within(screen.getByRole('group', { name: 'Quick options' }))
-  for (const name of [
-    'Pass Through Body',
-    'Detect model updates',
-    'Responses WebSocket',
-  ]) {
+  for (const name of ['Detect model updates', 'Responses WebSocket']) {
     const toggle = quick.getByRole('switch', { name })
     expect(toggle).toBeChecked()
     toggle.focus()
@@ -1282,18 +1277,8 @@ test('quick options and detailed settings share changes across tabs and save the
   expect(
     screen.getByRole('switch', { name: 'Enable Responses WebSocket' })
   ).not.toBeChecked()
-  const passthrough = screen.getByRole('switch', { name: 'Pass Through Body' })
-  expect(passthrough).not.toBeChecked()
-  await user.click(passthrough)
-  expect(passthrough).not.toBeChecked()
-  await user.click(
-    await screen.findByRole('button', { name: 'Enable passthrough' })
-  )
-  expect(passthrough).toBeChecked()
   expect(screen.getByRole('switch', { name: 'Force Format' })).toBeVisible()
-  expect(
-    screen.getByRole('switch', { name: 'Allow service_tier passthrough' })
-  ).toBeVisible()
+  expect(screen.getByRole('switch', { name: 'service_tier' })).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
   const modelCheck = screen.getByRole('switch', {
@@ -1312,7 +1297,6 @@ test('quick options and detailed settings share changes across tabs and save the
   expect(screen.getByRole('switch', { name: 'Auto Ban' })).toBeChecked()
   await user.click(screen.getByRole('switch', { name: 'Auto Ban' }))
   await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
-  expect(quick.getByRole('switch', { name: 'Pass Through Body' })).toBeChecked()
   expect(
     quick.getByRole('switch', { name: 'Detect model updates' })
   ).toBeChecked()
@@ -1331,7 +1315,6 @@ test('quick options and detailed settings share changes across tabs and save the
   }
   expect(payload.auto_ban).toBe(0)
   expect(JSON.parse(payload.setting)).toMatchObject({
-    pass_through_body_enabled: true,
     responses_websocket_enabled: false,
   })
   expect(JSON.parse(payload.settings)).toMatchObject({
@@ -1340,104 +1323,84 @@ test('quick options and detailed settings share changes across tabs and save the
   })
 })
 
-test.each(['stacked', 'inline'])(
-  'advanced custom body passthrough saves and reloads from %s quick options and can be disabled in detailed settings',
-  async (layout) => {
-    if (layout === 'inline') useWideScreen()
-    const settings = {
-      advanced_custom: {
-        advanced_routes: [
-          {
-            incoming_path: '/v1/chat/completions',
-            upstream_path: '/v1/chat/completions',
-            converter: 'none',
-          },
-        ],
-      },
-    }
-    editingChannel = {
-      ...editingChannel,
-      type: 58,
-      setting: JSON.stringify({ model_owned_by: 'fixture-owner' }),
-      settings: JSON.stringify(settings),
-      header_override: '{"*":true}',
-    }
-    const put = vi
-      .spyOn(api, 'put')
-      .mockImplementation(async (_url, payload) => {
-        editingChannel = { ...editingChannel, ...(payload as Partial<Channel>) }
-        return { data: { success: true } }
-      })
-    const user = userEvent.setup()
-    render(<ConfigurationHarness currentRow={editingChannel} />)
-    await screen.findByDisplayValue('Existing channel')
-    const quick = within(screen.getByRole('group', { name: 'Quick options' }))
-    const toggle = quick.getByRole('switch', { name: 'Pass Through Body' })
-    expect(toggle).not.toBeChecked()
-    expect(
-      quick.getByRole('switch', { name: 'Pass Through Request Headers' })
-    ).toBeChecked()
-    await user.click(toggle)
-    const warning = await screen.findByRole('alertdialog', {
-      name: 'Enable request body passthrough?',
-    })
-    expect(warning).toHaveTextContent(
-      'Channel-level body passthrough applies to all routes. Requests to routes that require format conversion will fail. To enable passthrough for selected routes only, use the route-level switches instead.'
-    )
-    await user.click(within(warning).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    )
-    expect(toggle).not.toBeChecked()
-    await user.click(toggle)
-    await user.click(
-      await screen.findByRole('button', { name: 'Enable passthrough' })
-    )
-    expect(toggle).toBeChecked()
-    await user.click(screen.getByRole('button', { name: 'Update Channel' }))
-    await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
-    expect(JSON.parse(editingChannel.setting ?? '{}')).toMatchObject({
-      pass_through_body_enabled: true,
-      model_owned_by: 'fixture-owner',
-    })
-    expect(JSON.parse(editingChannel.settings ?? '{}').advanced_custom).toEqual(
-      settings.advanced_custom
-    )
-    expect(JSON.parse(editingChannel.header_override ?? '{}')).toEqual({
-      '*': true,
-    })
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Update Channel' })
-      ).not.toBeInTheDocument()
-    )
-    await user.click(screen.getByRole('button', { name: 'Open channel' }))
-    await screen.findByDisplayValue('Existing channel')
-    expect(
-      within(screen.getByRole('group', { name: 'Quick options' })).getByRole(
-        'switch',
-        { name: 'Pass Through Body' }
-      )
-    ).toBeChecked()
-    await user.click(screen.getByRole('tab', { name: /Request & Response/ }))
-    const detailed = within(
-      screen.getByRole('group', { name: 'Request processing' })
-    ).getByRole('switch', { name: 'Pass Through Body' })
-    expect(detailed).toBeChecked()
-    await user.click(detailed)
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Update Channel' }))
-    await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
-    expect(JSON.parse(editingChannel.setting ?? '{}')).toMatchObject({
-      pass_through_body_enabled: false,
-      model_owned_by: 'fixture-owner',
-    })
-    expect(JSON.parse(editingChannel.settings ?? '{}').advanced_custom).toEqual(
-      settings.advanced_custom
-    )
+test('pass-through is chosen in one place, saved without touching the custom routes and read back on reopen', async () => {
+  const settings = {
+    advanced_custom: {
+      advanced_routes: [
+        {
+          incoming_path: '/v1/chat/completions',
+          upstream_path: '/v1/chat/completions',
+          converter: 'none',
+        },
+      ],
+    },
   }
-)
+  editingChannel = {
+    ...editingChannel,
+    type: 58,
+    setting: JSON.stringify({ model_owned_by: 'fixture-owner' }),
+    settings: JSON.stringify(settings),
+    header_override: '{"*":true}',
+  }
+  const put = vi.spyOn(api, 'put').mockImplementation(async (_url, payload) => {
+    editingChannel = { ...editingChannel, ...(payload as Partial<Channel>) }
+    return { data: { success: true } }
+  })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  expect(
+    within(screen.getByRole('group', { name: 'Quick options' })).queryByRole(
+      'switch',
+      { name: /pass/i }
+    )
+  ).not.toBeInTheDocument()
+  const requestTab = () =>
+    screen.getByRole('tab', { name: /Request & Response/ })
+  expect(requestTab()).toHaveAccessibleName(/Configured/)
+  await user.click(requestTab())
+  expect(
+    screen.getByRole('radio', { name: 'Request headers only' })
+  ).toBeChecked()
+  expect(
+    screen.getAllByRole('radiogroup', { name: 'Pass-through' })
+  ).toHaveLength(1)
+  await user.click(
+    screen.getByRole('radio', { name: 'Request headers and body' })
+  )
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  expect(JSON.parse(editingChannel.setting ?? '{}')).toMatchObject({
+    pass_through_body_enabled: true,
+    model_owned_by: 'fixture-owner',
+  })
+  expect(JSON.parse(editingChannel.settings ?? '{}').advanced_custom).toEqual(
+    settings.advanced_custom
+  )
+  expect(JSON.parse(editingChannel.header_override ?? '{}')).toEqual({
+    '*': true,
+  })
+
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Update Channel' })
+    ).not.toBeInTheDocument()
+  )
+  await user.click(screen.getByRole('button', { name: 'Open channel' }))
+  await screen.findByDisplayValue('Existing channel')
+  await user.click(requestTab())
+  expect(
+    screen.getByRole('radio', { name: 'Request headers and body' })
+  ).toBeChecked()
+  await user.click(screen.getByRole('radio', { name: 'Off' }))
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  expect(JSON.parse(editingChannel.setting ?? '{}')).toMatchObject({
+    pass_through_body_enabled: false,
+    model_owned_by: 'fixture-owner',
+  })
+  expect(editingChannel.header_override).not.toContain('*')
+})
 
 test.each(['stacked', 'inline'])(
   'a provider plugin retains an explicit empty-stream waiver and can revoke it after reload (%s)',
@@ -1543,7 +1506,7 @@ test('quick options show only applicable shortcuts when the provider changes', a
   render(<ConfigurationHarness />)
   await user.click(screen.getByRole('option', { name: 'OpenAI Built-in #1' }))
   let quick = within(screen.getByRole('group', { name: 'Quick options' }))
-  expect(quick.getAllByRole('switch')).toHaveLength(6)
+  expect(quick.getAllByRole('switch')).toHaveLength(4)
   expect(
     quick.getByRole('switch', {
       name: "Don't charge for verified empty streams",
@@ -1555,10 +1518,7 @@ test('quick options show only applicable shortcuts when the provider changes', a
   expect(
     quick.queryByRole('switch', { name: 'Thinking to Content' })
   ).not.toBeInTheDocument()
-  await user.click(quick.getByRole('switch', { name: 'Pass Through Body' }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Enable passthrough' })
-  )
+  await user.click(quick.getByRole('switch', { name: 'Detect model updates' }))
   expect(
     screen.getByRole('tab', { name: /Connection & Models/ })
   ).toHaveAccessibleName(/Incomplete/)
@@ -1566,11 +1526,13 @@ test('quick options show only applicable shortcuts when the provider changes', a
   await user.click(screen.getByRole('button', { name: 'Change provider' }))
   await user.click(screen.getByRole('option', { name: /^DeepSeek / }))
   quick = within(screen.getByRole('group', { name: 'Quick options' }))
-  expect(quick.getAllByRole('switch')).toHaveLength(5)
+  expect(quick.getAllByRole('switch')).toHaveLength(3)
   expect(
     quick.queryByRole('switch', { name: 'Responses WebSocket' })
   ).not.toBeInTheDocument()
-  expect(quick.getByRole('switch', { name: 'Pass Through Body' })).toBeChecked()
+  expect(
+    quick.getByRole('switch', { name: 'Detect model updates' })
+  ).toBeChecked()
 
   await user.click(screen.getByRole('button', { name: 'Change provider' }))
   await user.click(screen.getByRole('option', { name: /Video A/ }))
@@ -2460,11 +2422,7 @@ test('a limited operator can save routing priority while sensitive setting and k
   expect(screen.getByRole('button', { name: 'Change provider' })).toBeDisabled()
   expect(screen.getByLabelText('API Key *')).toBeDisabled()
   const quick = within(screen.getByRole('group', { name: 'Quick options' }))
-  for (const name of [
-    'Pass Through Body',
-    'Detect model updates',
-    'Responses WebSocket',
-  ]) {
+  for (const name of ['Detect model updates', 'Responses WebSocket']) {
     const toggle = quick.getByRole('switch', { name })
     expect(toggle).toHaveAttribute('aria-disabled', 'true')
     await user.click(toggle)
@@ -2478,6 +2436,12 @@ test('a limited operator can save routing priority while sensitive setting and k
     await screen.findByRole('checkbox', { name: 'upstream-model' })
   ).toBeVisible()
   await user.click(screen.getByRole('tab', { name: /Request & Response/ }))
+  const passAll = screen.getByRole('radio', {
+    name: 'Request headers and body',
+  })
+  expect(passAll).toHaveAttribute('aria-disabled', 'true')
+  await user.click(passAll)
+  expect(passAll).not.toBeChecked()
   const thinking = screen.getByRole('switch', { name: 'Thinking to Content' })
   expect(thinking).toHaveAttribute('aria-disabled', 'true')
   await user.click(thinking)
@@ -3212,7 +3176,7 @@ test('on wide screens the quick options move into the header as a compact toggle
   await screen.findByDisplayValue('Existing channel')
   const quick = screen.getByRole('group', { name: 'Quick options' })
   expect(quick.closest('[data-slot="sheet-header"]')).not.toBeNull()
-  expect(within(quick).getAllByRole('switch')).toHaveLength(6)
+  expect(within(quick).getAllByRole('switch')).toHaveLength(4)
   // Second header row: status badge and description on the left, toggles right.
   const statusRow = quick.parentElement
   if (!statusRow) throw new Error('status row missing')
@@ -3221,31 +3185,23 @@ test('on wide screens the quick options move into the header as a compact toggle
     within(statusRow).queryByRole('heading', { name: /Edit Channel/ })
   ).not.toBeInTheDocument()
   expect(
-    screen.queryByText(
-      'Preserve upstream-specific fields when API formats match; bypasses model redirect, parameter override and format conversion'
-    )
+    screen.queryByText('Check for new upstream models')
   ).not.toBeInTheDocument()
   expect(screen.queryByText('Quick actions')).toBeVisible()
 
-  const passthrough = within(quick).getByRole('switch', {
-    name: 'Pass Through Body',
+  const modelCheck = within(quick).getByRole('switch', {
+    name: 'Detect model updates',
   })
-  expect(passthrough).toHaveAttribute('data-size', 'sm')
-  expect(passthrough).not.toBeChecked()
-  await user.click(passthrough)
-  expect(passthrough).not.toBeChecked()
-  await user.click(
-    await screen.findByRole('button', { name: 'Enable passthrough' })
-  )
-  expect(passthrough).toBeChecked()
-
-  await user.click(screen.getByRole('tab', { name: /Request & Response/ }))
-  const all = screen.getAllByRole('switch', { name: 'Pass Through Body' })
-  expect(all).toHaveLength(2)
-  for (const toggle of all) expect(toggle).toBeChecked()
+  expect(modelCheck).toHaveAttribute('data-size', 'sm')
+  await user.click(modelCheck)
+  expect(modelCheck).toBeChecked()
+  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  expect(
+    screen.getByRole('switch', { name: 'Upstream Model Update Check' })
+  ).toBeChecked()
 })
 
-test('redacted header rules survive unrelated edits and the switch follows saved changes on reopen', async () => {
+test('redacted header rules survive unrelated edits and the choice follows saved changes on reopen', async () => {
   editingChannel.header_override = null
   editingChannel.header_passthrough_enabled = true
   const put = vi.spyOn(api, 'put').mockImplementation(async (_, data) => {
@@ -3257,11 +3213,9 @@ test('redacted header rules survive unrelated edits and the switch follows saved
   })
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
-  const toggle = () =>
-    within(screen.getByRole('group', { name: 'Quick options' })).getByRole(
-      'switch',
-      { name: 'Pass Through Request Headers' }
-    )
+  const choice = (name: string) => screen.getByRole('radio', { name })
+  const openRequestTab = () =>
+    user.click(screen.getByRole('tab', { name: /Request & Response/ }))
   const saveAndReopen = async () => {
     await user.click(screen.getByRole('button', { name: 'Update Channel' }))
     await waitFor(() =>
@@ -3276,85 +3230,26 @@ test('redacted header rules survive unrelated edits and the switch follows saved
     return payload
   }
   await screen.findByDisplayValue('Existing channel')
-  expect(toggle()).toBeChecked()
+  await openRequestTab()
+  expect(choice('Request headers only')).toBeChecked()
   expect(await saveAndReopen()).not.toHaveProperty('header_passthrough_enabled')
-  expect(toggle()).toBeChecked()
-  await user.click(toggle())
-  expect(toggle()).not.toBeChecked()
+  await openRequestTab()
+  expect(choice('Request headers only')).toBeChecked()
+  await user.click(choice('Off'))
   expect(await saveAndReopen()).toMatchObject({
     header_passthrough_enabled: false,
   })
-  expect(toggle()).not.toBeChecked()
-  await user.click(toggle())
-  await user.click(
-    await screen.findByRole('button', { name: 'Enable passthrough' })
-  )
+  await openRequestTab()
+  expect(choice('Off')).toBeChecked()
+  await user.click(choice('Request headers only'))
   expect(await saveAndReopen()).toMatchObject({
     header_passthrough_enabled: true,
   })
-  expect(toggle()).toBeChecked()
+  await openRequestTab()
+  expect(choice('Request headers only')).toBeChecked()
 })
 
-test('header passthrough quick option confirms before writing the wildcard rule and clears it without asking', async () => {
-  const put = vi
-    .spyOn(api, 'put')
-    .mockResolvedValue({ data: { success: true } })
-  const user = userEvent.setup()
-  render(<ConfigurationHarness currentRow={editingChannel} />)
-  await screen.findByDisplayValue('Existing channel')
-  const quick = within(screen.getByRole('group', { name: 'Quick options' }))
-  const headers = quick.getByRole('switch', {
-    name: 'Pass Through Request Headers',
-  })
-  expect(headers).not.toBeChecked()
-
-  await user.click(headers)
-  const dialog = await screen.findByRole('alertdialog', {
-    name: 'Enable request header passthrough?',
-  })
-  expect(dialog).toHaveTextContent(
-    'Entries configured in Request Header Override still take priority'
-  )
-  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-  await waitFor(() =>
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  )
-  expect(headers).not.toBeChecked()
-
-  await user.click(headers)
-  await user.click(
-    await screen.findByRole('button', { name: 'Enable passthrough' })
-  )
-  expect(headers).toBeChecked()
-
-  await user.click(screen.getByRole('tab', { name: /Request & Response/ }))
-  const editor = screen.getByLabelText(
-    'Request Header Override'
-  ) as HTMLTextAreaElement
-  expect(JSON.parse(editor.value)).toEqual({ '*': true })
-
-  await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
-  await user.click(
-    quick.getByRole('switch', { name: 'Pass Through Request Headers' })
-  )
-  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  expect(
-    quick.getByRole('switch', { name: 'Pass Through Request Headers' })
-  ).not.toBeChecked()
-
-  await user.click(
-    quick.getByRole('switch', { name: 'Pass Through Request Headers' })
-  )
-  await user.click(
-    await screen.findByRole('button', { name: 'Enable passthrough' })
-  )
-  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
-  await waitFor(() => expect(put).toHaveBeenCalled())
-  const payload = put.mock.calls[0]?.[1] as { header_override: string }
-  expect(JSON.parse(payload.header_override)).toEqual({ '*': true })
-})
-
-test('the header override passthrough template button confirms before filling the wildcard rule', async () => {
+test('the choice follows header rules typed by hand and the sample rules leave pass-through off', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await screen.findByDisplayValue('Existing channel')
@@ -3362,30 +3257,18 @@ test('the header override passthrough template button confirms before filling th
   const editor = screen.getByLabelText(
     'Request Header Override'
   ) as HTMLTextAreaElement
-  expect(editor.value).toBe('')
+  const rules = editor.closest('[data-slot="form-item"]')
+  if (!(rules instanceof HTMLElement)) throw new Error('header rules missing')
+  await user.click(within(rules).getByRole('button', { name: 'Fill Template' }))
+  await waitFor(() => expect(editor.value).toContain('X-Foo'))
+  expect(screen.getByRole('radio', { name: 'Off' })).toBeChecked()
 
-  await user.click(screen.getByRole('button', { name: 'Passthrough Template' }))
-  const dialog = await screen.findByRole('alertdialog', {
-    name: 'Enable request header passthrough?',
-  })
-  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  fireEvent.input(editor, { target: { value: '{"*": true}' } })
   await waitFor(() =>
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: 'Request headers only' })
+    ).toBeChecked()
   )
-  expect(editor.value).toBe('')
-
-  await user.click(screen.getByRole('button', { name: 'Passthrough Template' }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Enable passthrough' })
-  )
-  await waitFor(() => expect(JSON.parse(editor.value)).toEqual({ '*': true }))
-  await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
-  expect(
-    within(screen.getByRole('group', { name: 'Quick options' })).getByRole(
-      'switch',
-      { name: 'Pass Through Request Headers' }
-    )
-  ).toBeChecked()
 })
 
 test('a New API channel binds upstream task plugins and publishes their models', async () => {
@@ -4154,7 +4037,7 @@ test.each([true, false])(
       name: 'Enable Responses WebSocket',
     })
     const passthrough = screen.queryByRole('group', {
-      name: 'Field passthrough controls',
+      name: 'Fields to forward',
     })
     if (relays) {
       expect(websocket).toBeChecked()

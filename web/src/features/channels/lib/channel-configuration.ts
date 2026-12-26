@@ -18,11 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { FieldErrors, FieldPath } from 'react-hook-form'
 
+import { cn } from '@/lib/utils'
+
 import type { TaskPluginOption } from '../api'
 import {
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_TASK_PLUGIN,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
+  CLAUDE_NATIVE_CHANNELS,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../constants'
 import {
@@ -30,6 +33,10 @@ import {
   parseAdvancedCustomConfig,
 } from './advanced-custom'
 import { channelFormSchema, type ChannelFormValues } from './channel-form'
+import {
+  getHeaderPassthroughState,
+  setHeaderPassthrough,
+} from './header-passthrough'
 import { isBuiltinChannelModelFetchable } from './model-discovery-capability'
 import { supportsResponsesWebSocket } from './responses-websocket'
 
@@ -88,6 +95,18 @@ export type ChannelConfigurationStatus =
   | 'ready'
   | 'error'
 
+export function channelConfigurationBlockClassName(
+  status: ChannelConfigurationStatus,
+  className?: string
+) {
+  return cn(
+    'border-border/60 rounded-lg border p-4 transition-colors',
+    status === 'configured' && 'border-primary/35 ring-primary/20 ring-1',
+    status === 'error' && 'border-destructive/50 ring-destructive/20 ring-1',
+    className
+  )
+}
+
 const CONFIGURATION_BLOCKS = {
   modelMapping: { section: 'routing', fields: ['model_mapping'] },
   routingStrategy: {
@@ -108,25 +127,28 @@ const CONFIGURATION_BLOCKS = {
     fields: [
       'force_format',
       'thinking_to_content',
-      'pass_through_body_enabled',
-      'claude_native_passthrough',
       'responses_websocket_enabled',
       'ollama_openai_chat',
       'system_prompt',
       'system_prompt_override',
     ],
   },
-  fieldPassthrough: {
+  passthrough: {
     section: 'request',
     fields: [
+      'pass_through_body_enabled',
+      'header_passthrough_enabled',
       'allow_service_tier',
       'disable_store',
       'allow_safety_identifier',
       'allow_include_obfuscation',
       'allow_inference_geo',
       'allow_speed',
-      'claude_beta_query',
     ],
+  },
+  claudeRequests: {
+    section: 'request',
+    fields: ['claude_native_passthrough', 'claude_beta_query'],
   },
   extraSettings: {
     section: 'other',
@@ -199,6 +221,9 @@ export function getChannelConfigurationState(
     relays && OPENAI_FIELD_PASSTHROUGH_TYPES.has(values.type)
   const claudePassthrough =
     relays && CLAUDE_FIELD_PASSTHROUGH_TYPES.has(values.type)
+  const headersPassedThrough = values.header_override?.trim()
+    ? getHeaderPassthroughState(values.header_override) === 'enabled'
+    : values.header_passthrough_enabled === true
   const configured: Record<ChannelConfigurationBlock, boolean> = {
     modelMapping: hasConfiguredJson(values.model_mapping),
     routingStrategy: Boolean(
@@ -211,15 +236,10 @@ export function getChannelConfigurationState(
       hasConfiguredJson(values.status_code_mapping) ||
       hasConfiguredJson(values.param_override) ||
       Boolean(values.request_plugins?.length) ||
-      hasConfiguredJson(values.header_override) ||
-      (!values.header_override?.trim() &&
-        values.header_passthrough_enabled === true),
+      hasConfiguredJson(setHeaderPassthrough(values.header_override, false)),
     requestProcessing: Boolean(
       (values.type === 1 && values.force_format) ||
       values.thinking_to_content ||
-      values.claude_native_passthrough ||
-      (values.type !== CHANNEL_TYPE_ADVANCED_CUSTOM &&
-        values.pass_through_body_enabled) ||
       ((supportsResponsesWebSocket(values.type) ||
         (pluginChannel && plugin?.responsesWebsocket === true)) &&
         values.responses_websocket_enabled) ||
@@ -227,17 +247,23 @@ export function getChannelConfigurationState(
       values.system_prompt?.trim() ||
       values.system_prompt_override
     ),
-    fieldPassthrough: Boolean(
+    passthrough: Boolean(
+      values.pass_through_body_enabled ||
+      headersPassedThrough ||
       ((openaiPassthrough || claudePassthrough) &&
         (values.allow_service_tier || values.allow_inference_geo)) ||
       (openaiPassthrough &&
         (values.disable_store ||
           values.allow_safety_identifier ||
           values.allow_include_obfuscation)) ||
-      (claudePassthrough &&
-        (values.allow_speed ||
-          (values.type === 14 && values.claude_beta_query)))
+      (claudePassthrough && values.allow_speed)
     ),
+    claudeRequests:
+      CLAUDE_NATIVE_CHANNELS.includes(values.type) &&
+      Boolean(
+        values.claude_native_passthrough ||
+        (values.type === 14 && values.claude_beta_query)
+      ),
     extraSettings: Boolean(
       values.proxy?.trim() ||
       (values.http_protocol && values.http_protocol !== 'auto') ||

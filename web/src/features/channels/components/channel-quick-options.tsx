@@ -30,16 +30,10 @@ import { ChannelHealthSource } from '@/features/system-settings/request-policies
 import { cn } from '@/lib/utils'
 
 import type { TaskPluginOption } from '../api'
-import { CHANNEL_TYPE_TASK_PLUGIN, CLAUDE_NATIVE_CHANNELS } from '../constants'
 import { supportsEmptyStreamWaiver } from '../lib/channel-configuration'
 import type { ChannelFormValues } from '../lib/channel-form'
-import {
-  getHeaderPassthroughState,
-  setHeaderPassthrough,
-} from '../lib/header-passthrough'
 import { isBuiltinChannelModelFetchable } from '../lib/model-discovery-capability'
 import { supportsResponsesWebSocket } from '../lib/responses-websocket'
-import type { PassthroughKind } from './dialogs/passthrough-warning-dialog'
 
 type ChannelQuickOptionsProps = {
   channelType: number
@@ -59,11 +53,6 @@ type ChannelQuickOptionsProps = {
   className?: string
   /** Required when rendered outside the form provider, e.g. in the drawer header. */
   form?: UseFormReturn<ChannelFormValues>
-  /**
-   * Asks the user to acknowledge the consequences before a passthrough option
-   * is switched on. Resolves `false` when they decline; switching off never asks.
-   */
-  confirmEnablePassthrough: (kind: PassthroughKind) => Promise<boolean>
 }
 
 type QuickOption = {
@@ -85,10 +74,6 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   const formContext = useFormContext<ChannelFormValues>()
   const form = props.form ?? formContext
   const [
-    passthrough,
-    claudeNative,
-    headerOverride,
-    headerPassthrough,
     autoBan,
     modelCheck,
     websocket,
@@ -98,10 +83,6 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   ] = useWatch({
     control: form.control,
     name: [
-      'pass_through_body_enabled',
-      'claude_native_passthrough',
-      'header_override',
-      'header_passthrough_enabled',
       'auto_ban',
       'upstream_model_update_check_enabled',
       'responses_websocket_enabled',
@@ -126,90 +107,12 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       : waiverScope
   const setOption = (
     name:
-      | 'pass_through_body_enabled'
-      | 'claude_native_passthrough'
-      | 'header_passthrough_enabled'
       | 'upstream_model_update_check_enabled'
       | 'responses_websocket_enabled'
       | 'no_charge_empty_failure',
     value: boolean
   ) => form.setValue(name, value, { shouldDirty: true, shouldValidate: true })
-  // Withheld headers are edited via the flag. A manually supplied JSON
-  // replacement (or a new channel) continues to use the raw editor.
-  const headerPassthroughState = getHeaderPassthroughState(headerOverride)
-  const applyHeaderPassthrough = (value: boolean) => {
-    const raw = form.getValues('header_override')
-    if (!raw?.trim() && headerPassthrough !== undefined) {
-      setOption('header_passthrough_enabled', value)
-      return
-    }
-    const next = setHeaderPassthrough(raw, value)
-    form.setValue(
-      'header_override',
-      next || (headerPassthrough !== undefined ? '{}' : ''),
-      { shouldDirty: true, shouldValidate: true }
-    )
-  }
-
   const options: QuickOption[] = []
-  if (props.channelType !== CHANNEL_TYPE_TASK_PLUGIN) {
-    options.push({
-      key: 'passthrough',
-      label: t('Pass Through Body'),
-      description: t(
-        'Preserve upstream-specific fields when API formats match; bypasses model redirect, parameter override and format conversion'
-      ),
-      checked: passthrough === true,
-      onCheckedChange: (value) => {
-        if (!value) {
-          setOption('pass_through_body_enabled', false)
-          return
-        }
-        void props.confirmEnablePassthrough('body').then((confirmed) => {
-          if (confirmed) setOption('pass_through_body_enabled', true)
-        })
-      },
-      disabled: sensitiveDisabled,
-    })
-    options.push({
-      key: 'passthrough-headers',
-      label: t('Pass Through Request Headers'),
-      description:
-        headerPassthroughState === 'invalid'
-          ? t('Fix the Request Header Override JSON first')
-          : t(
-              'Enable when the upstream needs client information from Codex or Claude Code headers; may expose client information'
-            ),
-      checked:
-        !headerOverride?.trim() && headerPassthrough !== undefined
-          ? headerPassthrough
-          : headerPassthroughState === 'enabled',
-      onCheckedChange: (value) => {
-        if (!value) {
-          applyHeaderPassthrough(false)
-          return
-        }
-        void props.confirmEnablePassthrough('headers').then((confirmed) => {
-          if (confirmed) applyHeaderPassthrough(true)
-        })
-      },
-      disabled: sensitiveDisabled || headerPassthroughState === 'invalid',
-    })
-  }
-
-  if (CLAUDE_NATIVE_CHANNELS.includes(props.channelType)) {
-    options.push({
-      key: 'claude-native',
-      label: t('Claude native passthrough'),
-      description: t(
-        'For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.'
-      ),
-      checked: claudeNative === true,
-      onCheckedChange: (value) => setOption('claude_native_passthrough', value),
-      disabled: sensitiveDisabled,
-    })
-  }
-
   // Never hide an existing opt-in, even if a plugin is missing or its
   // capabilities could not be loaded. It can be removed but not newly enabled.
   if (canWaive || noChargeEmptyFailure === true) {
@@ -235,7 +138,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   }
 
   // Waiving these failures leaves the operator paying any upstream charge for
-  // them, so switching it on needs the same acknowledgement as passthrough.
+  // them, so switching it on needs an acknowledgement.
   const noChargeConfirmDialog = (
     <ConfirmDialog
       open={noChargeConfirmOpen}

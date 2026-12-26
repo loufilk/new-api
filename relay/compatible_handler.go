@@ -117,40 +117,12 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 		defer closer.Close()
 		requestBody = body
 	} else if passThroughGlobal || info.ChannelSetting.PassThroughBodyEnabled {
-		storage, err := common.GetBodyStorage(c)
-		if err != nil {
-			return types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+		body, closer, apiErr := preparePassThroughBody(c, info)
+		if apiErr != nil {
+			return apiErr
 		}
-		if len(info.ParamOverride) > 0 {
-			jsonData, err := storage.Bytes()
-			if err != nil {
-				return types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
-			}
-			jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
-			if err != nil {
-				return newAPIErrorFromParamOverride(err)
-			}
-			if newAPIError = requestplugin.PassThroughBody(c, info, jsonData); newAPIError != nil {
-				return newAPIError
-			}
-			logger.LogDebug(c, "pass-through request body after param override: %s", jsonData)
-			body, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
-			if err != nil {
-				return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
-			}
-			defer closer.Close()
-			requestBody = body
-		} else {
-			if newAPIError = requestplugin.PassThrough(c, info, storage); newAPIError != nil {
-				return newAPIError
-			}
-			if common.DebugEnabled {
-				if debugBytes, bErr := storage.Bytes(); bErr == nil {
-					logger.LogDebug(c, "requestBody: %s", debugBytes)
-				}
-			}
-			requestBody = common.NewReplayableBodyReader(storage)
-		}
+		defer closer.Close()
+		requestBody = body
 	} else {
 		convertedRequest, err := adaptor.ConvertOpenAIRequest(c, info, request)
 		if err != nil {

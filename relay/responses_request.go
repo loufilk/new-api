@@ -51,12 +51,9 @@ func PrepareResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, req *d
 	}
 	adaptor.Init(info)
 	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || info.ChannelSetting.PassThroughBodyEnabled {
-		body, closer, passThroughErr := prepareResponsesPassThroughBody(c, info)
+		body, closer, passThroughErr := preparePassThroughBody(c, info)
 		if passThroughErr != nil {
 			return nil, nil, nil, passThroughErr
-		}
-		if closer == nil {
-			closer = io.NopCloser(body)
 		}
 		return adaptor, body, closer, nil
 	}
