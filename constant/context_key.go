@@ -37,6 +37,7 @@ const (
 	ContextKeyStreamErrorHandled ContextKey = "stream_error_handled"
 
 	/* token related keys */
+	ContextKeyTokenDailyQuota         ContextKey = "token_daily_quota"
 	ContextKeyTokenUnlimited          ContextKey = "token_unlimited_quota"
 	ContextKeyTokenKey                ContextKey = "token_key"
 	ContextKeyTokenId                 ContextKey = "token_id"

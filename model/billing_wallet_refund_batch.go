@@ -389,6 +389,15 @@ func applyBillingWalletRefundBatchTx(tx *gorm.DB, user *User, plans []*billingWa
 			return billingRefundReviewError("identity_mismatch", "original billing token identity mismatch")
 		}
 	}
+	// A batch can span midnight. Do not apply its aggregate refund
+	// to a single day when different receipts own different reservations.
+	for _, plan := range plans {
+		if token, ok := byToken[plan.owner.TokenID]; ok {
+			if err := applyDailyBillingDeltaTx(tx, token, plan.owner.CreatedAt, plan.entry.Delta); err != nil {
+				return err
+			}
+		}
+	}
 	channelIDs := make([]int, 0, len(channelDeltas))
 	for id := range channelDeltas {
 		channelIDs = append(channelIDs, id)

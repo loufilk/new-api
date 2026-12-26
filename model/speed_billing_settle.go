@@ -283,6 +283,11 @@ func settleSpeedBillingUserTx(tx *gorm.DB, userID int, events []SpeedBillingEven
 		}
 		usedQuota += int64(event.Quota)
 		requestCount += count
+		if event.DailyDay != 0 {
+			if err := finishSpeedDailyTx(tx, event, false); err != nil {
+				return out, err
+			}
+		}
 		if event.TokenID > 0 {
 			out.tokenUse[event.TokenID] += int64(event.Quota)
 		}

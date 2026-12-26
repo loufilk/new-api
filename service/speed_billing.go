@@ -16,9 +16,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// The request owns only an estimate and a frozen accounting identity. No PG
-// transaction, durable reservation, writer-epoch check or wallet lock is held
-// while the provider is running. Settlement means accepted for asynchronous
+// The request freezes an estimate and accounting identity. Daily-capped
+// keys also reserve their limit in PostgreSQL. No transaction or wallet
+// lock is held while the provider is running. Settlement means accepted for asynchronous
 // accounting; the worker's receipt is the eventual database truth.
 type speedBillingSession struct {
 	event          model.SpeedBillingEvent
@@ -140,6 +140,8 @@ func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota i
 	}
 	if info.IsPlayground {
 		event.TokenID = 0
+	} else if event.TokenID > 0 && (info.TokenDailyQuota > 0 || c != nil && c.GetInt("token_daily_quota") > 0) {
+		event.DailyDay = model.TokenQuotaDay(event.CreatedAt)
 	}
 	tokenBalance := 0
 	if c != nil {
@@ -178,6 +180,12 @@ func newSpeedBillingSession(c *gin.Context, info *relaycommon.RelayInfo, quota i
 }
 
 func speedBillingClientError(err error) *types.NewAPIError {
+	if errors.Is(err, model.ErrTokenDailyQuota) {
+		return types.NewErrorWithStatusCode(err, "daily_quota_exceeded", http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+	}
+	if errors.Is(err, model.ErrTokenInvalid) {
+		return types.NewErrorWithStatusCode(err, types.ErrorCodeAccessDenied, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+	}
 	if errors.Is(err, model.ErrSpeedBillingInsufficientBalance) || errors.Is(err, model.ErrSpeedBillingInsufficientToken) {
 		return types.NewErrorWithStatusCode(err, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 			types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
@@ -202,6 +210,16 @@ func (s *BillingSession) reserveSpeedBillingLocked(target int) error {
 		SubscriptionID: f.event.SubscriptionID})
 	if err != nil {
 		return err
+	}
+	if f.event.DailyDay != 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), common.SpeedBillingConfigSnapshot().DBTimeout)
+		defer cancel()
+		if err := model.ReserveSpeedDailyQuota(ctx, f.event, s.relayInfo.TokenKey, target); err != nil {
+			if f.hold.RequestID == "" {
+				_ = model.SpeedBillingRelease(context.Background(), hold)
+			}
+			return err
+		}
 	}
 	f.hold, f.event.Hold = hold, hold
 	s.preConsumedQuota = target
@@ -251,6 +269,14 @@ func (s *BillingSession) refundSpeedBillingLocked() {
 			common.SysError(fmt.Sprintf("speed realtime settlement failed request_id=%s: %v", s.speed.event.RequestID, err))
 		}
 		return
+	}
+	if s.speed.event.DailyDay != 0 && !s.speed.enqueueFailed {
+		ctx, cancel := context.WithTimeout(context.Background(), common.SpeedBillingConfigSnapshot().DBTimeout)
+		defer cancel()
+		if err := model.ReleaseSpeedDailyQuota(ctx, s.speed.event); err != nil {
+			common.SysError("daily token reservation release failed")
+			return
+		}
 	}
 	if err := model.SpeedBillingRelease(context.Background(), s.speed.hold); err != nil {
 		common.SysError(fmt.Sprintf("speed reservation release delayed request_id=%s: %v", s.speed.event.RequestID, err))

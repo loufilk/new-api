@@ -367,7 +367,7 @@ func applyTaskQuota(ctx context.Context, task *model.Task, actualQuota int, refu
 			return fmt.Errorf("%w: source-only task replay", model.ErrTaskFinancialReview)
 		}
 		result = ledgerResult
-		if err := model.ApplyBillingTokenDeltaTx(tx, &model.BillingFinalization{UserID: persisted.UserId, TokenID: persisted.PrivateData.TokenId, TokenFingerprint: persisted.PrivateData.TokenFingerprint}, -delta); err != nil {
+		if err := model.ApplyBillingTokenDeltaTx(tx, &model.BillingFinalization{CreatedAt: persisted.SubmitTime, UserID: persisted.UserId, TokenID: persisted.PrivateData.TokenId, TokenFingerprint: persisted.PrivateData.TokenFingerprint}, -delta); err != nil {
 			return err
 		}
 		if err := model.ApplyTaskUsageDeltaTx(tx, persisted.UserId, persisted.ChannelId, delta, 0); err != nil {

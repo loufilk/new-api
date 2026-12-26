@@ -36,6 +36,8 @@ func billingTokenReservationError(c *gin.Context, err error) *types.NewAPIError 
 	switch {
 	case errors.Is(err, model.ErrTokenInvalid):
 		return newBillingReservationClientError(c, err, types.ErrorCodeAccessDenied, http.StatusForbidden, i18n.MsgTokenInvalid)
+	case errors.Is(err, model.ErrTokenDailyQuota):
+		return newBillingReservationClientError(c, err, "daily_quota_exceeded", http.StatusForbidden, i18n.MsgQuotaInsufficient)
 	case errors.Is(err, model.ErrBillingTokenInsufficient):
 		return newBillingReservationClientError(c, err, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, i18n.MsgQuotaInsufficient)
 	default:

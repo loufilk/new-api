@@ -44,6 +44,7 @@ func (input *tokenAutoGroupsInput) UnmarshalJSON(data []byte) error {
 }
 
 type tokenRequest struct {
+	DailyQuota *int `json:"daily_quota"`
 	model.Token
 	ExpectedVersion    *int64               `json:"expected_version"`
 	Name               *string              `json:"name"`
@@ -68,6 +69,9 @@ type tokenRequest struct {
 // Omitted PUT fields are not permission changes. Explicit false/empty values
 // still let clients disable a setting or clear a restriction deliberately.
 func (request *tokenRequest) applyEditableFields(token *model.Token) {
+	if request.DailyQuota != nil {
+		token.DailyQuota = *request.DailyQuota
+	}
 	if request.Name != nil {
 		token.Name = *request.Name
 	}
@@ -124,6 +128,8 @@ func (request *tokenRequest) applySingleGroupSettings(token *model.Token, creati
 }
 
 type tokenResponse struct {
+	DailyUsedQuota int64 `json:"daily_used_quota"`
+	DailyResetAt   int64 `json:"daily_reset_at"`
 	*model.Token
 	SettingsVersion int64    `json:"settings_version"`
 	EffectiveStatus int      `json:"effective_status"`
@@ -155,7 +161,7 @@ func buildMaskedTokenResponse(token *model.Token) *tokenResponse {
 	if len(autoGroups) == 0 {
 		autoGroups = nil
 	}
-	return &tokenResponse{Token: &maskedToken, AutoGroups: autoGroups, SettingsVersion: token.CacheRevision, EffectiveStatus: token.EffectiveStatus(common.GetTimestamp())}
+	return &tokenResponse{Token: &maskedToken, DailyUsedQuota: token.DailyUsedQuota, DailyResetAt: token.DailyResetAt, AutoGroups: autoGroups, SettingsVersion: token.CacheRevision, EffectiveStatus: token.EffectiveStatus(common.GetTimestamp())}
 }
 
 func buildMaskedTokenResponses(tokens []*model.Token) []*tokenResponse {
@@ -589,7 +595,7 @@ func GetTokenStatus(c *gin.Context) {
 		expiredAt = 0
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"object":          "credit_summary",
+		"object": "credit_summary", "daily_quota": token.DailyQuota, "daily_used_quota": token.DailyUsedQuota, "daily_reset_at": token.DailyResetAt,
 		"total_granted":   token.RemainQuota,
 		"total_used":      0, // not supported currently
 		"total_available": token.RemainQuota,
@@ -626,13 +632,16 @@ func GetTokenUsage(c *gin.Context) {
 		return
 	}
 
+	if err := model.LoadTokenDailyUsage(c.Request.Context(), []*model.Token{token}, common.GetTimestamp()); err != nil {
+		common.ApiErrorI18n(c, i18n.MsgTokenGetInfoFailed)
+		return
+	}
 	expiredAt := token.ExpiredTime
 	if expiredAt == -1 {
 		expiredAt = 0
 	}
-
 	data := gin.H{
-		"object":               "token_usage",
+		"object": "token_usage", "daily_quota": token.DailyQuota, "daily_used_quota": token.DailyUsedQuota, "daily_reset_at": token.DailyResetAt,
 		"name":                 token.Name,
 		"total_granted":        token.RemainQuota + token.UsedQuota,
 		"total_used":           token.UsedQuota,
@@ -682,6 +691,10 @@ func AddToken(c *gin.Context) {
 	token := request.Token
 	token.ExpiredTime = -1
 	request.applyEditableFields(&token)
+	if request.DailyQuota != nil && (*request.DailyQuota < 0 || *request.DailyQuota > maxTokenQuota()) {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
 	if token.ExpiredTime != -1 && token.ExpiredTime <= 0 {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -729,13 +742,13 @@ func AddToken(c *gin.Context) {
 		return
 	}
 	cleanToken := model.Token{
-		UserId:             c.GetInt("id"),
-		Name:               token.Name,
-		Key:                key,
-		CreatedTime:        common.GetTimestamp(),
-		AccessedTime:       common.GetTimestamp(),
-		ExpiredTime:        token.ExpiredTime,
-		RemainQuota:        token.RemainQuota,
+		UserId:       c.GetInt("id"),
+		Name:         token.Name,
+		Key:          key,
+		CreatedTime:  common.GetTimestamp(),
+		AccessedTime: common.GetTimestamp(),
+		ExpiredTime:  token.ExpiredTime,
+		RemainQuota:  token.RemainQuota, DailyQuota: token.DailyQuota,
 		UnlimitedQuota:     token.UnlimitedQuota,
 		ModelLimitsEnabled: token.ModelLimitsEnabled,
 		ModelLimits:        token.ModelLimits,
@@ -855,6 +868,10 @@ func UpdateToken(c *gin.Context) {
 		}
 		// If you add more fields, please also update token.Update()
 		request.applyEditableFields(cleanToken)
+		if request.DailyQuota != nil && (*request.DailyQuota < 0 || *request.DailyQuota > maxTokenQuota()) {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
 		if request.ExpiredTime != nil && cleanToken.ExpiredTime != -1 && cleanToken.ExpiredTime <= 0 {
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 			return
@@ -943,6 +960,13 @@ func UpdateToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if cleanToken.DailyQuota == 0 {
+		cleanToken.DailyUsedQuota, cleanToken.DailyResetAt = 0, 0
+	} else if previous.DailyQuota == 0 {
+		if err := model.LoadTokenDailyUsage(c.Request.Context(), []*model.Token{cleanToken}, common.GetTimestamp()); err != nil {
+			common.SysError("failed to refresh daily token usage after editing")
+		}
+	}
 	params["name"] = cleanToken.Name
 	if statusOnly != "" {
 		params["from"], params["to"] = previous.Status, cleanToken.Status
@@ -955,6 +979,7 @@ func UpdateToken(c *gin.Context) {
 			{"name", previous.Name != cleanToken.Name},
 			{"expired_time", previous.ExpiredTime != cleanToken.ExpiredTime},
 			{"remain_quota", request.RemainQuota != nil && previous.RemainQuota != token.RemainQuota},
+			{"daily_quota", previous.DailyQuota != cleanToken.DailyQuota},
 			{"unlimited_quota", previous.UnlimitedQuota != cleanToken.UnlimitedQuota},
 			{"model_limits_enabled", previous.ModelLimitsEnabled != cleanToken.ModelLimitsEnabled},
 			{"model_limits", previous.ModelLimits != cleanToken.ModelLimits},

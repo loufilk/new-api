@@ -170,6 +170,7 @@ func enqueueSpeedViolationFee(info *relaycommon.RelayInfo, quota int) error {
 	}
 	event.EventID, event.Quota, event.CreatedAt = "speed:violation:"+info.RequestId, quota, time.Now().Unix()
 	event.Hold = model.SpeedBillingHold{}
+	event.DailyDay = 0 // a standalone violation charge does not own the model hold
 	event.PromptTokens, event.CompletionTokens, event.CacheReadTokens, event.CacheCreationTokens = 0, 0, 0, 0
 	if info.IsPlayground {
 		event.TokenID = 0

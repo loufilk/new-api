@@ -58,7 +58,7 @@ func TestTokenUsageCurrentCountersPostgresRedis(t *testing.T) {
 			require.NoError(t, db.Create(&user).Error)
 			ips := "127.0.0.0/8"
 			token := model.Token{UserId: user.Id, Key: "usagecachetoken1234", Name: "usage-cache", Status: common.TokenStatusEnabled,
-				ExpiredTime: -1, RemainQuota: 100, UsedQuota: 7, CacheRevision: 1, Group: "default", AllowIps: &ips, AllowUserQuotaQuery: allow}
+				DailyQuota: 200, ExpiredTime: -1, RemainQuota: 100, UsedQuota: 7, CacheRevision: 1, Group: "default", AllowIps: &ips, AllowUserQuotaQuery: allow}
 			require.NoError(t, db.Create(&token).Error)
 			cached, err := model.GetTokenByKey(token.Key, false)
 			require.NoError(t, err)
@@ -72,6 +72,8 @@ func TestTokenUsageCurrentCountersPostgresRedis(t *testing.T) {
 			cached, err = model.GetTokenByKey(token.Key, false)
 			require.NoError(t, err)
 			require.Equal(t, 7, cached.UsedQuota)
+			require.Equal(t, 200, cached.DailyQuota)
+			require.NoError(t, db.Create(&model.TokenDailyUsage{TokenID: token.Id, DayStart: model.TokenQuotaDay(common.GetTimestamp()), Used: 24}).Error)
 
 			router := gin.New()
 			require.NoError(t, router.SetTrustedProxies(nil))
@@ -85,6 +87,8 @@ func TestTokenUsageCurrentCountersPostgresRedis(t *testing.T) {
 			var result struct {
 				Code bool `json:"code"`
 				Data struct {
+					DailyUsed int            `json:"daily_used_quota"`
+					Limit     int            `json:"daily_quota"`
 					Used      int            `json:"total_used"`
 					Remaining int            `json:"total_available"`
 					Granted   int            `json:"total_granted"`
@@ -94,6 +98,8 @@ func TestTokenUsageCurrentCountersPostgresRedis(t *testing.T) {
 			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &result))
 			assert.True(t, result.Code)
 			assert.Equal(t, 42, result.Data.Used)
+			assert.Equal(t, 200, result.Data.Limit)
+			assert.Equal(t, 24, result.Data.DailyUsed)
 			assert.Equal(t, 100, result.Data.Remaining)
 			assert.Equal(t, 142, result.Data.Granted)
 			if allow {

@@ -614,7 +614,7 @@ func (s *BillingSession) reserveToken(delta int) error {
 // shouldTrust 统一信任额度检查，适用于钱包和订阅。
 func (s *BillingSession) shouldTrust(c *gin.Context) bool {
 	// 异步任务（ForcePreConsume=true）必须预扣全额，不允许信任旁路
-	if s.relayInfo.ForcePreConsume {
+	if s.relayInfo.ForcePreConsume || s.relayInfo.TokenDailyQuota > 0 || c != nil && c.GetInt("token_daily_quota") > 0 {
 		return false
 	}
 
@@ -679,6 +679,9 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 	if relayInfo == nil {
 		return nil, types.NewError(fmt.Errorf("relayInfo is nil"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 	}
+	if c != nil && relayInfo.TokenDailyQuota == 0 {
+		relayInfo.TokenDailyQuota = c.GetInt("token_daily_quota")
+	}
 	if relayInfo.IsSpeedBilling(c) {
 		return newSpeedBillingSession(c, relayInfo, preConsumedQuota, false)
 	}
@@ -692,6 +695,9 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 			return nil, billingAdmissionUnavailable(c)
 		}
 		if runtime := fundedLaneServing.Load(); runtime != nil && runtime.users[relayInfo.UserId] {
+			if relayInfo.TokenDailyQuota > 0 {
+				return nil, billingAdmissionUnavailable(c)
+			}
 			return newFundedLaneBillingSession(c, relayInfo, pin)
 		}
 		session, apiErr := newBillingSessionWithAccountAdmission(c, relayInfo, preConsumedQuota, pin.policy)

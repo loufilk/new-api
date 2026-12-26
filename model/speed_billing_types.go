@@ -45,6 +45,7 @@ type SpeedBillingReserveRequest struct {
 // is a bounded signed delta: positive spends, negative task corrections refund.
 // No API keys, prompt bodies or upstream credentials enter this queue.
 type SpeedBillingEvent struct {
+	DailyDay            int64            `json:"daily_day,omitempty"`
 	EventID             string           `json:"event_id"`
 	RequestID           string           `json:"request_id"`
 	UserID              int              `json:"user_id"`
@@ -89,6 +90,9 @@ func (e *SpeedBillingEvent) normalize() error {
 	}
 	if e.CreatedAt <= 0 {
 		e.CreatedAt = time.Now().Unix()
+	}
+	if e.DailyDay != 0 && (e.TokenID <= 0 || e.CreatedAt <= 0 || e.DailyDay != TokenQuotaDay(e.CreatedAt)) {
+		return errors.New("invalid speed billing quota day")
 	}
 	if e.Hold.RequestID != "" && (e.Hold.UserID != e.UserID || e.Hold.TokenID != e.TokenID) {
 		return errors.New("speed billing hold does not belong to event")

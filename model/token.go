@@ -17,6 +17,10 @@ import (
 )
 
 type Token struct {
+	DailyQuota         int            `json:"daily_quota" gorm:"type:bigint;not null;default:0"`
+	DailyTrackedSince  int64          `json:"-" gorm:"not null;default:0"`
+	DailyUsedQuota     int64          `json:"-" gorm:"-"`
+	DailyResetAt       int64          `json:"-" gorm:"-"`
 	CacheRevision      int64          `json:"-" gorm:"type:bigint;not null;default:1"`
 	Id                 int            `json:"id"`
 	UserId             int            `json:"user_id" gorm:"index"`
@@ -63,6 +67,9 @@ func (token *Token) GetRoutingStrategy() string {
 }
 
 func (token *Token) ValidateRoutingSettings() error {
+	if token.DailyQuota < 0 || token.DailyQuota > common.MaxWalletQuota {
+		return common.NewMessage("Invalid parameters")
+	}
 	if !ValidRoutingStrategy(token.RoutingStrategy) {
 		return common.NewMessage("Invalid routing strategy")
 	}
@@ -152,7 +159,7 @@ func (token *Token) EffectiveStatus(now int64) int {
 	if token.ExpiredTime != -1 && token.ExpiredTime <= now {
 		return common.TokenStatusExpired
 	}
-	if !token.UnlimitedQuota && token.RemainQuota <= 0 {
+	if !token.UnlimitedQuota && token.RemainQuota <= 0 || token.DailyQuota > 0 && token.DailyResetAt > now && token.DailyUsedQuota >= int64(token.DailyQuota) {
 		return common.TokenStatusExhausted
 	}
 	return common.TokenStatusEnabled
@@ -163,9 +170,11 @@ func userTokensQuery(userID int, statuses []int) *gorm.DB {
 	if len(statuses) > 0 {
 		query = query.Where(`(CASE WHEN status <> ? THEN status
 			WHEN expired_time <> -1 AND expired_time <= ? THEN ?
-			WHEN NOT unlimited_quota AND remain_quota <= 0 THEN ? ELSE ? END) IN ?`,
+			WHEN (NOT unlimited_quota AND remain_quota <= 0) OR
+    (daily_quota > 0 AND EXISTS (SELECT 1 FROM token_daily_usages AS d WHERE d.token_id=tokens.id AND d.day_start=? AND d.used>=tokens.daily_quota))
+    THEN ? ELSE ? END) IN ?`,
 			common.TokenStatusEnabled, common.GetTimestamp(), common.TokenStatusExpired,
-			common.TokenStatusExhausted, common.TokenStatusEnabled, statuses)
+			TokenQuotaDay(common.GetTimestamp()), common.TokenStatusExhausted, common.TokenStatusEnabled, statuses)
 	}
 	return query
 }
@@ -174,6 +183,9 @@ func GetAllUserTokens(userId int, startIdx int, num int, statuses ...int) ([]*To
 	var tokens []*Token
 	var err error
 	err = userTokensQuery(userId, statuses).Order("id desc").Limit(num).Offset(startIdx).Find(&tokens).Error
+	if err == nil {
+		err = LoadTokenDailyUsage(context.Background(), tokens, common.GetTimestamp())
+	}
 	return tokens, err
 }
 
@@ -279,7 +291,7 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 		common.SysError(common.LogText("failed to search tokens: %s", err.Error()))
 		return nil, 0, common.NewMessage("Failed to search tokens")
 	}
-	return tokens, total, nil
+	return tokens, total, LoadTokenDailyUsage(context.Background(), tokens, common.GetTimestamp())
 }
 
 func ValidateUserToken(key string) (token *Token, err error) {
@@ -327,6 +339,17 @@ func ValidateUserTokenQuota(token *Token) error {
 	if token == nil {
 		return ErrTokenInvalid
 	}
+	if token.DailyQuota > 0 {
+		now := common.GetTimestamp()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := LoadTokenDailyUsage(ctx, []*Token{token}, now); err != nil {
+			return ErrDatabase
+		}
+		if token.DailyUsedQuota >= int64(token.DailyQuota) {
+			return ErrTokenDailyQuota
+		}
+	}
 	if token.UnlimitedQuota || token.RemainQuota > 0 {
 		return nil
 	}
@@ -346,6 +369,9 @@ func GetTokenByIds(id int, userId int) (*Token, error) {
 	token := Token{Id: id, UserId: userId}
 	var err error = nil
 	err = DB.First(&token, "id = ? and user_id = ?", id, userId).Error
+	if err == nil {
+		err = LoadTokenDailyUsage(context.Background(), []*Token{&token}, common.GetTimestamp())
+	}
 	return &token, err
 }
 
@@ -499,6 +525,9 @@ func (token *Token) insert(opts tokenInsertOptions, expectedAuthVersion ...int64
 	if err := token.ValidateRoutingSettings(); err != nil {
 		return err
 	}
+	if token.DailyQuota > 0 {
+		token.DailyTrackedSince = common.GetTimestamp()
+	}
 	db := DB
 	if opts.silent {
 		db = DB.Session(&gorm.Session{Logger: DB.Logger.LogMode(gormlogger.Silent)})
@@ -613,7 +642,11 @@ func (token *Token) updateWithGroupConfig(groupVersion *int64, previous *Token, 
 			return err
 		}
 		committedRevision = current.CacheRevision + 1
-		return tx.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota",
+		token.DailyTrackedSince = current.DailyTrackedSince
+		if token.DailyQuota > 0 && token.DailyTrackedSince == 0 {
+			token.DailyTrackedSince = common.GetTimestamp()
+		}
+		return tx.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota", "daily_quota", "daily_tracked_since",
 			"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups",
 			"allow_user_quota_query", "smart_routing", "routing_strategy", "no_retry_within_group", "project_label").Updates(token).Error
 	})

@@ -171,3 +171,36 @@ func TestInterruptedBillingUsageNeverFallsBackToUnpricedReservation(t *testing.T
 		require.Zero(t, s.speed.event.Quota)
 	}
 }
+
+func TestDailyQuotaSpeedSessionReservationAndCancel(t *testing.T) {
+	openTaskPollingSQLFixture(t, "postgres")
+	require.NoError(t, model.DB.AutoMigrate(&model.TokenDailyUsage{}, &model.TokenDailyHold{}, &model.BillingFinalization{}, &model.UserSubscription{}, &model.Midjourney{}, &model.Model{}, &model.Ability{}, &model.Vendor{}))
+	require.NoError(t, model.MigrateSpeedBilling(model.DB))
+	old, oldRedis := common.SpeedBillingConfigSnapshot(), common.RedisEnabled
+	common.RedisEnabled = false
+	require.NoError(t, common.SetSpeedBillingConfig(common.DefaultSpeedBillingConfig()))
+	t.Cleanup(func() { common.RedisEnabled = oldRedis; require.NoError(t, common.SetSpeedBillingConfig(old)) })
+	user, token, channel := seedReceiptActors(t, 100, 50)
+	model.InvalidateSpeedBillingAccount(user.Id)
+	t.Cleanup(func() { model.InvalidateSpeedBillingAccount(user.Id) })
+	require.NoError(t, model.DB.Model(&token).Updates(map[string]any{"daily_quota": 20, "expired_time": -1, "status": common.TokenStatusEnabled}).Error)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Set("token_quota", 10000)
+	c.Set("token_daily_quota", 20)
+	makeInfo := func(id string) *relaycommon.RelayInfo {
+		info := &relaycommon.RelayInfo{UserId: user.Id, TokenId: token.Id, TokenKey: token.Key, RequestId: id, OriginModelName: "speed-model", ChannelMeta: &relaycommon.ChannelMeta{ChannelId: channel.Id}}
+		info.UserSetting.BillingPreference = "wallet_only"
+		return info
+	}
+	s, err := newSpeedBillingSession(c, makeInfo("daily-1"), 10, false)
+	require.Nil(t, err)
+	require.NoError(t, s.ReserveBeforeSubmit(20))
+	_, err = newSpeedBillingSession(c, makeInfo("daily-2"), 1, false)
+	require.NotNil(t, err)
+	require.Equal(t, "daily_quota_exceeded", string(err.GetErrorCode()))
+	s.Refund(c)
+	s.Refund(c)
+	retry, err := newSpeedBillingSession(c, makeInfo("daily-3"), 20, false)
+	require.Nil(t, err)
+	retry.Refund(c)
+}

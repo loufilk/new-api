@@ -144,7 +144,7 @@ func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.M
 				return fmt.Errorf("%w: source-only Midjourney charge", model.ErrTaskFinancialReview)
 			}
 		}
-		if err := model.ApplyBillingTokenDeltaTx(tx, &model.BillingFinalization{UserID: persisted.UserId, TokenID: persisted.TokenId, TokenFingerprint: persisted.TokenFingerprint}, -persisted.Quota); err != nil {
+		if err := model.ApplyBillingTokenDeltaTx(tx, &model.BillingFinalization{CreatedAt: persisted.SubmitTime, UserID: persisted.UserId, TokenID: persisted.TokenId, TokenFingerprint: persisted.TokenFingerprint}, -persisted.Quota); err != nil {
 			return err
 		}
 		if err := model.ApplyTaskUsageDeltaTx(tx, persisted.UserId, persisted.GetBillingChannelId(), persisted.Quota, 1); err != nil {
@@ -261,7 +261,7 @@ func RefundMidjourneyQuota(ctx context.Context, task *model.Midjourney, reason s
 		if receipt.Replayed {
 			return fmt.Errorf("%w: source-only Midjourney refund", model.ErrTaskFinancialReview)
 		}
-		if err := model.ApplyBillingTokenDeltaTx(tx, &model.BillingFinalization{UserID: persisted.UserId, TokenID: persisted.TokenId, TokenFingerprint: persisted.TokenFingerprint}, quota); err != nil {
+		if err := model.ApplyBillingTokenDeltaTx(tx, &model.BillingFinalization{CreatedAt: persisted.SubmitTime, UserID: persisted.UserId, TokenID: persisted.TokenId, TokenFingerprint: persisted.TokenFingerprint}, quota); err != nil {
 			return err
 		}
 		if err := model.ApplyTaskUsageDeltaTx(tx, persisted.UserId, persisted.GetBillingChannelId(), -quota, 0); err != nil {

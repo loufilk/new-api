@@ -111,6 +111,7 @@ type RelayInfo struct {
 	UserId                     int
 	UsingGroup                 string // 使用的分组，当auto跨分组重试时，会变动
 	UserGroup                  string // 用户所在分组
+	TokenDailyQuota            int
 	TokenUnlimited             bool
 	StartTime                  time.Time
 	FirstResponseTime          time.Time // first qualifying upstream output (not a downstream delivery timestamp)
@@ -763,10 +764,10 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 
 		OriginModelName: originModelName,
 
-		TokenId:        common.GetContextKeyInt(c, constant.ContextKeyTokenId),
-		TokenKey:       common.GetContextKeyString(c, constant.ContextKeyTokenKey),
-		TokenUnlimited: common.GetContextKeyBool(c, constant.ContextKeyTokenUnlimited),
-		TokenGroup:     tokenGroup,
+		TokenId:         common.GetContextKeyInt(c, constant.ContextKeyTokenId),
+		TokenKey:        common.GetContextKeyString(c, constant.ContextKeyTokenKey),
+		TokenDailyQuota: common.GetContextKeyInt(c, constant.ContextKeyTokenDailyQuota), TokenUnlimited: common.GetContextKeyBool(c, constant.ContextKeyTokenUnlimited),
+		TokenGroup: tokenGroup,
 
 		isFirstResponse: true,
 		RelayMode:       relayconstant.Path2RelayMode(c.Request.URL.Path),

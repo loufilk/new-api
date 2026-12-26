@@ -342,6 +342,9 @@ func ReserveBillingTokenTx(tx *gorm.DB, r *BillingFinalization, amount int, unli
 	if (!unlimited || !token.UnlimitedQuota) && token.RemainQuota < amount {
 		return ErrBillingTokenInsufficient
 	}
+	if err := changeDailyUsageTx(tx, token, TokenQuotaDay(r.CreatedAt), int64(amount), true); err != nil {
+		return err
+	}
 	return applyLockedTokenQuotaDeltaTx(tx, token, -amount)
 }
 

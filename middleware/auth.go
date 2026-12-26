@@ -761,6 +761,14 @@ func relayTokenAuth(resolve func(*gin.Context) (*model.Token, error)) func(c *gi
 		}
 		if !service.FundedLaneUsesEscrow(c) {
 			if err := model.ValidateUserTokenQuota(token); err != nil {
+				if errors.Is(err, model.ErrTokenDailyQuota) {
+					abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgQuotaInsufficient), "daily_quota_exceeded")
+					return
+				}
+				if errors.Is(err, model.ErrDatabase) {
+					abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDatabaseError))
+					return
+				}
 				abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
 				return
 			}
@@ -805,6 +813,7 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 	c.Set("token_id", token.Id)
 	c.Set("token_key", token.Key)
 	c.Set("token_name", token.Name)
+	common.SetContextKey(c, constant.ContextKeyTokenDailyQuota, token.DailyQuota)
 	c.Set("token_unlimited_quota", token.UnlimitedQuota)
 	if !token.UnlimitedQuota {
 		c.Set("token_quota", token.RemainQuota)

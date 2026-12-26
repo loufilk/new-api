@@ -302,6 +302,9 @@ func ApplyBillingTokenDeltaTx(tx *gorm.DB, r *BillingFinalization, delta int) er
 	if token.UserId != r.UserID || subtle.ConstantTimeCompare([]byte(BillingTokenFingerprint(token.Key)), []byte(r.TokenFingerprint)) != 1 {
 		return billingRefundReviewError("identity_mismatch", "original billing token identity mismatch")
 	}
+	if err := applyDailyBillingDeltaTx(tx, token, r.CreatedAt, delta); err != nil {
+		return err
+	}
 	return applyLockedTokenQuotaDeltaTx(tx.Unscoped(), token, delta)
 }
 

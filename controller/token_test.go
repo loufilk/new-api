@@ -134,7 +134,7 @@ func openTokenControllerTestDB(t *testing.T) *gorm.DB {
 func migrateTokenControllerTestDB(t *testing.T, db *gorm.DB) {
 	t.Helper()
 
-	if err := db.AutoMigrate(&model.Token{}); err != nil {
+	if err := db.AutoMigrate(&model.Token{}, &model.TokenDailyUsage{}, &model.TokenDailyHold{}); err != nil {
 		t.Fatalf("failed to migrate token table: %v", err)
 	}
 }
@@ -731,7 +731,7 @@ func TestGetTokenUsageFollowsTheUserQuotaSwitchAndIPWhitelist(t *testing.T) {
 			}
 			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
 			require.True(t, response.Code, recorder.Body.String())
-			fields := []string{"expires_at", "model_limits", "model_limits_enabled", "name", "object", "total_available", "total_granted", "total_used", "unlimited_quota"}
+			fields := []string{"daily_quota", "daily_reset_at", "daily_used_quota", "expires_at", "model_limits", "model_limits_enabled", "name", "object", "total_available", "total_granted", "total_used", "unlimited_quota"}
 			if tc.wantUserQuota {
 				fields = append(fields, "user_quota")
 			}
@@ -1081,4 +1081,41 @@ func verifyAPITokenAudit(t *testing.T) {
 		require.NoError(t, model.DB.Model(&model.Token{}).Where("name = ?", "audit-down").Count(&count).Error)
 		assert.EqualValues(t, 1, count)
 	})
+}
+
+func TestDailyQuotaEditsKeepCountersAndRequireValidLimits(t *testing.T) {
+	db := setupTokenControllerTestDB(t)
+	require.NoError(t, db.Create(&model.User{Id: 1, Username: "daily-owner", Group: "default", Status: common.UserStatusEnabled}).Error)
+	c, out := newAuthenticatedContext(t, http.MethodPost, "/api/token/", map[string]any{"name": "daily", "group": "default", "daily_quota": 100, "unlimited_quota": true, "daily_used_quota": 999}, 1)
+	AddToken(c)
+	created := decodeAPIResponse(t, out)
+	require.True(t, created.Success, created.Message)
+	var token model.Token
+	require.NoError(t, db.Where("name = ?", "daily").First(&token).Error)
+	require.Equal(t, 100, token.DailyQuota)
+	day := model.TokenQuotaDay(common.GetTimestamp())
+	require.NoError(t, db.Create(&model.TokenDailyUsage{TokenID: token.Id, DayStart: day, Used: 32}).Error)
+	for _, tc := range []struct {
+		limit *int
+		ok    bool
+		want  int
+	}{
+		{nil, true, 100}, {new(-1), false, 100}, {new(80), true, 80}, {new(0), true, 0}, {new(40), true, 40},
+	} {
+		body := map[string]any{"id": token.Id, "name": "daily", "daily_used_quota": 0}
+		if tc.limit != nil {
+			body["daily_quota"] = *tc.limit
+		}
+		ctx, rec := newAuthenticatedContext(t, http.MethodPut, "/api/token/", body, 1)
+		UpdateToken(ctx)
+		result := decodeAPIResponse(t, rec)
+		require.Equal(t, tc.ok, result.Success, result.Message)
+		saved, err := model.GetTokenByIds(token.Id, 1)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, saved.DailyQuota)
+		if tc.want > 0 {
+			assert.EqualValues(t, 32, saved.DailyUsedQuota)
+			assert.Equal(t, day+86400, saved.DailyResetAt)
+		}
+	}
 }
