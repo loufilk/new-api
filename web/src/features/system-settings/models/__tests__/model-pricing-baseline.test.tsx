@@ -50,17 +50,6 @@ const modelDefaults = {
   BillingExpr: '{}',
   PluginBillingExpr: '{}',
 }
-const groupDefaults = {
-  GroupRatio: '{}',
-  TopupGroupRatio: '{}',
-  UserUsableGroups: '{}',
-  GroupGroupRatio: '{}',
-  AutoGroups: '[]',
-  MaxTokenAutoGroups: 5,
-  DefaultUseAutoGroup: false,
-  GroupSpecialUsableGroup: '{}',
-}
-
 function snapshot(price: number, version: string): ModelPricingConfig {
   const values = { ModelPrice: price }
   return {
@@ -124,7 +113,6 @@ test('a background refetch does not rebase a draft and an explicit reload uses t
       <SettingsPageProvider actionsContainer={actions}>
         <RatioSettingsCard
           modelDefaults={{ ...modelDefaults }}
-          groupDefaults={{ ...groupDefaults }}
           toolPricesDefault='{}'
           visibleTabs={['models']}
         />

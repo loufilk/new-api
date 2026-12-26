@@ -1,0 +1,125 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import { api } from '@/lib/api'
+
+import { GroupAccounts } from '../group-accounts'
+import { groupsData, renderSettings, serve } from './fixtures'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+const ratesURL = '/api/option/user-group-pricing'
+
+function accountState(rules: Record<string, string>, revision: number) {
+  return {
+    '/api/option/group-entitlements/11': { revision: 7, groups: ['private'] },
+    [ratesURL]: {
+      revision,
+      enabled: true,
+      rules: Object.entries(rules).map(([group, ratio]) => ({ group, ratio })),
+      available_groups: [
+        { group: 'default', inherited_ratio: 1 },
+        { group: 'gpt-main', inherited_ratio: 0.35 },
+        { group: 'private', inherited_ratio: 1 },
+      ],
+    },
+  }
+}
+
+async function openAlice(server: Parameters<typeof serve>[0]) {
+  serve(server)
+  const { user } = renderSettings(<GroupAccounts data={server.groups} />)
+  await user.click(await screen.findByRole('button', { name: 'Edit alice' }))
+  const drawer = within(await screen.findByRole('dialog'))
+  const rate = async (name: string) =>
+    drawer.findByRole('textbox', { name: `Personal rate for ${name}` })
+  return { user, drawer, rate }
+}
+
+it('an emptied rate returns to the group rate, and revisions are chained', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValueOnce({ data: { success: true, data: { revision: 5 } } })
+    .mockResolvedValueOnce({ data: { success: true, data: { revision: 6 } } })
+  const { user, drawer, rate } = await openAlice({
+    groups: groupsData(),
+    other: accountState({ 'gpt-main': '0.3' }, 4),
+  })
+  await user.clear(await rate('GPT main'))
+  await user.type(await rate('Private line'), '0.5')
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  expect(put.mock.calls).toEqual([
+    [
+      ratesURL,
+      { user_id: 11, group: 'gpt-main', ratio: null, expected_revision: 4 },
+    ],
+    [
+      ratesURL,
+      { user_id: 11, group: 'private', ratio: '0.5', expected_revision: 5 },
+    ],
+  ])
+})
+
+it('saving again after a failure sends only what did not reach the server', async () => {
+  const server = {
+    groups: groupsData(),
+    other: accountState({}, 1),
+  }
+  const { user, drawer, rate } = await openAlice(server)
+  await user.type(await rate('GPT main'), '0.3')
+  await user.type(await rate('Private line'), '0.5')
+  const put = vi
+    .spyOn(api, 'put')
+    .mockImplementationOnce(async () => {
+      server.other = accountState({ 'gpt-main': '0.3' }, 2)
+      return { data: { success: true, data: { revision: 2 } } }
+    })
+    .mockRejectedValueOnce(new Error('connection lost'))
+    .mockResolvedValue({ data: { success: true, data: { revision: 3 } } })
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  expect(await rate('Private line')).toHaveValue('0.5')
+  await waitFor(() =>
+    expect(drawer.getByRole('button', { name: 'Save' })).toBeEnabled()
+  )
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(3))
+  expect(put).toHaveBeenLastCalledWith(ratesURL, {
+    user_id: 11,
+    group: 'private',
+    ratio: '0.5',
+    expected_revision: 2,
+  })
+})
+
+it('an invalid rate cannot be saved', async () => {
+  const { user, drawer, rate } = await openAlice({
+    groups: groupsData(),
+    other: accountState({}, 1),
+  })
+  await user.type(await rate('GPT main'), '1e3')
+  expect(await rate('GPT main')).toBeInvalid()
+  expect(drawer.getByRole('button', { name: 'Save' })).toBeDisabled()
+})

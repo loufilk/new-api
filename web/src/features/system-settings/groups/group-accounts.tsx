@@ -1,0 +1,421 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+
+import {
+  StaticDataTable,
+  type StaticDataTableColumn,
+} from '@/components/data-table'
+import {
+  sideDrawerContentClassName,
+  sideDrawerFooterClassName,
+  sideDrawerFormClassName,
+  sideDrawerHeaderClassName,
+  SideDrawerSection,
+  SideDrawerSectionHeader,
+} from '@/components/drawer-layout'
+import { EmptyState } from '@/components/empty-state'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import { handleServerError } from '@/lib/handle-server-error'
+import { getServerErrorMessage } from '@/lib/server-error-message'
+
+import { AccountPicker, type AccountChoice } from './account-picker'
+import {
+  isGroupConflict,
+  refreshGroups,
+  saveAccountGrants,
+  saveAccountRate,
+  useAccountGroups,
+  useGroupAccounts,
+  type GroupAccount,
+  type GroupsData,
+} from './api'
+import { normalizePersonalRatio } from './personal-ratio'
+
+export function GroupAccounts(props: { data: GroupsData }) {
+  const { t } = useTranslation()
+  const query = useGroupAccounts()
+  const [adding, setAdding] = useState(false)
+  const [account, setAccount] = useState<AccountChoice>()
+  const names = new Map(
+    props.data.groups.map((group) => [group.name, group.label || group.name])
+  )
+
+  if (query.isPending) return <LoadingState />
+  if (query.isError) {
+    return (
+      <ErrorState
+        description={getServerErrorMessage(query.error)}
+        onRetry={() => void query.refetch()}
+      />
+    )
+  }
+  const { accounts, truncated, personal_rates_enabled } = query.data
+
+  const grantText = (row: GroupAccount) =>
+    row.grants.map((name) => names.get(name) ?? name).join(', ')
+  const rateText = (row: GroupAccount) =>
+    Object.entries(row.rates)
+      .map(([name, rate]) => `${names.get(name) ?? name} ${rate}×`)
+      .join(', ')
+  const columns: StaticDataTableColumn<GroupAccount>[] = [
+    {
+      id: 'account',
+      header: t('User'),
+      className: 'sm:w-48',
+      cellClassName: 'whitespace-normal',
+      cell: (row) => (
+        <span className='block min-w-0'>
+          <span className='block font-medium break-all'>{row.username}</span>
+          <span className='text-muted-foreground text-xs'>#{row.user_id}</span>
+          {/* Phones have no room for the two columns, so they go here. */}
+          <span className='text-muted-foreground block text-xs sm:hidden'>
+            {[grantText(row), rateText(row)].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'grants',
+      header: t('Authorized groups'),
+      className: 'hidden sm:table-cell',
+      cellClassName: 'hidden whitespace-normal sm:table-cell',
+      cell: (row) => grantText(row) || '-',
+    },
+    {
+      id: 'rates',
+      header: t('Personal rates'),
+      className: 'hidden sm:table-cell',
+      cellClassName: 'hidden whitespace-normal tabular-nums sm:table-cell',
+      cell: (row) => rateText(row) || '-',
+    },
+    {
+      id: 'actions',
+      header: <span className='sr-only'>{t('Actions')}</span>,
+      className: 'w-20',
+      cell: (row) => (
+        <Button
+          variant='outline'
+          size='sm'
+          aria-label={t('Edit {{name}}', { name: row.username })}
+          onClick={() =>
+            setAccount({ id: row.user_id, username: row.username })
+          }
+        >
+          {t('Edit')}
+        </Button>
+      ),
+    },
+  ]
+
+  return (
+    <div className='space-y-4'>
+      {!personal_rates_enabled && (
+        <Alert>
+          <AlertDescription>
+            {t(
+              'Personal rates are switched off on this server. They are saved but not charged until USER_GROUP_PRICING_ENABLED=true is set.'
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      <div className='flex flex-wrap items-start justify-between gap-2'>
+        <p className='text-muted-foreground max-w-prose text-sm'>
+          {t(
+            'Accounts with their own rate, or allowed into a group that others cannot see.'
+          )}
+        </p>
+        <Button variant='outline' onClick={() => setAdding(!adding)}>
+          {t('Add User')}
+        </Button>
+      </div>
+      {adding && (
+        <div className='max-w-sm'>
+          <AccountPicker
+            excluded={[]}
+            onPick={(choice) => {
+              setAdding(false)
+              setAccount(choice)
+            }}
+          />
+        </div>
+      )}
+      <StaticDataTable
+        tableProps={{ 'aria-label': t('Account exceptions') }}
+        columns={columns}
+        data={accounts}
+        getRowKey={(row) => row.user_id}
+        emptyContent={
+          <EmptyState
+            className='min-h-40'
+            title={t('No account has special group settings.')}
+          />
+        }
+      />
+      {truncated && (
+        <p className='text-muted-foreground text-xs'>
+          {t(
+            'Only the first 1,000 accounts are listed. Search to open others.'
+          )}
+        </p>
+      )}
+      {account && (
+        <AccountDrawer
+          key={account.id}
+          account={account}
+          data={props.data}
+          onClose={() => setAccount(undefined)}
+        />
+      )}
+    </div>
+  )
+}
+
+function AccountDrawer(props: {
+  account: AccountChoice
+  data: GroupsData
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const query = useAccountGroups(props.account.id)
+  const [draftGrants, setDraftGrants] = useState<string[]>()
+  const [draftRates, setDraftRates] = useState<Record<string, string>>({})
+  const [notice, setNotice] = useState('')
+
+  const saved = query.data
+  const grants = draftGrants ?? saved?.grants.groups ?? []
+  const rules = new Map(
+    saved?.rates.rules.map(({ group, ratio }) => [group, String(ratio)])
+  )
+  const inherited = new Map(
+    saved?.rates.available_groups.map((item) => [
+      item.group,
+      item.inherited_ratio,
+    ])
+  )
+  const restricted = props.data.groups.filter(
+    ({ access }) => access === 'granted'
+  )
+  // Rules of groups this account cannot use stay listed, so they can be removed.
+  const priced = props.data.groups.filter(
+    ({ name, access }) =>
+      rules.has(name) ||
+      (access === 'granted' ? grants.includes(name) : inherited.has(name))
+  )
+  const grantsChanged =
+    saved !== undefined &&
+    [...grants].sort().join('\n') !== [...saved.grants.groups].sort().join('\n')
+  const rateChanges = Object.entries(draftRates).filter(
+    ([group, value]) => value.trim() !== (rules.get(group) ?? '')
+  )
+  const valid = rateChanges.every(
+    ([, value]) => value.trim() === '' || normalizePersonalRatio(value) !== null
+  )
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!saved) return
+      if (grantsChanged) {
+        await saveAccountGrants(props.account.id, {
+          revision: saved.grants.revision,
+          groups: grants,
+        })
+      }
+      let revision = saved.rates.revision
+      for (const [group, value] of rateChanges) {
+        // Each rate is audited on its own and carries the previous revision.
+        // oxlint-disable-next-line no-await-in-loop
+        revision = await saveAccountRate({
+          user_id: props.account.id,
+          group,
+          ratio: normalizePersonalRatio(value),
+          expected_revision: revision,
+        })
+      }
+    },
+    onSuccess: async () => {
+      await refreshGroups(client)
+      toast.success(t('Account saved.'))
+      props.onClose()
+    },
+    onError: async (error) => {
+      // Edits that did reach the server disappear from the draft comparison
+      // after this read, so saving again sends only the remaining ones.
+      await refreshGroups(client)
+      if (isGroupConflict(error)) {
+        setNotice(
+          t(
+            'This account changed while you were editing. The latest values are loaded and your own edits are kept. Check them and save again.'
+          )
+        )
+        return
+      }
+      handleServerError(error, t('Failed to save the account.'))
+    },
+  })
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => !open && !save.isPending && props.onClose()}
+    >
+      <SheetContent className={sideDrawerContentClassName('sm:max-w-[560px]')}>
+        <SheetHeader className={sideDrawerHeaderClassName('pe-12 sm:pe-12')}>
+          <SheetTitle>{props.account.username}</SheetTitle>
+          <SheetDescription>#{props.account.id}</SheetDescription>
+        </SheetHeader>
+        <div className={sideDrawerFormClassName()}>
+          {query.isPending && <LoadingState />}
+          {query.isError && (
+            <ErrorState
+              description={getServerErrorMessage(query.error)}
+              onRetry={() => void query.refetch()}
+            />
+          )}
+          {notice && (
+            <Alert>
+              <AlertDescription>{notice}</AlertDescription>
+            </Alert>
+          )}
+          {saved && restricted.length > 0 && (
+            <SideDrawerSection>
+              <SideDrawerSectionHeader
+                title={t('Authorized groups')}
+                description={t(
+                  'Removing one makes this account’s API keys in that group fail with error 403.'
+                )}
+              />
+              <div className='space-y-2'>
+                {restricted.map((group) => (
+                  <label
+                    key={group.name}
+                    className='flex cursor-pointer items-center gap-2 text-sm'
+                  >
+                    <Checkbox
+                      checked={grants.includes(group.name)}
+                      onCheckedChange={(checked) =>
+                        setDraftGrants(
+                          checked
+                            ? [...grants, group.name]
+                            : grants.filter((name) => name !== group.name)
+                        )
+                      }
+                    />
+                    {group.label || group.name}
+                  </label>
+                ))}
+              </div>
+            </SideDrawerSection>
+          )}
+          {saved && (
+            <SideDrawerSection>
+              <SideDrawerSectionHeader
+                title={t('Personal rates')}
+                description={t(
+                  'Replaces the group’s rate for this account only. Leave empty to use the normal rate.'
+                )}
+              />
+              <ul className='divide-y'>
+                {priced.map((group) => {
+                  const value =
+                    draftRates[group.name] ?? rules.get(group.name) ?? ''
+                  const invalid =
+                    value.trim() !== '' &&
+                    normalizePersonalRatio(value) === null
+                  const label = group.label || group.name
+                  return (
+                    <li
+                      key={group.name}
+                      className='flex items-center justify-between gap-4 py-2'
+                    >
+                      <span className='min-w-0 truncate text-sm'>{label}</span>
+                      <Input
+                        className='w-32 shrink-0'
+                        inputMode='decimal'
+                        value={value}
+                        placeholder={`${inherited.get(group.name) ?? group.ratio}×`}
+                        aria-label={t('Personal rate for {{group}}', {
+                          group: label,
+                        })}
+                        aria-invalid={invalid}
+                        onChange={(event) =>
+                          setDraftRates({
+                            ...draftRates,
+                            [group.name]: event.target.value,
+                          })
+                        }
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+              {!valid && (
+                <p role='alert' className='text-destructive text-sm'>
+                  {t(
+                    'Enter a number from 0 to 10000 with up to eight decimal places.'
+                  )}
+                </p>
+              )}
+            </SideDrawerSection>
+          )}
+        </div>
+        <SheetFooter className={sideDrawerFooterClassName()}>
+          <Button
+            variant='outline'
+            disabled={save.isPending}
+            onClick={props.onClose}
+          >
+            {t('Cancel')}
+          </Button>
+          <Button
+            disabled={
+              (!grantsChanged && rateChanges.length === 0) ||
+              !valid ||
+              query.isFetching ||
+              save.isPending
+            }
+            onClick={() => {
+              setNotice('')
+              save.mutate()
+            }}
+          >
+            {save.isPending ? t('Saving...') : t('Save')}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}

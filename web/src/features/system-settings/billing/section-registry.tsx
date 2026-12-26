@@ -16,20 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { AdminGroupNamesProvider } from '@/components/admin-group-names-provider'
 import { extensionPaymentSettingsSection } from '@/extensions'
 import { parseCurrencyDisplayType } from '@/lib/currency'
 
 import { CheckinSettingsSection } from '../general/checkin-settings-section'
 import { PricingSection } from '../general/pricing-section'
 import { QuotaSettingsSection } from '../general/quota-settings-section'
+import { GroupsSettings } from '../groups'
 import { RatioSettingsCard } from '../models/ratio-settings-card'
 import type { BillingSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
-import { GroupCatalogSettings } from './group-catalog-settings'
-import { GroupMarketActivityPreview } from './group-market-activity-preview'
-import { GroupPricingWorkspace } from './group-pricing-workspace'
-import { PublicModelLineSettings } from './public-model-line-settings'
 import { SpeedBillingPanel } from './speed-billing'
 
 const getModelDefaults = (settings: BillingSettings) => ({
@@ -45,18 +41,6 @@ const getModelDefaults = (settings: BillingSettings) => ({
   BillingMode: settings['billing_setting.billing_mode'],
   BillingExpr: settings['billing_setting.billing_expr'],
   PluginBillingExpr: settings['billing_setting.plugin_billing_expr'],
-})
-
-const getGroupDefaults = (settings: BillingSettings) => ({
-  TopupGroupRatio: settings.TopupGroupRatio,
-  GroupRatio: settings.GroupRatio,
-  UserUsableGroups: settings.UserUsableGroups,
-  GroupGroupRatio: settings.GroupGroupRatio,
-  AutoGroups: settings.AutoGroups,
-  MaxTokenAutoGroups: settings.MaxTokenAutoGroups,
-  DefaultUseAutoGroup: settings.DefaultUseAutoGroup,
-  GroupSpecialUsableGroup:
-    settings['group_ratio_setting.group_special_usable_group'],
 })
 
 const BILLING_SECTIONS = [
@@ -115,7 +99,6 @@ const BILLING_SECTIONS = [
       <RatioSettingsCard
         titleKey='Model Pricing'
         modelDefaults={getModelDefaults(settings)}
-        groupDefaults={getGroupDefaults(settings)}
         toolPricesDefault={settings['tool_price_setting.prices']}
         visibleTabs={['models', 'unset-models', 'tool-prices', 'upstream-sync']}
       />
@@ -123,37 +106,17 @@ const BILLING_SECTIONS = [
   },
   {
     id: 'group-pricing',
-    titleKey: 'Group Pricing',
+    titleKey: 'Groups',
     build: (settings: BillingSettings) => (
-      <AdminGroupNamesProvider>
-        <GroupPricingWorkspace
-          renderRatio={(panel, active) => (
-            <>
-              <RatioSettingsCard
-                titleKey='Group Pricing'
-                modelDefaults={getModelDefaults(settings)}
-                groupDefaults={getGroupDefaults(settings)}
-                toolPricesDefault={settings['tool_price_setting.prices']}
-                visibleTabs={['groups']}
-                groupWorkspacePanel={panel}
-                groupWorkspaceActive={active}
-              />
-              {panel === 'pricing' && active && <GroupMarketActivityPreview />}
-            </>
-          )}
-          renderCatalog={(panel) => (
-            <>
-              {panel === 'groups' && (
-                <PublicModelLineSettings groupRatios={settings.GroupRatio} />
-              )}
-              <GroupCatalogSettings
-                groupRatios={settings.GroupRatio}
-                panel={panel}
-              />
-            </>
-          )}
-        />
-      </AdminGroupNamesProvider>
+      <GroupsSettings
+        rules={{
+          GroupGroupRatio: settings.GroupGroupRatio,
+          'group_ratio_setting.group_special_usable_group':
+            settings['group_ratio_setting.group_special_usable_group'],
+          AutoGroups: settings.AutoGroups,
+          MaxTokenAutoGroups: String(settings.MaxTokenAutoGroups),
+        }}
+      />
     ),
   },
   {

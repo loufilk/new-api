@@ -512,6 +512,12 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'option.payment_compliance': 'Confirmed payment compliance',
   'option.reset_ratio': 'Reset model ratios',
   'option.clear_affinity_cache': 'Cleared channel affinity cache',
+  'option.group_settings.create': 'Created group {{group}} (rate {{ratio}})',
+  'option.group_settings.update': 'Updated group {{group}} (rate {{ratio}})',
+  'option.group_settings.delete': 'Deleted group {{group}}',
+  'option.group_settings.rates': 'Changed group rates',
+  'option.group_rename': 'Changed group IDs',
+  'option.group_entitlements.replace': 'Changed the groups a user can use',
   // Custom OAuth
   'custom_oauth.create': 'Created a custom OAuth provider',
   'custom_oauth.update': 'Updated a custom OAuth provider',
