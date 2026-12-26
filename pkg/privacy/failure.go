@@ -56,15 +56,15 @@ func failureKind(upstream bool, code string, status int, message string) string 
 	switch code {
 	case "client_gone", "client_disconnected", "client_cancelled", "canceled", "cancelled", "context_canceled":
 		return "canceled"
-	case "timeout", "timeout_error", "request_timeout", "deadline_exceeded", "channel:response_time_exceeded":
+	case "task_timeout", "timeout", "timeout_error", "request_timeout", "deadline_exceeded", "channel:response_time_exceeded":
 		return "timeout"
-	case "context_length_exceeded", "context_window_exceeded", "prompt_too_long", "max_context_length_exceeded", "input_too_long":
+	case "string_above_max_length", "request_too_large", "context_length_exceeded", "context_window_exceeded", "prompt_too_long", "max_context_length_exceeded", "input_too_long":
 		return "context"
 	case "content_filter", "content_policy_violation", "sensitive_words_detected", "prompt_blocked", "safety", "moderation_blocked", "response_rejected":
 		return "content"
-	case "rate_limit_exceeded", "rate_limit_error", "too_many_requests", "rate_limited", "rpm_limit_exceeded", "tpm_limit_exceeded":
+	case "billing_account_admission_limit", "rate_limit_exceeded", "rate_limit_error", "too_many_requests", "rate_limited", "rpm_limit_exceeded", "tpm_limit_exceeded":
 		return "rate_limit"
-	case "model_not_found", "model_not_available", "no_available_channel", "get_channel_failed", "model_price_error":
+	case "unsupported_model", "model_not_found", "model_not_available", "no_available_channel", "get_channel_failed", "model_price_error":
 		return "model"
 	}
 	if !upstream {
@@ -87,7 +87,7 @@ func failureKind(upstream bool, code string, status int, message string) string 
 	switch {
 	case status == 499 || strings.Contains(message, "context canceled"):
 		return "canceled"
-	case status == 408 || status == 504 || strings.Contains(message, "deadline exceeded") || strings.Contains(message, "timed out") || strings.Contains(message, "i/o timeout"):
+	case status == 408 || status == 524 || status == 504 || strings.Contains(message, "deadline exceeded") || strings.Contains(message, "timed out") || strings.Contains(message, "i/o timeout"):
 		return "timeout"
 	case status == 429:
 		return "rate_limit"

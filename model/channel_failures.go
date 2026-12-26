@@ -3,9 +3,10 @@ package model
 import (
 	"cmp"
 	"context"
+	"slices"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
-	"slices"
 )
 
 type FailureCount struct {
@@ -30,21 +31,26 @@ func ChannelFailures(ctx context.Context, start, end int64) ([]ChannelFailureSum
 		return nil, err
 	}
 	var rows []TokenRoutingMetric
-	const columns = `channel_id,SUM(request_count) AS request_count,SUM(success_count) AS success_count,
- SUM(excluded_failures) AS excluded_failures, MAX(last_failure_at) AS last_failure_at,MAX(balance_exhausted_at) AS balance_exhausted_at,
- SUM(failure_balance) AS failure_balance,
-SUM(failure_key_quota) AS failure_key_quota,
-SUM(failure_key) AS failure_key,
-SUM(failure_key_restricted) AS failure_key_restricted,
-SUM(failure_model) AS failure_model,
-SUM(failure_rate_limit) AS failure_rate_limit,
-SUM(failure_context) AS failure_context,
-SUM(failure_content) AS failure_content,
-SUM(failure_request) AS failure_request,
-SUM(failure_upstream) AS failure_upstream,
-SUM(failure_timeout) AS failure_timeout,
-SUM(failure_canceled) AS failure_canceled,
-SUM(failure_other) AS failure_other`
+	const columns = `
+  channel_id,
+  SUM(request_count) AS request_count,
+  SUM(success_count) AS success_count,
+  SUM(excluded_failures) AS excluded_failures,
+  MAX(last_failure_at) AS last_failure_at,
+  MAX(balance_exhausted_at) AS balance_exhausted_at,
+  SUM(failure_balance) AS failure_balance,
+  SUM(failure_key_quota) AS failure_key_quota,
+  SUM(failure_key) AS failure_key,
+  SUM(failure_key_restricted) AS failure_key_restricted,
+  SUM(failure_model) AS failure_model,
+  SUM(failure_rate_limit) AS failure_rate_limit,
+  SUM(failure_context) AS failure_context,
+  SUM(failure_content) AS failure_content,
+  SUM(failure_request) AS failure_request,
+  SUM(failure_upstream) AS failure_upstream,
+  SUM(failure_timeout) AS failure_timeout,
+  SUM(failure_canceled) AS failure_canceled,
+  SUM(failure_other) AS failure_other`
 	if err := db.Model(&TokenRoutingMetric{}).Select(columns).Where("bucket_ts >= ? AND bucket_ts <= ?", start, end).Group("channel_id").Scan(&rows).Error; err != nil {
 		return nil, err
 	}
@@ -60,7 +66,20 @@ SUM(failure_other) AS failure_other`
 		if row.LastFailureAt > 0 {
 			item.LastFailureAt = common.GetPointer(row.LastFailureAt)
 		}
-		counts := []FailureCount{{"balance", row.FailureBalance}, {"key_quota", row.FailureKeyQuota}, {"key", row.FailureKey}, {"key_restricted", row.FailureKeyRestricted}, {"model", row.FailureModel}, {"rate_limit", row.FailureRateLimit}, {"context", row.FailureContext}, {"content", row.FailureContent}, {"request", row.FailureRequest}, {"upstream", row.FailureUpstream}, {"timeout", row.FailureTimeout}, {"canceled", row.FailureCanceled}}
+		counts := []FailureCount{
+			{"balance", row.FailureBalance},
+			{"key_quota", row.FailureKeyQuota},
+			{"key", row.FailureKey},
+			{"key_restricted", row.FailureKeyRestricted},
+			{"model", row.FailureModel},
+			{"rate_limit", row.FailureRateLimit},
+			{"context", row.FailureContext},
+			{"content", row.FailureContent},
+			{"request", row.FailureRequest},
+			{"upstream", row.FailureUpstream},
+			{"timeout", row.FailureTimeout},
+			{"canceled", row.FailureCanceled},
+		}
 		other := item.Failures
 		for _, count := range counts {
 			if count.Count > 0 {

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -151,21 +152,35 @@ func assignDisplayLogIds(logs []*Log, startIdx int) {
 
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
-		logs[i].ErrorKind = logs[i].failureKind()
+		failure := logs[i].classifyLogFailure()
+		logs[i].ErrorKind = failure.Kind
 		logs[i].ChannelName = ""
 		logs[i].ChannelId = 0
 		logs[i].UpstreamRequestId = ""
 		logs[i].Content = formatUserLogContent(logs[i])
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityUser)
+		if failure.UpstreamBalanceExhausted {
+			// Older consoles interpret insufficient_user_quota as a recharge
+			// request. Project the standard upstream code for them too.
+			logs[i].Content = privacy.SafeErrorText(502, "server_error")
+			var other map[string]json.RawMessage
+			if common.UnmarshalJsonStr(logs[i].Other, &other) == nil && other != nil {
+				other["error_code"] = json.RawMessage(`"insufficient_quota"`)
+				delete(other, logOtherContentPartsKey)
+				if safe, err := common.Marshal(other); err == nil {
+					logs[i].Other = string(safe)
+				}
+			}
+		}
 	}
 	assignDisplayLogIds(logs, startIdx)
 }
 
 // Read codes before user projection strips provider diagnostics. Old
 // records need no backfill and never expose their free-form reason.
-func (log *Log) failureKind() string {
+func (log *Log) classifyLogFailure() privacy.Failure {
 	if log == nil || log.Type != LogTypeError {
-		return ""
+		return privacy.Failure{}
 	}
 	var fields struct {
 		Status int    `json:"status_code"`
@@ -200,7 +215,7 @@ func (log *Log) failureKind() string {
 	if strings.HasPrefix(code, "channel:") || log.ChannelId > 0 && strings.Contains(log.Content, "用户额度不足") {
 		source = "upstream"
 	}
-	return privacy.ClassifyFailure(source, code, fields.Status, log.Content).Kind
+	return privacy.ClassifyFailure(source, code, fields.Status, log.Content)
 }
 
 // formatUserLogContent replaces stored error diagnostics with the generic
@@ -225,7 +240,7 @@ func formatUserLogContent(log *Log) string {
 // admin_info. Root callers must not pass their results through this formatter.
 func FormatAdminLogs(logs []*Log) {
 	for i := range logs {
-		logs[i].ErrorKind = logs[i].failureKind()
+		logs[i].ErrorKind = logs[i].classifyLogFailure().Kind
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityAdmin)
 	}
 }
@@ -234,7 +249,7 @@ func FormatAdminLogs(logs []*Log) {
 // without removing root-only diagnostics.
 func FormatRootLogs(logs []*Log) {
 	for i := range logs {
-		logs[i].ErrorKind = logs[i].failureKind()
+		logs[i].ErrorKind = logs[i].classifyLogFailure().Kind
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityRoot)
 	}
 }

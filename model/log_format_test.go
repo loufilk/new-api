@@ -367,6 +367,8 @@ func TestUserLogsDistinguishUpstreamAndOwnerBalance(t *testing.T) {
 	}
 	formatUserLogs(logs, 0)
 	assert.Equal(t, "upstream", logs[0].ErrorKind)
+	assert.Contains(t, logs[0].Other, `"error_code":"insufficient_quota"`)
+	assert.NotContains(t, logs[0].Other, "insufficient_user_quota")
 	assert.Equal(t, "balance", logs[1].ErrorKind)
 	assert.Equal(t, "request", logs[2].ErrorKind)
 	b, err := common.Marshal(logs)

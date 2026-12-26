@@ -186,7 +186,10 @@ func speedBillingClientError(err error) *types.NewAPIError {
 	if errors.Is(err, model.ErrTokenInvalid) {
 		return types.NewErrorWithStatusCode(err, types.ErrorCodeAccessDenied, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 	}
-	if errors.Is(err, model.ErrSpeedBillingInsufficientBalance) || errors.Is(err, model.ErrSpeedBillingInsufficientToken) {
+	if errors.Is(err, model.ErrSpeedBillingInsufficientToken) {
+		return types.NewErrorWithStatusCode(err, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+	}
+	if errors.Is(err, model.ErrSpeedBillingInsufficientBalance) {
 		return types.NewErrorWithStatusCode(err, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 			types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 	}
