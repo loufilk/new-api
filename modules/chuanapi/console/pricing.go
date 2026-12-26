@@ -9,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
@@ -23,6 +24,7 @@ const pricingVersion = "public-catalog-v2"
 // Operator notes, routing identities, plugin identities and future host fields
 // must be explicitly reviewed before they can become public.
 type publicCatalogModel struct {
+	DisplayPrice                  *billingexpr.DisplayQuote          `json:"display_price"`
 	SupportedEndpointTypesByGroup map[string][]constant.EndpointType `json:"supported_endpoint_types_by_group,omitempty"`
 
 	Icon                   string                       `json:"icon,omitempty"`
@@ -98,7 +100,15 @@ func buildPublicCatalog() publicCatalog {
 	snapshot := model.GetPricingCatalogSnapshot()
 	// Only published aliases are visible. An unpriced or invalid group must not
 	// justify a base quote for a model published through some other group.
-	rows := publicPricingRows(model.FilterPricingByUsableGroups(snapshot.Rows, aliases), aliases)
+	visible := model.FilterPricingByUsableGroups(snapshot.Rows, aliases)
+	visibleRatios := make(map[string]float64, len(aliases))
+	for group := range aliases {
+		visibleRatios[group] = ratios[group]
+	}
+	for i := range visible {
+		visible[i].DisplayPrice = visible[i].CatalogDisplayPrice(visibleRatios)
+	}
+	rows := publicPricingRows(visible, aliases)
 	return publicCatalog{snapshot: snapshot, Models: rows, GroupRatio: groupRatio, UsableGroup: publicGroups, AutoGroups: autoGroups}
 }
 
@@ -173,7 +183,7 @@ func publicPricingRows(rows []model.Pricing, aliases map[string]string) []public
 		}
 		endpointTypes, endpointTypesByGroup := row.ProjectEndpointGroups(aliases)
 		result = append(result, publicCatalogModel{
-			ModelName: row.ModelName, VendorID: row.VendorID, Icon: model.PublicCatalogIconID(row.Icon),
+			DisplayPrice: row.DisplayPrice, ModelName: row.ModelName, VendorID: row.VendorID, Icon: model.PublicCatalogIconID(row.Icon),
 			QuotaType: row.QuotaType, ModelRatio: row.ModelRatio,
 			ModelPrice: row.ModelPrice, CompletionRatio: row.CompletionRatio,
 			CacheRatio: row.CacheRatio, CreateCacheRatio: row.CreateCacheRatio,

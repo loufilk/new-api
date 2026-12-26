@@ -86,6 +86,9 @@ func GetPricing(c *gin.Context) {
 		groupRatio[key] = rate.GroupRatio
 		groupRateSource[key] = string(rate.RateSource)
 	}
+	for i := range pricing {
+		pricing[i].DisplayPrice = pricing[i].CatalogDisplayPrice(groupRatio)
+	}
 	catalogue, err := model.GetGroupCatalogProjection(ctx, usableGroup)
 	if err != nil {
 		groupConfigReadFailure(c)

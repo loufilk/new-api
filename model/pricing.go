@@ -27,6 +27,7 @@ type PricingPluginVariant struct {
 }
 
 type Pricing struct {
+	DisplayPrice                  *billingexpr.DisplayQuote          `json:"display_price"`
 	SupportedEndpointTypesByGroup map[string][]constant.EndpointType `json:"supported_endpoint_types_by_group,omitempty"`
 
 	channelEndpointsByGroup map[string][]constant.EndpointType            // unscoped cache data; never serialized
