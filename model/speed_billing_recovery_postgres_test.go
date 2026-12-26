@@ -320,3 +320,54 @@ func TestSpeedBillingSplitBatchSettlesSpendBeforeRefund(t *testing.T) {
 	require.Len(t, dead, 1)
 	assert.Equal(t, bad.EventID, dead[0].Event.EventID)
 }
+
+// Run a real consumer after the transfer but before the next page read.
+type replayConsumerHook struct {
+	run     func()
+	running bool
+}
+
+func (*replayConsumerHook) DialHook(next redis.DialHook) redis.DialHook { return next }
+func (*replayConsumerHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
+}
+
+func (h *replayConsumerHook) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		err := next(ctx, cmd)
+		if !h.running && err == nil && (cmd.Name() == "evalsha" || cmd.Name() == "eval") && len(cmd.Args()) > 4 && cmd.Args()[3] == common.SpeedBillingConfigSnapshot().Stream+":dead" {
+			h.running = true
+			h.run()
+			h.running = false
+		}
+		return err
+	}
+}
+
+func TestSpeedBillingReplayStopsAtOriginalTail(t *testing.T) {
+	f := newSpeedBillingPostgresFixture(t, 1000, 0, 0)
+	speedBillingNativeRedisFixture(t, f)
+	ctx := t.Context()
+	cfg := common.SpeedBillingConfigSnapshot()
+	cfg.MaxRetries = 1
+	require.NoError(t, common.SetSpeedBillingConfig(cfg))
+	bad := f.event("already-under-review", -10)
+	bad.Adjustment = true
+	payload, err := common.Marshal(bad)
+	require.NoError(t, err)
+	require.NoError(t, common.RDB.XAdd(ctx, &redis.XAddArgs{Stream: cfg.Stream + ":dead", Values: map[string]any{"event": payload}}).Err())
+	require.NoError(t, common.RDB.XGroupCreateMkStream(ctx, cfg.Stream, cfg.Group, "0").Err())
+	r := speedBillingRuntime{config: cfg}
+	attempts := 0
+	common.RDB.AddHook(&replayConsumerHook{run: func() {
+		read, readErr := common.RDB.XReadGroup(ctx, &redis.XReadGroupArgs{Group: cfg.Group, Consumer: cfg.Consumer, Streams: []string{cfg.Stream, ">"}, Count: 1, Block: -1}).Result()
+		require.NoError(t, readErr)
+		attempts++
+		r.flush([]speedBillingTicket{{id: read[0].Messages[0].ID, event: bad}})
+	}})
+	result, err := ReplayFailedSpeedBilling(ctx, 3)
+	require.NoError(t, err)
+	assert.Equal(t, SpeedBillingReplayResult{Replayed: 1, Remaining: 1}, result)
+	assert.Equal(t, 1, attempts)
+	assert.Zero(t, settledSpeedEvents(t, f.user.Id))
+}

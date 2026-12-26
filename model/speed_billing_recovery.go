@@ -109,8 +109,15 @@ func moveSpeedBillingDeadLetter(ctx context.Context, stream, id, payload string)
 func replayDeadLetters(ctx context.Context, limit int64, result *SpeedBillingReplayResult) error {
 	cfg := common.SpeedBillingConfigSnapshot()
 	dead, cursor := cfg.Stream+":dead", "-"
+	// A failed retry gets a new stream ID. Do not follow the moving tail or
+	// spend the rest of this replay on the same event again.
+	tail, err := common.RDB.XRevRangeN(ctx, dead, "+", "-", 1).Result()
+	if err != nil || len(tail) == 0 {
+		return err
+	}
+	lastID := tail[0].ID
 	for result.Replayed < limit {
-		messages, err := common.RDB.XRangeN(ctx, dead, cursor, "+", min(limit-result.Replayed, 200)).Result()
+		messages, err := common.RDB.XRangeN(ctx, dead, cursor, lastID, min(limit-result.Replayed, 200)).Result()
 		if err != nil {
 			return err
 		}
