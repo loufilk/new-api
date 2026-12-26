@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"github.com/QuantumNous/new-api/common"
+	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/model"
@@ -78,4 +80,49 @@ func TestAssignedGroupReportsEffectiveVisibilityExceptions(t *testing.T) {
 	assert.True(t, service.IsUserSelectableGroup("enterprise", "special"))
 	assert.True(t, service.IsUserSelectableGroup("legacy", "special"))
 	assert.False(t, service.IsUserSelectableGroup("default", "special"))
+}
+
+func TestGroupNoticeHTTPAuditAndRevocation(t *testing.T) {
+	if groupRenameControllerIsolatedProcess(t) {
+		return
+	}
+	db := setupGroupRenameControllerTest(t)
+	require.NoError(t, db.AutoMigrate(&model.UserGroupEntitlement{}, &model.UserGroupPricing{}))
+	require.NoError(t, db.Create(&model.Option{Key: "GroupRatio", Value: `{"default":1,"first":0.5,"second":1.5}`}).Error)
+	require.NoError(t, db.Create(&model.Option{Key: "UserUsableGroups", Value: `{"first":"First","second":"Second"}`}).Error)
+	read := func() map[string]model.GroupNotice {
+		c, w := newGroupRenameContext(t, "GET", "/api/option/groups", nil, 1)
+		GetGroupSettings(c)
+		require.Equal(t, 200, w.Code)
+		var result struct {
+			Data struct{ Notices map[string]model.GroupNotice }
+		}
+		require.NoError(t, common.Unmarshal(w.Body.Bytes(), &result))
+		require.NotNil(t, result.Data.Notices)
+		return result.Data.Notices
+	}
+	put := func(body map[string]any) int {
+		c, w := newGroupRenameContext(t, "PUT", "/api/option/groups/notice", body, 1)
+		PutGroupNotice(c)
+		return w.Code
+	}
+	require.Empty(t, read())
+	body := map[string]any{"level": "down", "group": "first", "message": "Scheduled maintenance", "suggest_group": "second"}
+	require.Equal(t, 200, put(body))
+	assert.Equal(t, model.GroupNotice{Level: "down", Message: "Scheduled maintenance", SuggestGroup: "second"}, read()["first"])
+	assert.Equal(t, 400, put(map[string]any{"group": "first", "level": "info"}))
+	assert.Equal(t, 400, put(map[string]any{"group": "first", "level": "info", "message": strings.Repeat("界", 241)}))
+	assert.Equal(t, "Scheduled maintenance", read()["first"].Message)
+	require.Equal(t, 200, put(map[string]any{"group": "first", "message": ""}))
+	assert.Empty(t, read())
+	var audits []model.AuditLog
+	require.NoError(t, db.Where("action = ?", "option.group_settings.notice").Order("id").Find(&audits).Error)
+	require.Len(t, audits, 2)
+	payload, err := common.Marshal(audits)
+	require.NoError(t, err)
+	assert.Contains(t, string(payload), `"cleared":true`)
+	assert.NotContains(t, string(payload), "Scheduled maintenance")
+	require.NoError(t, db.Model(&model.User{}).Where("id = ?", 990001).Update("role", common.RoleCommonUser).Error)
+	assert.Equal(t, 403, put(body))
+	assert.Empty(t, read())
 }
