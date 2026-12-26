@@ -84,13 +84,13 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 		Result: `{"renames":[{"from":"other-retired-name","to":"renamed"}]}`,
 	}).Error)
 	require.NoError(t, db.Create(&[]model.PerfMetric{
-		{Group: "public", ModelName: "a", BucketTs: hour + 60, RequestCount: 5, SuccessCount: 1, TtftSumMs: 200, TtftCount: 1},
-		{Group: "public", ModelName: "b", BucketTs: hour + 300, RequestCount: 7, SuccessCount: 6, TtftSumMs: 100, TtftCount: 2},
-		{Group: "public", ModelName: "a", BucketTs: hour - 3600, RequestCount: 4, SuccessCount: 0},
+		{Group: "public", ModelName: "a", BucketTs: hour + 60, RequestCount: 50, SuccessCount: 10, TtftSumMs: 2000, TtftCount: 10},
+		{Group: "public", ModelName: "b", BucketTs: hour + 300, RequestCount: 70, SuccessCount: 60, TtftSumMs: 1000, TtftCount: 20},
+		{Group: "public", ModelName: "a", BucketTs: hour - 3600, RequestCount: 40, SuccessCount: 0},
 		{Group: "public", ModelName: "a", BucketTs: hour - 24*3600, RequestCount: 100, SuccessCount: 100, TtftSumMs: 10000, TtftCount: 100},
 		{Group: "foreign", ModelName: "a", BucketTs: hour, RequestCount: 800, SuccessCount: 800, TtftSumMs: 800, TtftCount: 800},
 		{Group: "reserved", ModelName: "a", BucketTs: hour, RequestCount: 3, SuccessCount: 2, TtftSumMs: 200, TtftCount: 2},
-		{Group: "disabled", ModelName: "a", BucketTs: hour, RequestCount: 1, SuccessCount: 0, TtftSumMs: 0, TtftCount: 1},
+		{Group: "disabled", ModelName: "a", BucketTs: hour, RequestCount: 20, SuccessCount: 0, TtftSumMs: 0, TtftCount: 20},
 		{Group: "recycled", ModelName: "retired-observation", BucketTs: hour - 3600, RequestCount: 50, SuccessCount: 45},
 		{Group: "recycled", ModelName: "overlapping-observation", BucketTs: hour + 300, RequestCount: 50, SuccessCount: 50},
 		{Group: "recycled", ModelName: "new-observation", BucketTs: hour + 3600, RequestCount: 2, SuccessCount: 1},
@@ -154,16 +154,16 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 	assert.Equal(t, public.ObservedAt, public.WindowEnd)
 	assert.EqualValues(t, 0, public.WindowStart%3600)
 	assert.EqualValues(t, 3600, public.BucketSeconds)
-	assert.EqualValues(t, 16, public.RequestCount)
-	assert.EqualValues(t, 7, public.SuccessCount)
-	assert.EqualValues(t, 3, public.TtftCount)
+	assert.EqualValues(t, 160, public.RequestCount)
+	assert.EqualValues(t, 70, public.SuccessCount)
+	assert.EqualValues(t, 30, public.TtftCount)
 	require.NotNil(t, public.SuccessRate)
 	require.NotNil(t, public.AverageTtftMs)
 	require.NotNil(t, public.LatestBucketStart)
 	assert.EqualValues(t, 43.75, *public.SuccessRate)
 	assert.EqualValues(t, 100, *public.AverageTtftMs)
 	assert.EqualValues(t, hour, *public.LatestBucketStart)
-	assert.EqualValues(t, 12, public.Buckets[22].RequestCount)
+	assert.EqualValues(t, 120, public.Buckets[22].RequestCount)
 	require.NotNil(t, public.Buckets[21].SuccessRate)
 	assert.Zero(t, *public.Buckets[21].SuccessRate)
 	assert.Nil(t, public.Buckets[21].AverageTtftMs)
@@ -185,6 +185,10 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 
 	private := decode(do(ownerSession.AccessToken, "reserved"))
 	assert.EqualValues(t, 3, private.RequestCount)
+	assert.Equal(t, "low", private.Sample)
+	assert.Nil(t, private.SuccessRate)
+	assert.Nil(t, private.AverageTtftMs)
+	assert.Nil(t, private.CacheHitRate)
 	t.Run("ChannelStatusPublishesOnlyPublicAggregate", func(t *testing.T) {
 		show := func(token, group string) *httptest.ResponseRecorder {
 			return doPath(token, "/api/token/group-health?group="+url.QueryEscape(group)+"&view=channel-status")
@@ -246,12 +250,14 @@ func TestTokenGroupHealthPostgres(t *testing.T) {
 		require.Contains(t, first, "reserved")
 		require.NotNil(t, first["public"].Notice)
 		assert.Equal(t, "reserved", first["public"].Notice.SuggestGroup)
-		assert.Equal(t, "low", first["public"].Sample)
+		assert.Equal(t, "low", first["reserved"].Sample)
 		assert.True(t, first["public"].Available)
+		require.NotNil(t, first["public"].SuccessRate)
+		assert.Equal(t, 43.75, *first["public"].SuccessRate)
 		assert.False(t, first["disabled"].Available)
 		assert.False(t, first["recycled"].MetricsAvailable)
-		assert.Nil(t, first["public"].SuccessRate)
-		assert.Nil(t, first["public"].AverageTtftMs)
+		assert.Nil(t, first["reserved"].SuccessRate)
+		assert.Nil(t, first["reserved"].AverageTtftMs)
 		assert.Nil(t, first["empty"].Notice)
 		assert.Equal(t, "none", first["empty"].Sample)
 		require.NoError(t, db.Create(&model.PerfMetric{Group: "empty", ModelName: "a", BucketTs: hour, RequestCount: 25, SuccessCount: 20, TtftCount: 20, TtftSumMs: 800, CacheSampleCount: 20, CacheHitCount: 17}).Error)

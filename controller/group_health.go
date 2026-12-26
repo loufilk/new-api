@@ -2,7 +2,6 @@ package controller
 
 import (
 	"errors"
-	"math"
 	"net/http"
 	"time"
 
@@ -115,7 +114,7 @@ func GetTokenGroupHealth(c *gin.Context) {
 	}
 
 	var notice *model.GroupNotice
-	if n, found := notices[group]; found {
+	if n, found := notices[group]; found && (n.EndsAt == 0 || n.EndsAt > common.GetTimestamp()) {
 		if n.SuggestGroup != "" {
 			// Use the audience of this exact view, not the caller's broader rights.
 			_, listed := channelStatusPublicGroups()[n.SuggestGroup]
@@ -189,11 +188,13 @@ func channelStatusHealth(health groupHealthResponse) channelStatusHealthResponse
 		WindowStart: health.WindowStart, ObservedAt: health.ObservedAt, BucketSeconds: health.BucketSeconds,
 		Buckets: make([]channelStatusBucket, len(health.Buckets)),
 	}
+	data.Sample = "none"
 	if health.MetricsAvailable {
 		data.channelStatusMeasurement = channelStatusMeasurement{Sample: health.Sample, CacheHitRate: health.CacheHitRate, SuccessRate: health.SuccessRate, AverageTtftMs: health.AverageTtftMs}
 	}
 	for i, bucket := range health.Buckets {
 		data.Buckets[i].BucketStart = bucket.BucketStart
+		data.Buckets[i].Sample = "none"
 		if health.MetricsAvailable {
 			data.Buckets[i].channelStatusMeasurement = channelStatusMeasurement{Sample: bucket.Sample, CacheHitRate: bucket.CacheHitRate, SuccessRate: bucket.SuccessRate, AverageTtftMs: bucket.AverageTtftMs}
 		}
@@ -247,16 +248,7 @@ func authorizeTokenGroupHealth(c *gin.Context, userID int, group string, channel
 }
 
 func groupHealthMeasurementFromCounters(c model.GroupHealthCounters) groupHealthMeasurement {
-	data := groupHealthMeasurement{
-		Sample: sampleLevel(c.RequestCount), CacheHitRate: sampledHealth(c).CacheHitRate, RequestCount: c.RequestCount, SuccessCount: c.SuccessCount, TtftCount: c.TtftCount,
-	}
-	if c.RequestCount > 0 {
-		rate := math.Round(float64(c.SuccessCount)/float64(c.RequestCount)*10000) / 100
-		data.SuccessRate = &rate
-	}
-	if c.TtftCount > 0 {
-		average := math.Round(float64(c.TtftSumMs)/float64(c.TtftCount)*100) / 100
-		data.AverageTtftMs = &average
-	}
-	return data
+	sample := sampledHealth(c)
+	return groupHealthMeasurement{RequestCount: c.RequestCount, SuccessCount: c.SuccessCount, TtftCount: c.TtftCount,
+		Sample: sample.Sample, CacheHitRate: sample.CacheHitRate, SuccessRate: sample.SuccessRate, AverageTtftMs: sample.AverageTtftMs}
 }
