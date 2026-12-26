@@ -7,6 +7,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
+	"github.com/QuantumNous/new-api/pkg/privacy"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -23,27 +24,94 @@ type TokenRoutingMetric struct {
 	RequestCount   int64
 	SuccessCount   int64
 	TotalLatencyMs int64
+	// Diagnostic counters include upstream client errors excluded from route
+	// health. Store them on the same bucket, with the same retention policy.
+	ExcludedFailures     int64 `gorm:"not null;default:0" json:"-"`
+	LastFailureAt        int64 `gorm:"not null;default:0" json:"-"`
+	BalanceExhaustedAt   int64 `gorm:"not null;default:0" json:"-"`
+	FailureBalance       int64 `gorm:"not null;default:0" json:"-"`
+	FailureKeyQuota      int64 `gorm:"not null;default:0" json:"-"`
+	FailureKey           int64 `gorm:"not null;default:0" json:"-"`
+	FailureKeyRestricted int64 `gorm:"not null;default:0" json:"-"`
+	FailureModel         int64 `gorm:"not null;default:0" json:"-"`
+	FailureRateLimit     int64 `gorm:"not null;default:0" json:"-"`
+	FailureContext       int64 `gorm:"not null;default:0" json:"-"`
+	FailureContent       int64 `gorm:"not null;default:0" json:"-"`
+	FailureRequest       int64 `gorm:"not null;default:0" json:"-"`
+	FailureUpstream      int64 `gorm:"not null;default:0" json:"-"`
+	FailureTimeout       int64 `gorm:"not null;default:0" json:"-"`
+	FailureCanceled      int64 `gorm:"not null;default:0" json:"-"`
+	FailureOther         int64 `gorm:"not null;default:0" json:"-"`
 }
 
 func RecordTokenRoutingMetric(ctx context.Context, channelID int, modelName, group string, success bool, latency time.Duration) error {
+	return RecordChannelAttempt(ctx, channelID, modelName, group, success, false, latency, privacy.Failure{Kind: "other"})
+}
+
+// RecordChannelAttempt counts each attempted upstream once, regardless of
+// whether an end-user error log is enabled. Exclusions never enter ranking.
+func RecordChannelAttempt(ctx context.Context, channelID int, modelName, group string, success, excluded bool, latency time.Duration, failure privacy.Failure) error {
 	if channelID <= 0 || modelName == "" || group == "" || group == "auto" {
 		return nil
 	}
 	now := time.Now().Unix()
 	row := TokenRoutingMetric{ChannelID: channelID, ModelName: modelName, Group: group, BucketTs: now - now%1800, RequestCount: 1}
+	updates := map[string]any{}
+	if excluded {
+		row.RequestCount = 0
+		row.ExcludedFailures = 1
+		updates["excluded_failures"] = gorm.Expr("token_routing_metrics.excluded_failures + 1")
+	} else {
+		updates["request_count"] = gorm.Expr("token_routing_metrics.request_count + 1")
+	}
 	if success {
 		row.SuccessCount = 1
 		row.TotalLatencyMs = max(0, latency.Milliseconds())
+		updates["success_count"] = gorm.Expr("token_routing_metrics.success_count + 1")
+		updates["total_latency_ms"] = gorm.Expr("token_routing_metrics.total_latency_ms + ?", row.TotalLatencyMs)
+	} else {
+		switch failure.Kind {
+		case "balance":
+			row.FailureBalance = 1
+		case "key_quota":
+			row.FailureKeyQuota = 1
+		case "key":
+			row.FailureKey = 1
+		case "key_restricted":
+			row.FailureKeyRestricted = 1
+		case "model":
+			row.FailureModel = 1
+		case "rate_limit":
+			row.FailureRateLimit = 1
+		case "context":
+			row.FailureContext = 1
+		case "content":
+			row.FailureContent = 1
+		case "request":
+			row.FailureRequest = 1
+		case "upstream":
+			row.FailureUpstream = 1
+		case "timeout":
+			row.FailureTimeout = 1
+		case "canceled":
+			row.FailureCanceled = 1
+		default:
+			failure.Kind = "other"
+			row.FailureOther = 1
+		}
+		// Column names come exclusively from the fixed cases above.
+		column := "failure_" + failure.Kind
+		updates[column] = gorm.Expr("token_routing_metrics." + column + " + 1")
+		row.LastFailureAt = now
+		updates["last_failure_at"] = gorm.Expr("CASE WHEN token_routing_metrics.last_failure_at < ? THEN ? ELSE token_routing_metrics.last_failure_at END", now, now)
+		if failure.UpstreamBalanceExhausted {
+			row.BalanceExhaustedAt = now
+			updates["balance_exhausted_at"] = gorm.Expr("CASE WHEN token_routing_metrics.balance_exhausted_at < ? THEN ? ELSE token_routing_metrics.balance_exhausted_at END", now, now)
+		}
 	}
-	// This hook-free aggregate is one atomic upsert. An outer transaction only
-	// adds BEGIN/COMMIT round trips to the request's advisory observation.
 	return DB.WithContext(ctx).Session(&gorm.Session{SkipDefaultTransaction: true}).Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "channel_id"}, {Name: "model_name"}, {Name: "group"}, {Name: "bucket_ts"}},
-		DoUpdates: clause.Assignments(map[string]any{
-			"request_count":    gorm.Expr("token_routing_metrics.request_count + 1"),
-			"success_count":    gorm.Expr("token_routing_metrics.success_count + ?", row.SuccessCount),
-			"total_latency_ms": gorm.Expr("token_routing_metrics.total_latency_ms + ?", row.TotalLatencyMs),
-		}),
+		Columns:   []clause.Column{{Name: "channel_id"}, {Name: "model_name"}, {Name: "group"}, {Name: "bucket_ts"}},
+		DoUpdates: clause.Assignments(updates),
 	}).Create(&row).Error
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
+	"github.com/QuantumNous/new-api/pkg/privacy"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/perf_metrics_setting"
@@ -320,11 +321,20 @@ func recordTokenRoutingOutcome(c *gin.Context, info *relaycommon.RelayInfo, apiE
 	}
 	state.RoutingOutcomeRecorded = true
 	outcome := perfmetrics.ClassifyRelayOutcome(c.Request.Context(), info, apiErr)
-	if outcome == perfmetrics.OutcomeIgnored {
+	var failure privacy.Failure
+	if apiErr != nil {
+		source := RelayErrorSource(apiErr)
+		if outcome == perfmetrics.OutcomeIgnored && source == "local" {
+			return
+		}
+		failure = privacy.ClassifyFailure(source, string(apiErr.GetErrorCode()), apiErr.StatusCode, apiErr.Error())
+	} else if outcome == perfmetrics.OutcomeIgnored {
 		return
+	} else if outcome == perfmetrics.OutcomeFailure {
+		failure.Kind = "upstream"
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 100*time.Millisecond)
 	defer cancel()
 	// A failed observation must never change request delivery or financial state.
-	_ = model.RecordTokenRoutingMetric(ctx, state.AttemptChannelID, common.GetContextKeyString(c, constant.ContextKeyOriginalModel), state.SelectedGroup, outcome == perfmetrics.OutcomeSuccess, time.Since(state.AttemptStartedAt))
+	_ = model.RecordChannelAttempt(ctx, state.AttemptChannelID, common.GetContextKeyString(c, constant.ContextKeyOriginalModel), state.SelectedGroup, outcome == perfmetrics.OutcomeSuccess, outcome == perfmetrics.OutcomeIgnored, time.Since(state.AttemptStartedAt), failure)
 }

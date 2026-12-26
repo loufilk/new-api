@@ -237,3 +237,40 @@ func TestTokenRoutingPostgresBusinessRefusalDoesNotImproveHealth(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, stats)
 }
+
+func TestChannelFailuresSeparateCustomerAndRoutingSamples(t *testing.T) {
+	tokenRoutingFixture(t)
+	ch := tokenRoutingChannel(t, 94001, "route-a", 1)
+	c := tokenRoutingContext(false, false)
+	RequestPolicy(c).BeginAttempt(ch, "route-a")
+	MarkRequestPolicySuccess(c, nil)
+	for _, e := range []*types.NewAPIError{
+		types.WithProviderClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "thinking.signature: Field required"}, 400),
+		types.WithProviderOpenAIError(types.OpenAIError{Message: "用户额度不足", Code: "insufficient_user_quota"}, 403),
+		types.WithProviderOpenAIError(types.OpenAIError{Message: "upstream failed"}, 500),
+		types.WithProviderOpenAIError(types.OpenAIError{Message: "too many requests", Code: "rate_limit_error"}, 429),
+	} {
+		RequestPolicy(c).BeginAttempt(ch, "route-a")
+		RecordPolicyFailure(c, ch.Id, e, PolicyDecision{Action: "stop"})
+		RecordPolicyFailure(c, ch.Id, e, PolicyDecision{Action: "stop"})
+	}
+	now := time.Now().Unix()
+	data, err := model.ChannelFailures(t.Context(), now-3600, now)
+	require.NoError(t, err)
+	var summary model.ChannelFailureSummary
+	for _, item := range data {
+		if item.ChannelID == ch.Id {
+			summary = item
+		}
+	}
+	require.EqualValues(t, 5, summary.Requests)
+	require.EqualValues(t, 4, summary.Failures)
+	require.Equal(t, []model.FailureCount{{ErrorKind: "upstream", Count: 2}, {ErrorKind: "rate_limit", Count: 1}, {ErrorKind: "request", Count: 1}}, summary.TopErrors)
+	require.NotNil(t, summary.LastFailureAt)
+	require.True(t, summary.UpstreamBalanceExhausted)
+	health, err := model.GetTokenRoutingMetrics(t.Context(), "routing-fixture", []string{"route-a"})
+	require.NoError(t, err)
+	require.Len(t, health, 1)
+	require.EqualValues(t, 4, health[0].RequestCount, "a customer format error cannot lower routing health")
+	require.EqualValues(t, 1, health[0].SuccessCount)
+}
