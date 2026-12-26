@@ -1,0 +1,139 @@
+package controller
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/middleware"
+	"github.com/QuantumNous/new-api/model"
+	"github.com/gin-gonic/gin"
+)
+
+// GetGroupSettings returns every group with everything configured on it. Usage
+// counts are optional: a slow count must not block editing, so it becomes null.
+func GetGroupSettings(c *gin.Context) {
+	snapshot, err := model.ReadGroupSettings(c.Request.Context())
+	if err != nil {
+		groupCatalogError(c, err)
+		return
+	}
+	usage, err := model.ReadGroupUsage(c.Request.Context())
+	if err != nil {
+		common.SysError("group usage could not be counted: " + common.MaskSensitiveLogInfo(err.Error()))
+		usage = nil
+	}
+	common.ApiSuccess(c, gin.H{
+		"revision": snapshot.Revision, "groups": snapshot.Groups, "public_lines": snapshot.PublicLines, "usage": usage,
+	})
+}
+
+func GetGroupAccounts(c *gin.Context) {
+	accounts, truncated, err := model.ListGroupAccountRules(c.Request.Context())
+	if err != nil {
+		groupConfigReadFailure(c)
+		return
+	}
+	common.ApiSuccess(c, gin.H{
+		"accounts": accounts, "truncated": truncated, "personal_rates_enabled": model.UserGroupPricingEnabled(),
+	})
+}
+
+func PutGroupSettings(c *gin.Context) {
+	var request struct {
+		model.GroupSettings
+		Revision    *int64 `json:"revision"`
+		Create      bool   `json:"create"`
+		GrantUsers  []int  `json:"grant_users"`
+		RevokeUsers []int  `json:"revoke_users"`
+	}
+	if !decodeGroupSettings(c, &request) || !requireGroupRevision(c, request.Revision) {
+		return
+	}
+	action := "option.group_settings.update"
+	if request.Create {
+		action = "option.group_settings.create"
+	}
+	applyGroupSettings(c, action, map[string]any{
+		"group": request.Name, "ratio": request.Ratio, "access": request.Access,
+		"granted": len(request.GrantUsers), "revoked": len(request.RevokeUsers),
+	}, func(ctx context.Context, identity model.AuthSessionIdentity) (int64, error) {
+		return model.SaveGroupSettings(ctx, *request.Revision, model.GroupSettingsUpdate{
+			GroupSettings: request.GroupSettings, Create: request.Create,
+			GrantUsers: request.GrantUsers, RevokeUsers: request.RevokeUsers,
+		}, identity)
+	})
+}
+
+func PutGroupRates(c *gin.Context) {
+	var request struct {
+		Revision *int64             `json:"revision"`
+		Rates    map[string]float64 `json:"rates"`
+	}
+	if !decodeGroupSettings(c, &request) || !requireGroupRevision(c, request.Revision) {
+		return
+	}
+	applyGroupSettings(c, "option.group_settings.rates", map[string]any{"rates": request.Rates}, func(ctx context.Context, identity model.AuthSessionIdentity) (int64, error) {
+		return model.UpdateGroupRates(ctx, *request.Revision, request.Rates, identity)
+	})
+}
+
+func DeleteGroupSettings(c *gin.Context) {
+	name := c.Query("name")
+	revision, err := strconv.ParseInt(c.Query("revision"), 10, 64)
+	if err != nil {
+		groupSettingsError(c, model.ErrInvalidGroupSettings)
+		return
+	}
+	applyGroupSettings(c, "option.group_settings.delete", map[string]any{"group": name}, func(ctx context.Context, identity model.AuthSessionIdentity) (int64, error) {
+		return model.DeleteGroupSettings(ctx, revision, name, identity)
+	})
+}
+
+func decodeGroupSettings(c *gin.Context, target any) bool {
+	if err := common.DecodeJsonStrict(http.MaxBytesReader(c.Writer, c.Request.Body, 256*1024), target); err != nil {
+		groupSettingsError(c, model.ErrInvalidGroupSettings)
+		return false
+	}
+	return true
+}
+
+func requireGroupRevision(c *gin.Context, revision *int64) bool {
+	if revision == nil {
+		groupSettingsError(c, model.ErrInvalidGroupSettings)
+	}
+	return revision != nil
+}
+
+func applyGroupSettings(c *gin.Context, action string, audit map[string]any, apply func(context.Context, model.AuthSessionIdentity) (int64, error)) {
+	identity, ok := middleware.GetStepUpIdentity(c)
+	if !ok || identity.UserID != c.GetInt("id") {
+		groupCatalogError(c, model.ErrGroupRenamePermission)
+		return
+	}
+	revision, err := apply(c.Request.Context(), identity)
+	if err != nil {
+		groupSettingsError(c, err)
+		return
+	}
+	audit["revision"] = revision
+	recordManageAudit(c, action, audit)
+	common.ApiSuccess(c, gin.H{"revision": revision})
+}
+
+func groupSettingsError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, model.ErrGroupExists):
+		common.ApiErrorStatus(c, http.StatusConflict, common.NewMessage("A group with this ID already exists."), gin.H{"code": "GROUP_EXISTS"})
+	case errors.Is(err, model.ErrGroupMissing):
+		common.ApiErrorStatus(c, http.StatusConflict, common.NewMessage("This group no longer exists. Reload the page."), gin.H{"code": "GROUP_MISSING"})
+	case errors.Is(err, model.ErrGroupRenameReferencedGroup):
+		common.ApiErrorStatus(c, http.StatusConflict, common.NewMessage("This group is still used by accounts, API keys, channels, plans, plugins or personal rates. Move them to another group first."), gin.H{"code": "GROUP_IN_USE"})
+	case errors.Is(err, model.ErrInvalidGroupSettings):
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Check the group ID, rate and access setting."))
+	default:
+		groupCatalogError(c, err)
+	}
+}

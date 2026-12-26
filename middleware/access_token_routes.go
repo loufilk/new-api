@@ -293,6 +293,11 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/option/canvas-link/rotate-secret": accessTokenSessionRule,
 
 	// router/api-router.go: /api/option
+	"GET /api/option/groups":                                     accessTokenSessionRule,
+	"PUT /api/option/groups":                                     accessTokenSessionRule,
+	"DELETE /api/option/groups":                                  accessTokenSessionRule,
+	"PUT /api/option/groups/rates":                               accessTokenSessionRule,
+	"GET /api/option/groups/accounts":                            accessTokenSessionRule,
 	"GET /api/option/group-catalog/activity":                     accessTokenSessionRule,
 	"GET /api/option/group-catalog":                              accessTokenSessionRule,
 	"PATCH /api/option/group-catalog":                            accessTokenSessionRule,
