@@ -344,3 +344,21 @@ func TestShouldDisableChannelIgnoresLocalErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestDisableOnlyUpstreamFundingOrCredentialFailures(t *testing.T) {
+	previous := common.AutomaticDisableChannelEnabled
+	t.Cleanup(func() { common.AutomaticDisableChannelEnabled = previous })
+	provider := func(status int, code, message string) *types.NewAPIError {
+		return types.WithProviderOpenAIError(types.OpenAIError{Code: code, Message: message}, status)
+	}
+	failure := provider(403, "insufficient_user_quota", "用户额度不足，剩余额度 0")
+	common.AutomaticDisableChannelEnabled = false
+	assert.False(t, ShouldDisableChannel(failure))
+	common.AutomaticDisableChannelEnabled = true
+	assert.True(t, ShouldDisableChannel(failure))
+	assert.True(t, ShouldDisableChannel(provider(403, "", "用户额度不足")))
+	assert.True(t, ShouldDisableChannel(provider(403, "invalid_api_key", "revoked")))
+	assert.False(t, ShouldDisableChannel(provider(400, "invalid_request_error", "invalid text: Permission denied 用户额度不足")))
+	assert.False(t, ShouldDisableChannel(provider(429, "rate_limit_error", "Your credit balance is too low")))
+	assert.False(t, ShouldDisableChannel(types.NewErrorWithStatusCode(errors.New("用户额度不足"), types.ErrorCodeInsufficientUserQuota, 403)))
+}

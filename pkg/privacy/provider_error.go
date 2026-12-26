@@ -66,7 +66,7 @@ func providerText(c *gin.Context, raw, fallback string) string {
 }
 
 func projectProviderText(c *gin.Context, raw, fallback string, nativeClaude bool) string {
-	if c == nil || len(raw) > 4096 {
+	if c == nil || len(raw) > 4096 || UpstreamFundsFailure("", raw) || privateFundsDetail.MatchString(raw) {
 		return fallback
 	}
 	text := strings.TrimSpace(raw)
@@ -134,7 +134,7 @@ func restoreProviderFrame(c *gin.Context, raw, clean []byte) []byte {
 		}
 		typ := gjson.GetBytes(raw, path+"type").Str
 		code := gjson.GetBytes(raw, path+"code").Str
-		if projected, hide := a6Projection(c, msg.Str, typ, code, gjson.GetBytes(raw, "code").Str); hide {
+		if projected, hide := projectProviderFailure(c, msg.Str, typ, code, gjson.GetBytes(raw, "code").Str); hide {
 			// Keep flat Responses event names and sequence IDs intact.
 			if path != "" {
 				clean, _ = sjson.SetBytes(clean, path+"type", projected.Type)

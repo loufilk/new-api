@@ -27,10 +27,10 @@ func TestA6ProviderDiagnosticHidesLowCreditBalance(t *testing.T) {
 			require.NoError(t, err)
 			c, e := responseError(t, 400, string(body))
 			original := e.Error()
-			// A generic invalid_request_error from another provider keeps its diagnostic.
-			assert.Equal(t, message+" (request id: local-01)", privacy.ClientOpenAIError(c, e).Message)
-			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://api.a6api.vip")
+			// An operator funding failure is private on every provider.
 			want := "Service temporarily unavailable. Please try again later. (request id: local-01)"
+			assert.Equal(t, want, privacy.ClientOpenAIError(c, e).Message)
+			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://api.a6api.vip")
 			chat := privacy.ClientOpenAIError(c, e)
 			assert.Equal(t, "server_error", chat.Type)
 			assert.Equal(t, "server_error", chat.Code)
@@ -46,7 +46,7 @@ func TestA6ProviderDiagnosticHidesLowCreditBalance(t *testing.T) {
 			assert.Contains(t, privacy.ClientClaudeError(c, e).Message, message)
 			common.SetContextKey(c, constant.ContextKeyChannelTest, false)
 			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://other.example")
-			assert.Equal(t, message+" (request id: local-01)", privacy.ClientOpenAIError(c, e).Message)
+			assert.Equal(t, want, privacy.ClientOpenAIError(c, e).Message)
 		})
 	}
 }
@@ -192,8 +192,9 @@ func TestA6ProviderOuterClassificationDoesNotChangeNestedCode(t *testing.T) {
 		encoded, err := common.Marshal(e)
 		require.NoError(t, err)
 		require.NotContains(t, string(encoded), outer)
-		require.Equal(t, nested, privacy.ClientOpenAIError(c, e).Code)
-		require.Equal(t, nested, privacy.ClientClaudeError(c, e).Type)
+		require.Equal(t, "server_error", privacy.ClientOpenAIError(c, e).Code)
+		require.Equal(t, "api_error", privacy.ClientClaudeError(c, e).Type)
+		require.Equal(t, want, privacy.ClientClaudeError(c, e).Message)
 
 		common.SetContextKey(c, constant.ContextKeyUpstreamRequestOrigin, "https://api.a6api.vip")
 		common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)

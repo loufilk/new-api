@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -73,7 +74,8 @@ func ShouldDisableChannel(err *types.NewAPIError) bool {
 	// Errors new-api raised itself never do: the request may not have reached
 	// the upstream, and their message can carry client input that would
 	// otherwise match a disable keyword.
-	switch RelayErrorSource(err) {
+	source := RelayErrorSource(err)
+	switch source {
 	case "channel":
 		return true
 	case "local":
@@ -81,6 +83,39 @@ func ShouldDisableChannel(err *types.NewAPIError) bool {
 	}
 	if types.IsSkipRetryError(err) {
 		return false
+	}
+	// A validation error can quote arbitrary client fields, even an exact
+	// disable keyword. Require evidence of an upstream problem first.
+	if source != "upstream" {
+		return false
+	}
+	var inner *types.NewAPIError
+	if errors.As(err.Unwrap(), &inner) && inner != err {
+		return ShouldDisableChannel(inner)
+	}
+	code := strings.ToLower(string(err.GetErrorCode()))
+	switch code {
+	case "context_length_exceeded", "content_filter", "content_policy_violation", "prompt_blocked", "safety", "model_not_found", "rate_limit_exceeded", "rate_limit_error":
+		return false
+	}
+	switch err.StatusCode {
+	case 400, 405, 409, 413, 415, 422, 429, 499:
+		return false
+	case 401, 402, 403:
+		switch code {
+		case "invalid_api_key", "invalid_authentication", "api_key_expired", "api_key_invalid", "authentication_error", "insufficient_quota", "insufficient_user_quota", "billing_hard_limit_reached", "insufficient_balance", "token_quota_exhausted":
+			return true
+		}
+		message := strings.TrimSpace(err.ProviderMessage())
+		if message == "" {
+			message = strings.TrimSpace(err.Error())
+		}
+		if strings.HasPrefix(message, "用户额度不足") || strings.HasPrefix(message, "账户余额不足") || strings.HasPrefix(message, "余额不足") {
+			return true
+		}
+		if code == "invalid_request_error" || code == "invalid_request" {
+			return false
+		}
 	}
 	if operation_setting.ShouldDisableByStatusCode(err.StatusCode) {
 		return true

@@ -62,6 +62,7 @@ func sanitizeClickHouseLikePattern(input string) (string, error) {
 }
 
 type Log struct {
+	ErrorKind         string `json:"error_kind,omitempty" gorm:"-"`
 	Id                int    `json:"id" gorm:"index:idx_created_at_id,priority:2;index:idx_user_id_id,priority:2"`
 	UserId            int    `json:"user_id" gorm:"index;index:idx_user_id_id,priority:1"`
 	CreatedAt         int64  `json:"created_at" gorm:"bigint;index:idx_created_at_id,priority:1;index:idx_created_at_type"`
@@ -150,6 +151,7 @@ func assignDisplayLogIds(logs []*Log, startIdx int) {
 
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
+		logs[i].ErrorKind = logs[i].failureKind()
 		logs[i].ChannelName = ""
 		logs[i].ChannelId = 0
 		logs[i].UpstreamRequestId = ""
@@ -157,6 +159,48 @@ func formatUserLogs(logs []*Log, startIdx int) {
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityUser)
 	}
 	assignDisplayLogIds(logs, startIdx)
+}
+
+// Read codes before user projection strips provider diagnostics. Old
+// records need no backfill and never expose their free-form reason.
+func (log *Log) failureKind() string {
+	if log == nil || log.Type != LogTypeError {
+		return ""
+	}
+	var fields struct {
+		Status int    `json:"status_code"`
+		Code   string `json:"error_code"`
+		Type   string `json:"error_type"`
+		Admin  struct {
+			Code string `json:"error_code"`
+		} `json:"admin_info"`
+	}
+	_ = common.UnmarshalJsonStr(log.Other, &fields)
+	code := fields.Code
+	if code == "" {
+		code = fields.Admin.Code
+	}
+	if code == "" {
+		code = fields.Type
+	}
+	source := "local"
+	switch fields.Type {
+	case "openai_error", "claude_error", "gemini_error":
+		source = "upstream"
+	case "new_api_error":
+		switch code {
+		case "bad_response_status_code", "bad_response_body", "bad_response", "read_response_body_failed", "do_request_failed":
+			source = "upstream"
+		}
+	default:
+		if log.ChannelId > 0 {
+			source = "upstream"
+		}
+	}
+	if strings.HasPrefix(code, "channel:") || log.ChannelId > 0 && strings.Contains(log.Content, "用户额度不足") {
+		source = "upstream"
+	}
+	return privacy.ClassifyFailure(source, code, fields.Status, log.Content).Kind
 }
 
 // formatUserLogContent replaces stored error diagnostics with the generic
@@ -181,6 +225,7 @@ func formatUserLogContent(log *Log) string {
 // admin_info. Root callers must not pass their results through this formatter.
 func FormatAdminLogs(logs []*Log) {
 	for i := range logs {
+		logs[i].ErrorKind = logs[i].failureKind()
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityAdmin)
 	}
 }
@@ -189,6 +234,7 @@ func FormatAdminLogs(logs []*Log) {
 // without removing root-only diagnostics.
 func FormatRootLogs(logs []*Log) {
 	for i := range logs {
+		logs[i].ErrorKind = logs[i].failureKind()
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityRoot)
 	}
 }

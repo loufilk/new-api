@@ -358,3 +358,19 @@ func TestFormatUserLogsKeepsConsumeContent(t *testing.T) {
 	formatUserLogs(stored, 0)
 	assert.Equal(t, "模型倍率 1.00，分组倍率 1.00, 钱包扣费 100", stored[0].Content)
 }
+
+func TestUserLogsDistinguishUpstreamAndOwnerBalance(t *testing.T) {
+	logs := []*Log{
+		{Type: LogTypeError, ChannelId: 266, Content: "用户额度不足，剩余额度 123.45", Other: `{"error_type":"openai_error","status_code":403,"admin_info":{"error_code":"insufficient_user_quota"}}`},
+		{Type: LogTypeError, ChannelId: 266, Other: `{"error_type":"new_api_error","status_code":403,"error_code":"insufficient_user_quota"}`},
+		{Type: LogTypeError, ChannelId: 195, Content: "thinking.signature: Field required", Other: `{"error_type":"claude_error","status_code":400}`},
+	}
+	formatUserLogs(logs, 0)
+	assert.Equal(t, "upstream", logs[0].ErrorKind)
+	assert.Equal(t, "balance", logs[1].ErrorKind)
+	assert.Equal(t, "request", logs[2].ErrorKind)
+	b, err := common.Marshal(logs)
+	require.NoError(t, err)
+	assert.NotContains(t, string(b), "123.45")
+	assert.NotContains(t, string(b), "admin_info")
+}

@@ -29,6 +29,8 @@ func TestClassifyRelayOutcome(t *testing.T) {
 		want Outcome
 	}{
 		{"success", context.Background(), nil, OutcomeSuccess},
+		{"history lacks thinking signature", context.Background(), types.WithProviderClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "messages.1.content.0.thinking.signature: Field required"}, 400), OutcomeIgnored},
+		{"adaptive thinking required", context.Background(), types.WithProviderClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "requires adaptive thinking"}, 400), OutcomeIgnored},
 		{"upstream bad request", context.Background(), types.InitOpenAIError("unknown", 400), OutcomeIgnored},
 		{"upstream credentials returned as 400", context.Background(), types.InitOpenAIError("invalid_api_key", 400), OutcomeFailure},
 		{"wrapped credentials keep their cause", context.Background(), types.NewErrorWithStatusCode(types.InitOpenAIError("invalid_api_key", 400), types.ErrorCodeInvalidRequest, 400), OutcomeFailure},

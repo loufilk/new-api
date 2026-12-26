@@ -19,7 +19,7 @@ func ClientOpenAIError(c *gin.Context, apiErr *types.NewAPIError) types.OpenAIEr
 		return source
 	}
 	if apiErr.ProviderMessage() != "" {
-		if projected, ok := a6Projection(c, apiErr.ProviderMessage(), source.Type, string(apiErr.GetErrorCode()), apiErr.ProviderCodeHint(), apiErr.ProviderOuterCode()); ok {
+		if projected, ok := projectProviderFailure(c, apiErr.ProviderMessage(), source.Type, string(apiErr.GetErrorCode()), apiErr.ProviderCodeHint(), apiErr.ProviderOuterCode()); ok {
 			return projected
 		}
 	}
@@ -53,7 +53,7 @@ func clientClaudeError(c *gin.Context, apiErr *types.NewAPIError, native bool) t
 		return source
 	}
 	if apiErr.ProviderMessage() != "" {
-		if projected, ok := a6Projection(c, apiErr.ProviderMessage(), source.Type, string(apiErr.GetErrorCode()), apiErr.ProviderCodeHint(), apiErr.ProviderOuterCode()); ok {
+		if projected, ok := projectProviderFailure(c, apiErr.ProviderMessage(), source.Type, string(apiErr.GetErrorCode()), apiErr.ProviderCodeHint(), apiErr.ProviderOuterCode()); ok {
 			typ := projected.Type
 			if typ == "server_error" {
 				typ = "api_error"
