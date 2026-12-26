@@ -282,7 +282,45 @@ func responsesInputItemToChatMessages(ctx context.Context, item map[string]any, 
 	if err != nil {
 		return nil, nil, err
 	}
+	// Commentary can separate calls in a single Responses tool batch. Chat
+	// requires their results to follow one assistant message directly.
+	if role == "assistant" && len(messages) > 0 {
+		last := &messages[len(messages)-1]
+		if last.Role == "assistant" && len(last.ToolCalls) > 0 {
+			last.Content = appendAssistantCommentary(last.Content, content)
+			return messages, nil, nil
+		}
+	}
 	return append(messages, dto.Message{Role: role, Content: content}), nil, nil
+}
+
+func appendAssistantCommentary(previous, next any) any {
+	if previous == nil || previous == "" {
+		return next
+	}
+	if next == nil || next == "" {
+		return previous
+	}
+	left, leftText := previous.(string)
+	right, rightText := next.(string)
+	if leftText && rightText {
+		var combined strings.Builder
+		combined.WriteString(left)
+		appendSeparatedText(&combined, right)
+		return combined.String()
+	}
+	var parts []any
+	for _, content := range []any{previous, next} {
+		switch value := content.(type) {
+		case string:
+			parts = append(parts, map[string]any{"type": dto.ContentTypeText, "text": value})
+		case []any:
+			parts = append(parts, value...)
+		default:
+			parts = append(parts, value)
+		}
+	}
+	return parts
 }
 
 func responsesInputContentToChatContent(ctx context.Context, content any) (any, error) {

@@ -687,3 +687,49 @@ func TestResponsesReasoningThatChatCannotCarryIsDropped(t *testing.T) {
 	assert.NotContains(t, string(encoded), "opaque")
 	assert.NotContains(t, string(encoded), "between results")
 }
+
+func TestResponsesParallelCallsPreserveInterleavedCommentary(t *testing.T) {
+	got, err := ResponsesRequestToChatCompletionsRequest(context.Background(), &dto.OpenAIResponsesRequest{Model: "test-model", Input: []byte(`[
+ {"role":"user","content":"check two files"},
+ {"type":"reasoning","summary":[{"type":"summary_text","text":"plan"}]},
+ {"type":"function_call","call_id":"a","name":"read_file","arguments":"{}"},
+ {"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"Checking the second file"}]},
+ {"type":"function_call","call_id":"b","name":"read_file","arguments":"{}"},
+ {"type":"function_call_output","call_id":"a","output":"one"},
+ {"type":"function_call_output","call_id":"b","output":"two"}
+ ]`)})
+	require.NoError(t, err)
+	require.Len(t, got.Messages, 4)
+	assistant := got.Messages[1]
+	assert.Equal(t, "assistant", assistant.Role)
+	assert.Equal(t, "plan", assistant.GetReasoningContent())
+	assert.Equal(t, "Checking the second file", assistant.StringContent())
+	calls := assistant.ParseToolCalls()
+	require.Len(t, calls, 2)
+	for i, id := range []string{"a", "b"} {
+		assert.Equal(t, id, calls[i].ID)
+		assert.Equal(t, "tool", got.Messages[i+2].Role)
+		assert.Equal(t, id, got.Messages[i+2].ToolCallId)
+	}
+}
+
+func TestResponsesCommentaryStaysWithinItsToolTurn(t *testing.T) {
+	got, err := ResponsesRequestToChatCompletionsRequest(context.Background(), &dto.OpenAIResponsesRequest{Model: "test-model", Input: []byte(`[
+		{"role":"assistant","content":"First"},
+		{"type":"function_call","call_id":"a","name":"read_file","arguments":"{}"},
+		{"role":"assistant","content":"Second"},
+		{"type":"custom_tool_call","call_id":"b","name":"read","input":"data"},
+		{"type":"function_call_output","call_id":"a","output":"one"},
+		{"type":"custom_tool_call_output","call_id":"b","output":"two"},
+		{"role":"assistant","content":"Done"},
+		{"role":"user","content":"Continue"},
+		{"type":"function_call","call_id":"c","name":"other","arguments":"{}"}
+	]`)})
+	require.NoError(t, err)
+	require.Len(t, got.Messages, 6)
+	assert.Equal(t, "First\n\nSecond", got.Messages[0].StringContent())
+	assert.Len(t, got.Messages[0].ParseToolCalls(), 2)
+	assert.Equal(t, "Done", got.Messages[3].StringContent())
+	assert.Equal(t, "user", got.Messages[4].Role)
+	assert.Len(t, got.Messages[5].ParseToolCalls(), 1)
+}
