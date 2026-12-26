@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -109,9 +110,9 @@ func GetLatestSyncRevisions() (map[string]int64, error) {
 
 // PendingSyncTaskTypes returns the types that have sync tasks not every node
 // has applied yet.
-func PendingSyncTaskTypes() ([]string, error) {
+func PendingSyncTaskTypes(ctx context.Context) ([]string, error) {
 	var types []string
-	if err := DB.Model(&SystemTask{}).Where("status = ?", SystemTaskStatusPending).Distinct().Pluck("type", &types).Error; err != nil {
+	if err := DB.WithContext(ctx).Model(&SystemTask{}).Where("status = ?", SystemTaskStatusPending).Distinct().Pluck("type", &types).Error; err != nil {
 		return nil, err
 	}
 	return slices.DeleteFunc(types, func(taskType string) bool {
@@ -122,12 +123,12 @@ func PendingSyncTaskTypes() ([]string, error) {
 
 // FinishSyncTasks marks the pending sync tasks of taskType up to throughID as
 // applied by every node, with their final state.
-func FinishSyncTasks(taskType string, throughID int64, state any) error {
+func FinishSyncTasks(ctx context.Context, taskType string, throughID int64, state any) error {
 	stateText, err := marshalSystemTaskJSON(state)
 	if err != nil {
 		return err
 	}
-	return DB.Model(&SystemTask{}).
+	return DB.WithContext(ctx).Model(&SystemTask{}).
 		Where("type = ? AND status = ? AND id <= ?", taskType, SystemTaskStatusPending, throughID).
 		Updates(map[string]any{
 			"status":     SystemTaskStatusSucceeded,
@@ -140,7 +141,7 @@ func FinishSyncTasks(taskType string, throughID int64, state any) error {
 // UpdateSyncTaskProgress records on a pending sync task how many nodes have
 // applied it and why the others have not. It writes nothing when both are
 // unchanged.
-func UpdateSyncTaskProgress(task *SystemTask, state any, errorMessage string) error {
+func UpdateSyncTaskProgress(ctx context.Context, task *SystemTask, state any, errorMessage string) error {
 	stateText, err := marshalSystemTaskJSON(state)
 	if err != nil {
 		return err
@@ -148,7 +149,7 @@ func UpdateSyncTaskProgress(task *SystemTask, state any, errorMessage string) er
 	if stateText == task.State && errorMessage == task.Error {
 		return nil
 	}
-	return DB.Model(&SystemTask{}).
+	return DB.WithContext(ctx).Model(&SystemTask{}).
 		Where("id = ? AND status = ?", task.ID, SystemTaskStatusPending).
 		Updates(map[string]any{
 			"state":      stateText,

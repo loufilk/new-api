@@ -342,8 +342,12 @@ func GetLatestSystemTaskIDsContext(ctx context.Context, taskTypes []string) (map
 }
 
 func GetLatestSystemTasks(taskTypes []string) (map[string]*SystemTask, error) {
+	return GetLatestSystemTasksContext(context.Background(), taskTypes)
+}
+
+func GetLatestSystemTasksContext(ctx context.Context, taskTypes []string) (map[string]*SystemTask, error) {
 	tasksByType := map[string]*SystemTask{}
-	latestIDs, err := GetLatestSystemTaskIDs(taskTypes)
+	latestIDs, err := GetLatestSystemTaskIDsContext(ctx, taskTypes)
 	if err != nil || len(latestIDs) == 0 {
 		return tasksByType, err
 	}
@@ -352,7 +356,7 @@ func GetLatestSystemTasks(taskTypes []string) (map[string]*SystemTask, error) {
 		ids = append(ids, id)
 	}
 	var tasks []*SystemTask
-	if err := DB.Where("id IN ?", ids).Find(&tasks).Error; err != nil {
+	if err := DB.WithContext(ctx).Where("id IN ?", ids).Find(&tasks).Error; err != nil {
 		return nil, err
 	}
 	for _, task := range tasks {

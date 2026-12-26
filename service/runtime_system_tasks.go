@@ -59,6 +59,13 @@ func RunSystemTaskRunner(schedule, work context.Context) {
 				runWithLeaseHeartbeatContext(work, task, runnerID, func(ctx context.Context) { handler.Run(ctx, task, runnerID) })
 			}()
 		})
+		// Sync tasks have no claim handler. Complete acknowledged revisions even
+		// when there are no ordinary tasks for this worker to dispatch.
+		if schedule.Err() == nil {
+			ctx, cancel := context.WithTimeout(schedule, systemTaskRunnerIdleInterval)
+			defer cancel()
+			finishAppliedSyncTasksContext(ctx)
+		}
 	}
 	runPass()
 	for {

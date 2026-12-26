@@ -371,22 +371,26 @@ func GetNodeSyncStatus() (NodeSyncStatus, error) {
 // waiting shows how many of those nodes have applied it, and the error of each
 // node whose reload fails.
 func finishAppliedSyncTasks() {
-	taskTypes, err := model.PendingSyncTaskTypes()
+	finishAppliedSyncTasksContext(context.Background())
+}
+
+func finishAppliedSyncTasksContext(ctx context.Context) {
+	taskTypes, err := model.PendingSyncTaskTypes(ctx)
 	if err != nil {
-		logger.LogWarn(context.Background(), common.LogText("sync task query failed: %v", err))
+		logger.LogWarn(ctx, common.LogText("sync task query failed: %v", err))
 		return
 	}
 	if len(taskTypes) == 0 {
 		return
 	}
-	instances, err := model.ListSystemInstances()
+	instances, err := model.ListSystemInstancesContext(ctx)
 	if err != nil {
-		logger.LogWarn(context.Background(), common.LogText("sync task query failed: %v", err))
+		logger.LogWarn(ctx, common.LogText("sync task query failed: %v", err))
 		return
 	}
-	newest, err := model.GetLatestSystemTasks(taskTypes)
+	newest, err := model.GetLatestSystemTasksContext(ctx, taskTypes)
 	if err != nil {
-		logger.LogWarn(context.Background(), common.LogText("sync task query failed: %v", err))
+		logger.LogWarn(ctx, common.LogText("sync task query failed: %v", err))
 		return
 	}
 	now := common.GetTimestamp()
@@ -433,8 +437,8 @@ func finishAppliedSyncTasks() {
 			throughID = slices.Min(revisions)
 		}
 		if throughID > 0 {
-			if err := model.FinishSyncTasks(taskType, throughID, SystemTaskProgress{Total: total, Processed: total, Progress: 100}); err != nil {
-				logger.LogWarn(context.Background(), common.LogText("sync task update failed: type=%s err=%v", taskType, err))
+			if err := model.FinishSyncTasks(ctx, taskType, throughID, SystemTaskProgress{Total: total, Processed: total, Progress: 100}); err != nil {
+				logger.LogWarn(ctx, common.LogText("sync task update failed: type=%s err=%v", taskType, err))
 				continue
 			}
 		}
@@ -448,8 +452,8 @@ func finishAppliedSyncTasks() {
 			}
 		}
 		progress := SystemTaskProgress{Total: total, Processed: processed, Progress: processed * 100 / total}
-		if err := model.UpdateSyncTaskProgress(task, progress, strings.Join(failures, "; ")); err != nil {
-			logger.LogWarn(context.Background(), common.LogText("sync task update failed: type=%s err=%v", taskType, err))
+		if err := model.UpdateSyncTaskProgress(ctx, task, progress, strings.Join(failures, "; ")); err != nil {
+			logger.LogWarn(ctx, common.LogText("sync task update failed: type=%s err=%v", taskType, err))
 		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
@@ -424,4 +425,40 @@ func TestNodeSyncCapsWhatTheRegistryRowCarries(t *testing.T) {
 	for _, message := range state.Errors {
 		assert.Equal(t, 300, utf8.RuneCountInString(message))
 	}
+}
+
+func TestRuntimeMasterCompletesAcknowledgedSyncBacklog(t *testing.T) {
+	db := useNodeSync(t)
+	require.NoError(t, db.AutoMigrate(&model.SystemTaskLock{}))
+	t.Cleanup(func() { require.NoError(t, db.Migrator().DropTable(&model.SystemTaskLock{})) })
+	withSystemTaskRegistry(t)
+	oldMaster := common.IsMasterNode
+	common.IsMasterNode = true
+	t.Cleanup(func() { common.IsMasterNode = oldMaster })
+
+	now := common.GetTimestamp()
+	states := map[string]NodeSyncTopicState{}
+	for _, topic := range []string{model.SyncTopicChannels, model.SyncTopicOptions, model.SyncTopicAuthz, model.SyncTopicPlugins} {
+		model.BumpSyncTopic(topic)
+		model.BumpSyncTopic(topic)
+		states[topic] = NodeSyncTopicState{Revision: storedSyncTopics(t)[topic], AppliedAt: now}
+		require.Positive(t, states[topic].Revision)
+	}
+	require.NoError(t, model.UpsertSystemInstance("gateway", map[string]any{"sync": states}, now, now))
+	model.BumpSyncTopic(model.SyncTopicChannels)
+	schedule, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		RunSystemTaskRunner(schedule, t.Context())
+	}()
+	defer func() { cancel(); <-done }()
+	require.Eventually(t, func() bool {
+		var completed int64
+		return db.Model(&model.SystemTask{}).Where("status = ?", model.SystemTaskStatusSucceeded).Count(&completed).Error == nil && completed == 8
+	}, 4*time.Second, 20*time.Millisecond)
+	var pending []model.SystemTask
+	require.NoError(t, db.Where("status = ?", model.SystemTaskStatusPending).Find(&pending).Error)
+	require.Len(t, pending, 1)
+	assert.Greater(t, pending[0].ID, states[model.SyncTopicChannels].Revision)
 }
