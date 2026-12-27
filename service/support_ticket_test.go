@@ -125,3 +125,48 @@ func TestSupportTicketValidationRejectsInvalidInput(t *testing.T) {
 	_, err = SetSupportTicketStatus(1, "unknown")
 	require.ErrorIs(t, err, ErrSupportTicketInvalidStatus)
 }
+
+func TestSupportWithdrawalClassificationAndLimits(t *testing.T) {
+	useSupportTicketTestDB(t)
+	db := model.DB
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.ReferralCommission{}, &model.AgentSimpleAccount{}))
+	user := model.User{Username: "support-payout", AffCode: "support-payout", Status: common.UserStatusEnabled, AffQuota: 10_000_000}
+	require.NoError(t, db.Create(&user).Error)
+	contact := ""
+	request := SupportTicketCreateInput{Subject: "My edited subject", Message: "Please check", Category: "withdrawal", ContactEmail: &contact, RequestID: "26a67e09-278f-4d45-90a5-65797fe7d759"}
+	held := model.ReferralCommission{UserId: user.Id, SourceUserId: user.Id + 1, ReferenceType: model.ReferralReferenceTopUp, ReferenceId: "hold-test", RewardQuota: 5_000_000, PaidQuota: 100_000_000, Status: model.ReferralCommissionStatusFrozen, MaturesAt: common.GetTimestamp() + 7200}
+	require.NoError(t, db.Create(&held).Error)
+	_, err := CreateSupportTicketWithOptions(user.Id, request)
+	require.ErrorIs(t, err, model.ErrSupportWithdrawalMinimum)
+	account := model.AgentSimpleAccount{AgentUserID: user.Id, Status: model.AgentSimpleStatusActive, Version: 1, PaymentAvailableQuota: 6_000_000, PaymentTotalQuota: 6_000_000, CreditLimitQuota: 2_000_000, CreditOutstandingQuota: 2_000_000}
+	require.NoError(t, db.Create(&account).Error)
+	_, err = CreateSupportTicketWithOptions(user.Id, request)
+	require.ErrorIs(t, err, model.ErrSupportWithdrawalMinimum, "pay off debt before counting the minimum")
+	require.NoError(t, db.Model(&account).Update("credit_outstanding_quota", 1_000_000).Error)
+	opened, err := CreateSupportTicketWithOptions(user.Id, request)
+	require.NoError(t, err)
+	assert.Equal(t, "withdrawal", opened.Ticket.Category)
+	require.NoError(t, db.First(&account, user.Id).Error)
+	assert.EqualValues(t, 6_000_000, account.PaymentAvailableQuota)
+	assert.EqualValues(t, 1_000_000, account.CreditOutstandingQuota)
+	require.NoError(t, db.First(&user, user.Id).Error)
+	assert.Equal(t, 10_000_000, user.AffQuota)
+	posted := request
+	posted.Category = "withdrawal_recorded"
+	_, err = CreateSupportTicketWithOptions(user.Id, posted)
+	require.ErrorIs(t, err, ErrSupportTicketInvalidInput)
+	_, err = CreateSupportTicketWithOptions(user.Id, SupportTicketCreateInput{Subject: "#withdrawal", Category: "billing", Message: "A normal question", ContactEmail: &contact})
+	require.NoError(t, err)
+	page, err := ListFilteredSupportTickets(user.Id, model.SupportTicketFilter{AdminView: true, Category: "withdrawal", Status: "processing"}, 0, 5)
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+	assert.Equal(t, opened.Ticket.ID, page.Items[0].ID)
+	assert.EqualValues(t, 1, page.Total)
+	other, err := ListFilteredSupportTickets(user.Id+1, model.SupportTicketFilter{Category: "withdrawal"}, 0, 5)
+	require.NoError(t, err)
+	assert.Empty(t, other.Items)
+	require.NoError(t, db.Model(&user).Update("aff_quota", 0).Error)
+	replay, err := CreateSupportTicketWithOptions(user.Id, request)
+	require.NoError(t, err)
+	assert.Equal(t, opened.Ticket.ID, replay.Ticket.ID, "a retry must not become a second application")
+}

@@ -341,3 +341,104 @@ func TestAgentSimpleExitSettleAllPreservesSubCentQuota(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, record.ID, replay.ID)
 }
+
+func TestSupportWithdrawalRecordingIsBoundToOneOpenTicket(t *testing.T) {
+	root, owner := simpleAccountingFixture(t)
+	require.NoError(t, DB.AutoMigrate(&SupportTicket{}))
+	const starting = 31_000_000
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", owner.UserID).Update("aff_quota", starting).Error)
+	ticket := SupportTicket{UserID: owner.UserID, Subject: "Manually edited title", Category: "withdrawal", Status: SupportTicketStatusProcessing, AdminUnread: true}
+	require.NoError(t, DB.Create(&ticket).Error)
+	t.Cleanup(func() { DB.Delete(&SupportTicket{}, ticket.ID) })
+	prepare := func(key string, confirmed bool) AgentSimpleWithdrawalRequest {
+		body, err := common.Marshal(map[string]any{"user_id": owner.UserID, "request_id": key, "referral_quota": 10_000_000, "ticket_id": ticket.ID, "manual_payment_confirmed": confirmed, "reason": "Confirmed by staff", "evidence": "Manual receipt"})
+		require.NoError(t, err)
+		var request AgentSimpleWithdrawalRequest
+		require.NoError(t, common.Unmarshal(body, &request))
+		return request
+	}
+	_, err := RecordAgentSimpleWithdrawal(root, prepare("test-unconfirmed-ticket", false))
+	require.Error(t, err, "an unconfirmed ticket must not cause a deduction")
+	for _, tc := range []struct {
+		name     string
+		owner    int
+		category string
+		status   string
+	}{
+		{"ordinary", owner.UserID, "billing", SupportTicketStatusProcessing},
+		{"closed", owner.UserID, "withdrawal", SupportTicketStatusResolved},
+		{"waiting", owner.UserID, "withdrawal", SupportTicketStatusAwaitingUser},
+		{"foreign", root.UserID, "withdrawal", SupportTicketStatusProcessing},
+		{"recorded", owner.UserID, "withdrawal_recorded", SupportTicketStatusProcessing},
+	} {
+		require.NoError(t, DB.Model(&ticket).Updates(map[string]any{"user_id": tc.owner, "category": tc.category, "status": tc.status, "subject": "#withdrawal"}).Error)
+		_, err := RecordAgentSimpleWithdrawal(root, prepare("ticket-attempt-"+tc.name, true))
+		require.Error(t, err, tc.name)
+		assert.Equal(t, starting, getUserBalances(t, owner.UserID).AffQuota)
+	}
+	require.NoError(t, DB.Model(&ticket).Updates(map[string]any{"category": "withdrawal", "subject": "Different subject"}).Error)
+	req := prepare("ticket-confirmed-record", true)
+	_, err = RecordAgentSimpleWithdrawal(owner, req)
+	require.ErrorIs(t, err, ErrAgentSimplePermission)
+	tooHigh := prepare("ticket-refused-withdrawal", true)
+	tooHigh.ReferralQuota = starting + 1
+	_, err = RecordAgentSimpleWithdrawal(root, tooHigh)
+	require.ErrorIs(t, err, ErrAgentSimpleInsufficient)
+	require.NoError(t, DB.First(&ticket, ticket.ID).Error)
+	assert.Equal(t, "withdrawal", ticket.Category, "a refused record leaves the request pending")
+	result, err := RecordAgentSimpleWithdrawal(root, req)
+	require.NoError(t, err)
+	require.NoError(t, DB.First(&ticket, ticket.ID).Error)
+	assert.Equal(t, "withdrawal_recorded", ticket.Category)
+	assert.Equal(t, SupportTicketStatusProcessing, ticket.Status, "an operator still needs to reply")
+	assert.True(t, ticket.AdminUnread)
+	replay, err := RecordAgentSimpleWithdrawal(root, req)
+	require.NoError(t, err)
+	assert.Equal(t, result.ID, replay.ID)
+	assert.Equal(t, starting-10_000_000, getUserBalances(t, owner.UserID).AffQuota)
+	// Even after the monthly window rolls over, the same paid ticket cannot be reused.
+	require.NoError(t, DB.Exec("UPDATE agent_simple_payment_withdrawals SET created_at = ? WHERE id = ?", 1, result.ID).Error)
+	_, err = RecordAgentSimpleWithdrawal(root, prepare("ticket-second-record", true))
+	require.ErrorIs(t, err, ErrAgentSimpleConflict)
+	assert.Equal(t, starting-10_000_000, getUserBalances(t, owner.UserID).AffQuota)
+}
+
+func TestWithdrawalTicketConcurrentRecordingPostgres(t *testing.T) {
+	root, owner := simpleAccountingFixture(t)
+	require.NoError(t, DB.AutoMigrate(&SupportTicket{}))
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", owner.UserID).Update("aff_quota", 40_000_000).Error)
+	other := User{Username: "withdrawal-second-reviewer", AffCode: "wd-second-reviewer", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AuthVersion: 1}
+	require.NoError(t, DB.Create(&other).Error)
+	second := agentSimpleIdentity(t, other.Id, "withdrawal-other-admin")
+	row := SupportTicket{UserID: owner.UserID, Subject: "A payout", Status: SupportTicketStatusProcessing, Category: SupportTicketWithdrawal}
+	require.NoError(t, DB.Create(&row).Error)
+	t.Cleanup(func() { DB.Delete(&SupportTicket{}, row.ID) })
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for key, actor := range map[string]AuthSessionIdentity{"first-reviewed-payment": root, "other-reviewed-payment": second} {
+		go func() {
+			<-start
+			_, err := RecordAgentSimpleWithdrawal(actor, AgentSimpleWithdrawalRequest{RequestID: key, UserID: owner.UserID, TicketID: row.ID, ManualPaymentConfirmed: true, ReferralQuota: 10_000_000, Reason: "Paid", Evidence: "Confirmed manually"})
+			results <- err
+		}()
+	}
+	close(start)
+	var accepted, conflicts int
+	for range 2 {
+		err := <-results
+		switch err {
+		case nil:
+			accepted++
+		case ErrAgentSimpleConflict:
+			conflicts++
+		default:
+			assert.NoError(t, err)
+		}
+	}
+	assert.Equal(t, 1, accepted)
+	assert.Equal(t, 1, conflicts)
+	assert.Equal(t, 30_000_000, getUserBalances(t, owner.UserID).AffQuota)
+	var count int64
+	require.NoError(t, DB.Model(&AgentSimplePaymentWithdrawal{}).Where("agent_user_id = ?", owner.UserID).Count(&count).Error)
+	assert.EqualValues(t, 1, count)
+}

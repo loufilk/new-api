@@ -126,6 +126,10 @@ func clearChannelReadOnlyFields(channel *PatchChannel, requestData map[string]an
 // to the fail-closed branch and is treated as sensitive. The
 // TestChannelFieldsAreClassified guard test enforces this.
 var channelNonSensitiveFields = map[string]struct{}{
+	// Optimistic concurrency preconditions. UpdateChannel compares these under
+	// the row lock, and only the server advances the stored edit version.
+	"expected_version":    {},
+	"version":             {},
 	"id":                  {},
 	"test_model":          {},
 	"name":                {},

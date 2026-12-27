@@ -10,6 +10,11 @@ import (
 )
 
 const (
+	// Only the manual payment transaction can set the recorded category. It is
+	// separate from reply status, so a follow-up message cannot reopen a payout.
+	SupportTicketWithdrawal         = "withdrawal"
+	SupportTicketWithdrawalRecorded = "withdrawal_recorded"
+
 	SupportTicketStatusProcessing   = "processing"
 	SupportTicketStatusAwaitingUser = "awaiting_user"
 	SupportTicketStatusResolved     = "resolved"
@@ -48,6 +53,7 @@ type SupportTicketMessage struct {
 }
 
 type SupportTicketFilter struct {
+	Category   string
 	UserID     int
 	Keyword    string
 	Status     string
@@ -65,6 +71,9 @@ func supportTicketScope(filter SupportTicketFilter) *gorm.DB {
 	query := DB.Model(&SupportTicket{})
 	if filter.UserID > 0 {
 		query = query.Where("user_id = ?", filter.UserID)
+	}
+	if filter.Category != "" {
+		query = query.Where("category = ?", filter.Category)
 	}
 	return query
 }
@@ -126,6 +135,11 @@ func CreateSupportTicketWithAttachments(ticket *SupportTicket, message *SupportT
 		}
 		if replayed {
 			return tx.Where("id = ? AND user_id = ?", submission.TicketID, ticket.UserID).First(ticket).Error
+		}
+		if ticket.Category == SupportTicketWithdrawal {
+			if err := validateSupportWithdrawalTx(tx, ticket.UserID); err != nil {
+				return err
+			}
 		}
 		if err := tx.Create(ticket).Error; err != nil {
 			return err

@@ -47,12 +47,15 @@ func (*AgentSimpleReminder) BeforeUpdate(*gorm.DB) error { return ErrAgentSimple
 func (*AgentSimpleReminder) BeforeDelete(*gorm.DB) error { return ErrAgentSimpleImmutable }
 
 type AgentSimpleWithdrawalRequest struct {
-	RequestID     string `json:"request_id"`
-	UserID        int    `json:"user_id"`
-	ReferralQuota int64  `json:"referral_quota"`
-	PaymentQuota  int64  `json:"payment_quota"`
-	Reason        string `json:"reason"`
-	Evidence      string `json:"evidence"`
+	// Omitting these fields preserves the signature of existing finance records.
+	TicketID               int64  `json:"ticket_id,omitempty"`
+	ManualPaymentConfirmed bool   `json:"manual_payment_confirmed,omitempty"`
+	RequestID              string `json:"request_id"`
+	UserID                 int    `json:"user_id"`
+	ReferralQuota          int64  `json:"referral_quota"`
+	PaymentQuota           int64  `json:"payment_quota"`
+	Reason                 string `json:"reason"`
+	Evidence               string `json:"evidence"`
 }
 
 type AgentSimpleTransferRequest struct {
@@ -142,7 +145,47 @@ func offsetAgentSimpleIncomeTx(tx *gorm.DB, account *AgentSimpleAccount, actorID
 	return saveAgentSimpleAccountTx(tx, before, account, actorID, "income_debt_offset", "agent", reference, "Apply released payment profit then referral reward to debt", reference)
 }
 
+var ErrSupportWithdrawalMinimum = errors.New("available income is below the withdrawal minimum")
+
+// Opening a ticket never applies a repayment, reserves money or makes a
+// payment. Check mature income after the same offsets used for recording.
+func validateSupportWithdrawalTx(tx *gorm.DB, userID int) error {
+	var user User
+	if err := lockForUpdate(tx).Select("id", "status").First(&user, userID).Error; err != nil {
+		return err
+	}
+	if user.Status != common.UserStatusEnabled {
+		return ErrSupportWithdrawalMinimum
+	}
+	var account AgentSimpleAccount
+	err := lockForUpdate(tx).First(&account, userID).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	if err == nil {
+		if err := validateAgentSimpleAccount(&account); err != nil {
+			return err
+		}
+	}
+	referral, err := referralAvailableQuotaTx(tx, userID)
+	if err != nil {
+		return err
+	}
+	payment := max(int64(0), account.PaymentAvailableQuota-account.PaymentDebtQuota)
+	due := account.CreditOutstandingQuota
+	// Compare against the remaining minimum instead of adding wallet totals.
+	netPayment := max(int64(0), payment-due)
+	netReferral := max(int64(0), max(int64(0), referral)-max(int64(0), due-payment))
+	if netPayment < AgentSimpleWithdrawalMinimumQuota && netReferral < AgentSimpleWithdrawalMinimumQuota-netPayment {
+		return ErrSupportWithdrawalMinimum
+	}
+	return nil
+}
+
 func RecordAgentSimpleWithdrawal(identity AuthSessionIdentity, request AgentSimpleWithdrawalRequest) (*AgentSimplePaymentWithdrawal, error) {
+	if request.TicketID < 0 || (request.TicketID != 0 && !request.ManualPaymentConfirmed) {
+		return nil, ErrAgentSimpleInvalid
+	}
 	if validateAgentSimpleRequestID(request.RequestID) != nil || request.UserID <= 0 || request.ReferralQuota < 0 || request.PaymentQuota < 0 || request.PaymentQuota > int64(common.MaxWalletQuota) || request.ReferralQuota > int64(common.MaxWalletQuota)-request.PaymentQuota || strings.TrimSpace(request.Reason) == "" || len(request.Reason) > 255 || strings.TrimSpace(request.Evidence) == "" || len(request.Evidence) > 255 {
 		return nil, ErrAgentSimpleInvalid
 	}
@@ -165,6 +208,17 @@ func RecordAgentSimpleWithdrawal(identity AuthSessionIdentity, request AgentSimp
 		var user User
 		if err := lockForUpdate(tx).First(&user, request.UserID).Error; err != nil {
 			return err
+		}
+		if request.TicketID > 0 {
+			// A conditional update under the existing user lock consumes only the
+			// matching open request. Any later rejection rolls this change back.
+			claimed := tx.Model(&SupportTicket{}).Where("id = ? AND user_id = ? AND category = ? AND status = ?", request.TicketID, request.UserID, SupportTicketWithdrawal, SupportTicketStatusProcessing).Update("category", SupportTicketWithdrawalRecorded)
+			if claimed.Error != nil {
+				return claimed.Error
+			}
+			if claimed.RowsAffected != 1 {
+				return ErrAgentSimpleConflict
+			}
 		}
 		var account AgentSimpleAccount
 		accountErr := lockForUpdate(tx).First(&account, request.UserID).Error

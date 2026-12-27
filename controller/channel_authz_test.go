@@ -38,6 +38,21 @@ func TestChannelHasSensitiveChanges(t *testing.T) {
 		}))
 	})
 
+	t.Run("versions guard ordinary updates without granting sensitive access", func(t *testing.T) {
+		version := int64(9)
+		patch := PatchChannel{Channel: *origin, ExpectedVersion: &version, Version: &version}
+		patch.Name = "routing-only"
+		input := map[string]any{"name": patch.Name, "version": version, "expected_version": version}
+		clearChannelReadOnlyFields(&patch, input)
+		require.NotNil(t, patch.ExpectedVersion)
+		require.NotNil(t, patch.Version)
+		assert.Equal(t, version, *patch.ExpectedVersion)
+		assert.Equal(t, version, *patch.Version)
+		assert.False(t, channelHasSensitiveChanges(&patch, origin, input))
+		patch.Key = "replacement"
+		input["key"] = patch.Key
+		assert.True(t, channelHasSensitiveChanges(&patch, origin, input))
+	})
 	t.Run("key change", func(t *testing.T) {
 		updated := PatchChannel{Channel: *origin}
 		updated.Key = "new-key"

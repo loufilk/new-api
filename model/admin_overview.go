@@ -118,3 +118,25 @@ func CountSupportTicketsAwaitingReply(ctx context.Context) (int64, error) {
 	err := DB.WithContext(ctx).Model(&SupportTicket{}).Where("admin_unread = ?", true).Count(&count).Error
 	return count, err
 }
+
+func CountPendingSupportWithdrawals(ctx context.Context) (int64, error) {
+	var count int64
+	err := DB.WithContext(ctx).Model(&SupportTicket{}).Where("category = ? AND status = ?", SupportTicketWithdrawal, SupportTicketStatusProcessing).Count(&count).Error
+	return count, err
+}
+
+func CountPendingCustomerInvoices(ctx context.Context, actorID int) (int64, error) {
+	db := invoiceDB(ctx)
+	if err := requireInvoiceRoot(db, actorID, false); err != nil {
+		return 0, err
+	}
+	var count int64
+	err := db.Model(&CustomerInvoiceApplication{}).Where("status = ?", "pending").Count(&count).Error
+	return count, err
+}
+
+func CountPendingPartnerApplications(ctx context.Context) (int64, error) {
+	var count int64
+	err := DB.WithContext(ctx).Model(&PartnerApplication{}).Where("status IN ?", []string{PartnerApplicationSubmitted, PartnerApplicationReviewing}).Count(&count).Error
+	return count, err
+}

@@ -33,7 +33,7 @@ type SupportTicketCreateInput struct {
 
 func ValidSupportTicketCategory(category string) bool {
 	switch category {
-	case "billing", "api_model", "account_access", "other":
+	case "billing", "api_model", "account_access", "other", model.SupportTicketWithdrawal:
 		return true
 	default:
 		return false

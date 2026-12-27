@@ -7,6 +7,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
+	"golang.org/x/net/http/httpguts"
 )
 
 //var claudeHeadersSettings = map[string][]string{}
@@ -105,6 +106,45 @@ func ValidateClaudeDefaultMaxTokens(value string) error {
 	for model, maxTokens := range settings {
 		if maxTokens < 0 {
 			return fmt.Errorf("negative Claude default max_tokens %d for %q", maxTokens, model)
+		}
+	}
+	return nil
+}
+
+// Validate the same header map used by WriteHeaders. Never return the header
+// contents to the console: they can include an administrator's credentials.
+func ValidateClaudeModelHeaders(value string) error {
+	const invalid = "The code does not have the structure this setting needs."
+	var overrides map[string]map[string][]*string
+	if err := common.UnmarshalJsonStr(value, &overrides); err != nil || overrides == nil {
+		return common.NewMessage(invalid)
+	}
+	for model, headers := range overrides {
+		if strings.TrimSpace(model) == "" || headers == nil {
+			return common.NewMessage(invalid)
+		}
+		seen := make(map[string]bool, len(headers))
+		for name, values := range headers {
+			if !httpguts.ValidHeaderFieldName(name) {
+				return common.NewMessage("Header names cannot contain spaces or special characters.")
+			}
+			normalized := http.CanonicalHeaderKey(name)
+			if seen[normalized] {
+				return common.NewMessage("Each header can only be listed once for a model.")
+			}
+			seen[normalized] = true
+			nonempty := false
+			for _, item := range values {
+				if item == nil || !httpguts.ValidHeaderFieldValue(*item) {
+					return common.NewMessage(invalid)
+				}
+				if strings.TrimSpace(*item) != "" {
+					nonempty = true
+				}
+			}
+			if !nonempty {
+				return common.NewMessage("Fill in every row, or delete the ones you do not need.")
+			}
 		}
 	}
 	return nil

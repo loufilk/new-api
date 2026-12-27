@@ -44,17 +44,23 @@ func ValidSupportTicketStatus(status string) bool {
 }
 
 func ListSupportTickets(userID int, adminView bool, keyword, status string, unreadOnly bool, offset, limit int) (*SupportTicketListResult, error) {
-	status = strings.TrimSpace(status)
-	if !ValidSupportTicketStatus(status) {
+	return ListFilteredSupportTickets(userID, model.SupportTicketFilter{AdminView: adminView, Keyword: keyword, Status: status, UnreadOnly: unreadOnly}, offset, limit)
+}
+
+func ListFilteredSupportTickets(userID int, filter model.SupportTicketFilter, offset, limit int) (*SupportTicketListResult, error) {
+	filter.Keyword = strings.TrimSpace(filter.Keyword)
+	filter.Status = strings.TrimSpace(filter.Status)
+	filter.Category = strings.TrimSpace(filter.Category)
+	if !ValidSupportTicketStatus(filter.Status) {
 		return nil, ErrSupportTicketInvalidStatus
 	}
-	filter := model.SupportTicketFilter{
-		Keyword:    strings.TrimSpace(keyword),
-		Status:     status,
-		UnreadOnly: unreadOnly,
-		AdminView:  adminView,
+	if filter.Category != "" && filter.Category != model.SupportTicketWithdrawalRecorded && !ValidSupportTicketCategory(filter.Category) {
+		return nil, ErrSupportTicketInvalidInput
 	}
-	if !adminView {
+	if !filter.AdminView {
+		if userID <= 0 {
+			return nil, ErrSupportTicketInvalidInput
+		}
 		filter.UserID = userID
 	}
 	items, total, counts, err := model.SearchSupportTickets(filter, offset, limit)

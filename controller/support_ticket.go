@@ -56,6 +56,8 @@ func supportTicketUnreadOnly(c *gin.Context) (bool, bool) {
 
 func supportTicketError(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, model.ErrSupportWithdrawalMinimum):
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("The available total has not reached the $20 withdrawal minimum."))
 	case errors.Is(err, model.ErrSupportTicketSubmissionConflict):
 		common.ApiErrorStatus(c, http.StatusConflict, common.NewMessage("This request was already submitted with different content"), gin.H{"code": "SUPPORT_TICKET_REQUEST_CONFLICT"})
 	case errors.Is(err, service.ErrSupportTicketInvalidInput), errors.Is(err, service.ErrSupportTicketInvalidStatus):
@@ -83,7 +85,9 @@ func listSupportTickets(c *gin.Context, adminView bool) {
 		return
 	}
 	page := common.GetPageQuery(c)
-	result, err := service.ListSupportTickets(c.GetInt("id"), adminView, c.Query("keyword"), c.Query("status"), unreadOnly, page.GetStartIdx(), page.GetPageSize())
+	result, err := service.ListFilteredSupportTickets(c.GetInt("id"), model.SupportTicketFilter{
+		AdminView: adminView, Keyword: c.Query("keyword"), Status: c.Query("status"), Category: c.Query("category"), UnreadOnly: unreadOnly,
+	}, page.GetStartIdx(), page.GetPageSize())
 	if err != nil {
 		supportTicketError(c, err)
 		return
