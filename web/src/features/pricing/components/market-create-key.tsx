@@ -35,7 +35,7 @@ export function MarketCreateKey(props: {
   const navigate = useNavigate()
   const label = props.compact ? t('Create key') : t('Create API Key')
   const variant = props.compact ? 'secondary' : 'outline'
-  const className = props.compact ? 'rounded-full px-3' : undefined
+  const className = props.compact ? 'rounded-full px-3' : 'h-9 text-sm'
   const groups = props.model.enable_groups.filter(
     (group) => !EXCLUDED_GROUPS.includes(group)
   )
@@ -47,8 +47,12 @@ export function MarketCreateKey(props: {
   ) {
     group = props.selectedGroup
   }
-  const publicLine = props.model.group_keys_are_display_only &&
-    group && props.model.group_catalog?.[group]?.public_line ? group : undefined
+  const publicLine =
+    props.model.group_keys_are_display_only &&
+    group &&
+    props.model.group_catalog?.[group]?.public_line
+      ? group
+      : undefined
   if (props.model.group_keys_are_display_only) group = undefined
   const name = props.model.model_name
   // Names of exclusive groups and of their models must not appear in

@@ -201,7 +201,7 @@ describe('guest model-market facets', () => {
       'true'
     )
     expect(tiers.queryByText('×9')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Endpoint Type' }))
     const protocols = within(
       screen.getByRole('group', { name: 'Endpoint Type' })
     )

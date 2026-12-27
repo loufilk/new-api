@@ -22,12 +22,15 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 
-import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
+import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useMarketSummary } from '../hooks/use-market-metrics'
 import type { ModelEndpointMap } from '../lib/model-endpoints'
 import type { PricingModel, TokenUnit } from '../types'
 import { ModelCard } from './model-card'
 import type { ModelPerfBadgeData } from './model-perf-badge'
+
+/** Fills whole rows in both the two and the three column layout. */
+const CARDS_PER_PAGE = 24
 
 export interface ModelCardGridProps {
   models: PricingModel[]
@@ -46,7 +49,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
 ) {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
-  const pageSize = DEFAULT_PRICING_PAGE_SIZE
+  const pageSize = CARDS_PER_PAGE
   const tokenUnit = props.tokenUnit ?? DEFAULT_TOKEN_UNIT
   const totalPages = Math.max(1, Math.ceil(props.models.length / pageSize))
   const currentPage = Math.min(page, totalPages)
@@ -76,7 +79,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
 
   return (
     <div className='flex flex-col gap-4 sm:gap-5'>
-      <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
+      <div className='grid grid-cols-1 gap-3 @2xl/market:grid-cols-2 @5xl/market:grid-cols-3'>
         {pagedModels.map((model) => (
           <ModelCard
             key={model.model_name}

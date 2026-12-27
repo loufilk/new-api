@@ -23,6 +23,7 @@ import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { cn } from '@/lib/utils'
 
 import {
   LoadingSkeleton,
@@ -36,14 +37,20 @@ import {
 } from './components'
 import { BillingExplainer } from './components/billing-explainer'
 import { GroupSpotlight } from './components/group-spotlight'
-import { ModelCompactList } from './components/model-compact-list'
+import { MarketHeader } from './components/market-header'
+import { PricingFilterSheet } from './components/pricing-filter-sheet'
+import type { PricingSidebarProps } from './components/pricing-sidebar'
 import { EXCLUDED_GROUPS, FILTER_ALL, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
+const PAGE_CLASS =
+  'mx-auto w-full max-w-[1600px] min-w-0 px-3 pt-18 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'
+
 export function Pricing() {
   const { t } = useTranslation()
   const isPhone = useMediaQuery('(max-width: 639px)')
+  const hasSidebar = useMediaQuery('(min-width: 1280px)')
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
   )
@@ -96,6 +103,7 @@ export function Pricing() {
     setViewMode,
     setShowRechargePrice,
     filteredModels,
+    activeFilterCount,
     hasActiveFilters,
     clearFilters,
     clearSearch,
@@ -143,25 +151,7 @@ export function Pricing() {
       endpointTypeFilter,
       sortBy,
     ])
-    if (isPhone) {
-      return (
-        <ModelCompactList
-          key={resultKey}
-          models={filteredModels}
-          platformPriceGroups={platformPriceGroups}
-          options={{
-            tokenUnit,
-            priceRate,
-            usdExchangeRate,
-            showRechargePrice,
-            selectedGroup: groupFilter,
-          }}
-          onModelClick={handleModelClick}
-        />
-      )
-    }
-
-    if (viewMode === VIEW_MODES.CARD) {
+    if (isPhone || viewMode === VIEW_MODES.CARD) {
       return (
         <ModelCardGrid
           key={resultKey}
@@ -209,90 +199,92 @@ export function Pricing() {
   if (isLoading) {
     return (
       <PublicLayout showMainContainer={false}>
-        <div className='mx-auto w-full max-w-[1440px] px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'>
+        <div className={PAGE_CLASS}>
           <LoadingSkeleton viewMode={viewMode} />
         </div>
       </PublicLayout>
     )
   }
 
+  const filters: PricingSidebarProps = {
+    facets,
+    displayTiers,
+    platform,
+    onPlatformChange: setPlatform,
+    groups: availableGroups,
+    groupCatalog,
+    groupMarketActivity,
+    groupRatios: groupRatio,
+    groupFilter,
+    onGroupChange: setGroupFilter,
+    quotaTypeFilter,
+    onQuotaTypeChange: setQuotaTypeFilter,
+    endpointTypeFilter,
+    onEndpointTypeChange: setEndpointTypeFilter,
+    models,
+    hasActiveFilters: hasActiveFilters || Boolean(searchInput),
+    onClearFilters: clearFilters,
+  }
+
   return (
     <PublicLayout showMainContainer={false}>
-      <PageTransition className='mx-auto w-full max-w-[1440px] min-w-0 px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'>
-        <header className='mx-auto mb-6 pt-6 text-center sm:mb-8 sm:pt-12'>
-          <h1 className='text-[clamp(2rem,4.4vw,3.25rem)] leading-[1.08] font-semibold tracking-[-0.035em]'>
-            {t('Model Square')}
-          </h1>
-          <p className='text-muted-foreground mt-3 text-base sm:text-lg'>
-            {t('{{count}} models, one key. Pay only for what you use.', {
-              count: models.length,
-            })}
-          </p>
-          <SearchBar
-            value={searchInput}
-            onChange={setSearchInput}
-            onClear={clearSearch}
-            placeholder={t('Search model name, provider, endpoint, or tag...')}
-            className='mx-auto mt-6 w-full max-w-xl'
-          />
-          <div className='mt-2'>
-            <BillingExplainer displayTiers={displayTiers} />
-          </div>
-        </header>
-        <main className='min-w-0 space-y-4 sm:space-y-5'>
-          <PricingSidebar
-            facets={facets}
-            displayTiers={displayTiers}
-            platform={platform}
-            onPlatformChange={setPlatform}
-            groups={availableGroups}
-            groupCatalog={groupCatalog}
-            groupMarketActivity={groupMarketActivity}
-            groupRatios={groupRatio}
-            groupFilter={groupFilter}
-            onGroupChange={setGroupFilter}
-            quotaTypeFilter={quotaTypeFilter}
-            onQuotaTypeChange={setQuotaTypeFilter}
-            endpointTypeFilter={endpointTypeFilter}
-            onEndpointTypeChange={setEndpointTypeFilter}
-            models={models}
-          />
-          {groupFilter !== FILTER_ALL && (
-            <GroupSpotlight
-              key={groupFilter}
-              group={groupFilter}
-              catalog={groupCatalog}
-              ratio={groupRatio?.[groupFilter]}
-              displayOnly={displayTiers}
-              modelCount={
-                models.filter((model) =>
-                  model.enable_groups.includes(groupFilter)
-                ).length
-              }
-              onClear={() => setGroupFilter(FILTER_ALL)}
-            />
+      <PageTransition className={cn(PAGE_CLASS, 'space-y-4')}>
+        <MarketHeader modelCount={models.length} />
+        <BillingExplainer displayTiers={displayTiers} />
+        <div className='grid items-start gap-4 xl:grid-cols-[18rem_minmax(0,1fr)]'>
+          {hasSidebar && (
+            <aside className='bg-card sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-xl border p-4'>
+              <PricingSidebar {...filters} />
+            </aside>
           )}
-          <PricingToolbar
-            filteredCount={filteredModels.length}
-            totalCount={models.length}
-            platformBest={Boolean(
-              platformPriceGroups && groupFilter === FILTER_ALL
+          <main className='@container/market min-w-0 space-y-4'>
+            <PricingToolbar
+              filteredCount={filteredModels.length}
+              totalCount={models.length}
+              filter={
+                !hasSidebar && (
+                  <PricingFilterSheet
+                    filters={filters}
+                    activeCount={activeFilterCount}
+                    resultCount={filteredModels.length}
+                  />
+                )
+              }
+              search={
+                <SearchBar
+                  value={searchInput}
+                  onChange={setSearchInput}
+                  onClear={clearSearch}
+                  placeholder={t(
+                    'Search model name, provider, endpoint, or tag...'
+                  )}
+                  className='w-full min-w-0 sm:w-auto sm:max-w-md sm:flex-1'
+                />
+              }
+              sortBy={sortBy}
+              modelOrder={modelOrder}
+              onSortChange={setSortBy}
+              tokenUnit={tokenUnit}
+              onTokenUnitChange={setTokenUnit}
+              showRechargePrice={showRechargePrice}
+              onRechargePriceChange={setShowRechargePrice}
+              showViewMode={!isPhone}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+            />
+            {groupFilter !== FILTER_ALL && (
+              <GroupSpotlight
+                key={groupFilter}
+                group={groupFilter}
+                catalog={groupCatalog}
+                ratio={groupRatio?.[groupFilter]}
+                displayOnly={displayTiers}
+                onClear={() => setGroupFilter(FILTER_ALL)}
+              />
             )}
-            hasActiveFilters={hasActiveFilters || Boolean(searchInput)}
-            onClearFilters={clearFilters}
-            sortBy={sortBy}
-            modelOrder={modelOrder}
-            onSortChange={setSortBy}
-            tokenUnit={tokenUnit}
-            onTokenUnitChange={setTokenUnit}
-            showRechargePrice={showRechargePrice}
-            onRechargePriceChange={setShowRechargePrice}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-          />
-
-          {renderPricingContent()}
-        </main>
+            {renderPricingContent()}
+          </main>
+        </div>
 
         {selectedModel && (
           <ModelDetailsDrawer

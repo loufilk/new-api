@@ -10526,6 +10526,14 @@
     "Fill in the basics and models, then create the channel.": "Điền thông tin cơ bản và mô hình, rồi tạo kênh.",
     "Priority and weight": "Độ ưu tiên và trọng số",
     "Resize columns": "Điều chỉnh độ rộng cột",
-    "Exit {{mode}}": "Thoát {{mode}}"
+    "Exit {{mode}}": "Thoát {{mode}}",
+    "Pick a group to see its models and prices.": "Chọn một nhóm để xem mô hình và giá của nhóm đó.",
+    "Pick a price tier to see its models and prices.": "Chọn một mức giá để xem mô hình và giá của mức đó.",
+    "All · lowest price": "Tất cả · giá thấp nhất",
+    "Lowest price": "Giá thấp nhất",
+    "Show explanation": "Xem giải thích",
+    "Hide explanation": "Ẩn giải thích",
+    "Prices already include the multiplier. Input, output and cached input are billed separately.": "Giá đã bao gồm hệ số. Đầu vào, đầu ra và đầu vào đã lưu đệm được tính riêng.",
+    "Show {{count}} models": "Xem {{count}} mô hình"
   }
 }

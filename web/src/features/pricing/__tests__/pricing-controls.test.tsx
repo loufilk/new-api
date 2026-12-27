@@ -16,10 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { PricingFilterSheet } from '../components/pricing-filter-sheet'
 import { PricingSidebar } from '../components/pricing-sidebar'
 import {
   PricingToolbar,
@@ -211,7 +218,7 @@ describe('pricing controls', () => {
       }
       const models = [model]
       render(<PricingSidebar {...filterProps()} models={models} />)
-      fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Pricing Type' }))
 
       for (const [quotaType, label] of [
         ['token', 'Token-based'],
@@ -267,33 +274,55 @@ describe('pricing controls', () => {
     ).toHaveAccessibleDescription('Available group counts')
   })
 
-  it('keeps the selected group visible when a long mobile list is collapsed', async () => {
-    const media = window.matchMedia
-    const query = vi
-      .spyOn(window, 'matchMedia')
-      .mockImplementation((value) => ({
-        ...media(value),
-        matches: value === '(max-width: 639px)' || media(value).matches,
-      }))
-    try {
-      const props = filterProps()
-      const groups = ['a', 'b', 'c', 'd', 'e', 'f', 'z']
-      render(<PricingSidebar {...props} groups={groups} groupFilter='z' />)
-      const row = within(screen.getByRole('group', { name: 'Group' }))
-      const active = row.getByRole('button', { name: 'z' })
-      expect(active).toHaveAttribute('aria-pressed', 'true')
-      expect(row.queryByRole('button', { name: 'f' })).toBeNull()
-      const expand = row.getByRole('button', { name: 'All 7' })
-      expect(expand).toHaveAttribute('aria-expanded', 'false')
-      expand.focus()
-      await userEvent.keyboard('{Enter}')
-      expect(row.getByRole('button', { name: 'f' })).toBeVisible()
-      await userEvent.click(row.getByRole('button', { name: 'Collapse' }))
-      expect(active).toBeVisible()
-      expect(row.queryByRole('button', { name: 'f' })).toBeNull()
-    } finally {
-      query.mockRestore()
-    }
+  it('fills the multiplier of groups above the list price and only outlines the rest', () => {
+    render(<PricingSidebar {...filterProps()} />)
+    const row = within(screen.getByRole('group', { name: 'Group' }))
+    const rate = (name: string) =>
+      within(row.getByRole('button', { name })).getByText(/^\d/)
+    expect(rate('premium ×2')).toHaveClass('bg-foreground')
+    expect(rate('basic ×1')).not.toHaveClass('bg-foreground')
+  })
+
+  it('returns to every group from the first row of the list', async () => {
+    const props = filterProps()
+    render(<PricingSidebar {...props} groupFilter='basic' />)
+    const row = within(screen.getByRole('group', { name: 'Group' }))
+    expect(row.getByRole('button', { name: 'basic ×1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    const all = row.getByRole('button', { name: 'All · lowest price' })
+    expect(all).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(all)
+    expect(props.onGroupChange).toHaveBeenCalledWith('all')
+  })
+
+  it('shows a filter that is already in use without having to unfold it', () => {
+    render(<PricingSidebar {...filterProps()} quotaTypeFilter='token' />)
+    expect(
+      within(screen.getByRole('group', { name: 'Pricing Type' })).getByRole(
+        'button',
+        { name: 'Token-based 0' }
+      )
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.queryByRole('group', { name: 'Endpoint Type' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('opens the filters from a button on small screens and closes them on the results', async () => {
+    const filters = filterProps()
+    const user = userEvent.setup()
+    render(
+      <PricingFilterSheet filters={filters} activeCount={1} resultCount={18} />
+    )
+    expect(screen.queryByRole('group', { name: 'Group' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Filter 1' }))
+    const sheet = within(await screen.findByRole('dialog'))
+    await user.click(sheet.getByRole('button', { name: 'basic ×1' }))
+    expect(filters.onGroupChange).toHaveBeenCalledWith('basic')
+    await user.click(sheet.getByRole('button', { name: 'Show 18 models' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('counts duplicated endpoint declarations once and exposes custom protocol chips', () => {
@@ -314,29 +343,31 @@ describe('pricing controls', () => {
         ]}
       />
     )
-    fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Endpoint Type' }))
     expect(screen.getByRole('button', { name: 'audio-speech 1' })).toBeVisible()
     expect(screen.queryByRole('group', { name: 'Model Tags' })).toBeNull()
   })
 
-  it('announces filtered model totals and offers reset only when there is something to clear', async () => {
+  it('announces how many of all models match', () => {
     const props = toolbarProps()
+    const { rerender } = render(<PricingToolbar {...props} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^2 models$/)
+    rerender(<PricingToolbar {...props} filteredCount={0} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^0 models \/ 2$/)
+  })
+
+  it('offers reset only when there is something to clear', async () => {
+    const props = filterProps()
     const reset = vi.fn()
     const { rerender } = render(
-      <PricingToolbar {...props} onClearFilters={reset} />
+      <PricingSidebar {...props} onClearFilters={reset} />
     )
-    expect(screen.getByRole('status')).toHaveTextContent('Matching models2')
-    expect(screen.queryByRole('button', { name: 'Reset filters' })).toBeNull()
+    const button = screen.getByRole('button', { name: 'Reset filters' })
+    expect(button).toBeDisabled()
     rerender(
-      <PricingToolbar
-        {...props}
-        filteredCount={0}
-        hasActiveFilters
-        onClearFilters={reset}
-      />
+      <PricingSidebar {...props} hasActiveFilters onClearFilters={reset} />
     )
-    expect(screen.getByRole('status')).toHaveTextContent('Matching models0/ 2')
-    await userEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
+    await userEvent.click(button)
     expect(reset).toHaveBeenCalledOnce()
   })
 

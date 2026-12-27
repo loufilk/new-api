@@ -20,6 +20,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ModelCard } from '../components/model-card'
+import { ModelPerfBadge } from '../components/model-perf-badge'
 import type { PricingModel } from '../types'
 
 const model: PricingModel = {
@@ -35,42 +36,35 @@ const model: PricingModel = {
 }
 
 describe('pricing readability layout', () => {
-  it('shows the complete long model name at the larger size without a line clamp', () => {
+  it('shows the complete long model name without a line clamp', () => {
     render(<ModelCard model={model} onClick={vi.fn()} />)
     const heading = screen.getByRole('heading', { name: model.model_name })
-    expect(heading).toHaveClass('text-lg', '[overflow-wrap:anywhere]')
+    expect(heading).toHaveClass('font-mono', '[overflow-wrap:anywhere]')
     expect(heading).not.toHaveClass('line-clamp-2', 'truncate')
     expect(heading).toHaveAttribute('title', model.model_name)
   })
 
-  it('gives the description and card content the approved larger spacing', () => {
+  it('limits a long description to three lines so the cards of a row stay level', () => {
     render(<ModelCard model={model} onClick={vi.fn()} />)
-    const description = screen.getByText('A readable model description.')
-    expect(description).toHaveClass('text-[15px]', 'leading-6')
-    expect(description.closest('[data-slot="card-content"]')).toHaveClass(
-      'gap-4',
-      'px-5'
-    )
-    expect(description.closest('[data-slot="card"]')).toHaveClass(
-      'gap-4',
-      'pt-5'
+    expect(screen.getByText('A readable model description.')).toHaveClass(
+      'line-clamp-3',
+      'text-sm',
+      'leading-6'
     )
   })
 
-  it('keeps larger price amounts and their units wrappable instead of clipping', () => {
+  it('wraps prices as whole items instead of clipping them', () => {
     render(<ModelCard model={model} onClick={vi.fn()} tokenUnit='M' />)
     const pricing = screen.getByRole('group', { name: 'Pricing' })
-    for (const unit of within(pricing).getAllByText('/ 1M')) {
-      expect(unit).toHaveClass(
-        'text-sm',
-        'whitespace-normal',
-        '[overflow-wrap:anywhere]'
-      )
-      expect(unit.parentElement).toHaveClass('text-lg', 'flex-wrap')
+    expect(pricing).toHaveClass('flex-wrap')
+    const units = within(pricing).getAllByText('/1M')
+    expect(units).toHaveLength(2)
+    for (const unit of units) {
+      expect(unit.parentElement).toHaveClass('[overflow-wrap:anywhere]')
     }
   })
 
-  it('keeps a dynamic price range and a long custom unit wrappable at the larger size', () => {
+  it('keeps a dynamic price range and a long custom unit wrappable', () => {
     render(
       <ModelCard
         model={{
@@ -91,31 +85,21 @@ describe('pricing readability layout', () => {
       />
     )
     const unit = screen.getByText(
-      '/ custom-billable-output-with-a-long-unit-name'
-    )
-    expect(unit).toHaveClass(
-      'max-w-full',
-      'whitespace-normal',
-      '[overflow-wrap:anywhere]'
+      '/custom-billable-output-with-a-long-unit-name'
     )
     expect(unit.parentElement).toHaveClass(
-      'text-lg',
-      'flex-wrap',
+      'min-w-0',
       '[overflow-wrap:anywhere]'
     )
     expect(unit.parentElement).toHaveTextContent(' – ')
   })
 
-  it('allows performance details to wrap rather than overflowing a narrow card', () => {
-    render(<ModelCard model={model} onClick={vi.fn()} />)
+  it('allows performance details to wrap rather than overflowing a narrow panel', () => {
+    render(<ModelPerfBadge perf={undefined} />)
     const performance = screen.getByLabelText('Performance')
     expect(performance).toHaveClass('flex-wrap')
     expect(performance).toContainElement(
       screen.getByText('24 hourly buckets, including the current hour')
-    )
-    expect(screen.getByRole('button', { name: 'Details' })).toHaveClass(
-      'h-9',
-      'text-sm'
     )
   })
 })

@@ -38,6 +38,7 @@ import {
 import { CachedPriceCell } from '../components/cached-price-cell'
 import { ModelCard } from '../components/model-card'
 import { ModelCardGrid } from '../components/model-card-grid'
+import { ModelPerfBadge } from '../components/model-perf-badge'
 import type { PricingModel } from '../types'
 
 function pricingModel(overrides: Partial<PricingModel> = {}): PricingModel {
@@ -115,10 +116,10 @@ describe('model cards', () => {
       <ModelCard model={model} onClick={vi.fn()} tokenUnit='K' />
     )
     expect(screen.getByText('$0.01')).toBeVisible()
-    expect(screen.getByText('/ request')).toBeVisible()
+    expect(screen.getByText('/request')).toBeVisible()
     rerender(<ModelCard model={model} onClick={vi.fn()} tokenUnit='M' />)
     expect(screen.getByText('$0.01')).toBeVisible()
-    expect(screen.queryByText('/ 1M')).not.toBeInTheDocument()
+    expect(screen.queryByText('/1M')).not.toBeInTheDocument()
   })
   it('updates the current time tier at a minute boundary and after returning to the page', () => {
     vi.useFakeTimers()
@@ -156,8 +157,20 @@ describe('model cards', () => {
     expect(onClick).toHaveBeenCalledWith(name)
   })
 
-  it('shows missing values without placeholder bars when metrics are unavailable', () => {
+  it('leaves out the success rate and the description of a model that has neither', () => {
     render(<ModelCard model={pricingModel()} onClick={vi.fn()} />)
+    expect(
+      screen.queryByRole('group', { name: '24h success rate' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /success rate/ })).toBeNull()
+    expect(
+      screen.queryByText('No description available.')
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Details' })).toBeEnabled()
+  })
+
+  it('says so in the details when there are too few requests to measure', () => {
+    render(<ModelPerfBadge perf={undefined} />)
     const metrics = screen.getByLabelText('Performance')
     expect(
       within(metrics).getByText(
@@ -165,8 +178,6 @@ describe('model cards', () => {
       )
     ).toBeVisible()
     expect(within(metrics).queryByRole('img')).not.toBeInTheDocument()
-    expect(screen.getByText('No description available.')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Details' })).toBeEnabled()
   })
 
   it('uses fixed spacing between available status samples', () => {
@@ -233,19 +244,18 @@ describe('model cards', () => {
       params: { hours: 24, recent_model: undefined },
       paramsSerializer: { indexes: null },
     })
-    const [active, idle] = screen.getAllByLabelText('Performance')
-    expect(within(active).getByText('1.20s')).toBeVisible()
+    const [active, idle] = screen.getAllByRole('article')
+    expect(
+      within(active).getByRole('group', { name: '24h success rate' })
+    ).toHaveTextContent('99.80%')
     expect(
       within(active).getByRole('img', {
         name: 'Request success rate sampled over the last 24 hours',
       }).children[0]
     ).toHaveClass('bg-red-500')
-    expect(within(idle).queryByRole('img')).not.toBeInTheDocument()
     expect(
-      within(idle).getByText(
-        'Not enough requests yet to measure speed or success.'
-      )
-    ).toBeVisible()
+      within(idle).queryByRole('group', { name: '24h success rate' })
+    ).not.toBeInTheDocument()
   })
 
   it('keeps group, endpoint and tag overflow counts with their own metadata', () => {
@@ -271,42 +281,44 @@ describe('model cards', () => {
       />
     )
 
-    const groupField = screen.getByText('Groups').parentElement
-    const endpointField = screen.getByText('Endpoints').parentElement
-    if (!groupField || !endpointField) {
-      throw new Error('Expected labeled group and endpoint fields')
-    }
-    const tagField = screen.getByRole('group', { name: 'Tags' })
+    const groupField = screen.getByRole('group', { name: 'Groups' })
+    expect(groupField).toHaveTextContent('Lowest price')
     expect(within(groupField).getByText(groups[0])).toBeVisible()
-    expect(within(groupField).getByText('+2')).toHaveAttribute(
-      'title',
-      groups.slice(1).join(', ')
-    )
-    expect(
-      within(endpointField).getByText('openai-response, openai')
-    ).toHaveAttribute('title', endpoints.join(', '))
-    expect(within(endpointField).getByText('+3')).toBeVisible()
-    expect(
-      within(tagField).getByText('video-generation, high-resolution')
-    ).toHaveAttribute('title', tags.join(', '))
-    expect(within(tagField).getByText('+4')).toBeVisible()
-    expect(
-      within(screen.getByRole('group', { name: 'Pricing' })).getByText(
-        'Token-based'
-      )
-    ).toBeVisible()
+    expect(within(groupField).getByText('+2')).toBeVisible()
+    expect(groupField).toHaveAttribute('title', groups.join(', '))
+    const labels = [...endpoints, ...tags]
+    const labelField = screen.getByRole('group', { name: 'Tags' })
+    for (const label of labels.slice(0, 3)) {
+      expect(within(labelField).getByText(label)).toBeVisible()
+    }
+    expect(within(labelField).getByText('+8')).toBeVisible()
+    expect(labelField).toHaveAttribute('title', labels.join(', '))
+    expect(screen.getByText('Token-based')).toBeVisible()
   })
 
-  it('omits empty groups and tags but distinguishes unconfirmed protocols from unsupported', () => {
+  it('names the chosen group instead of the lowest price once a group is selected', () => {
+    render(
+      <ModelCard
+        model={pricingModel()}
+        onClick={vi.fn()}
+        selectedGroup='premium'
+      />
+    )
+    const groupField = screen.getByRole('group', { name: 'Groups' })
+    expect(groupField).toHaveTextContent('premium+1')
+    expect(groupField).not.toHaveTextContent('Lowest price')
+  })
+
+  it('omits empty groups and tags', () => {
     render(
       <ModelCard
         model={pricingModel({ enable_groups: [] })}
         onClick={vi.fn()}
       />
     )
-    expect(screen.queryByText('Groups')).not.toBeInTheDocument()
-    expect(screen.getByText('Endpoints')).toBeVisible()
-    expect(screen.getByText('Not confirmed')).toBeVisible()
+    expect(
+      screen.queryByRole('group', { name: 'Groups' })
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('group', { name: 'Tags' })
     ).not.toBeInTheDocument()
@@ -320,9 +332,7 @@ describe('model cards', () => {
     'shows $expected for the reported request success rate $success_rate',
     ({ success_rate, expected }) => {
       render(
-        <ModelCard
-          model={pricingModel()}
-          onClick={vi.fn()}
+        <ModelPerfBadge
           perf={{
             has_latency: true,
             avg_latency_ms: 1200,
@@ -432,7 +442,7 @@ describe('model cards', () => {
     expect(screen.getByText('Output').parentElement).toHaveTextContent(
       /\$0.6\s*\/\s*1M/
     )
-    expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
+    expect(screen.getByText('Cached').parentElement).toHaveTextContent(
       /\$0.003\s*\/\s*1M/
     )
   })
@@ -456,7 +466,7 @@ describe('model cards', () => {
         selectedGroup='default'
       />
     )
-    expect(screen.getAllByText('Cache Read')).toHaveLength(1)
+    expect(screen.getAllByText('Cached')).toHaveLength(1)
   })
 
   it('shows the cache read price of an expression model that prices nothing else', () => {
@@ -471,7 +481,7 @@ describe('model cards', () => {
         selectedGroup='default'
       />
     )
-    expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
+    expect(screen.getByText('Cached').parentElement).toHaveTextContent(
       /\$0.5\s*\/\s*1M/
     )
   })
@@ -572,8 +582,8 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    expect(screen.getByText('$42 – $70').parentElement).toHaveTextContent(
-      '$42 – $70 / 1M token'
+    expect(screen.getByText('$42 – $70')).toHaveTextContent(
+      '$42 – $70/1M token'
     )
     expect(screen.getByText(/480p · 5s ≈/)).toBeVisible()
   })
@@ -615,10 +625,8 @@ describe('model cards', () => {
       paramsSerializer: { indexes: null },
     })
     expect(
-      within(screen.getByLabelText('Performance')).getByText(
-        'Not enough requests yet to measure speed or success.'
-      )
-    ).toBeVisible()
+      screen.queryByRole('group', { name: '24h success rate' })
+    ).not.toBeInTheDocument()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Details' }))
     expect(onModelClick).toHaveBeenCalledWith('example-model')
@@ -628,7 +636,7 @@ describe('model cards', () => {
     const request = vi.spyOn(api, 'get').mockResolvedValue({
       data: { success: true, data: { models: [] } },
     })
-    const models = Array.from({ length: 21 }, (_, index) =>
+    const models = Array.from({ length: 25 }, (_, index) =>
       pricingModel({ id: index + 1, model_name: `model-${index + 1}` })
     )
     const user = userEvent.setup()
@@ -638,7 +646,7 @@ describe('model cards', () => {
       </QueryClientProvider>
     )
     expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(20)
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(24)
     expect(request).toHaveBeenCalledWith('/api/perf-metrics/summary', {
       params: {
         hours: 24,
@@ -648,7 +656,7 @@ describe('model cards', () => {
     })
     await user.click(screen.getByRole('button', { name: 'Next page' }))
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: 'model-21' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'model-25' })).toBeVisible()
     expect(request).toHaveBeenLastCalledWith('/api/perf-metrics/summary', {
       params: { hours: 24, recent_model: undefined },
       paramsSerializer: { indexes: null },
@@ -658,7 +666,7 @@ describe('model cards', () => {
     expect(screen.getByRole('heading', { name: 'model-1' })).toBeVisible()
   })
 
-  it('switches the card grid to three columns at the xl breakpoint instead of 2xl', () => {
+  it('chooses the number of columns from the room beside the filters, not the window', () => {
     queryClient.setQueryData(['market-perf-summary', 'public', 24], {
       success: true,
       data: { models: [] },
@@ -671,9 +679,11 @@ describe('model cards', () => {
     const grid = screen
       .getByRole('heading', { name: 'example-model' })
       .closest('.grid')
-    expect(grid).toHaveClass('xl:grid-cols-3')
-    expect(grid).not.toHaveClass('2xl:grid-cols-3')
-    expect(grid).not.toHaveClass('min-[1440px]:grid-cols-3')
+    expect(grid).toHaveClass(
+      'grid-cols-1',
+      '@2xl/market:grid-cols-2',
+      '@5xl/market:grid-cols-3'
+    )
   })
 
   it('shows only sparse valid samples in chronological order without placeholder bars', () => {

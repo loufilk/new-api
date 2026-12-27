@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getSuccessRateDotClass } from '@/features/performance-metrics/lib/format'
 import type {
   PerformanceSummary,
   SuccessRatePoint,
@@ -28,6 +27,7 @@ import { toIntlLocale } from '@/i18n/languages'
 import { cn } from '@/lib/utils'
 
 import { marketMeasurements } from '../lib/market-measurements'
+import { SuccessSamples } from './success-samples'
 
 export type ModelPerfBadgeData = PerformanceSummary & {
   window_start?: number
@@ -59,21 +59,6 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
           .map((ts) => new Date(ts * 1000).toLocaleString(locale))
           .join(' – ')
       : undefined
-  // Per-model series belongs to the same window as the weighted summary.
-  // The API's optional top-level seven-day history is intentionally not used.
-  const samples = (props.perf?.recent_success_series ?? [])
-    .filter(
-      (point): point is SuccessRatePoint & { success_rate: number } =>
-        typeof point.success_rate === 'number' &&
-        Number.isFinite(point.ts) &&
-        Number.isFinite(point.success_rate) &&
-        point.success_rate >= 0 &&
-        point.success_rate <= 100 &&
-        (start == null || point.ts >= start) &&
-        (end == null || point.ts <= end)
-    )
-    .sort((a, b) => a.ts - b.ts)
-    .slice(-24)
   return (
     <div
       aria-label={t('Performance')}
@@ -87,26 +72,7 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
           <span title={windowTitle}>
             {t('24 hourly buckets, including the current hour')}
           </span>
-          {samples.length > 0 && (
-            <span
-              role='img'
-              aria-label={t(
-                'Request success rate sampled over the last 24 hours'
-              )}
-              className='flex h-2.5 items-end gap-px'
-            >
-              {samples.map((point) => (
-                <span
-                  key={point.ts}
-                  aria-hidden
-                  className={cn(
-                    'h-full w-[3px] rounded-xs',
-                    getSuccessRateDotClass(point.success_rate)
-                  )}
-                />
-              ))}
-            </span>
-          )}
+          <SuccessSamples perf={props.perf} />
         </div>
         {!measured && (
           <p className='text-muted-foreground text-sm'>

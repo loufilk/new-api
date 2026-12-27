@@ -10526,6 +10526,14 @@
     "Fill in the basics and models, then create the channel.": "Заполните основные данные и модели, затем создайте канал.",
     "Priority and weight": "Приоритет и вес",
     "Resize columns": "Изменить ширину столбцов",
-    "Exit {{mode}}": "Выйти: {{mode}}"
+    "Exit {{mode}}": "Выйти: {{mode}}",
+    "Pick a group to see its models and prices.": "Выберите группу, чтобы увидеть её модели и цены.",
+    "Pick a price tier to see its models and prices.": "Выберите ценовой уровень, чтобы увидеть его модели и цены.",
+    "All · lowest price": "Все · самая низкая цена",
+    "Lowest price": "Самая низкая цена",
+    "Show explanation": "Показать пояснение",
+    "Hide explanation": "Скрыть пояснение",
+    "Prices already include the multiplier. Input, output and cached input are billed separately.": "Цены уже включают множитель. Ввод, вывод и кэшированный ввод тарифицируются отдельно.",
+    "Show {{count}} models": "Показать модели: {{count}}"
   }
 }

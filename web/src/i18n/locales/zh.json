@@ -10537,6 +10537,14 @@
     "Fill in the basics and models, then create the channel.": "填好基本信息和模型，就可以创建渠道。",
     "Priority and weight": "优先级和权重",
     "Resize columns": "调整列宽",
-    "Exit {{mode}}": "退出{{mode}}"
+    "Exit {{mode}}": "退出{{mode}}",
+    "Pick a group to see its models and prices.": "选一个分组，看它的模型和价格。",
+    "Pick a price tier to see its models and prices.": "选一个价格档位，看它的模型和价格。",
+    "All · lowest price": "全部 · 最低价",
+    "Lowest price": "最低价",
+    "Show explanation": "查看说明",
+    "Hide explanation": "收起说明",
+    "Prices already include the multiplier. Input, output and cached input are billed separately.": "价格已经包含倍率。输入、输出和缓存分开计费。",
+    "Show {{count}} models": "查看 {{count}} 个模型"
   }
 }

@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ArrowUpDown, Check, RotateCcw } from 'lucide-react'
-import { Fragment } from 'react'
+import { ArrowUpDown, Check } from 'lucide-react'
+import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableViewModeToggle } from '@/components/data-table'
@@ -47,9 +47,10 @@ import type { ModelOrder, TokenUnit } from '../types'
 export interface PricingToolbarProps {
   filteredCount: number
   totalCount?: number
-  platformBest?: boolean
-  hasActiveFilters?: boolean
-  onClearFilters?: () => void
+  /** Opens the filters where they have no column of their own. */
+  filter?: ReactNode
+  search?: ReactNode
+  showViewMode?: boolean
   sortBy: string
   modelOrder?: ModelOrder
   onSortChange: (value: string) => void
@@ -80,120 +81,102 @@ export function PricingToolbar(props: PricingToolbarProps) {
   ].filter((group) => group.entries.length > 0)
 
   return (
-    <div className='min-w-0 border-b pb-3'>
-      <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3'>
-        <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          <p
-            role='status'
-            className='text-muted-foreground flex flex-wrap items-baseline gap-x-1.5 text-sm'
-          >
-            {t('Matching models')}
-            <strong className='text-foreground font-semibold tabular-nums'>
-              {formatNumber(props.filteredCount, locale)}
-            </strong>
-            {props.totalCount != null &&
-              props.filteredCount !== props.totalCount && (
-                <span className='tabular-nums'>
-                  / {formatNumber(props.totalCount, locale)}
-                </span>
-              )}
-          </p>
-          {props.platformBest && (
-            <span className='text-muted-foreground text-xs'>
-              {t('Lowest price on this platform')}
-            </span>
-          )}
-          {props.hasActiveFilters && props.onClearFilters && (
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              onClick={props.onClearFilters}
-              aria-label={t('Reset filters')}
-            >
-              <RotateCcw aria-hidden className='size-3.5' />
-              {t('Reset')}
-            </Button>
-          )}
-        </div>
-
-        <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          <ToggleGroup
-            value={[props.showRechargePrice ? 'recharge' : 'standard']}
-            onValueChange={(values) => {
-              if (values.length > 0) {
-                props.onRechargePriceChange(values[0] === 'recharge')
-              }
-            }}
-            variant='outline'
-            size='sm'
-            aria-label={t('Price display mode')}
-          >
-            <ToggleGroupItem value='standard'>{t('Standard')}</ToggleGroupItem>
-            <ToggleGroupItem value='recharge'>{t('Recharge')}</ToggleGroupItem>
-          </ToggleGroup>
-          <ToggleGroup
-            value={[props.tokenUnit]}
-            onValueChange={(values) => {
-              if (values[0] === 'M' || values[0] === 'K') {
-                props.onTokenUnitChange(values[0])
-              }
-            }}
-            variant='outline'
-            size='sm'
-            aria-label={t('Token unit')}
-          >
-            <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
-            <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
-          </ToggleGroup>
-
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  className='h-auto min-h-8 max-w-full gap-1.5 px-3 py-1 text-xs'
-                />
-              }
-            >
-              <ArrowUpDown aria-hidden className='size-3.5' />
-              <span className='min-w-0 [overflow-wrap:anywhere] whitespace-normal'>
-                {sortLabels[props.sortBy as SortOption] || t('Sort')}
+    <div className='bg-card flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border p-3'>
+      <div className='flex min-w-0 flex-1 basis-80 flex-wrap items-center gap-x-3 gap-y-2'>
+        {props.filter}
+        <p role='status' className='text-muted-foreground shrink-0 text-sm'>
+          <strong className='text-foreground font-semibold tabular-nums'>
+            {formatNumber(props.filteredCount, locale)}
+          </strong>{' '}
+          {t('models')}
+          {props.totalCount != null &&
+            props.filteredCount !== props.totalCount && (
+              <span className='tabular-nums'>
+                {' '}
+                / {formatNumber(props.totalCount, locale)}
               </span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-44'>
-              {sortGroups.map((group, index) => (
-                <Fragment key={group.id}>
-                  {index > 0 && <DropdownMenuSeparator />}
-                  <DropdownMenuGroup>
-                    {group.entries.map(([value, label]) => (
-                      <DropdownMenuItem
-                        key={value}
-                        onClick={() => props.onSortChange(value)}
-                        className='gap-2 [overflow-wrap:anywhere] whitespace-normal'
-                      >
-                        <Check
-                          className={cn(
-                            'size-4 shrink-0',
-                            props.sortBy === value ? 'opacity-100' : 'opacity-0'
-                          )}
-                        />
-                        {label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuGroup>
-                </Fragment>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            )}
+        </p>
+        {props.search}
+      </div>
+      <div className='flex min-w-0 flex-wrap items-center gap-2'>
+        <ToggleGroup
+          value={[props.showRechargePrice ? 'recharge' : 'standard']}
+          onValueChange={(values) => {
+            if (values.length > 0) {
+              props.onRechargePriceChange(values[0] === 'recharge')
+            }
+          }}
+          variant='outline'
+          size='sm'
+          aria-label={t('Price display mode')}
+        >
+          <ToggleGroupItem value='standard'>{t('Standard')}</ToggleGroupItem>
+          <ToggleGroupItem value='recharge'>{t('Recharge')}</ToggleGroupItem>
+        </ToggleGroup>
+        <ToggleGroup
+          value={[props.tokenUnit]}
+          onValueChange={(values) => {
+            if (values[0] === 'M' || values[0] === 'K') {
+              props.onTokenUnitChange(values[0])
+            }
+          }}
+          variant='outline'
+          size='sm'
+          aria-label={t('Token unit')}
+        >
+          <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
+          <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
+        </ToggleGroup>
 
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='h-auto min-h-8 max-w-full gap-1.5 px-3 py-1 text-xs'
+              />
+            }
+          >
+            <ArrowUpDown aria-hidden className='size-3.5' />
+            <span className='min-w-0 [overflow-wrap:anywhere] whitespace-normal'>
+              {sortLabels[props.sortBy as SortOption] || t('Sort')}
+            </span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' className='w-44'>
+            {sortGroups.map((group, index) => (
+              <Fragment key={group.id}>
+                {index > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuGroup>
+                  {group.entries.map(([value, label]) => (
+                    <DropdownMenuItem
+                      key={value}
+                      onClick={() => props.onSortChange(value)}
+                      className='gap-2 [overflow-wrap:anywhere] whitespace-normal'
+                    >
+                      <Check
+                        className={cn(
+                          'size-4 shrink-0',
+                          props.sortBy === value ? 'opacity-100' : 'opacity-0'
+                        )}
+                      />
+                      {label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </Fragment>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {props.showViewMode !== false && (
           <DataTableViewModeToggle
             value={props.viewMode}
             onChange={props.onViewModeChange}
           />
-        </div>
+        )}
       </div>
     </div>
   )

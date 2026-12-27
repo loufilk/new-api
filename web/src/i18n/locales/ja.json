@@ -10526,6 +10526,14 @@
     "Fill in the basics and models, then create the channel.": "基本情報とモデルを入力してから、チャネルを作成します。",
     "Priority and weight": "優先度と重み",
     "Resize columns": "列幅を調整",
-    "Exit {{mode}}": "{{mode}}を終了"
+    "Exit {{mode}}": "{{mode}}を終了",
+    "Pick a group to see its models and prices.": "グループを選ぶと、そのモデルと料金が表示されます。",
+    "Pick a price tier to see its models and prices.": "料金ランクを選ぶと、そのモデルと料金が表示されます。",
+    "All · lowest price": "すべて · 最安値",
+    "Lowest price": "最安値",
+    "Show explanation": "説明を見る",
+    "Hide explanation": "説明を閉じる",
+    "Prices already include the multiplier. Input, output and cached input are billed separately.": "料金には倍率が含まれています。入力、出力、キャッシュ入力は別々に課金されます。",
+    "Show {{count}} models": "{{count}} 件のモデルを見る"
   }
 }

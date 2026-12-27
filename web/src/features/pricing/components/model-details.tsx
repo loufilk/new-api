@@ -113,6 +113,7 @@ import { CatalogGroupBadge } from './catalog-group-badge'
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
 import { GroupMarketBadges } from './group-market-activity'
 import { GroupPriceTable } from './group-price-table'
+import { ModelApiActions } from './model-api-actions'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelDetailsApi } from './model-details-api'
 import { ModelDetailsPerformance } from './model-details-performance'
@@ -930,8 +931,9 @@ function AutoGroupChain(props: { model: PricingModel; autoGroups: string[] }) {
     modelEnableGroups.includes(g)
   )
 
-  if (props.model.group_keys_are_display_only || autoChain.length === 0)
+  if (props.model.group_keys_are_display_only || autoChain.length === 0) {
     return null
+  }
 
   return (
     <div className='text-muted-foreground mb-3 flex flex-wrap items-center gap-1 text-xs'>
@@ -1286,7 +1288,8 @@ function ProviderGroupPricingSection(
                       )}
                     />
                   </div>
-                  {(!props.model.group_keys_are_display_only || props.model.group_catalog?.[group]?.public_line) && (
+                  {(!props.model.group_keys_are_display_only ||
+                    props.model.group_catalog?.[group]?.public_line) && (
                     <span className='text-muted-foreground font-mono text-xs'>
                       {ratio}x
                     </span>
@@ -1499,7 +1502,7 @@ function ProviderGroupPricingSection(
                 <GroupMarketBadges
                   activity={getRecentGroupActivity(
                     props.model.group_market_activity?.[group],
-                        props.model.group_catalog?.[group]?.public_line
+                    props.model.group_catalog?.[group]?.public_line
                   )}
                 />
               </div>
@@ -1619,6 +1622,11 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
   return (
     <div className='@container/details space-y-4'>
       <ModelHeader model={props.model} />
+      <ModelApiActions
+        model={props.model}
+        endpointMap={props.endpointMap}
+        selectedGroup={props.selectedGroup}
+      />
 
       <Tabs defaultValue='overview' className='gap-4'>
         <TabsList className='grid w-full max-w-md grid-cols-3 group-data-horizontal/tabs:h-auto'>

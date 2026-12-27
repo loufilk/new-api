@@ -227,12 +227,13 @@ export function useFilters(
       clock,
     ]
   )
-  const hasActiveFilters = [
+  const activeFilterCount = [
     platform,
     groupFilter,
     quotaTypeFilter,
     endpointTypeFilter,
-  ].some((value) => value !== FILTER_ALL)
+  ].filter((value) => value !== FILTER_ALL).length
+  const hasActiveFilters = activeFilterCount > 0
   const clearFilters = useCallback(() => {
     updateFilters(
       {
@@ -273,6 +274,7 @@ export function useFilters(
     setViewMode,
     setShowRechargePrice,
     filteredModels,
+    activeFilterCount,
     hasActiveFilters,
     clearFilters,
     clearSearch,

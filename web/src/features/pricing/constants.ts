@@ -149,9 +149,6 @@ export const FILTER_SECTIONS = {
 /** Maximum number of tags to display in model row */
 export const MAX_TAGS_DISPLAY = 5
 
-/** Maximum number of filter items to display before showing "More..." */
-export const MAX_FILTER_ITEMS = 5
-
 /** Sidebar width */
 export const SIDEBAR_WIDTH = 'w-64'
 

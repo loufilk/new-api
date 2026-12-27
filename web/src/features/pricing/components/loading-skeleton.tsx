@@ -16,47 +16,50 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import { VIEW_MODES, type ViewMode } from '../constants'
 
-export interface LoadingSkeletonProps {
-  viewMode?: ViewMode
+function CardSkeleton() {
+  return (
+    <div className='bg-card flex flex-col gap-3 rounded-xl border p-4'>
+      <div className='flex items-start gap-3'>
+        <Skeleton className='size-10 shrink-0 rounded-lg' />
+        <Skeleton className='mt-2 h-5 min-w-0 flex-1' />
+        <Skeleton className='mt-1 h-8 w-24 shrink-0' />
+      </div>
+      <Skeleton className='h-4 w-3/4' />
+      <div className='space-y-2.5 py-1'>
+        <Skeleton className='h-3.5 w-full' />
+        <Skeleton className='h-3.5 w-full' />
+        <Skeleton className='h-3.5 w-2/3' />
+      </div>
+      <Skeleton className='h-3.5 w-1/2' />
+    </div>
+  )
 }
 
-export function LoadingSkeleton(props: LoadingSkeletonProps) {
+export function LoadingSkeleton(props: { viewMode?: ViewMode }) {
   return (
-    <div aria-busy='true'>
-      <div className='mx-auto mb-5 flex max-w-3xl flex-col items-center pt-5 sm:mb-10 sm:pt-10'>
-        <Skeleton className='h-[clamp(2.3rem,6.325vw,4.025rem)] w-48 max-w-full sm:w-64' />
-        <Skeleton className='mt-3 h-5 w-56 max-w-full sm:mt-4 sm:h-6' />
+    <div aria-busy='true' className='space-y-4'>
+      <div className='flex items-center gap-3'>
+        <Skeleton className='h-7 w-28' />
+        <Skeleton className='h-9 w-16' />
       </div>
-      <div className='grid gap-4'>
-        <div className='self-start rounded-xl border p-3'>
-          {Array.from({ length: 4 }, (_, index) => (
-            <div key={index} className='flex flex-wrap items-center gap-3 py-2'>
-              <Skeleton className='h-4 w-28' />
-              <div className='flex flex-wrap gap-2'>
-                <Skeleton className='h-7 w-24' />
-                <Skeleton className='h-7 w-20' />
-                <Skeleton className='h-7 w-28' />
-              </div>
+      <Skeleton className='h-16 w-full rounded-xl' />
+      <div className='grid items-start gap-4 xl:grid-cols-[18rem_minmax(0,1fr)]'>
+        <div className='bg-card hidden space-y-3 rounded-xl border p-4 xl:block'>
+          {Array.from({ length: 14 }, (_, index) => (
+            <div key={index} className='flex items-center justify-between'>
+              <Skeleton className='h-4 w-32' />
+              <Skeleton className='h-5 w-10' />
             </div>
           ))}
         </div>
-        <Skeleton className='mx-auto h-11 w-full max-w-2xl rounded-full' />
-        <div className='flex min-w-0 flex-col gap-4'>
-          <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3'>
-            <Skeleton className='h-7 w-20' />
-            <div className='flex flex-wrap gap-2'>
-              <Skeleton className='h-7 w-32' />
-              <Skeleton className='h-7 w-20' />
-              <Skeleton className='h-7 w-24' />
-            </div>
-          </div>
+        <div className='@container/market min-w-0 space-y-4'>
+          <Skeleton className='h-15 w-full rounded-xl' />
           {props.viewMode === VIEW_MODES.TABLE ? (
-            <div className='overflow-hidden rounded-xl border'>
+            <div className='bg-card overflow-hidden rounded-xl border'>
               {Array.from({ length: 10 }, (_, index) => (
                 <div
                   key={index}
@@ -69,56 +72,9 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
               ))}
             </div>
           ) : (
-            <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
-              {Array.from({ length: 6 }, (_, index) => (
-                <Card key={index} className='gap-3'>
-                  <CardHeader className='flex flex-row gap-3'>
-                    <Skeleton className='size-10 shrink-0' />
-                    <div className='flex min-w-0 flex-1 flex-col gap-2'>
-                      <Skeleton className='h-5 w-40 max-w-full' />
-                      <Skeleton className='h-3 w-20' />
-                    </div>
-                    <Skeleton className='size-7 shrink-0' />
-                  </CardHeader>
-                  <CardContent className='flex flex-1 flex-col gap-3'>
-                    <div className='flex flex-col gap-2'>
-                      <Skeleton className='h-3.5 w-full' />
-                      <Skeleton className='h-3.5 w-4/5' />
-                    </div>
-                    <div className='mt-auto flex flex-col gap-1.5'>
-                      <Skeleton className='h-4 w-16' />
-                      <div className='grid grid-cols-3 gap-3'>
-                        <Skeleton className='h-10' />
-                        <Skeleton className='h-10' />
-                        <Skeleton className='h-10' />
-                      </div>
-                    </div>
-                    <div className='grid grid-cols-2 gap-3'>
-                      <Skeleton className='h-4 w-28 max-w-full' />
-                      <Skeleton className='h-4 w-28 max-w-full' />
-                    </div>
-                  </CardContent>
-                  <CardFooter className='border-0 bg-transparent pt-0'>
-                    <div className='border-border/60 flex w-full items-center justify-between gap-3 border-t pt-2'>
-                      <div className='flex items-start gap-5'>
-                        <div className='flex w-24 shrink-0 flex-col gap-1'>
-                          <Skeleton className='h-4 w-10' />
-                          <div className='flex h-3 items-center justify-between'>
-                            {Array.from({ length: 24 }, (_, bar) => (
-                              <Skeleton
-                                key={bar}
-                                className='h-full w-[3px] rounded-xs'
-                              />
-                            ))}
-                          </div>
-                        </div>
-                        <Skeleton className='h-8 w-6' />
-                        <Skeleton className='h-8 w-8' />
-                      </div>
-                      <Skeleton className='h-7 w-12' />
-                    </div>
-                  </CardFooter>
-                </Card>
+            <div className='grid grid-cols-1 gap-3 @2xl/market:grid-cols-2 @5xl/market:grid-cols-3'>
+              {Array.from({ length: 9 }, (_, index) => (
+                <CardSkeleton key={index} />
               ))}
             </div>
           )}

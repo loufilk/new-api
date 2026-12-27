@@ -10526,6 +10526,14 @@
     "Fill in the basics and models, then create the channel.": "Renseignez les informations de base et les modèles, puis créez le canal.",
     "Priority and weight": "Priorité et poids",
     "Resize columns": "Redimensionner les colonnes",
-    "Exit {{mode}}": "Quitter : {{mode}}"
+    "Exit {{mode}}": "Quitter : {{mode}}",
+    "Pick a group to see its models and prices.": "Choisissez un groupe pour voir ses modèles et ses prix.",
+    "Pick a price tier to see its models and prices.": "Choisissez un palier de prix pour voir ses modèles et ses prix.",
+    "All · lowest price": "Tous · prix le plus bas",
+    "Lowest price": "Prix le plus bas",
+    "Show explanation": "Afficher l’explication",
+    "Hide explanation": "Masquer l’explication",
+    "Prices already include the multiplier. Input, output and cached input are billed separately.": "Les prix incluent déjà le multiplicateur. L’entrée, la sortie et l’entrée en cache sont facturées séparément.",
+    "Show {{count}} models": "Voir {{count}} modèles"
   }
 }

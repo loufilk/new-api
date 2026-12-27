@@ -86,7 +86,7 @@ export function usePricingColumns(
             <Button
               type='button'
               variant='link'
-              className='h-auto min-w-0 flex-1 justify-start p-0 text-left font-mono'
+              className='text-foreground h-auto min-w-0 flex-1 justify-start p-0 text-left font-mono'
               title={model.model_name}
               onClick={() => options.onModelClick?.(model.model_name)}
             >
@@ -109,7 +109,10 @@ export function usePricingColumns(
       accessorKey: 'quota_type',
       header: t('Type'),
       cell: ({ row }) => (
-        <ModelBillingModeBadge model={row.original} className='-ml-1.5' />
+        <ModelBillingModeBadge
+          model={row.original}
+          className='-ml-1.5 max-w-none'
+        />
       ),
       size: 110,
       enableSorting: false,
@@ -212,10 +215,11 @@ export function usePricingColumns(
               options.selectedGroup
             ).map((ep) => ep.type)
           : getModelEndpointTypes(row.original, options.selectedGroup)
-        if (!endpoints.length)
+        if (!endpoints.length) {
           return (
             <span className='text-muted-foreground'>{t('Not confirmed')}</span>
           )
+        }
         return (
           <BadgeListCell
             items={endpoints.map((ep) => (

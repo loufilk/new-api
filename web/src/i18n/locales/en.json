@@ -10526,6 +10526,14 @@
     "Fill in the basics and models, then create the channel.": "Fill in the basics and models, then create the channel.",
     "Priority and weight": "Priority and weight",
     "Resize columns": "Resize columns",
-    "Exit {{mode}}": "Exit {{mode}}"
+    "Exit {{mode}}": "Exit {{mode}}",
+    "Pick a group to see its models and prices.": "Pick a group to see its models and prices.",
+    "Pick a price tier to see its models and prices.": "Pick a price tier to see its models and prices.",
+    "All · lowest price": "All · lowest price",
+    "Lowest price": "Lowest price",
+    "Show explanation": "Show explanation",
+    "Hide explanation": "Hide explanation",
+    "Prices already include the multiplier. Input, output and cached input are billed separately.": "Prices already include the multiplier. Input, output and cached input are billed separately.",
+    "Show {{count}} models": "Show {{count}} models"
   }
 }
