@@ -26,7 +26,7 @@ import { ClaudeSettingsCard } from './claude-settings-card'
 import { GeminiSettingsCard } from './gemini-settings-card'
 import { GlobalSettingsCard } from './global-settings-card'
 import { GrokSettingsCard } from './grok-settings-card'
-import { formatJsonForTextarea } from './utils'
+import { formatModelJson } from './json-fields/formats'
 
 type ModelSectionId = SettingsSectionId<'models'>
 
@@ -42,11 +42,10 @@ const MODELS_CONTENT: Record<
           pass_through_request_enabled:
             settings['global.pass_through_request_enabled'],
           thinking_model_blacklist:
-            formatJsonForTextarea(
-              settings['global.thinking_model_blacklist']
-            ) || '[]',
+            formatModelJson(settings['global.thinking_model_blacklist']) ||
+            '[]',
           chat_completions_to_responses_policy:
-            formatJsonForTextarea(
+            formatModelJson(
               settings['global.chat_completions_to_responses_policy']
             ) || '{}',
         },

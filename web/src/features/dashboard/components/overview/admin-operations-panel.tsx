@@ -26,6 +26,7 @@ import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatMinorMoney } from '@/features/agent-platform/lib/money'
 import { getAdminOverview } from '@/features/dashboard/api'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber, formatQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -54,8 +55,10 @@ export function AdminOperationsPanel() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const user = useAuthStore((state) => state.auth.user)
+  const epoch = useAuthSessionEpoch()
   const query = useQuery({
-    queryKey: ['dashboard', 'admin-overview'],
+    queryKey: ['dashboard', 'admin-overview', epoch, user?.id, user?.role],
+    gcTime: 0,
     // Recomputed per request so a page left open rolls over at midnight.
     queryFn: async () =>
       requireServerSuccess(
@@ -65,7 +68,7 @@ export function AdminOperationsPanel() {
     staleTime: 30_000,
     meta: { errorToast: false },
   })
-  if (query.isError && !query.data) {
+  if (query.isError) {
     return (
       <ErrorState
         className='min-h-40'
@@ -171,7 +174,7 @@ export function AdminOperationsPanel() {
           }
         />
       </dl>
-      {user && <OpenWork overview={data} user={user} />}
+      {user && <OpenWork key={epoch} overview={data} user={user} />}
     </section>
   )
 }

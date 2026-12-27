@@ -157,6 +157,11 @@ function CreateTicketForm(props: CreateTicketDialogProps) {
               disabled={busy}
               {...form.register('category')}
             >
+              {props.draft?.category === 'withdrawal' && (
+                <NativeSelectOption value='withdrawal'>
+                  {supportTicketCategoryLabel(t, 'withdrawal')}
+                </NativeSelectOption>
+              )}
               {SUPPORT_TICKET_CATEGORIES.map((category) => (
                 <NativeSelectOption key={category} value={category}>
                   {supportTicketCategoryLabel(t, category)}

@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-
 /**
  * The server refuses to turn some features on before the values they need are
  * stored. A switch that goes on is therefore saved after everything else, and

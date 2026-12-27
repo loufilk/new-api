@@ -17,9 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, useLocation } from '@tanstack/react-router'
+import { useState, useEffect } from 'react'
 
 import { SupportCenter } from '@/features/support'
 import { supportTicketSearch } from '@/features/support/email/schema'
+import {
+  clearTicketDraft,
+  readTicketDraft,
+} from '@/features/support/lib/ticket-draft'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 
 export const Route = createFileRoute('/_authenticated/support/')({
   validateSearch: supportTicketSearch,
@@ -27,11 +33,23 @@ export const Route = createFileRoute('/_authenticated/support/')({
 })
 
 function SupportRoute() {
+  const epoch = useAuthSessionEpoch()
+  const id = useLocation({
+    select: ({ state }) =>
+      typeof state.supportTicketDraft === 'string'
+        ? state.supportTicketDraft
+        : undefined,
+  })
+  return <SupportView key={`${epoch}:${id ?? ''}`} id={id} />
+}
+
+function SupportView({ id }: { id?: string }) {
   const search = supportTicketSearch(Route.useSearch())
   const navigate = Route.useNavigate()
-  const draft = useLocation({
-    select: (location) => location.state.supportTicketDraft,
-  })
+  const [draft] = useState(() => readTicketDraft(id))
+  useEffect(() => {
+    clearTicketDraft(id)
+  }, [id])
   return (
     <SupportCenter
       ticketId={search.ticket}

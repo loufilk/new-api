@@ -16,6 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { getAuthSessionEpoch } from '@/lib/auth-session'
+import { useAuthStore } from '@/stores/auth-store'
+
 import type { SupportTicketCategory } from '../types'
 
 /** A new ticket with its first text, for a page that sends people to support. */
@@ -27,12 +30,32 @@ export type SupportTicketDraft = {
 
 declare module '@tanstack/history' {
   interface HistoryState {
-    supportTicketDraft?: SupportTicketDraft
+    supportTicketDraft?: string
   }
 }
 
-/**
- * Withdrawal requests are ordinary tickets. The tag in the subject finds them,
- * whatever language the customer uses.
- */
-export const WITHDRAWAL_TICKET_TAG = '#withdrawal'
+// History can outlive a session and survive reloads. Only an opaque reference
+// travels with the navigation. A new handoff replaces the previous one.
+let pending:
+  | { id: string; epoch: number; draft: SupportTicketDraft }
+  | undefined
+
+export function prepareTicketDraft(
+  id: string,
+  owner: number,
+  draft: SupportTicketDraft
+) {
+  if (useAuthStore.getState().auth.user?.id !== owner) return
+  pending = { id, epoch: getAuthSessionEpoch(), draft }
+}
+
+export function readTicketDraft(id: string | undefined) {
+  if (!id || id !== pending?.id || pending.epoch !== getAuthSessionEpoch()) {
+    return undefined
+  }
+  return pending.draft
+}
+
+export function clearTicketDraft(id: string | undefined) {
+  if (id && pending?.id === id) pending = undefined
+}

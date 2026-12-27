@@ -218,19 +218,19 @@ test('a prepared request can still be changed before it is sent', async () => {
       onOpenChange={vi.fn()}
       onSubmit={onSubmit}
       draft={{
-        category: 'billing',
-        subject: 'Withdrawal request #withdrawal',
+        category: 'withdrawal',
+        subject: 'Withdrawal request',
         message: 'Amount:',
       }}
     />
   )
-  expect(screen.getByLabelText('Problem type')).toHaveValue('billing')
+  expect(screen.getByLabelText('Problem type')).toHaveValue('withdrawal')
   await user.type(screen.getByLabelText('Message'), ' $25')
   await user.click(screen.getByRole('button', { name: 'Create ticket' }))
   await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
   expect(onSubmit.mock.calls[0][0]).toMatchObject({
-    category: 'billing',
-    subject: 'Withdrawal request #withdrawal',
+    category: 'withdrawal',
+    subject: 'Withdrawal request',
     message: 'Amount: $25',
   })
 })

@@ -49,10 +49,10 @@ import {
   maxTokensFormat,
   modelHeadersFormat,
   storedJson,
+  formatModelJson,
 } from './json-fields/formats'
 import { JsonField } from './json-fields/json-field'
 import { MaxTokensRows, ModelHeaderRows } from './json-fields/model-rows'
-import { formatJsonForTextarea } from './utils'
 
 const schema = z.object({
   claude: z.object({
@@ -103,12 +103,10 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
     values: ClaudeSettingsFormInput
   ): ClaudeSettingsFormInput => ({
     claude: {
-      model_headers_settings: formatJsonForTextarea(
+      model_headers_settings: formatModelJson(
         values.claude.model_headers_settings
       ),
-      default_max_tokens: formatJsonForTextarea(
-        values.claude.default_max_tokens
-      ),
+      default_max_tokens: formatModelJson(values.claude.default_max_tokens),
       thinking_adapter_enabled: values.claude.thinking_adapter_enabled,
       thinking_adapter_budget_tokens_percentage:
         values.claude.thinking_adapter_budget_tokens_percentage,

@@ -19,7 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 import { z } from 'zod'
 
 export const createSupportTicketSchema = z.object({
-  category: z.enum(['billing', 'api_model', 'account_access', 'other']),
+  category: z.enum([
+    'billing',
+    'api_model',
+    'account_access',
+    'other',
+    'withdrawal',
+  ]),
   contact_email: z
     .string()
     .trim()

@@ -298,6 +298,12 @@ export type AdminOverview = {
   }
   arrears: { users: number; quota: number }
   tickets_awaiting_reply: number
+  /** Missing queues are outside this session's scope. Null means a read failed. */
+  open_work?: {
+    withdrawals: number | null
+    invoices?: number | null
+    partner_applications?: number | null
+  }
   /** Null when the source could not be read. */
   errors: number | null
   billing_failed: number | null

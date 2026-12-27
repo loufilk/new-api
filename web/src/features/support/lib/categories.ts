@@ -32,6 +32,10 @@ export function supportTicketCategoryLabel(
   category?: string
 ): string {
   switch (category) {
+    case 'withdrawal':
+      return t('Withdrawal request')
+    case 'withdrawal_recorded':
+      return t('Withdrawal recorded')
     case 'billing':
       return t('Billing and payments')
     case 'api_model':

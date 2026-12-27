@@ -34,15 +34,16 @@ export function ReferralWithdrawalDialog(props: {
   const { t } = useTranslation()
   const { user, isAgent, balance } = props.account
   // An agent also withdraws payment income, so its amount must be known.
-  const needed = isAgent ? balance : user
-  if (user.data && needed.data) {
+  const needed = isAgent && !user.isError ? balance : user
+  const income = isAgent ? balance.data : undefined
+  if (user.data && needed.data && !needed.isError) {
     return (
       <WithdrawalContactDialog
         userId={user.data.id}
         referralQuota={props.referralQuota}
-        paymentQuota={balance.data?.payment_available_quota ?? 0}
-        amountDue={balance.data?.amount_due_quota}
-        recoveryDebt={balance.data?.payment_debt_quota}
+        paymentQuota={income?.payment_available_quota ?? 0}
+        amountDue={income?.amount_due_quota}
+        recoveryDebt={income?.payment_debt_quota}
         onClose={props.onClose}
       />
     )

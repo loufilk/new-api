@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 
 import { getSimpleAgentBalance } from '@/features/agent-platform/simple-api'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { getSelf } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -26,15 +27,24 @@ import type { UserWalletData } from '../types'
 
 /** The signed-in user and, for an agent, the balance rewards can move to. */
 export function useReferralAccount() {
+  const epoch = useAuthSessionEpoch()
   const user = useQuery({
-    queryKey: ['wallet', 'user'],
+    queryKey: ['wallet', 'user', epoch],
+    gcTime: 0,
     meta: { redirectOnInternalServerError: false },
     queryFn: async () =>
       requireServerSuccess(await getSelf()).data as UserWalletData,
   })
   const isAgent = !!user.data?.agent_profile && (user.data?.role ?? 1) < 10
   const balance = useQuery({
-    queryKey: ['agent-platform', user.data?.id, 'simple-balance'],
+    queryKey: [
+      'agent-platform',
+      user.data?.id,
+      'simple-balance',
+      epoch,
+      isAgent,
+    ],
+    gcTime: 0,
     meta: { redirectOnInternalServerError: false },
     queryFn: ({ signal }) => getSimpleAgentBalance(signal),
     enabled: isAgent,

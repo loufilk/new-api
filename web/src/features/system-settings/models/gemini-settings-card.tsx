@@ -51,10 +51,10 @@ import {
   linesFormat,
   safetyFormat,
   storedJson,
+  formatModelJson,
 } from './json-fields/formats'
 import { JsonField } from './json-fields/json-field'
 import { GeminiVersionRows } from './json-fields/model-rows'
-import { formatJsonForTextarea } from './utils'
 
 const schema = z.object({
   gemini: z.object({
@@ -119,9 +119,9 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
     values: GeminiSettingsFormInput
   ): GeminiSettingsFormInput => ({
     gemini: {
-      safety_settings: formatJsonForTextarea(values.gemini.safety_settings),
-      version_settings: formatJsonForTextarea(values.gemini.version_settings),
-      supported_imagine_models: formatJsonForTextarea(
+      safety_settings: formatModelJson(values.gemini.safety_settings),
+      version_settings: formatModelJson(values.gemini.version_settings),
+      supported_imagine_models: formatModelJson(
         values.gemini.supported_imagine_models
       ),
       thinking_adapter_enabled: values.gemini.thinking_adapter_enabled,

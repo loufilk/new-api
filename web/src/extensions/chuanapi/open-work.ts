@@ -29,6 +29,7 @@ import { partnerManagementAccess } from './partners/permissions'
 
 const invoices = (user: AuthUser): OpenWorkSource => ({
   key: 'invoices',
+  countKey: 'invoices',
   queryKey: [...reviewKey, user.id, 'open-work'],
   load: async (signal, locale) => {
     // Includes applications somebody has claimed and not finished yet.
@@ -54,6 +55,7 @@ const invoices = (user: AuthUser): OpenWorkSource => ({
 
 const partnerApplications = (user: AuthUser): OpenWorkSource => ({
   key: 'partner-applications',
+  countKey: 'partner_applications',
   queryKey: [...partnerKey, 'admin', user.id, 'open-work'],
   load: async (signal) => {
     const pages = await Promise.all(

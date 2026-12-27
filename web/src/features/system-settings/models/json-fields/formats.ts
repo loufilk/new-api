@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import * as z from 'zod'
 
-import { normalizeJsonString, validateJsonString } from '../utils'
+import {
+  formatJsonForTextarea,
+  normalizeJsonString,
+  validateJsonString,
+} from '../utils'
 
 /** How one setting that is stored as JSON text is shown as a form. */
 export type JsonFormat<Content> = {
@@ -39,6 +43,7 @@ export const jsonSetting = (format: Pick<JsonFormat<unknown>, 'problem'>) =>
 
 /** What is stored. The server refuses an empty text for some settings. */
 export function storedJson(text: string, empty: '{}' | '[]') {
+  if (mustKeepOriginalJson(text)) return text.trim()
   const stored = normalizeJsonString(text)
   return stored === '' || stored === 'null' ? empty : stored
 }
@@ -73,6 +78,36 @@ function hasRepeatedNames(text: string) {
   return false
 }
 
+// Parsing to a JS number can silently round an integer provided by a newer
+// server. Strings containing digits are not numeric tokens.
+function hasUnsafeNumber(text: string) {
+  const tokens = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g
+  for (const [token] of text.matchAll(tokens)) {
+    if (token.startsWith('"')) continue
+    const n = Number(token)
+    if (
+      !Number.isFinite(n) ||
+      (Number.isInteger(n) && !Number.isSafeInteger(n))
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+function mustKeepOriginalJson(text: string) {
+  try {
+    return hasRepeatedNames(text) || hasUnsafeNumber(text)
+  } catch {
+    return true
+  }
+}
+
+export function formatModelJson(text: string) {
+  if (!text) return ''
+  return mustKeepOriginalJson(text) ? text : formatJsonForTextarea(text)
+}
+
 /** An empty setting and `null` mean the same as `{}` or `[]`. */
 function parse(text: string, empty: unknown): unknown {
   return text.trim() ? (JSON.parse(text) ?? empty) : empty
@@ -86,7 +121,7 @@ function readWith<Content>(
 ): Content | undefined {
   try {
     const value = parse(text, empty)
-    return hasRepeatedNames(text) ? undefined : convert(value)
+    return mustKeepOriginalJson(text) ? undefined : convert(value)
   } catch {
     return undefined
   }
@@ -222,7 +257,9 @@ export const geminiVersionsFormat: JsonFormat<ModelValues> = {
     objectProblem(text, REPEATED_MODEL, (value) => {
       const entries = Object.values(value)
       if (entries.includes('')) return INCOMPLETE_ROW
-      return entries.every((entry) => GEMINI_VERSIONS.includes(String(entry)))
+      return entries.every(
+        (entry) => typeof entry === 'string' && GEMINI_VERSIONS.includes(entry)
+      )
         ? undefined
         : 'The version must be v1, v1beta or v1alpha.'
     }),
@@ -247,6 +284,14 @@ const isTextList = (value: unknown): value is string[] =>
 
 /** Any other name makes every request to the model fail. */
 export const isHeaderName = (name: string) => /^[\w!#$%&'*+.^`|~-]+$/.test(name)
+
+function validHeaderValue(value: string) {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if ((code < 32 && code !== 9) || code === 127) return false
+  }
+  return true
+}
 
 const splitHeaderValue = (value: string) =>
   value
@@ -302,8 +347,15 @@ export const modelHeadersFormat: JsonFormat<ModelHeaderRow[]> = {
       (value) => {
         for (const headers of Object.values(value)) {
           if (!isObject(headers)) return WRONG_STRUCTURE
+          const names = new Set<string>()
           for (const [header, list] of Object.entries(headers)) {
-            if (!isTextList(list)) return WRONG_STRUCTURE
+            if (names.has(header.toLowerCase())) {
+              return 'Each header can only be listed once for a model.'
+            }
+            names.add(header.toLowerCase())
+            if (!isTextList(list) || !list.every(validHeaderValue)) {
+              return WRONG_STRUCTURE
+            }
             if (!header || list.every((item) => !item.trim())) {
               return INCOMPLETE_ROW
             }
@@ -475,12 +527,16 @@ export const conversionRuleFormat: JsonFormat<ConversionRule> = {
     set('all_channels', rule.allChannels)
     set('channel_ids', rule.channelIds)
     set('channel_types', rule.channelTypes)
-    set('model_patterns', fromLines(rule.models))
+    if (rule.models !== toLines(rule.stored.model_patterns ?? [])) {
+      set('model_patterns', fromLines(rule.models))
+    }
     return writeJson(next)
   },
   problem: (text) => {
     const syntax = validateJsonString(text)
     if (!syntax.valid) return syntax.message
-    return conversionRuleFormat.read(text) ? undefined : WRONG_STRUCTURE
+    return !hasRepeatedNames(text) && readConversionRule(parse(text, {}))
+      ? undefined
+      : WRONG_STRUCTURE
   },
 }

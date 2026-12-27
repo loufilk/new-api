@@ -405,3 +405,10 @@ describe('the rule for converting chat requests', () => {
     expect(saveBar()).not.toBeInTheDocument()
   })
 })
+
+it('does not discard either duplicate model entry when opening stored JSON', () => {
+  const raw = '{"m":"v1alpha","m":"v1beta"}'
+  render(gemini({ versions: raw }))
+  const code = screen.getByRole('textbox', { name: 'Version Overrides' })
+  expect(code).toHaveValue(raw)
+})

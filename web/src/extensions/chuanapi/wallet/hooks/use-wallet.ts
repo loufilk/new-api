@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getReferralRewards, getWalletSummary } from '../api'
@@ -28,8 +29,10 @@ import type { ReferralCommissionPage, WalletSummary } from '../types'
 // ============================================================================
 
 export function useWalletSummary() {
+  const epoch = useAuthSessionEpoch()
   const query = useQuery({
-    queryKey: ['wallet', 'summary'],
+    queryKey: ['wallet', 'summary', 'session', epoch],
+    gcTime: 0,
     meta: { redirectOnInternalServerError: false },
     queryFn: async (): Promise<WalletSummary> => {
       const response = requireServerSuccess(await getWalletSummary())
@@ -47,8 +50,10 @@ export function useWalletSummary() {
 }
 
 export function useReferralRewards(page: number, pageSize: number) {
+  const epoch = useAuthSessionEpoch()
   const query = useQuery({
-    queryKey: ['wallet', 'referral-rewards', page, pageSize],
+    queryKey: ['wallet', 'referral-rewards', page, pageSize, epoch],
+    gcTime: 0,
     meta: { redirectOnInternalServerError: false },
     queryFn: async (): Promise<ReferralCommissionPage> => {
       const response = requireServerSuccess(

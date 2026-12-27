@@ -39,6 +39,7 @@ const amount = (name: string, label: string): ActionField => ({
 export function RecordWithdrawalForm(props: {
   /** Leave out to ask for the user. */
   userId?: number
+  ticketId?: number
   /** Where the payout was agreed, such as a ticket. */
   evidence?: string
   onClose: () => void
@@ -87,7 +88,15 @@ export function RecordWithdrawalForm(props: {
         const quota = (name: string) =>
           parseAgentQuota(String(values[name] ?? '0')) ?? Number.NaN
         await recordSimpleWithdrawal({
-          request_id: requestId(values),
+          request_id: props.ticketId
+            ? `support-withdrawal:${props.ticketId}`
+            : requestId(values),
+          ...(props.ticketId
+            ? {
+                ticket_id: props.ticketId,
+                manual_payment_confirmed: values.confirmed === true,
+              }
+            : {}),
           user_id: props.userId ?? Number(values.user_id),
           referral_quota: quota('referral'),
           payment_quota: quota('payment'),
@@ -95,8 +104,19 @@ export function RecordWithdrawalForm(props: {
           evidence: String(values.evidence),
         })
         toast.success(t('Withdrawal recorded'))
-        await client.invalidateQueries({ queryKey: ['simple-root'] })
-        await client.invalidateQueries({ queryKey: ['agent-platform'] })
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ['simple-root'] }),
+          client.invalidateQueries({ queryKey: ['agent-platform'] }),
+          ...(props.ticketId
+            ? [
+                client.invalidateQueries({
+                  queryKey: ['dashboard', 'admin-overview'],
+                }),
+                client.invalidateQueries({ queryKey: ['support-tickets'] }),
+                client.invalidateQueries({ queryKey: ['support-ticket'] }),
+              ]
+            : []),
+        ])
         props.onClose()
       }}
       submitLabel={t('Save')}

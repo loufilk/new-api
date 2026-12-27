@@ -25,6 +25,7 @@ import type {
   SupportTicketDetail,
   SupportTicketListData,
   SupportTicketStatus,
+  SupportTicketCategory,
   SupportTicketSubmission,
   SupportTicketCreateSubmission,
 } from './types'
@@ -95,6 +96,7 @@ export async function getSupportTicketAttachment(
 export async function listSupportTickets(params: {
   admin: boolean
   keyword?: string
+  category?: SupportTicketCategory
   status?: SupportTicketStatus
   unreadOnly?: boolean
   page?: number
@@ -108,6 +110,7 @@ export async function listSupportTickets(params: {
       signal: params.signal,
       params: {
         keyword: params.keyword || undefined,
+        ...(params.category ? { category: params.category } : {}),
         status: params.status || undefined,
         unread: params.unreadOnly ? true : undefined,
         p: params.page ?? 1,

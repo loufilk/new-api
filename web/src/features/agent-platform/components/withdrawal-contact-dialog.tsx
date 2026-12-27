@@ -17,12 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { buttonVariants } from '@/components/ui/button'
-import { WITHDRAWAL_TICKET_TAG } from '@/features/support/lib/ticket-draft'
+import { prepareTicketDraft } from '@/features/support/lib/ticket-draft'
 
 import { formatAgentQuota } from '../lib/money'
 
@@ -38,6 +39,7 @@ export function WithdrawalContactDialog(props: {
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const [draftId] = useState(() => crypto.randomUUID())
   const paymentBeforeCredit = Math.max(
     0,
     props.paymentQuota - (props.recoveryDebt ?? 0)
@@ -92,13 +94,14 @@ export function WithdrawalContactDialog(props: {
             <Link
               className={buttonVariants({ className: 'w-full sm:w-auto' })}
               to='/support'
-              state={{
-                supportTicketDraft: {
-                  category: 'billing',
-                  subject: `${t('Withdrawal request')} ${WITHDRAWAL_TICKET_TAG}`,
+              state={{ supportTicketDraft: draftId }}
+              onClick={() =>
+                prepareTicketDraft(draftId, props.userId, {
+                  category: 'withdrawal',
+                  subject: t('Withdrawal request'),
                   message: `${summary}\n\n${t('Amount to withdraw and from which source:')} `,
-                },
-              }}
+                })
+              }
             >
               {t('Write a withdrawal request')}
             </Link>

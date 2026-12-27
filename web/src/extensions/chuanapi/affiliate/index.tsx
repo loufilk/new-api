@@ -40,6 +40,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { TitledCard } from '@/components/ui/titled-card'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber, formatQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -58,6 +59,11 @@ import {
 import { formatReferralRate } from '../wallet/lib'
 
 export function AffiliatePage() {
+  const epoch = useAuthSessionEpoch()
+  return <AffiliateContent key={epoch} epoch={epoch} />
+}
+
+function AffiliateContent(props: { epoch: number }) {
   const { t, i18n } = useTranslation()
   const [page, setPage] = useState(1)
   const [transferOpen, setTransferOpen] = useState(false)
@@ -65,12 +71,15 @@ export function AffiliatePage() {
   const [refreshing, setRefreshing] = useState(false)
   const client = useQueryClient()
   const account = useReferralAccount()
-  const allowAgentTarget = account.balance.data?.status === 'active'
+  const allowAgentTarget =
+    account.isAgent &&
+    !account.balance.isError &&
+    account.balance.data?.status === 'active'
   const affiliate = useAffiliate()
   const wallet = useWalletSummary()
   const rewards = useReferralRewards(page, REFERRAL_RECORDS_PAGE_SIZE)
   const compliance = useQuery({
-    queryKey: ['affiliate', 'compliance'],
+    queryKey: ['affiliate', 'compliance', props.epoch],
     meta: { redirectOnInternalServerError: false },
     queryFn: async () => requireServerSuccess(await getTopupInfo()).data,
   })

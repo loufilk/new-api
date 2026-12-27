@@ -103,6 +103,8 @@ export function repaySimpleCredit(payload: {
 }
 
 export function recordSimpleWithdrawal(payload: {
+  ticket_id?: number
+  manual_payment_confirmed?: boolean
   request_id: string
   user_id: number
   referral_quota: number

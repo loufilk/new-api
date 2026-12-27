@@ -17,7 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { lazy, Suspense } from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { Dialog } from '@/components/dialog'
+import { LoadingState } from '@/components/loading-state'
+import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { partnerManagementAccess } from './partners/permissions'
@@ -32,13 +36,28 @@ const PartnerDetail = lazy(async () => ({
 
 type ReviewProps = { id: number; onClose: () => void }
 
+function PendingReview(props: Pick<ReviewProps, 'onClose'>) {
+  const { t } = useTranslation()
+  return (
+    <Dialog
+      open
+      title={t('Loading...')}
+      onOpenChange={(open) => {
+        if (!open) props.onClose()
+      }}
+    >
+      <LoadingState />
+    </Dialog>
+  )
+}
+
 export function InvoiceReview(props: ReviewProps) {
-  const reviewer = useAuthStore((state) => state.auth.user?.id)
-  return reviewer === undefined ? null : (
-    <Suspense>
+  const user = useAuthStore((state) => state.auth.user)
+  return !user || user.role !== ROLE.SUPER_ADMIN ? null : (
+    <Suspense fallback={<PendingReview onClose={props.onClose} />}>
       <InvoiceDetail
         id={props.id}
-        reviewer={reviewer}
+        reviewer={user.id}
         onClose={props.onClose}
         onSaved={props.onClose}
       />
@@ -48,8 +67,8 @@ export function InvoiceReview(props: ReviewProps) {
 
 export function PartnerReview(props: ReviewProps) {
   const user = useAuthStore((state) => state.auth.user)
-  return user ? (
-    <Suspense>
+  return user && partnerManagementAccess(user).reviewApplications ? (
+    <Suspense fallback={<PendingReview onClose={props.onClose} />}>
       <PartnerDetail
         id={props.id}
         reviewer={user.id}

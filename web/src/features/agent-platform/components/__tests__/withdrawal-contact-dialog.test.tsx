@@ -26,13 +26,18 @@ import {
 import { render as renderBare, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { WithdrawalContactDialog } from '../withdrawal-contact-dialog'
 
 let router: AnyRouter
+
+afterEach(() => {
+  useAuthStore.getState().auth.reset()
+})
 
 function render(dialog: ReactElement) {
   router = createRouter({
@@ -45,6 +50,7 @@ function render(dialog: ReactElement) {
 }
 
 beforeEach(() => {
+  useAuthStore.getState().auth.setUser({ id: 42, username: 'payee', role: 1 })
   useSystemConfigStore.getState().setConfig({
     currency: {
       displayInCurrency: true,
@@ -155,12 +161,19 @@ test('a withdrawal request starts as a ticket support can find in any language',
     screen.getByRole('link', { name: 'Write a withdrawal request' })
   )
   await waitFor(() => expect(router.latestLocation.pathname).toBe('/support'))
-  const draft = router.latestLocation.state.supportTicketDraft
+  const key = router.latestLocation.state.supportTicketDraft
+  expect(typeof key).toBe('string')
+  expect(JSON.stringify(router.latestLocation.state)).not.toContain('$50')
+  const { readTicketDraft } =
+    await import('@/features/support/lib/ticket-draft')
+  const draft = readTicketDraft(key)
   expect(draft).toMatchObject({
-    category: 'billing',
-    subject: 'Withdrawal request #withdrawal',
+    category: 'withdrawal',
+    subject: 'Withdrawal request',
   })
   expect(draft?.message).toContain('Combined amount available: $50')
+  useAuthStore.getState().auth.setUser({ id: 43, username: 'second', role: 1 })
+  expect(readTicketDraft(key)).toBeUndefined()
   // The balance stays out of the address.
   expect(router.latestLocation.href).toBe('/support')
 })

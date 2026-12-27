@@ -55,9 +55,9 @@ import {
 } from '@/features/channels/lib/channel-problem'
 import type { AdminOverview } from '@/features/dashboard/types'
 import { listSupportTickets } from '@/features/support/api'
-import { WITHDRAWAL_TICKET_TAG } from '@/features/support/lib/ticket-draft'
 import type { SupportTicket } from '@/features/support/types'
 import { getUsers } from '@/features/users/api'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { toIntlLocale } from '@/i18n/languages'
 import {
   ADMIN_PERMISSION_ACTIONS,
@@ -246,7 +246,7 @@ function DisabledChannels(props: { user: AuthUser }) {
     queryKey: ['dashboard', 'open-work', props.user.id, 'channels'],
     queryFn: async () => {
       const response = requireServerSuccess(
-        await getChannels({ status: 'disabled', page_size: 100 })
+        await getChannels({ status: 'auto_disabled', page_size: ENTRY_LIMIT })
       )
       return (response.data?.items ?? [])
         .filter((channel) => channel.status === CHANNEL_STATUS.AUTO_DISABLED)
@@ -317,7 +317,7 @@ function DisabledChannels(props: { user: AuthUser }) {
 
 const ticketEntry = (ticket: SupportTicket): OpenWorkEntry => ({
   id: ticket.id,
-  title: `#${ticket.id} · ${ticket.subject.replace(WITHDRAWAL_TICKET_TAG, '').trim()}`,
+  title: `#${ticket.id} · ${ticket.subject.trim()}`,
   detail: formatTimestamp(ticket.last_message_at),
 })
 
@@ -351,15 +351,54 @@ function UnreadTickets(props: { user: AuthUser }) {
   )
 }
 
-function WithdrawalRequests(props: {
-  user: AuthUser
-  tickets: SupportTicket[]
-}) {
+function WithdrawalRequests(props: { user: AuthUser }) {
   const { t } = useTranslation()
-  const [recording, setRecording] = useState<SupportTicket | null>(null)
+  const epoch = useAuthSessionEpoch()
+  const [selected, setSelected] = useState<number | null>(null)
+  const query = useQuery({
+    ...readOptions,
+    gcTime: 0,
+    queryKey: [
+      'support-tickets',
+      props.user.id,
+      true,
+      'open-work',
+      'withdrawals',
+      epoch,
+    ],
+    queryFn: async ({ signal }) => {
+      const page = await listSupportTickets({
+        admin: true,
+        category: 'withdrawal',
+        status: 'processing',
+        pageSize: ENTRY_LIMIT,
+        signal,
+      })
+      return page.items.filter(
+        (ticket) =>
+          ticket.category === 'withdrawal' &&
+          ticket.status === 'processing' &&
+          Number.isSafeInteger(ticket.id) &&
+          ticket.id > 0 &&
+          Number.isSafeInteger(ticket.user_id) &&
+          ticket.user_id > 0
+      )
+    },
+  })
+  if (query.isError) {
+    return (
+      <LoadFailed
+        pending={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    )
+  }
+  if (!query.data) return <Skeleton className='mx-4 mb-3 h-16' />
+  const tickets = query.data
+  const recording = tickets.find((ticket) => ticket.id === selected)
   return (
     <>
-      <EntryList entries={props.tickets.map(ticketEntry)}>
+      <EntryList entries={tickets.map(ticketEntry)}>
         {(entry) => (
           <>
             {props.user.role === ROLE.SUPER_ADMIN && (
@@ -367,12 +406,7 @@ function WithdrawalRequests(props: {
                 size='sm'
                 variant='outline'
                 aria-label={`${t('Record withdrawal')}: ${entry.title}`}
-                onClick={() =>
-                  setRecording(
-                    props.tickets.find((ticket) => ticket.id === entry.id) ??
-                      null
-                  )
-                }
+                onClick={() => setSelected(entry.id)}
               >
                 {t('Record withdrawal')}
               </Button>
@@ -390,8 +424,9 @@ function WithdrawalRequests(props: {
         <Suspense>
           <RecordWithdrawalForm
             userId={recording.user_id}
+            ticketId={recording.id}
             evidence={t('Ticket #{{id}}', { id: recording.id })}
-            onClose={() => setRecording(null)}
+            onClose={() => setSelected(null)}
           />
         </Suspense>
       )}
@@ -435,6 +470,30 @@ function NegativeBalances(props: { user: AuthUser }) {
   )
 }
 
+function ApplicationQueue(props: {
+  source: OpenWorkSource
+  locale: string | undefined
+  epoch: number
+}) {
+  const { source, locale, epoch } = props
+  const query = useQuery({
+    ...readOptions,
+    gcTime: 0,
+    queryKey: [...source.queryKey, locale, epoch],
+    queryFn: ({ signal }) => source.load(signal, locale),
+  })
+  if (query.isError) {
+    return (
+      <LoadFailed
+        pending={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    )
+  }
+  if (!query.data) return <Skeleton className='mx-4 mb-3 h-16' />
+  return <Applications source={source} entries={query.data.entries} />
+}
+
 function Applications(props: {
   source: OpenWorkSource
   entries: OpenWorkEntry[]
@@ -442,6 +501,7 @@ function Applications(props: {
   const { t } = useTranslation()
   const [selected, setSelected] = useState<number | null>(null)
   const { Review } = props.source
+  const client = useQueryClient()
   return (
     <>
       <EntryList entries={props.entries}>
@@ -460,7 +520,12 @@ function Applications(props: {
         <Review
           key={selected}
           id={selected}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null)
+            void client.invalidateQueries({
+              queryKey: ['dashboard', 'admin-overview'],
+            })
+          }}
         />
       )}
     </>
@@ -474,19 +539,10 @@ export function OpenWork(props: { overview: AdminOverview; user: AuthUser }) {
   const { overview, user } = props
   const isRoot = user.role === ROLE.SUPER_ADMIN
 
-  const withdrawals = useQuery({
-    ...countOptions,
-    queryKey: ['support-tickets', user.id, true, 'open-work', 'withdrawals'],
-    // Opening a request marks it as read, but it stays open until answered.
-    queryFn: ({ signal }) =>
-      listSupportTickets({
-        admin: true,
-        keyword: WITHDRAWAL_TICKET_TAG,
-        status: 'processing',
-        pageSize: ENTRY_LIMIT,
-        signal,
-      }),
-  })
+  const epoch = useAuthSessionEpoch()
+  const client = useQueryClient()
+  const counts: Record<string, number | null | undefined> | undefined =
+    overview.open_work
   const extension = useQuery({
     ...readOptions,
     queryKey: ['open-work-sources'],
@@ -496,20 +552,25 @@ export function OpenWork(props: { overview: AdminOverview; user: AuthUser }) {
     staleTime: Number.POSITIVE_INFINITY,
   })
   const sources = extension.data?.sourcesFor(user) ?? []
-  const applications = useQueries({
-    queries: sources.map((source) => ({
-      ...countOptions,
-      gcTime: 0,
-      queryKey: [...source.queryKey, locale],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        source.load(signal, locale),
-    })),
+  // Older servers do not include per-queue counts. Keep their application
+  // lists working, but never classify withdrawals from a free-text subject.
+  const legacy = useQueries({
+    queries: counts
+      ? []
+      : sources.map((source) => ({
+          ...countOptions,
+          gcTime: 0,
+          queryKey: [...source.queryKey, locale, epoch],
+          queryFn: ({ signal }: { signal: AbortSignal }) =>
+            source.load(signal, locale),
+        })),
   })
-
-  const reads = [withdrawals, extension, ...applications]
-  const failed = reads.filter((read) => read.isError && !read.data)
+  const reads = [extension, ...legacy]
+  const failed = reads.filter((read) => read.isError)
   const loading = reads.some((read) => read.isPending)
-
+  const unavailable =
+    counts && Object.values(counts).some((count) => count === null)
+  const incomplete = failed.length > 0 || unavailable
   const rows: ReactNode[] = []
   if (overview.billing_failed) {
     rows.push(
@@ -552,29 +613,31 @@ export function OpenWork(props: { overview: AdminOverview; user: AuthUser }) {
       </OpenWorkRow>
     )
   }
-  if (withdrawals.data && withdrawals.data.total > 0) {
+  if (counts?.withdrawals && counts.withdrawals > 0) {
     rows.push(
       <OpenWorkRow
         key='withdrawals'
         label={t('{{count}} withdrawal requests are waiting', {
-          count: withdrawals.data.total,
+          count: counts.withdrawals,
         })}
         link={{ to: '/support' }}
       >
-        <WithdrawalRequests user={user} tickets={withdrawals.data.items} />
+        <WithdrawalRequests user={user} />
       </OpenWorkRow>
     )
   }
   for (const [index, source] of sources.entries()) {
-    const waiting = applications[index]?.data
-    if (!waiting?.total) continue
+    const total = counts
+      ? counts[source.countKey ?? source.key]
+      : legacy[index]?.data?.total
+    if (!total || total < 0) continue
     rows.push(
       <OpenWorkRow
         key={source.key}
-        label={t(source.label, { count: waiting.total })}
+        label={t(source.label, { count: total })}
         link={{ to: source.page }}
       >
-        <Applications source={source} entries={waiting.entries} />
+        <ApplicationQueue source={source} locale={locale} epoch={epoch} />
       </OpenWorkRow>
     )
   }
@@ -607,7 +670,7 @@ export function OpenWork(props: { overview: AdminOverview; user: AuthUser }) {
         </>
       )}
       {rows.length === 0 && loading && <Skeleton className='m-3 h-6' />}
-      {rows.length === 0 && !loading && failed.length === 0 && (
+      {rows.length === 0 && !loading && !incomplete && (
         <p className='text-muted-foreground flex items-center gap-2 px-4 py-3 text-sm'>
           <CircleCheck className='text-success size-4' aria-hidden />
           {overview.billing_failed === null
@@ -615,11 +678,16 @@ export function OpenWork(props: { overview: AdminOverview; user: AuthUser }) {
             : t('Nothing needs attention right now')}
         </p>
       )}
-      {failed.length > 0 && (
+      {incomplete && (
         <LoadFailed
           pending={failed.some((read) => read.isFetching)}
           onRetry={() => {
             for (const read of failed) void read.refetch()
+            if (unavailable) {
+              void client.invalidateQueries({
+                queryKey: ['dashboard', 'admin-overview'],
+              })
+            }
           }}
         />
       )}

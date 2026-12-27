@@ -24,6 +24,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -98,6 +99,8 @@ async function renderPanel(
     </QueryClientProvider>
   )
   await screen.findByRole('region', { name: 'Site today' })
+  // Loading the extension directory is asynchronous even for empty queues.
+  await act(async () => vi.dynamicImportSettled())
 }
 
 it('links each open item to the page that resolves it', async () => {
@@ -190,10 +193,9 @@ it('opens the review of a waiting invoice without leaving the overview', async (
     '/invoice-management'
   )
   await open(/^Review: #71 · .*1,200\.00$/)
-  // The window is loaded when it is first needed.
-  expect(
-    await screen.findByRole('dialog', undefined, { timeout: 5000 })
-  ).toBeVisible()
+  // The first click must give feedback while the lazy review code loads.
+  expect(await screen.findByRole('dialog')).toBeVisible()
+  await act(async () => vi.dynamicImportSettled())
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith(
       '/api/admin/invoice/applications/71',
@@ -226,8 +228,11 @@ it('shows applications only to administrators who may decide on them', async () 
 
 const withdrawals: Answers = {
   '/api/admin/support/tickets': (params) =>
-    params.keyword === '#withdrawal' && params.status === 'processing'
-      ? { total: 1, items: [ticket(12, 'Withdrawal request #withdrawal')] }
+    params.category === 'withdrawal' && params.status === 'processing'
+      ? {
+          total: 1,
+          items: [{ ...ticket(12, 'Edited title'), category: 'withdrawal' }],
+        }
       : { total: 0, items: [] },
 }
 
@@ -235,12 +240,17 @@ it('lets the owner record the payout of a withdrawal request', async () => {
   const request = vi
     .spyOn(api, 'request')
     .mockResolvedValue({ data: { success: true, data: {} } })
-  await renderPanel({}, ROLE.SUPER_ADMIN, withdrawals)
+  await renderPanel(
+    { open_work: { withdrawals: 1, invoices: 0, partner_applications: 0 } },
+    ROLE.SUPER_ADMIN,
+    withdrawals
+  )
   await open('1 withdrawal requests are waiting')
   expect(
-    screen.getByRole('link', { name: 'Reply: #12 · Withdrawal request' })
+    await screen.findByRole('link', { name: 'Reply: #12 · Edited title' })
   ).toHaveAttribute('href', '/support?ticket=12')
   await open(/^Record withdrawal: /)
+  await act(async () => vi.dynamicImportSettled())
   const form = within(
     await screen.findByRole(
       'dialog',
@@ -267,14 +277,20 @@ it('lets the owner record the payout of a withdrawal request', async () => {
   await waitFor(() => expect(request).toHaveBeenCalledOnce())
   expect(request.mock.calls[0][0]).toMatchObject({
     url: '/api/agent-platform/simple/finance/withdrawal',
-    data: { user_id: 1112, payment_quota: 0, evidence: 'Ticket #12' },
+    data: {
+      user_id: 1112,
+      ticket_id: 12,
+      manual_payment_confirmed: true,
+      payment_quota: 0,
+      evidence: 'Ticket #12',
+    },
   })
 })
 
 it('leaves recording a payout to the owner', async () => {
-  await renderPanel({}, ROLE.ADMIN, withdrawals)
+  await renderPanel({ open_work: { withdrawals: 1 } }, ROLE.ADMIN, withdrawals)
   await open('1 withdrawal requests are waiting')
-  expect(screen.getByRole('link', { name: /^Reply: / })).toBeVisible()
+  expect(await screen.findByRole('link', { name: /^Reply: / })).toBeVisible()
   expect(
     screen.queryByRole('button', { name: /^Record withdrawal/ })
   ).not.toBeInTheDocument()
@@ -306,6 +322,15 @@ it('turns a channel that was disabled automatically on again', async () => {
   )
   await open('1 channels were disabled automatically')
   expect(await screen.findByText('#9 · Broken')).toBeVisible()
+  expect(api.get).toHaveBeenCalledWith(
+    '/api/channel',
+    expect.objectContaining({
+      params: expect.objectContaining({
+        status: 'auto_disabled',
+        page_size: 5,
+      }),
+    })
+  )
   expect(screen.getByText('HTTP 503')).toBeVisible()
   expect(screen.queryByText(/By hand/)).not.toBeInTheDocument()
   await open('Enable: #9 · Broken')
@@ -359,4 +384,53 @@ it('never says that all is done while something could not be checked', async () 
   expect(
     await screen.findByText('Nothing needs attention right now')
   ).toBeVisible()
+})
+
+it('uses overview counts without fetching private applications until a row is opened', async () => {
+  await renderPanel(
+    { open_work: { withdrawals: 1, invoices: 5, partner_applications: 3 } },
+    ROLE.SUPER_ADMIN,
+    withdrawals
+  )
+  expect(
+    await screen.findByText('5 invoice applications are waiting for review')
+  ).toBeVisible()
+  expect(
+    screen.getByText('3 partner applications are waiting for review')
+  ).toBeVisible()
+  expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).not.toContain(
+    '/api/admin/invoice/applications'
+  )
+  expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).not.toContain(
+    '/api/admin/partner-applications'
+  )
+  expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).not.toContain(
+    '/api/admin/support/tickets'
+  )
+  await open('1 withdrawal requests are waiting')
+  expect(await screen.findByText('#12 · Edited title')).toBeVisible()
+})
+it('does not show a payout action for a tagged billing ticket returned by an old server', async () => {
+  await renderPanel({ open_work: { withdrawals: 1 } }, ROLE.SUPER_ADMIN, {
+    '/api/admin/support/tickets': () => ({
+      total: 1,
+      items: [ticket(12, 'Withdrawal request #withdrawal')],
+    }),
+  })
+  await open('1 withdrawal requests are waiting')
+  await screen.findByText('Nothing is waiting here any more.')
+  expect(
+    screen.queryByRole('button', { name: /^Record withdrawal/ })
+  ).toBeNull()
+})
+it('does not report a clear queue for an unavailable count', async () => {
+  await renderPanel({
+    open_work: { withdrawals: null, invoices: 0, partner_applications: 0 },
+  })
+  expect(
+    await screen.findByText('Some open work could not be loaded.')
+  ).toBeVisible()
+  expect(
+    screen.queryByText('Nothing needs attention right now')
+  ).not.toBeInTheDocument()
 })

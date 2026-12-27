@@ -31,6 +31,7 @@ export type OpenWorkEntry = { id: number; title: string; detail: string }
 /** Applications of one kind that wait for the signed-in administrator. */
 export type OpenWorkSource = {
   key: string
+  countKey?: string
   /** Changes with the account, and starts like the queries of the page. */
   queryKey: QueryKey
   load: (

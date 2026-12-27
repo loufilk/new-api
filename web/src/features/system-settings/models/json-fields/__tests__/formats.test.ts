@@ -236,3 +236,48 @@ it('gives a new row an id no other row has', () => {
   expect(nextRowId([])).toBe(0)
   expect(nextRowId([{ id: 4 }, { id: 2 }])).toBe(5)
 })
+
+describe('safe round trips for existing model settings', () => {
+  it('allows all supported version strings including a model-only v1alpha mapping', () => {
+    for (const raw of [
+      '{}',
+      '{"other":"v1alpha"}',
+      '{"default":"v1beta","model":"v1"}',
+    ]) {
+      expect(geminiVersionsFormat.problem(raw)).toBeUndefined()
+      expect(
+        JSON.parse(geminiVersionsFormat.write(open(geminiVersionsFormat, raw)))
+      ).toEqual(JSON.parse(raw))
+    }
+  })
+  it('never coerces a one-item array into a Gemini version string', () => {
+    expect(geminiVersionsFormat.problem('{"model":["v1"]}')).toBeTruthy()
+  })
+  it('rejects duplicate header names even when their casing differs', () => {
+    expect(
+      modelHeadersFormat.problem('{"a":{"X-One":["one"],"x-one":["other"]}}')
+    ).toBeTruthy()
+  })
+  it('rejects unsupported header line breaks when editing raw text', () => {
+    expect(
+      modelHeadersFormat.problem(
+        JSON.stringify({ a: { 'X-One': ['one\ntwo'] } })
+      )
+    ).toBeTruthy()
+  })
+  it('keeps unknown integer fields exactly in code mode when the browser cannot represent them', () => {
+    const raw = '{"enabled":true,"future_value":9007199254740993}'
+    expect(conversionRuleFormat.read(raw)).toBeUndefined()
+    expect(storedJson(raw, '{}')).toContain('9007199254740993')
+  })
+  it('changing a switch preserves unedited model regular expressions verbatim', () => {
+    const rule = open(
+      conversionRuleFormat,
+      JSON.stringify({ model_patterns: [' abc ', '^a$'] })
+    )
+    expect(
+      JSON.parse(conversionRuleFormat.write({ ...rule, enabled: true }))
+        .model_patterns
+    ).toEqual([' abc ', '^a$'])
+  })
+})

@@ -41,6 +41,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { formatQuota, formatTimestampToDate } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -76,8 +77,10 @@ export function LedgerTable() {
   const [account, setAccount] = useState('')
   const [reason, setReason] = useState('')
 
+  const epoch = useAuthSessionEpoch()
   const ledgerQuery = useQuery({
-    queryKey: ['wallet', 'ledger', page, account, reason],
+    queryKey: ['wallet', 'ledger', page, account, reason, epoch],
+    gcTime: 0,
     meta: { redirectOnInternalServerError: false },
     queryFn: async () => {
       const response = requireServerSuccess(

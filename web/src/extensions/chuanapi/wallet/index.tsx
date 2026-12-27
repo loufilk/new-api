@@ -23,6 +23,7 @@ import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import type { WalletPageProps } from '@/extensions/wallet'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
@@ -59,6 +60,32 @@ import type {
 } from './types'
 
 export function Wallet(props: WalletPageProps) {
+  const epoch = useAuthSessionEpoch()
+  const { t } = useTranslation()
+  // The history drawer has its own account boundary. Keep the open drawer
+  // mounted while replacing the old account's checkout and balance state.
+  return (
+    <SectionPageLayout>
+      <SectionPageLayout.Title>{t('Wallet')}</SectionPageLayout.Title>
+      <SectionPageLayout.Actions>
+        <RechargeHistoryButton
+          open={
+            props.onHistoryOpenChange
+              ? props.initialShowHistory === true
+              : undefined
+          }
+          defaultOpen={props.initialShowHistory}
+          onOpenChange={props.onHistoryOpenChange}
+        />
+      </SectionPageLayout.Actions>
+      <SectionPageLayout.Content>
+        <SessionWallet key={epoch} />
+      </SectionPageLayout.Content>
+    </SectionPageLayout>
+  )
+}
+
+function SessionWallet() {
   const { t } = useTranslation()
   const [user, setUser] = useState<UserWalletData | null>(null)
   const [userLoading, setUserLoading] = useState(true)
@@ -336,114 +363,91 @@ export function Wallet(props: WalletPageProps) {
 
   return (
     <>
-      <SectionPageLayout>
-        <SectionPageLayout.Title>{t('Wallet')}</SectionPageLayout.Title>
-        <SectionPageLayout.Actions>
-          <RechargeHistoryButton
-            open={
-              props.onHistoryOpenChange
-                ? props.initialShowHistory === true
-                : undefined
-            }
-            defaultOpen={props.initialShowHistory}
-            onOpenChange={props.onHistoryOpenChange}
-          />
-        </SectionPageLayout.Actions>
-        <SectionPageLayout.Content>
-          <div className='mx-auto flex w-full max-w-[1600px] flex-col gap-3'>
-            <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'>
-              {walletError ? (
-                <ErrorState
-                  className='min-h-[160px] rounded-lg border'
-                  onRetry={() => void refetchWallet()}
-                />
-              ) : (
-                <WalletStatsCard
-                  user={user}
-                  summary={summary}
-                  userLoading={userLoading}
-                  summaryLoading={walletLoading}
-                />
-              )}
-              <section aria-label={t('Add Funds')} className='min-w-0'>
-                {recovery && (
-                  <div
-                    className='mb-3 rounded-md border p-3 text-sm'
-                    role='status'
+      <div className='mx-auto flex w-full max-w-[1600px] flex-col gap-3'>
+        <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'>
+          {walletError ? (
+            <ErrorState
+              className='min-h-[160px] rounded-lg border'
+              onRetry={() => void refetchWallet()}
+            />
+          ) : (
+            <WalletStatsCard
+              user={user}
+              summary={summary}
+              userLoading={userLoading}
+              summaryLoading={walletLoading}
+            />
+          )}
+          <section aria-label={t('Add Funds')} className='min-w-0'>
+            {recovery && (
+              <div className='mb-3 rounded-md border p-3 text-sm' role='status'>
+                <p className='font-medium'>{t('Previous EPay order')}</p>
+                <p>
+                  {(recovery.terms ?? recovery.draft).method} · ¥
+                  {((recovery.terms ?? recovery.draft).minor / 100).toFixed(2)}
+                </p>
+                {recoveryStatus}
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={checkEpay}
+                >
+                  {t('Check status')}
+                </Button>
+                {recovery.tradeNo && (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='sm'
+                    onClick={forgetEpay}
                   >
-                    <p className='font-medium'>{t('Previous EPay order')}</p>
-                    <p>
-                      {(recovery.terms ?? recovery.draft).method} · ¥
-                      {((recovery.terms ?? recovery.draft).minor / 100).toFixed(
-                        2
-                      )}
-                    </p>
-                    {recoveryStatus}
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={checkEpay}
-                    >
-                      {t('Check status')}
-                    </Button>
-                    {recovery.tradeNo && (
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='sm'
-                        onClick={forgetEpay}
-                      >
-                        {t('Dismiss reminder (does not cancel the order)')}
-                      </Button>
-                    )}
-                  </div>
+                    {t('Dismiss reminder (does not cancel the order)')}
+                  </Button>
                 )}
-                <RechargeFormCard
-                  usdtRecharge={
-                    user?.id ? (
-                      <UsdtRecharge
-                        key={user.id}
-                        userId={user.id}
-                        onPaid={refreshBalances}
-                      />
-                    ) : null
-                  }
-                  topupInfo={topupInfo}
-                  presetAmounts={presetAmounts}
-                  selectedPreset={selectedPreset}
-                  onSelectPreset={handleSelectPreset}
-                  topupAmount={topupAmount}
-                  onTopupAmountChange={handleTopupAmountChange}
-                  paymentAmount={paymentAmount}
-                  calculating={calculating}
-                  onPaymentMethodSelect={handlePaymentMethodSelect}
-                  paymentLoading={paymentLoading}
-                  redemptionCode={redemptionCode}
-                  onRedemptionCodeChange={setRedemptionCode}
-                  onRedeem={handleRedeem}
-                  redeeming={redeeming}
-                  topupLink={topupInfo?.topup_link}
-                  loading={topupLoading}
-                  priceRatio={(status?.price as number) || 1}
-                  usdExchangeRate={effectiveUsdExchangeRate}
-                  creemProducts={topupInfo?.creem_products}
-                  enableCreemTopup={topupInfo?.enable_creem_topup}
-                  onCreemProductSelect={handleCreemProductSelect}
-                  enableWaffoTopup={topupInfo?.enable_waffo_topup}
-                  waffoPayMethods={topupInfo?.waffo_pay_methods}
-                  waffoMinTopup={topupInfo?.waffo_min_topup}
-                  onWaffoMethodSelect={handleWaffoMethodSelect}
-                  enableWaffoPancakeTopup={
-                    topupInfo?.enable_waffo_pancake_topup
-                  }
-                />
-              </section>
-            </div>
-            <LedgerTable />
-          </div>
-        </SectionPageLayout.Content>
-      </SectionPageLayout>
+              </div>
+            )}
+            <RechargeFormCard
+              usdtRecharge={
+                user?.id ? (
+                  <UsdtRecharge
+                    key={user.id}
+                    userId={user.id}
+                    onPaid={refreshBalances}
+                  />
+                ) : null
+              }
+              topupInfo={topupInfo}
+              presetAmounts={presetAmounts}
+              selectedPreset={selectedPreset}
+              onSelectPreset={handleSelectPreset}
+              topupAmount={topupAmount}
+              onTopupAmountChange={handleTopupAmountChange}
+              paymentAmount={paymentAmount}
+              calculating={calculating}
+              onPaymentMethodSelect={handlePaymentMethodSelect}
+              paymentLoading={paymentLoading}
+              redemptionCode={redemptionCode}
+              onRedemptionCodeChange={setRedemptionCode}
+              onRedeem={handleRedeem}
+              redeeming={redeeming}
+              topupLink={topupInfo?.topup_link}
+              loading={topupLoading}
+              priceRatio={(status?.price as number) || 1}
+              usdExchangeRate={effectiveUsdExchangeRate}
+              creemProducts={topupInfo?.creem_products}
+              enableCreemTopup={topupInfo?.enable_creem_topup}
+              onCreemProductSelect={handleCreemProductSelect}
+              enableWaffoTopup={topupInfo?.enable_waffo_topup}
+              waffoPayMethods={topupInfo?.waffo_pay_methods}
+              waffoMinTopup={topupInfo?.waffo_min_topup}
+              onWaffoMethodSelect={handleWaffoMethodSelect}
+              enableWaffoPancakeTopup={topupInfo?.enable_waffo_pancake_topup}
+            />
+          </section>
+        </div>
+        <LedgerTable />
+      </div>
 
       <PaymentConfirmDialog
         orderRecovery={recoveryStatus}

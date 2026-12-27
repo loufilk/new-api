@@ -327,7 +327,7 @@ export type ChannelSortOrder = 'asc' | 'desc'
 export interface GetChannelsParams {
   p?: number
   page_size?: number
-  status?: string // 'enabled', 'disabled', or empty for all
+  status?: string // 'enabled', 'disabled', 'auto_disabled', or empty for all
   type?: number
   group?: string
   id_sort?: boolean
