@@ -46,10 +46,10 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
   SettingsControlGroup,
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '@/features/system-settings/components/settings-form-layout'
+import { SettingsSaveForm } from '@/features/system-settings/components/settings-save'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 
 import {
@@ -152,13 +152,13 @@ function UsdtSettingsEditor(props: {
 
   return (
     <Form {...form}>
-      <SettingsForm
+      <SettingsSaveForm
+        form={form}
         aria-label={t('USDT recharge')}
         className='gap-y-4'
-        onSubmit={form.handleSubmit((values) => {
-          if (values.enabled && !canEnable) return
-          save.mutate(values)
-        })}
+        onSubmit={(values) => save.mutateAsync(values)}
+        isSaveDisabled={enabled && !canEnable}
+        tracksSavedValues
       >
         <div className='space-y-2'>
           <Badge variant={props.settings.configured ? 'secondary' : 'outline'}>
@@ -286,15 +286,7 @@ function UsdtSettingsEditor(props: {
             </AlertDescription>
           </Alert>
         )}
-        <div className='flex justify-end'>
-          <Button
-            type='submit'
-            disabled={!isDirty || save.isPending || (enabled && !canEnable)}
-          >
-            {t('Save USDT settings')}
-          </Button>
-        </div>
-      </SettingsForm>
+      </SettingsSaveForm>
     </Form>
   )
 }

@@ -16,19 +16,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SettingsPage } from '../components/settings-page'
+import { SettingsArea } from '../components/settings-area'
+import type { SettingsSectionId } from '../pages'
 import { defaultRequestPolicySettings } from './defaults'
-import { getPolicySectionContent } from './section-registry.tsx'
-import { getPolicySectionMeta } from './sections'
+import { getPolicySectionContent } from './section-registry'
 
-export function RequestPolicies() {
+export function RequestPolicies(props: { section: string }) {
   return (
-    <SettingsPage
-      routePath='/_authenticated/system-settings/request-policies/$section'
-      defaultSettings={defaultRequestPolicySettings}
-      defaultSection='routing'
-      getSectionContent={getPolicySectionContent}
-      getSectionMeta={getPolicySectionMeta}
-    />
+    <SettingsArea defaultSettings={defaultRequestPolicySettings}>
+      {(settings) =>
+        getPolicySectionContent(
+          props.section as SettingsSectionId<'request-policies'>,
+          settings
+        )
+      }
+    </SettingsArea>
   )
 }

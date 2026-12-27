@@ -324,14 +324,17 @@ it('shows the full number of revocations when the account list is truncated', as
     grants: idx === 0 ? ['private'] : [],
     rates: { 'gpt-main': 0.25 },
   }))
-  vi.spyOn(api, 'get').mockImplementation(async (url) => ({
-    data: {
-      success: true,
-      data:
-        url === '/api/option/groups'
-          ? groups
-          : { accounts, truncated: true, personal_rates_enabled: true },
+  const answers: Record<string, unknown> = {
+    '/api/option/': [],
+    '/api/option/groups': groups,
+    '/api/option/groups/accounts': {
+      accounts,
+      truncated: true,
+      personal_rates_enabled: true,
     },
+  }
+  vi.spyOn(api, 'get').mockImplementation(async (url) => ({
+    data: { success: true, data: answers[url] },
   }))
   const { user } = renderSettings(<GroupsSettings rules={rules} />)
   await user.click(await screen.findByRole('button', { name: /^Private line/ }))

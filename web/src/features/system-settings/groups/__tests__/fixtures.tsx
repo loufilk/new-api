@@ -25,7 +25,7 @@ import { onTestFinished, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import { SettingsPageFixture } from '../../__tests__/settings-page-fixture'
 import type { GroupAccountsData, GroupsData, GroupSettings } from '../api'
 
 export function group(
@@ -90,13 +90,20 @@ export const accountsData: GroupAccountsData = {
 }
 
 /** Answers reads from `server`, so a test can change what the next read sees. */
-export function serve(server: { groups: GroupsData; other?: object }) {
+export function serve(server: {
+  groups: GroupsData
+  options?: { key: string; value: string }[]
+  other?: object
+}) {
   return vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/option/groups') {
       return { data: { success: true, data: server.groups } }
     }
     if (url === '/api/option/groups/accounts') {
       return { data: { success: true, data: accountsData } }
+    }
+    if (url === '/api/option/') {
+      return { data: { success: true, data: server.options ?? [] } }
     }
     const other = (server.other ?? {}) as Record<string, unknown>
     if (url in other) return { data: { success: true, data: other[url] } }
@@ -116,18 +123,11 @@ export function renderSettings(ui: ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  const actions = document.createElement('div')
-  document.body.append(actions)
-  onTestFinished(() => {
-    client.clear()
-    actions.remove()
-  })
+  onTestFinished(() => client.clear())
   const wrap = (children: ReactNode) => (
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <SettingsPageProvider actionsContainer={actions}>
-          {children}
-        </SettingsPageProvider>
+        <SettingsPageFixture>{children}</SettingsPageFixture>
       </TooltipProvider>
     </QueryClientProvider>
   )

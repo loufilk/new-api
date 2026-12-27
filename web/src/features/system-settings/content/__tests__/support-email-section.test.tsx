@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { Toaster } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -27,18 +26,19 @@ import type { SupportEmailSettings } from '@/features/support/email/api'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { SupportEmailSection } from '../support-email-section'
 
 const clients: QueryClient[] = []
 function Settings() {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
+    <SettingsPageFixture>
       <SupportEmailSection />
       <Toaster />
-    </SettingsPageProvider>
+    </SettingsPageFixture>
   )
 }
 function renderSettings(
@@ -93,13 +93,13 @@ test('root must explicitly save the accessible default-off switch and only suppo
     name: 'Enable support email notifications',
   })
   expect(toggle).not.toBeChecked()
-  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+  expect(saveBar()).not.toBeInTheDocument()
   toggle.focus()
   await user.keyboard(' ')
   expect(toggle).toBeChecked()
   expect(put).not.toHaveBeenCalled()
   settings.enabled = true
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Setting updated successfully')).toBeVisible()
   expect(put).toHaveBeenCalledExactlyOnceWith(
     '/api/support-email/settings',
@@ -110,7 +110,7 @@ test('root must explicitly save the accessible default-off switch and only suppo
     },
     expect.any(Object)
   )
-  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+  await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
 })
 
 test('address normalization sends separate canonical recipients', async () => {
@@ -126,7 +126,7 @@ test('address normalization sends separate canonical recipients', async () => {
     recipients,
     'Admin@Example.com, admin@example.com; other@example.com'
   )
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith(
       '/api/support-email/settings',
@@ -144,7 +144,7 @@ test('a failed save preserves the unsaved draft and never displays success', asy
   })
   const { user } = renderSettings()
   await user.click(await screen.findByRole('switch'))
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(
     await screen.findByText('Invalid support email settings')
   ).toBeVisible()
@@ -152,8 +152,8 @@ test('a failed save preserves the unsaved draft and never displays success', asy
   expect(
     screen.queryByText('Setting updated successfully')
   ).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
-  await user.click(screen.getByRole('button', { name: 'Reset' }))
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
   expect(screen.getByRole('switch')).not.toBeChecked()
 })
 
@@ -167,14 +167,16 @@ test('pending saves disable controls and repeated clicks cannot duplicate the mu
   )
   const { user } = renderSettings()
   await user.click(await screen.findByRole('switch'))
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('switch')).toHaveAttribute('aria-disabled', 'true')
   expect(
     screen.getByRole('textbox', {
       name: 'Administrator notification addresses',
     })
   ).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Saving...' }))
+  expect(saveBar()).toHaveTextContent('Saving...')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(put).toHaveBeenCalledTimes(1)
   finish({ data: { success: true } })
   expect(await screen.findByText('Setting updated successfully')).toBeVisible()
@@ -188,7 +190,7 @@ test('invalid site links show an accessible field error without writing settings
   })
   await user.clear(origin)
   await user.type(origin, 'https://evil.example/path?redirect=another')
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(
     await screen.findByText(
       'Enter an HTTPS origin without a path, query or fragment.'
@@ -221,7 +223,7 @@ test.each([
     expect(await screen.findByText('Failed to load settings')).toBeVisible()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Save Changes' })
+      screen.queryByRole('button', { name: 'Save' })
     ).not.toBeInTheDocument()
   }
 )

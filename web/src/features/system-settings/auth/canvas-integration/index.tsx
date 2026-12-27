@@ -64,7 +64,7 @@ import {
   SettingsSwitchField,
   SettingsSwitchItem,
 } from '../../components/settings-form-layout'
-import { SettingsPageFormActions } from '../../components/settings-page-context'
+import { SettingsSaveForm } from '../../components/settings-save'
 import { useResetForm } from '../../hooks/use-reset-form'
 import {
   canvasCallbackUrl,
@@ -325,15 +325,14 @@ function CanvasIntegrationForm(props: {
     <div className='flex min-w-0 flex-col gap-6'>
       <CanvasSavedStatus config={props.config} />
       <Form {...form}>
-        <form
-          onSubmit={(event) => void form.handleSubmit(save)(event)}
+        <SettingsSaveForm
+          plain
+          form={form}
+          onSubmit={save}
+          isSaveDisabled={busy}
+          tracksSavedValues
           className='min-w-0 space-y-6'
         >
-          <SettingsPageFormActions
-            onSave={() => void form.handleSubmit(save)()}
-            isSaving={saving}
-            isSaveDisabled={busy || !form.formState.isDirty}
-          />
           <fieldset disabled={busy} className='min-w-0 space-y-6'>
             <SettingsCard
               title={t('Connect Canvas Studio')}
@@ -542,7 +541,7 @@ function CanvasIntegrationForm(props: {
               </CollapsibleContent>
             </Collapsible>
           </fieldset>
-        </form>
+        </SettingsSaveForm>
       </Form>
       <CanvasDeployment config={props.config} />
       <ConfirmDialog

@@ -107,8 +107,8 @@ export function DeploymentAccessGuard({
 
   const handleGoToSettings = () => {
     navigate({
-      to: '/system-settings/models/$section',
-      params: { section: 'global' },
+      to: '/system-settings/$area/$section',
+      params: { area: 'models', section: 'model-deployment' },
     })
   }
 

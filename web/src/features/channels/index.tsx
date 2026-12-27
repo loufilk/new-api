@@ -65,8 +65,8 @@ export function Channels() {
               aria-label={t('Retry Settings')}
               render={
                 <Link
-                  to='/system-settings/request-policies/$section'
-                  params={{ section: 'routing' }}
+                  to='/system-settings/$area/$section'
+                  params={{ area: 'request-policies', section: 'routing' }}
                 />
               }
             />

@@ -54,11 +54,10 @@ import { cn } from '@/lib/utils'
 
 import {
   SettingsControlGroup,
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import {
   useUpdateOption,
@@ -334,11 +333,7 @@ export function PasskeySection(props: PasskeySectionProps) {
   return (
     <SettingsSection title={t('Passkey Authentication')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={isSaving}
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit} tracksSavedValues>
           <FormField
             control={form.control}
             name='passkey.enabled'
@@ -766,7 +761,7 @@ export function PasskeySection(props: PasskeySectionProps) {
               </FormItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
       <ConfirmDialog
         open={pendingDomainChange !== null}

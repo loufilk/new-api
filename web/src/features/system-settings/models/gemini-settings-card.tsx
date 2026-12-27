@@ -37,13 +37,13 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsControlGroup,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   formatJsonForTextarea,
@@ -187,7 +187,7 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
         defaultValues.gemini.remove_function_response_id_enabled ?? true,
     }
 
-    form.reset(buildFormDefaults(defaultValues))
+    syncSettingsFormDefaults(form, buildFormDefaults(defaultValues))
   }, [defaultValues, form])
 
   const isAdapterEnabled = form.watch('gemini.thinking_adapter_enabled')
@@ -237,11 +237,7 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
   return (
     <SettingsSection title={t('Gemini')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
             control={form.control}
             name='gemini.safety_settings'
@@ -434,7 +430,7 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
               </SettingsSwitchItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

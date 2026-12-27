@@ -47,6 +47,7 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 
+import { useSystemOptions } from '../hooks/use-system-options'
 import {
   isGroupConflict,
   refreshGroups,
@@ -59,11 +60,18 @@ import {
 import { GroupDeleteDialog, GroupRenameDialog } from './group-dialogs'
 import { GroupDrawer } from './group-drawer'
 import { isGroupRate } from './group-form'
-import { GroupNoticeDialog } from './group-notice-dialog'
+import { savedAnnouncements } from './group-incident'
+import { GroupIncidentDialog } from './group-incident-dialog'
+import { GroupProblems } from './group-problems'
+import { GroupRecoveryDialog } from './group-recovery-dialog'
 
 type Editor =
   | { kind: 'create' }
-  | { kind: 'edit' | 'rename' | 'delete' | 'notice'; name: string }
+  | { kind: 'report' }
+  | {
+      kind: 'edit' | 'rename' | 'delete' | 'problem' | 'recovery'
+      name: string
+    }
 
 export function GroupList(props: {
   data: GroupsData
@@ -73,6 +81,8 @@ export function GroupList(props: {
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const client = useQueryClient()
   const accounts = useGroupAccounts()
+  const options = useSystemOptions()
+  const announcements = savedAnnouncements(options.data?.data)
   const [query, setQuery] = useState('')
   const [editor, setEditor] = useState<Editor>()
   // Rates and revision must come from the same snapshot, even when the
@@ -193,11 +203,6 @@ export function GroupList(props: {
             <span className='block truncate text-sm font-medium'>
               {group.label || group.name}
             </span>
-            {notices?.[group.name] && (
-              <span className='text-warning block truncate text-xs'>
-                {notices[group.name].message}
-              </span>
-            )}
             {group.label && group.label !== group.name && (
               <span className='text-muted-foreground block truncate text-xs'>
                 {group.name}
@@ -331,12 +336,30 @@ export function GroupList(props: {
             >
               {t('Edit')}
             </DropdownMenuItem>
-            {notices && (
+            {notices && !notices[group.name] && (
               <DropdownMenuItem
-                onClick={() => setEditor({ kind: 'notice', name: group.name })}
+                onClick={() => setEditor({ kind: 'problem', name: group.name })}
               >
-                {t('Notice for customers')}
+                {t('Report a problem')}
               </DropdownMenuItem>
+            )}
+            {notices?.[group.name] && (
+              <>
+                <DropdownMenuItem
+                  onClick={() =>
+                    setEditor({ kind: 'recovery', name: group.name })
+                  }
+                >
+                  {t('Back to normal')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    setEditor({ kind: 'problem', name: group.name })
+                  }
+                >
+                  {t('Edit notice')}
+                </DropdownMenuItem>
+              </>
             )}
             {group.name !== 'default' && (
               <>
@@ -372,6 +395,11 @@ export function GroupList(props: {
 
   return (
     <div className='space-y-4'>
+      <GroupProblems
+        data={props.data}
+        onEdit={(name) => setEditor({ kind: 'problem', name })}
+        onRecover={(name) => setEditor({ kind: 'recovery', name })}
+      />
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <InputGroup className='w-full sm:max-w-xs'>
           <InputGroupAddon>
@@ -403,13 +431,21 @@ export function GroupList(props: {
             </Button>
           </div>
         ) : (
-          <div className='flex gap-2'>
+          <div className='flex flex-wrap gap-2'>
             <Button
               variant='outline'
               onClick={() => setBulk({ base: props.data, edits: {} })}
             >
               {t('Edit rates')}
             </Button>
+            {notices && (
+              <Button
+                variant='outline'
+                onClick={() => setEditor({ kind: 'report' })}
+              >
+                {t('Report a problem')}
+              </Button>
+            )}
             <Button onClick={() => setEditor({ kind: 'create' })}>
               <Plus aria-hidden='true' />
               {t('Add group')}
@@ -427,15 +463,22 @@ export function GroupList(props: {
           <EmptyState className='min-h-40' title={t('No matching groups')} />
         }
       />
-      {editor?.kind === 'notice' &&
+      {(editor?.kind === 'report' || editor?.kind === 'problem') && (
+        <GroupIncidentDialog
+          data={props.data}
+          name={editor.kind === 'problem' ? editor.name : undefined}
+          announcements={announcements}
+          onClose={() => setEditor(undefined)}
+        />
+      )}
+      {editor?.kind === 'recovery' &&
         groups
           .filter((group) => group.name === editor.name)
           .map((group) => (
-            <GroupNoticeDialog
+            <GroupRecoveryDialog
               key={group.name}
               group={group}
-              groups={groups}
-              notice={notices?.[group.name]}
+              announcements={announcements}
               onClose={() => setEditor(undefined)}
             />
           ))}

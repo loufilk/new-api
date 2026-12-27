@@ -16,10 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SettingsPage } from '../components/settings-page'
+import { SettingsArea } from '../components/settings-area'
+import type { SettingsSectionId } from '../pages'
 import type { SecuritySettings } from '../types'
-import { getSecuritySectionContent } from './section-registry.tsx'
-import { SECURITY_DEFAULT_SECTION, getSecuritySectionMeta } from './sections'
+import { getSecuritySectionContent } from './section-registry'
 
 const defaultSecuritySettings: SecuritySettings = {
   CheckSensitiveEnabled: false,
@@ -41,14 +41,15 @@ const defaultSecuritySettings: SecuritySettings = {
   'token_setting.max_user_tokens': 1000,
 }
 
-export function SecuritySettings() {
+export function SecuritySettings(props: { section: string }) {
   return (
-    <SettingsPage
-      routePath='/_authenticated/system-settings/security/$section'
-      defaultSettings={defaultSecuritySettings}
-      defaultSection={SECURITY_DEFAULT_SECTION}
-      getSectionContent={getSecuritySectionContent}
-      getSectionMeta={getSecuritySectionMeta}
-    />
+    <SettingsArea defaultSettings={defaultSecuritySettings}>
+      {(settings) =>
+        getSecuritySectionContent(
+          props.section as SettingsSectionId<'security'>,
+          settings
+        )
+      }
+    </SettingsArea>
   )
 }

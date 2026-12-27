@@ -45,12 +45,12 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const ssrfSchema = z.object({
@@ -176,7 +176,7 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
 
   useEffect(() => {
     baselineRef.current = normalizeDefaults(defaultValues)
-    form.reset(buildFormDefaults(defaultValues))
+    syncSettingsFormDefaults(form, buildFormDefaults(defaultValues))
   }, [defaultValues, form])
 
   const onSubmit = async (data: SSRFFormValues) => {
@@ -207,12 +207,7 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
   return (
     <SettingsSection title={t('SSRF Protection')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-            saveLabel='Save SSRF settings'
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
             control={form.control}
             name='fetch_setting.enable_ssrf_protection'
@@ -431,7 +426,7 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
               </SettingsSwitchItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

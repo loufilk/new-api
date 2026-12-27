@@ -54,11 +54,10 @@ import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
@@ -326,11 +325,7 @@ export function PerformanceSection(props: Props) {
   return (
     <SettingsSection title={t('Performance Settings')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit} tracksSavedValues>
           {/* Disk Cache Settings */}
           <div>
             <h4 className='font-medium'>{t('Disk Cache Settings')}</h4>
@@ -419,7 +414,8 @@ export function PerformanceSection(props: Props) {
             </Alert>
           )}
 
-          {!stats?.config?.is_running_in_container && (
+          {/* Containers cannot change it, and only the server knows. */}
+          {stats && !stats.config?.is_running_in_container && (
             <FormField
               control={form.control}
               name='performance_setting.disk_cache_path'
@@ -537,7 +533,7 @@ export function PerformanceSection(props: Props) {
               )}
             />
           </div>
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
 
       <Separator />

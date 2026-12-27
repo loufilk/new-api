@@ -16,14 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useParams } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
-
-import { SettingsPage, SettingsPageFrame } from '../components/settings-page'
+import { SettingsArea } from '../components/settings-area'
+import type { SettingsSectionId } from '../pages'
 import type { BillingSettings } from '../types'
-import { getBillingSectionContent } from './section-registry.tsx'
-import { BILLING_DEFAULT_SECTION, getBillingSectionMeta } from './sections'
-import { SpeedBillingPanel } from './speed-billing'
+import { getBillingSectionContent } from './section-registry'
 
 const defaultBillingSettings: BillingSettings = {
   QuotaForNewUser: 0,
@@ -116,25 +112,15 @@ const defaultBillingSettings: BillingSettings = {
   'checkin_setting.max_quota': 10000,
 }
 
-export function BillingSettings() {
-  const { t } = useTranslation()
-  const { section } = useParams({
-    from: '/_authenticated/system-settings/billing/$section',
-  })
-  if (section === 'speed') {
-    return (
-      <SettingsPageFrame title={t('Speed billing status')}>
-        <SpeedBillingPanel />
-      </SettingsPageFrame>
-    )
-  }
+export function BillingSettings(props: { section: string }) {
   return (
-    <SettingsPage
-      routePath='/_authenticated/system-settings/billing/$section'
-      defaultSettings={defaultBillingSettings}
-      defaultSection={BILLING_DEFAULT_SECTION}
-      getSectionContent={getBillingSectionContent}
-      getSectionMeta={getBillingSectionMeta}
-    />
+    <SettingsArea defaultSettings={defaultBillingSettings}>
+      {(settings) =>
+        getBillingSectionContent(
+          props.section as SettingsSectionId<'billing'>,
+          settings
+        )
+      }
+    </SettingsArea>
   )
 }

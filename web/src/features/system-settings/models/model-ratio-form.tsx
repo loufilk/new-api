@@ -17,14 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import {
-  Code2,
-  Eye,
-  MoreHorizontal,
-  RotateCcw,
-  Save,
-  Undo2,
-} from 'lucide-react'
+import { Code2, Eye, MoreHorizontal, RotateCcw } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -53,13 +46,12 @@ import { useMediaQuery } from '@/hooks'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import {
   SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageActionsPortal } from '../components/settings-page-context'
+import { SettingsSaveEntry } from '../components/settings-save'
 import {
   ModelRatioVisualEditor,
   type ModelRatioVisualEditorHandle,
@@ -215,10 +207,10 @@ export const ModelRatioForm = memo(function ModelRatioForm({
   )
   // The open editor commits its edits into the draft when saving.
   const pendingEditor = editMode === 'visual' && editorDirty
-  const hasChanges =
-    changeRows.length > 0 ||
-    pendingEditor ||
-    exposeRatioEnabled !== savedValues.ExposeRatioEnabled
+  const changeCount =
+    changeRows.length +
+    (pendingEditor ? 1 : 0) +
+    (exposeRatioEnabled === savedValues.ExposeRatioEnabled ? 0 : 1)
 
   const enabledModelsQuery = useQuery({
     queryKey: ['enabled-models'],
@@ -310,50 +302,43 @@ export const ModelRatioForm = memo(function ModelRatioForm({
 
   return (
     <Form {...form}>
+      <SettingsSaveEntry
+        changes={changeCount}
+        onSave={handleSave}
+        onDiscard={handleDiscard}
+      />
       <div className='flex min-h-0 flex-1 flex-col gap-6'>
         {!isUnsetVariant && (
           <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
-            <SettingsPageActionsPortal>
-              <FormField
-                control={form.control}
-                name='ExposeRatioEnabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem className='gap-2 py-0'>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Expose ratio API')}</FormLabel>
-                      <FormDescription className='sr-only'>
-                        {t(
-                          'Allow clients to query configured prices via `/api/ratio`.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <LearnMore contentProps={{ side: 'bottom', align: 'end' }}>
+            <FormField
+              control={form.control}
+              name='ExposeRatioEnabled'
+              render={({ field }) => (
+                <SettingsSwitchItem className='mr-auto gap-2 py-0'>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Expose ratio API')}</FormLabel>
+                    <FormDescription className='sr-only'>
                       {t(
                         'Allow clients to query configured prices via `/api/ratio`.'
                       )}
-                    </LearnMore>
-                  </SettingsSwitchItem>
-                )}
-              />
-            </SettingsPageActionsPortal>
-            <FormDirtyIndicator
-              isDirty={hasChanges}
-              message={
-                changeRows.length > 0
-                  ? t('{{count}} unsaved price changes', {
-                      count: changeRows.length,
-                    })
-                  : undefined
-              }
+                    </FormDescription>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <LearnMore contentProps={{ side: 'bottom', align: 'start' }}>
+                    {t(
+                      'Allow clients to query configured prices via `/api/ratio`.'
+                    )}
+                  </LearnMore>
+                </SettingsSwitchItem>
+              )}
             />
             {isMobile ? (
-              // Phones keep Save on the same row and move the rest here.
+              // Phones have no room for two buttons beside the switch.
               <DataTableRowActionMenu
                 ariaLabel={t('More actions')}
                 trigger={
@@ -374,12 +359,6 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   <EditModeIcon />
                   {editModeLabel}
                 </DropdownMenuItem>
-                {hasChanges && (
-                  <DropdownMenuItem onClick={handleDiscard} disabled={isSaving}>
-                    <Undo2 />
-                    {t('Discard changes')}
-                  </DropdownMenuItem>
-                )}
               </DataTableRowActionMenu>
             ) : (
               <>
@@ -402,34 +381,8 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   <EditModeIcon data-icon='inline-start' />
                   {editModeLabel}
                 </Button>
-                {hasChanges && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={handleDiscard}
-                    disabled={isSaving}
-                  >
-                    <Undo2 data-icon='inline-start' />
-                    {t('Discard changes')}
-                  </Button>
-                )}
               </>
             )}
-            <Button
-              type='button'
-              size='sm'
-              onClick={handleSave}
-              disabled={isSaving || !hasChanges}
-            >
-              <Save data-icon='inline-start' />
-              {isSaving ? t('Saving...') : t('Save model prices')}
-              {changeRows.length > 0 && (
-                <span className='bg-primary-foreground/20 ml-0.5 rounded-full px-1.5 text-xs tabular-nums'>
-                  {changeRows.length}
-                </span>
-              )}
-            </Button>
           </div>
         )}
 

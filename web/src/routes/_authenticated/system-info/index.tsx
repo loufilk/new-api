@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
+import * as z from 'zod'
 
 import { SystemInfo } from '@/features/system-info'
 import { ROLE } from '@/lib/roles'
@@ -32,5 +33,8 @@ export const Route = createFileRoute('/_authenticated/system-info/')({
       })
     }
   },
+  validateSearch: z.object({
+    tab: z.enum(['speed-billing']).optional().catch(undefined),
+  }),
   component: SystemInfo,
 })

@@ -30,6 +30,10 @@ import { expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { AnnouncementsSection } from '../announcements-section'
 
 function renderSettings(data = '[]') {
@@ -41,14 +45,16 @@ function renderSettings(data = '[]') {
     .mockResolvedValue({ data: { success: true } })
   render(
     <QueryClientProvider client={client}>
-      <AnnouncementsSection enabled data={data} />
+      <SettingsPageFixture>
+        <AnnouncementsSection enabled data={data} />
+      </SettingsPageFixture>
       <Toaster />
     </QueryClientProvider>
   )
   return { client, request, user: userEvent.setup() }
 }
 
-test('administrator adds a long multi-image announcement, previews it and explicitly saves the original Markdown', async () => {
+test('administrator adds a long multi-image announcement, previews it and saves the original Markdown', async () => {
   const { request, user } = renderSettings()
   await user.click(screen.getByRole('button', { name: 'Add Announcement' }))
   const dialog = screen.getByRole('dialog', { name: 'Add Announcement' })
@@ -62,9 +68,8 @@ test('administrator adds a long multi-image announcement, previews it and explic
   ).toHaveAttribute('referrerpolicy', 'no-referrer')
   expect(within(dialog).getByRole('img', { name: 'Second' })).toBeVisible()
   expect(request).not.toHaveBeenCalled()
-  await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  await user.click(screen.getByRole('button', { name: 'Save Settings' }))
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith('/api/option/', {
       key: 'console_setting.announcements',
@@ -75,14 +80,14 @@ test('administrator adds a long multi-image announcement, previews it and explic
   expect(JSON.parse(payload.value)[0].content).toBe(source)
 })
 
-test('content over 10000 UTF-16 units remains editable and cannot be added', async () => {
+test('content over 10000 UTF-16 units remains editable and cannot be saved', async () => {
   const { request, user } = renderSettings()
   await user.click(screen.getByRole('button', { name: 'Add Announcement' }))
   const dialog = screen.getByRole('dialog', { name: 'Add Announcement' })
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Content' }), {
     target: { value: `${'😀'.repeat(5000)}x` },
   })
-  await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
   expect(
     await within(dialog).findByText('Content cannot exceed 10000 characters')
   ).toBeVisible()
@@ -105,15 +110,17 @@ test('legacy oversized collections can be read but saving more than 256 KiB is r
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Content' }), {
     target: { value: 'Additional entry' },
   })
-  await user.click(within(dialog).getByRole('button', { name: 'Add' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
   expect(
-    await screen.findByText('Announcements cannot exceed 256 KiB in total')
+    await within(dialog).findByText(
+      'Announcements cannot exceed 256 KiB in total'
+    )
   ).toBeVisible()
   expect(request).not.toHaveBeenCalled()
-  expect(screen.getByText('Additional entry')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Save Settings' })).toBeEnabled()
+  expect(within(dialog).getByRole('textbox', { name: 'Content' })).toHaveValue(
+    'Additional entry'
+  )
+  expect(within(dialog).getByRole('button', { name: 'Publish' })).toBeEnabled()
 })
 
 test('cancelled image drafts do not modify saved announcements', async () => {
@@ -125,7 +132,6 @@ test('cancelled image drafts do not modify saved announcements', async () => {
   })
   await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(screen.getByRole('button', { name: 'Save Settings' })).toBeDisabled()
   expect(request).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Add Announcement' }))
   expect(screen.getByRole('textbox', { name: 'Content' })).toHaveValue('')
@@ -141,10 +147,25 @@ test('an unfinished optional image URL does not block saving valid announcement 
   fireEvent.change(within(dialog).getByLabelText('Image URL'), {
     target: { value: 'unfinished-url' },
   })
-  await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  await user.click(screen.getByRole('button', { name: 'Save Settings' }))
-  await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
+  expect(request).toHaveBeenCalledOnce()
   const payload = request.mock.calls[0][1] as { value: string }
   expect(JSON.parse(payload.value)[0].content).toBe('Keep this text')
+})
+
+test('switching announcements off waits for the save bar', async () => {
+  const { request, user } = renderSettings()
+  await user.click(screen.getByRole('switch', { name: 'Enable' }))
+  expect(saveBar()).toHaveTextContent('Unsaved changes: 1')
+  expect(request).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledExactlyOnceWith('/api/option/', {
+      key: 'console_setting.announcements_enabled',
+      value: false,
+    })
+  )
 })

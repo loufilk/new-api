@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -39,15 +38,14 @@ import {
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
-import { handleServerError } from '@/lib/handle-server-error'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { publicModelOwnerSchema } from '../utils/public-policy-fields'
 
@@ -156,9 +154,7 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
     defaultValues: defaultValues as GlobalModelSettingsFormInput,
   })
 
-  useEffect(() => {
-    form.reset(defaultValues as GlobalModelSettingsFormInput)
-  }, [defaultValues, form])
+  useResetForm(form, defaultValues as GlobalModelSettingsFormInput)
 
   const pingEnabled = useWatch({
     control: form.control,
@@ -178,23 +174,15 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
       return
     }
 
-    try {
-      for (const [key, value] of updates) {
-        await updateOption.mutateAsync({ key, value })
-      }
-    } catch (error) {
-      handleServerError(error)
+    for (const [key, value] of updates) {
+      await updateOption.mutateAsync({ key, value })
     }
   }
 
   return (
     <SettingsSection title={t('Global Model Configuration')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={form.formState.isSubmitting || updateOption.isPending}
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
             control={form.control}
             name='PublicModelOwnedBy'
@@ -403,7 +391,7 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
               </FormItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

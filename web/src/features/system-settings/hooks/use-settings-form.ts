@@ -169,11 +169,10 @@ function expandDotPaths<T extends FieldValues>(
  * - Initializes form with defaultValues only on mount
  * - No automatic resets that could overwrite user input
  * - Tracks changed fields to minimize API calls
- * - Provides manual reset functionality
  *
  * @example
  * ```tsx
- * const { form, handleSubmit, handleReset } = useSettingsForm({
+ * const { form, submit } = useSettingsForm({
  *   resolver: zodResolver(schema),
  *   defaultValues,
  *   onSubmit: async (data, changed) => {
@@ -197,7 +196,6 @@ export function useSettingsForm<T extends FieldValues>({
 
   const form = useForm<T>({ ...formOptions, defaultValues: expandedDefaults })
 
-  const defaultValuesRef = useRef<T>((expandedDefaults ?? ({} as T)) as T)
   const baselineRef = useRef<Record<string, unknown>>(
     flattenValues((expandedDefaults ?? ({} as T)) as T)
   )
@@ -220,7 +218,6 @@ export function useSettingsForm<T extends FieldValues>({
     }
 
     baselineRef.current = flattened
-    defaultValuesRef.current = expandedDefaults as T
     serializedDefaultsRef.current = serialized
     syncSettingsFormDefaults<T>(form, expandedDefaults)
   }, [expandedDefaults, form])
@@ -245,8 +242,11 @@ export function useSettingsForm<T extends FieldValues>({
 
   const compare = compareValues || defaultCompare
 
+  // react-hook-form only tracks what a component reads while rendering.
+  const { dirtyFields, isDirty, isSubmitting } = form.formState
+
   const handleSubmit = async (data: T) => {
-    const dirtyValues = collectDirtyValues(form.formState.dirtyFields, data)
+    const dirtyValues = collectDirtyValues(dirtyFields, data)
     const changedEntries = Object.entries(dirtyValues).filter(
       ([key, value]) => !compare(value, baselineRef.current[key])
     )
@@ -269,23 +269,15 @@ export function useSettingsForm<T extends FieldValues>({
     const flattenedValues = { ...baselineRef.current, ...changedFields }
     const savedValues = expandDotPaths(flattenedValues) as T
     baselineRef.current = flattenedValues
-    defaultValuesRef.current = savedValues
     // Acknowledge only fields sent by this submission. Preserve newer server
     // defaults for untouched fields and user edits made while saving.
     form.resetDefaultValues(savedValues)
   }
 
-  const handleReset = () => {
-    form.reset(defaultValuesRef.current)
-    toast.success(i18next.t('Form reset to saved values'))
-  }
-
   return {
     form,
-    // eslint-disable-next-line react-hooks/refs
-    handleSubmit: form.handleSubmit(handleSubmit),
-    handleReset,
-    isDirty: form.formState.isDirty,
-    isSubmitting: form.formState.isSubmitting,
+    submit: handleSubmit,
+    isDirty,
+    isSubmitting,
   }
 }

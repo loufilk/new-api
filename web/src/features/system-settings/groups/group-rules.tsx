@@ -40,10 +40,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 
 import { renameSystemGroups } from '../api'
-import {
-  SettingsPageActionsPortal,
-  SettingsPageFormActions,
-} from '../components/settings-page-context'
+import { SettingsSaveEntry } from '../components/settings-save'
 import { isGroupConflict, refreshGroups, type GroupsData } from './api'
 import {
   hasInvalidRules,
@@ -64,8 +61,6 @@ function removeAt<T>(items: T[], index: number): T[] {
 export function GroupRules(props: {
   data: GroupsData
   options: GroupRulesOptions
-  /** The tab stays mounted while hidden; only the open one owns the header. */
-  active: boolean
 }) {
   const { t } = useTranslation()
   const client = useQueryClient()
@@ -135,29 +130,15 @@ export function GroupRules(props: {
 
   return (
     <div className='space-y-6'>
-      {props.active && dirty && (
-        <SettingsPageActionsPortal>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={save.isPending}
-            onClick={() => {
-              setLoaded(props.options)
-              setDraft(parseRules(props.options))
-            }}
-          >
-            {t('Discard')}
-          </Button>
-        </SettingsPageActionsPortal>
-      )}
-      {props.active && (
-        <SettingsPageFormActions
-          saveLabel='Save rules'
-          isSaving={save.isPending}
-          isSaveDisabled={!dirty || invalid}
-          onSave={() => save.mutate()}
-        />
-      )}
+      <SettingsSaveEntry
+        changes={changedKeys.length}
+        isSaveDisabled={invalid}
+        onSave={() => save.mutateAsync()}
+        onDiscard={() => {
+          setLoaded(props.options)
+          setDraft(parseRules(props.options))
+        }}
+      />
       {invalid && dirty && (
         <p role='alert' className='text-destructive text-sm'>
           {t(

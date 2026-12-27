@@ -25,34 +25,28 @@ import {
 } from '@tanstack/react-router'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import { SettingsPageFixture } from '../../__tests__/settings-page-fixture'
+import { InvitationSettingsSection } from '../invitation-settings-section'
 import { QuotaSettingsSection } from '../quota-settings-section'
 
 function Fixture() {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   return (
-    <>
-      <div ref={setContainer} />
-      <SettingsPageProvider actionsContainer={container}>
-        <QuotaSettingsSection
-          defaultValues={{
-            AffiliateRewardEnabled: false,
-            AffiliateRewardRate: 0,
-            TopUpLink: '',
-            quota_setting: {
-              enable_free_model_pre_consume: true,
-              trust_quota_usd: 10,
-              pre_consume_multiplier: 1,
-            },
-          }}
-        />
-      </SettingsPageProvider>
-    </>
+    <SettingsPageFixture>
+      <QuotaSettingsSection
+        defaultValues={{
+          TopUpLink: '',
+          quota_setting: {
+            enable_free_model_pre_consume: true,
+            trust_quota_usd: 10,
+            pre_consume_multiplier: 1,
+          },
+        }}
+      />
+    </SettingsPageFixture>
   )
 }
 
@@ -94,7 +88,7 @@ test.each(['0.5', '1.5', '2.5', '0.0001'])(
     await user.tab()
     expect(input).toHaveValue(Number(value))
     expect(input).toBeValid()
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(api.put).toHaveBeenCalledWith('/api/option/', {
         key: 'quota_setting.pre_consume_multiplier',
@@ -109,7 +103,7 @@ test.each(['0', '-0.5', ''])(
   async (value) => {
     const input = await renderSettings()
     fireEvent.change(input, { target: { value } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(screen.getByText('Must be greater than 0')).toBeInTheDocument()
     expect(api.put).not.toHaveBeenCalled()
@@ -122,7 +116,7 @@ test('zero threshold disables bypass and saves as zero', async () => {
     name: 'Wallet pre-consume bypass threshold (USD)',
   })
   fireEvent.change(input, { target: { value: '0' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: 'quota_setting.trust_quota_usd',
@@ -139,14 +133,25 @@ test.each(['', '-1'])(
       name: 'Wallet pre-consume bypass threshold (USD)',
     })
     fireEvent.change(input, { target: { value } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(api.put).not.toHaveBeenCalled()
   }
 )
 
-test('shows the LinuxDO-only three-dollar policy without obsolete global signup controls', async () => {
-  await renderSettings()
+test('shows the LinuxDO-only three-dollar policy without obsolete global signup controls', () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SettingsPageFixture>
+        <InvitationSettingsSection
+          defaultValues={{
+            AffiliateRewardEnabled: false,
+            AffiliateRewardRate: 0,
+          }}
+        />
+      </SettingsPageFixture>
+    </QueryClientProvider>
+  )
   expect(
     screen.getByText(
       'Only new accounts created through LinuxDO receive a one-time $3 signup bonus. Repeat logins and linking existing accounts do not qualify.'

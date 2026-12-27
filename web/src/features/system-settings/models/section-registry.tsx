@@ -18,17 +18,16 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ReactNode } from 'react'
 
-import {
-  SettingsSubsection,
-  StableDefaults,
-} from '../components/settings-subsection'
+import { StableDefaults } from '../components/settings-subsection'
 import { IoNetDeploymentSettingsSection } from '../integrations/ionet-deployment-settings-section'
+import type { SettingsSectionId } from '../pages'
 import type { ModelSettings } from '../types'
 import { ClaudeSettingsCard } from './claude-settings-card'
 import { GeminiSettingsCard } from './gemini-settings-card'
 import { GlobalSettingsCard } from './global-settings-card'
 import { GrokSettingsCard } from './grok-settings-card'
-import type { ModelSectionId } from './sections'
+
+type ModelSectionId = SettingsSectionId<'models'>
 
 function formatJsonForEditor(value: string, fallback: string) {
   const raw = (value ?? '').toString().trim()
@@ -45,45 +44,42 @@ const MODELS_CONTENT: Record<
   (settings: ModelSettings) => ReactNode
 > = {
   global: (settings) => (
-    <>
-      <StableDefaults
-        values={{
-          PublicModelOwnedBy: settings.PublicModelOwnedBy || 'chuanapi',
-          global: {
-            pass_through_request_enabled:
-              settings['global.pass_through_request_enabled'],
-            thinking_model_blacklist: formatJsonForEditor(
-              settings['global.thinking_model_blacklist'],
-              '[]'
-            ),
-            chat_completions_to_responses_policy: formatJsonForEditor(
-              settings['global.chat_completions_to_responses_policy'],
-              '{}'
-            ),
-          },
-          general_setting: {
-            ping_interval_enabled:
-              settings['general_setting.ping_interval_enabled'],
-            ping_interval_seconds:
-              settings['general_setting.ping_interval_seconds'],
-          },
-        }}
-      >
-        {(values) => <GlobalSettingsCard defaultValues={values} />}
-      </StableDefaults>
-      <SettingsSubsection titleKey='Model Deployment'>
-        <StableDefaults
-          values={{
-            enabled: settings['model_deployment.ionet.enabled'],
-            apiKey: settings['model_deployment.ionet.api_key'],
-          }}
-        >
-          {(values) => (
-            <IoNetDeploymentSettingsSection defaultValues={values} />
-          )}
-        </StableDefaults>
-      </SettingsSubsection>
-    </>
+    <StableDefaults
+      values={{
+        PublicModelOwnedBy: settings.PublicModelOwnedBy || 'chuanapi',
+        global: {
+          pass_through_request_enabled:
+            settings['global.pass_through_request_enabled'],
+          thinking_model_blacklist: formatJsonForEditor(
+            settings['global.thinking_model_blacklist'],
+            '[]'
+          ),
+          chat_completions_to_responses_policy: formatJsonForEditor(
+            settings['global.chat_completions_to_responses_policy'],
+            '{}'
+          ),
+        },
+        general_setting: {
+          ping_interval_enabled:
+            settings['general_setting.ping_interval_enabled'],
+          ping_interval_seconds:
+            settings['general_setting.ping_interval_seconds'],
+        },
+      }}
+    >
+      {(values) => <GlobalSettingsCard defaultValues={values} />}
+    </StableDefaults>
+  ),
+
+  'model-deployment': (settings) => (
+    <StableDefaults
+      values={{
+        enabled: settings['model_deployment.ionet.enabled'],
+        apiKey: settings['model_deployment.ionet.api_key'],
+      }}
+    >
+      {(values) => <IoNetDeploymentSettingsSection defaultValues={values} />}
+    </StableDefaults>
   ),
 
   gemini: (settings) => (

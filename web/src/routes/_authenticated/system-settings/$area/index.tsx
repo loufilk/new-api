@@ -18,23 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { ContentSettings } from '@/features/system-settings/content'
-import { CONTENT_DEFAULT_SECTION, CONTENT_SECTION_IDS } from '@/features/system-settings/content/sections'
-import { movedSettingsSection } from '@/features/system-settings/utils/moved-sections'
+import { movedSettingsUrl } from '@/features/system-settings/pages'
 
-export const Route = createFileRoute(
-  '/_authenticated/system-settings/content/$section'
-)({
+export const Route = createFileRoute('/_authenticated/system-settings/$area/')({
   beforeLoad: ({ params }) => {
-    const moved = movedSettingsSection('content', params.section)
-    if (moved) throw redirect({ href: moved, replace: true })
-    const validSections = CONTENT_SECTION_IDS as unknown as string[]
-    if (!validSections.includes(params.section)) {
-      throw redirect({
-        to: '/system-settings/content/$section',
-        params: { section: CONTENT_DEFAULT_SECTION },
-      })
-    }
+    throw redirect({ href: movedSettingsUrl(params.area), replace: true })
   },
-  component: ContentSettings,
 })

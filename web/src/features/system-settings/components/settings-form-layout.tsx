@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { ComponentProps, ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 
 import { FormItem } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
@@ -102,6 +102,7 @@ export function SettingsSwitchRow({
 }: SettingsSwitchRowProps) {
   return (
     <div
+      data-slot='settings-switch-row'
       data-settings-form-span='full'
       className={cn(settingsSwitchRowClassName, className)}
       {...props}
@@ -120,26 +121,23 @@ export function SettingsSwitchField({
   switchClassName,
   ...props
 }: SettingsSwitchFieldProps) {
+  const ownId = useId()
+  const id = controlId ?? ownId
   return (
     <SettingsSwitchRow className={className} {...props}>
       <SettingsSwitchContent>
-        <Label htmlFor={controlId} className='text-sm font-medium'>
+        <Label htmlFor={id} className='text-sm font-medium'>
           {label}
         </Label>
         {description ? (
-          <p
-            id={controlId ? `${controlId}-description` : undefined}
-            className='text-muted-foreground text-xs'
-          >
+          <p id={`${id}-description`} className='text-muted-foreground text-xs'>
             {description}
           </p>
         ) : null}
       </SettingsSwitchContent>
       <Switch
-        id={controlId}
-        aria-describedby={
-          controlId && description ? `${controlId}-description` : undefined
-        }
+        id={id}
+        aria-describedby={description ? `${id}-description` : undefined}
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}

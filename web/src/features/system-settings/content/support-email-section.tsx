@@ -50,11 +50,8 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
-import {
-  SettingsForm,
-  SettingsSwitchField,
-} from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSwitchField } from '../components/settings-form-layout'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { useResetForm } from '../hooks/use-reset-form'
 
@@ -137,7 +134,7 @@ function SupportEmailSettingsForm(props: {
     deliveryStatus = t('SMTP is configured')
   }
   useResetForm(form, pending ? undefined : initial)
-  const submit = form.handleSubmit(async (values) => {
+  const submit = async (values: SupportEmailFormValues) => {
     try {
       const saved = await mutation.mutateAsync({
         enabled: values.enabled,
@@ -152,7 +149,7 @@ function SupportEmailSettingsForm(props: {
     } catch {
       // The mutation owns error presentation; keep the unsaved draft.
     }
-  })
+  }
 
   return (
     <SettingsSection title={t('Support email notifications')}>
@@ -164,7 +161,7 @@ function SupportEmailSettingsForm(props: {
         </AlertDescription>
       </Alert>
       <Form {...form}>
-        <SettingsForm onSubmit={submit}>
+        <SettingsSaveForm form={form} onSubmit={submit} tracksSavedValues>
           <FormField
             control={form.control}
             name='enabled'
@@ -242,14 +239,7 @@ function SupportEmailSettingsForm(props: {
               'Mail already approved for dispatch may still be delivered and cannot be recalled.'
             )}
           </p>
-          <SettingsPageFormActions
-            onSave={() => void submit()}
-            isSaving={pending}
-            isSaveDisabled={!form.formState.isDirty}
-            onReset={() => form.reset(initial)}
-            isResetDisabled={!form.formState.isDirty}
-          />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
       <SupportEmailOutbox userId={props.userId} />
     </SettingsSection>

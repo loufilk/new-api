@@ -25,38 +25,36 @@ import {
   waitFor,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { GlobalSettingsCard } from '../global-settings-card'
 
 let client: QueryClient
 
 function Fixture(props: { owner: string }) {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   return (
-    <>
-      <div ref={setContainer} />
-      <SettingsPageProvider actionsContainer={container}>
-        <GlobalSettingsCard
-          defaultValues={{
-            PublicModelOwnedBy: props.owner,
-            global: {
-              pass_through_request_enabled: false,
-              thinking_model_blacklist: '[]',
-              chat_completions_to_responses_policy: '{}',
-            },
-            general_setting: {
-              ping_interval_enabled: false,
-              ping_interval_seconds: 60,
-            },
-          }}
-        />
-      </SettingsPageProvider>
-    </>
+    <SettingsPageFixture>
+      <GlobalSettingsCard
+        defaultValues={{
+          PublicModelOwnedBy: props.owner,
+          global: {
+            pass_through_request_enabled: false,
+            thinking_model_blacklist: '[]',
+            chat_completions_to_responses_policy: '{}',
+          },
+          general_setting: {
+            ping_interval_enabled: false,
+            ping_interval_seconds: 60,
+          },
+        }}
+      />
+    </SettingsPageFixture>
   )
 }
 
@@ -83,7 +81,7 @@ afterEach(() => {
 test('saving public owner trims whitespace and only updates the global owner option', async () => {
   const input = renderOwner()
   fireEvent.change(input, { target: { value: '  My public brand  ' } })
-  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledExactlyOnceWith('/api/option/', {
       key: 'PublicModelOwnedBy',
@@ -95,7 +93,7 @@ test('saving public owner trims whitespace and only updates the global owner opt
 test('clearing a custom public owner saves the chuanapi fallback', async () => {
   const input = renderOwner('Custom brand')
   await userEvent.clear(input)
-  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: 'PublicModelOwnedBy',
@@ -109,7 +107,7 @@ test.each(['x'.repeat(129), 'unsafe\u202eowner', 'hidden\u200bowner'])(
   async (value) => {
     const input = renderOwner()
     fireEvent.change(input, { target: { value } })
-    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(api.put).not.toHaveBeenCalled()
   }
@@ -125,14 +123,11 @@ test('a pending public owner save disables the shared save action until the requ
   )
   const input = renderOwner()
   fireEvent.change(input, { target: { value: 'Pending brand' } })
-  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
-  )
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saveBar()).toHaveTextContent('Saving...'))
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   resolve?.({ data: { success: true } })
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
-  )
+  await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
   expect(api.put).toHaveBeenCalledTimes(1)
 })
 
@@ -142,12 +137,12 @@ test('a failed owner save preserves the draft and allows retry without an unhand
   })
   const input = renderOwner()
   fireEvent.change(input, { target: { value: 'Retry brand' } })
-  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   )
   expect(input).toHaveValue('Retry brand')
-  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
 })

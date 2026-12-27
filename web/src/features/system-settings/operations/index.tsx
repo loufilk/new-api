@@ -18,13 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useStatus } from '@/hooks/use-status'
 
-import { SettingsPage } from '../components/settings-page'
+import { SettingsArea } from '../components/settings-area'
+import type { SettingsSectionId } from '../pages'
 import type { OperationsSettings } from '../types'
-import { getOperationsSectionContent } from './section-registry.tsx'
-import {
-  OPERATIONS_DEFAULT_SECTION,
-  getOperationsSectionMeta,
-} from './sections'
+import { getOperationsSectionContent } from './section-registry'
 
 const defaultOperationsSettings: OperationsSettings = {
   DefaultCollapseSidebar: false,
@@ -69,21 +66,19 @@ const defaultOperationsSettings: OperationsSettings = {
   'perf_metrics_setting.retention_days': 0,
 }
 
-export function OperationsSettings() {
+export function OperationsSettings(props: { section: string }) {
   const { status } = useStatus()
 
   return (
-    <SettingsPage
-      routePath='/_authenticated/system-settings/operations/$section'
-      defaultSettings={defaultOperationsSettings}
-      defaultSection={OPERATIONS_DEFAULT_SECTION}
-      getSectionContent={getOperationsSectionContent}
-      getSectionMeta={getOperationsSectionMeta}
-      extraArgs={[
-        status?.version as string | undefined,
-        status?.start_time as number | null | undefined,
-      ]}
-      loadingMessage='Loading maintenance settings...'
-    />
+    <SettingsArea defaultSettings={defaultOperationsSettings}>
+      {(settings) =>
+        getOperationsSectionContent(
+          props.section as SettingsSectionId<'operations'>,
+          settings,
+          status?.version as string | undefined,
+          status?.start_time as number | null | undefined
+        )
+      }
+    </SettingsArea>
   )
 }

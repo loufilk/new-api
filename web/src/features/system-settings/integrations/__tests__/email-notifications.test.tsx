@@ -19,41 +19,36 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import { SettingsPageFixture } from '../../__tests__/settings-page-fixture'
 import { EmailSettingsSection } from '../email-settings-section'
 
 function Fixture() {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   return (
-    <>
-      <div ref={setContainer} />
-      <SettingsPageProvider actionsContainer={container}>
-        <EmailSettingsSection
-          defaultValues={{
-            EmailProvider: 'smtp',
-            ResendApiKey: '',
-            ResendKeyConfigured: false,
-            ResendFrom: '',
-            SMTPServer: 'smtp.example.com',
-            SMTPPort: '587',
-            SMTPAccount: 'noreply@example.com',
-            SMTPFrom: '',
-            SMTPToken: '',
-            SMTPSSLEnabled: false,
-            SMTPStartTLSEnabled: true,
-            SMTPInsecureSkipVerify: false,
-            SMTPForceAuthLogin: false,
-            QuotaRemindEnabled: true,
-            QuotaRemindThreshold: '1000',
-          }}
-        />
-      </SettingsPageProvider>
-    </>
+    <SettingsPageFixture>
+      <EmailSettingsSection
+        defaultValues={{
+          EmailProvider: 'smtp',
+          ResendApiKey: '',
+          ResendKeyConfigured: false,
+          ResendFrom: '',
+          SMTPServer: 'smtp.example.com',
+          SMTPPort: '587',
+          SMTPAccount: 'noreply@example.com',
+          SMTPFrom: '',
+          SMTPToken: '',
+          SMTPSSLEnabled: false,
+          SMTPStartTLSEnabled: true,
+          SMTPInsecureSkipVerify: false,
+          SMTPForceAuthLogin: false,
+          QuotaRemindEnabled: true,
+          QuotaRemindThreshold: '1000',
+        }}
+      />
+    </SettingsPageFixture>
   )
 }
 
@@ -81,7 +76,7 @@ test('the default threshold shows as an amount and is not saved again when only 
     screen.getByRole('spinbutton', { name: 'Default reminder threshold (USD)' })
   ).toHaveValue(0.002)
   await user.click(screen.getByRole('switch', { name: 'Force AUTH LOGIN' }))
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: 'SMTPForceAuthLogin',
@@ -99,7 +94,7 @@ test('an edited default threshold is saved in quota units', async () => {
   })
   await user.clear(input)
   await user.type(input, '1')
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: 'QuotaRemindThreshold',
@@ -118,7 +113,7 @@ test('turning the reminder off hides the default threshold and saves the switch'
       name: 'Default reminder threshold (USD)',
     })
   ).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: 'QuotaRemindEnabled',
@@ -137,12 +132,12 @@ test.each(['1e308', '18014398510'])(
       name: 'Default reminder threshold (USD)',
     })
     fireEvent.change(input, { target: { value: amount } })
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Please enter a valid number')).toBeVisible()
     expect(api.put).not.toHaveBeenCalled()
     expect(input).toHaveValue(Number(amount))
     fireEvent.change(input, { target: { value: '0.002' } })
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(
         screen.queryByText('Please enter a valid number')

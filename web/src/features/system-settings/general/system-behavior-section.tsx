@@ -31,11 +31,10 @@ import {
 import { Switch } from '@/components/ui/switch'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
@@ -78,11 +77,7 @@ export function SystemBehaviorSection({
   return (
     <SettingsSection title={t('System Behavior')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
             control={form.control}
             name='DefaultCollapseSidebar'
@@ -145,7 +140,7 @@ export function SystemBehaviorSection({
               </SettingsSwitchItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

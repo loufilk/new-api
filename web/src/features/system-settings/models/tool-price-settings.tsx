@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
+import { SettingsSaveEntry } from '../components/settings-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const OPTION_KEY = 'tool_price_setting.prices'
@@ -143,7 +144,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
   const [jsonError, setJsonError] = useState('')
   const [nextRowId, setNextRowId] = useState(1)
 
-  useEffect(() => {
+  const loadSavedPrices = useCallback(() => {
     const prices = parseInitialPrices(defaultValue)
     const initialRows = objectToRows(prices)
     setRows(initialRows)
@@ -151,6 +152,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
     setJsonError('')
     setNextRowId(initialRows.length + 1)
   }, [defaultValue])
+  useEffect(loadSavedPrices, [loadSavedPrices])
 
   const currentPrices = useMemo(() => rowsToObject(rows), [rows])
   const invalidRowIds = useMemo(
@@ -240,20 +242,16 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
     }
   }, [jsonText, t])
 
-  const handleSave = useCallback(async () => {
-    if (invalidRowIds.size > 0) {
-      toast.error(t('Please enter a valid number'))
-      return
-    }
-    if (editMode === 'json' && jsonError) {
-      toast.error(t('Please fix JSON errors before saving'))
-      return
-    }
-    await updateOption.mutateAsync({
-      key: OPTION_KEY,
-      value: JSON.stringify(currentPrices),
-    })
-  }, [currentPrices, editMode, invalidRowIds.size, jsonError, t, updateOption])
+  const savedPrices = useMemo(
+    () => parseInitialPrices(defaultValue),
+    [defaultValue]
+  )
+  const invalid = invalidRowIds.size > 0 || jsonError !== ''
+  const changedPrices = new Set(
+    [...Object.keys(savedPrices), ...Object.keys(currentPrices)].filter(
+      (key) => savedPrices[key] !== currentPrices[key]
+    )
+  ).size
 
   const toggleEditMode = useCallback(() => {
     setEditMode((prev) => (prev === 'visual' ? 'json' : 'visual'))
@@ -261,6 +259,17 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
 
   return (
     <div className='space-y-4'>
+      <SettingsSaveEntry
+        changes={invalid ? Math.max(1, changedPrices) : changedPrices}
+        isSaveDisabled={invalid}
+        onSave={() =>
+          updateOption.mutateAsync({
+            key: OPTION_KEY,
+            value: JSON.stringify(currentPrices),
+          })
+        }
+        onDiscard={loadSavedPrices}
+      />
       <Alert>
         <AlertDescription className='space-y-1 text-sm'>
           <div>
@@ -396,19 +405,6 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           {jsonError && <p className='text-destructive text-sm'>{jsonError}</p>}
         </div>
       )}
-
-      <div className='flex justify-end'>
-        <Button
-          onClick={handleSave}
-          disabled={
-            updateOption.isPending ||
-            invalidRowIds.size > 0 ||
-            (editMode === 'json' && !!jsonError)
-          }
-        >
-          {t('Save tool prices')}
-        </Button>
-      </div>
     </div>
   )
 })

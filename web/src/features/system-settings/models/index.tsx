@@ -16,10 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SettingsPage } from '../components/settings-page'
+import { SettingsArea } from '../components/settings-area'
+import type { SettingsSectionId } from '../pages'
 import type { ModelSettings } from '../types'
-import { getModelsSectionContent } from './section-registry.tsx'
-import { MODELS_DEFAULT_SECTION, getModelsSectionMeta } from './sections'
+import { getModelsSectionContent } from './section-registry'
 
 const defaultModelSettings: ModelSettings = {
   PublicModelOwnedBy: 'chuanapi',
@@ -66,14 +66,15 @@ const defaultModelSettings: ModelSettings = {
   'model_deployment.ionet.enabled': false,
 }
 
-export function ModelSettings() {
+export function ModelSettings(props: { section: string }) {
   return (
-    <SettingsPage
-      routePath='/_authenticated/system-settings/models/$section'
-      defaultSettings={defaultModelSettings}
-      defaultSection={MODELS_DEFAULT_SECTION}
-      getSectionContent={getModelsSectionContent}
-      getSectionMeta={getModelsSectionMeta}
-    />
+    <SettingsArea defaultSettings={defaultModelSettings}>
+      {(settings) =>
+        getModelsSectionContent(
+          props.section as SettingsSectionId<'models'>,
+          settings
+        )
+      }
+    </SettingsArea>
   )
 }

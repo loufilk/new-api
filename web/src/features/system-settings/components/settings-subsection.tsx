@@ -27,14 +27,13 @@ type SettingsSubsectionProps = {
 }
 
 /**
- * A second group of settings on the same page. It has its own title row, and
- * the Save button of the form inside lands there instead of in the page header.
+ * A second group of settings in the same tab. It has its own title row, and
+ * buttons of the group land there instead of in the page header.
  */
 export function SettingsSubsection(props: SettingsSubsectionProps) {
   const { t } = useTranslation()
   const titleId = useId()
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
-  const [titleStatus, setTitleStatus] = useState<HTMLSpanElement | null>(null)
 
   return (
     <section
@@ -42,22 +41,15 @@ export function SettingsSubsection(props: SettingsSubsectionProps) {
       className='mt-4 flex flex-col gap-4 border-t pt-6'
     >
       <div className='flex min-h-8 flex-wrap items-center justify-between gap-2'>
-        <h2
-          id={titleId}
-          className='inline-flex min-w-0 items-center gap-2 text-base font-semibold'
-        >
+        <h2 id={titleId} className='min-w-0 text-base font-semibold'>
           {t(props.titleKey)}
-          <span ref={setTitleStatus} className='inline-flex shrink-0' />
         </h2>
         <div
           ref={setActions}
           className='flex flex-wrap items-center justify-end gap-2'
         />
       </div>
-      <SettingsPageProvider
-        actionsContainer={actions}
-        titleStatusContainer={titleStatus}
-      >
+      <SettingsPageProvider actionsContainer={actions}>
         {props.children}
       </SettingsPageProvider>
     </section>

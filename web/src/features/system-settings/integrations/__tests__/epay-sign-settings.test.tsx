@@ -19,13 +19,16 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState, type ComponentProps } from 'react'
+import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PaymentSettingsSection } from '@/extensions/chuanapi/payment/payment-settings-section'
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 
 type PaymentProps = ComponentProps<typeof PaymentSettingsSection>
 type PaymentValues = PaymentProps['defaultValues']
@@ -56,10 +59,8 @@ const defaults: PaymentValues = {
 }
 
 function PaymentFixture(props: { values: PaymentValues }) {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
+    <SettingsPageFixture>
       <PaymentSettingsSection
         defaultValues={props.values}
         waffoDefaultValues={{
@@ -92,7 +93,7 @@ function PaymentFixture(props: { values: PaymentValues }) {
           confirmedBy: 1,
         }}
       />
-    </SettingsPageProvider>
+    </SettingsPageFixture>
   )
 }
 
@@ -100,14 +101,19 @@ async function openEpayTab(values: Partial<PaymentValues> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  render(
+  const page = (next: Partial<PaymentValues>) => (
     <QueryClientProvider client={client}>
-      <PaymentFixture values={{ ...defaults, ...values }} />
+      <PaymentFixture values={{ ...defaults, ...next }} />
     </QueryClientProvider>
   )
+  const view = render(page(values))
   const user = userEvent.setup()
   await user.click(screen.getByRole('tab', { name: 'Epay' }))
-  return user
+  return {
+    user,
+    /** The settings are read again and now hold these values. */
+    refresh: (next: Partial<PaymentValues>) => view.rerender(page(next)),
+  }
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -130,7 +136,7 @@ describe('payment gateway settings', () => {
         },
       },
     })
-    const user = await openEpayTab()
+    const { user } = await openEpayTab()
     await user.click(screen.getByRole('button', { name: 'USDT recharge' }))
     expect(
       await screen.findByRole('form', { name: 'USDT recharge' })
@@ -143,9 +149,26 @@ describe('payment gateway settings', () => {
   })
 })
 
+describe('payment settings read again from the server', () => {
+  it('update untouched fields and keep the ones being edited', async () => {
+    const { user, refresh } = await openEpayTab()
+    const merchant = screen.getByRole('textbox', { name: 'Epay merchant ID' })
+    await user.clear(merchant)
+    await user.type(merchant, '2002')
+
+    refresh({ PayAddress: 'https://new.example.com' })
+
+    expect(screen.getByRole('textbox', { name: 'Epay endpoint' })).toHaveValue(
+      'https://new.example.com'
+    )
+    expect(merchant).toHaveValue('2002')
+    expect(saveBar()).toHaveTextContent('Unsaved changes: 1')
+  })
+})
+
 describe('Epay signature type', () => {
   it('shows only the MD5 secret by default and only the RSA keys after choosing RSA', async () => {
-    const user = await openEpayTab()
+    const { user } = await openEpayTab()
     expect(
       screen.getByRole('combobox', { name: 'Signature type' })
     ).toHaveTextContent('MD5')
@@ -173,7 +196,7 @@ describe('Epay signature type', () => {
     const request = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
-    const user = await openEpayTab()
+    const { user } = await openEpayTab()
     await user.click(screen.getByRole('combobox', { name: 'Signature type' }))
     await user.click(screen.getByRole('option', { name: 'RSA' }))
     await user.type(
@@ -185,7 +208,7 @@ describe('Epay signature type', () => {
       'platform-public-key'
     )
 
-    await user.click(screen.getByRole('button', { name: 'Save all settings' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
     expect(request.mock.calls.map((call) => call[1])).toEqual([
@@ -205,7 +228,7 @@ describe('Epay signature type', () => {
     const request = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
-    const user = await openEpayTab({
+    const { user } = await openEpayTab({
       EpaySignType: 'RSA',
       EpayPlatformPublicKey: 'saved-platform-public-key',
     })
@@ -218,7 +241,7 @@ describe('Epay signature type', () => {
 
     await user.click(screen.getByRole('combobox', { name: 'Signature type' }))
     await user.click(screen.getByRole('option', { name: 'MD5' }))
-    await user.click(screen.getByRole('button', { name: 'Save all settings' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/api/option/', {

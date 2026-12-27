@@ -16,17 +16,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute, redirect } from '@tanstack/react-router'
+export type Announcement = {
+  id: number
+  content: string
+  publishDate: string
+  type: 'default' | 'ongoing' | 'success' | 'warning' | 'error'
+  extra?: string
+  /** Set when the announcement reports a problem with this public group. */
+  group?: string
+}
 
-import { OPERATIONS_DEFAULT_SECTION } from '@/features/system-settings/operations/sections'
+export const ANNOUNCEMENTS_OPTION_KEY = 'console_setting.announcements'
 
-export const Route = createFileRoute(
-  '/_authenticated/system-settings/operations/'
-)({
-  beforeLoad: () => {
-    throw redirect({
-      to: '/system-settings/operations/$section',
-      params: { section: OPERATIONS_DEFAULT_SECTION },
-    })
-  },
-})
+/** The server refuses more than 256 KiB for all announcements together. */
+export function exceedsAnnouncementLimit(announcements: Announcement[]) {
+  const value = JSON.stringify(announcements)
+  return new TextEncoder().encode(value).byteLength > 256 * 1024
+}

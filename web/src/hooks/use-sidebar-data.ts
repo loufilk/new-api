@@ -25,6 +25,7 @@ import {
   FlaskConical,
   Image as ImageIcon,
   Key,
+  Layers,
   LayoutDashboard,
   LifeBuoy,
   PlugZap,
@@ -209,8 +210,16 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             activeUrls: [
               '/model-management/vendors',
               '/model-management/deployments',
+              '/model-management/pricing',
             ],
             icon: Box,
+            badge: badges.modelPricing,
+          },
+          {
+            title: t('Groups'),
+            url: '/groups',
+            icon: Layers,
+            requiredRole: ROLE.SUPER_ADMIN,
           },
           {
             title: t('Users'),
@@ -263,8 +272,6 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             activeUrls: ['/system-settings'],
             icon: Settings,
             requiredRole: ROLE.SUPER_ADMIN,
-            // Model pricing lives in System Settings.
-            badge: badges.modelPricing,
           },
         ],
       },

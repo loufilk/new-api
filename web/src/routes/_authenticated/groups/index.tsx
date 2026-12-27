@@ -16,21 +16,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createSectionList } from '../utils/section-list'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-const sections = createSectionList({
-  sections: [
-    { id: 'system-info', titleKey: 'System Information' },
-    { id: 'header-navigation', titleKey: 'Header navigation' },
-    { id: 'sidebar-modules', titleKey: 'Sidebar modules' },
-  ],
-  defaultSection: 'system-info',
-  basePath: '/system-settings/site',
+import { GroupsPage } from '@/features/system-settings/groups/groups-page'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
+
+export const Route = createFileRoute('/_authenticated/groups/')({
+  beforeLoad: () => {
+    const { auth } = useAuthStore.getState()
+
+    if (auth.user?.role !== ROLE.SUPER_ADMIN) {
+      throw redirect({ to: '/403' })
+    }
+  },
+  component: GroupsPage,
 })
-
-export type SiteSectionId = (typeof sections)['defaultSection']
-
-export const SITE_SECTION_IDS = sections.sectionIds
-export const SITE_DEFAULT_SECTION = sections.defaultSection
-export const getSiteSectionNavItems = sections.getSectionNavItems
-export const getSiteSectionMeta = sections.getSectionMeta

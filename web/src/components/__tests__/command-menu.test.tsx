@@ -23,7 +23,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   afterAll,
@@ -87,7 +87,7 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
+async function openSearchAs(role: number, sidebarModulesAdmin = '') {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'alice', role })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -114,6 +114,11 @@ async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
   )
 
   await userEvent.click(await screen.findByRole('button', { name: 'Search' }))
+  return router
+}
+
+async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
+  await openSearchAs(role, sidebarModulesAdmin)
   const options = await screen.findAllByRole('option')
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
   return options.map((option) => option.textContent)
@@ -163,4 +168,44 @@ test('root users find both admin and root pages in search', async () => {
   expect(entries).toEqual(
     expect.arrayContaining([...adminEntries, ...superAdminEntries])
   )
+})
+
+test('super admins find a single setting and open it where it is', async () => {
+  const router = await openSearchAs(ROLE.SUPER_ADMIN)
+  await userEvent.type(screen.getByRole('combobox'), 'smtp host')
+
+  const setting = await screen.findByRole('option', { name: /^SMTP Host/ })
+  expect(setting).toHaveTextContent('Email & Notifications')
+  await userEvent.click(setting)
+
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(
+      '/system-settings/operations/email'
+    )
+  )
+  expect(router.state.location.state.setting).toEqual({
+    name: 'SMTP Host',
+    shownBy: 'Email sending method',
+  })
+  // Settings stay out of the address, which ends up in browser histories.
+  expect(router.state.location.searchStr).toBe('')
+})
+
+test('a setting that moved out of the settings is still found', async () => {
+  const router = await openSearchAs(ROLE.SUPER_ADMIN)
+  await userEvent.type(screen.getByRole('combobox'), 'group pricing')
+
+  await userEvent.click(
+    await screen.findByRole('option', { name: /^Group Pricing/ })
+  )
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/groups'))
+})
+
+test('admins who may not open settings find none of them', async () => {
+  await openSearchAs(ROLE.ADMIN)
+  await userEvent.type(screen.getByRole('combobox'), 'smtp host')
+
+  expect(await screen.findByText('No results found.')).toBeVisible()
+  expect(screen.queryByRole('option')).not.toBeInTheDocument()
 })

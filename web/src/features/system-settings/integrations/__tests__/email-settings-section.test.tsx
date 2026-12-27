@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState, type ComponentProps } from 'react'
+import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -28,7 +28,10 @@ import {
   type CurrencyDisplayType,
 } from '@/stores/system-config-store'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { createEmailSchema } from '../email-settings-schema'
 import { EmailSettingsSection } from '../email-settings-section'
 
@@ -52,12 +55,10 @@ const defaults: EmailValues = {
 }
 
 function EmailFixture(props: { values: EmailValues }) {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
+    <SettingsPageFixture>
       <EmailSettingsSection defaultValues={props.values} />
-    </SettingsPageProvider>
+    </SettingsPageFixture>
   )
 }
 function renderEmail(values: Partial<EmailValues> = {}) {
@@ -85,7 +86,7 @@ describe('email delivery settings', () => {
     await user.click(
       screen.getByRole('switch', { name: 'Low balance reminder' })
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/api/option/', {
         key: 'QuotaRemindEnabled',
@@ -101,7 +102,7 @@ describe('email delivery settings', () => {
       .mockResolvedValue({ data: { success: true } })
     const user = renderEmail({ ResendKeyConfigured: false })
     await user.click(screen.getByRole('radio', { name: 'Resend API' }))
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(
       await screen.findByText(
         'Configure a Resend API key before enabling Resend'
@@ -154,7 +155,7 @@ describe('email delivery settings', () => {
       'New API'
     )
     await user.type(screen.getByLabelText('Resend API key'), 'test-key')
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
     expect(request.mock.calls.map((call) => call[1])).toEqual([
       { key: 'ResendFrom', value: '"New API" <mail@example.com>' },
@@ -174,7 +175,7 @@ describe('email delivery settings', () => {
     const from = screen.getByRole('textbox', { name: 'Sender email address' })
     await user.clear(from)
     await user.type(from, 'changed@example.com')
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
     expect(request).toHaveBeenCalledWith('/api/option/', {
       key: 'ResendFrom',
@@ -210,7 +211,7 @@ describe('email delivery settings', () => {
       .mockResolvedValue({ data: { success: true } })
     const user = renderEmail({ EmailProvider: 'resend' })
     await user.click(screen.getByRole('radio', { name: 'SMTP' }))
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
     expect(request).toHaveBeenCalledWith('/api/option/', {
       key: 'EmailProvider',
@@ -225,10 +226,10 @@ describe('email delivery settings', () => {
     const user = renderEmail()
     await user.click(screen.getByRole('radio', { name: 'Resend API' }))
     await user.type(screen.getByLabelText('Resend API key'), 'test-key')
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
     )
     expect(request.mock.calls.map((call) => call[1])).toEqual([
       { key: 'ResendApiKey', value: 'test-key' },
@@ -240,7 +241,11 @@ describe('email delivery settings', () => {
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
     const user = renderEmail({ EmailProvider: 'resend', ResendFrom: '' })
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Sender name' }),
+      'New API'
+    )
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(
       await screen.findByText('Enter a valid sender email address')
     ).toBeVisible()
@@ -261,7 +266,7 @@ describe('email delivery settings', () => {
     const request = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
-    const user = renderEmail({
+    renderEmail({
       EmailProvider: 'resend',
       ResendFrom: 'New API <notify@example.com>',
     })
@@ -271,7 +276,7 @@ describe('email delivery settings', () => {
     expect(screen.getByRole('textbox', { name: 'Sender name' })).toHaveValue(
       'New API'
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    expect(saveBar()).not.toBeInTheDocument()
     expect(request).not.toHaveBeenCalled()
   })
 
@@ -287,7 +292,7 @@ describe('email delivery settings', () => {
     expect(name).toHaveValue('New API, "Mail"')
     await user.clear(name)
     await user.type(name, 'New API, "Support"')
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(request).toHaveBeenLastCalledWith('/api/option/', {
         key: 'ResendFrom',
@@ -295,7 +300,7 @@ describe('email delivery settings', () => {
       })
     )
     await user.clear(name)
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(request).toHaveBeenLastCalledWith('/api/option/', {
         key: 'ResendFrom',
@@ -314,7 +319,7 @@ describe('email delivery settings', () => {
       const from = screen.getByRole('textbox', { name: 'Sender email address' })
       await user.clear(from)
       await user.type(from, address)
-      await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
       expect(
         await screen.findByText('Enter a valid sender email address')
       ).toBeVisible()

@@ -28,7 +28,7 @@ import { statusQueryOptions } from '@/lib/status-query'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveEntry } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 
@@ -83,12 +83,15 @@ export function AccountPoolSection() {
           'Saved changes take effect without a restart. Enabling the page does not configure a Sub2API connection or change stored connection settings.'
         )}
       </p>
-      <SettingsPageFormActions
+      <SettingsSaveEntry
+        changes={enabled === savedEnabled ? 0 : 1}
         onSave={() =>
-          updateOption.mutate({ key: 'AccountPoolEnabled', value: enabled })
+          updateOption.mutateAsync({
+            key: 'AccountPoolEnabled',
+            value: enabled,
+          })
         }
-        isSaving={updateOption.isPending}
-        isSaveDisabled={enabled === savedEnabled}
+        onDiscard={() => setEnabled(savedEnabled)}
       />
       <PoolDiagnostics />
     </SettingsSection>

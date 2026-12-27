@@ -36,7 +36,10 @@ import zhTW from '@/i18n/locales/zh-TW.json'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { OAuthSection } from '../oauth-section'
 
 const defaults: ComponentProps<typeof OAuthSection>['defaultValues'] = {
@@ -74,7 +77,6 @@ const defaults: ComponentProps<typeof OAuthSection>['defaultValues'] = {
 let testI18n: i18n
 
 function Fixture(props: { values?: Partial<typeof defaults> }) {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { mutations: { retry: false } } })
   )
@@ -82,13 +84,12 @@ function Fixture(props: { values?: Partial<typeof defaults> }) {
   return (
     <I18nextProvider i18n={testI18n}>
       <QueryClientProvider client={client}>
-        <div ref={setContainer} />
-        <SettingsPageProvider actionsContainer={container}>
+        <SettingsPageFixture>
           <OAuthSection
             defaultValues={{ ...defaults, ...props.values }}
             serverAddress='https://gateway.example.com'
           />
-        </SettingsPageProvider>
+        </SettingsPageFixture>
       </QueryClientProvider>
     </I18nextProvider>
   )
@@ -131,7 +132,7 @@ describe('OAuth settings saves', () => {
     await user.click(
       screen.getByRole('switch', { name: 'Enable Google OAuth' })
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('textbox', { name: 'Client ID' })).toHaveAttribute(
       'aria-invalid',
       'true'
@@ -154,10 +155,8 @@ describe('OAuth settings saves', () => {
     await user.click(
       screen.getByRole('switch', { name: 'Enable Google OAuth' })
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled()
-    )
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
     expect(vi.mocked(api.put).mock.calls.map(([, body]) => body)).toEqual([
       {
         key: 'google.client_id',
@@ -189,7 +188,7 @@ describe('OAuth settings saves', () => {
     await user.click(
       screen.getByRole('switch', { name: 'Enable Google OAuth' })
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: 'GoogleOAuthEnabled',
@@ -218,7 +217,7 @@ describe('OAuth settings saves', () => {
         screen.getByRole('textbox', { name: 'Client ID' }),
         'github-client'
       )
-      await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
 
       await waitFor(() =>
         expect(api.put).toHaveBeenCalledWith('/api/option/', {
@@ -233,20 +232,23 @@ describe('OAuth settings saves', () => {
         'aria-selected',
         'true'
       )
-      expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled()
+      await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
     }
   )
 
-  it('does not discover OIDC when saving an unchanged form', async () => {
+  it('does nothing when Enter is pressed in an unchanged form', async () => {
     const discovery = vi.spyOn(axios, 'create')
     const infoToast = vi.spyOn(toast, 'info')
     const user = userEvent.setup()
     await renderSettings({
       'oidc.well_known': 'provider.example.com/discovery',
     })
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Client ID' }),
+      '{Enter}'
+    )
 
-    expect(infoToast).toHaveBeenCalledWith('No changes to save')
+    expect(infoToast).not.toHaveBeenCalled()
     expect(discovery).not.toHaveBeenCalled()
     expect(api.put).not.toHaveBeenCalled()
   })
@@ -259,7 +261,7 @@ describe('OAuth settings saves', () => {
     })
     await user.click(screen.getByRole('tab', { name: 'OIDC' }))
     await user.click(screen.getByRole('switch', { name: 'Enable OIDC' }))
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() =>
       expect(api.put).toHaveBeenCalledWith('/api/option/', {
@@ -280,7 +282,7 @@ describe('OAuth settings saves', () => {
       'provider.example.com/discovery'
     )
     await user.click(screen.getByRole('tab', { name: 'GitHub' }))
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     const url = await screen.findByRole('textbox', { name: 'Well-Known URL' })
     expect(url).toHaveAttribute('aria-invalid', 'true')
@@ -300,7 +302,7 @@ describe('OAuth settings saves', () => {
     })
     await user.click(screen.getByRole('tab', { name: 'OIDC' }))
     await user.click(screen.getByRole('switch', { name: 'Enable OIDC' }))
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(
       screen.getByRole('textbox', { name: 'Well-Known URL' })
@@ -332,18 +334,16 @@ describe('OAuth settings saves', () => {
       screen.getByRole('textbox', { name: 'Well-Known URL' }),
       'https://provider.example.com/discovery'
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() =>
       expect(get).toHaveBeenCalledWith('https://provider.example.com/discovery')
     )
-    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled()
+    expect(saveBar()).toHaveTextContent('Saving...')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
     expect(api.put).not.toHaveBeenCalled()
     finishDiscovery(response)
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled()
-    )
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(4))
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: 'oidc.authorization_endpoint',
@@ -357,9 +357,7 @@ describe('OAuth settings saves', () => {
       key: 'oidc.user_info_endpoint',
       value: response.data.userinfo_endpoint,
     })
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
-    )
+    await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
   })
 
   it.each(['zh', 'zh-TW'])(
@@ -373,9 +371,7 @@ describe('OAuth settings saves', () => {
         screen.getByRole('textbox', { name: 'Well-Known URL' }),
         'invalid'
       )
-      await user.click(
-        screen.getByRole('button', { name: testI18n.t('Save Changes') })
-      )
+      await user.click(screen.getByRole('button', { name: testI18n.t('Save') }))
 
       const url = screen.getByRole('textbox', { name: 'Well-Known URL' })
       expect(url).toHaveAccessibleDescription(
@@ -401,17 +397,17 @@ describe('OAuth settings saves', () => {
       screen.getByRole('textbox', { name: 'Well-Known URL' }),
       'https://provider.example.com/discovery'
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(errorToast).toHaveBeenCalledTimes(1))
     expect(api.put).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
     expect(screen.getByRole('textbox', { name: 'Well-Known URL' })).toHaveValue(
       'https://provider.example.com/discovery'
     )
     get.mockResolvedValue({ data: {} })
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(api.put).toHaveBeenCalledWith('/api/option/', {
         key: 'oidc.well_known',

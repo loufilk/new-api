@@ -17,11 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2, Save } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import * as z from 'zod'
 
 import { BadgeCell } from '@/components/data-table/core/badge-cell'
@@ -60,11 +58,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { getBgColorClass } from '@/lib/colors'
-import { handleServerError } from '@/lib/handle-server-error'
 
-import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
-import { useUpdateOption } from '../hooks/use-update-option'
+import { putOptionListItem } from '../utils/option-list'
+import { OptionListToolbar } from './option-list-toolbar'
+import { useOptionList } from './use-option-list'
 
 type ApiInfo = {
   id: number
@@ -108,37 +106,19 @@ const colorOptions = [
   { value: 'slate', label: 'Slate' },
 ]
 
-function parseApiInfoList(data: string): ApiInfo[] {
-  try {
-    const parsed = JSON.parse(data || '[]')
-    if (!Array.isArray(parsed)) return []
-
-    return parsed.map((item, idx) => ({
-      ...item,
-      id: item.id || idx + 1,
-    }))
-  } catch {
-    return []
-  }
-}
-
 export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   const { t } = useTranslation()
-  const updateOption = useUpdateOption()
+  const {
+    items: apiInfoList,
+    save,
+    isSaving,
+  } = useOptionList<ApiInfo>('console_setting.api_info', data)
   const apiInfoSchema = createApiInfoSchema(t)
-  const parsedApiInfoList = useMemo(() => parseApiInfoList(data), [data])
-  const [draftApiInfoList, setDraftApiInfoList] = useState<ApiInfo[] | null>(
-    null
-  )
-  const [isEnabledDraft, setIsEnabledDraft] = useState<boolean | null>(null)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingApiInfo, setEditingApiInfo] = useState<ApiInfo | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
-  const apiInfoList = draftApiInfoList ?? parsedApiInfoList
-  const isEnabled = isEnabledDraft ?? enabled
-  const hasChanges = draftApiInfoList !== null
 
   const form = useForm<ApiInfoFormValues>({
     resolver: zodResolver(apiInfoSchema),
@@ -149,19 +129,6 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
       color: 'blue',
     },
   })
-
-  const handleToggleEnabled = async (checked: boolean) => {
-    try {
-      await updateOption.mutateAsync({
-        key: 'console_setting.api_info_enabled',
-        value: checked,
-      })
-      setIsEnabledDraft(checked)
-      toast.success(t('Setting saved'))
-    } catch (error) {
-      handleServerError(error, t('Failed to update setting'))
-    }
-  }
 
   const handleAdd = () => {
     setEditingApiInfo(null)
@@ -192,62 +159,28 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   }
 
   const handleBatchDelete = () => {
-    if (selectedIds.length === 0) {
-      toast.error(t('Please select items to delete'))
-      return
-    }
     setDeleteTarget('batch')
     setShowDeleteDialog(true)
   }
 
-  const confirmDelete = () => {
-    if (deleteTarget === 'single' && editingApiInfo) {
-      setDraftApiInfoList(
-        apiInfoList.filter((item) => item.id !== editingApiInfo.id)
-      )
-      toast.success(t('API info deleted. Click "Save Settings" to apply.'))
-    } else if (deleteTarget === 'batch') {
-      setDraftApiInfoList(
-        apiInfoList.filter((item) => !selectedIds.includes(item.id))
-      )
-      setSelectedIds([])
-      toast.success(
-        t('{{count}} API entries deleted. Click "Save Settings" to apply.', {
-          count: selectedIds.length,
-        })
-      )
+  const confirmDelete = async () => {
+    const removed =
+      deleteTarget === 'batch' ? selectedIds : [editingApiInfo?.id]
+    if (
+      !(await save(apiInfoList.filter((item) => !removed.includes(item.id))))
+    ) {
+      return
     }
+    setSelectedIds([])
     setShowDeleteDialog(false)
     setEditingApiInfo(null)
   }
 
-  const handleSubmitForm = (values: ApiInfoFormValues) => {
-    if (editingApiInfo) {
-      setDraftApiInfoList(
-        apiInfoList.map((item) =>
-          item.id === editingApiInfo.id ? { ...item, ...values } : item
-        )
-      )
-      toast.success(t('API info updated. Click "Save Settings" to apply.'))
-    } else {
-      const newId = Math.max(...apiInfoList.map((item) => item.id), 0) + 1
-      setDraftApiInfoList([...apiInfoList, { id: newId, ...values }])
-      toast.success(t('API info added. Click "Save Settings" to apply.'))
-    }
-    setShowDialog(false)
-  }
-
-  const handleSaveAll = async () => {
-    try {
-      const result = await updateOption.mutateAsync({
-        key: 'console_setting.api_info',
-        value: JSON.stringify(apiInfoList),
-      })
-      if (result.success) {
-        setDraftApiInfoList(null)
-      }
-    } catch (error) {
-      handleServerError(error, t('Failed to save API info'))
+  const handleSubmitForm = async (values: ApiInfoFormValues) => {
+    if (
+      await save(putOptionListItem(apiInfoList, values, editingApiInfo?.id))
+    ) {
+      setShowDialog(false)
     }
   }
 
@@ -266,39 +199,14 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   return (
     <SettingsSection title={t('API Addresses')}>
       <div className='space-y-4'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
-              {t('Add API')}
-            </Button>
-            <Button
-              onClick={handleBatchDelete}
-              size='sm'
-              variant='destructive'
-              disabled={selectedIds.length === 0}
-            >
-              <Trash2 className='mr-2 h-4 w-4' />
-              {t('Delete (')}
-              {selectedIds.length})
-            </Button>
-            <Button
-              onClick={handleSaveAll}
-              size='sm'
-              variant='secondary'
-              disabled={!hasChanges || updateOption.isPending}
-            >
-              <Save className='mr-2 h-4 w-4' />
-              {updateOption.isPending ? t('Saving...') : t('Save Settings')}
-            </Button>
-          </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enable')}
-            className='py-0'
-          />
-        </div>
+        <OptionListToolbar
+          addLabel={t('Add API')}
+          onAdd={handleAdd}
+          selectedCount={selectedIds.length}
+          onDeleteSelected={handleBatchDelete}
+          enabled={enabled}
+          enabledKey='console_setting.api_info_enabled'
+        />
 
         <StaticDataTable
           data={apiInfoList}
@@ -404,8 +312,8 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
             >
               {t('Cancel')}
             </Button>
-            <Button type='submit' form={API_INFO_FORM_ID}>
-              {editingApiInfo ? t('Update') : t('Add')}
+            <Button type='submit' form={API_INFO_FORM_ID} disabled={isSaving}>
+              {editingApiInfo ? t('Save') : t('Add')}
             </Button>
           </>
         }
@@ -529,7 +437,11 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={confirmDelete}>
+            <AlertDialogAction
+              variant='destructive'
+              disabled={isSaving}
+              onClick={() => void confirmDelete()}
+            >
               {t('Delete')}
             </AlertDialogAction>
           </AlertDialogFooter>

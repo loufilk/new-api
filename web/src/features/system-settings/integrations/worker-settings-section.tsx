@@ -34,11 +34,10 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
@@ -109,12 +108,7 @@ export function WorkerSettingsSection({
   return (
     <SettingsSection title={t('Worker Proxy')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)} autoComplete='off'>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-            saveLabel='Save Worker settings'
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit} autoComplete='off'>
           <FormField
             control={form.control}
             name='WorkerUrl'
@@ -188,7 +182,7 @@ export function WorkerSettingsSection({
               </SettingsSwitchItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

@@ -22,11 +22,13 @@ import {
   SettingsSubsection,
   StableDefaults,
 } from '../components/settings-subsection'
+import type { SettingsSectionId } from '../pages'
 import { RateLimitSection } from '../request-limits/rate-limit-section'
 import { SSRFSection } from '../request-limits/ssrf-section'
 import { TokenLimitSection } from '../request-limits/token-limit-section'
 import type { SecuritySettings } from '../types'
-import type { SecuritySectionId } from './sections'
+
+type SecuritySectionId = SettingsSectionId<'security'>
 
 const SECURITY_CONTENT: Record<
   SecuritySectionId,

@@ -47,7 +47,7 @@ import {
   SettingsControlChildren,
   SettingsSwitchField,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { ChannelAffinitySection } from '../general/channel-affinity'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import { getPolicyConfig, type PolicyConfig } from './api'
@@ -133,52 +133,49 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
       handleServerError(error)
     }
   }
-  const submit = form.handleSubmit((submitted) => save(submitted))
 
   // The session rules stay in the main column, between the defaults they
   // inherit and the retry budget.
   return (
     <Form {...form}>
-      <div className='min-w-0 space-y-5'>
-        <SettingsPageFormActions
-          onSave={submit}
-          isSaving={mutation.isPending}
+      <SettingsSaveForm
+        plain
+        form={form}
+        onSubmit={save}
+        tracksSavedValues
+        className='min-w-0 space-y-4'
+      >
+        <AffinitySettings />
+        <FormField
+          control={form.control}
+          name='channel_affinity_setting.rules'
+          render={({ field }) => (
+            <FormItem>
+              <ChannelAffinitySection
+                rulesJson={field.value}
+                onRulesChange={field.onChange}
+                enabled={values.channel_affinity_setting.enabled}
+                globalSessionMode={values.channel_affinity_setting.session_mode}
+              />
+              <FormMessage />
+            </FormItem>
+          )}
         />
-        <div className='min-w-0 space-y-4'>
-          <AffinitySettings />
-          <FormField
-            control={form.control}
-            name='channel_affinity_setting.rules'
-            render={({ field }) => (
-              <FormItem>
-                <ChannelAffinitySection
-                  rulesJson={field.value}
-                  onRulesChange={field.onChange}
-                  enabled={values.channel_affinity_setting.enabled}
-                  globalSessionMode={
-                    values.channel_affinity_setting.session_mode
-                  }
-                />
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <RetrySection />
-          {mutation.isError ? (
-            <p role='alert' className='text-destructive text-sm'>
-              {mutation.error.message}
-            </p>
-          ) : null}
-          {Object.keys(dirtyFields).length > 0 &&
-          !schema.safeParse(values).success ? (
-            <Alert>
-              <AlertDescription>
-                {t('Correct the invalid settings before saving.')}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-        </div>
-      </div>
+        <RetrySection />
+        {mutation.isError ? (
+          <p role='alert' className='text-destructive text-sm'>
+            {mutation.error.message}
+          </p>
+        ) : null}
+        {Object.keys(dirtyFields).length > 0 &&
+        !schema.safeParse(values).success ? (
+          <Alert>
+            <AlertDescription>
+              {t('Correct the invalid settings before saving.')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </SettingsSaveForm>
     </Form>
   )
 }

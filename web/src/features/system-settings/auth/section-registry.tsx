@@ -22,13 +22,15 @@ import {
   SettingsSubsection,
   StableDefaults,
 } from '../components/settings-subsection'
+import type { SettingsSectionId } from '../pages'
 import type { AuthSettings } from '../types'
 import { BasicAuthSection } from './basic-auth-section'
 import { BotProtectionSection } from './bot-protection-section'
 import { CustomOAuthSection } from './custom-oauth/custom-oauth-section'
 import { OAuthSection } from './oauth-section'
 import { PasskeySection } from './passkey-section'
-import type { AuthSectionId } from './sections'
+
+type AuthSectionId = SettingsSectionId<'auth'>
 
 const AUTH_CONTENT: Record<
   AuthSectionId,

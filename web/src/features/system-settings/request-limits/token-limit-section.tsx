@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
@@ -33,9 +32,9 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 
-import { SettingsForm } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const tokenLimitSchema = z.object({
@@ -78,9 +77,7 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
     defaultValues: buildFormDefaults(defaultValues),
   })
 
-  useEffect(() => {
-    form.reset(buildFormDefaults(defaultValues))
-  }, [defaultValues, form])
+  useResetForm(form, buildFormDefaults(defaultValues))
 
   const onSubmit = async (values: TokenLimitFormValues) => {
     const key = 'token_setting.max_user_tokens' as const
@@ -94,12 +91,7 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
   return (
     <SettingsSection title={t('Token Limits')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-            saveLabel='Save token limits'
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
             control={form.control}
             name='token_setting.max_user_tokens'
@@ -126,7 +118,7 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
               </FormItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

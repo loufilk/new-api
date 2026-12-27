@@ -23,6 +23,7 @@ import {
   createRoute,
   createRouter,
   RouterProvider,
+  useParams,
 } from '@tanstack/react-router'
 import {
   act,
@@ -36,19 +37,18 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
-import { Route as ModelsRoute } from '@/routes/_authenticated/system-settings/models/$section'
-import { Route as OperationsRoute } from '@/routes/_authenticated/system-settings/operations/$section'
-import { Route as PoliciesRoute } from '@/routes/_authenticated/system-settings/request-policies/$section'
-import { Route as PolicyIndexRoute } from '@/routes/_authenticated/system-settings/request-policies/index'
-import { Route as SecurityRoute } from '@/routes/_authenticated/system-settings/security/$section'
+import { Route as SectionRoute } from '@/routes/_authenticated/system-settings/$area/$section'
+import { Route as AreaRoute } from '@/routes/_authenticated/system-settings/$area/index'
 
 import { RequestPolicies } from '..'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import {
   defaultRequestPolicySettings,
   type RequestPolicySettings,
 } from '../defaults'
-
-type PolicyBeforeLoad = (context: { params: { section: string } }) => void
 
 let queryClient: QueryClient
 let settings: RequestPolicySettings
@@ -69,37 +69,32 @@ async function renderPolicies(path: string) {
     getParentRoute: () => root,
     id: '_authenticated',
   })
-  const policyRoute = createRoute({
+  const sectionRoute = createRoute({
     getParentRoute: () => authenticated,
-    path: '/system-settings/request-policies/$section',
-    beforeLoad: PoliciesRoute.options.beforeLoad as PolicyBeforeLoad,
-    component: RequestPolicies,
+    path: '/system-settings/$area/$section',
+    beforeLoad: SectionRoute.options.beforeLoad as (context: {
+      params: { area: string; section: string }
+    }) => void,
+    component: function PolicyPage() {
+      const { section } = useParams({ strict: false }) as { section: string }
+      return (
+        <SettingsPageFixture key={section}>
+          <RequestPolicies section={section} />
+        </SettingsPageFixture>
+      )
+    },
   })
-  const routes = [
-    policyRoute,
-    createRoute({
-      getParentRoute: () => authenticated,
-      path: '/system-settings/request-policies/',
-      beforeLoad: PolicyIndexRoute.options.beforeLoad as () => void,
-    }),
-    createRoute({
-      getParentRoute: () => authenticated,
-      path: '/system-settings/models/$section',
-      beforeLoad: ModelsRoute.options.beforeLoad as PolicyBeforeLoad,
-    }),
-    createRoute({
-      getParentRoute: () => authenticated,
-      path: '/system-settings/security/$section',
-      beforeLoad: SecurityRoute.options.beforeLoad as PolicyBeforeLoad,
-    }),
-    createRoute({
-      getParentRoute: () => authenticated,
-      path: '/system-settings/operations/$section',
-      beforeLoad: OperationsRoute.options.beforeLoad as PolicyBeforeLoad,
-    }),
-  ]
+  const areaRoute = createRoute({
+    getParentRoute: () => authenticated,
+    path: '/system-settings/$area/',
+    beforeLoad: AreaRoute.options.beforeLoad as (context: {
+      params: { area: string }
+    }) => void,
+  })
   const router = createRouter({
-    routeTree: root.addChildren([authenticated.addChildren(routes)]),
+    routeTree: root.addChildren([
+      authenticated.addChildren([sectionRoute, areaRoute]),
+    ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })
   render(
@@ -194,9 +189,7 @@ describe('request policy settings', () => {
     })
     expect(groups).toHaveValue('')
     fireEvent.change(groups, { target: { value: ' 破甲 \n\n破甲\nVIP ' } })
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Save sensitive words' })
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledExactlyOnceWith(
         '/api/option/request_policy',
@@ -215,9 +208,7 @@ describe('request policy settings', () => {
         name: 'Groups exempt from local keyword checks',
       })
       fireEvent.change(groups, { target: { value } })
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Save sensitive words' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() =>
         expect(groups).toHaveAttribute('aria-invalid', 'true')
       )
@@ -225,20 +216,16 @@ describe('request policy settings', () => {
     }
   )
 
-  it.each([
-    ['retry', 'Save Changes'],
-    ['health', 'Save Changes'],
-    ['filtering', 'Save sensitive words'],
-    ['affinity', 'Save Changes'],
-  ])(
-    'opening %s and saving unchanged values does not write options',
-    async (section, saveLabel) => {
+  it.each(['retry', 'health', 'filtering', 'affinity'])(
+    'opening %s offers nothing to save and does not write options',
+    async (section) => {
       await renderPolicies(`/system-settings/request-policies/${section}`)
-      const save = await screen.findByRole('button', { name: saveLabel })
+      await waitFor(() =>
+        expect(screen.getAllByRole('switch').length).toBeGreaterThan(0)
+      )
+      expect(saveBar()).not.toBeInTheDocument()
       expect(api.put).not.toHaveBeenCalled()
-      await userEvent.click(save)
-      await waitFor(() => expect(save).toBeEnabled())
-      expect(api.put).not.toHaveBeenCalled()
+      expect(api.patch).not.toHaveBeenCalled()
     }
   )
 
@@ -257,9 +244,7 @@ describe('request policy settings', () => {
       fireEvent.change(await screen.findByRole('spinbutton', { name: label }), {
         target: { value: input },
       })
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Save Changes' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() =>
         expect(api.patch).toHaveBeenCalledExactlyOnceWith(
           '/api/option/request_policy',
@@ -280,9 +265,7 @@ describe('request policy settings', () => {
     expect(
       screen.getByRole('textbox', { name: 'Blocked keywords' })
     ).toHaveValue('blocked')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Save sensitive words' })
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledExactlyOnceWith(
         '/api/option/request_policy',
@@ -314,7 +297,7 @@ describe('request policy settings', () => {
       screen.queryByRole('button', { name: 'Advanced settings' })
     ).not.toBeInTheDocument()
     fireEvent.change(codes, { target: { value: '599-500' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(codes).toHaveAttribute('aria-invalid', 'true')
     expect(api.put).not.toHaveBeenCalled()
   })
@@ -328,12 +311,12 @@ describe('request policy settings', () => {
       name: 'Maximum retries',
     })
     fireEvent.change(retries, { target: { value: '4' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
     )
     expect(retries).toHaveValue(4)
-    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2))
   })
 

@@ -16,17 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute, redirect } from '@tanstack/react-router'
-
-import { SECURITY_DEFAULT_SECTION } from '@/features/system-settings/security/sections'
-
-export const Route = createFileRoute(
-  '/_authenticated/system-settings/security/'
-)({
-  beforeLoad: () => {
-    throw redirect({
-      to: '/system-settings/security/$section',
-      params: { section: SECURITY_DEFAULT_SECTION },
-    })
-  },
-})
+/**
+ * Counts changed settings in react-hook-form's `dirtyFields`. A list counts as
+ * one setting, however many of its entries changed.
+ */
+export function countChanges(dirtyFields: unknown): number {
+  if (dirtyFields === true) return 1
+  if (!dirtyFields || typeof dirtyFields !== 'object') return 0
+  if (Array.isArray(dirtyFields)) {
+    return dirtyFields.some((item) => countChanges(item) > 0) ? 1 : 0
+  }
+  return Object.values(dirtyFields).reduce<number>(
+    (sum, value) => sum + countChanges(value),
+    0
+  )
+}

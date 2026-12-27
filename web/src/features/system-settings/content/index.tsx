@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { SettingsPage } from '../components/settings-page'
+import { SettingsArea } from '../components/settings-area'
+import type { SettingsSectionId } from '../pages'
 import type { ContentSettings, SystemOption } from '../types'
-import { getContentSectionContent } from './section-registry.tsx'
-import { CONTENT_DEFAULT_SECTION, getContentSectionMeta } from './sections'
+import { getContentSectionContent } from './section-registry'
 
 const defaultContentSettings: ContentSettings = {
   Notice: '',
@@ -77,16 +77,18 @@ function resolveContentSettings(
   return next
 }
 
-export function ContentSettings() {
+export function ContentSettings(props: { section: string }) {
   return (
-    <SettingsPage
-      routePath='/_authenticated/system-settings/content/$section'
+    <SettingsArea
       defaultSettings={defaultContentSettings}
-      defaultSection={CONTENT_DEFAULT_SECTION}
-      getSectionContent={getContentSectionContent}
-      getSectionMeta={getContentSectionMeta}
-      loadingMessage='Loading content settings...'
       resolveSettings={resolveContentSettings}
-    />
+    >
+      {(settings) =>
+        getContentSectionContent(
+          props.section as SettingsSectionId<'content'>,
+          settings
+        )
+      }
+    </SettingsArea>
   )
 }

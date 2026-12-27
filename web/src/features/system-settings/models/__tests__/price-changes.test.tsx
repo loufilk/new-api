@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -27,7 +26,10 @@ import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { ModelRatioForm } from '../model-ratio-form'
 import type { ModelPricingIssue } from '../pricing-issues'
 
@@ -64,18 +66,9 @@ function PriceChangesFixture(props: {
   draft?: Partial<typeof saved>
   onSave: (values: typeof saved) => Promise<void>
 }) {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
-  const [titleStatus, setTitleStatus] = useState<HTMLSpanElement | null>(null)
   const form = useForm({ defaultValues: { ...saved, ...props.draft } })
   return (
-    <SettingsPageProvider
-      actionsContainer={actions}
-      titleStatusContainer={titleStatus}
-    >
-      <header>
-        <span ref={setTitleStatus} />
-        <div ref={setActions} />
-      </header>
+    <SettingsPageFixture>
       <ModelRatioForm
         form={form}
         savedValues={saved}
@@ -84,7 +77,7 @@ function PriceChangesFixture(props: {
         isSaving={false}
         isResetting={false}
       />
-    </SettingsPageProvider>
+    </SettingsPageFixture>
   )
 }
 
@@ -125,16 +118,12 @@ async function renderForm(
   return { onSave }
 }
 
-// The editor panel has its own Save; the page action bar's sits outside it.
-const topBar = () => {
-  const save = screen
-    .getAllByRole('button', { name: /Save model prices/ })
-    .find((button) => !button.closest('form'))
-  if (!save?.parentElement) throw new Error('Page action bar not found')
-  return within(save.parentElement)
+// The editor panel has its own Save; this is the one in the save bar.
+const saveButton = () => {
+  const bar = saveBar()
+  if (!bar) throw new Error('Save bar not found')
+  return within(bar).getByRole('button', { name: 'Save' })
 }
-const saveButton = () =>
-  topBar().getByRole('button', { name: /Save model prices/ })
 
 async function deleteRow(
   user: ReturnType<typeof userEvent.setup>,
@@ -170,7 +159,7 @@ it('restores the saved price into the draft when a pending deletion is undone', 
 
   expect(within(row).queryByText('Pending deletion')).not.toBeInTheDocument()
   expect(within(row).getByRole('button', { name: 'Open menu' })).toBeVisible()
-  expect(saveButton()).toBeDisabled()
+  expect(saveBar()).not.toBeInTheDocument()
 })
 
 it('offers only the edit action for a model without a saved price', async () => {
@@ -207,14 +196,13 @@ it('shows each changed price of a modified model as a complete old → new line'
   expect(changes[1]).toHaveTextContent('Output $1.08 → $1.2 +1 more')
 })
 
-it('counts unsaved models on the save button and in the page status', async () => {
+it('counts each changed model once in the save bar', async () => {
   await renderForm({
     draft: { ...raisedDeepseek, ModelPrice: '{}' },
   })
 
   expect(saveButton()).toBeEnabled()
-  expect(saveButton()).toHaveTextContent('2')
-  expect(screen.getByText('2 unsaved price changes')).toBeVisible()
+  expect(saveBar()).toHaveTextContent('Unsaved changes: 2')
 })
 
 it('lists every change in the confirmation and saves only after confirming', async () => {
@@ -248,14 +236,14 @@ it('lists every change in the confirmation and saves only after confirming', asy
 it('enables save for an edit still open in the editor and confirms it', async () => {
   const user = userEvent.setup()
   const { onSave } = await renderForm()
-  expect(saveButton()).toBeDisabled()
+  expect(saveBar()).not.toBeInTheDocument()
 
   await user.click(screen.getByText('gpt-image-2'))
   const price = await screen.findByRole('textbox', { name: 'Fixed price' })
   await user.clear(price)
   await user.type(price, '0.05')
 
-  await waitFor(() => expect(saveButton()).toBeEnabled())
+  await waitFor(() => expect(saveBar()).toBeVisible())
   await user.click(saveButton())
   const dialog = await screen.findByRole('alertdialog', {
     name: 'Confirm price changes',
@@ -268,15 +256,11 @@ it('resets the draft to the saved prices when changes are discarded', async () =
   const user = userEvent.setup()
   await renderForm({ draft: raisedDeepseek })
 
-  await user.click(topBar().getByRole('button', { name: 'Discard changes' }))
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
 
   const row = screen.getByRole('row', { name: /deepseek-v4/ })
   expect(within(row).queryByText('Modified')).not.toBeInTheDocument()
-  expect(saveButton()).toBeDisabled()
-  expect(screen.queryByText(/unsaved price changes/)).not.toBeInTheDocument()
-  expect(
-    topBar().queryByRole('button', { name: 'Discard changes' })
-  ).not.toBeInTheDocument()
+  expect(saveBar()).not.toBeInTheDocument()
 })
 
 it('shows the saved and draft prices above the editor and undoes them from there', async () => {
@@ -300,7 +284,7 @@ it('shows the saved and draft prices above the editor and undoes them from there
   expect(within(row).queryByText('Modified')).not.toBeInTheDocument()
 })
 
-it('keeps save in the phone top bar and moves the other actions into a menu', async () => {
+it('keeps save in the bar on a phone and moves the other actions into a menu', async () => {
   const user = userEvent.setup()
   const originalMatchMedia = window.matchMedia
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
@@ -311,14 +295,14 @@ it('keeps save in the phone top bar and moves the other actions into a menu', as
 
   expect(saveButton()).toBeVisible()
   expect(
-    topBar().queryByRole('button', { name: 'Reset prices' })
+    screen.queryByRole('button', { name: 'Reset prices' })
   ).not.toBeInTheDocument()
-  await user.click(topBar().getByRole('button', { name: 'More actions' }))
+  await user.click(screen.getByRole('button', { name: 'More actions' }))
 
   const menu = await screen.findByRole('menu')
   expect(
     within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent)
-  ).toEqual(['Reset prices', 'Switch to JSON', 'Discard changes'])
+  ).toEqual(['Reset prices', 'Switch to JSON'])
 })

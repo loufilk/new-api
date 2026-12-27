@@ -37,13 +37,13 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsControlGroup,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   formatJsonForTextarea,
@@ -150,7 +150,7 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
       ),
     }
 
-    form.reset(buildFormDefaults(defaultValues))
+    syncSettingsFormDefaults(form, buildFormDefaults(defaultValues))
   }, [defaultValues, form])
 
   const onSubmit = async (values: ClaudeSettingsFormValues) => {
@@ -184,11 +184,7 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
     <SettingsSection title={t('Claude')}>
       <Form {...form}>
         {/* eslint-disable-next-line react-hooks/refs */}
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
             control={form.control}
             name='claude.model_headers_settings'
@@ -291,7 +287,7 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
               )}
             />
           </SettingsControlGroup>
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

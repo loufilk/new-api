@@ -21,6 +21,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import { beforeAll, describe, expect, test } from 'vitest'
 
+import { SettingsPageFixture } from '../../__tests__/settings-page-fixture'
 import { ToolPriceSettings } from '../tool-price-settings'
 
 describe('tool price validation', () => {
@@ -39,31 +40,33 @@ describe('tool price validation', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <ToolPriceSettings defaultValue='{"web_search":10}' />
+        <SettingsPageFixture>
+          <ToolPriceSettings defaultValue='{"web_search":10}' />
+        </SettingsPageFixture>
       </QueryClientProvider>
     )
 
     const priceInput = screen.getByRole('spinbutton', {
       name: 'Price ($/1K calls): web_search',
     })
-    const saveButton = screen.getByRole('button', { name: 'Save tool prices' })
+    const saveButton = () => screen.getByRole('button', { name: 'Save' })
 
     fireEvent.change(priceInput, { target: { value: '' } })
 
     expect(priceInput).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText('Please enter a valid number')).toBeInTheDocument()
-    expect(saveButton).toBeDisabled()
+    expect(saveButton()).toBeDisabled()
 
     fireEvent.change(priceInput, { target: { value: '0' } })
 
     expect(priceInput).toHaveAttribute('aria-invalid', 'false')
-    expect(saveButton).toBeEnabled()
+    expect(saveButton()).toBeEnabled()
 
     fireEvent.change(priceInput, { target: { value: '0.04' } })
 
     expect(priceInput).toHaveValue(0.04)
     expect(priceInput).toBeValid()
-    expect(saveButton).toBeEnabled()
+    expect(saveButton()).toBeEnabled()
 
     fireEvent.change(priceInput, { target: { value: '0.0001' } })
     expect(priceInput).toBeValid()
@@ -74,7 +77,7 @@ describe('tool price validation', () => {
     fireEvent.change(priceInput, { target: { value: '-0.04' } })
 
     expect(priceInput).toHaveAttribute('aria-invalid', 'true')
-    expect(saveButton).toBeDisabled()
+    expect(saveButton()).toBeDisabled()
 
     queryClient.clear()
   })
@@ -84,7 +87,9 @@ describe('tool price validation', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <ToolPriceSettings defaultValue='{"web_search":10}' />
+        <SettingsPageFixture>
+          <ToolPriceSettings defaultValue='{"web_search":10}' />
+        </SettingsPageFixture>
       </QueryClientProvider>
     )
 

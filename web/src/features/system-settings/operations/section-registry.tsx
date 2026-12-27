@@ -31,8 +31,10 @@ import { WorkerSettingsSection } from '../integrations/worker-settings-section'
 import { LogSettingsSection } from '../maintenance/log-settings-section'
 import { PerformanceSection } from '../maintenance/performance-section'
 import { UpdateCheckerSection } from '../maintenance/update-checker-section'
+import type { SettingsSectionId } from '../pages'
 import type { OperationsSettings } from '../types'
-import type { OperationsSectionId } from './sections'
+
+type OperationsSectionId = SettingsSectionId<'operations'>
 
 /**
  * Validate and coerce DataExportDefaultTime to a safe value

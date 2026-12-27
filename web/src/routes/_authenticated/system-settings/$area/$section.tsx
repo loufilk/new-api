@@ -16,20 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createSectionList } from '../utils/section-list'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-const sections = createSectionList({
-  sections: [
-    { id: 'rate-limit', titleKey: 'Rate Limiting' },
-    { id: 'ssrf', titleKey: 'SSRF Protection' },
-  ],
-  defaultSection: 'rate-limit',
-  basePath: '/system-settings/security',
+import {
+  findSettingsPage,
+  movedSettingsUrl,
+} from '@/features/system-settings/pages'
+import { SystemSettingsPage } from '@/features/system-settings/system-settings-page'
+
+export const Route = createFileRoute(
+  '/_authenticated/system-settings/$area/$section'
+)({
+  beforeLoad: ({ params }) => {
+    if (findSettingsPage(`${params.area}/${params.section}`)) return
+    throw redirect({
+      href: movedSettingsUrl(params.area, params.section),
+      replace: true,
+    })
+  },
+  component: SystemSettingsPage,
 })
-
-export type SecuritySectionId = (typeof sections)['defaultSection']
-
-export const SECURITY_SECTION_IDS = sections.sectionIds
-export const SECURITY_DEFAULT_SECTION = sections.defaultSection
-export const getSecuritySectionNavItems = sections.getSectionNavItems
-export const getSecuritySectionMeta = sections.getSectionMeta
