@@ -1015,3 +1015,43 @@ test('a limited result lookup can recover the paid result by GET without another
   expect(await screen.findByText('Correct answer')).toBeVisible()
   expect(post).not.toHaveBeenCalled()
 })
+
+test('reconciles the recent entry with the completed detail and waits for settlement with GET only', async () => {
+  const { runs, post, user, get } = setup()
+  const original: DiagnosticRun = {
+    id: testID,
+    model: 'async-model',
+    token_id: 9,
+    question: 'candy-logic-v2',
+    status: 'running',
+    billing: { scope: 'generation', status: 'unconfirmed' },
+  }
+  runs.set(testID, original)
+  await user.click(screen.getByRole('button', { name: 'Key diagnostic' }))
+  await user.click(screen.getByText('Recent tests'))
+  const recent = await screen.findByRole('button', {
+    name: /async-model.*Running/,
+  })
+  const finished: DiagnosticRun = {
+    ...original,
+    status: 'completed',
+    answer: 'local diagnostic reply',
+    completed_at: Math.floor(Date.now() / 1000),
+  }
+  runs.set(testID, finished)
+  await user.click(recent)
+  expect(await screen.findByText('local diagnostic reply')).toBeVisible()
+  expect(screen.getByText('Settlement not confirmed')).toBeVisible()
+  expect(
+    await screen.findByRole('button', { name: /async-model.*Completed/ })
+  ).toBeVisible()
+  runs.set(testID, {
+    ...finished,
+    billing: { scope: 'generation', status: 'settled', quota: 375 },
+    usage: { prompt_tokens: 1000, completion_tokens: 100 },
+  })
+  expect(await screen.findByText('1,000', {}, { timeout: 4500 })).toBeVisible()
+  expect(screen.queryByText('Settlement not confirmed')).toBeNull()
+  expect(get.mock.calls.filter(([url]) => url === testRunURL)).toHaveLength(2)
+  expect(post).not.toHaveBeenCalled()
+})

@@ -18,7 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Brain } from 'lucide-react'
-import { type RefObject, useEffect, useId, useRef, useState } from 'react'
+import {
+  type RefObject,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -227,7 +234,10 @@ function KeyDiagnosticDialog(
   const queryClient = useQueryClient()
   const [epoch] = useState(getAuthSessionEpoch)
   const { owner, sessionId } = props
-  const queryNamespace = ['key-diagnostics', owner, epoch] as const
+  const queryNamespace = useMemo(
+    () => ['key-diagnostics', owner, epoch] as const,
+    [owner, epoch]
+  )
   const [draft, setDraft] = useState(() =>
     loadDiagnosticDraft(owner, sessionId)
   )
@@ -329,9 +339,17 @@ function KeyDiagnosticDialog(
     retry: false,
     refetchInterval: ({ state }) => {
       if (!state.error) {
-        return state.data && diagnosticInProgress(state.data.status)
-          ? 2500
-          : false
+        const result = state.data
+        if (!result) return false
+        if (diagnosticInProgress(result.status)) return 2500
+        // The worker can finish before its receipt and the measured usage
+        // reach the read APIs. Reconcile recent completions by GET only.
+        if (result.status !== 'completed' || !result.completed_at) return false
+        const age = Date.now() - result.completed_at * 1000
+        const waiting =
+          result.billing?.status === 'unconfirmed' ||
+          (result.billing?.status === 'settled' && !result.usage)
+        return waiting && age >= -5000 && age < 30000 ? 2500 : false
       }
       // If an acknowledgement or detail read was lost, reconcile briefly by
       // GET only. No automatic paid POST and no retry storm on access/edge limits.
@@ -359,6 +377,22 @@ function KeyDiagnosticDialog(
   )
   const run = mismatch ? undefined : found
   const accepted = !!(run && draft && matchesDiagnosticRun(run, draft))
+
+  useEffect(() => {
+    // The first history read after submission often precedes completion.
+    // Keep only the status in sync, without copying answer text into the list.
+    if (!run || diagnosticInProgress(run.status) || !history.data) return
+    const stale = history.data.find(
+      (item) => item.id === run.id && diagnosticInProgress(item.status)
+    )
+    if (!stale) return
+    queryClient.setQueryData(
+      [...queryNamespace, 'history'],
+      history.data.map((item) =>
+        item === stale ? { ...item, status: run.status } : item
+      )
+    )
+  }, [history.data, queryClient, queryNamespace, run])
   useEffect(() => {
     if (accepted && draft) {
       clearDiagnosticDraft(owner, sessionId, draft.id)

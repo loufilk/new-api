@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"maps"
 	"strconv"
 	"time"
 
@@ -233,21 +234,67 @@ func ReadKeyDiagnosticBills(ctx context.Context, owner int, runs []ModelTestRun)
 	}
 	var rows []BillingFinalization
 	if err := DB.WithContext(ctx).Select("request_id", "token_id", "state", "actual_quota").
-		Where("request_id IN ? AND user_id = ? AND state IN ?", reqs, owner, []string{BillingSettled, BillingRefunded}).Find(&rows).Error; err != nil {
+		Where("request_id IN ? AND user_id = ?", reqs, owner).Find(&rows).Error; err != nil {
 		return bills
 	}
+	// A strict reservation, including one still in flight, owns its request.
+	missing := maps.Clone(tokens)
 	for _, row := range rows {
+		delete(missing, row.RequestID)
+		if row.State != BillingSettled && row.State != BillingRefunded {
+			continue
+		}
 		if row.TokenID != tokens[row.RequestID] || row.ActualQuota < 0 || row.ActualQuota > common.MaxQuota || (row.State == BillingRefunded && row.ActualQuota != 0) {
 			continue
 		}
 		qty := row.ActualQuota
 		bills[row.RequestID] = KeyDiagnosticBill{Status: row.State, Quota: &qty}
 	}
-	appendVerifiedKeyDiagnosticUsage(ctx, owner, tokens, bills)
+	receipts := readDiagnosticSpeedReceipts(ctx, owner, missing)
+	for id, row := range receipts {
+		quota := row.Quota
+		bills[id] = KeyDiagnosticBill{Status: BillingSettled, Quota: &quota}
+	}
+	appendVerifiedKeyDiagnosticUsage(ctx, owner, tokens, bills, receipts)
 	return bills
 }
 
-func appendVerifiedKeyDiagnosticUsage(ctx context.Context, owner int, tokens map[string]int, bills map[string]KeyDiagnosticBill) {
+// Speed-first settlements are committed atomically with a receipt instead of
+// a BillingFinalization. A log alone cannot prove a charge. Reject ambiguous
+// or adjusted requests and never load receipt payloads into the console.
+func readDiagnosticSpeedReceipts(ctx context.Context, owner int, missing map[string]int) map[string]SpeedBillingReceipt {
+	if len(missing) == 0 {
+		return nil
+	}
+	if available, err := SpeedBillingUsageAvailable(ctx); err != nil || !available {
+		return nil
+	}
+	ids := make([]string, 0, len(missing))
+	for id := range missing {
+		ids = append(ids, id)
+	}
+	limit := 2 * len(ids)
+	var rows []SpeedBillingReceipt
+	if err := DB.WithContext(ctx).Select("event_id", "request_id", "token_id", "quota", "adjustment", "prompt_tokens", "completion_tokens").
+		Where("user_id = ? AND request_id IN ?", owner, ids).Limit(limit).Find(&rows).Error; err != nil || len(rows) >= limit {
+		return nil
+	}
+	counts := make(map[string]int, len(rows))
+	for _, row := range rows {
+		counts[row.RequestID]++
+	}
+	verified := make(map[string]SpeedBillingReceipt, len(rows))
+	for _, row := range rows {
+		if counts[row.RequestID] != 1 || row.EventID != "speed:settle:"+row.RequestID || row.Adjustment ||
+			row.TokenID != missing[row.RequestID] || row.Quota < 0 || row.Quota > common.MaxQuota {
+			continue
+		}
+		verified[row.RequestID] = row
+	}
+	return verified
+}
+
+func appendVerifiedKeyDiagnosticUsage(ctx context.Context, owner int, tokens map[string]int, bills map[string]KeyDiagnosticBill, receipts map[string]SpeedBillingReceipt) {
 	if LOG_DB == nil {
 		return
 	}
@@ -275,9 +322,13 @@ func appendVerifiedKeyDiagnosticUsage(ctx context.Context, owner int, tokens map
 	}
 	for _, log := range logs {
 		bill := bills[log.RequestId]
+		receipt, speed := receipts[log.RequestId]
+		if speed && (receipt.PromptTokens != int64(log.PromptTokens) || receipt.CompletionTokens != int64(log.CompletionTokens)) {
+			continue
+		}
 		if count[log.RequestId] != 1 || bill.Quota == nil || log.Quota != *bill.Quota ||
 			log.TokenId != tokens[log.RequestId] || log.PromptTokens < 0 || log.CompletionTokens < 0 ||
-			(log.PromptTokens == 0 && log.CompletionTokens == 0) || !keyDiagnosticMeasuredUsage(log) {
+			(log.PromptTokens == 0 && log.CompletionTokens == 0) || !keyDiagnosticMeasuredUsage(log, receipt.EventID) {
 			continue
 		}
 		bill.Usage = &KeyDiagnosticUsage{log.PromptTokens, log.CompletionTokens}
@@ -285,13 +336,17 @@ func appendVerifiedKeyDiagnosticUsage(ctx context.Context, owner int, tokens map
 	}
 }
 
-func keyDiagnosticMeasuredUsage(log Log) bool {
+func keyDiagnosticMeasuredUsage(log Log, eventID string) bool {
 	var meta struct {
 		Admin struct {
-			Path string `json:"usage_billing_path"`
+			Path  string `json:"usage_billing_path"`
+			Event string `json:"accounting_event"`
 		} `json:"admin_info"`
 	}
 	if len(log.Other) > 64<<10 || common.UnmarshalJsonStr(log.Other, &meta) != nil {
+		return false
+	}
+	if eventID != "" && eventID != meta.Admin.Event {
 		return false
 	}
 	switch meta.Admin.Path {
