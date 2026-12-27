@@ -24,6 +24,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { getSystemOptions, updateSystemOption } from '../api'
 import {
   ANNOUNCEMENTS_OPTION_KEY,
+  ANNOUNCEMENT_LIMIT,
   exceedsAnnouncementLimit,
   type Announcement,
 } from '../content/announcements'
@@ -103,12 +104,21 @@ export function incidentAnnouncement(
   })}`
 }
 
+export function announcementListFull(items: Announcement[], group: string) {
+  return items.length >= ANNOUNCEMENT_LIMIT && !openAnnouncement(items, group)
+}
+
 export const ANNOUNCEMENT_TYPE: Record<GroupNoticeLevel, Announcement['type']> =
   { info: 'default', degraded: 'warning', down: 'error' }
 
 export function savedAnnouncements(
   options: SystemOption[] | undefined
 ): Announcement[] {
+  return readAnnouncements(options) ?? []
+}
+
+function readAnnouncements(options: SystemOption[] | undefined) {
+  if (!Array.isArray(options)) return null
   const find = (key: string) => options?.find((item) => item.key === key)?.value
   return parseOptionList<Announcement>(
     // Sites that never saved the current option still use the old one.
@@ -140,7 +150,11 @@ export async function publishGroupAnnouncement(
   announcement: { group: string; content: string; type: Announcement['type'] }
 ) {
   const options = requireServerSuccess(await getSystemOptions({ fresh: true }))
-  const announcements = savedAnnouncements(options.data)
+  const announcements = readAnnouncements(options.data)
+  if (!announcements) throw new Error(t('Failed to load settings'))
+  if (announcementListFull(announcements, announcement.group)) {
+    throw new Error(t('Announcements cannot exceed 100 entries'))
+  }
   const next = putOptionListItem(
     announcements,
     {

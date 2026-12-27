@@ -16,7 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -315,4 +321,131 @@ it('joins Chinese sentences without a space', async () => {
   expect(
     dialog.getByRole('textbox', { name: 'Announcement text' })
   ).toHaveValue('我们正在修复。Please use GPT spare in the meantime.')
+})
+
+it('does not carry private text or an obsolete suggestion across group selections', async () => {
+  const { user, put } = renderGroups(siteData())
+  const dialog = await openReport(user)
+  const picker = dialog.getByRole('combobox', { name: 'Group' })
+  const alt = dialog.getByRole('combobox', { name: 'Suggest another group' })
+  await user.selectOptions(alt, 'Private line')
+  await user.selectOptions(picker, 'Private line')
+  const msg = dialog.getByRole('textbox', { name: 'What customers read' })
+  await user.clear(msg)
+  await user.type(msg, 'Only for members of Private line')
+  await user.selectOptions(picker, 'GPT spare')
+  expect(msg).toHaveValue(
+    'GPT spare is not working right now. We are fixing it.'
+  )
+  expect(alt).toHaveDisplayValue('GPT main')
+  expect(
+    dialog.getByRole('textbox', { name: 'Announcement text' })
+  ).toHaveValue(
+    'GPT spare is not working right now. We are fixing it. Please use GPT main in the meantime.'
+  )
+  await user.click(dialog.getByRole('button', { name: 'Save and publish' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  expect(JSON.stringify(put.mock.calls)).not.toContain('Private line')
+})
+
+it('saves the announcement with the notice in one operation on capable servers', async () => {
+  const { user, put } = renderGroups(
+    siteData({ revision: 11, notice_announcement: true })
+  )
+  const dialog = await openReport(user)
+  await user.click(dialog.getByRole('button', { name: 'Save and publish' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(put).toHaveBeenCalledTimes(1)
+  expect(put).toHaveBeenCalledWith(
+    '/api/option/groups/notice',
+    expect.objectContaining({
+      group: 'gpt-main',
+      level: 'down',
+      revision: 11,
+      suggest_group: 'gpt-spare',
+      announcement:
+        'GPT main is not working right now. We are fixing it. Please use GPT spare in the meantime.',
+    })
+  )
+})
+it('recovers a group with one write, without falling back to two writes on a conflict', async () => {
+  const { user, put } = renderGroups(
+    siteData({
+      revision: 5,
+      notice_announcement: true,
+      notices: { 'gpt-main': problem },
+    }),
+    [reported]
+  )
+  put.mockRejectedValueOnce({
+    response: {
+      status: 409,
+      data: { success: false, message: 'Settings changed' },
+    },
+  })
+  await user.click(
+    screen.getByRole('button', { name: 'GPT main is back to normal' })
+  )
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: 'Back to normal' }))
+  await waitFor(() =>
+    expect(dialog.getByRole('button', { name: 'Back to normal' })).toBeEnabled()
+  )
+  expect(put).toHaveBeenCalledTimes(1)
+  expect(put).toHaveBeenCalledWith(
+    '/api/option/groups/notice',
+    expect.objectContaining({
+      group: 'gpt-main',
+      revision: 5,
+      message: '',
+      announcement: expect.stringContaining('working normally'),
+    })
+  )
+  await user.click(dialog.getByRole('button', { name: 'Back to normal' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(put).toHaveBeenCalledTimes(2)
+})
+it('prevents a 101st announcement before saving a legacy notice and still allows notice only', async () => {
+  const full = Array.from({ length: 100 }, (_, id) => ({
+    ...unrelated,
+    id: id + 1,
+  }))
+  const { user, put } = renderGroups(siteData(), full)
+  const dialog = await openReport(user)
+  expect(
+    await dialog.findByText('Announcements cannot exceed 100 entries')
+  ).toBeVisible()
+  expect(
+    dialog.getByRole('button', { name: 'Save and publish' })
+  ).toBeDisabled()
+  expect(put).not.toHaveBeenCalled()
+  await user.click(
+    dialog.getByRole('switch', { name: 'Also publish an announcement' })
+  )
+  await user.click(dialog.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+})
+
+it('does not publish a problem that would already have expired', async () => {
+  const { user, put } = renderGroups(siteData({ notice_announcement: true }))
+  const dialog = await openReport(user)
+  const end = dialog.getByLabelText('Remove automatically at (optional)')
+  const save = dialog.getByRole('button', { name: 'Save and publish' })
+  fireEvent.change(end, { target: { value: '2001-01-01T09:30' } })
+  await user.click(save)
+  expect(put).not.toHaveBeenCalled()
+  expect(end).toHaveAccessibleDescription(
+    'Expiration time cannot be earlier than current time'
+  )
+  fireEvent.change(end, { target: { value: '2090-03-04T10:20' } })
+  expect(end).not.toHaveAccessibleDescription()
+  await user.click(save)
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/api/option/groups/notice',
+      expect.objectContaining({
+        ends_at: new Date('2090-03-04T10:20').getTime() / 1000,
+      })
+    )
+  )
 })

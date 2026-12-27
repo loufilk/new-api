@@ -42,6 +42,7 @@ import { SettingsSwitchField } from '../components/settings-form-layout'
 import type { Announcement } from '../content/announcements'
 import type { GroupNoticeLevel, GroupsData } from './api'
 import {
+  announcementListFull,
   alternativeGroups,
   ANNOUNCEMENT_TYPE,
   defaultAlternative,
@@ -64,6 +65,14 @@ function toLocalInput(seconds: number | undefined): string {
   const date = new Date(seconds * 1000)
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
   return local.toISOString().slice(0, 16)
+}
+
+// Check when the administrator submits, even if the dialog has been open
+// since before the selected time. Missing and expired have different meanings.
+function noticeEnd(value: string): number | null | undefined {
+  if (!value) return undefined
+  const end = Math.floor(Date.parse(value) / 1000)
+  return end > Date.now() / 1000 ? end : null
 }
 
 /**
@@ -93,6 +102,7 @@ export function GroupIncidentDialog(props: {
   const [ownAnnouncement, setOwnAnnouncement] = useState<string>()
   const [announce, setAnnounce] = useState(!notice || announced !== undefined)
   const [endsAt, setEndsAt] = useState(toLocalInput(notice?.ends_at))
+  const [expiredEnd, setExpiredEnd] = useState(false)
 
   const message = ownMessage ?? incidentMessage(t, level, group)
   const alternative = ownAlternative ?? defaultAlternative(props.data, group)
@@ -107,7 +117,11 @@ export function GroupIncidentDialog(props: {
   const publishes = announce && canAnnounce
   const { usable, others } = alternativeGroups(props.data, group)
 
-  const save = useGroupStatusChange(props.onClose)
+  const save = useGroupStatusChange(
+    props.onClose,
+    props.data.notice_announcement ? props.data.revision : undefined
+  )
+  const full = publishes && announcementListFull(props.announcements, name)
 
   return (
     <Dialog
@@ -134,16 +148,20 @@ export function GroupIncidentDialog(props: {
           className='grid gap-4'
           onSubmit={(event) => {
             event.preventDefault()
-            if (!group) return
+            if (!group || full || save.isPending || !message.trim()) return
+            if (publishes && !announcement.trim()) return
+            const end = noticeEnd(endsAt)
+            if (end === null) {
+              setExpiredEnd(true)
+              return
+            }
             save.mutate({
               notice: {
                 group: group.name,
                 level,
                 message: message.trim(),
                 ...(alternative && { suggest_group: alternative }),
-                ...(endsAt && {
-                  ends_at: Math.floor(new Date(endsAt).getTime() / 1000),
-                }),
+                ...(end !== undefined && { ends_at: end }),
               },
               announcement: publishes
                 ? {
@@ -163,7 +181,17 @@ export function GroupIncidentDialog(props: {
                 className='w-full'
                 required
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                disabled={save.isPending}
+                onChange={(event) => {
+                  // Never reuse a previous audience's draft or suggested route.
+                  setName(event.target.value)
+                  setOwnMessage(undefined)
+                  setOwnAlternative(undefined)
+                  setOwnAnnouncement(undefined)
+                  setEndsAt('')
+                  setExpiredEnd(false)
+                  setAnnounce(true)
+                }}
               >
                 <NativeSelectOption value='' disabled>
                   {t('Choose a group')}
@@ -235,8 +263,22 @@ export function GroupIncidentDialog(props: {
                 id={`${id}-ends`}
                 type='datetime-local'
                 value={endsAt}
-                onChange={(event) => setEndsAt(event.target.value)}
+                aria-invalid={expiredEnd}
+                aria-describedby={expiredEnd ? `${id}-end-error` : undefined}
+                onChange={(event) => {
+                  setEndsAt(event.target.value)
+                  setExpiredEnd(false)
+                }}
               />
+              {expiredEnd && (
+                <p
+                  id={`${id}-end-error`}
+                  role='alert'
+                  className='text-destructive text-sm'
+                >
+                  {t('Expiration time cannot be earlier than current time')}
+                </p>
+              )}
             </div>
           </div>
           <div className='grid gap-1.5'>
@@ -283,6 +325,11 @@ export function GroupIncidentDialog(props: {
               />
             </div>
           )}
+          {full && (
+            <p role='alert' className='text-destructive text-sm'>
+              {t('Announcements cannot exceed 100 entries')}
+            </p>
+          )}
         </form>
         <DialogFooter>
           <Button
@@ -298,6 +345,7 @@ export function GroupIncidentDialog(props: {
             form={id}
             disabled={
               save.isPending ||
+              full ||
               !group ||
               !message.trim() ||
               (publishes && !announcement.trim())

@@ -45,6 +45,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const schema = z.object({
@@ -74,6 +75,10 @@ export function IoNetDeploymentSettingsSection({
     },
   })
 
+  useResetForm(form, {
+    enabled: defaultValues.enabled,
+    apiKey: defaultValues.apiKey ?? '',
+  })
   const { isSubmitting } = form.formState
   const enabled = useWatch({ control: form.control, name: 'enabled' })
 

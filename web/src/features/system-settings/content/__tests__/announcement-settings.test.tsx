@@ -169,3 +169,38 @@ test('switching announcements off waits for the save bar', async () => {
     })
   )
 })
+
+test('a malformed list is never overwritten by an apparently empty one', async () => {
+  const { request, user } = renderSettings('[invalid-json')
+  await user.click(screen.getByRole('button', { name: 'Add Announcement' }))
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Add Announcement' })
+  )
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Content' }), {
+    target: { value: 'new content' },
+  })
+  await user.click(dialog.getByRole('button', { name: 'Publish' }))
+  expect(request).not.toHaveBeenCalled()
+  expect(await screen.findByText('Failed to load settings')).toBeVisible()
+})
+test('enforces the same 100 item limit in the announcement editor as the API', async () => {
+  const saved = Array.from({ length: 100 }, (_, i) => ({
+    id: i + 1,
+    content: `Notice ${i}`,
+    publishDate: '2026-12-01T00:00:00.000Z',
+    type: 'default',
+  }))
+  const { request, user } = renderSettings(JSON.stringify(saved))
+  await user.click(screen.getByRole('button', { name: 'Add Announcement' }))
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Add Announcement' })
+  )
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Content' }), {
+    target: { value: 'new content' },
+  })
+  await user.click(dialog.getByRole('button', { name: 'Publish' }))
+  expect(request).not.toHaveBeenCalled()
+  expect(
+    await dialog.findByText('Announcements cannot exceed 100 entries')
+  ).toBeVisible()
+})

@@ -270,3 +270,30 @@ it('asks before leaving with unsaved changes', async () => {
   expect(await screen.findByText('Other page')).toBeVisible()
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 })
+
+it('asks before leaving while a write is pending and preserves a failed edit', async () => {
+  let finish!: (value: false) => void
+  const onSubmit = vi.fn(
+    () =>
+      new Promise<false>((resolve) => {
+        finish = resolve
+      })
+  )
+  const { router, user } = await renderPage(
+    <TestForm label='First' onSubmit={onSubmit} />
+  )
+  await retype(user, 'First name', 'unsaved')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+  router.history.push('/other')
+  const dialog = await screen.findByRole('alertdialog')
+  await user.click(within(dialog).getByRole('button', { name: 'Stay' }))
+  finish(false)
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  )
+  expect(screen.getByRole('textbox', { name: 'First name' })).toHaveValue(
+    'unsaved'
+  )
+  expect(saveBar()).toHaveTextContent('Unsaved changes: 1')
+})

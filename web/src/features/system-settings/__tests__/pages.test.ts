@@ -79,3 +79,18 @@ it('an address nobody knows opens a page that exists', () => {
   }
   expect(movedSettingsUrl('billing')).toMatch('/system-settings/billing/')
 })
+
+it.each([
+  ['auth', 'basic-auth'],
+  ['billing', 'quota'],
+  ['content', 'announcements'],
+  ['models', 'global'],
+  ['operations', 'behavior'],
+  ['request-policies', 'routing'],
+  ['security', 'rate-limit'],
+  ['site', 'system-info'],
+])('keeps the old default landing page for %s', (area, section) => {
+  const path = settingsUrl([area, section].join('/'))
+  expect(movedSettingsUrl(area)).toBe(path)
+  expect(findSettingsPage(path)).toBeDefined()
+})

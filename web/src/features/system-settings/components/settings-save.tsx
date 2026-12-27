@@ -114,7 +114,7 @@ export function SettingsSaveProvider(props: {
     <SaveRegistryContext.Provider value={registry}>
       {props.children}
       <FormNavigationGuard
-        when={changes > 0 && !saving}
+        when={changes > 0 || saving}
         keepsForms={props.keepsForms}
       />
       {(changes > 0 || saving) && (
@@ -261,7 +261,9 @@ export function SettingsSaveForm<T extends FieldValues, Output>(
   const reveal = useContext(RevealContext)
   const { isDirty, dirtyFields } = useFormState({ control: form.control })
   const running = useRef(false)
-  const formChanges = isDirty ? Math.max(1, countChanges(dirtyFields)) : 0
+  // Individual fields become dirty before the async schema resolver reports
+  // the aggregate flag. Show edits as soon as either source records them.
+  const formChanges = Math.max(Number(isDirty), countChanges(dirtyFields))
   const changes = formChanges + otherChanges
 
   const save = async () => {

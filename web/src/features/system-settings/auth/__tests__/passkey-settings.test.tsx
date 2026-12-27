@@ -639,3 +639,17 @@ describe('Passkey website guidance', () => {
     expect(errorToast).not.toHaveBeenCalled()
   })
 })
+
+it('keeps the passkey origins draft on refresh and discards to the new server defaults', async () => {
+  const user = userEvent.setup()
+  const view = render(<Fixture origins='https://first.example.com' />)
+  const input = screen.getByRole('textbox', {
+    name: 'Allowed Passkey websites',
+  })
+  await user.clear(input)
+  await user.type(input, 'https://local.example.com')
+  view.rerender(<Fixture origins='https://latest.example.com' />)
+  expect(input).toHaveValue('https://local.example.com')
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(input).toHaveValue('https://latest.example.com')
+})

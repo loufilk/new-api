@@ -16,16 +16,38 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-/** Reads a list stored as JSON in a system option, giving old rows an id. */
+function isRow(item: unknown): item is Record<string, unknown> {
+  return typeof item === 'object' && item !== null && !Array.isArray(item)
+}
+function validId(id: unknown): id is number {
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0
+}
+
+/** Reserve existing IDs first: a legacy row without an ID must never end up
+ * sharing an edit or delete action with a different row. A corrupt list is
+ * distinct from an empty one so the caller cannot overwrite it accidentally. */
 export function parseOptionList<T extends { id: number }>(
   data: string | undefined
-): T[] {
+): T[] | null {
   try {
     const parsed: unknown = JSON.parse(data || '[]')
-    if (!Array.isArray(parsed)) return []
-    return parsed.map((item, index) => ({ ...item, id: item.id || index + 1 }))
+    if (!Array.isArray(parsed) || !parsed.every(isRow)) return null
+    const reserved = new Set(parsed.map((item) => item.id).filter(validId))
+    const used = new Set<number>()
+    let free = 1
+    return parsed.map((item) => {
+      let id: number
+      if (validId(item.id) && !used.has(item.id)) {
+        id = item.id
+      } else {
+        while (reserved.has(free) || used.has(free)) free++
+        id = free++
+      }
+      used.add(id)
+      return { ...item, id } as T
+    })
   } catch {
-    return []
+    return null
   }
 }
 
@@ -38,6 +60,11 @@ export function putOptionListItem<T extends { id: number }>(
   if (id !== undefined) {
     return items.map((item) => (item.id === id ? { ...item, ...values } : item))
   }
-  const nextId = Math.max(0, ...items.map((item) => item.id)) + 1
+  const ids = new Set(items.map((item) => item.id))
+  let nextId = items.reduce((next, item) => Math.max(next, item.id + 1), 1)
+  if (!Number.isSafeInteger(nextId)) {
+    nextId = 1
+    while (ids.has(nextId)) nextId++
+  }
   return [...items, { ...values, id: nextId } as T]
 }

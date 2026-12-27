@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { useUpdateOption } from '../hooks/use-update-option'
 import { parseOptionList } from '../utils/option-list'
@@ -29,14 +31,20 @@ export function useOptionList<T extends { id: number }>(
   optionKey: string,
   data: string
 ) {
+  const { t } = useTranslation()
   const updateOption = useUpdateOption()
   const loaded = useMemo(() => parseOptionList<T>(data), [data])
   // Shows what was just saved until the settings have been read again.
   const [saved, setSaved] = useState<{ from: string; items: T[] } | null>(null)
-  const items = saved?.from === data ? saved.items : loaded
+  if (saved && saved.from !== data) setSaved(null)
+  const items = saved?.from === data ? saved.items : (loaded ?? [])
 
   /** Returns whether the list was saved; a failed request reports itself. */
   const save = async (next: T[]) => {
+    if (loaded === null) {
+      toast.error(t('Failed to load settings'))
+      return false
+    }
     try {
       await updateOption.mutateAsync({
         key: optionKey,

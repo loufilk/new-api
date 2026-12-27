@@ -34,12 +34,18 @@ import { Textarea } from '@/components/ui/textarea'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import type { Announcement } from '../content/announcements'
 import type { GroupSettings } from './api'
-import { groupName, isPublicGroup, openAnnouncement } from './group-incident'
+import {
+  announcementListFull,
+  groupName,
+  isPublicGroup,
+  openAnnouncement,
+} from './group-incident'
 import { useGroupStatusChange } from './use-group-status-change'
 
 /** Ends a problem: removes the notice and tells everyone who read about it. */
 export function GroupRecoveryDialog(props: {
   group: GroupSettings
+  revision?: number
   announcements: Announcement[]
   onClose: () => void
 }) {
@@ -57,7 +63,9 @@ export function GroupRecoveryDialog(props: {
       : recovered
   })
   const publishes = announce && canAnnounce
-  const save = useGroupStatusChange(props.onClose)
+  const save = useGroupStatusChange(props.onClose, props.revision)
+  const full =
+    publishes && announcementListFull(props.announcements, props.group.name)
 
   return (
     <Dialog
@@ -82,6 +90,7 @@ export function GroupRecoveryDialog(props: {
           className='grid gap-4'
           onSubmit={(event) => {
             event.preventDefault()
+            if (full) return
             save.mutate({
               notice: { group: props.group.name, level: 'info', message: '' },
               announcement: publishes
@@ -127,6 +136,11 @@ export function GroupRecoveryDialog(props: {
               />
             </div>
           )}
+          {full && (
+            <p role='alert' className='text-destructive text-sm'>
+              {t('Announcements cannot exceed 100 entries')}
+            </p>
+          )}
         </form>
         <DialogFooter>
           <Button
@@ -140,7 +154,7 @@ export function GroupRecoveryDialog(props: {
           <Button
             type='submit'
             form={id}
-            disabled={save.isPending || (publishes && !content.trim())}
+            disabled={save.isPending || full || (publishes && !content.trim())}
           >
             {t('Back to normal')}
           </Button>

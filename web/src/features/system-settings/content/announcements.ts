@@ -26,6 +26,7 @@ export type Announcement = {
   group?: string
 }
 
+export const ANNOUNCEMENT_LIMIT = 100
 export const ANNOUNCEMENTS_OPTION_KEY = 'console_setting.announcements'
 
 /** The server refuses more than 256 KiB for all announcements together. */

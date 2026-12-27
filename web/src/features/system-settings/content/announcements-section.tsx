@@ -67,6 +67,7 @@ import { SettingsSection } from '../components/settings-section'
 import { putOptionListItem } from '../utils/option-list'
 import {
   ANNOUNCEMENTS_OPTION_KEY,
+  ANNOUNCEMENT_LIMIT,
   exceedsAnnouncementLimit,
   type Announcement,
 } from './announcements'
@@ -214,6 +215,12 @@ export function AnnouncementsSection({
       values,
       editingAnnouncement?.id
     )
+    if (next.length > ANNOUNCEMENT_LIMIT) {
+      form.setError('content', {
+        message: t('Announcements cannot exceed 100 entries'),
+      })
+      return
+    }
     if (exceedsAnnouncementLimit(next)) {
       form.setError('content', {
         message: t('Announcements cannot exceed 256 KiB in total'),

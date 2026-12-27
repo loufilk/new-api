@@ -33,7 +33,9 @@ type GroupStatusChange = {
 }
 
 /** Saves what customers read about a group, then the announcement about it. */
-export function useGroupStatusChange(onDone: () => void) {
+export function useGroupStatusChange(onDone: () => void, revision?: number) {
+  // Pin the audience revision that the administrator actually reviewed.
+  const [openedRevision] = useState(revision)
   const { t } = useTranslation()
   const client = useQueryClient()
   // A second attempt after a failed announcement only repeats that part.
@@ -41,6 +43,18 @@ export function useGroupStatusChange(onDone: () => void) {
 
   return useMutation({
     mutationFn: async (change: GroupStatusChange) => {
+      if (change.announcement && openedRevision !== undefined) {
+        await saveGroupNotice({
+          ...change.notice,
+          revision: openedRevision,
+          announcement: change.announcement.content,
+        })
+        await Promise.all([
+          refreshGroups(client),
+          client.invalidateQueries({ queryKey: ['status'] }),
+        ])
+        return
+      }
       const notice = JSON.stringify(change.notice)
       if (notice !== savedNotice) {
         await saveGroupNotice(change.notice)

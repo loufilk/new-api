@@ -416,3 +416,18 @@ describe('OAuth settings saves', () => {
     )
   })
 })
+
+it('keeps an edited OAuth field on refresh, then Undo reads the latest server value', async () => {
+  const user = userEvent.setup()
+  const view = render(<Fixture values={{ 'google.client_id': 'initial' }} />)
+  await user.click(screen.getByRole('tab', { name: 'Google' }))
+  const id = screen.getByRole('textbox', { name: 'Client ID' })
+  await user.clear(id)
+  await user.type(id, 'draft')
+  view.rerender(<Fixture values={{ 'google.client_id': 'new-default' }} />)
+  expect(id).toHaveValue('draft')
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(id).toHaveValue('new-default')
+  expect(saveBar()).toBeNull()
+  expect(api.put).not.toHaveBeenCalled()
+})

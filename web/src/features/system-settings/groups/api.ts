@@ -78,6 +78,8 @@ export type GroupsData = {
   visibility_grants?: Record<string, string[]>
   /** Notices by group. Missing while the server cannot store them. */
   notices?: Record<string, GroupNotice>
+  /** The server can update an announcement inside the same transaction. */
+  notice_announcement?: boolean
 }
 
 export type GroupAccount = {
@@ -176,7 +178,13 @@ export async function saveGroupRates(
 }
 
 /** An empty message clears the notice. */
-export async function saveGroupNotice(body: GroupNotice & { group: string }) {
+export async function saveGroupNotice(
+  body: GroupNotice & {
+    group: string
+    announcement?: string
+    revision?: number
+  }
+) {
   requireServerSuccess(
     (await api.put<Envelope<unknown>>(`${groupsURL}/notice`, body)).data
   )
@@ -235,6 +243,8 @@ export async function refreshGroups(client: QueryClient) {
       ['groups'],
       ['pricing'],
       ['user-groups'],
+      ['channel-status'],
+      ['api-key-group-health'],
       ['public-model-lines'],
     ].map((queryKey) => client.invalidateQueries({ queryKey }))
   )

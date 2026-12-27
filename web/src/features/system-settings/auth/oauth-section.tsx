@@ -47,6 +47,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   buildOAuthCallbackUrl,
@@ -307,7 +308,7 @@ export function OAuthSection(props: OAuthSectionProps) {
     if (serialized === baselineSerializedRef.current) return
     baselineRef.current = props.defaultValues
     baselineSerializedRef.current = serialized
-    form.reset(buildFormDefaults(props.defaultValues))
+    syncSettingsFormDefaults(form, buildFormDefaults(props.defaultValues))
   }, [props.defaultValues, form])
 
   const onSubmit = async (values: OAuthFormValues) => {

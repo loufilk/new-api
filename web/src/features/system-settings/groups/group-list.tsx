@@ -478,6 +478,9 @@ export function GroupList(props: {
             <GroupRecoveryDialog
               key={group.name}
               group={group}
+              revision={
+                props.data.notice_announcement ? props.data.revision : undefined
+              }
               announcements={announcements}
               onClose={() => setEditor(undefined)}
             />

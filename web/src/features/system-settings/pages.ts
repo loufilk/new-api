@@ -223,6 +223,12 @@ export function findSettingsPage(
 
 /** Where an address that is not a block of its own leads now. */
 export function movedSettingsUrl(area: string, section?: string): string {
+  // The old category landing pages should not follow the order of
+  // tabs in the new navigation.
+  if (!section && area === 'billing') return settingsUrl('billing/quota')
+  if (!section && area === 'operations') {
+    return settingsUrl('operations/behavior')
+  }
   const moved = section && MOVED[`${area}/${section}`]
   if (moved) return moved
   const pages: readonly SettingsPage[] = SETTINGS_PAGES
