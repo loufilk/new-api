@@ -39,17 +39,29 @@ type HourlyUsage = {
   hours: number[]
 }
 
-/** The hourly projection can lag behind the ledger, especially after a new request. */
+/**
+ * The hourly projection is written every few minutes, so it lags behind the
+ * ledger while requests keep coming. The missing amount was spent just now and
+ * belongs to the current hour. A projection that misses more than it holds, or
+ * is still empty, says nothing about the last day and is not shown.
+ */
 export function reconcileSpending(
   hourly: HourlyUsage | undefined,
   ledger: { quota: number; requests?: number } | undefined
 ) {
-  const today = ledger?.quota ?? hourly?.today
-  const current = hourly?.today === today ? hourly : undefined
-  return {
-    today,
+  const result = {
+    today: ledger?.quota ?? hourly?.today,
     requests: ledger?.requests ?? hourly?.requestsToday,
-    lastDay: current?.lastDay,
-    hours: current?.hours,
+  }
+  const pending = Math.max(0, (ledger?.quota ?? 0) - (hourly?.today ?? 0))
+  if (!hourly || pending > hourly.lastDay) {
+    return { ...result, lastDay: undefined, hours: undefined }
+  }
+  return {
+    ...result,
+    lastDay: hourly.lastDay + pending,
+    hours: hourly.hours.map((quota, index) =>
+      index === hourly.hours.length - 1 ? quota + pending : quota
+    ),
   }
 }

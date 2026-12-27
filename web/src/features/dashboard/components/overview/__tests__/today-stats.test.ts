@@ -92,3 +92,49 @@ test('the hourly projection must catch up before showing zero spend or forecasti
   })
   expect(reconcileSpending(empty, { quota: 0, requests: 0 }).lastDay).toBe(0)
 })
+
+test('spending that the hourly projection has not recorded yet counts towards the current hour', () => {
+  const lagging = {
+    today: 150000,
+    requestsToday: 2,
+    lastDay: 175000,
+    hours: [25000, 150000],
+  }
+  expect(reconcileSpending(lagging, { quota: 160000, requests: 3 })).toEqual({
+    today: 160000,
+    requests: 3,
+    hours: [25000, 160000],
+    lastDay: 185000,
+  })
+  expect(lagging.hours).toEqual([25000, 150000])
+})
+
+test('a ledger read just before the hourly projection does not remove recorded spending', () => {
+  const ahead = {
+    today: 160000,
+    requestsToday: 3,
+    lastDay: 160000,
+    hours: [0, 160000],
+  }
+  expect(reconcileSpending(ahead, { quota: 150000, requests: 2 })).toEqual({
+    today: 150000,
+    requests: 2,
+    hours: [0, 160000],
+    lastDay: 160000,
+  })
+})
+
+test('an hourly projection that misses more than it holds is not charted', () => {
+  const partial = {
+    today: 1000,
+    requestsToday: 1,
+    lastDay: 1000,
+    hours: [0, 1000],
+  }
+  expect(reconcileSpending(partial, { quota: 150000, requests: 9 })).toEqual({
+    today: 150000,
+    requests: 9,
+    hours: undefined,
+    lastDay: undefined,
+  })
+})
