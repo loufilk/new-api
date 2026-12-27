@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useRef } from 'react'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -37,13 +37,13 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsControlGroup,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   formatJsonForTextarea,
@@ -187,10 +187,13 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
         defaultValues.gemini.remove_function_response_id_enabled ?? true,
     }
 
-    form.reset(buildFormDefaults(defaultValues))
+    syncSettingsFormDefaults(form, buildFormDefaults(defaultValues))
   }, [defaultValues, form])
 
-  const isAdapterEnabled = form.watch('gemini.thinking_adapter_enabled')
+  const isAdapterEnabled = useWatch({
+    control: form.control,
+    name: 'gemini.thinking_adapter_enabled',
+  })
 
   const onSubmit = async (values: GeminiSettingsFormValues) => {
     const normalized: FlatGeminiSettings = {
@@ -237,11 +240,7 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
   return (
     <SettingsSection title={t('Gemini')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
             control={form.control}
             name='gemini.safety_settings'
@@ -434,7 +433,7 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
               </SettingsSwitchItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

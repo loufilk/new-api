@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
@@ -31,13 +32,14 @@ import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsControlChildren,
-  SettingsForm,
   SettingsSwitchContent,
   SettingsControlGroup,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsPageActionsPortal } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   SIDEBAR_MODULES_DEFAULT,
@@ -172,9 +174,7 @@ export function SidebarModulesSection({
 
   const sidebarModules = useWatch({ control: form.control })
 
-  useEffect(() => {
-    form.reset(formDefaults)
-  }, [formDefaults, form])
+  useResetForm(form, formDefaults)
 
   const onSubmit = async (values: SidebarFormValues) => {
     const serialized = serializeSidebarModulesAdmin(values)
@@ -191,13 +191,16 @@ export function SidebarModulesSection({
   const resetToDefault = () => {
     // Retire the control without dropping a saved legacy value on reset.
     const legacyChat = config.chat?.chat
-    form.reset({
-      ...SIDEBAR_MODULES_DEFAULT,
-      chat: {
-        ...SIDEBAR_MODULES_DEFAULT.chat,
-        ...(typeof legacyChat === 'boolean' ? { chat: legacyChat } : {}),
+    form.reset(
+      {
+        ...SIDEBAR_MODULES_DEFAULT,
+        chat: {
+          ...SIDEBAR_MODULES_DEFAULT.chat,
+          ...(typeof legacyChat === 'boolean' ? { chat: legacyChat } : {}),
+        },
       },
-    })
+      { keepDefaultValues: true }
+    )
   }
 
   const sections = Object.entries(config)
@@ -205,14 +208,17 @@ export function SidebarModulesSection({
   return (
     <SettingsSection title={t('Sidebar modules')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            onReset={resetToDefault}
-            isSaving={updateOption.isPending}
-            resetLabel='Reset to default'
-            saveLabel='Save sidebar modules'
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
+          <SettingsPageActionsPortal>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={resetToDefault}
+            >
+              {t('Reset to default')}
+            </Button>
+          </SettingsPageActionsPortal>
           {sections.map(([sectionKey, sectionConfig]) => {
             const sectionInfo = sectionMeta[sectionKey] ?? {
               title: toTitleCase(sectionKey),
@@ -284,7 +290,7 @@ export function SidebarModulesSection({
               </SettingsControlGroup>
             )
           })}
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

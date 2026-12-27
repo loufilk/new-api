@@ -226,16 +226,15 @@ it('lists groups without a working channel first', () => {
   expect(within(first).getByText(last)).toBeInTheDocument()
 })
 
-it('offers a customer notice only when the server can store it', async () => {
-  const put = vi
-    .spyOn(api, 'put')
-    .mockResolvedValue({ data: { success: true, data: {} } })
+it('offers to report a problem only when the server can store the notice', async () => {
+  const put = vi.spyOn(api, 'put')
   const { user } = renderList()
   await user.click(screen.getByRole('button', { name: 'Actions for GPT main' }))
   expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeVisible()
   expect(
-    screen.queryByRole('menuitem', { name: 'Notice for customers' })
+    screen.queryByRole('menuitem', { name: 'Report a problem' })
   ).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Report a problem' })).toBeNull()
   cleanup()
 
   const next = renderList({ ...groupsData(), notices: {} })
@@ -243,18 +242,10 @@ it('offers a customer notice only when the server can store it', async () => {
     screen.getByRole('button', { name: 'Actions for GPT main' })
   )
   await next.user.click(
-    await screen.findByRole('menuitem', { name: 'Notice for customers' })
+    await screen.findByRole('menuitem', { name: 'Report a problem' })
   )
-  await next.user.type(
-    await screen.findByRole('textbox', { name: 'What customers read' }),
-    'Maintenance'
-  )
-  await next.user.click(screen.getByRole('button', { name: 'Save' }))
-  await waitFor(() =>
-    expect(put).toHaveBeenCalledExactlyOnceWith('/api/option/groups/notice', {
-      group: 'gpt-main',
-      level: 'degraded',
-      message: 'Maintenance',
-    })
-  )
+  expect(
+    await screen.findByRole('dialog', { name: 'Problem with GPT main' })
+  ).toBeVisible()
+  expect(put).not.toHaveBeenCalled()
 })

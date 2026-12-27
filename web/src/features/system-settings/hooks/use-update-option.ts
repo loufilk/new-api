@@ -123,7 +123,10 @@ export function useUpdateOption() {
           queryClient.invalidateQueries({ queryKey: ['notice'] })
         }
 
-        toast.success(i18next.t('Setting updated successfully'))
+        toast.success(i18next.t('Setting updated successfully'), {
+          // Saving several settings shows one message.
+          id: 'setting-updated',
+        })
       } else {
         handleServerError(data, i18next.t('Failed to update setting'))
       }

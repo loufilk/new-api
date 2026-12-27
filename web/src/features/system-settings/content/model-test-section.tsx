@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -32,7 +32,7 @@ import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import {
   canEnableAutomaticTests,
@@ -90,8 +90,10 @@ function ModelTestSettingsForm(props: {
     resolver: zodResolver(modelTestSettingsSchema),
     defaultValues: modelTestSettingsSchema.parse(props.settings),
   })
-  const values = form.watch()
-  const { isDirty } = form.formState
+  const values = useWatch({
+    control: form.control,
+    compute: (values) => values,
+  })
   const valid =
     validateModelTestTargets(values, props.settings.catalogue) &&
     (!values.automatic_enabled || props.settings.engine_ready)
@@ -115,11 +117,12 @@ function ModelTestSettingsForm(props: {
   })
   return (
     <SettingsSection title={t('intelligence.title')}>
-      <form
+      <SettingsSaveForm
+        plain
+        form={form}
         className='space-y-5'
-        onSubmit={form.handleSubmit((input) => {
-          if (valid) mutation.mutate(input)
-        })}
+        onSubmit={(input) => mutation.mutateAsync(input)}
+        isSaveDisabled={!valid}
       >
         <SettingsSwitchField
           controlId='model-test-enabled'
@@ -238,16 +241,7 @@ function ModelTestSettingsForm(props: {
             )}
           </p>
         )}
-        <SettingsPageFormActions
-          onSave={() =>
-            void form.handleSubmit((input) => {
-              if (valid) mutation.mutate(input)
-            })()
-          }
-          isSaving={mutation.isPending}
-          isSaveDisabled={!valid || !isDirty}
-        />
-      </form>
+      </SettingsSaveForm>
     </SettingsSection>
   )
 }

@@ -100,12 +100,15 @@ export function RedemptionsMutateDrawer({
   const [createdCodes, setCreatedCodes] = useState<RedemptionExportData | null>(
     null
   )
-  const [redemptionLoadState, setRedemptionLoadState] = useState<
-    'idle' | 'loading' | 'ready' | 'error'
-  >('idle')
-  const [loadedRedemption, setLoadedRedemption] = useState<Redemption | null>(
-    null
-  )
+  const editingId = open ? redemptionId : undefined
+  const [detail, setDetail] = useState<{
+    id: number
+    value: Redemption | null
+  }>()
+  // Discard a prior lookup before rendering the next record, including
+  // when the same code is reopened after the drawer has closed.
+  if (detail && detail.id !== editingId) setDetail(undefined)
+  const loadedRedemption = detail?.id === editingId ? detail?.value : undefined
 
   const saveMutation = useMutation({
     mutationFn: async (payload: RedemptionFormData) => {
@@ -153,65 +156,37 @@ export function RedemptionsMutateDrawer({
     defaultValues: REDEMPTION_FORM_DEFAULT_VALUES,
   })
 
-  // Load existing data when updating
   useEffect(() => {
-    if (!open) {
-      form.reset(REDEMPTION_FORM_DEFAULT_VALUES)
-      setRedemptionLoadState('idle')
-      setLoadedRedemption(null)
-      return
-    }
-
-    if (!isUpdate || redemptionId === undefined) {
-      form.reset(REDEMPTION_FORM_DEFAULT_VALUES)
-      setRedemptionLoadState('ready')
-      setLoadedRedemption(null)
-      return
-    }
-
-    let ignoreResult = false
-
     form.reset(REDEMPTION_FORM_DEFAULT_VALUES)
-    setRedemptionLoadState('loading')
-    setLoadedRedemption(null)
-
-    void getRedemption(redemptionId)
+    if (editingId === undefined) return
+    let ignoreResult = false
+    void getRedemption(editingId)
       .then((result) => {
         if (ignoreResult) return
-
-        if (
-          !result.success ||
-          !result.data ||
-          result.data.id !== redemptionId
-        ) {
-          setRedemptionLoadState('error')
+        if (!result.success || !result.data || result.data.id !== editingId) {
+          setDetail({ id: editingId, value: null })
           handleServerError(result, t('Failed to load'))
           return
         }
-
         form.reset(transformRedemptionToFormDefaults(result.data))
-        setLoadedRedemption(result.data)
-        setRedemptionLoadState('ready')
+        setDetail({ id: editingId, value: result.data })
       })
       .catch((error: unknown) => {
         if (ignoreResult) return
-
-        setRedemptionLoadState('error')
+        setDetail({ id: editingId, value: null })
         handleServerError(error)
       })
-
     return () => {
       ignoreResult = true
     }
-  }, [open, isUpdate, redemptionId, form, t])
+  }, [editingId, open, form, t])
 
   const isUpdateReady =
     !isUpdate ||
-    (redemptionLoadState === 'ready' &&
-      loadedRedemption !== null &&
-      loadedRedemption?.id === redemptionId &&
-      loadedRedemption?.status !== REDEMPTION_STATUS.USED)
-  const isLoadingRedemption = redemptionLoadState === 'loading'
+    (loadedRedemption != null &&
+      loadedRedemption.status !== REDEMPTION_STATUS.USED)
+  const isLoadingRedemption =
+    editingId !== undefined && loadedRedemption === undefined
 
   const onSubmit = (data: RedemptionFormValues) => {
     if (submitting.current) return

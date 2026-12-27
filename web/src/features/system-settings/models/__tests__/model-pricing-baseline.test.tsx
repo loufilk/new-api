@@ -33,7 +33,10 @@ import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { RatioSettingsCard } from '../ratio-settings-card'
 
 const modelDefaults = {
@@ -62,7 +65,7 @@ function snapshot(price: number, version: string): ModelPricingConfig {
 }
 
 async function confirmSave() {
-  fireEvent.click(screen.getByRole('button', { name: /Save model prices/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   const dialog = await screen.findByRole('alertdialog', {
     name: 'Confirm price changes',
   })
@@ -102,21 +105,16 @@ test('a background refetch does not rebase a draft and an explicit reload uses t
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  const actions = document.createElement('div')
-  onTestFinished(() => {
-    client.clear()
-    actions.remove()
-  })
-  document.body.appendChild(actions)
+  onTestFinished(() => client.clear())
   const content = () => (
     <QueryClientProvider client={client}>
-      <SettingsPageProvider actionsContainer={actions}>
+      <SettingsPageFixture>
         <RatioSettingsCard
           modelDefaults={{ ...modelDefaults }}
           toolPricesDefault='{}'
           visibleTabs={['models']}
         />
-      </SettingsPageProvider>
+      </SettingsPageFixture>
     </QueryClientProvider>
   )
   const view = render(content())
@@ -160,9 +158,5 @@ test('a background refetch does not rebase a draft and an explicit reload uses t
       ],
     })
   )
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: /Save model prices/ })
-    ).toBeDisabled()
-  )
+  await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
 })

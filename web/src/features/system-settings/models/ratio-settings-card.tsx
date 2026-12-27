@@ -41,7 +41,6 @@ import { useMediaQuery } from '@/hooks'
 import type { TranslateText } from '@/i18n/translate'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { SettingsPageTitleStatusPortal } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { ModelRatioForm } from './model-ratio-form'
@@ -419,20 +418,15 @@ export function RatioSettingsCard({
         </SettingsSection>
       ) : (
         <Tabs defaultValue={defaultTab} className='h-full min-h-0 gap-6'>
-          {/* The phone title row is too narrow for the tabs. */}
-          {isMobile ? (
-            renderTabSwitcher()
-          ) : (
-            <SettingsPageTitleStatusPortal>
-              {renderTabSwitcher()}
-            </SettingsPageTitleStatusPortal>
-          )}
+          {renderTabSwitcher()}
 
           <SettingsSection title={t(titleKey)} className='min-h-0 flex-1'>
             {visibleTabs.map((tab) => (
               <TabsContent
                 key={tab}
                 value={tab}
+                // Unsaved prices survive a look at the other tabs.
+                keepMounted={tab !== 'upstream-sync'}
                 className={
                   tab === 'models' || tab === 'unset-models'
                     ? 'flex min-h-0 flex-col data-hidden:hidden'

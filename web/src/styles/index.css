@@ -503,6 +503,26 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
+/* The setting chosen in the search window. */
+@keyframes setting-found {
+  from {
+    background-color: color-mix(in oklab, var(--primary) 16%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in oklab, var(--primary) 16%, transparent);
+  }
+}
+
+[data-setting-found] {
+  border-radius: var(--radius-md);
+  animation: setting-found 2.4s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-setting-found] {
+    background-color: color-mix(in oklab, var(--primary) 16%, transparent);
+    animation: none;
+  }
+}
+
 /* ── Landing page scroll-triggered animations ── */
 @keyframes landing-fade-up {
   from {

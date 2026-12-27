@@ -31,14 +31,7 @@ import {
   Route,
   WalletCards,
 } from 'lucide-react'
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MultiSelect } from '@/components/multi-select'
@@ -254,10 +247,6 @@ function formatFlowMetricNumber(value: number): string {
 }
 
 export function FlowCharts(props: FlowChartsProps) {
-  const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const textColor = useThemeColor('--foreground')
-  const chartInstanceRef = useRef<IVChart | null>(null)
   const user = useAuthStore((state) => state.auth.user)
   const isRoot = Boolean(user?.role && user.role >= ROLE.SUPER_ADMIN)
   const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN)
@@ -267,6 +256,16 @@ export function FlowCharts(props: FlowChartsProps) {
   } else if (isAdmin) {
     flowRole = 'admin'
   }
+  return <FlowChartView key={flowRole} {...props} flowRole={flowRole} />
+}
+
+function FlowChartView(props: FlowChartsProps & { flowRole: FlowRole }) {
+  const { flowRole } = props
+  const isAdmin = flowRole !== 'user'
+  const { t } = useTranslation()
+  const { resolvedTheme, themeReady } = useChartTheme()
+  const textColor = useThemeColor('--foreground')
+  const chartInstanceRef = useRef<IVChart | null>(null)
   const [metric, setMetric] = useState<FlowMetric>('quota')
   const [topNodeLimit, setTopNodeLimit] = useState(DEFAULT_FLOW_TOP_NODE_LIMIT)
   const [overflowMode, setOverflowMode] =
@@ -286,31 +285,19 @@ export function FlowCharts(props: FlowChartsProps) {
     () => stages.filter((stage) => !hiddenStages.includes(stage)),
     [stages, hiddenStages]
   )
-  useEffect(() => {
-    const visible = new Set(visibleStages)
-    setSelectedNodes((prev) => {
-      const next = prev.filter((filter) => visible.has(filter.kind))
-      return next.length === prev.length ? prev : next
-    })
-    setActiveFlowNode((prev) =>
-      prev && visible.has(prev.kind) ? prev : undefined
-    )
-    // The graph reshapes when columns are toggled, so any highlighted edge may
-    // no longer exist. Drop the link selection rather than leave it dangling.
-    setActiveFlowLink(undefined)
-  }, [visibleStages])
   const toggleStage = (stage: FlowNodeKind) => {
-    setHiddenStages((prev) => {
-      const hidden = new Set(prev)
-      if (hidden.has(stage)) {
-        hidden.delete(stage)
-      } else {
-        const remaining = stages.filter((item) => !hidden.has(item)).length
-        if (remaining <= MIN_VISIBLE_STAGES) return prev
-        hidden.add(stage)
-      }
-      return stages.filter((item) => hidden.has(item))
-    })
+    const hidden = new Set(hiddenStages)
+    if (hidden.has(stage)) {
+      hidden.delete(stage)
+    } else {
+      if (visibleStages.length <= MIN_VISIBLE_STAGES) return
+      hidden.add(stage)
+      setSelectedNodes((prev) => prev.filter((item) => item.kind !== stage))
+      setActiveFlowNode((prev) => (prev?.kind === stage ? undefined : prev))
+    }
+    // Both showing and hiding a column can replace the highlighted edge.
+    setActiveFlowLink(undefined)
+    setHiddenStages(stages.filter((item) => hidden.has(item)))
   }
 
   const timeRange = useMemo(

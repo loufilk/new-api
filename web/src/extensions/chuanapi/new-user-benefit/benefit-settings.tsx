@@ -20,7 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -40,11 +40,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '@/features/system-settings/components/settings-form-layout'
-import { SettingsPageFormActions } from '@/features/system-settings/components/settings-page-context'
+import { SettingsSaveForm } from '@/features/system-settings/components/settings-save'
 import { SettingsSection } from '@/features/system-settings/components/settings-section'
 import { toIntlLocale } from '@/i18n/languages'
 import { getAuthSessionEpoch } from '@/lib/auth-session'
@@ -114,7 +113,10 @@ function BenefitSettingsForm(props: {
     retry: false,
     meta: { errorToast: false },
   })
-  const values = form.watch()
+  const values = useWatch({
+    control: form.control,
+    compute: (values) => values,
+  })
   const busy = save.isPending || form.formState.isSubmitting || reloading
   const enableUnavailable =
     values.enabled && values.require_turnstile && !props.config.turnstile_ready
@@ -233,8 +235,8 @@ function BenefitSettingsForm(props: {
               role='link'
               render={
                 <Link
-                  to='/system-settings/auth/$section'
-                  params={{ section: 'bot-protection' }}
+                  to='/system-settings/$area/$section'
+                  params={{ area: 'auth', section: 'basic-auth' }}
                 />
               }
             >
@@ -244,19 +246,14 @@ function BenefitSettingsForm(props: {
         </Alert>
       )}
       <Form {...form}>
-        <SettingsForm
-          onSubmit={form.handleSubmit(submit)}
+        <SettingsSaveForm
+          form={form}
+          onSubmit={submit}
+          tracksSavedValues
+          isSaveDisabled={conflict || enableUnavailable}
           autoComplete='off'
           data-no-autosubmit='true'
         >
-          <SettingsPageFormActions
-            onSave={() => void form.handleSubmit(submit)()}
-            isSaving={busy}
-            isSaveDisabled={
-              !form.formState.isDirty || conflict || enableUnavailable
-            }
-            saveLabel='Save recharge benefit'
-          />
           {conflict && (
             <Alert>
               <AlertTitle>{t('Recharge benefit settings changed')}</AlertTitle>
@@ -520,7 +517,7 @@ function BenefitSettingsForm(props: {
               </p>
             </AlertDescription>
           </Alert>
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
@@ -28,7 +28,7 @@ import { statusQueryOptions } from '@/lib/status-query'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveEntry } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 
@@ -49,11 +49,9 @@ export function AccountPoolSection() {
     meta: { errorToast: false },
   })
   const savedEnabled = query.data?.account_pool_enabled === true
-  const [enabled, setEnabled] = useState(false)
+  const [draft, setDraft] = useState<boolean | null>(null)
+  const enabled = draft ?? savedEnabled
   const updateOption = useUpdateOption()
-  useEffect(() => {
-    if (query.isFetchedAfterMount) setEnabled(savedEnabled)
-  }, [query.isFetchedAfterMount, savedEnabled])
   if (!isRoot) return null
   if (query.isError) {
     return (
@@ -75,7 +73,9 @@ export function AccountPoolSection() {
           'Disabled by default. Turning this off hides the entry and blocks the account pool page and API. Sub2API forwarding, model tests and referral rewards are unaffected.'
         )}
         checked={enabled}
-        onCheckedChange={setEnabled}
+        onCheckedChange={(next) =>
+          setDraft(next === savedEnabled ? null : next)
+        }
         disabled={updateOption.isPending}
       />
       <p className='text-muted-foreground text-sm'>
@@ -83,12 +83,16 @@ export function AccountPoolSection() {
           'Saved changes take effect without a restart. Enabling the page does not configure a Sub2API connection or change stored connection settings.'
         )}
       </p>
-      <SettingsPageFormActions
-        onSave={() =>
-          updateOption.mutate({ key: 'AccountPoolEnabled', value: enabled })
-        }
-        isSaving={updateOption.isPending}
-        isSaveDisabled={enabled === savedEnabled}
+      <SettingsSaveEntry
+        changes={enabled === savedEnabled ? 0 : 1}
+        onSave={async () => {
+          await updateOption.mutateAsync({
+            key: 'AccountPoolEnabled',
+            value: enabled,
+          })
+          setDraft(null)
+        }}
+        onDiscard={() => setDraft(null)}
       />
       <PoolDiagnostics />
     </SettingsSection>

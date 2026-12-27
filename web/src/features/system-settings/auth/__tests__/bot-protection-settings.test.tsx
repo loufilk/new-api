@@ -33,7 +33,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import { SettingsPageFixture } from '../../__tests__/settings-page-fixture'
 import type { UpdateOptionRequest } from '../../types'
 import { BotProtectionSection } from '../bot-protection-section'
 
@@ -46,7 +46,6 @@ const defaults = {
 let testI18n: i18n
 
 function Fixture() {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { mutations: { retry: false } } })
   )
@@ -54,10 +53,9 @@ function Fixture() {
   return (
     <I18nextProvider i18n={testI18n}>
       <QueryClientProvider client={client}>
-        <div ref={setContainer} />
-        <SettingsPageProvider actionsContainer={container}>
+        <SettingsPageFixture>
           <BotProtectionSection defaultValues={defaults} />
-        </SettingsPageProvider>
+        </SettingsPageFixture>
       </QueryClientProvider>
     </I18nextProvider>
   )
@@ -100,7 +98,7 @@ describe('Bot Protection settings saves', () => {
     )
     await user.type(screen.getByLabelText('Secret Key'), 'secret-key')
     await user.click(screen.getByRole('switch', { name: 'Enable Turnstile' }))
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(3))
     expect(

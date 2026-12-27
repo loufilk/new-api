@@ -25,30 +25,25 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import { SettingsPageFixture } from '../../__tests__/settings-page-fixture'
 import { LogSettingsSection } from '../log-settings-section'
 
 function Fixture() {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   return (
-    <>
-      <div ref={setContainer} />
-      <SettingsPageProvider actionsContainer={container}>
-        <LogSettingsSection
-          defaultValues={{
-            LogConsumeEnabled: true,
-            'log_setting.user_export_enabled': true,
-            'log_setting.max_range_days': 30,
-            'system_task_setting.retention_days': 30,
-          }}
-        />
-      </SettingsPageProvider>
-    </>
+    <SettingsPageFixture>
+      <LogSettingsSection
+        defaultValues={{
+          LogConsumeEnabled: true,
+          'log_setting.user_export_enabled': true,
+          'log_setting.max_range_days': 30,
+          'system_task_setting.retention_days': 30,
+        }}
+      />
+    </SettingsPageFixture>
   )
 }
 
@@ -223,7 +218,7 @@ test('saving sends only the log export settings that changed', async () => {
     screen.getByRole('switch', { name: 'Allow users to export logs' })
   )
   fireEvent.change(days, { target: { value: '90' } })
-  await user.click(screen.getByRole('button', { name: 'Save log settings' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
   expect(api.put).toHaveBeenCalledWith('/api/option/', {
@@ -241,7 +236,7 @@ test('a time range under one day shows a field error and is not saved', async ()
   const days = await renderSettings()
 
   fireEvent.change(days, { target: { value: '0' } })
-  await user.click(screen.getByRole('button', { name: 'Save log settings' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(days).toHaveAttribute('aria-invalid', 'true'))
   expect(api.put).not.toHaveBeenCalled()
@@ -283,15 +278,14 @@ test('the task retention saves whole days and rejects less than one day', async 
   const retention = screen.getByRole('spinbutton', {
     name: 'Keep finished tasks for (days)',
   })
-  const save = screen.getByRole('button', { name: 'Save log settings' })
 
   fireEvent.change(retention, { target: { value: '0' } })
-  await user.click(save)
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(retention).toHaveAttribute('aria-invalid', 'true'))
   expect(api.put).not.toHaveBeenCalled()
 
   fireEvent.change(retention, { target: { value: '7' } })
-  await user.click(save)
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
   expect(api.put).toHaveBeenCalledWith('/api/option/', {
     key: 'system_task_setting.retention_days',

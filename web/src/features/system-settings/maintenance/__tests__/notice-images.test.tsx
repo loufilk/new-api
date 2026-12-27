@@ -19,23 +19,18 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import { SettingsPageFixture } from '../../__tests__/settings-page-fixture'
 import { NoticeSection } from '../notice-section'
 
 function NoticeFixture() {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   return (
-    <>
-      <div ref={setActions} />
-      <SettingsPageProvider actionsContainer={actions}>
-        <NoticeSection defaultValue='Existing notice' />
-      </SettingsPageProvider>
-    </>
+    <SettingsPageFixture>
+      <NoticeSection defaultValue='Existing notice' />
+    </SettingsPageFixture>
   )
 }
 
@@ -62,7 +57,7 @@ test('system notice uses the same image insertion and preview, then saves Markdo
     await screen.findByRole('img', { name: 'Notice image' })
   ).toHaveAttribute('referrerpolicy', 'no-referrer')
   expect(request).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Save notice' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith('/api/option/', {
       key: 'Notice',

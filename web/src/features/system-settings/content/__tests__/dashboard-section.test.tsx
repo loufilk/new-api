@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, expect, test } from 'vitest'
@@ -79,7 +85,7 @@ test('toggling the dashboard enables and disables its refresh and granularity co
   expect(granularity).toBeDisabled()
 })
 
-test('refreshed default values replace the draft and restore the matching enabled controls', async () => {
+test('refreshed values reach untouched settings and keep the ones being edited', async () => {
   const user = userEvent.setup()
   const view = renderDashboard({
     DataExportEnabled: true,
@@ -89,8 +95,7 @@ test('refreshed default values replace the draft and restore the matching enable
   const interval = screen.getByRole('spinbutton', {
     name: 'Refresh interval (minutes)',
   })
-  await user.clear(interval)
-  await user.type(interval, '30')
+  fireEvent.change(interval, { target: { value: '30' } })
   await user.click(
     screen.getByRole('switch', { name: 'Enable Data Dashboard' })
   )
@@ -108,14 +113,11 @@ test('refreshed default values replace the draft and restore the matching enable
 
   await waitFor(() => {
     expect(
-      screen.getByRole('switch', { name: 'Enable Data Dashboard' })
-    ).toBeChecked()
-    expect(interval).toBeEnabled()
-    expect(interval).toHaveValue(15)
-    const granularity = screen.getByRole('combobox', {
-      name: 'Default time granularity',
-    })
-    expect(granularity).toBeEnabled()
-    expect(granularity).toHaveTextContent('Week')
+      screen.getByRole('combobox', { name: 'Default time granularity' })
+    ).toHaveTextContent('Week')
   })
+  expect(
+    screen.getByRole('switch', { name: 'Enable Data Dashboard' })
+  ).not.toBeChecked()
+  expect(interval).toHaveValue(30)
 })

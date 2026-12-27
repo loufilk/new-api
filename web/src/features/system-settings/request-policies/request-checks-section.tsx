@@ -17,8 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
@@ -34,17 +33,16 @@ import {
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { handleServerError } from '@/lib/handle-server-error'
 
 import {
-  SettingsForm,
   SettingsControlGroup,
   SettingsControlChildren,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import {
   sensitiveExemptGroupsSchema,
   normalizeSensitiveExemptGroups,
@@ -74,9 +72,15 @@ export function RequestChecksSection({
     defaultValues,
   })
 
-  useEffect(() => {
-    form.reset(defaultValues)
-  }, [defaultValues, form])
+  useResetForm(form, defaultValues)
+  const [checksEnabled, promptEnabled, sensitiveWords] = useWatch({
+    control: form.control,
+    name: [
+      'CheckSensitiveEnabled',
+      'CheckSensitiveOnPromptEnabled',
+      'SensitiveWords',
+    ],
+  })
 
   const onSubmit = async (values: SensitiveFormValues) => {
     const normalizedDefaults = {
@@ -90,17 +94,12 @@ export function RequestChecksSection({
         value !== normalizedDefaults[key as keyof SensitiveFormValues]
     )
 
-    try {
-      if (updates.length > 0) {
-        await updateOption.mutateAsync(
-          Object.fromEntries(
-            updates.map(([key, value]) => [key, String(value ?? '')])
-          )
-        )
-      }
-    } catch (error) {
-      handleServerError(error)
-    }
+    if (updates.length === 0) return
+    await updateOption.mutateAsync(
+      Object.fromEntries(
+        updates.map(([key, value]) => [key, String(value ?? '')])
+      )
+    )
   }
 
   return (
@@ -115,17 +114,10 @@ export function RequestChecksSection({
         )}
       </p>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={form.formState.isSubmitting}
-            saveLabel='Save sensitive words'
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <Alert>
             <AlertDescription>
-              {form.watch('CheckSensitiveEnabled') &&
-              form.watch('CheckSensitiveOnPromptEnabled') &&
-              form.watch('SensitiveWords')?.trim()
+              {checksEnabled && promptEnabled && sensitiveWords?.trim()
                 ? t(
                     'Prompt text filtering is active with the current form values.'
                   )
@@ -174,7 +166,7 @@ export function RequestChecksSection({
                     </SettingsSwitchContent>
                     <FormControl>
                       <Switch
-                        disabled={!form.watch('CheckSensitiveEnabled')}
+                        disabled={!checksEnabled}
                         checked={field.value}
                         onCheckedChange={field.onChange}
                       />
@@ -234,7 +226,7 @@ export function RequestChecksSection({
               </FormItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

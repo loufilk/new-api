@@ -85,8 +85,8 @@ function SettingsFixture(props: FixtureProps) {
   return (
     <Fields
       form={settings.form}
-      onSubmit={settings.handleSubmit}
-      onReset={settings.handleReset}
+      onSubmit={settings.form.handleSubmit(settings.submit)}
+      onReset={() => settings.form.reset()}
     />
   )
 }
@@ -103,8 +103,8 @@ function AsyncSettingsFixture(props: { loadDefaults: () => Promise<Values> }) {
       </output>
       <Fields
         form={settings.form}
-        onSubmit={settings.handleSubmit}
-        onReset={settings.handleReset}
+        onSubmit={settings.form.handleSubmit(settings.submit)}
+        onReset={() => settings.form.reset()}
       />
     </>
   )

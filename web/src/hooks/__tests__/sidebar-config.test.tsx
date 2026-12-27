@@ -84,6 +84,8 @@ it.each([
   ['/dashboard/overview', '/dashboard/overview'],
   ['/model-management/vendors', '/model-management/metadata'],
   ['/model-management/deployments', '/model-management/metadata'],
+  ['/model-management/pricing', '/model-management/metadata'],
+  ['/groups', '/groups'],
 ])('%s highlights exactly one sidebar entry', (href, expected) => {
   useAuthStore.getState().auth.setUser({
     id: 1,
@@ -409,25 +411,15 @@ describe('model pricing badge', () => {
       .querySelectorAll('li')
   }
 
-  it('counts each task model once on the System Settings entry of the main sidebar', async () => {
+  it('counts each task model once on the Models entry of the main sidebar', async () => {
     await renderSidebar('/dashboard/overview', ROLE.SUPER_ADMIN, () => [
       issue('kling-v3', 'kling'),
       issue('shared-video', 'alpha'),
       issue('shared-video', 'beta'),
     ])
 
-    expect(await screen.findByText('System Settings: 2')).toBeInTheDocument()
+    expect(await screen.findByText('Models: 2')).toBeInTheDocument()
     expect(badgedEntries()).toHaveLength(1)
-  })
-
-  it('inside System Settings shows the count on Billing & Payment and Model Pricing', async () => {
-    await renderSidebar('/system-settings/site', ROLE.SUPER_ADMIN, () => [
-      issue('kling-v3', 'kling'),
-    ])
-
-    expect(await screen.findByText('Model Pricing: 1')).toBeInTheDocument()
-    expect(screen.getByText('Billing & Payment: 1')).toBeInTheDocument()
-    expect(badgedEntries()).toHaveLength(2)
   })
 
   it('follows plugin changes and saved prices without a page reload', async () => {
@@ -437,14 +429,14 @@ describe('model pricing badge', () => {
       ROLE.SUPER_ADMIN,
       () => issues
     )
-    await screen.findByText('System Settings: 1')
+    await screen.findByText('Models: 1')
 
     // A plugin action refreshes the count it may have changed.
     issues = [issue('kling-v3', 'kling'), issue('vidu-q3', 'vidu')]
     await act(() =>
       client.invalidateQueries({ queryKey: MODEL_PRICING_ISSUES_QUERY_KEY })
     )
-    expect(await screen.findByText('System Settings: 2')).toBeInTheDocument()
+    expect(await screen.findByText('Models: 2')).toBeInTheDocument()
 
     // Every pricing save runs this invalidation.
     issues = []

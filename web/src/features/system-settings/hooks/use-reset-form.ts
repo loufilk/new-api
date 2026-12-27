@@ -45,7 +45,9 @@ export function syncSettingsFormDefaults<T extends FieldValues>(
       }
     }
     const field = name as FieldPath<T>
-    if (!form.getFieldState(field, form.formState).isDirty) {
+    // The parent may not subscribe to dirtyFields. Its render snapshot can
+    // be older than the edits tracked by a nested SettingsSaveForm.
+    if (!form.getFieldState(field).isDirty) {
       form.setValue(field, value as FieldPathValue<T, FieldPath<T>>)
     }
   }

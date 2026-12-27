@@ -37,7 +37,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import { SettingsPageFixture } from '../../__tests__/settings-page-fixture'
 import type { PasskeyDomainChange } from '../../types'
 import { AuthSettings } from '../index'
 import { PasskeySection } from '../passkey-section'
@@ -84,7 +84,6 @@ function Fixture(props: {
   legacy?: string
   children?: ReactNode
 }) {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const [client] = useState(
     () =>
       new QueryClient({
@@ -97,8 +96,7 @@ function Fixture(props: {
   return (
     <I18nextProvider i18n={testI18n}>
       <QueryClientProvider client={client}>
-        <div ref={setContainer} />
-        <SettingsPageProvider actionsContainer={container}>
+        <SettingsPageFixture>
           {props.children ?? (
             <PasskeySection
               defaultValues={{
@@ -109,7 +107,7 @@ function Fixture(props: {
               }}
             />
           )}
-        </SettingsPageProvider>
+        </SettingsPageFixture>
       </QueryClientProvider>
     </I18nextProvider>
   )
@@ -157,8 +155,8 @@ describe('Passkey website guidance', () => {
       })
       const route = createRoute({
         getParentRoute: () => authenticated,
-        path: 'system-settings/auth/$section',
-        component: AuthSettings,
+        path: 'system-settings/auth/passkey',
+        component: () => <AuthSettings section='passkey' />,
       })
       const router = createRouter({
         routeTree: root.addChildren([authenticated.addChildren([route])]),
@@ -210,7 +208,7 @@ describe('Passkey website guidance', () => {
       screen.getByRole('textbox', { name: 'Passkey display name' }),
       ' changed'
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(
       await within(dialog).findByText(
@@ -298,7 +296,7 @@ describe('Passkey website guidance', () => {
       screen.getByRole('textbox', { name: 'Allowed Passkey websites' })
     ).toHaveValue('https://example.com\nhttps://api.example.com')
     expect(put).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith(
         '/api/option/passkey/domains',
@@ -411,7 +409,7 @@ describe('Passkey website guidance', () => {
       screen.getByRole('textbox', { name: 'Primary Passkey domain' }),
       window.location.hostname
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await user.click(screen.getByRole('button', { name: 'Why set this?' }))
     const fill = screen.getByRole('button', { name: 'Keep existing domain' })
     expect(fill).toBeDisabled()
@@ -465,7 +463,7 @@ describe('Passkey website guidance', () => {
       screen.getByRole('textbox', { name: 'Primary Passkey domain' }),
       'example.com'
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Change the Passkey domain?',
     })
@@ -477,7 +475,7 @@ describe('Passkey website guidance', () => {
     expect(put.mock.calls[0]?.[1]).toMatchObject({ preview: true })
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(put).toHaveBeenCalledTimes(1)
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await user.click(
       await screen.findByRole('button', { name: 'Change domain' })
     )
@@ -515,7 +513,7 @@ describe('Passkey website guidance', () => {
     await user.clear(
       screen.getByRole('textbox', { name: 'Primary Passkey domain' })
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Change the Passkey domain?',
     })
@@ -534,7 +532,7 @@ describe('Passkey website guidance', () => {
       screen.getByRole('textbox', { name: 'Primary Passkey domain' }),
       'example.com'
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       `Current domain: ${window.location.hostname}`
     )
@@ -556,7 +554,7 @@ describe('Passkey website guidance', () => {
     })
     await user.clear(input)
     await user.type(input, 'example.com')
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await user.click(
       await screen.findByRole('button', { name: 'Change domain' })
     )
@@ -606,7 +604,7 @@ describe('Passkey website guidance', () => {
     await user.clear(
       screen.getByRole('textbox', { name: 'Compatible Passkey domains' })
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Remove compatible Passkey domains?',
     })
@@ -640,4 +638,18 @@ describe('Passkey website guidance', () => {
     })
     expect(errorToast).not.toHaveBeenCalled()
   })
+})
+
+it('keeps the passkey origins draft on refresh and discards to the new server defaults', async () => {
+  const user = userEvent.setup()
+  const view = render(<Fixture origins='https://first.example.com' />)
+  const input = screen.getByRole('textbox', {
+    name: 'Allowed Passkey websites',
+  })
+  await user.clear(input)
+  await user.type(input, 'https://local.example.com')
+  view.rerender(<Fixture origins='https://latest.example.com' />)
+  expect(input).toHaveValue('https://local.example.com')
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(input).toHaveValue('https://latest.example.com')
 })

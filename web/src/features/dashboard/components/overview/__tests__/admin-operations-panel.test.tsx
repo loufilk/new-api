@@ -91,7 +91,7 @@ it('links each open item to the page that resolves it', async () => {
     .getAllByRole('listitem')
     .map((item) => item.querySelector('a')?.getAttribute('href'))
   expect(targets).toEqual([
-    '/system-settings/billing/speed',
+    '/system-info?tab=speed-billing',
     expect.stringMatching(/^\/channels\?.*disabled/),
     '/support',
     '/users',

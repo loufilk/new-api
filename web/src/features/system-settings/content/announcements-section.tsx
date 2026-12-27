@@ -17,11 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2, Save } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import * as z from 'zod'
 
 import { StaticDataTable } from '@/components/data-table/static/static-data-table'
@@ -63,20 +61,18 @@ import { Textarea } from '@/components/ui/textarea'
 import { toIntlLocale } from '@/i18n/languages'
 import dayjs from '@/lib/dayjs'
 import { formatTimestampRelative } from '@/lib/format'
-import { handleServerError } from '@/lib/handle-server-error'
 
 import { AnnouncementEditorTools } from '../components/announcement-editor-tools'
-import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
-import { useUpdateOption } from '../hooks/use-update-option'
-
-type Announcement = {
-  id: number
-  content: string
-  publishDate: string
-  type: 'default' | 'ongoing' | 'success' | 'warning' | 'error'
-  extra?: string
-}
+import { putOptionListItem } from '../utils/option-list'
+import {
+  ANNOUNCEMENTS_OPTION_KEY,
+  ANNOUNCEMENT_LIMIT,
+  exceedsAnnouncementLimit,
+  type Announcement,
+} from './announcements'
+import { OptionListToolbar } from './option-list-toolbar'
+import { useOptionList } from './use-option-list'
 
 type AnnouncementsSectionProps = {
   enabled: boolean
@@ -145,10 +141,11 @@ export function AnnouncementsSection({
 }: AnnouncementsSectionProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const updateOption = useUpdateOption()
-  const [announcements, setAnnouncements] = useState<Announcement[]>([])
-  const [isEnabled, setIsEnabled] = useState(enabled)
-  const [hasChanges, setHasChanges] = useState(false)
+  const {
+    items: announcements,
+    save,
+    isSaving,
+  } = useOptionList<Announcement>(ANNOUNCEMENTS_OPTION_KEY, data)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -165,43 +162,6 @@ export function AnnouncementsSection({
       extra: '',
     },
   })
-
-  const [loadedData, setLoadedData] = useState<string>()
-  if (loadedData !== data) {
-    setLoadedData(data)
-    try {
-      const parsed = JSON.parse(data || '[]')
-      if (Array.isArray(parsed)) {
-        setAnnouncements(
-          parsed.map((item, idx) => ({
-            ...item,
-            id: item.id || idx + 1,
-          }))
-        )
-      }
-    } catch {
-      setAnnouncements([])
-    }
-  }
-
-  const [loadedEnabled, setLoadedEnabled] = useState(enabled)
-  if (loadedEnabled !== enabled) {
-    setLoadedEnabled(enabled)
-    setIsEnabled(enabled)
-  }
-
-  const handleToggleEnabled = async (checked: boolean) => {
-    try {
-      await updateOption.mutateAsync({
-        key: 'console_setting.announcements_enabled',
-        value: checked,
-      })
-      setIsEnabled(checked)
-      toast.success(t('Setting saved'))
-    } catch (error) {
-      handleServerError(error, t('Failed to update setting'))
-    }
-  }
 
   const handleAdd = () => {
     setEditingAnnouncement(null)
@@ -232,69 +192,43 @@ export function AnnouncementsSection({
   }
 
   const handleBatchDelete = () => {
-    if (selectedIds.length === 0) {
-      toast.error(t('Please select items to delete'))
-      return
-    }
     setDeleteTarget('batch')
     setShowDeleteDialog(true)
   }
 
-  const confirmDelete = () => {
-    if (deleteTarget === 'single' && editingAnnouncement) {
-      setAnnouncements((prev) =>
-        prev.filter((item) => item.id !== editingAnnouncement.id)
-      )
-      setHasChanges(true)
-      toast.success(t('Announcement deleted. Click "Save Settings" to apply.'))
-    } else if (deleteTarget === 'batch') {
-      setAnnouncements((prev) =>
-        prev.filter((item) => !selectedIds.includes(item.id))
-      )
-      setSelectedIds([])
-      setHasChanges(true)
-      toast.success(
-        t('{{count}} announcements deleted. Click "Save Settings" to apply.', {
-          count: selectedIds.length,
-        })
-      )
+  const confirmDelete = async () => {
+    const removed =
+      deleteTarget === 'batch' ? selectedIds : [editingAnnouncement?.id]
+    if (
+      !(await save(announcements.filter((item) => !removed.includes(item.id))))
+    ) {
+      return
     }
+    setSelectedIds([])
     setShowDeleteDialog(false)
     setEditingAnnouncement(null)
   }
 
-  const handleSubmitForm = (values: AnnouncementFormValues) => {
-    if (editingAnnouncement) {
-      setAnnouncements((prev) =>
-        prev.map((item) =>
-          item.id === editingAnnouncement.id ? { ...item, ...values } : item
-        )
-      )
-      toast.success(t('Announcement updated. Click "Save Settings" to apply.'))
-    } else {
-      const newId = Math.max(...announcements.map((item) => item.id), 0) + 1
-      setAnnouncements((prev) => [...prev, { id: newId, ...values }])
-      toast.success(t('Announcement added. Click "Save Settings" to apply.'))
-    }
-    setHasChanges(true)
-    setShowDialog(false)
-  }
-
-  const handleSaveAll = async () => {
-    const value = JSON.stringify(announcements)
-    if (new TextEncoder().encode(value).byteLength > 256 * 1024) {
-      toast.error(t('Announcements cannot exceed 256 KiB in total'))
+  const handleSubmitForm = async (values: AnnouncementFormValues) => {
+    const next = putOptionListItem(
+      announcements,
+      values,
+      editingAnnouncement?.id
+    )
+    if (next.length > ANNOUNCEMENT_LIMIT) {
+      form.setError('content', {
+        message: t('Announcements cannot exceed 100 entries'),
+      })
       return
     }
-    try {
-      await updateOption.mutateAsync({
-        key: 'console_setting.announcements',
-        value,
+    if (exceedsAnnouncementLimit(next)) {
+      form.setError('content', {
+        message: t('Announcements cannot exceed 256 KiB in total'),
       })
-      setHasChanges(false)
-      toast.success(t('Announcements saved successfully'))
-    } catch (error) {
-      handleServerError(error, t('Failed to save announcements'))
+      return
+    }
+    if (await save(next)) {
+      setShowDialog(false)
     }
   }
 
@@ -319,39 +253,14 @@ export function AnnouncementsSection({
   return (
     <SettingsSection title={t('Announcements')}>
       <div className='space-y-4'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
-              {t('Add Announcement')}
-            </Button>
-            <Button
-              onClick={handleBatchDelete}
-              size='sm'
-              variant='destructive'
-              disabled={selectedIds.length === 0}
-            >
-              <Trash2 className='mr-2 h-4 w-4' />
-              {t('Delete (')}
-              {selectedIds.length})
-            </Button>
-            <Button
-              onClick={handleSaveAll}
-              size='sm'
-              variant='secondary'
-              disabled={!hasChanges || updateOption.isPending}
-            >
-              <Save className='mr-2 h-4 w-4' />
-              {updateOption.isPending ? t('Saving...') : t('Save Settings')}
-            </Button>
-          </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enable')}
-            className='py-0'
-          />
-        </div>
+        <OptionListToolbar
+          addLabel={t('Add Announcement')}
+          onAdd={handleAdd}
+          selectedCount={selectedIds.length}
+          onDeleteSelected={handleBatchDelete}
+          enabled={enabled}
+          enabledKey='console_setting.announcements_enabled'
+        />
 
         <StaticDataTable
           data={sortedAnnouncements}
@@ -468,8 +377,12 @@ export function AnnouncementsSection({
             >
               {t('Cancel')}
             </Button>
-            <Button type='submit' form={ANNOUNCEMENT_FORM_ID}>
-              {editingAnnouncement ? t('Update') : t('Add')}
+            <Button
+              type='submit'
+              form={ANNOUNCEMENT_FORM_ID}
+              disabled={isSaving}
+            >
+              {editingAnnouncement ? t('Save') : t('Publish')}
             </Button>
           </>
         }
@@ -619,7 +532,11 @@ export function AnnouncementsSection({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={confirmDelete}>
+            <AlertDialogAction
+              variant='destructive'
+              disabled={isSaving}
+              onClick={() => void confirmDelete()}
+            >
               {t('Delete')}
             </AlertDialogAction>
           </AlertDialogFooter>

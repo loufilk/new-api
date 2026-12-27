@@ -25,23 +25,19 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { AUTH_SECTION_IDS } from '../../auth/sections'
-import { CONTENT_SECTION_IDS } from '../../content/sections'
-import { MODELS_SECTION_IDS } from '../../models/sections'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { getOperationsSectionContent } from '../../operations/section-registry'
-import { OPERATIONS_SECTION_IDS } from '../../operations/sections'
 import { getSecuritySectionContent } from '../../security/section-registry'
-import { SECURITY_SECTION_IDS } from '../../security/sections'
-import { SITE_SECTION_IDS } from '../../site/sections'
 import type { OperationsSettings, SecuritySettings } from '../../types'
-import { movedSettingsSection } from '../../utils/moved-sections'
-import { SettingsPageProvider } from '../settings-page-context'
 
 const security: SecuritySettings = {
   CheckSensitiveEnabled: false,
@@ -76,18 +72,12 @@ const operations = {
 } as OperationsSettings
 
 function Page(props: { children: ReactNode }) {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
-  return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
-      {props.children}
-    </SettingsPageProvider>
-  )
+  return <SettingsPageFixture>{props.children}</SettingsPageFixture>
 }
 
 afterEach(() => useAuthStore.getState().auth.reset())
 
-test('saving one group keeps unsaved edits in the other group on the page', () => {
+test('saving one group keeps unsaved edits in the other group on the page', async () => {
   const client = new QueryClient()
   const ui = (settings: SecuritySettings) => (
     <QueryClientProvider client={client}>
@@ -103,42 +93,14 @@ test('saving one group keeps unsaved edits in the other group on the page', () =
   view.rerender(ui({ ...security, ModelRequestRateLimitSuccessCount: 20 }))
 
   expect(input).toHaveValue(5)
-  expect(
-    limits.getByRole('button', { name: 'Save token limits' })
-  ).toBeEnabled()
+  await waitFor(() => expect(saveBar()).toBeVisible())
+  // Someone else changed the same setting: the draft stays, Undo shows theirs.
   view.rerender(ui({ ...security, 'token_setting.max_user_tokens': 7 }))
+  expect(input).toHaveValue(5)
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(input).toHaveValue(7)
+  expect(saveBar()).not.toBeInTheDocument()
   client.clear()
-})
-
-test('addresses of merged pages lead to a page that exists', () => {
-  const pages: Record<string, readonly string[]> = {
-    auth: AUTH_SECTION_IDS,
-    content: CONTENT_SECTION_IDS,
-    models: MODELS_SECTION_IDS,
-    operations: OPERATIONS_SECTION_IDS,
-    security: SECURITY_SECTION_IDS,
-    site: SITE_SECTION_IDS,
-  }
-  for (const [group, section] of [
-    ['auth', 'bot-protection'],
-    ['auth', 'custom-oauth'],
-    ['content', 'account-pool'],
-    ['content', 'dashboard'],
-    ['content', 'support-email'],
-    ['models', 'model-deployment'],
-    ['operations', 'alerts'],
-    ['operations', 'update-checker'],
-    ['security', 'token-limits'],
-    ['site', 'notice'],
-  ]) {
-    expect(pages[group]).not.toContain(section)
-    const [, , target, page] = (
-      movedSettingsSection(group, section) ?? ''
-    ).split('/')
-    expect(pages[target], `${group}/${section}`).toContain(page)
-  }
-  expect(movedSettingsSection('site', 'system-info')).toBeUndefined()
 })
 
 test('saving support email on the email page writes only its own settings', async () => {
@@ -218,12 +180,8 @@ test('saving support email on the email page writes only its own settings', asyn
       name: 'Enable support email notifications',
     })
   )
-  const supportBlock = within(
-    screen.getByRole('region', { name: 'Support email notifications' })
-  )
-  const save = supportBlock.getByRole('button', { name: 'Save Changes' })
-  await user.click(save)
-  await waitFor(() => expect(save).toBeDisabled())
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
   expect(status.model_test_enabled).toBe(false)
   expect(support.enabled).toBe(true)
   expect(client.getQueryData(['status'])).toMatchObject({

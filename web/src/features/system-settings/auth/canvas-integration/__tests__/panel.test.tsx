@@ -29,11 +29,11 @@ import { toast } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { SettingsPageFrame } from '@/features/system-settings/components/settings-page'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { CanvasIntegrationPanel } from '..'
+import { SettingsPageFixture } from '../../../__tests__/settings-page-fixture'
 import type { CanvasIntegrationConfig, CanvasIntegrationUpdate } from '../api'
 
 const initial: CanvasIntegrationConfig = {
@@ -70,9 +70,9 @@ function renderPanel(config = initial, role = 100) {
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <SettingsPageFrame title='Canvas subsite'>
+        <SettingsPageFixture>
           <CanvasIntegrationPanel />
-        </SettingsPageFrame>
+        </SettingsPageFixture>
       </TooltipProvider>
     </QueryClientProvider>
   )

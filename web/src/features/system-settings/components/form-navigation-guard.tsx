@@ -24,6 +24,8 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 
 type FormNavigationGuardProps = {
   when: boolean
+  /** Whether the form stays open between two paths, such as page tabs. */
+  keepsForms?: (from: string, to: string) => boolean
   title?: string
   message?: string
 }
@@ -45,6 +47,7 @@ type FormNavigationGuardProps = {
  */
 export function FormNavigationGuard({
   when,
+  keepsForms,
   title,
   message,
 }: FormNavigationGuardProps) {
@@ -52,7 +55,14 @@ export function FormNavigationGuard({
   const resolvedTitle = title ?? t('Unsaved changes')
   const resolvedMessage =
     message ?? t('You have unsaved changes. Are you sure you want to leave?')
-  const blocker = useBlocker({ condition: when })
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) =>
+      when &&
+      current.pathname !== next.pathname &&
+      !keepsForms?.(current.pathname, next.pathname),
+    enableBeforeUnload: false,
+    withResolver: true,
+  })
   const [showDialog, setShowDialog] = useState(false)
 
   // Listen to blocker status changes

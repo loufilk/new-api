@@ -144,8 +144,8 @@ export function AdminOperationsPanel() {
         }),
         link: isRoot
           ? {
-              to: '/system-settings/billing/$section',
-              params: { section: 'speed' },
+              to: '/system-info',
+              search: { tab: 'speed-billing' },
             }
           : undefined,
       })

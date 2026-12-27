@@ -34,8 +34,17 @@ import {
 import { useSearch } from '@/context/search-context'
 import { useTheme } from '@/context/theme-provider'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { ScrollArea } from './ui/scroll-area'
+
+// Only super admins may open settings, so nobody else downloads their names.
+const SettingsSearchResults = React.lazy(() =>
+  import('@/features/system-settings/settings-search').then((module) => ({
+    default: module.SettingsSearchResults,
+  }))
+)
 
 export function CommandMenu() {
   const { t } = useTranslation()
@@ -45,6 +54,21 @@ export function CommandMenu() {
   // Offer the same pages as the sidebar, so search never lists pages the
   // user's role or the sidebar settings hide.
   const { navGroups } = useSidebarView()
+  const canOpenSettings = useAuthStore(
+    (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
+  )
+  const [query, setQuery] = React.useState('')
+  const listedUrls = React.useMemo(
+    () =>
+      new Set(
+        navGroups.flatMap((group) =>
+          group.items.flatMap((item) =>
+            [item, ...(item.items ?? [])].map((entry) => String(entry.url))
+          )
+        )
+      ),
+    [navGroups]
+  )
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {
@@ -55,9 +79,20 @@ export function CommandMenu() {
   )
 
   return (
-    <CommandDialog modal open={open} onOpenChange={setOpen}>
+    <CommandDialog
+      modal
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) setQuery('')
+      }}
+    >
       <Command>
-        <CommandInput placeholder={t('Type a command or search...')} />
+        <CommandInput
+          placeholder={t('Type a command or search...')}
+          value={query}
+          onValueChange={setQuery}
+        />
         <CommandList>
           <ScrollArea className='h-72 pe-1'>
             <CommandEmpty>{t('No results found.')}</CommandEmpty>
@@ -98,6 +133,15 @@ export function CommandMenu() {
                 })}
               </CommandGroup>
             ))}
+            {canOpenSettings && (
+              <React.Suspense fallback={null}>
+                <SettingsSearchResults
+                  query={query}
+                  listedUrls={listedUrls}
+                  onSelect={runCommand}
+                />
+              </React.Suspense>
+            )}
             <CommandSeparator />
             <CommandGroup heading='Theme'>
               <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>

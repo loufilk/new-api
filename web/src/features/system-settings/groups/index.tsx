@@ -62,11 +62,7 @@ export function GroupsSettings(props: { rules: GroupRulesOptions }) {
       </TabsContent>
       {/* Unsaved rules survive a look at the other tabs. */}
       <TabsContent value='rules' keepMounted>
-        <GroupRules
-          data={groups.data}
-          options={props.rules}
-          active={tab === 'rules'}
-        />
+        <GroupRules data={groups.data} options={props.rules} />
       </TabsContent>
     </Tabs>
   )

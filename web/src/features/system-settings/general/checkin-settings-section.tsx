@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, type Resolver } from 'react-hook-form'
+import { useWatch, useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -35,12 +35,12 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const schema = z.object({
@@ -72,8 +72,9 @@ export function CheckinSettingsSection({
     },
   })
 
-  const { isDirty, isSubmitting } = form.formState
-  const enabled = form.watch('enabled')
+  useResetForm(form, defaultValues)
+  const { isSubmitting } = form.formState
+  const enabled = useWatch({ control: form.control, name: 'enabled' })
 
   async function onSubmit(values: Values) {
     const updates: Array<{ key: string; value: string }> = []
@@ -114,13 +115,12 @@ export function CheckinSettingsSection({
   return (
     <SettingsSection title={t('Check-in Settings')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)} autoComplete='off'>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending || isSubmitting}
-            isSaveDisabled={!isDirty}
-            saveLabel='Save check-in settings'
-          />
+        <SettingsSaveForm
+          form={form}
+          onSubmit={onSubmit}
+          tracksSavedValues
+          autoComplete='off'
+        >
           <FormField
             control={form.control}
             name='enabled'
@@ -192,7 +192,7 @@ export function CheckinSettingsSection({
               />
             </div>
           )}
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

@@ -18,93 +18,69 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 import {
-  Box,
-  Route,
+  BookOpen,
+  Bot,
+  Calculator,
   CreditCard,
-  Layout,
-  Settings,
-  Shield,
-  ShieldAlert,
-  Wrench,
+  Gauge,
+  Gift,
+  Info,
+  LogIn,
+  Mail,
+  Megaphone,
+  Menu,
+  Palette,
+  RotateCw,
+  ScrollText,
+  Server,
+  ShieldCheck,
 } from 'lucide-react'
 
-import { getAuthSectionNavItems } from '@/features/system-settings/auth/sections'
-import { getBillingSectionNavItems } from '@/features/system-settings/billing/sections'
-import { getContentSectionNavItems } from '@/features/system-settings/content/sections'
-import { getModelsSectionNavItems } from '@/features/system-settings/models/sections'
-import { getOperationsSectionNavItems } from '@/features/system-settings/operations/sections'
-import { getPolicySectionNavItems } from '@/features/system-settings/request-policies/sections'
-import { getSecuritySectionNavItems } from '@/features/system-settings/security/sections'
-import { getSiteSectionNavItems } from '@/features/system-settings/site/sections'
+import { SETTINGS_PAGES, settingsUrl } from '@/features/system-settings/pages'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
-import type { NavGroup, SidebarBadges, SidebarView } from '../types'
+import type { NavGroup, SidebarView } from '../types'
 
-/**
- * Sidebar nav groups for the System Settings nested view.
- *
- * Kept as a single group because the workspace title in the sidebar
- * header already provides top-level context — the inner group label
- * scopes the items as "administration" actions.
- */
-function getSystemSettingsNavGroups(
-  t: TFunction,
-  badges: SidebarBadges
-): NavGroup[] {
+const PAGE_ICONS: Record<
+  (typeof SETTINGS_PAGES)[number]['id'],
+  React.ElementType
+> = {
+  site: Info,
+  menus: Menu,
+  announcements: Megaphone,
+  'api-and-faq': BookOpen,
+  email: Mail,
+  'sign-in': LogIn,
+  payments: CreditCard,
+  promotions: Gift,
+  'billing-rules': Calculator,
+  reliability: RotateCw,
+  limits: Gauge,
+  filtering: ShieldCheck,
+  'model-compatibility': Bot,
+  logs: ScrollText,
+  'canvas-and-drawing': Palette,
+  server: Server,
+}
+
+/** One heading per kind of setting, with every page visible underneath. */
+function getSystemSettingsNavGroups(t: TFunction): NavGroup[] {
   const role = useAuthStore.getState().auth.user?.role ?? 0
   if (role !== ROLE.SUPER_ADMIN) return []
-  return [
-    {
-      id: 'system-administration',
-      title: t('System Administration'),
-      items: [
-        {
-          title: t('Site & Branding'),
-          icon: Settings,
-          items: getSiteSectionNavItems(t),
-        },
-        {
-          title: t('Authentication'),
-          icon: Shield,
-          items: getAuthSectionNavItems(t),
-        },
-        {
-          title: t('Billing & Payment'),
-          icon: CreditCard,
-          badge: badges.modelPricing,
-          items: getBillingSectionNavItems(t, {
-            'model-pricing': badges.modelPricing,
-          }),
-        },
-        {
-          title: t('Models'),
-          icon: Box,
-          items: getModelsSectionNavItems(t),
-        },
-        {
-          title: t('Request policies'),
-          icon: Route,
-          items: getPolicySectionNavItems(t),
-        },
-        {
-          title: t('Security & Limits'),
-          icon: ShieldAlert,
-          items: getSecuritySectionNavItems(t),
-        },
-        {
-          title: t('Console Content'),
-          icon: Layout,
-          items: getContentSectionNavItems(t),
-        },
-        {
-          title: t('Operations'),
-          icon: Wrench,
-          items: getOperationsSectionNavItems(t),
-        },
-      ],
-    },
-  ]
+  const headings = [...new Set(SETTINGS_PAGES.map((page) => page.group))]
+  return headings.map((heading) => ({
+    id: `settings-${heading}`,
+    title: t(heading),
+    items: SETTINGS_PAGES.filter((page) => page.group === heading).map(
+      (page) => ({
+        title: t(page.titleKey),
+        url: settingsUrl(page.blocks[0].address),
+        activeUrls: page.blocks.map((block) => settingsUrl(block.address)),
+        icon: PAGE_ICONS[page.id],
+      })
+    ),
+  }))
 }
 
 /**

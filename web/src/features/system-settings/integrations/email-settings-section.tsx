@@ -37,16 +37,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Switch } from '@/components/ui/switch'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { parseQuotaFromDollars, quotaUnitsToDollars } from '@/lib/format'
-import { handleServerError } from '@/lib/handle-server-error'
 
 import {
   SettingsControlChildren,
   SettingsControlGroup,
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
@@ -220,27 +218,28 @@ export function EmailSettingsSection({
       updates.push({ key: 'EmailProvider', value: values.EmailProvider })
     }
 
-    try {
-      for (const update of updates) {
-        await updateOption.mutateAsync(update)
-        if (update.key === 'ResendApiKey') {
-          form.setValue('ResendKeyConfigured', true)
-        }
-      }
-      form.setValue('ResendApiKey', '')
-    } catch (error) {
-      handleServerError(error)
+    for (const update of updates) {
+      await updateOption.mutateAsync(update)
     }
+    // Saved keys never stay in the page.
+    form.reset({
+      ...values,
+      SMTPToken: '',
+      ResendApiKey: '',
+      ResendKeyConfigured:
+        values.ResendKeyConfigured || values.ResendApiKey.trim() !== '',
+    })
   }
 
   return (
     <SettingsSection title={t('Email & Notifications')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)} autoComplete='off'>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={isSaving}
-          />
+        <SettingsSaveForm
+          form={form}
+          onSubmit={onSubmit}
+          tracksSavedValues
+          autoComplete='off'
+        >
           <FormField
             control={form.control}
             name='EmailProvider'
@@ -636,7 +635,7 @@ export function EmailSettingsSection({
               </SettingsControlChildren>
             )}
           </SettingsControlGroup>
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { Toaster } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -27,17 +26,18 @@ import '@/extensions/bootstrap'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { AccountPoolSection } from '../account-pool-section'
 
 function Settings() {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
+    <SettingsPageFixture>
       <AccountPoolSection />
       <Toaster />
-    </SettingsPageProvider>
+    </SettingsPageFixture>
   )
 }
 
@@ -83,12 +83,12 @@ test('root explicitly saves the accessible default-off switch without changing u
     'account-pool-enabled-description'
   )
   expect(toggle).toHaveClass('shrink-0')
-  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+  expect(saveBar()).not.toBeInTheDocument()
   toggle.focus()
   await user.keyboard(' ')
   expect(toggle).toBeChecked()
   expect(put).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(put).toHaveBeenCalledExactlyOnceWith('/api/option/', {
       key: 'AccountPoolEnabled',
@@ -116,7 +116,7 @@ test('saving disabled state removes old pool cache and updates navigation status
   await user.click(
     await screen.findByRole('switch', { name: 'Enable account pool page' })
   )
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(client.getQueryData(['status'])).toMatchObject({
       ...otherCapabilities,
@@ -138,7 +138,7 @@ test('failed save reports the error without changing the effective flag or clear
   await user.click(
     await screen.findByRole('switch', { name: 'Enable account pool page' })
   )
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Saving is unavailable')).toBeVisible()
   expect(screen.getByRole('switch')).toBeChecked()
   expect(client.getQueryData(['status'])).toMatchObject({
@@ -156,7 +156,7 @@ test.each([1, 5, 10])(
     renderSettings(false, role)
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Save Changes' })
+      screen.queryByRole('button', { name: 'Save' })
     ).not.toBeInTheDocument()
     expect(put).not.toHaveBeenCalled()
   }
@@ -187,9 +187,10 @@ test('a pending save disables both the switch and save action against repeated c
   await user.click(
     await screen.findByRole('switch', { name: 'Enable account pool page' })
   )
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('switch')).toHaveAttribute('aria-disabled', 'true')
-  const save = screen.getByRole('button', { name: 'Saving...' })
+  const save = screen.getByRole('button', { name: 'Save' })
+  expect(saveBar()).toHaveTextContent('Saving...')
   expect(save).toBeDisabled()
   await user.click(save)
   expect(put).toHaveBeenCalledTimes(1)
@@ -239,7 +240,7 @@ test('saving disabled state removes already open diagnostic node details', async
   )
   expect(await screen.findByText('42')).toBeVisible()
   await user.click(screen.getByRole('switch'))
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Setting updated successfully')).toBeVisible()
   await waitFor(() => expect(screen.queryByText('42')).not.toBeInTheDocument())
 })

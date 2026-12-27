@@ -18,11 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ReactNode } from 'react'
 
+import type { SettingsSectionId } from '../pages'
 import { ChannelHealthSection } from './channel-health-section'
 import type { RequestPolicySettings } from './defaults'
 import { RequestChecksSection } from './request-checks-section'
 import { RoutingPolicySection } from './routing-section'
-import type { PolicySectionId } from './sections'
+
+type PolicySectionId = SettingsSectionId<'request-policies'>
 
 const POLICY_CONTENT: Record<
   PolicySectionId,

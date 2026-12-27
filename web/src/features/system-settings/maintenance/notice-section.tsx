@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
@@ -33,9 +32,9 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 
 import { AnnouncementEditorTools } from '../components/announcement-editor-tools'
-import { SettingsForm } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const noticeSchema = z.object({
@@ -58,9 +57,7 @@ export function NoticeSection({ defaultValue }: NoticeSectionProps) {
     },
   })
 
-  useEffect(() => {
-    form.reset({ Notice: defaultValue ?? '' })
-  }, [defaultValue, form])
+  useResetForm(form, { Notice: defaultValue ?? '' })
 
   const onSubmit = async (values: NoticeFormValues) => {
     const normalized = values.Notice ?? ''
@@ -76,12 +73,7 @@ export function NoticeSection({ defaultValue }: NoticeSectionProps) {
   return (
     <SettingsSection title={t('System Notice')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-            saveLabel='Save notice'
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
             control={form.control}
             name='Notice'
@@ -105,7 +97,7 @@ export function NoticeSection({ defaultValue }: NoticeSectionProps) {
               </FormItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

@@ -20,13 +20,15 @@ import type { ReactNode } from 'react'
 
 import { SettingsSubsection } from '../components/settings-subsection'
 import { NoticeSection } from '../maintenance/notice-section'
+import type { SettingsSectionId } from '../pages'
 import type { ContentSettings } from '../types'
 import { AnnouncementsSection } from './announcements-section'
 import { ApiInfoSection } from './api-info-section'
 import { DrawingSettingsSection } from './drawing-settings-section'
 import { FAQSection } from './faq-section'
-import type { ContentSectionId } from './sections'
 import { UptimeKumaSection } from './uptime-kuma-section'
+
+type ContentSectionId = SettingsSectionId<'content'>
 
 const CONTENT_CONTENT: Record<
   ContentSectionId,

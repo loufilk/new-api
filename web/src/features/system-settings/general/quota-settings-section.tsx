@@ -18,12 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import i18next from 'i18next'
-import type { ChangeEvent } from 'react'
 import type { Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Form,
   FormControl,
@@ -36,23 +34,18 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
-import { FormDirtyIndicator } from '../components/form-dirty-indicator'
-import { FormNavigationGuard } from '../components/form-navigation-guard'
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
   SettingsFormGrid,
   SettingsFormGridItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { useSettingsForm } from '../hooks/use-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const quotaSchema = z.object({
-  AffiliateRewardEnabled: z.boolean(),
-  AffiliateRewardRate: z.coerce.number().min(0).max(1),
   TopUpLink: z.string(),
   quota_setting: z.object({
     enable_free_model_pre_consume: z.boolean(),
@@ -71,7 +64,6 @@ const quotaSchema = z.object({
 })
 
 type QuotaFormValues = z.infer<typeof quotaSchema>
-type QuotaInputValue = number | ''
 
 type QuotaSettingsSectionProps = {
   defaultValues: QuotaFormValues
@@ -82,53 +74,29 @@ export function QuotaSettingsSection({
 }: QuotaSettingsSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
-  const handleNumberChange =
-    (onChange: (value: QuotaInputValue) => void) =>
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const value = event.currentTarget.valueAsNumber
-      onChange(Number.isNaN(value) ? '' : value)
-    }
 
-  const { form, handleSubmit, isDirty, isSubmitting } =
-    useSettingsForm<QuotaFormValues>({
-      resolver: zodResolver(quotaSchema) as Resolver<
-        QuotaFormValues,
-        unknown,
-        QuotaFormValues
-      >,
-      defaultValues,
-      onSubmit: async (_data, changedFields) => {
-        for (const [key, value] of Object.entries(changedFields)) {
-          await updateOption.mutateAsync({
-            key,
-            value: value as string | number | boolean,
-          })
-        }
-      },
-    })
+  const { form, submit } = useSettingsForm<QuotaFormValues>({
+    resolver: zodResolver(quotaSchema) as Resolver<
+      QuotaFormValues,
+      unknown,
+      QuotaFormValues
+    >,
+    defaultValues,
+    onSubmit: async (_data, changedFields) => {
+      for (const [key, value] of Object.entries(changedFields)) {
+        await updateOption.mutateAsync({
+          key,
+          value: value as string | number | boolean,
+        })
+      }
+    },
+  })
 
   return (
-    <SettingsSection title={t('Quota Settings')}>
-      <FormNavigationGuard when={isDirty} />
-
+    <SettingsSection title={t('Billing rules')}>
       <Form {...form}>
-        <SettingsForm onSubmit={handleSubmit}>
-          <SettingsPageFormActions
-            onSave={handleSubmit}
-            isSaving={updateOption.isPending || isSubmitting}
-          />
-          <FormDirtyIndicator isDirty={isDirty} />
+        <SettingsSaveForm form={form} onSubmit={submit} tracksSavedValues>
           <SettingsFormGrid>
-            <SettingsFormGridItem span='full'>
-              <Alert>
-                <AlertDescription>
-                  {t(
-                    'Only new accounts created through LinuxDO receive a one-time $3 signup bonus. Repeat logins and linking existing accounts do not qualify.'
-                  )}
-                </AlertDescription>
-              </Alert>
-            </SettingsFormGridItem>
-
             <FormField
               control={form.control}
               name='quota_setting.trust_quota_usd'
@@ -189,58 +157,6 @@ export function QuotaSettingsSection({
               )}
             />
 
-            <FormField
-              control={form.control}
-              name='AffiliateRewardEnabled'
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Referral Rewards')}</FormLabel>
-                    <FormDescription>
-                      {t(
-                        'Reward inviters when referred users complete their first three online balance top-ups'
-                      )}
-                    </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name='AffiliateRewardRate'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Referral Reward Rate')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      max={1}
-                      step={0.001}
-                      value={field.value ?? ''}
-                      onChange={handleNumberChange(field.onChange)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Share of each qualifying online balance top-up credited as a pending referral reward'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
             <SettingsFormGridItem span='full'>
               <FormField
                 control={form.control}
@@ -287,7 +203,7 @@ export function QuotaSettingsSection({
               )}
             />
           </SettingsFormGrid>
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

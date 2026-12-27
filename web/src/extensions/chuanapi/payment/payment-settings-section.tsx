@@ -20,7 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Code2, Eye, ShieldAlert } from 'lucide-react'
 import * as React from 'react'
-import { useForm, type Resolver } from 'react-hook-form'
+import { useWatch, useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -57,12 +57,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { confirmPaymentCompliance } from '@/features/system-settings/api'
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '@/features/system-settings/components/settings-form-layout'
-import { SettingsPageFormActions } from '@/features/system-settings/components/settings-page-context'
+import { SettingsSaveForm } from '@/features/system-settings/components/settings-save'
 import { SettingsSection } from '@/features/system-settings/components/settings-section'
+import { syncSettingsFormDefaults } from '@/features/system-settings/hooks/use-reset-form'
 import { useUpdateOption } from '@/features/system-settings/hooks/use-update-option'
 import { AmountDiscountVisualEditor } from '@/features/system-settings/integrations/amount-discount-visual-editor'
 import { AmountOptionsVisualEditor } from '@/features/system-settings/integrations/amount-options-visual-editor'
@@ -80,6 +80,7 @@ import { cn } from '@/lib/utils'
 import { getPaymentErrorTranslation } from '../wallet/lib/payment'
 import { PaymentMethodsVisualEditor } from './payment-methods-visual-editor'
 import { UsdtSettingsSection } from './usdt-settings-section'
+import { usePaymentDraft } from './use-payment-draft'
 import { saveWaffoPancakeConfig } from './waffo-pancake-api'
 import {
   WaffoPancakeSettingsSection,
@@ -262,32 +263,15 @@ export function PaymentSettingsSection({
   const [creemProductsVisualMode, setCreemProductsVisualMode] =
     React.useState(true)
   const [showComplianceDialog, setShowComplianceDialog] = React.useState(false)
-  const [waffoPayMethods, setWaffoPayMethods] = React.useState<PayMethod[]>(
-    () => parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods)
+  const methods = usePaymentDraft(
+    parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods)
   )
-  const [waffoPancakeSelection, setWaffoPancakeSelection] =
-    React.useState<WaffoPancakeBinding>({
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    })
-  const [waffoPancakeSavedBinding, setWaffoPancakeSavedBinding] =
-    React.useState<WaffoPancakeBinding>({
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    })
-
-  React.useEffect(() => {
-    setWaffoPayMethods(parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods))
-  }, [waffoDefaultValues.WaffoPayMethods])
-
-  React.useEffect(() => {
-    const nextBinding = {
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    }
-    setWaffoPancakeSelection(nextBinding)
-    setWaffoPancakeSavedBinding(nextBinding)
-  }, [waffoPancakeProvisionedProductID, waffoPancakeProvisionedStoreID])
+  const binding = usePaymentDraft<WaffoPancakeBinding>({
+    storeID: waffoPancakeProvisionedStoreID ?? '',
+    productID: waffoPancakeProvisionedProductID ?? '',
+  })
+  const waffoPayMethods = methods.value
+  const waffoPancakeSelection = binding.value
 
   const complianceStatements = React.useMemo(
     () => [
@@ -375,8 +359,6 @@ export function PaymentSettingsSection({
     },
   })
 
-  const { isSubmitting } = form.formState
-
   const setPaymentValue = React.useCallback(
     (
       key: keyof PaymentFormValues,
@@ -423,7 +405,7 @@ export function PaymentSettingsSection({
   React.useEffect(() => {
     const parsedDefaults = JSON.parse(defaultsSignature) as PaymentFormValues
     initialRef.current = parsedDefaults
-    form.reset({
+    syncSettingsFormDefaults(form, {
       ...parsedDefaults,
       PayMethods: formatJsonForEditor(parsedDefaults.PayMethods),
       AmountOptions: formatJsonForEditor(parsedDefaults.AmountOptions),
@@ -519,9 +501,7 @@ export function PaymentSettingsSection({
       WaffoPrivateKey: initialRef.current.WaffoPrivateKey.trim(),
       WaffoSandboxApiKey: initialRef.current.WaffoSandboxApiKey.trim(),
       WaffoSandboxPrivateKey: initialRef.current.WaffoSandboxPrivateKey.trim(),
-      WaffoPayMethods: JSON.stringify(
-        parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods)
-      ),
+      WaffoPayMethods: JSON.stringify(methods.saved),
       WaffoPancakeMerchantID: initialRef.current.WaffoPancakeMerchantID.trim(),
       WaffoPancakePrivateKey: initialRef.current.WaffoPancakePrivateKey.trim(),
       WaffoPancakeEnvironment: initialRef.current.WaffoPancakeEnvironment,
@@ -773,31 +753,31 @@ export function PaymentSettingsSection({
       sanitized.WaffoPancakePrivateKey.length > 0 ||
       sanitized.WaffoPancakeEnvironment !== initial.WaffoPancakeEnvironment ||
       sanitized.WaffoPancakeReturnURL !== initial.WaffoPancakeReturnURL ||
-      waffoPancakeSelection.storeID !== waffoPancakeSavedBinding.storeID ||
-      waffoPancakeSelection.productID !== waffoPancakeSavedBinding.productID
+      binding.changed
 
     if (updates.length === 0 && !hasWaffoPancakeChanges) {
       toast.info(t('No changes to save'))
       return
     }
 
+    if (hasWaffoPancakeChanges) {
+      if (!sanitized.WaffoPancakeMerchantID) {
+        toast.error(t('Merchant ID is required'))
+        return false
+      }
+      if (!waffoPancakeSelection.storeID || !waffoPancakeSelection.productID) {
+        toast.error(
+          t('Pick or create both a store and a product before saving.')
+        )
+        return false
+      }
+    }
+
     for (const update of updates) {
       await updateOption.mutateAsync(update)
+      if (update.key === 'WaffoPayMethods') methods.acknowledge(waffoPayMethods)
     }
-
-    if (!hasWaffoPancakeChanges) {
-      return
-    }
-
-    if (!sanitized.WaffoPancakeMerchantID) {
-      toast.error(t('Merchant ID is required'))
-      return
-    }
-
-    if (!waffoPancakeSelection.storeID || !waffoPancakeSelection.productID) {
-      toast.error(t('Pick or create both a store and a product before saving.'))
-      return
-    }
+    if (!hasWaffoPancakeChanges) return
 
     try {
       const body = await saveWaffoPancakeConfig({
@@ -819,8 +799,7 @@ export function PaymentSettingsSection({
           storeID: saved.store_id,
           productID: saved.product_id,
         }
-        setWaffoPancakeSavedBinding(savedBinding)
-        setWaffoPancakeSelection(savedBinding)
+        binding.acknowledge(savedBinding)
         queryClient.invalidateQueries({ queryKey: ['system-options'] })
         toast.success(t('Waffo Pancake settings saved'))
         return
@@ -842,9 +821,13 @@ export function PaymentSettingsSection({
         }`
       )
     }
+    return false
   }
 
-  const currentFormValues = form.watch()
+  const currentFormValues = useWatch({
+    control: form.control,
+    compute: (values) => values,
+  })
   const waffoValues: WaffoSettingsValues = {
     WaffoEnabled: currentFormValues.WaffoEnabled,
     WaffoApiKey: currentFormValues.WaffoApiKey,
@@ -935,24 +918,26 @@ export function PaymentSettingsSection({
       />
 
       <Form {...form}>
-        <SettingsForm
-          onSubmit={form.handleSubmit(onSubmit)}
+        <SettingsSaveForm
+          form={form}
+          onSubmit={onSubmit}
+          otherChanges={Number(methods.changed) + Number(binding.changed)}
+          onDiscard={() => {
+            form.reset()
+            methods.discard()
+            binding.discard()
+          }}
           className={cn(
             'gap-y-8',
             !complianceConfirmed && 'pointer-events-none opacity-40'
           )}
           data-no-autosubmit='true'
         >
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending || isSubmitting}
-            saveLabel='Save all settings'
-          />
           <Tabs defaultValue='general' className='min-w-0'>
             <div className='overflow-x-auto pb-1'>
               <TabsList className='grid min-w-[44rem] grid-cols-6'>
                 <TabsTrigger value='general'>{t('General')}</TabsTrigger>
-                <TabsTrigger value='epay'>Epay</TabsTrigger>
+                <TabsTrigger value='epay'>{t('Epay')}</TabsTrigger>
                 <TabsTrigger value='stripe'>{t('Stripe')}</TabsTrigger>
                 <TabsTrigger value='creem'>Creem</TabsTrigger>
                 <TabsTrigger value='waffo-pancake'>Waffo Pancake</TabsTrigger>
@@ -1773,8 +1758,8 @@ export function PaymentSettingsSection({
                 values={waffoPancakeValues}
                 onValueChange={setWaffoPancakeValue}
                 selectedBinding={waffoPancakeSelection}
-                savedBinding={waffoPancakeSavedBinding}
-                onSelectedBindingChange={setWaffoPancakeSelection}
+                savedBinding={binding.saved}
+                onSelectedBindingChange={binding.change}
               />
             </TabsContent>
 
@@ -1783,11 +1768,11 @@ export function PaymentSettingsSection({
                 values={waffoValues}
                 onValueChange={setWaffoValue}
                 payMethods={waffoPayMethods}
-                onPayMethodsChange={setWaffoPayMethods}
+                onPayMethodsChange={methods.change}
               />
             </TabsContent>
           </Tabs>
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
       <UsdtSettingsSection complianceConfirmed={complianceConfirmed} />
     </SettingsSection>

@@ -16,10 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SettingsPage } from '../components/settings-page'
+import { SettingsArea } from '../components/settings-area'
+import type { SettingsSectionId } from '../pages'
 import type { SiteSettings } from '../types'
-import { getSiteSectionContent } from './section-registry.tsx'
-import { SITE_DEFAULT_SECTION, getSiteSectionMeta } from './sections'
+import { getSiteSectionContent } from './section-registry'
 
 const defaultSiteSettings: SiteSettings = {
   SystemName: 'New API',
@@ -36,14 +36,15 @@ const defaultSiteSettings: SiteSettings = {
   SidebarModulesAdmin: '',
 }
 
-export function SiteSettings() {
+export function SiteSettings(props: { section: string }) {
   return (
-    <SettingsPage
-      routePath='/_authenticated/system-settings/site/$section'
-      defaultSettings={defaultSiteSettings}
-      defaultSection={SITE_DEFAULT_SECTION}
-      getSectionContent={getSiteSectionContent}
-      getSectionMeta={getSiteSectionMeta}
-    />
+    <SettingsArea defaultSettings={defaultSiteSettings}>
+      {(settings) =>
+        getSiteSectionContent(
+          props.section as SettingsSectionId<'site'>,
+          settings
+        )
+      }
+    </SettingsArea>
   )
 }

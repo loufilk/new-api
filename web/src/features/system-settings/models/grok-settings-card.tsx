@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useRef } from 'react'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -36,12 +36,12 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 
@@ -109,7 +109,7 @@ export function GrokSettingsCard(props: Props) {
     if (serialized === baselineSerializedRef.current) return
     baselineRef.current = props.defaultValues
     baselineSerializedRef.current = serialized
-    form.reset(buildFormDefaults(props.defaultValues))
+    syncSettingsFormDefaults(form, buildFormDefaults(props.defaultValues))
   }, [props.defaultValues, form])
 
   const onSubmit = async (values: GrokFormValues) => {
@@ -135,16 +135,15 @@ export function GrokSettingsCard(props: Props) {
     form.reset(buildFormDefaults(normalized))
   }
 
-  const enabled = form.watch('grok.violation_deduction_enabled')
+  const enabled = useWatch({
+    control: form.control,
+    name: 'grok.violation_deduction_enabled',
+  })
 
   return (
     <SettingsSection title={t('Grok Settings')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit} tracksSavedValues>
           <FormField
             control={form.control}
             name='grok.violation_deduction_enabled'
@@ -200,7 +199,7 @@ export function GrokSettingsCard(props: Props) {
               </FormItem>
             )}
           />
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

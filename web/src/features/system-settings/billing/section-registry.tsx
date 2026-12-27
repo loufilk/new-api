@@ -22,40 +22,30 @@ import { extensionPaymentSettingsSection } from '@/extensions'
 import { parseCurrencyDisplayType } from '@/lib/currency'
 
 import { CheckinSettingsSection } from '../general/checkin-settings-section'
+import { InvitationSettingsSection } from '../general/invitation-settings-section'
 import { PricingSection } from '../general/pricing-section'
 import { QuotaSettingsSection } from '../general/quota-settings-section'
-import { GroupsSettings } from '../groups'
-import { RatioSettingsCard } from '../models/ratio-settings-card'
+import type { SettingsSectionId } from '../pages'
 import type { BillingSettings } from '../types'
-import type { BillingSectionId } from './sections'
-import { SpeedBillingPanel } from './speed-billing'
 
-const getModelDefaults = (settings: BillingSettings) => ({
-  ModelPrice: settings.ModelPrice,
-  ModelRatio: settings.ModelRatio,
-  CacheRatio: settings.CacheRatio,
-  CreateCacheRatio: settings.CreateCacheRatio,
-  CompletionRatio: settings.CompletionRatio,
-  ImageRatio: settings.ImageRatio,
-  AudioRatio: settings.AudioRatio,
-  AudioCompletionRatio: settings.AudioCompletionRatio,
-  ExposeRatioEnabled: settings.ExposeRatioEnabled,
-  BillingMode: settings['billing_setting.billing_mode'],
-  BillingExpr: settings['billing_setting.billing_expr'],
-  PluginBillingExpr: settings['billing_setting.plugin_billing_expr'],
-})
+type BillingSectionId = SettingsSectionId<'billing'>
 
 const BILLING_CONTENT: Record<
   BillingSectionId,
   (settings: BillingSettings) => ReactNode
 > = {
-  speed: (_settings) => <SpeedBillingPanel />,
+  invitation: (settings) => (
+    <InvitationSettingsSection
+      defaultValues={{
+        AffiliateRewardEnabled: settings.AffiliateRewardEnabled ?? false,
+        AffiliateRewardRate: settings.AffiliateRewardRate ?? 0.05,
+      }}
+    />
+  ),
 
   quota: (settings) => (
     <QuotaSettingsSection
       defaultValues={{
-        AffiliateRewardEnabled: settings.AffiliateRewardEnabled ?? false,
-        AffiliateRewardRate: settings.AffiliateRewardRate ?? 0.05,
         TopUpLink: settings.TopUpLink,
         quota_setting: {
           trust_quota_usd: settings['quota_setting.trust_quota_usd'],
@@ -84,27 +74,6 @@ const BILLING_CONTENT: Record<
           custom_currency_exchange_rate:
             settings['general_setting.custom_currency_exchange_rate'] ?? 1,
         },
-      }}
-    />
-  ),
-
-  'model-pricing': (settings) => (
-    <RatioSettingsCard
-      titleKey='Model Pricing'
-      modelDefaults={getModelDefaults(settings)}
-      toolPricesDefault={settings['tool_price_setting.prices']}
-      visibleTabs={['models', 'unset-models', 'tool-prices', 'upstream-sync']}
-    />
-  ),
-
-  'group-pricing': (settings) => (
-    <GroupsSettings
-      rules={{
-        GroupGroupRatio: settings.GroupGroupRatio,
-        'group_ratio_setting.group_special_usable_group':
-          settings['group_ratio_setting.group_special_usable_group'],
-        AutoGroups: settings.AutoGroups,
-        MaxTokenAutoGroups: String(settings.MaxTokenAutoGroups),
       }}
     />
   ),

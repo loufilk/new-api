@@ -19,14 +19,26 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AdminGroupNamesProvider } from '@/components/admin-group-names-provider'
 import { SectionPageLayout } from '@/components/layout'
+import { LoadingState } from '@/components/loading-state'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useModelPricingIssueBadge } from '@/features/system-settings/models/pricing-issues'
+import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { listDeployments } from './api'
 import { DeploymentAccessGuard } from './components/deployment-access-guard'
@@ -45,6 +57,12 @@ import {
   MODELS_SECTION_IDS,
 } from './section-registry'
 
+const ModelPricingPanel = lazy(() =>
+  import('@/features/system-settings/billing/model-pricing-panel').then(
+    (module) => ({ default: module.ModelPricingPanel })
+  )
+)
+
 const route = getRouteApi('/_authenticated/model-management/$section')
 
 const SECTION_META: Record<
@@ -55,6 +73,7 @@ const SECTION_META: Record<
     titleKey: 'Model management',
     tabKey: 'Models',
   },
+  pricing: { titleKey: 'Model Pricing', tabKey: 'Pricing' },
   vendors: { titleKey: 'Vendor management', tabKey: 'Vendors' },
   deployments: {
     titleKey: 'Deployments',
@@ -93,9 +112,25 @@ function ModelsContent() {
 
   const meta = SECTION_META[activeSection] ?? SECTION_META.metadata
 
-  let actions = <ModelsPrimaryButtons />
+  // Prices are part of what customers pay, so only the site owner sees them.
+  const isRoot = useAuthStore(
+    (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
+  )
+  const pricingIssues = useModelPricingIssueBadge()
+  const sections = MODELS_SECTION_IDS.filter(
+    (section) => section !== 'pricing' || isRoot
+  )
+
+  let actions: ReactNode = <ModelsPrimaryButtons />
   let content = <ModelsTable />
-  if (activeSection === 'vendors') {
+  if (activeSection === 'pricing') {
+    actions = null
+    content = (
+      <Suspense fallback={<LoadingState />}>
+        <ModelPricingPanel />
+      </Suspense>
+    )
+  } else if (activeSection === 'vendors') {
     actions = (
       <Button
         size='sm'
@@ -131,9 +166,12 @@ function ModelsContent() {
           <div className='flex h-full min-h-0 flex-col gap-4'>
             <Tabs value={activeSection} onValueChange={handleSectionChange}>
               <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
-                {MODELS_SECTION_IDS.map((section) => (
+                {sections.map((section) => (
                   <TabsTrigger key={section} value={section}>
                     {t(SECTION_META[section].tabKey)}
+                    {section === 'pricing' && pricingIssues && (
+                      <Badge variant='secondary'>{pricingIssues}</Badge>
+                    )}
                   </TabsTrigger>
                 ))}
               </TabsList>

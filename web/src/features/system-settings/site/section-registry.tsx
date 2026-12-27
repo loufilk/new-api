@@ -32,8 +32,10 @@ import {
 } from '../maintenance/config'
 import { HeaderNavigationSection } from '../maintenance/header-navigation-section'
 import { SidebarModulesSection } from '../maintenance/sidebar-modules-section'
+import type { SettingsSectionId } from '../pages'
 import type { SiteSettings } from '../types'
-import type { SiteSectionId } from './sections'
+
+type SiteSectionId = SettingsSectionId<'site'>
 
 const SITE_CONTENT: Record<
   SiteSectionId,

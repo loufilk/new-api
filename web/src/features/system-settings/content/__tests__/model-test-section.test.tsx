@@ -19,25 +19,25 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { Toaster } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '../../__tests__/settings-page-fixture'
 import { ModelTestSection } from '../model-test-section'
 import type { ModelTestSettings } from '../model-test-settings'
 
 function Settings() {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
+    <SettingsPageFixture>
       <ModelTestSection />
       <Toaster />
-    </SettingsPageProvider>
+    </SettingsPageFixture>
   )
 }
 function renderSettings(role = 10, overrides: Partial<ModelTestSettings> = {}) {
@@ -103,11 +103,11 @@ test.each([10, 100])(
       name: 'Enable model intelligence monitoring',
     })
     expect(toggle).not.toBeChecked()
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(saveBar()).not.toBeInTheDocument()
     toggle.focus()
     await user.keyboard(' ')
     expect(put).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith(
         '/api/model-tests/settings',
@@ -149,7 +149,7 @@ test('group and model selection enables automatic tests without token or budget 
   })
   expect(automatic).toHaveAttribute('aria-disabled', 'true')
   await user.click(screen.getByRole('button', { name: 'Add target' }))
-  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   await user.selectOptions(screen.getByLabelText('Group'), 'default')
   await user.selectOptions(screen.getByLabelText('Model'), 'gpt-test')
   expect(
@@ -166,7 +166,7 @@ test('group and model selection enables automatic tests without token or budget 
   expect(automatic).not.toHaveAttribute('aria-disabled', 'true')
   await user.click(automatic)
   expect(put).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith(
       '/api/model-tests/settings',
@@ -212,10 +212,10 @@ test('changing group clears the model and prevents saving stale selections', asy
   expect(
     screen.getByRole('option', { name: 'gpt-premium' })
   ).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Remove target' }))
   expect(screen.queryByLabelText('Group')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 })
 
 test('failed versioned save preserves the draft and reports the error', async () => {
@@ -228,7 +228,7 @@ test('failed versioned save preserves the draft and reports the error', async ()
       name: 'Enable model intelligence monitoring',
     })
   )
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(
     await screen.findByText('Settings changed; reload and try again')
   ).toBeVisible()
@@ -314,7 +314,7 @@ test('saving legacy pinned targets uses normal group routing without selecting a
     })
   )
   expect(screen.queryByLabelText('Channel')).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith(
       '/api/model-tests/settings',
@@ -354,9 +354,9 @@ test.each(['Enable target', 'Enable model intelligence monitoring'])(
     expect(screen.getByRole('switch', { name: switchName })).not.toBeChecked()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
     )
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(put).toHaveBeenCalledOnce())
     expect(put).toHaveBeenCalledWith(
       '/api/model-tests/settings',
@@ -375,7 +375,7 @@ test.each(['Enable target', 'Enable model intelligence monitoring'])(
     )
     await screen.findByText('Setting updated successfully')
     await user.click(screen.getByRole('switch', { name: switchName }))
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(put).toHaveBeenCalledOnce()
   }
 )

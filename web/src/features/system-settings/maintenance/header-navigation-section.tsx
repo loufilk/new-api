@@ -17,11 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { useMemo } from 'react'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
+import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
@@ -34,13 +35,14 @@ import { Switch } from '@/components/ui/switch'
 
 import {
   SettingsControlChildren,
-  SettingsForm,
   SettingsSwitchContent,
   SettingsControlGroup,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsPageActionsPortal } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   HEADER_NAV_DEFAULT,
@@ -112,9 +114,12 @@ export function HeaderNavigationSection({
     defaultValues: formDefaults,
   })
 
-  useEffect(() => {
-    form.reset(formDefaults)
-  }, [formDefaults, form])
+  useResetForm(form, formDefaults)
+  const [pricingEnabled, rankingsEnabled] = useWatch({
+    control: form.control,
+    name: ['pricingEnabled', 'rankingsEnabled'],
+  })
+  const moduleFlags = { pricingEnabled, rankingsEnabled }
 
   const onSubmit = async (values: HeaderNavFormValues) => {
     const payload: HeaderNavModulesConfig = {
@@ -148,7 +153,7 @@ export function HeaderNavigationSection({
   }
 
   const resetToDefault = () => {
-    form.reset(toFormValues(HEADER_NAV_DEFAULT))
+    form.reset(toFormValues(HEADER_NAV_DEFAULT), { keepDefaultValues: true })
   }
 
   const simpleModules: Array<{
@@ -219,14 +224,17 @@ export function HeaderNavigationSection({
   return (
     <SettingsSection title={t('Header navigation')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            onReset={resetToDefault}
-            isSaving={updateOption.isPending}
-            resetLabel='Reset to default'
-            saveLabel='Save navigation'
-          />
+        <SettingsSaveForm form={form} onSubmit={onSubmit}>
+          <SettingsPageActionsPortal>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={resetToDefault}
+            >
+              {t('Reset to default')}
+            </Button>
+          </SettingsPageActionsPortal>
           <div className='grid gap-4 md:grid-cols-2'>
             {simpleModules.map((module) => (
               <FormField
@@ -291,7 +299,7 @@ export function HeaderNavigationSection({
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={!form.watch(module.requireAuthDependsOn)}
+                            disabled={!moduleFlags[module.requireAuthDependsOn]}
                           />
                         </FormControl>
                         <FormMessage />
@@ -302,7 +310,7 @@ export function HeaderNavigationSection({
               </SettingsControlGroup>
             ))}
           </div>
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

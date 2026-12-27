@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -40,12 +40,12 @@ import { Switch } from '@/components/ui/switch'
 import { testDeploymentConnectionWithKey } from '@/features/models/api'
 
 import {
-  SettingsForm,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const schema = z.object({
@@ -75,8 +75,12 @@ export function IoNetDeploymentSettingsSection({
     },
   })
 
-  const { isDirty, isSubmitting } = form.formState
-  const enabled = form.watch('enabled')
+  useResetForm(form, {
+    enabled: defaultValues.enabled,
+    apiKey: defaultValues.apiKey ?? '',
+  })
+  const { isSubmitting } = form.formState
+  const enabled = useWatch({ control: form.control, name: 'enabled' })
 
   const [testState, setTestState] = useState<{
     loading: boolean
@@ -139,13 +143,12 @@ export function IoNetDeploymentSettingsSection({
   return (
     <SettingsSection title={t('io.net Deployments')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)} autoComplete='off'>
-          <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending || isSubmitting}
-            isSaveDisabled={!isDirty}
-            saveLabel='Save io.net settings'
-          />
+        <SettingsSaveForm
+          form={form}
+          onSubmit={onSubmit}
+          tracksSavedValues
+          autoComplete='off'
+        >
           <FormField
             control={form.control}
             name='enabled'
@@ -258,7 +261,7 @@ export function IoNetDeploymentSettingsSection({
               ) : null}
             </>
           ) : null}
-        </SettingsForm>
+        </SettingsSaveForm>
       </Form>
     </SettingsSection>
   )

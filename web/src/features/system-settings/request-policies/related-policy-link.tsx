@@ -36,8 +36,8 @@ export function RelatedPolicyLink(props: { section: 'routing' | 'health' }) {
   return (
     <Link
       className='text-primary ml-1 underline underline-offset-4'
-      to='/system-settings/request-policies/$section'
-      params={{ section: props.section }}
+      to='/system-settings/$area/$section'
+      params={{ area: 'request-policies', section: props.section }}
     >
       {t('Request policies')}
     </Link>

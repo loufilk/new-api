@@ -21,6 +21,10 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '@/features/system-settings/__tests__/settings-page-fixture'
 import { api } from '@/lib/api'
 
 import { UsdtSettingsSection } from '../usdt-settings-section'
@@ -51,7 +55,9 @@ function renderUsdt(
   })
   render(
     <QueryClientProvider client={client}>
-      <UsdtSettingsSection complianceConfirmed={options.compliance ?? true} />
+      <SettingsPageFixture>
+        <UsdtSettingsSection complianceConfirmed={options.compliance ?? true} />
+      </SettingsPageFixture>
     </QueryClientProvider>
   )
   return { user: userEvent.setup(), get }
@@ -78,9 +84,7 @@ describe('administrator USDT recharge settings', () => {
     expect(
       within(form).getByRole('textbox', { name: 'USDT-BSC bonus (%)' })
     ).toHaveValue('0.00')
-    expect(
-      within(form).getByRole('button', { name: 'Save USDT settings' })
-    ).toBeDisabled()
+    expect(saveBar()).not.toBeInTheDocument()
     expect(form.querySelector('input[type="password"]')).toBeNull()
   })
 
@@ -106,9 +110,8 @@ describe('administrator USDT recharge settings', () => {
     const bonus = form.getByRole('textbox', { name: 'USDT-POLYGON bonus (%)' })
     await user.clear(bonus)
     await user.type(bonus, '1.03')
-    const save = form.getByRole('button', { name: 'Save USDT settings' })
-    await user.click(save)
-    await waitFor(() => expect(save).toBeDisabled())
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
     expect(put).toHaveBeenCalledExactlyOnceWith('/api/option/usdt', expected)
   })
 
@@ -149,7 +152,7 @@ describe('administrator USDT recharge settings', () => {
       const input = form.getByRole('textbox', { name: label })
       await user.clear(input)
       await user.type(input, value)
-      await user.click(form.getByRole('button', { name: 'Save USDT settings' }))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
       expect(await form.findByText(message)).toBeVisible()
       expect(input).toHaveAttribute('aria-invalid', 'true')
       expect(put).not.toHaveBeenCalled()
@@ -162,7 +165,7 @@ describe('administrator USDT recharge settings', () => {
     await user.click(trigger())
     const form = within(await settings())
     await user.click(form.getByRole('switch', { name: 'Enable USDT recharge' }))
-    await user.click(form.getByRole('button', { name: 'Save USDT settings' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(
       await form.findByText('Enable at least one USDT network.')
     ).toBeVisible()
@@ -181,7 +184,7 @@ describe('administrator USDT recharge settings', () => {
     })
     await user.clear(minimum)
     await user.type(minimum, '22.50')
-    await user.click(form.getByRole('button', { name: 'Save USDT settings' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await form.findByRole('alert')).toHaveTextContent(
       'The policy changed.'
     )

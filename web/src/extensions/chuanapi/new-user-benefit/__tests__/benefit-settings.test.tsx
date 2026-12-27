@@ -32,11 +32,13 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { toast, Toaster } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { SettingsPageProvider } from '@/features/system-settings/components/settings-page-context'
+import {
+  saveBar,
+  SettingsPageFixture,
+} from '@/features/system-settings/__tests__/settings-page-fixture'
 import { api } from '@/lib/api'
 import { ledgerReasonLabelKey } from '@/lib/ledger-labels'
 import { createAppQueryClient } from '@/lib/query-client'
@@ -54,13 +56,11 @@ let config: NewUserBenefitConfig
 let clients: QueryClient[] = []
 
 function Settings() {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
+    <SettingsPageFixture>
       <NewUserBenefitSettings />
       <Toaster />
-    </SettingsPageProvider>
+    </SettingsPageFixture>
   )
 }
 
@@ -148,9 +148,7 @@ test('the defaults are disabled and a single save atomically submits amounts and
   fireEvent.change(screen.getByLabelText('Total credit (CNY)'), {
     target: { value: '2' },
   })
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
   expect(put).toHaveBeenCalledWith('/api/option/new-user-benefit', {
     enabled: true,
@@ -166,11 +164,7 @@ test('the defaults are disabled and a single save atomically submits amounts and
     total_bonus_budget_cny: '900.00',
     version: 1,
   })
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Save recharge benefit' })
-    ).toBeDisabled()
-  )
+  await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
 })
 
 test('limits and prices save together while reservation statistics remain read-only', async () => {
@@ -215,9 +209,7 @@ test('limits and prices save together while reservation statistics remain read-o
   fireEvent.change(screen.getByLabelText('Total bonus credit limit (CNY)'), {
     target: { value: '180' },
   })
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
   expect(put.mock.calls[0][1]).toEqual({
     enabled: false,
@@ -248,9 +240,7 @@ test.each([
   const { user } = renderSettings()
   const input = await screen.findByLabelText(label)
   fireEvent.change(input, { target: { value } })
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(
     await screen.findByText(`Enter a whole number from 1 to ${maximum}.`)
   ).toBeVisible()
@@ -267,9 +257,7 @@ test.each(['0', '900.001', '1000000.01'])(
       await screen.findByLabelText('Total bonus credit limit (CNY)'),
       { target: { value } }
     )
-    await user.click(
-      screen.getByRole('button', { name: 'Save recharge benefit' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(
       await screen.findByText(
         'Enter a CNY amount from 0.01 to 1,000,000.00 with at most two decimal places.'
@@ -290,7 +278,7 @@ test('missing Turnstile configuration blocks activation and links to existing bo
   expect(enabled).not.toBeChecked()
   expect(
     screen.getByRole('link', { name: 'Configure bot protection' })
-  ).toHaveAttribute('href', '/system-settings/auth/bot-protection')
+  ).toHaveAttribute('href', '/system-settings/auth/basic-auth')
   expect(
     screen.getByRole('region', { name: 'Benefit reservations' })
   ).toHaveTextContent('CN¥0.00')
@@ -309,9 +297,7 @@ test('an enabled offer can still be disabled after Turnstile becomes unavailable
   })
   expect(enabled).not.toHaveAttribute('aria-disabled', 'true')
   await user.click(enabled)
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
   expect(put.mock.calls[0][1]).toMatchObject({ enabled: false })
 })
@@ -323,9 +309,7 @@ test.each(['0', '-0.1', '0.001', 'NaN', 'Infinity', '1e3', '1000000.01', ''])(
     const { user } = renderSettings()
     const input = await screen.findByLabelText('Payment amount (CNY)')
     fireEvent.change(input, { target: { value } })
-    await user.click(
-      screen.getByRole('button', { name: 'Save recharge benefit' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(
       await screen.findByText(
         'Enter a CNY amount from 0.01 to 1,000,000.00 with at most two decimal places.'
@@ -341,9 +325,7 @@ test('the total credit includes the payment and cannot be lower', async () => {
   fireEvent.change(await screen.findByLabelText('Total credit (CNY)'), {
     target: { value: '0.09' },
   })
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(
     await screen.findByText('Total credit must be at least the payment amount.')
   ).toBeVisible()
@@ -363,17 +345,13 @@ test('a configuration conflict preserves edits and reload is an explicit action'
   const { user } = renderSettings()
   const input = await screen.findByLabelText('Payment amount (CNY)')
   fireEvent.change(input, { target: { value: '0.25' } })
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(
     await screen.findByText('Recharge benefit settings changed')
   ).toBeVisible()
   expect(input).toHaveValue('0.25')
   expect(errorToast).not.toHaveBeenCalled()
-  expect(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  ).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   vi.mocked(api.get).mockResolvedValue({
     data: {
       success: true,
@@ -615,9 +593,7 @@ test('turning off the human check permits activation without Turnstile and saves
   await user.click(
     screen.getByRole('switch', { name: 'Check payment identity' })
   )
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
   expect(put.mock.calls[0][1]).toMatchObject({
     enabled: true,
@@ -646,9 +622,7 @@ test('disabling the network limit clears invalid input as a save blocker and pre
     screen.getByRole('switch', { name: 'Limit orders per network' })
   )
   expect(limit).toBeDisabled()
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
   expect(put.mock.calls[0][1]).toMatchObject({
     network_limit_enabled: false,
@@ -741,9 +715,7 @@ test('an unavailable HTTPS Alipay gateway preserves policy edits and shows the s
   await user.click(
     screen.getByRole('switch', { name: 'Enable new user recharge benefit' })
   )
-  await user.click(
-    screen.getByRole('button', { name: 'Save recharge benefit' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(
     await screen.findByText(
       'New user benefit payment identity checks require an HTTPS Alipay gateway'

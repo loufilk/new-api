@@ -25,11 +25,10 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { SettingsPageProvider } from '@/features/system-settings/components/settings-page-context'
+import { SettingsPageFixture } from '@/features/system-settings/__tests__/settings-page-fixture'
 import { ModelPricingEditorPanel } from '@/features/system-settings/models/model-pricing-sheet'
 import { ModelRatioForm } from '@/features/system-settings/models/model-ratio-form'
 import { api } from '@/lib/api'
@@ -303,26 +302,19 @@ function PricingFormFixture(props: {
     PluginBillingExpr: '{}',
     ExposeRatioEnabled: false,
   }
-  const [actionsContainer, setActionsContainer] =
-    useState<HTMLDivElement | null>(null)
   const form = useForm({ defaultValues: values })
   return (
-    <>
-      <header>
-        <div ref={setActionsContainer} />
-      </header>
-      <SettingsPageProvider actionsContainer={actionsContainer}>
-        <ModelRatioForm
-          form={form}
-          savedValues={values}
-          variant={props.variant}
-          onSave={props.onSave}
-          onReset={() => undefined}
-          isSaving={false}
-          isResetting={false}
-        />
-      </SettingsPageProvider>
-    </>
+    <SettingsPageFixture>
+      <ModelRatioForm
+        form={form}
+        savedValues={values}
+        variant={props.variant}
+        onSave={props.onSave}
+        onReset={() => undefined}
+        isSaving={false}
+        isResetting={false}
+      />
+    </SettingsPageFixture>
   )
 }
 
@@ -357,10 +349,9 @@ it.each(['default', 'unset'] as const)(
     await waitFor(() => expect(client.isFetching()).toBe(0))
     if (variant === 'default') {
       const toggle = screen.getByRole('switch', { name: 'Expose ratio API' })
-      expect(screen.getByRole('banner')).toContainElement(toggle)
-      const help = within(screen.getByRole('banner')).getByRole('button', {
-        name: 'Learn more',
-      })
+      const row = toggle.closest<HTMLElement>('[data-slot="form-item"]')
+      if (!row) throw new Error('Switch row not found')
+      const help = within(row).getByRole('button', { name: 'Learn more' })
       await user.click(help)
       expect(screen.getByRole('dialog')).toHaveTextContent(
         'Allow clients to query configured prices via `/api/ratio`.'
@@ -399,7 +390,7 @@ it.each(['default', 'unset'] as const)(
     const region = screen.getByRole('region', { name: 'Edit model pricing' })
     const editor = region.closest('form')
     if (!editor) throw new Error('Pricing editor form not found')
-    // The page top bar has its own Save; this one is the editor's action bar.
+    // The save bar of the page has its own Save; this is the editor's.
     const button = within(editor).getByRole('button', {
       name: 'Save model prices',
     })

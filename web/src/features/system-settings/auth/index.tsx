@@ -16,14 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useParams } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
-
-import { SettingsPage, SettingsPageFrame } from '../components/settings-page'
+import { SettingsArea } from '../components/settings-area'
+import type { SettingsSectionId } from '../pages'
 import type { AuthSettings } from '../types'
 import { CanvasIntegrationPanel } from './canvas-integration'
-import { getAuthSectionContent } from './section-registry.tsx'
-import { AUTH_DEFAULT_SECTION, getAuthSectionMeta } from './sections'
+import { getAuthSectionContent } from './section-registry'
 
 const defaultAuthSettings: AuthSettings = {
   PasswordLoginEnabled: true,
@@ -78,25 +75,16 @@ const defaultAuthSettings: AuthSettings = {
   'passkey.attachment_preference': '',
 }
 
-export function AuthSettings() {
-  const { t } = useTranslation()
-  const { section } = useParams({
-    from: '/_authenticated/system-settings/auth/$section',
-  })
-  if (section === 'canvas') {
-    return (
-      <SettingsPageFrame title={t('Canvas subsite')}>
-        <CanvasIntegrationPanel />
-      </SettingsPageFrame>
-    )
-  }
+export function AuthSettings(props: { section: string }) {
+  if (props.section === 'canvas') return <CanvasIntegrationPanel />
   return (
-    <SettingsPage
-      routePath='/_authenticated/system-settings/auth/$section'
-      defaultSettings={defaultAuthSettings}
-      defaultSection={AUTH_DEFAULT_SECTION}
-      getSectionContent={getAuthSectionContent}
-      getSectionMeta={getAuthSectionMeta}
-    />
+    <SettingsArea defaultSettings={defaultAuthSettings}>
+      {(settings) =>
+        getAuthSectionContent(
+          props.section as SettingsSectionId<'auth'>,
+          settings
+        )
+      }
+    </SettingsArea>
   )
 }

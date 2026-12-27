@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
+import { saveBar } from '../../__tests__/settings-page-fixture'
 import { GroupRules } from '../group-rules'
 import {
   hasInvalidRules,
@@ -74,11 +75,11 @@ it('sends only the changed setting with the exact value it was based on', async 
     data: { success: true, data: { applied_options: {} } },
   })
   const { user } = renderSettings(
-    <GroupRules data={groupsData()} options={options} active />
+    <GroupRules data={groupsData()} options={options} />
   )
-  expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled()
+  expect(saveBar()).not.toBeInTheDocument()
   await user.click(screen.getAllByRole('button', { name: 'Delete rule 2' })[0])
-  await user.click(screen.getByRole('button', { name: 'Save rules' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/api/option/group-rename', {
       renames: [],
@@ -91,23 +92,23 @@ it('sends only the changed setting with the exact value it was based on', async 
 it('a refused save keeps the draft and its original baseline', async () => {
   const post = vi.spyOn(api, 'post').mockRejectedValue(conflict)
   const { user, rerender } = renderSettings(
-    <GroupRules data={groupsData()} options={options} active />
+    <GroupRules data={groupsData()} options={options} />
   )
   await user.click(screen.getAllByRole('button', { name: 'Delete rule 2' })[0])
-  await user.click(screen.getByRole('button', { name: 'Save rules' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(post).toHaveBeenCalledOnce())
 
   // The page reads the newer settings while the draft is still open.
   const newer = { ...options, GroupGroupRatio: '{"private":{"default":2}}' }
-  rerender(<GroupRules data={groupsData()} options={newer} active />)
+  rerender(<GroupRules data={groupsData()} options={newer} />)
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save rules' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   )
-  await user.click(screen.getByRole('button', { name: 'Save rules' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
   expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
 
-  await user.click(screen.getByRole('button', { name: 'Discard' }))
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
   expect(
     screen.getAllByRole('textbox', { name: 'Rate multiplier' })
   ).toHaveLength(1)
