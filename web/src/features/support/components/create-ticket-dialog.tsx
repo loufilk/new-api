@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -33,6 +33,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { useSupportImages } from '../hooks/use-support-images'
@@ -56,8 +57,13 @@ interface CreateTicketDialogProps {
 }
 
 export function CreateTicketDialog(props: CreateTicketDialogProps) {
+  const epoch = useAuthSessionEpoch()
+  if (!props.open) return null
+  return <CreateTicketForm key={epoch} {...props} />
+}
+
+function CreateTicketForm(props: CreateTicketDialogProps) {
   const { t } = useTranslation()
-  const userId = useAuthStore((state) => state.auth.user?.id)
   const accountEmail = useAuthStore((state) => state.auth.user?.email ?? '')
   const images = useSupportImages()
   const { get: requestId, reset: resetRequestId } = useSupportRequestId()
@@ -72,22 +78,10 @@ export function CreateTicketDialog(props: CreateTicketDialogProps) {
       contact_email: accountEmail,
     },
   })
-  const accountEmailRef = useRef(accountEmail)
-  accountEmailRef.current = accountEmail
   const { clear: clearImages } = images
-  useEffect(() => {
-    form.reset({
-      subject: '',
-      message: '',
-      category: 'api_model',
-      contact_email: accountEmailRef.current,
-    })
-    clearImages()
-    resetRequestId()
-  }, [form, props.open, userId, clearImages, resetRequestId])
 
   const busy = props.pending || localPending || form.formState.isSubmitting
-  const submit = form.handleSubmit(async (values) => {
+  const submit = async (values: CreateSupportTicketValues) => {
     if (submitting.current || props.pending) return
     submitting.current = true
     setLocalPending(true)
@@ -106,7 +100,7 @@ export function CreateTicketDialog(props: CreateTicketDialogProps) {
       submitting.current = false
       setLocalPending(false)
     }
-  })
+  }
 
   return (
     <Dialog
@@ -140,7 +134,10 @@ export function CreateTicketDialog(props: CreateTicketDialogProps) {
         </>
       }
     >
-      <form id='create-support-ticket-form' onSubmit={submit}>
+      <form
+        id='create-support-ticket-form'
+        onSubmit={(event) => void form.handleSubmit(submit)(event)}
+      >
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor='support-ticket-category'>

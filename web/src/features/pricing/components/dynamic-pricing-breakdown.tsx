@@ -365,7 +365,7 @@ export function DynamicPricingBreakdown({
       <section className={cn('min-w-0', !compact && 'py-4')}>
         {!compact && (
           <div className='mb-3 flex items-center gap-2'>
-            <span className='inline-flex size-6 items-center justify-center rounded-lg bg-foreground/[0.06] text-foreground/70'>
+            <span className='bg-foreground/[0.06] text-foreground/70 inline-flex size-6 items-center justify-center rounded-lg'>
               <TagIcon className='size-3.5' />
             </span>
             <div>
@@ -481,10 +481,12 @@ export function DynamicPricingBreakdown({
   const requestRuleKeyOccurrences = new Map<string, number>()
 
   return (
-    <section className={cn('min-w-0', !compact && !rulesOnly && 'py-3 sm:py-4')}>
+    <section
+      className={cn('min-w-0', !compact && !rulesOnly && 'py-3 sm:py-4')}
+    >
       {!compact && !usageSchema && !rulesOnly && (
         <div className='mb-3 flex items-start gap-2 sm:mb-4'>
-          <span className='mt-0.5 inline-flex size-6 items-center justify-center rounded-lg bg-foreground/[0.06] text-foreground/70'>
+          <span className='bg-foreground/[0.06] text-foreground/70 mt-0.5 inline-flex size-6 items-center justify-center rounded-lg'>
             <TagIcon className='size-3.5' />
           </span>
           <div>
@@ -542,9 +544,7 @@ export function DynamicPricingBreakdown({
                 >
                   <div className='mb-1.5 flex flex-wrap items-center gap-1.5'>
                     {!usageSchema && (
-                      <Badge
-                        variant='secondary'
-                      >
+                      <Badge variant='secondary'>
                         {tier.label || t('Default')}
                       </Badge>
                     )}
@@ -661,9 +661,7 @@ export function DynamicPricingBreakdown({
                     <>
                       <div className='flex flex-wrap items-center gap-1.5'>
                         {!usageSchema && (
-                          <Badge
-                            variant='secondary'
-                          >
+                          <Badge variant='secondary'>
                             {tier.label || t('Default')}
                           </Badge>
                         )}

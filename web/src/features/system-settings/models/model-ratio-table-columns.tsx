@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-
 import { Undo2 } from 'lucide-react'
 
 import { DataTableColumnHeader } from '@/components/data-table/core/column-header'

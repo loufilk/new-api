@@ -16,18 +16,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { Label } from '@/components/ui/label'
 import { extensionFlags } from '@/extensions'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { formatQuota, formatCompactNumber } from '@/lib/format'
-import { handleServerError } from '@/lib/handle-server-error'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getUserInfo } from '../../api'
-import type { UserInfo } from '../../types'
 
 interface UserInfoDialogProps {
   userId: number | null
@@ -50,33 +51,19 @@ export function UserInfoDialog({
   onOpenChange,
 }: UserInfoDialogProps) {
   const { t } = useTranslation()
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-
-  const fetchUserInfo = useCallback(
-    async (id: number) => {
-      setIsLoading(true)
-      try {
-        const result = await getUserInfo(id)
-        if (result.success) {
-          setUserInfo(result.data || null)
-        } else {
-          handleServerError(result, t('Failed to fetch user information'))
-        }
-      } catch (error) {
-        handleServerError(error, t('Failed to fetch user information'))
-      } finally {
-        setIsLoading(false)
-      }
+  const epoch = useAuthSessionEpoch()
+  const { data: userInfo, isLoading } = useQuery({
+    queryKey: ['usage-log-user', epoch, userId],
+    enabled: open && Boolean(userId),
+    queryFn: async () => {
+      if (!userId) return null
+      const result = await getUserInfo(userId)
+      return requireServerSuccess(result).data ?? null
     },
-    [t]
-  )
-
-  useEffect(() => {
-    if (open && userId) {
-      fetchUserInfo(userId)
-    }
-  }, [open, userId, fetchUserInfo])
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
 
   let dialogBody: ReactNode
   if (isLoading) {

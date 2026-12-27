@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useSecureVerification } from '@/features/auth/secure-verification'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
+import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
@@ -42,18 +44,32 @@ export function useChannelKeyDisclosure(
   const [isChannelKeyLoading, setIsChannelKeyLoading] = useState(false)
   const operation = useRef<AbortController | null>(null)
 
-  useEffect(() => {
+  const epoch = useAuthSessionEpoch()
+  const target = open ? channelId : null
+  const [lastTarget, setLastTarget] = useState({ target, epoch })
+  if (target !== lastTarget.target || epoch !== lastTarget.epoch) {
+    setLastTarget({ target, epoch })
     setDisclosedKey(null)
     setIsChannelKeyLoading(false)
-    return () => {
+  }
+  useEffect(
+    () => () => {
       operation.current?.abort()
       operation.current = null
       cancelVerification()
-    }
-  }, [open, channelId, cancelVerification])
+    },
+    [target, epoch, cancelVerification]
+  )
 
   const handleRevealKey = useCallback(async () => {
-    if (!channelId || !open || operation.current) return
+    if (
+      !channelId ||
+      !open ||
+      operation.current ||
+      epoch !== getAuthSessionEpoch()
+    ) {
+      return
+    }
     const current = new AbortController()
     operation.current = current
     try {
@@ -65,14 +81,22 @@ export function useChannelKeyDisclosure(
           'Use Passkey or 2FA to confirm your identity before revealing this channel key.'
         ),
       })
-      if (!proof || operation.current !== current) return
+      if (
+        !proof ||
+        operation.current !== current ||
+        epoch !== getAuthSessionEpoch()
+      ) {
+        return
+      }
       setIsChannelKeyLoading(true)
       const res = await getChannelKey(
         channelId,
         proof.proof_token,
         current.signal
       )
-      if (operation.current !== current) return
+      if (operation.current !== current || epoch !== getAuthSessionEpoch()) {
+        return
+      }
       if (!res.success) {
         throw createServerError(res, t('Failed to fetch channel key'))
       }
@@ -88,7 +112,7 @@ export function useChannelKeyDisclosure(
         setIsChannelKeyLoading(false)
       }
     }
-  }, [channelId, open, requestVerification, t])
+  }, [channelId, open, epoch, requestVerification, t])
 
   const channelKey =
     open && disclosedKey?.channelId === channelId ? disclosedKey.key : null

@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { updateUserSettings } from '../api'
 import { NotificationTab } from '../components/tabs/notification-tab'
@@ -63,6 +64,32 @@ function sentBody(put: { mock: { calls: unknown[][] } }): unknown {
 }
 
 describe('user settings saves across profile and security', () => {
+  it('does not copy the previous account settings into a new session after loading them', async () => {
+    const original = useAuthStore.getState().auth.user
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    vi.spyOn(api, 'get').mockImplementationOnce(async () => {
+      useAuthStore
+        .getState()
+        .auth.setUser({ id: 249, username: 'another', role: 1 } as NonNullable<
+          typeof original
+        >)
+      return {
+        data: {
+          success: true,
+          data: { ...profile, setting: JSON.stringify(settings) },
+        },
+      }
+    })
+    try {
+      const res = await updateUserSettings({ record_ip_log: false })
+      expect(put).not.toHaveBeenCalled()
+      expect(res.success).toBe(false)
+    } finally {
+      useAuthStore.getState().auth.setUser(original)
+    }
+  })
   it('disabling IP recording sends the latest complete notification settings', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({
       data: {

@@ -24,7 +24,6 @@ import {
   createContext,
   type ReactNode,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from 'react'
@@ -166,10 +165,11 @@ export const WebPreviewUrl = ({
   const { url, setUrl } = useWebPreview()
   const [inputValue, setInputValue] = useState(url)
 
-  // Sync input value with context URL when it changes externally
-  useEffect(() => {
+  const [lastUrl, setLastUrl] = useState(url)
+  if (url !== lastUrl) {
+    setLastUrl(url)
     setInputValue(url)
-  }, [url])
+  }
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setInputValue(event.target.value)

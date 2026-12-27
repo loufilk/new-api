@@ -36,10 +36,7 @@ function SessionRecovery(props: { retryAt: number }) {
   const [now, setNow] = useState(Date.now)
   const remaining = Math.max(0, Math.ceil((props.retryAt - now) / 1000))
   useEffect(() => {
-    if (props.retryAt <= Date.now()) {
-      setNow(Date.now())
-      return
-    }
+    if (props.retryAt <= now) return
     // Compare against the real deadline: a backgrounded tab may skip ticks.
     const timer = window.setInterval(() => {
       const current = Date.now()
@@ -47,7 +44,7 @@ function SessionRecovery(props: { retryAt: number }) {
       if (current >= props.retryAt) window.clearInterval(timer)
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [props.retryAt])
+  }, [props.retryAt, now])
 
   return (
     <main>
@@ -74,7 +71,12 @@ function SessionRecovery(props: { retryAt: number }) {
 
 export function SessionRecoveryError(props: ErrorComponentProps) {
   if (props.error instanceof AuthRefreshUnavailable) {
-    return <SessionRecovery retryAt={props.error.retryAt} />
+    return (
+      <SessionRecovery
+        key={props.error.retryAt}
+        retryAt={props.error.retryAt}
+      />
+    )
   }
   return <GeneralError error={props.error} />
 }

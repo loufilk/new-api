@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -50,14 +50,23 @@ type EditTagDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
-export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
-  const { t } = useTranslation()
+export function EditTagDialog(props: EditTagDialogProps) {
   const { currentTag } = useChannels()
+  if (!props.open || !currentTag) return null
+  return <TagEditor key={currentTag} {...props} currentTag={currentTag} />
+}
+
+function TagEditor({
+  open,
+  onOpenChange,
+  currentTag,
+}: EditTagDialogProps & { currentTag: string }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   // Form state
-  const [newTag, setNewTag] = useState('')
-  const [selectedModels, setSelectedModels] = useState<string[]>([])
+  const [newTag, setNewTag] = useState(currentTag)
+  const [modelDraft, setSelectedModels] = useState<string[]>()
   const [customModel, setCustomModel] = useState('')
   const [modelMapping, setModelMapping] = useState('')
   const [selectedGroups, setSelectedGroups] = useState<string[]>([])
@@ -66,10 +75,7 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
   // Fetch tag models
   const { data: tagModelsData, isLoading: isLoadingTagModels } = useQuery({
     queryKey: ['tag-models', currentTag],
-    queryFn: async () =>
-      requireServerSuccess(
-        await (currentTag ? getTagModels(currentTag) : null)
-      ),
+    queryFn: async () => requireServerSuccess(await getTagModels(currentTag)),
     enabled: open && !!currentTag,
   })
 
@@ -91,23 +97,9 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
     allModelsData?.data?.map((m) => m.id).filter(Boolean) || []
   const availableGroups = groupsData?.data || []
 
-  // Initialize form when tag changes
-  useEffect(() => {
-    if (open && currentTag) {
-      setNewTag(currentTag)
-      setModelMapping('')
-      setSelectedGroups([])
-      setCustomModel('')
-
-      // Load tag models
-      if (tagModelsData?.data) {
-        const models = tagModelsData.data.split(',').filter(Boolean)
-        setSelectedModels(models)
-      } else {
-        setSelectedModels([])
-      }
-    }
-  }, [open, currentTag, tagModelsData])
+  // A delayed initial load or background refresh must not overwrite edits.
+  const selectedModels =
+    modelDraft ?? tagModelsData?.data?.split(',').filter(Boolean) ?? []
 
   const handleAddCustomModel = () => {
     if (!customModel.trim()) return
@@ -153,7 +145,6 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
   }
 
   const handleSubmit = async () => {
-    if (!currentTag) return
     if (!validateForm()) return
 
     // Check if anything changed
@@ -209,8 +200,6 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
   const handleClose = () => {
     onOpenChange(false)
   }
-
-  if (!currentTag) return null
 
   return (
     <Dialog

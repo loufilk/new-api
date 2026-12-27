@@ -61,7 +61,8 @@ export function CallInterceptionForm(props: Props) {
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const inputId = useId()
   const client = useQueryClient()
-  const revision = useRef(props.config.revision)
+  const [base, setBase] = useState(props.config)
+  const revision = base.revision
   const submitting = useRef(false)
   const [confirmation, setConfirmation] = useState<'save' | 'reload' | null>(
     null
@@ -75,29 +76,31 @@ export function CallInterceptionForm(props: Props) {
   })
   // A save finishing in another mounted view may refresh this query. Adopt newer
   // revisions only while pristine; a draft keeps its original optimistic lease.
+  const incoming = props.config.revision > revision
+  if (incoming && !form.formState.isDirty && !confirmation) {
+    setBase(props.config)
+  }
   useEffect(() => {
-    if (props.config.revision <= revision.current) return
-    if (form.formState.isDirty) {
+    form.reset({ enabled: base.enabled, reply: base.reply })
+  }, [form, base])
+  useEffect(() => {
+    if (incoming && form.formState.isDirty) {
       form.setError('root', {
         message: t(
           'Call interception configuration changed; reload and try again'
         ),
       })
-      return
     }
-    revision.current = props.config.revision
-    form.reset({ enabled: props.config.enabled, reply: props.config.reply })
-  }, [props.config, form, form.formState.isDirty, t])
+  }, [incoming, form, form.formState.isDirty, t])
 
   const mutation = useMutation({
     mutationFn: (values: CallInterceptionFormValues) =>
       updateCallInterception(props.config.user_id, {
         ...values,
-        expected_revision: revision.current,
+        expected_revision: revision,
       }),
     onSuccess: (config) => {
-      revision.current = config.revision
-      form.reset({ enabled: config.enabled, reply: config.reply })
+      setBase(config)
       client.setQueryData(callInterceptionKey(props.config.user_id), config)
       void client.invalidateQueries({
         queryKey: [...callInterceptionKey(props.config.user_id), 'audits'],
@@ -129,8 +132,7 @@ export function CallInterceptionForm(props: Props) {
     setReloading(true)
     try {
       const config = await props.onReload()
-      revision.current = config.revision
-      form.reset({ enabled: config.enabled, reply: config.reply })
+      setBase(config)
       setConfirmation(null)
     } catch (error) {
       form.setError('root', {
@@ -210,7 +212,7 @@ export function CallInterceptionForm(props: Props) {
       )}
       <FieldDescription>
         {t('Configuration revision: {{revision}}', {
-          revision: formatNumber(revision.current, locale),
+          revision: formatNumber(revision, locale),
         })}
       </FieldDescription>
       <FieldError>{form.formState.errors.root?.message}</FieldError>

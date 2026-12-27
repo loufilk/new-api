@@ -16,9 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState, useEffect, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useCallback } from 'react'
 
 import type { TwoFAStatus } from '@/features/profile/types'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { AuthOperationError } from '@/lib/secure-verification'
 
 import { get2FAStatus } from '../api'
@@ -34,32 +36,24 @@ const DEFAULT_STATUS: TwoFAStatus = {
 }
 
 export function useTwoFA(enabled = true) {
-  const [loading, setLoading] = useState(true)
-  const [status, setStatus] = useState<TwoFAStatus>(DEFAULT_STATUS)
-  const [error, setError] = useState<string>()
-
+  const epoch = useAuthSessionEpoch()
+  const { data, isPending, isFetching, error, refetch } = useQuery({
+    queryKey: ['two-fa-status', epoch],
+    queryFn: () => get2FAStatus(),
+    enabled,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    meta: { errorToast: false },
+  })
   const fetchStatus = useCallback(async () => {
-    if (!enabled) return
-
-    try {
-      setLoading(true)
-      setError(undefined)
-      setStatus(await get2FAStatus())
-    } catch (error) {
-      setError(AuthOperationError.from(error).message)
-    } finally {
-      setLoading(false)
-    }
-  }, [enabled])
-
-  useEffect(() => {
-    fetchStatus()
-  }, [fetchStatus])
+    if (enabled) await refetch()
+  }, [enabled, refetch])
 
   return {
-    status,
-    loading,
-    error,
+    status: data ?? DEFAULT_STATUS,
+    loading: isPending || isFetching,
+    error: error ? AuthOperationError.from(error).message : undefined,
     refetch: fetchStatus,
   }
 }

@@ -91,14 +91,14 @@ it.each(cases)(
         const { addresses } = useApiKeyAddresses()
         const { items } = useFAQ()
         const { uptimeKuma } = useDashboardContentVisibility()
-        return {
-          update: useUpdateOption(),
-          visible: key.startsWith('api_info')
-            ? addresses[0]?.url
-            : key.startsWith('faq')
-              ? (items[0]?.question ?? '')
-              : uptimeKuma,
+        const update = useUpdateOption()
+        if (key.startsWith('api_info')) {
+          return { update, visible: addresses[0]?.url }
         }
+        if (key.startsWith('faq')) {
+          return { update, visible: items[0]?.question ?? '' }
+        }
+        return { update, visible: uptimeKuma }
       },
       { wrapper }
     )
@@ -108,13 +108,15 @@ it.each(cases)(
       expect(get).not.toHaveBeenCalled()
       await act(() =>
         view.result.current.update.mutateAsync({
-          key: 'console_setting.' + key,
+          key: `console_setting.${key}`,
           value: typeof next === 'boolean' ? next : JSON.stringify(next),
         })
       )
       await waitFor(() => expect(view.result.current.visible).toBe(visible))
       expect(get).toHaveBeenCalledTimes(1)
-      expect(JSON.parse(localStorage.getItem('status')!)[key]).toEqual(next)
+      expect(JSON.parse(localStorage.getItem('status') ?? 'null')[key]).toEqual(
+        next
+      )
     } finally {
       view.unmount()
       client.clear()
@@ -139,7 +141,7 @@ it('does not mark public status stale for a group list fetched from the separate
       })
     )
     expect(client.getQueryState(['status'])?.isInvalidated).toBe(false)
-    expect(JSON.parse(localStorage.getItem('status')!)).toEqual(before)
+    expect(JSON.parse(localStorage.getItem('status') ?? 'null')).toEqual(before)
   } finally {
     view.unmount()
     client.clear()

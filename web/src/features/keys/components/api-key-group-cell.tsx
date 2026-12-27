@@ -39,13 +39,10 @@ export function ApiKeyGroupCell({
 }: ApiKeyGroupCellProps) {
   const { t, i18n } = useTranslation()
   const legacy = smartRouting || group === 'auto' || !group
-  const title = smartRouting
-    ? t('Legacy smart routing')
-    : group === 'auto'
-      ? t('Legacy automatic routing')
-      : group
-        ? label || group
-        : t('Follow user group')
+  let title = label || group
+  if (smartRouting) title = t('Legacy smart routing')
+  else if (group === 'auto') title = t('Legacy automatic routing')
+  else if (!group) title = t('Follow user group')
   const multiplier =
     !legacy && typeof ratio === 'number' && Number.isFinite(ratio)
       ? `${new Intl.NumberFormat(toIntlLocale(i18n.resolvedLanguage || i18n.language), { maximumFractionDigits: 8 }).format(ratio)}×`

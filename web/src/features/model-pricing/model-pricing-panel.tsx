@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -81,11 +81,9 @@ export function ModelPricingPanel(props: {
   const loadedEntry = query.data?.entries.find(
     (item) => item.model_name === props.modelName
   )
-  useEffect(() => {
-    if (loadedEntry && (!entry || entry.model_name !== props.modelName)) {
-      setEntry(loadedEntry)
-    }
-  }, [loadedEntry, entry, props.modelName])
+  if (loadedEntry && (!entry || entry.model_name !== props.modelName)) {
+    setEntry(loadedEntry)
+  }
 
   const persist = async (reset = false) => {
     if (!entry) return
@@ -138,8 +136,9 @@ export function ModelPricingPanel(props: {
       />
     )
   }
-  if (!editData || !entry || entry.model_name !== props.modelName)
+  if (!editData || !entry || entry.model_name !== props.modelName) {
     return <LoadingState />
+  }
   const effectivePricing = modelPricingDisplay(entry)
   const siteCurrency = getSitePricingCurrency(currencyConfig)
   const currency =

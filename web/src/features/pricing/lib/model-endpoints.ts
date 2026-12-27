@@ -82,8 +82,9 @@ export function getModelEndpoints(
       !model.supported_endpoint_types_by_group &&
       type === 'openai' &&
       !supportsText
-    )
+    ) {
       continue
+    }
     const info = endpointMap[type]
     const path = info?.path
     if (!path?.startsWith('/') || path.startsWith('//')) continue

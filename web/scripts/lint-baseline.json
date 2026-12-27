@@ -221,37 +221,6 @@
         }
       ]
     },
-    "src/assets/clerk-full-logo.tsx": {
-      "sha256": "c105528885af7a8db899ae0e9f9d75104b54fa76cea356052482aa2310095fd2",
-      "diagnostics": [
-        {
-          "code": "typescript(no-import-type-side-effects)",
-          "severity": "error",
-          "line": 19,
-          "column": 1,
-          "message": "TypeScript will only remove the inline type specifiers which will leave behind a side effect import at runtime."
-        }
-      ]
-    },
-    "src/assets/clerk-logo.tsx": {
-      "sha256": "4d60ee3876a3d26088fd7d2d7ea668c77ae2a07bd2ac6a716a22a52cba31c5b7",
-      "diagnostics": [
-        {
-          "code": "typescript(no-import-type-side-effects)",
-          "severity": "error",
-          "line": 19,
-          "column": 1,
-          "message": "TypeScript will only remove the inline type specifiers which will leave behind a side effect import at runtime."
-        },
-        {
-          "code": "react(self-closing-comp)",
-          "severity": "warning",
-          "line": 39,
-          "column": 8,
-          "message": "Unnecessary closing tag"
-        }
-      ]
-    },
     "src/assets/custom/icon-dir.tsx": {
       "sha256": "d7f94d86e97e9e1c7fb66dea34684caa331369880814a1fe690c491c4820addd",
       "diagnostics": [
@@ -369,18 +338,6 @@
     },
     "src/assets/custom/icon-theme-system.tsx": {
       "sha256": "cf72dd20bfbea0a8669149ef64ff470456ab9ee3cc6f7ffff2c04b14c59f6e72",
-      "diagnostics": [
-        {
-          "code": "typescript(no-import-type-side-effects)",
-          "severity": "error",
-          "line": 19,
-          "column": 1,
-          "message": "TypeScript will only remove the inline type specifiers which will leave behind a side effect import at runtime."
-        }
-      ]
-    },
-    "src/assets/logo.tsx": {
-      "sha256": "e6f574ccbb799a62b791be6b01d29ee477e38db5d736a8bd33122ab592c6e7e4",
       "diagnostics": [
         {
           "code": "typescript(no-import-type-side-effects)",
@@ -589,32 +546,6 @@
         }
       ]
     },
-    "src/features/auth/lib/validation.ts": {
-      "sha256": "390dee01953bcc7d63e62168d206fae211303fd1ad867107f2908ba846e4bfa8",
-      "diagnostics": [
-        {
-          "code": "unicorn(prefer-string-replace-all)",
-          "severity": "error",
-          "line": 48,
-          "column": 37,
-          "message": "Prefer `String#replaceAll()` over `String#replace()` when using a regex with the global flag."
-        },
-        {
-          "code": "eslint(prefer-template)",
-          "severity": "warning",
-          "line": 57,
-          "column": 12,
-          "message": "Unexpected string concatenation."
-        },
-        {
-          "code": "unicorn(prefer-string-replace-all)",
-          "severity": "error",
-          "line": 67,
-          "column": 15,
-          "message": "Prefer `String#replaceAll()` over `String#replace()` when using a regex with the global flag."
-        }
-      ]
-    },
     "src/features/channels/components/data-table-bulk-actions.tsx": {
       "sha256": "70718ce50c953a095633f35c6db7882973e11d8fa37bc29f86cf9bbce71f46dd",
       "diagnostics": [
@@ -624,18 +555,6 @@
           "line": 20,
           "column": 1,
           "message": "TypeScript will only remove the inline type specifiers which will leave behind a side effect import at runtime."
-        }
-      ]
-    },
-    "src/features/chat/lib/send-to-fluent.ts": {
-      "sha256": "c0977d33f487cf25a1dd634c83a729dd73c7c95228255d2718a1c0e239343cba",
-      "diagnostics": [
-        {
-          "code": "unicorn(prefer-query-selector)",
-          "severity": "warning",
-          "line": 24,
-          "column": 30,
-          "message": "Prefer `.querySelector()` over `.getElementById()`."
         }
       ]
     },
@@ -679,18 +598,6 @@
           "line": 30,
           "column": 25,
           "message": "Use `Number.isFinite` instead of the global `isFinite`"
-        }
-      ]
-    },
-    "src/features/home/constants.ts": {
-      "sha256": "1ec8860947976b4a77711cc9ab0735622c61f20e5ae023088e57e17a15bf8aaf",
-      "diagnostics": [
-        {
-          "code": "typescript(no-import-type-side-effects)",
-          "severity": "error",
-          "line": 23,
-          "column": 1,
-          "message": "TypeScript will only remove the inline type specifiers which will leave behind a side effect import at runtime."
         }
       ]
     },

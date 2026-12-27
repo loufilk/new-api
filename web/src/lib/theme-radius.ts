@@ -44,7 +44,18 @@ export function useThemeRadiusPx(
   const [radius, setRadius] = useState<number | undefined>()
 
   useEffect(() => {
-    setRadius(resolveThemeRadiusPx(cssVariable))
+    const update = () => setRadius(resolveThemeRadiusPx(cssVariable))
+    update()
+    const observer = new MutationObserver(update)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    })
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-theme-preset', 'style'],
+    })
+    return () => observer.disconnect()
   }, [cssVariable, refreshKey])
 
   return radius

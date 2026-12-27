@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { api } from '@/lib/api'
 import { getLobeIcon } from '@/lib/lobe-icon'
@@ -56,23 +56,61 @@ function GatewayPluginIcon(props: PluginIconProps) {
     retry: false,
     meta: { errorToast: false },
   })
-  const [image, setImage] = useState<{ blob: Blob; src: string } | null>(null)
-  useEffect(() => {
-    if (!query.data) return
-    const src = URL.createObjectURL(query.data)
-    setImage({ blob: query.data, src })
-    return () => URL.revokeObjectURL(src)
-  }, [query.data])
-
+  const [failed, setFailed] = useState<Blob | null>(null)
+  const blob = query.data
+  if (blob && blob !== failed) {
+    return (
+      <PluginImage
+        source={blob}
+        size={props.size ?? 20}
+        onError={() => setFailed(blob)}
+      />
+    )
+  }
   return (
     <PluginIcon
-      plugin={{
-        ...props.plugin,
-        hasIcon: false,
-        iconSrc: image?.blob === query.data ? image?.src : undefined,
-      }}
+      plugin={{ ...props.plugin, hasIcon: false }}
       size={props.size}
     />
+  )
+}
+
+function PluginImage({
+  source,
+  size,
+  onError,
+}: {
+  source: Blob | string
+  size: number
+  onError: () => void
+}) {
+  const attach = useCallback(
+    (element: HTMLImageElement | null) => {
+      if (!element || typeof source === 'string') return
+      const url = URL.createObjectURL(source)
+      element.src = url
+      return () => URL.revokeObjectURL(url)
+    },
+    [source]
+  )
+  // Keep SVG in inert image mode. Each attached image owns exactly one blob URL.
+  return (
+    <span
+      aria-hidden='true'
+      className='bg-muted/40 inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md'
+      style={{ width: size, height: size }}
+    >
+      <img
+        ref={attach}
+        src={typeof source === 'string' ? source : undefined}
+        alt=''
+        width={size}
+        height={size}
+        draggable={false}
+        className='h-full w-full object-contain'
+        onError={onError}
+      />
+    </span>
   )
 }
 
@@ -97,25 +135,8 @@ export function PluginIcon(props: PluginIconProps) {
   }
   if (descriptor.kind === 'image') {
     const src = descriptor.src
-    // Logos are drawn only through <img>: the browser's image mode runs SVG
-    // without scripts, external loads, or DOM access, so no sanitizer is
-    // needed and the bytes must never reach dangerouslySetInnerHTML.
     return (
-      <span
-        aria-hidden='true'
-        className='bg-muted/40 inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md'
-        style={{ width: size, height: size }}
-      >
-        <img
-          src={src}
-          alt=''
-          width={size}
-          height={size}
-          draggable={false}
-          className='h-full w-full object-contain'
-          onError={() => setFailedSrc(src)}
-        />
-      </span>
+      <PluginImage source={src} size={size} onError={() => setFailedSrc(src)} />
     )
   }
   return (

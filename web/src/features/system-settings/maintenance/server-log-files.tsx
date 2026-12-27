@@ -16,7 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -33,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { api } from '@/lib/api'
 import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -67,25 +69,22 @@ function formatBytes(bytes: number, decimals = 2): string {
 export function ServerLogFiles() {
   const { t } = useTranslation()
   const titleId = useId()
-  const [serverLogInfo, setServerLogInfo] = useState<ServerLogInfo | null>(null)
+  const epoch = useAuthSessionEpoch()
   const [serverLogCleanupMode, setServerLogCleanupMode] = useState('by_count')
   const [serverLogCleanupValue, setServerLogCleanupValue] = useState(10)
   const [serverLogCleanupLoading, setServerLogCleanupLoading] = useState(false)
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
 
-  const fetchServerLogInfo = useCallback(async () => {
-    try {
+  const { data: serverLogInfo = null, refetch: fetchServerLogInfo } = useQuery({
+    queryKey: ['server-log-files', epoch],
+    queryFn: async (): Promise<ServerLogInfo | null> => {
       const res = await api.get('/api/performance/logs')
-      requireServerSuccess(res.data)
-      if (res.data.success) setServerLogInfo(res.data.data)
-    } catch (error) {
-      handleServerError(error)
-    }
-  }, [])
-
-  useEffect(() => {
-    fetchServerLogInfo()
-  }, [fetchServerLogInfo])
+      return requireServerSuccess(res.data).data ?? null
+    },
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
 
   const cleanupServerLogFiles = async () => {
     if (
@@ -113,7 +112,7 @@ export function ServerLogFiles() {
       } else {
         handleServerError(res.data, t('Cleanup failed'))
       }
-      fetchServerLogInfo()
+      await fetchServerLogInfo()
     } catch (error) {
       handleServerError(error, t('Cleanup failed'))
     } finally {

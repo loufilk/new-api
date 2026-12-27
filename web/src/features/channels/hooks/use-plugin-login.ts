@@ -22,7 +22,7 @@ import {
   useEffectEvent,
   useReducer,
   useRef,
-  useState,
+  useSyncExternalStore,
 } from 'react'
 
 import { continuePluginLogin, startPluginLogin } from '../api'
@@ -107,17 +107,22 @@ export function usePluginLogin(options: UsePluginLoginOptions) {
   const step = state.step
   const deviceExpiresAt =
     step?.type === 'device' && step.expires_at ? step.expires_at : null
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (deviceExpiresAt === null) return
-    setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [deviceExpiresAt])
-  const secondsLeft =
-    deviceExpiresAt === null
-      ? null
-      : Math.max(0, Math.ceil(deviceExpiresAt - now / 1000))
+  const subscribe = useCallback(
+    (tick: () => void) => {
+      if (deviceExpiresAt === null) return () => {}
+      const timer = window.setInterval(tick, 1000)
+      return () => window.clearInterval(timer)
+    },
+    [deviceExpiresAt]
+  )
+  const secondsLeft = useSyncExternalStore(
+    subscribe,
+    () =>
+      deviceExpiresAt === null
+        ? null
+        : Math.max(0, Math.ceil(deviceExpiresAt - Date.now() / 1000)),
+    () => null
+  )
   const expired = secondsLeft === 0
 
   const polling =

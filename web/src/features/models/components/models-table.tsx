@@ -111,8 +111,7 @@ export function ModelsTable() {
   // Fetch vendors for filter
   const { data: vendorsData } = useQuery({
     queryKey: vendorsQueryKeys.list(),
-    queryFn: async () =>
-      requireServerSuccess(await getVendorOptions()),
+    queryFn: async () => requireServerSuccess(await getVendorOptions()),
   })
 
   const vendors = useMemo(

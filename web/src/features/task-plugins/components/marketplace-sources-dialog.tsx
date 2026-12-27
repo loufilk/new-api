@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -54,9 +54,17 @@ type MarketplaceSourcesDialogProps = {
 type DraftRow = MarketplaceSource & { rowId: string }
 
 export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
+  if (!props.open) return null
+  return <SourceEditor {...props} />
+}
+
+function SourceEditor(props: MarketplaceSourcesDialogProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<DraftRow[]>([])
+  const [edit, setEdit] = useState<{
+    base: MarketplaceSource[]
+    rows: DraftRow[]
+  }>()
   const nextRowId = useRef(0)
   const makeRowId = () => {
     nextRowId.current += 1
@@ -68,15 +76,22 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
     enabled: props.open,
   })
 
-  // The dialog edits a local copy so a half-typed row is never pushed to the
-  // server; it is re-seeded whenever the dialog opens with fresh server data.
-  useEffect(() => {
-    if (props.open && sourcesQuery.data) {
-      setDraft(
-        sourcesQuery.data.map((source) => ({ ...source, rowId: makeRowId() }))
-      )
-    }
-  }, [props.open, sourcesQuery.data])
+  const sources = sourcesQuery.data
+  // Keep edits bound to the version the administrator saw. A failed or stale
+  // read must never be treated as permission to replace the list with [].
+  const draft =
+    edit?.rows ??
+    sources?.map((source, index) => ({
+      ...source,
+      rowId: `server-${index}`,
+    })) ??
+    []
+  const stale = Boolean(edit && edit.base !== sources)
+  const canEdit = Boolean(sources && !sourcesQuery.isError)
+  const setDraft = (update: (rows: DraftRow[]) => DraftRow[]) => {
+    if (!sources) return
+    setEdit({ base: edit?.base ?? sources, rows: update(draft) })
+  }
 
   const saveMutation = useMutation({
     mutationFn: updateMarketplaceSources,
@@ -111,7 +126,13 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <div className='space-y-3'>
-          {draft.length === 0 && (
+          {(stale || sourcesQuery.isError) && (
+            <Alert variant='destructive'>
+              <AlertTitle>{t('Refresh the list and try again.')}</AlertTitle>
+            </Alert>
+          )}
+          {sourcesQuery.isPending && <p role='status'>{t('Loading...')}</p>}
+          {canEdit && draft.length === 0 && (
             <p className='text-muted-foreground text-sm'>
               {t('No marketplace sources configured.')}
             </p>
@@ -174,6 +195,7 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
           ))}
           <Button
             variant='outline'
+            disabled={!canEdit || saveMutation.isPending}
             onClick={() =>
               setDraft((rows) => [
                 ...rows,
@@ -198,7 +220,13 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
             {t('Cancel')}
           </Button>
           <Button
-            disabled={invalidRow || saveMutation.isPending}
+            disabled={
+              !canEdit ||
+              stale ||
+              sourcesQuery.isFetching ||
+              invalidRow ||
+              saveMutation.isPending
+            }
             onClick={() =>
               saveMutation.mutate(
                 draft.map((row) => ({

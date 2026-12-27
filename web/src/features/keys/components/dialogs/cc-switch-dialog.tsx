@@ -27,6 +27,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getCCSwitchTokenModels } from '../../api'
@@ -70,28 +71,36 @@ interface Props {
 }
 
 export function CCSwitchDialog(props: Props) {
+  const epoch = useAuthSessionEpoch()
+  if (!props.open) return null
+  return <CCSwitchForm key={`${epoch}:${props.token?.id}`} {...props} />
+}
+
+function CCSwitchForm(props: Props) {
   const { t } = useTranslation()
   const [app, setApp] = useState<AppType>('claude')
   const [name, setName] = useState<string>(APP_CONFIGS.claude.defaultName)
   const [models, setModels] = useState<Record<string, string>>({})
-  const [preparedUrl, setPreparedUrl] = useState('')
+  // A successful check is valid only for that exact form, key and server.
+  const request = useMemo(
+    () => ({
+      app,
+      name,
+      models,
+      tokenKey: props.tokenKey,
+      serverAddress: props.serverAddress,
+    }),
+    [app, name, models, props.tokenKey, props.serverAddress]
+  )
+  const [approved, setApproved] = useState<typeof request | null>(null)
   const validation = useRef({ active: true })
   useEffect(() => {
-    setPreparedUrl('')
     const attempt = { active: true }
     validation.current = attempt
     return () => {
       attempt.active = false
     }
-  }, [
-    props.open,
-    props.token?.id,
-    props.tokenKey,
-    props.serverAddress,
-    app,
-    name,
-    models,
-  ])
+  }, [request])
 
   const {
     data: modelsData,
@@ -115,15 +124,6 @@ export function CCSwitchDialog(props: Props) {
     return items.map((modelName) => ({ value: modelName, label: modelName }))
   }, [modelsData?.data])
 
-  useEffect(() => {
-    if (props.open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setModels({})
-      setApp('claude')
-      setName(APP_CONFIGS.claude.defaultName)
-    }
-  }, [props.open, props.token?.id])
-
   const currentConfig = APP_CONFIGS[app]
   const noModelsMessage = `${t('API Key')} ${t('Group')}: ${t('No models found')}`
   const hasNoModels = !isFetching && !isError && modelOptions.length === 0
@@ -136,9 +136,21 @@ export function CCSwitchDialog(props: Props) {
   }
 
   const handleSubmit = async () => {
-    if (preparedUrl) {
-      window.open(preparedUrl, '_blank', 'noopener,noreferrer')
-      setPreparedUrl('')
+    if (approved === request) {
+      const url = buildValidatedCCSwitchURL(
+        app,
+        name,
+        models,
+        props.tokenKey,
+        modelsData?.data ?? [],
+        props.serverAddress
+      )
+      setApproved(null)
+      if (!url) {
+        toast.warning(t('The selected model is no longer available'))
+        return
+      }
+      window.open(url, '_blank', 'noopener,noreferrer')
       props.onOpenChange(false)
       return
     }
@@ -169,7 +181,7 @@ export function CCSwitchDialog(props: Props) {
       setModels({})
       return
     }
-    setPreparedUrl(url)
+    setApproved(request)
   }
 
   const openDisabled =
@@ -193,7 +205,7 @@ export function CCSwitchDialog(props: Props) {
             {t('Cancel')}
           </Button>
           <Button onClick={handleSubmit} disabled={openDisabled}>
-            {preparedUrl ? t('Open CC Switch') : t('Continue')}
+            {approved === request ? t('Open CC Switch') : t('Continue')}
           </Button>
         </>
       }

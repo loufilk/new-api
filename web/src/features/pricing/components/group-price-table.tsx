@@ -67,7 +67,11 @@ function TierPicker(props: {
       : null
   return (
     <div className='mb-3 space-y-2'>
-      <div role='group' aria-label={t('Tier')} className='flex flex-wrap gap-1.5'>
+      <div
+        role='group'
+        aria-label={t('Tier')}
+        className='flex flex-wrap gap-1.5'
+      >
         {props.tiers.map((tier, index) => (
           <button
             // Tier labels are free text and may repeat; the order is fixed.

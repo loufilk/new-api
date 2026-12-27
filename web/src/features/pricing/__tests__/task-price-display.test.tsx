@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
 import i18next from 'i18next'
+import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -47,7 +47,9 @@ import type { PricingModel, BillingUsageSchema } from '../types'
 vi.mock('@visactor/react-vchart', () => ({ VChart: () => null }))
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
-  Link: (props: { children?: ReactNode }) => <a href='/keys'>{props.children}</a>,
+  Link: (props: { children?: ReactNode }) => (
+    <a href='/keys'>{props.children}</a>
+  ),
   useNavigate: () => vi.fn(),
 }))
 

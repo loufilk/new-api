@@ -45,23 +45,26 @@ export function useRedirectPanelPlacement(
   )
 
   useLayoutEffect(() => {
-    if (!enabled || window.innerWidth < REDIRECT_PANEL_MIN_VIEWPORT) {
-      setPlacement(null)
-      return
+    if (!enabled) return
+    const measure = () => {
+      const anchor =
+        anchorRef.current?.closest<HTMLElement>(
+          '[data-slot="sheet-content"]'
+        ) ?? anchorRef.current
+      if (!anchor || window.innerWidth < REDIRECT_PANEL_MIN_VIEWPORT) {
+        setPlacement(null)
+        return
+      }
+      const rect = anchor.getBoundingClientRect()
+      const beside =
+        sheetSide === 'left' ? rect.right + GAP : rect.left - GAP - WIDTH
+      const x = Math.min(Math.max(GAP, beside), window.innerWidth - WIDTH - GAP)
+      setPlacement({ x, y: rect.top + GAP, width: WIDTH })
     }
-    const anchor =
-      anchorRef.current?.closest<HTMLElement>('[data-slot="sheet-content"]') ??
-      anchorRef.current
-    if (!anchor) {
-      setPlacement(null)
-      return
-    }
-    const rect = anchor.getBoundingClientRect()
-    const beside =
-      sheetSide === 'left' ? rect.right + GAP : rect.left - GAP - WIDTH
-    const x = Math.min(Math.max(GAP, beside), window.innerWidth - WIDTH - GAP)
-    setPlacement({ x, y: rect.top + GAP, width: WIDTH })
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
   }, [anchorRef, enabled, sheetSide])
 
-  return placement
+  return enabled ? placement : null
 }

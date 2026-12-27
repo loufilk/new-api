@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -31,25 +31,28 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { checkClusterNameAvailability, updateDeploymentName } from '../../api'
 import { deploymentsQueryKeys } from '../../lib'
 
-export function RenameDeploymentDialog({
-  open,
-  onOpenChange,
-  deploymentId,
-  currentName,
-}: {
+type RenameDeploymentDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   deploymentId: string | number | null
   currentName?: string
-}) {
+}
+
+export function RenameDeploymentDialog(props: RenameDeploymentDialogProps) {
+  if (!props.open) return null
+  return <RenameDeploymentDialogContent key={props.deploymentId} {...props} />
+}
+
+function RenameDeploymentDialogContent({
+  open,
+  onOpenChange,
+  deploymentId,
+  currentName,
+}: RenameDeploymentDialogProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [name, setName] = useState(currentName || '')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (open) setName(currentName || '')
-  }, [open, currentName])
 
   const trimmed = name.trim()
 

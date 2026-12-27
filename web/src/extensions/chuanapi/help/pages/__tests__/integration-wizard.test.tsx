@@ -48,7 +48,7 @@ vi.mock('@tanstack/react-router', async (actual) => ({
     children?: ReactNode
   }) => {
     const query = new URLSearchParams(search).toString()
-    return <a href={query ? to + '?' + query : to}>{children}</a>
+    return <a href={query ? `${to}?${query}` : to}>{children}</a>
   },
 }))
 

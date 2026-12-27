@@ -21,9 +21,8 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { getAuthSessionEpoch } from '@/lib/auth-session'
-import { createServerError } from '@/lib/server-error-message'
-import { useEpayIntent } from './use-epay-intent'
 import { handleServerError } from '@/lib/handle-server-error'
+import { createServerError } from '@/lib/server-error-message'
 
 import {
   calculateAmount,
@@ -35,6 +34,7 @@ import {
 } from '../api'
 import { isStripePayment, isWaffoPayment, isWaffoPancakePayment } from '../lib'
 import type { AmountRequest, AmountResponse } from '../types'
+import { useEpayIntent } from './use-epay-intent'
 
 // ============================================================================
 // Payment Hook
@@ -143,6 +143,10 @@ export function usePayment() {
         sessionEpoch === getAuthSessionEpoch()
       quoteRef.current = null
       setAmount(0)
+      if (!Number.isSafeInteger(topupAmount) || topupAmount <= 0) {
+        setCalculating(false)
+        return 0
+      }
       setCalculating(true)
       try {
         const {
@@ -157,7 +161,7 @@ export function usePayment() {
           !Number.isFinite(calculatedAmount) ||
           calculatedAmount <= 0
         ) {
-          throw Error(i18next.t('Payment request failed'))
+          throw new Error(i18next.t('Payment request failed'))
         }
         quoteRef.current = {
           topupAmount,
@@ -169,8 +173,9 @@ export function usePayment() {
         setAmount(calculatedAmount)
         return calculatedAmount
       } catch (error) {
-        if (isLatest() && topupAmount > 0)
+        if (isLatest() && topupAmount > 0) {
           handleServerError(error, i18next.t('Payment request failed'))
+        }
         return 0
       } finally {
         if (isLatest()) setCalculating(false)
@@ -186,11 +191,12 @@ export function usePayment() {
         setProcessing(true)
 
         const isStripe = isStripePayment(paymentType)
-        const amount = Math.floor(topupAmount)
+        if (!isQuoteCurrent(topupAmount, paymentType) || !quoteRef.current) {
+          return false
+        }
+        const amount = topupAmount
 
         if (!isStripe) {
-          if (!isQuoteCurrent(topupAmount, paymentType) || !quoteRef.current)
-            return false
           return await epay(
             amount,
             paymentType,
@@ -202,6 +208,7 @@ export function usePayment() {
           amount,
           payment_method: 'stripe',
         })
+        if (!isQuoteCurrent(topupAmount, paymentType)) return false
 
         if (!isApiSuccess(response)) {
           handleServerError(response, i18next.t('Payment request failed'))

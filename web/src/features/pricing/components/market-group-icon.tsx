@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-
 import { Layers3 } from 'lucide-react'
 
 import { catalogIconID } from '@/lib/catalog-icon-registry'

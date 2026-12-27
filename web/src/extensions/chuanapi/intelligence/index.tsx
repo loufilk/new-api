@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { Brain, Info, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/empty-state'
@@ -79,9 +79,7 @@ export function IntelligenceDashboard() {
     data?.eligible_models_by_group?.[selfTest.group]?.includes(
       selfTest.model
     ) === true
-  useEffect(() => {
-    if (!selectedModelAvailable) setSelfTest(null)
-  }, [selectedModelAvailable])
+  if (selfTest && !selectedModelAvailable) setSelfTest(null)
   const pendingRun = data?.items.find(
     (run) => run.id === test.pending?.request_id
   )

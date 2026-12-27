@@ -36,7 +36,9 @@ import type { GroupMarketActivity } from '../types'
 vi.mock('@visactor/react-vchart', () => ({ VChart: () => null }))
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
-  Link: (props: { children?: ReactNode }) => <a href='/keys'>{props.children}</a>,
+  Link: (props: { children?: ReactNode }) => (
+    <a href='/keys'>{props.children}</a>
+  ),
   useNavigate: () => vi.fn(),
 }))
 

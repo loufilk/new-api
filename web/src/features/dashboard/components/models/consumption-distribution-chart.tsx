@@ -75,9 +75,11 @@ export function ConsumptionDistributionChart(
   >(null)
   const timeGranularity = props.timeGranularity ?? DEFAULT_TIME_GRANULARITY
 
-  useEffect(() => {
+  const [lastDefault, setLastDefault] = useState(props.defaultChartType)
+  if (props.defaultChartType !== lastDefault) {
+    setLastDefault(props.defaultChartType)
     if (props.defaultChartType) setChartType(props.defaultChartType)
-  }, [props.defaultChartType])
+  }
 
   useEffect(() => {
     const updateTheme = async () => {

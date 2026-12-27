@@ -28,7 +28,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -45,8 +45,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { handleServerError } from '@/lib/handle-server-error'
-import { indexCustomOAuthBindings, type CustomOAuthBinding } from '@/lib/oauth'
+import { indexCustomOAuthBindings } from '@/lib/oauth'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { statusQueryOptions } from '@/lib/status-query'
@@ -57,7 +58,6 @@ import {
   adminClearUserBinding,
   adminUnbindCustomOAuth,
 } from '../../api'
-import type { User } from '../../types'
 import { useUsers } from '../users-provider'
 
 interface Props {
@@ -173,11 +173,20 @@ function CustomProviderIcon(props: { iconUrl?: string }) {
 }
 
 export function UserBindingDialog(props: Props) {
+  const epoch = useAuthSessionEpoch()
+  if (!props.open || !props.userId) return null
+  return (
+    <BindingDetails
+      key={`${epoch}:${props.userId}`}
+      {...props}
+      userId={props.userId}
+      epoch={epoch}
+    />
+  )
+}
+function BindingDetails(props: Props & { userId: number; epoch: number }) {
   const { t } = useTranslation()
   const { requestVerification, verificationActive } = useUsers()
-  const [user, setUser] = useState<User | null>(null)
-  const [oauthBindings, setOauthBindings] = useState<CustomOAuthBinding[]>([])
-  const [loading, setLoading] = useState(false)
   const [showBoundOnly, setShowBoundOnly] = useState(true)
   const [unbindTarget, setUnbindTarget] = useState<BindingItem | null>(null)
   const [unbinding, setUnbinding] = useState(false)
@@ -186,40 +195,32 @@ export function UserBindingDialog(props: Props) {
     enabled: props.open && !!props.userId,
   })
 
-  const fetchData = useCallback(async () => {
-    if (!props.userId) return
-    setLoading(true)
-    try {
+  const {
+    data,
+    isFetching: loading,
+    refetch: fetchData,
+  } = useQuery({
+    queryKey: ['admin-user-bindings', props.epoch, props.userId],
+    queryFn: async () => {
       const [userRes, oauthRes] = await Promise.all([
         getUser(props.userId),
-        getUserOAuthBindings(props.userId).catch(() => ({
-          success: false,
-          data: [],
-        })),
+        getUserOAuthBindings(props.userId).catch(() => null),
       ])
-      requireServerSuccess(userRes)
-      if (userRes.success && userRes.data) {
-        setUser(userRes.data)
+      const user = requireServerSuccess(userRes).data
+      return {
+        user,
+        oauthBindings: oauthRes?.success ? oauthRes.data : undefined,
       }
-      if (oauthRes.success && oauthRes.data) {
-        setOauthBindings(oauthRes.data)
-      }
-    } catch (error) {
-      handleServerError(error, t('Failed to load'))
-    } finally {
-      setLoading(false)
-    }
-  }, [props.userId, t])
-
-  useEffect(() => {
-    if (props.open && props.userId) {
-      setShowBoundOnly(true)
-      fetchData()
-    } else {
-      setUser(null)
-      setOauthBindings([])
-    }
-  }, [props.open, props.userId, fetchData])
+    },
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+  const user = data?.user
+  const oauthBindings = useMemo(
+    () => data?.oauthBindings ?? [],
+    [data?.oauthBindings]
+  )
 
   const allBindings = useMemo<BindingItem[]>(() => {
     const items: BindingItem[] = []

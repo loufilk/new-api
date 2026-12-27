@@ -82,7 +82,9 @@ export function SampleKeyPicker() {
           value={key?.owner === owner ? String(key.id) : ''}
           onChange={(event) => void choose(event.target.value)}
         >
-          <NativeSelectOption value=''>{t('Do not fill in')}</NativeSelectOption>
+          <NativeSelectOption value=''>
+            {t('Do not fill in')}
+          </NativeSelectOption>
           {keys.map((item) => (
             <NativeSelectOption key={item.id} value={String(item.id)}>
               {item.name}

@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-
 import { Award, Building2, FlaskConical, Gift, Shield } from 'lucide-react'
 
 export const groupCatalogBadges = {

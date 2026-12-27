@@ -121,7 +121,7 @@ export async function requestPayment(
   authSessionEpoch: number
 ): Promise<PaymentResponse> {
   const res = await api.post(
-    '/api/user/pay/intents/' + encodeURIComponent(intent_id),
+    `/api/user/pay/intents/${encodeURIComponent(intent_id)}`,
     request,
     {
       singleUseAuthorization: true,
@@ -143,7 +143,7 @@ export type EpayReceipt = {
   order_status: 'pending' | 'success' | 'failed' | 'expired'
 }
 export async function getEpayIntent(id: string): Promise<EpayReceipt> {
-  const res = await api.get('/api/user/pay/intents/' + encodeURIComponent(id), {
+  const res = await api.get(`/api/user/pay/intents/${encodeURIComponent(id)}`, {
     skipBusinessError: true,
   } as Record<string, unknown>)
   return res.data

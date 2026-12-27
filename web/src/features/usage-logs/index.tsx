@@ -73,9 +73,7 @@ function UsageLogsContent() {
   return (
     <>
       <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>
-          {t('Usage Logs')}
-        </SectionPageLayout.Title>
+        <SectionPageLayout.Title>{t('Usage Logs')}</SectionPageLayout.Title>
         <SectionPageLayout.Actions>
           {canManageScope && (
             <Tabs value={viewScope} onValueChange={handleViewScopeChange}>

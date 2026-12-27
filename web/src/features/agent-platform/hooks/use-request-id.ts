@@ -16,21 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useCallback, useRef } from 'react'
+import { useState } from 'react'
 
 /** A transport retry must retain its business identity until the payload changes. */
 export function useRequestId() {
-  const current = useRef<{ signature: string; id: string } | null>(null)
-  const identify = useCallback((payload: unknown): string => {
-    const signature = JSON.stringify(payload)
-    if (current.current?.signature !== signature) {
-      current.current = { signature, id: crypto.randomUUID() }
+  const [identify] = useState(() => {
+    let current: { signature: string; id: string } | null = null
+    const requestId = (payload: unknown): string => {
+      const signature = JSON.stringify(payload)
+      if (current?.signature !== signature) {
+        current = { signature, id: crypto.randomUUID() }
+      }
+      return current.id
     }
-    return current.current.id
-  }, [])
-  return Object.assign(identify, {
-    reset: () => {
-      current.current = null
-    },
+    requestId.reset = () => {
+      current = null
+    }
+    return requestId
   })
+  return identify
 }

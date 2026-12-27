@@ -28,6 +28,7 @@ import type { PerformanceSeriesPoint } from '@/features/performance-metrics/type
 import { cn } from '@/lib/utils'
 
 import { useMarketModelMetrics } from '../hooks/use-market-metrics'
+import { validMarketTime } from '../lib/group-market-activity'
 import { marketMeasurements } from '../lib/market-measurements'
 import type { PricingModel } from '../types'
 import { CatalogGroupBadge } from './catalog-group-badge'
@@ -35,11 +36,11 @@ import { LatencyTrendChart, UptimeTrendChart } from './model-details-charts'
 import { UptimeSparkline } from './model-details-uptime-sparkline'
 import { ModelPerfBadge } from './model-perf-badge'
 
-function toSuccessSeries(series: PerformanceSeriesPoint[]) {
+function toSuccessSeries(series: PerformanceSeriesPoint[] = []) {
   return series
     .filter(
       (point): point is PerformanceSeriesPoint & { success_rate: number } =>
-        Number.isFinite(point.ts) && marketMeasurements(point).success !== null
+        validMarketTime(point.ts) && marketMeasurements(point).success !== null
     )
     .map((point) => ({
       date: new Date(point.ts * 1000).toISOString(),
@@ -67,7 +68,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
       groups.map((group) => ({
         group: group.group,
         ...marketMeasurements(group),
-        successRate: group.success_rate ?? undefined,
+        successRate: group.success_rate ?? null,
         series: toSuccessSeries(group.series),
       })),
     [groups]
@@ -76,7 +77,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
     () =>
       series
         .filter(
-          (p) => Number.isFinite(p.ts) && marketMeasurements(p).ttft !== null
+          (p) => validMarketTime(p.ts) && marketMeasurements(p).ttft !== null
         )
         .map((p) => ({
           timestamp: new Date(p.ts * 1000).toISOString(),

@@ -1,3 +1,21 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
 import { api } from '@/lib/api'
 import { createServerError } from '@/lib/server-error-message'
 
@@ -53,7 +71,11 @@ export async function listPartnerApplications(params: {
   const response = await api.get<Envelope<PartnerApplicationPage>>(
     queryPath(params.admin),
     {
-      params: { p: params.page, size: PARTNER_PAGE_SIZE, status: params.status },
+      params: {
+        p: params.page,
+        size: PARTNER_PAGE_SIZE,
+        status: params.status,
+      },
       signal: params.signal,
       disableDuplicate: true,
     }
@@ -107,7 +129,10 @@ export async function getAdminPartnerSettings(signal: AbortSignal) {
 }
 
 export async function saveAdminPartnerSettings(
-  settings: Pick<PartnerApplicationSettings, 'revision' | 'partner_enabled' | 'partner_instructions'>
+  settings: Pick<
+    PartnerApplicationSettings,
+    'revision' | 'partner_enabled' | 'partner_instructions'
+  >
 ) {
   const response = await api.put<Envelope<PartnerApplicationSettings>>(
     `${queryPath(true)}/settings`,

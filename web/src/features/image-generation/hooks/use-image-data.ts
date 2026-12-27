@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { skipToken, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { loadImageTokenModels, loadImagePageBootstrap } from '../api'
 import { getAvailableImageModels } from '../lib/model-filter'
@@ -37,10 +37,9 @@ export function useImageData() {
     [bootstrap.data?.pricingModels]
   )
 
-  const selectedKey = useMemo(
-    () => keys.find((key) => key.id === apiKeyId) ?? null,
-    [keys, apiKeyId]
-  )
+  const selectedKey = keys.find((key) => key.id === apiKeyId) ?? keys[0] ?? null
+  const currentKeyId = selectedKey?.id ?? null
+  if (apiKeyId !== currentKeyId) setApiKeyId(currentKeyId)
   const group = selectedKey?.group ?? ''
 
   const tokenModelsQuery = useQuery({
@@ -73,20 +72,10 @@ export function useImageData() {
     [pricingModels, tokenModels, selectedKey]
   )
 
-  const effectiveApiKeyId = apiKeyId ?? selectedKey?.id ?? null
-
-  useEffect(() => {
-    if (keys.length === 0) return
-    if (apiKeyId === null || !keys.some((key) => key.id === apiKeyId)) {
-      setApiKeyId(keys[0].id)
-    }
-  }, [keys, apiKeyId])
-
-  useEffect(() => {
-    if (!availableModels.includes(model)) {
-      setModel(availableModels.length > 0 ? availableModels[0] : '')
-    }
-  }, [availableModels, model])
+  const currentModel = availableModels.includes(model)
+    ? model
+    : (availableModels[0] ?? '')
+  if (model !== currentModel) setModel(currentModel)
 
   return {
     keys,
@@ -94,9 +83,9 @@ export function useImageData() {
     tokenModels,
     availableModels,
     selectedKey,
-    apiKeyId: effectiveApiKeyId,
+    apiKeyId: currentKeyId,
     setApiKeyId,
-    model,
+    model: currentModel,
     setModel,
     group,
     isLoadingBootstrap: bootstrap.isLoading,

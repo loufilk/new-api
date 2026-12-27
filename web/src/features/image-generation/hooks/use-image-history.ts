@@ -565,7 +565,7 @@ export function useImageHistory() {
   }, [])
 
   const ownedEntries =
-    entriesEpoch === ownerEpoch && isCurrentOwner() ? entries : []
+    entriesEpoch === ownerEpoch && ownerId !== null ? entries : []
   const visibleEntries = filterHistoryEntries(ownedEntries, query, orientation)
 
   return {

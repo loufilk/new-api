@@ -64,7 +64,10 @@ export function useModelTest() {
       )
     }
     if (code === 'model_or_group_unavailable') {
-      availability.current.generation += 1
+      availability.current = {
+        ...availability.current,
+        generation: availability.current.generation + 1,
+      }
       setQuote(null)
       void client.invalidateQueries({ queryKey: ['model-tests', 'history'] })
       void client.invalidateQueries({ queryKey: ['model-tests', 'site'] })
@@ -105,6 +108,10 @@ export function useModelTest() {
     history.data?.enabled === true
   const catalogue = history.data?.eligible_models_by_group
   const availability = useRef({ enabled, catalogue, generation: 0 })
+  const dismissEstimate = () => {
+    availability.current.generation += 1
+    setQuote(null)
+  }
   useEffect(() => {
     if (
       availability.current.enabled !== enabled ||
@@ -222,10 +229,7 @@ export function useModelTest() {
     enabled,
     quote: enabled && quote && containsModel(catalogue, quote) ? quote : null,
     setQuote,
-    dismissEstimate: () => {
-      availability.current.generation += 1
-      setQuote(null)
-    },
+    dismissEstimate,
     pending,
     canRetry: enabled && !!pending && containsModel(catalogue, pending),
     uncertain,

@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import type {
   MarketGroupCatalog,
   PricingData,
+  PublishedModelLine,
   PublishedModelLinesResponse,
 } from '../types'
 
@@ -28,19 +29,58 @@ export function mergePublishedModelLines(
   data: PricingData,
   overlay?: PublishedModelLinesResponse
 ): PricingData {
-  if (!overlay || !Array.isArray(overlay.public_lines) || !Array.isArray(overlay.models))
+  if (
+    overlay?.success !== true ||
+    !Array.isArray(overlay.public_lines) ||
+    !Array.isArray(overlay.models)
+  ) {
     return data
+  }
 
-  const lines = new Map(
-    overlay.public_lines
+  const lines = new Map<string, PublishedModelLine>()
+  for (const line of overlay.public_lines) {
+    if (
+      typeof line?.id !== 'string' ||
+      !/^line-[0-9a-f]{32}$/.test(line.id) ||
+      typeof line.label !== 'string' ||
+      !line.label.trim() ||
+      !Number.isFinite(line.ratio) ||
+      line.ratio < 0
+    ) {
+      continue
+    }
+    // Do not spread arbitrary metadata into the anonymous model catalogue.
+    const item: PublishedModelLine = {
+      id: line.id,
+      label: line.label.trim(),
+      ratio: line.ratio,
+    }
+    if (Array.isArray(line.badges)) {
+      item.badges = line.badges.filter((badge) => typeof badge === 'string')
+    }
+    if (Number.isSafeInteger(line.sort_order)) item.sort_order = line.sort_order
+    if (typeof line.is_new === 'boolean') item.is_new = line.is_new
+    if (
+      typeof line.previous_ratio === 'number' &&
+      Number.isFinite(line.previous_ratio) &&
+      line.previous_ratio >= 0
+    ) {
+      item.previous_ratio = line.previous_ratio
+    }
+    if (typeof line.representative_model === 'string') {
+      item.representative_model = line.representative_model
+    }
+    lines.set(item.id, item)
+  }
+  const membership = new Map(
+    overlay.models
       .filter(
-        (line) =>
-          /^line-[0-9a-f]{32}$/.test(line.id) && line.label.trim() &&
-          Number.isFinite(line.ratio) && line.ratio >= 0
+        (model) =>
+          typeof model?.model_name === 'string' &&
+          Array.isArray(model.public_line_ids)
       )
-      .map((line) => [line.id, line] as const)
+      .map((model) => [model.model_name, model] as const)
   )
-  const membership = new Map(overlay.models.map((model) => [model.model_name, model]))
   const groupCatalog: MarketGroupCatalog = {}
   const groupRatio = { ...data.group_ratio }
   const usableGroup = { ...data.usable_group }
@@ -50,7 +90,14 @@ export function mergePublishedModelLines(
     for (const id of support?.public_line_ids ?? []) {
       const line = lines.get(id)
       const kinds = support?.supported_endpoint_types_by_public_line?.[id]
-      if (!line || !kinds?.length) continue
+      if (
+        !line ||
+        !Array.isArray(kinds) ||
+        !kinds.length ||
+        !kinds.every((kind) => typeof kind === 'string' && kind.trim())
+      ) {
+        continue
+      }
       capabilities[id] = kinds
       groupRatio[id] = line.ratio
       usableGroup[id] = { desc: line.label, ratio: line.ratio }

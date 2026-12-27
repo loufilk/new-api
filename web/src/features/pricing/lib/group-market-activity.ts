@@ -62,11 +62,16 @@ export function getRecentGroupActivity(
   if (line) {
     const previous = line.previous_ratio
     const change =
-      previous !== undefined && Number.isFinite(previous) && previous >= 0 &&
-      Number.isFinite(line.ratio) && previous !== line.ratio
+      previous !== undefined &&
+      Number.isFinite(previous) &&
+      previous >= 0 &&
+      Number.isFinite(line.ratio) &&
+      previous !== line.ratio
         ? { old_ratio: previous, new_ratio: line.ratio }
         : undefined
-    return line.is_new || change ? { isNew: line.is_new === true, change } : undefined
+    return line.is_new || change
+      ? { isNew: line.is_new === true, change }
+      : undefined
   }
   const isNew =
     activity?.is_new === true && validMarketTime(activity.first_configured_at)
@@ -125,7 +130,9 @@ const decimal = new Intl.NumberFormat('en-US', {
   useGrouping: false,
   maximumSignificantDigits: 21,
 })
-export function marketRateDifference(change: Pick<MarketRateChange, 'old_ratio' | 'new_ratio'>): string {
+export function marketRateDifference(
+  change: Pick<MarketRateChange, 'old_ratio' | 'new_ratio'>
+): string {
   const [oldWhole, oldFraction = ''] = decimal
     .format(change.old_ratio)
     .split('.')

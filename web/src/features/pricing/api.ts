@@ -50,13 +50,17 @@ export async function getPublicPricing(): Promise<PricingData> {
 }
 
 // Keep named lines out of the anonymously cacheable pricing response.
-export async function getPublishedModelLines(signal?: AbortSignal): Promise<PublishedModelLinesResponse> {
+export async function getPublishedModelLines(
+  signal?: AbortSignal
+): Promise<PublishedModelLinesResponse> {
   const response = await fetch(apiUrl('/public-api/model-lines'), {
     signal,
     credentials: 'omit',
     redirect: 'error',
     cache: 'no-store',
   })
-  if (!response.ok) throw new Error('Public model lines are temporarily unavailable')
+  if (!response.ok) {
+    throw new Error('Public model lines are temporarily unavailable')
+  }
   return response.json()
 }

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Languages, Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -27,6 +27,7 @@ import {
   INTERFACE_LANGUAGE_OPTIONS,
   normalizeInterfaceLanguage,
 } from '@/i18n/languages'
+import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
@@ -42,7 +43,6 @@ type LanguagePreferencesCardProps = {
 
 export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
   const { t, i18n } = useTranslation()
-  const { auth } = useAuthStore()
   const [saving, setSaving] = useState(false)
 
   const savedLanguage = useMemo(() => {
@@ -51,27 +51,31 @@ export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
   }, [props.profile?.setting, i18n.language])
 
   const [currentLanguage, setCurrentLanguage] = useState(savedLanguage)
-
-  useEffect(() => {
-    setCurrentLanguage(savedLanguage)
-  }, [savedLanguage])
+  const [previousSaved, setPreviousSaved] = useState(savedLanguage)
+  if (previousSaved !== savedLanguage) {
+    setPreviousSaved(savedLanguage)
+    if (!saving) setCurrentLanguage(savedLanguage)
+  }
 
   const handleLanguageChange = async (language: string | null) => {
     if (!language) return
     const nextLanguage = normalizeInterfaceLanguage(language)
     if (nextLanguage === currentLanguage) return
 
+    const owner = getAuthSessionEpoch()
     const previousLanguage = currentLanguage
     setCurrentLanguage(nextLanguage)
     setSaving(true)
-    await i18n.changeLanguage(nextLanguage)
-
     try {
+      await i18n.changeLanguage(nextLanguage)
+      if (owner !== getAuthSessionEpoch()) return
       const response = await updateUserLanguage(nextLanguage)
+      if (owner !== getAuthSessionEpoch()) return
       if (!response.success) {
         throw createServerError(response, t('Failed to update settings'))
       }
 
+      const { auth } = useAuthStore.getState()
       if (auth.user) {
         const existingSetting =
           typeof auth.user.setting === 'string'
@@ -89,6 +93,7 @@ export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
       props.onProfileUpdate()
       toast.success(t('Language preference saved'))
     } catch (error) {
+      if (owner !== getAuthSessionEpoch()) return
       setCurrentLanguage(previousLanguage)
       await i18n.changeLanguage(previousLanguage)
       handleServerError(error, t('Failed to update settings'))

@@ -49,8 +49,9 @@ export async function getWizardCatalogue(signal: AbortSignal) {
     !data.success ||
     !Array.isArray(data.public_lines) ||
     !Array.isArray(data.models)
-  )
+  ) {
     throw new Error('Published model lines are unavailable')
+  }
   return data
 }
 
@@ -77,8 +78,9 @@ export async function getWizardAddresses(signal: AbortSignal) {
       typeof address.route !== 'string' ||
       !('url' in address) ||
       typeof address.url !== 'string'
-    )
+    ) {
       return []
+    }
     const root = normalizeWizardAddress(address.url)
     return root ? [{ name: address.route, root }] : []
   })
@@ -191,8 +193,9 @@ export function normalizeWizardAddress(value: string) {
           url.protocol === 'http:' &&
           ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
         ))
-    )
+    ) {
       return null
+    }
     const path = url.pathname.replace(/\/+$/, '').replace(/\/(v1|v1beta)$/, '')
     return `${url.origin}${path}`
   } catch {
@@ -283,42 +286,7 @@ export function buildWizardConfig(
   }
   const method = windows ? 'curl.exe' : 'curl'
   const authToken = windows ? '$env:WANCHUAN_API_KEY' : '$WANCHUAN_API_KEY'
-  const prompt = 'Hello'
-  const group =
-    protocol === 'anthropic'
-      ? {
-          path: '/v1/messages',
-          headers: [
-            `"x-api-key: ${authToken}"`,
-            "'anthropic-version: 2023-06-01'",
-          ],
-          body: {
-            model,
-            max_tokens: 64,
-            messages: [{ role: 'user', content: prompt }],
-          },
-        }
-      : protocol === 'gemini'
-        ? {
-            path: `/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-            headers: [`"x-goog-api-key: ${authToken}"`],
-            body: { contents: [{ parts: [{ text: prompt }] }] },
-          }
-        : {
-            path:
-              protocol === 'openai-response'
-                ? '/v1/responses'
-                : protocol === 'image-generation'
-                  ? '/v1/images/generations'
-                  : '/v1/chat/completions',
-            headers: [`"Authorization: Bearer ${authToken}"`],
-            body:
-              protocol === 'openai-response'
-                ? { model, input: prompt }
-                : protocol === 'image-generation'
-                  ? { model, prompt: 'A blue cube on a white background' }
-                  : { model, messages: [{ role: 'user', content: prompt }] },
-          }
+  const group = sampleRequest(protocol, model, authToken)
   const headers = group.headers.map((header) => `-H ${header}`).join(' ')
   const command = `${method} ${quote(root + group.path, os)} ${headers} -H 'Content-Type: application/json' --data-binary '@-'`
   const body = JSON.stringify(group.body)
@@ -327,5 +295,42 @@ export function buildWizardConfig(
     setup: windows
       ? `${quote(body, os)} | ${command}`
       : `printf '%s' ${quote(body, os)} | ${command}`,
+  }
+}
+
+function sampleRequest(protocol: string, model: string, authToken: string) {
+  const prompt = 'Hello'
+  const messages = [{ role: 'user', content: prompt }]
+  const headers = [`"Authorization: Bearer ${authToken}"`]
+  switch (protocol) {
+    case 'anthropic':
+      return {
+        path: '/v1/messages',
+        headers: [
+          `"x-api-key: ${authToken}"`,
+          "'anthropic-version: 2023-06-01'",
+        ],
+        body: { model, max_tokens: 64, messages },
+      }
+    case 'gemini':
+      return {
+        path: `/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        headers: [`"x-goog-api-key: ${authToken}"`],
+        body: { contents: [{ parts: [{ text: prompt }] }] },
+      }
+    case 'openai-response':
+      return { path: '/v1/responses', headers, body: { model, input: prompt } }
+    case 'image-generation':
+      return {
+        path: '/v1/images/generations',
+        headers,
+        body: { model, prompt: 'A blue cube on a white background' },
+      }
+    default:
+      return {
+        path: '/v1/chat/completions',
+        headers,
+        body: { model, messages },
+      }
   }
 }

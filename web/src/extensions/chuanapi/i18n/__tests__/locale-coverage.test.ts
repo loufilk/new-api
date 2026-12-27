@@ -20,8 +20,8 @@ import { describe, expect, test } from 'vitest'
 
 import { loadChuanapiI18nOverride } from '..'
 import en from '../locales/en.json'
-import zh from '../locales/zh.json'
 import zhTW from '../locales/zh-TW.json'
+import zh from '../locales/zh.json'
 
 describe('wallet and recharge translations', () => {
   test.each([

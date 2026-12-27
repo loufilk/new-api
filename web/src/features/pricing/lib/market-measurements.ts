@@ -26,6 +26,8 @@ import type {
   SuccessRatePoint,
 } from '@/features/performance-metrics/types'
 
+import { validMarketTime } from './group-market-activity'
+
 /** Use only the corresponding wire measurement. Missing data is not a zero sample. */
 export function marketMeasurements(sample?: PerformanceSummary | null) {
   const latency = sample?.avg_latency_ms
@@ -61,7 +63,7 @@ export function successSamples(sample?: SampledSummary) {
     .filter(
       (point): point is SuccessRatePoint & { success_rate: number } =>
         typeof point.success_rate === 'number' &&
-        Number.isFinite(point.ts) &&
+        validMarketTime(point.ts) &&
         Number.isFinite(point.success_rate) &&
         point.success_rate >= 0 &&
         point.success_rate <= 100 &&

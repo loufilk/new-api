@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { api } from '@/lib/api'
+import { getAuthSessionEpoch } from '@/lib/auth-session'
 import type { CustomOAuthBinding } from '@/lib/oauth'
 import { authRequestOptions, authResult } from '@/lib/secure-verification'
 import type { LoginSession } from '@/stores/auth-store'
@@ -79,7 +80,11 @@ export function changeAccountPassword(
 export async function updateUserSettings(
   data: UpdateUserSettingsRequest
 ): Promise<ApiResponse> {
+  const owner = getAuthSessionEpoch()
   const profile = await getUserProfile()
+  if (owner !== getAuthSessionEpoch()) {
+    return { success: false, message: 'Session expired!' }
+  }
   if (!profile.success || !profile.data) {
     return { success: false, message: profile.message }
   }

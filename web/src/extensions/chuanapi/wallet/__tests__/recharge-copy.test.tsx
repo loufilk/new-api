@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -95,5 +95,47 @@ it.each([
       `Pay ${full}`
     )
     expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()
+  }
+)
+
+it.each(['-2', '1.5', '9007199254740992'])(
+  'invalid amount %s invalidates the previous quote instead of charging another amount',
+  (value) => {
+    const onAmount = vi.fn()
+    const priceRatio = 7.3
+    render(
+      <I18nextProvider i18n={i18n}>
+        <RechargeFormCard
+          topupInfo={{
+            enable_online_topup: true,
+            enable_stripe_topup: false,
+            pay_methods: [],
+            min_topup: 1,
+            stripe_min_topup: 1,
+            amount_options: [100, 20],
+            discount: {},
+          }}
+          presetAmounts={[{ value: 100, discount: 0.8 }, { value: 20 }]}
+          selectedPreset={100}
+          topupAmount={1}
+          paymentAmount={priceRatio}
+          priceRatio={priceRatio}
+          calculating={false}
+          paymentLoading={null}
+          redemptionCode=''
+          redeeming={false}
+          onSelectPreset={vi.fn()}
+          onTopupAmountChange={onAmount}
+          onPaymentMethodSelect={vi.fn()}
+          onRedemptionCodeChange={vi.fn()}
+          onRedeem={vi.fn()}
+        />
+      </I18nextProvider>
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('最低 1'), {
+      target: { value },
+    })
+    expect(onAmount).toHaveBeenLastCalledWith(0)
   }
 )

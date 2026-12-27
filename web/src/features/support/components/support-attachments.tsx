@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getSupportTicketAttachment } from '../api'
@@ -49,8 +50,6 @@ function PrivateSupportImage(props: {
     if (!userId) return
     const controller = new AbortController()
     let url: string | undefined
-    setResult(null)
-    setOpen(false)
     void getSupportTicketAttachment(
       props.admin,
       props.ticketId,
@@ -89,7 +88,10 @@ function PrivateSupportImage(props: {
           type='button'
           variant='ghost'
           size='sm'
-          onClick={() => setAttempt((value) => value + 1)}
+          onClick={() => {
+            setResult(null)
+            setAttempt((value) => value + 1)
+          }}
         >
           {t('Retry')}
         </Button>
@@ -143,12 +145,18 @@ export function SupportAttachments(props: {
   ticketId: number
   attachments?: SupportTicketAttachment[]
 }) {
+  const epoch = useAuthSessionEpoch()
   if (!props.attachments?.length) return null
   return (
     <div className='mt-2 flex flex-wrap gap-2'>
       {props.attachments.map((attachment, index) => (
         <PrivateSupportImage
-          key={attachment.id}
+          key={JSON.stringify([
+            epoch,
+            props.admin,
+            props.ticketId,
+            attachment.id,
+          ])}
           admin={props.admin}
           ticketId={props.ticketId}
           attachment={attachment}

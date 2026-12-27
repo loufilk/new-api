@@ -162,7 +162,7 @@ export async function getVendorOptions(): Promise<GetVendorsResponse> {
   }
   return {
     ...first,
-    data: { ...first.data, items: Array.from(vendors.values()) },
+    data: { ...first.data, items: [...vendors.values()] },
   }
 }
 

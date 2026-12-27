@@ -139,7 +139,10 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot='dialog-title'
-      className={cn('text-lg leading-tight font-semibold tracking-[-0.015em]', className)}
+      className={cn(
+        'text-lg leading-tight font-semibold tracking-[-0.015em]',
+        className
+      )}
       {...props}
     />
   )

@@ -24,9 +24,9 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getPricing, getPublicPricing, getPublishedModelLines } from '../api'
-import { mergePublishedModelLines } from '../lib/published-model-lines'
 import { projectMarketActivity } from '../lib/group-market-activity'
 import { publicTierCatalog, publicModelBrand } from '../lib/market-facets'
+import { mergePublishedModelLines } from '../lib/published-model-lines'
 
 // Project private per-group details onto this model's already authorized groups.
 // Absence is meaningful (public response or no configured value), not zero.
@@ -110,9 +110,18 @@ export function usePricingData(enabled = true) {
   const displayTiers =
     !isAuthenticated || data?.group_keys_are_display_only === true
   const catalog = useMemo(() => {
-    if (!data?.data) return { models: [], groupCatalog: undefined, groupRatio: {}, usableGroup: {} }
+    if (!data?.data) {
+      return {
+        models: [],
+        groupCatalog: undefined,
+        groupRatio: {},
+        usableGroup: {},
+      }
+    }
 
-    const displayData = displayTiers ? mergePublishedModelLines(data, publicLines) : data
+    const displayData = displayTiers
+      ? mergePublishedModelLines(data, publicLines)
+      : data
 
     const vendorMap = new Map((data.vendors ?? []).map((v) => [v.id, v]))
 
@@ -163,7 +172,12 @@ export function usePricingData(enabled = true) {
         row.vendor_icon ||
         (displayTiers ? publicModelBrand(row).icon || undefined : undefined),
     }))
-    return { models, groupCatalog, groupRatio: displayData.group_ratio, usableGroup: displayData.usable_group }
+    return {
+      models,
+      groupCatalog,
+      groupRatio: displayData.group_ratio,
+      usableGroup: displayData.usable_group,
+    }
   }, [data, isAuthenticated, groupMarketActivity, displayTiers, publicLines])
 
   return {

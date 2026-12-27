@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -37,23 +37,26 @@ function toInt(value: unknown, fallback: number) {
   return Number.isFinite(n) ? Math.max(0, Math.round(n)) : fallback
 }
 
-export function ExtendDeploymentDialog({
-  open,
-  onOpenChange,
-  deploymentId,
-}: {
+type ExtendDeploymentDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   deploymentId: string | number | null
-}) {
+}
+
+export function ExtendDeploymentDialog(props: ExtendDeploymentDialogProps) {
+  if (!props.open) return null
+  return <ExtendDeploymentDialogContent key={props.deploymentId} {...props} />
+}
+
+function ExtendDeploymentDialogContent({
+  open,
+  onOpenChange,
+  deploymentId,
+}: ExtendDeploymentDialogProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [hours, setHours] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (open) setHours(1)
-  }, [open])
 
   const { data: detailsRes, isLoading: isLoadingDetails } = useQuery({
     queryKey: ['deployment-details-for-extend', deploymentId],

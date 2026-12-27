@@ -74,7 +74,8 @@ export function TimingMetricsCell(props: TimingMetricsCellProps) {
   const legacyFirstEventMs =
     props.frtMs != null && props.frtMs > 0 ? props.frtMs : null
   const firstContentMs = props.firstContentMs ?? legacyFirstEventMs
-  const firstTokenSeconds = firstContentMs == null ? null : firstContentMs / 1000
+  const firstTokenSeconds =
+    firstContentMs == null ? null : firstContentMs / 1000
   const firstTokenVariant: StatusVariant =
     firstTokenSeconds == null
       ? 'neutral'

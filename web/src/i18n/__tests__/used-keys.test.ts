@@ -28,6 +28,7 @@ import { adminTaskTranslations } from '../admin-task-translations'
 import { consoleApiTranslations } from '../console-api-translations'
 import { keyDiagnosticTranslations } from '../key-diagnostic-translations'
 import { INTERFACE_LANGUAGE_OPTIONS } from '../languages'
+import { STATIC_I18N_KEYS } from '../static-keys'
 
 const SOURCE = path.resolve('src')
 const FILES = {
@@ -54,6 +55,7 @@ function literal(text: string): string {
 
 function usedKeys(): Map<string, string> {
   const keys = new Map<string, string>()
+  for (const key of STATIC_I18N_KEYS) keys.set(key, 'i18n/static-keys.ts')
   for (const file of readdirSync(SOURCE, { recursive: true }) as string[]) {
     if (!/\.tsx?$/.test(file) || /__tests__|\.test\./.test(file)) continue
     const code = readFileSync(path.join(SOURCE, file), 'utf8')

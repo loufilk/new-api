@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-
 export function normalizePersonalRatio(input: string): string | null {
   const value = input.trim()
   return value.length <= 14 &&

@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { Mail, Shield, Send, Link2, Unlink } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -47,6 +48,7 @@ import type {
   BindingItem,
   AccountSecurityResult,
 } from '@/features/profile/types'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { useDialogs } from '@/hooks/use-dialog'
 import { useStatus } from '@/hooks/use-status'
 import { api } from '@/lib/api'
@@ -87,11 +89,19 @@ type UnbindTarget =
   | CustomOAuthBinding
   | { provider_name: 'Google'; provider_slug: 'google' }
 
-export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
+export function AccountBindings(props: AccountBindingsProps) {
+  const epoch = useAuthSessionEpoch()
+  return <SessionBindings key={epoch} {...props} epoch={epoch} />
+}
+
+function SessionBindings({
+  profile,
+  onUpdate,
+  epoch,
+}: AccountBindingsProps & { epoch: number }) {
   const { t } = useTranslation()
   const dialogs = useDialogs<DialogKey>()
   const { status, loading } = useStatus()
-  const [customBindings, setCustomBindings] = useState<CustomOAuthBinding[]>([])
   const [unbindTarget, setUnbindTarget] = useState<UnbindTarget | null>(null)
   const security = useAccountSecurity()
   const unbinding = security.pending
@@ -107,26 +117,22 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
   // complete from another entry (for example the CN site). Unbound OAuth rows
   // are hidden there; already-bound ones stay visible for information.
   const oauthAvailable = isOAuthAvailableOnOrigin(status?.server_address)
+  const { data: customBindings, refetch } = useQuery({
+    queryKey: ['self-oauth-bindings', epoch],
+    queryFn: async () => {
+      const res = await getSelfOAuthBindings()
+      return res.success && res.data ? res.data : []
+    },
+    enabled: Boolean(customProviders?.length),
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    meta: { errorToast: false },
+  })
   const customBindingsByProviderId = useMemo(
-    () => indexCustomOAuthBindings(customBindings),
+    () => indexCustomOAuthBindings(customBindings ?? []),
     [customBindings]
   )
-
-  const fetchCustomBindings = useCallback(async () => {
-    if (!customProviders || customProviders.length === 0) return
-    try {
-      const res = await getSelfOAuthBindings()
-      if (res.success && res.data) {
-        setCustomBindings(res.data)
-      }
-    } catch {
-      // ignore
-    }
-  }, [customProviders])
-
-  useEffect(() => {
-    fetchCustomBindings()
-  }, [fetchCustomBindings])
 
   const handleUnbind = async () => {
     if (!unbindTarget) return
@@ -151,7 +157,7 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
       toast.success(
         t('Unbound {{provider}}', { provider: target.provider_name })
       )
-      await fetchCustomBindings()
+      if (customProviders?.length) await refetch()
       onUpdate()
     }
   }
@@ -230,19 +236,12 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
     if (result) {
       toast.success(t('Binding successful!'))
       onUpdate()
-      await fetchCustomBindings()
+      if (customProviders?.length) await refetch()
     }
   }
 
   const handleBindCustomOAuth = (provider: CustomOAuthProviderInfo) =>
     startOAuthBinding(provider.slug)
-
-  const closeDialogs = dialogs.closeAll
-  useEffect(() => {
-    setPreparedBinding(null)
-    setUnbindTarget(null)
-    closeDialogs()
-  }, [security.sessionKey, closeDialogs])
 
   if (!profile || !status || loading) return null
 

@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -85,12 +85,24 @@ import {
 import type { Model } from '../../types'
 import { ModelConnections } from '../model-connections'
 
-export function ModelMutateDrawer(props: {
+type ModelMutateDrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentRow?: Model | null
   initialSection?: 'metadata' | 'pricing'
-}) {
+}
+
+export function ModelMutateDrawer(props: ModelMutateDrawerProps) {
+  if (!props.open) return null
+  const identity = JSON.stringify([
+    props.currentRow?.id,
+    props.currentRow?.model_name,
+    props.initialSection,
+  ])
+  return <ModelDrawerContent key={identity} {...props} />
+}
+
+function ModelDrawerContent(props: ModelMutateDrawerProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [createdModel, setCreatedModel] = useState<{
@@ -122,14 +134,12 @@ export function ModelMutateDrawer(props: {
   })
   const vendorsQuery = useQuery({
     queryKey: vendorsQueryKeys.list(),
-    queryFn: async () =>
-      requireServerSuccess(await getVendorOptions()),
+    queryFn: async () => requireServerSuccess(await getVendorOptions()),
     enabled: props.open,
   })
   const vendors = vendorsQuery.data?.data?.items ?? []
-  const selectedVendor = vendors.find(
-    (vendor) => vendor.id === form.watch('vendor_id')
-  )
+  const vendorId = useWatch({ control: form.control, name: 'vendor_id' })
+  const selectedVendor = vendors.find((vendor) => vendor.id === vendorId)
   const modelQuery = useQuery({
     queryKey: modelsQueryKeys.detail(currentRow?.id ?? 0),
     queryFn: async () => {
@@ -145,40 +155,20 @@ export function ModelMutateDrawer(props: {
   const savedModel = modelQuery.data ?? currentRow
   const canPrice = useCanEditModelPricing()
   const hasRule = savedModel?.name_rule !== 0
-  const pricingCandidates = Array.from(
-    new Set([
+  const pricingCandidates = [
+    ...new Set([
       ...(savedModel?.pricing_candidates ?? []),
       ...(savedModel?.matched_models ?? []),
-    ])
-  ).sort()
-  const pricingTarget = !hasRule
-    ? savedModel?.model_name
-    : pricingCandidates.includes(pricingName)
+    ]),
+  ].sort()
+  let pricingTarget = savedModel?.model_name
+  if (hasRule) {
+    pricingTarget = pricingCandidates.includes(pricingName)
       ? pricingName
       : undefined
+  }
 
   useEffect(() => {
-    if (!props.open) return
-    setSection(props.initialSection ?? 'metadata')
-    setPricingVisited(props.initialSection === 'pricing')
-    setPricingName('')
-    setPricingDirty(false)
-    setPendingPricingName(null)
-    setCloseConfirm(false)
-  }, [
-    props.open,
-    props.initialSection,
-    props.currentRow?.id,
-    props.currentRow?.model_name,
-  ])
-
-  useEffect(() => {
-    if (!props.open) {
-      form.reset(MODEL_FORM_DEFAULT_VALUES)
-      setCreatedModel(null)
-      loadedKey.current = ''
-      return
-    }
     const key = currentRow?.id
       ? `metadata:${currentRow.id}`
       : `channel:${currentRow?.model_name ?? ''}`
@@ -192,7 +182,7 @@ export function ModelMutateDrawer(props: {
           }
     )
     loadedKey.current = key
-  }, [props.open, currentRow, isEditing, modelQuery.data, form])
+  }, [currentRow, isEditing, modelQuery.data, form])
 
   const save = useMutation({
     meta: { errorToast: false },
@@ -342,8 +332,7 @@ export function ModelMutateDrawer(props: {
                             <FormDescription>
                               {t('The unique identifier for this model')}
                               {isEditing &&
-                                form.watch('model_name') !==
-                                  currentRow?.model_name && (
+                                field.value !== currentRow?.model_name && (
                                   <span className='text-warning mt-1 block'>
                                     {t(
                                       'Renaming metadata does not rename channel models or move pricing. Existing prices stay with the original model name.'
@@ -703,7 +692,7 @@ export function ModelMutateDrawer(props: {
                         'Select a concrete model to configure pricing. Metadata matching does not propagate prices.'
                       )}
                     </p>
-                    {pricingCandidates.length > 0 ? (
+                    {pricingCandidates.length > 0 && (
                       <Combobox
                         value={pricingTarget ?? ''}
                         onValueChange={(value) => {
@@ -722,18 +711,24 @@ export function ModelMutateDrawer(props: {
                         className='w-full'
                         placeholder={t('Select model')}
                       />
-                    ) : modelQuery.isError ? (
+                    )}
+                    {pricingCandidates.length === 0 && modelQuery.isError && (
                       <ErrorState
                         description={modelQuery.error.message}
                         onRetry={() => void modelQuery.refetch()}
                       />
-                    ) : isEditing && modelQuery.isPending ? (
-                      <LoadingState />
-                    ) : (
-                      <p className='text-sm' role='status'>
-                        {t('No matching models')}
-                      </p>
                     )}
+                    {pricingCandidates.length === 0 &&
+                      !modelQuery.isError &&
+                      isEditing &&
+                      modelQuery.isPending && <LoadingState />}
+                    {pricingCandidates.length === 0 &&
+                      !modelQuery.isError &&
+                      !(isEditing && modelQuery.isPending) && (
+                        <p className='text-sm' role='status'>
+                          {t('No matching models')}
+                        </p>
+                      )}
                   </div>
                 )
               )}

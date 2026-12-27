@@ -74,8 +74,9 @@ function ImageGenerationWorkspace() {
     if (
       owner !== getImageHistoryOwnerId() ||
       !writePendingImageTask(owner, id, task)
-    )
+    ) {
       return false
+    }
     setPending(task ?? readPendingImageTask(owner))
     return true
   }

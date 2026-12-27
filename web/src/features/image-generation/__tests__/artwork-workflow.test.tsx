@@ -411,7 +411,7 @@ test.each(['lost acknowledgement', 'busy node'] as const)(
   async (scenario) => {
     const issuedId = '1'.repeat(48)
     const fixtureError = new Error(scenario)
-    if (scenario === 'busy node')
+    if (scenario === 'busy node') {
       Object.assign(fixtureError, {
         isAxiosError: true,
         response: {
@@ -419,21 +419,25 @@ test.each(['lost acknowledgement', 'busy node'] as const)(
           data: { id: issuedId, error: { code: 'async_image_busy' } },
         },
       })
+    }
     vi.mocked(api.get).mockImplementation(async (url) => {
-      if (url === '/v1/images/tasks/operation-ticket')
+      if (url === '/v1/images/tasks/operation-ticket') {
         return { data: { id: issuedId, kind: 'async_image_operation' } }
+      }
       return { data: { success: true, data: tokenModels } }
     })
     const submitted: string[] = []
     vi.spyOn(api, 'post').mockImplementation(async (url) => {
-      if (url === '/api/token/7/key')
+      if (url === '/api/token/7/key') {
         return { data: { success: true, data: { key: 'fixture' } } }
+      }
       const id = String(url).match(
         /^\/v1\/images\/tasks\/operations\/([0-9a-f]{48})\/generations$/
       )?.[1]
       expect(id).toBe(issuedId)
       expect(readPendingImageTask()?.id).toBe(id)
-      submitted.push(id!)
+      if (!id) throw new Error('Missing image operation ID')
+      submitted.push(id)
       throw fixtureError
     })
     const page = renderPage(),
@@ -452,7 +456,7 @@ test.each(['lost acknowledgement', 'busy node'] as const)(
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled()
     page.unmount()
     vi.mocked(api.get).mockImplementation(async (url) => {
-      if (url === `/v1/images/tasks/operations/${submitted[0]}`)
+      if (url === `/v1/images/tasks/operations/${submitted[0]}`) {
         return {
           data: {
             id: submitted[0],
@@ -460,6 +464,7 @@ test.each(['lost acknowledgement', 'busy node'] as const)(
             result: { data: [{ url: 'https://example.com/kept.png' }] },
           },
         }
+      }
       return { data: { success: true, data: tokenModels } }
     })
     renderPage()
@@ -497,11 +502,12 @@ test.each([undefined, 2] as const)(
     const post = vi.spyOn(api, 'post')
     for (const status of [404, 410]) {
       vi.mocked(api.get).mockImplementation(async (url) => {
-        if (String(url).includes('/v1/images/tasks/'))
+        if (String(url).includes('/v1/images/tasks/')) {
           throw Object.assign(new Error('proxy unavailable'), {
             isAxiosError: true,
             response: { status, data: '<html>not found</html>' },
           })
+        }
         return { data: { success: true, data: tokenModels } }
       })
       const page = renderPage()

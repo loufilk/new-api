@@ -214,17 +214,8 @@ export function useChannelPriorityOrder(props: {
     }
   }
 
-  useEffect(() => {
-    cancel()
-    // View/filter/page changes cancel a pending gesture, but not an in-flight save.
-  }, [props.scope, props.enabled, cancel])
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current)
-      session.current = null
-    },
-    []
-  )
+  // Cancel the previous gesture when the view changes or unmounts, never an in-flight save.
+  useEffect(() => cancel, [props.scope, props.enabled, cancel])
 
   const items = useMemo(() => {
     if (savedPreview) {

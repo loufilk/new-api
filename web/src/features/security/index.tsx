@@ -141,9 +141,7 @@ export function Security() {
   const accountTabs = useAccountPageTabs()
   return (
     <SectionPageLayout>
-      <SectionPageLayout.Title>
-        {t('Account')}
-      </SectionPageLayout.Title>
+      <SectionPageLayout.Title>{t('Account')}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         <div className='mx-auto w-full max-w-7xl space-y-5'>
           <PageTabs label={t('Account')} tabs={accountTabs} />

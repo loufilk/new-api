@@ -44,17 +44,21 @@ export function useChannelModelDiscovery(props: ChannelModelDiscoveryProps) {
   })
   const sequence = useRef(0)
 
-  useEffect(() => {
-    sequence.current += 1
-    setState((previous) => {
-      if (previous.status === 'idle') return previous
-      if (!props.enabled) return { status: 'idle', models: [] }
-      return { status: 'stale', models: previous.models }
-    })
-    return () => {
-      sequence.current += 1
+  const target = props.enabled ? props.request : null
+  const [lastTarget, setLastTarget] = useState(target)
+  if (lastTarget !== target) {
+    setLastTarget(target)
+    if (!target) setState({ status: 'idle', models: [] })
+    else if (state.status !== 'idle') {
+      setState({ status: 'stale', models: state.models })
     }
-  }, [props.enabled, props.request])
+  }
+  useEffect(
+    () => () => {
+      sequence.current += 1
+    },
+    [target]
+  )
 
   const fetch = useCallback(async () => {
     if (!props.enabled) return

@@ -32,7 +32,7 @@ import {
 } from '@/features/performance-metrics/lib/format'
 import { cn } from '@/lib/utils'
 
-import { aggregateUptime, type UptimeDayPoint } from '../lib/mock-stats'
+import { aggregateUptime, type UptimeDayPoint } from '../lib/performance-series'
 
 // ---------------------------------------------------------------------------
 // Uptime sparkline
@@ -51,7 +51,8 @@ type SparklineSize = 'sm' | 'md'
 type UptimeSparklineProps = {
   series: (Pick<UptimeDayPoint, 'date' | 'uptime_pct'> &
     Partial<Pick<UptimeDayPoint, 'incidents' | 'outage_minutes'>>)[]
-  overallSuccessRate?: number
+  /** A missing aggregate from the API is distinct from a local series. */
+  overallSuccessRate?: number | null
   size?: SparklineSize
   showOverall?: boolean
   emptyLabel?: string
@@ -79,9 +80,22 @@ export function UptimeSparkline(props: UptimeSparklineProps) {
     )
   }
 
-  const overall =
-    props.overallSuccessRate ??
-    props.series.reduce((s, p) => s + p.uptime_pct, 0) / props.series.length
+  const rate = props.overallSuccessRate
+  let overall: number | null = null
+  if (rate === undefined) {
+    overall =
+      props.series.reduce((sum, point) => sum + point.uptime_pct, 0) /
+      props.series.length
+  } else if (
+    rate !== null &&
+    Number.isFinite(rate) &&
+    rate >= 0 &&
+    rate <= 100
+  ) {
+    overall = rate
+  }
+  const overallText =
+    overall === null ? (props.emptyLabel ?? '—') : formatUptimePct(overall)
 
   const containerHeight = size === 'sm' ? 'h-3.5' : 'h-5'
   const barWidth = size === 'sm' ? 'w-[3px]' : 'w-1'
@@ -92,7 +106,7 @@ export function UptimeSparkline(props: UptimeSparklineProps) {
       <div
         className={cn('flex items-end', containerHeight, gap)}
         role='img'
-        aria-label={`${t('Success rate')} ${overall.toFixed(2)}%`}
+        aria-label={`${t('Success rate')} ${overallText}`}
       >
         {props.series.map((day) => (
           <Tooltip key={day.date}>
@@ -133,10 +147,12 @@ export function UptimeSparkline(props: UptimeSparklineProps) {
         <span
           className={cn(
             'font-mono text-sm font-semibold tabular-nums',
-            getSuccessRateTextClass(overall)
+            overall === null
+              ? 'text-muted-foreground'
+              : getSuccessRateTextClass(overall)
           )}
         >
-          {formatUptimePct(overall)}
+          {overallText}
         </span>
       )}
     </div>

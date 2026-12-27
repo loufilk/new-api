@@ -115,10 +115,7 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
 
       {/* 桌面端水平导航 */}
       <nav
-        className={cn(
-          'hidden items-center gap-0.5 lg:flex',
-          className
-        )}
+        className={cn('hidden items-center gap-0.5 lg:flex', className)}
         {...props}
       >
         {normalizedLinks.map((link) => {

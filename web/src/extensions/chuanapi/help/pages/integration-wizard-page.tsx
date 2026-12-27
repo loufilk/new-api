@@ -27,8 +27,8 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 import { ApiCodeBlock } from '../components/api-code-block'
-import { SampleKeyPicker } from '../components/sample-key-picker'
 import { DocsShell } from '../components/docs-shell'
+import { SampleKeyPicker } from '../components/sample-key-picker'
 import { getDocsOrigin } from '../lib/docs-utils'
 import {
   buildWizardConfig,
@@ -123,12 +123,11 @@ export function IntegrationWizard({
     ? (connectionQuery.data?.fallback ??
       normalizeWizardAddress(getDocsOrigin()))
     : normalizeWizardAddress(getDocsOrigin())
+  const fallbackAddresses = fallbackRoot
+    ? [{ name: t('Default API address'), root: fallbackRoot }]
+    : []
   const availableAddresses = (
-    configuredAddresses?.length
-      ? configuredAddresses
-      : fallbackRoot
-        ? [{ name: t('Default API address'), root: fallbackRoot }]
-        : []
+    configuredAddresses?.length ? configuredAddresses : fallbackAddresses
   ).map((entry, index) => ({
     ...entry,
     key: JSON.stringify([entry.root, entry.name, index]),
@@ -205,11 +204,11 @@ export function IntegrationWizard({
         {currentLine && (
           <>
             <div className='min-w-0 space-y-1.5'>
-              <Label htmlFor={id + '-group'}>
+              <Label htmlFor={`${id}-group`}>
                 {t('Published model group')}
               </Label>
               <NativeSelect
-                id={id + '-group'}
+                id={`${id}-group`}
                 className='w-full'
                 value={currentLine.id}
                 onChange={(event) => {
@@ -226,9 +225,9 @@ export function IntegrationWizard({
               </NativeSelect>
             </div>
             <div className='min-w-0 space-y-1.5'>
-              <Label htmlFor={id + '-model'}>{t('Model')}</Label>
+              <Label htmlFor={`${id}-model`}>{t('Model')}</Label>
               <NativeSelect
-                id={id + '-model'}
+                id={`${id}-model`}
                 className='w-full'
                 value={currentModel?.model_name ?? ''}
                 onChange={(event) => {
@@ -249,9 +248,9 @@ export function IntegrationWizard({
           </>
         )}
         <div className='min-w-0 space-y-1.5'>
-          <Label htmlFor={id + '-client'}>{t('Client')}</Label>
+          <Label htmlFor={`${id}-client`}>{t('Client')}</Label>
           <NativeSelect
-            id={id + '-client'}
+            id={`${id}-client`}
             className='w-full'
             value={selectedClient?.id ?? ''}
             onChange={(event) => {
@@ -267,9 +266,9 @@ export function IntegrationWizard({
           </NativeSelect>
         </div>
         <div className='min-w-0 space-y-1.5'>
-          <Label htmlFor={id + '-protocol'}>{t('Protocol')}</Label>
+          <Label htmlFor={`${id}-protocol`}>{t('Protocol')}</Label>
           <NativeSelect
-            id={id + '-protocol'}
+            id={`${id}-protocol`}
             className='w-full'
             value={selectedProtocol ?? ''}
             onChange={(event) => setProtocolChoice(event.target.value)}
@@ -282,9 +281,9 @@ export function IntegrationWizard({
           </NativeSelect>
         </div>
         <div className='min-w-0 space-y-1.5'>
-          <Label htmlFor={id + '-address'}>{t('Connection address')}</Label>
+          <Label htmlFor={`${id}-address`}>{t('Connection address')}</Label>
           <NativeSelect
-            id={id + '-address'}
+            id={`${id}-address`}
             className='w-full'
             disabled={!selectedAddress}
             value={selectedAddress?.key ?? ''}
@@ -303,9 +302,9 @@ export function IntegrationWizard({
           </NativeSelect>
         </div>
         <div className='min-w-0 space-y-1.5'>
-          <Label htmlFor={id + '-os'}>{t('Operating system')}</Label>
+          <Label htmlFor={`${id}-os`}>{t('Operating system')}</Label>
           <NativeSelect
-            id={id + '-os'}
+            id={`${id}-os`}
             className='w-full'
             value={os}
             onChange={(event) =>

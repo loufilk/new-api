@@ -16,56 +16,51 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import i18next from 'i18next'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
 
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
+import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { handleServerError } from '@/lib/handle-server-error'
+import { createServerError } from '@/lib/server-error-message'
 
 import { getUserProfile, updateUserProfile, updateUserSettings } from '../api'
-import type {
-  UserProfile,
-  UpdateUserRequest,
-  UpdateUserSettingsRequest,
-} from '../types'
+import type { UpdateUserRequest, UpdateUserSettingsRequest } from '../types'
 
 // ============================================================================
 // Profile Hook
 // ============================================================================
 
 export function useProfile() {
-  const [profile, setProfile] = useState<UserProfile | null>(null)
-  const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState(false)
-
-  // Fetch user profile (with optional silent mode)
-  const fetchProfile = useCallback(async (silent = false) => {
-    try {
-      if (!silent) {
-        setLoading(true)
-      }
+  const owner = useAuthSessionEpoch()
+  const { data, isPending, refetch } = useQuery({
+    queryKey: ['account-profile', owner],
+    queryFn: async () => {
       const response = await getUserProfile()
-
-      if (response.success && response.data) {
-        setProfile(response.data)
-      } else if (!silent) {
-        handleServerError(response, i18next.t('Failed to load profile'))
+      if (!response.success || !response.data) {
+        throw createServerError(response, i18next.t('Failed to load profile'))
       }
-    } catch (error) {
-      if (!silent) {
-        handleServerError(error, i18next.t('Failed to load profile'))
+      return response.data
+    },
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    meta: { errorToast: false },
+  })
+  const fetchProfile = useCallback(
+    async (silent = false) => {
+      if (owner !== getAuthSessionEpoch()) return
+      const result = await refetch()
+      if (owner === getAuthSessionEpoch() && result.error && !silent) {
+        handleServerError(result.error, i18next.t('Failed to load profile'))
       }
-    } finally {
-      if (!silent) {
-        setLoading(false)
-      }
-    }
-  }, [])
-
-  // Refresh profile silently (without loading state)
-  const refreshProfile = useCallback(async () => {
-    await fetchProfile(true)
-  }, [fetchProfile])
+    },
+    [owner, refetch]
+  )
+  const refreshProfile = useCallback(() => fetchProfile(true), [fetchProfile])
 
   // Update user profile
   const updateProfile = useCallback(
@@ -117,14 +112,9 @@ export function useProfile() {
     [refreshProfile]
   )
 
-  // Initial fetch
-  useEffect(() => {
-    fetchProfile()
-  }, [fetchProfile])
-
   return {
-    profile,
-    loading,
+    profile: data ?? null,
+    loading: isPending,
     updating,
     fetchProfile,
     refreshProfile,

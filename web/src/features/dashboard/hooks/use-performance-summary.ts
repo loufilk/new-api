@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { getDashboardPerfMetricsSummary } from '@/features/performance-metrics/api'
 import { selectDashboardPerformanceSummary } from '@/features/performance-metrics/lib/summary-response'
@@ -45,10 +45,7 @@ export function usePerformanceSummary() {
     },
   })
 
-  useEffect(() => {
-    if (query.isError) setLastError(query.error)
-    else if (query.isSuccess) setLastError(null)
-  }, [query.error, query.isError, query.isSuccess])
+  if (!query.isPending && lastError !== query.error) setLastError(query.error)
 
   return {
     ...query,

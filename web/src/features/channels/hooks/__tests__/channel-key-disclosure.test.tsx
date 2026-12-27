@@ -23,6 +23,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { useChannelKeyDisclosure } from '../use-channel-key-disclosure'
 
@@ -174,4 +175,42 @@ it('cancels a pending verification when the selected channel changes', async () 
   })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(post.mock.calls.map(([url]) => url)).toEqual(['/api/verify'])
+})
+
+it('hides a previously disclosed key as soon as the signed-in account changes', async () => {
+  const proof = channelVerification()
+  vi.spyOn(api, 'post').mockImplementation(async (url) => {
+    if (url === '/api/verify') return proof
+    if (url === '/api/channel/123/key') {
+      return { data: { success: true, data: { key: 'CHANNEL_A_SECRET' } } }
+    }
+    throw new Error(`Unexpected request ${url}`)
+  })
+  const user = userEvent.setup()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const { auth } = useAuthStore.getState()
+  const view = render(
+    <HarnessWithClient client={client} open channelId={123} />
+  )
+  try {
+    await user.click(screen.getByRole('button', { name: 'Reveal' }))
+    await user.type(
+      await screen.findByLabelText('Authenticator code or backup code'),
+      '123456'
+    )
+    await user.click(screen.getByRole('button', { name: 'Verify' }))
+    expect(await screen.findByText('CHANNEL_A_SECRET')).toBeVisible()
+    act(() =>
+      auth.setUser({ id: 9, username: 'another', role: 1 } as NonNullable<
+        typeof auth.user
+      >)
+    )
+    expect(screen.getByLabelText('Channel key')).toHaveTextContent('Hidden')
+  } finally {
+    view.unmount()
+    auth.setUser(auth.user)
+    client.clear()
+  }
 })

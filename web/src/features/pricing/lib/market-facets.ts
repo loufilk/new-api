@@ -72,8 +72,9 @@ export function publicModelBrand(
   if (
     !model.vendor_id ||
     ['other', 'unknown', '其他', '未知'].includes(normalized)
-  )
+  ) {
     return other
+  }
   return {
     key: `vendor-${model.vendor_id}`,
     label,

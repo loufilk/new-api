@@ -75,12 +75,14 @@ api.get = ((url: string, config: ApiRequestConfig = {}) => {
 
   // JSON.stringify(URLSearchParams) is always "{}". Use the wire encoding
   // for that type so distinct (including repeated) query values stay distinct.
-  const params =
+  let params = '{}'
+  if (
     Object.prototype.toString.call(config.params) === '[object URLSearchParams]'
-      ? config.params.toString() || '{}'
-      : config.params
-        ? JSON.stringify(config.params)
-        : '{}'
+  ) {
+    params = config.params.toString() || '{}'
+  } else if (config.params) {
+    params = JSON.stringify(config.params)
+  }
   const sessionSID = useAuthStore.getState().auth.session?.sid || 'anonymous'
   const key = `${getAuthSessionEpoch()}:${sessionSID}:${url}?${params}`
   const existingRequest = inFlightGet.get(key)

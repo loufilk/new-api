@@ -80,7 +80,11 @@ function renderModelActions(currentModel: Model = model, role = 100) {
 
 function MissingModelEntry() {
   const { setOpen } = useModels()
-  return <button onClick={() => setOpen('missing-models')}>Show missing</button>
+  return (
+    <button type='button' onClick={() => setOpen('missing-models')}>
+      Show missing
+    </button>
+  )
 }
 
 describe('model pricing entry', () => {
@@ -89,12 +93,15 @@ describe('model pricing entry', () => {
     params instanceof URLSearchParams ? params.get('model') : null
   function mockPricingRead(record: Model = model, omitRequestedEntry = false) {
     const get = vi.spyOn(api, 'get').mockImplementation(async (url, config) => {
-      if (url === '/api/option/' || url === '/api/option')
+      if (url === '/api/option/' || url === '/api/option') {
         return { data: { success: true, data: [] } }
-      if (url === '/api/models/missing')
+      }
+      if (url === '/api/models/missing') {
         return { data: { success: true, data: [haiku] } }
-      if (url === '/api/models/7')
+      }
+      if (url === '/api/models/7') {
         return { data: { success: true, data: record } }
+      }
       if (url === '/api/option/model_pricing') {
         const name = requestedModel(config?.params)
         return {
@@ -117,8 +124,9 @@ describe('model pricing entry', () => {
           },
         }
       }
-      if (url === '/api/pricing')
+      if (url === '/api/pricing') {
         return { data: { success: true, data: [], vendors: [] } }
+      }
       return { data: { success: true, data: { items: [] } } }
     })
     return get

@@ -32,7 +32,7 @@ export function BudgetDialog(props: {
 }) {
   const { t } = useTranslation()
   const [expired, setExpired] = useState(
-    props.quote.expires_at <= Date.now() / 1000
+    () => props.quote.expires_at <= Date.now() / 1000
   )
   useEffect(() => {
     const timer = setTimeout(

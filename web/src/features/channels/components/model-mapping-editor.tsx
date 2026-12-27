@@ -20,6 +20,7 @@ import { Code, ListPlus, Plus, Table, Trash2 } from 'lucide-react'
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useId,
   useMemo,
   useRef,
@@ -157,6 +158,8 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
         return false
       }
       setRows((previousRows) => {
+        const usedIds = new Set(previousRows.map((row) => row.id))
+        let nextId = 0
         const remainingRows = [...previousRows]
         const mapped = entries.map(([from, to], index) => {
           const toString = String(to)
@@ -171,8 +174,9 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
               to: toString,
             }
           }
+          while (usedIds.has(`external-${nextId}`)) nextId++
           return {
-            id: createRowId(),
+            id: `external-${nextId++}`,
             from,
             to: toString,
           }
@@ -193,20 +197,22 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
     }
   }
 
-  const syncExternalValue = useEffectEvent(() => {
+  const [source, setSource] = useState<string>()
+  if (source !== props.value) {
+    setSource(props.value)
+    // Echoes of local edits must not replace partially filled rows or their focus.
+    if (source === undefined || props.value !== jsonValue) {
+      setJsonValue(props.value)
+      parseJsonToRows(props.value)
+    }
+  }
+  useLayoutEffect(() => {
     lastEmittedRef.current = props.value
-    setJsonValue(props.value)
-    parseJsonToRows(props.value)
-  })
+  }, [props.value])
 
   const commit = () => {
     props.onCommit?.(lastEmittedRef.current)
   }
-
-  // Only replace the draft when the external value changes, not on language changes.
-  useEffect(() => {
-    syncExternalValue()
-  }, [props.value])
 
   // A freshly added row exists one commit after the click, so focus it once
   // its inputs are rendered.

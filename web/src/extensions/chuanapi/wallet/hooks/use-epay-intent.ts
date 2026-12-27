@@ -1,7 +1,27 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
 // Store the consent tuple, never credentials or a signed checkout form.
 import i18next from 'i18next'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
@@ -9,6 +29,7 @@ import {
   getServerErrorStatus,
 } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
+
 import { getEpayIntent, isApiSuccess, requestPayment } from '../api'
 import { submitPaymentForm } from '../lib'
 
@@ -27,7 +48,7 @@ type Recovery = {
   tradeNo?: string
   terms?: { method: string; minor: number }
 }
-const key = (owner: number) => 'chuanapi:epay-intent:v1:' + owner
+const key = (owner: number) => `chuanapi:epay-intent:v1:${owner}`
 function stored(owner: number): Draft | null {
   const raw = sessionStorage.getItem(key(owner))
   if (!raw) return null
@@ -43,16 +64,34 @@ function stored(owner: number): Draft | null {
     typeof d.method !== 'string' ||
     !d.method ||
     d.method.length > 50
-  )
-    throw Error('Invalid stored checkout')
+  ) {
+    throw new Error('Invalid stored checkout')
+  }
   return d
 }
 const current = (id: number, epoch: number) =>
   useAuthStore.getState().auth.user?.id === id &&
   getAuthSessionEpoch() === epoch
+function restoredCheckout(owner: number | undefined): Recovery | null {
+  if (!owner) return null
+  try {
+    const draft = stored(owner)
+    return draft ? { owner, draft, status: 'unknown' } : null
+  } catch {
+    // An unreadable receipt must never be overwritten by a new order.
+    return null
+  }
+}
+
 export function useEpayIntent(onRequote?: () => void) {
   const owner = useAuthStore((s) => s.auth.user?.id)
-  const [recovery, setRecovery] = useState<Recovery | null>(null)
+  const epoch = useAuthSessionEpoch()
+  const [session, setSession] = useState(epoch)
+  const [recovery, setRecovery] = useState(() => restoredCheckout(owner))
+  if (session !== epoch) {
+    setSession(epoch)
+    setRecovery(restoredCheckout(owner))
+  }
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -97,48 +136,45 @@ export function useEpayIntent(onRequote?: () => void) {
         if (
           typeof absence.reference === 'string' &&
           /^EI[A-Z2-7]{26}$/.test(absence.reference)
-        )
+        ) {
           result.reference = absence.reference
+        }
       }
     }
     if (
+      mounted.current &&
       seq === lookupSeq.current &&
       current(id, epoch) &&
       stored(id)?.id === draft.id
-    )
+    ) {
       setRecovery(result)
+    }
     return result
   }, [])
   useEffect(() => {
-    setRecovery(null)
-    if (!owner) return
-    try {
-      const d = stored(owner)
-      if (d) {
-        setRecovery({ owner, draft: d, status: 'unknown' })
-        void check(d, owner).catch(() => {})
-      }
-    } catch {
-      /* cannot replace unreadable receipts */
+    const pending = restoredCheckout(owner)
+    if (pending && current(pending.owner, epoch)) {
+      void check(pending.draft, pending.owner).catch(() => {})
     }
-    return () => {
-      lookupSeq.current++
-    }
-  }, [owner, check])
+  }, [owner, epoch, check])
 
   const pay = useCallback(
     async (amount: number, method: string, minor: number, gateway: string) => {
       if (
         !owner ||
+        !mounted.current ||
+        !current(owner, epoch) ||
+        !Number.isSafeInteger(amount) ||
+        amount <= 0 ||
         !/^[0-9a-f]{32}$/.test(gateway) ||
         !Number.isSafeInteger(minor) ||
         minor <= 0 ||
         busy.current
-      )
+      ) {
         return false
+      }
       const generation = handoffGeneration.current
       busy.current = true
-      const epoch = getAuthSessionEpoch()
       let d: Draft | null = null
       let firstSubmission = false
       try {
@@ -146,14 +182,15 @@ export function useEpayIntent(onRequote?: () => void) {
         firstSubmission = d === null
         // The form may already have reached the merchant. Do not automatically
         // post another form even if the browser or the provider tab disappeared.
-        if (d && (d.handedOff || !d.id.endsWith('.' + gateway))) {
+        if (d && (d.handedOff || !d.id.endsWith(`.${gateway}`))) {
           await check(d, owner)
-          if (mounted.current && current(owner, epoch))
+          if (mounted.current && current(owner, epoch)) {
             toast.info(
               i18next.t(
                 'Check the previous EPay order before starting another.'
               )
             )
+          }
           return false
         }
         // A changed choice can replace a missing intent, but never its ID: an
@@ -174,14 +211,15 @@ export function useEpayIntent(onRequote?: () => void) {
           }
         }
         d = {
-          id: d?.id ?? crypto.randomUUID() + '.' + gateway,
+          id: d?.id ?? `${crypto.randomUUID()}.${gateway}`,
           amount,
           method,
           minor,
         }
         sessionStorage.setItem(key(owner), JSON.stringify(d))
-        if (stored(owner)?.id !== d.id)
-          throw Error('Checkout storage unavailable')
+        if (stored(owner)?.id !== d.id) {
+          throw new Error('Checkout storage unavailable')
+        }
         setRecovery({ owner, draft: d, status: 'unknown' })
         const reply = await requestPayment(
           {
@@ -196,8 +234,9 @@ export function useEpayIntent(onRequote?: () => void) {
           !mounted.current ||
           !current(owner, epoch) ||
           stored(owner)?.id !== d.id
-        )
+        ) {
           return false
+        }
         if (generation !== handoffGeneration.current) {
           // The operator dismissed confirmation while signing was in flight.
           // Only reconcile; a database receipt is not authority to open payment.
@@ -237,11 +276,8 @@ export function useEpayIntent(onRequote?: () => void) {
       } catch (e) {
         if (mounted.current && current(owner, epoch)) {
           const sources = getServerErrorSources(e)
-          const codes = sources.map((source) => source.code)
-          if (
-            codes.includes('quote_changed') ||
-            codes.includes('gateway_changed')
-          ) {
+          const codes = new Set(sources.map((source) => source.code))
+          if (codes.has('quote_changed') || codes.has('gateway_changed')) {
             onRequote?.()
             toast.error(
               i18next.t(
@@ -262,7 +298,7 @@ export function useEpayIntent(onRequote?: () => void) {
                 (s) =>
                   (s.code === 'quote_changed' ||
                     s.code === 'gateway_changed') &&
-                  s.intent_id === d!.id &&
+                  s.intent_id === active.id &&
                   s.insert_attempted === false
               )
             ) {
@@ -271,13 +307,13 @@ export function useEpayIntent(onRequote?: () => void) {
               setRecovery(null)
               return false
             }
-          } else if (codes.includes('intent_conflict'))
+          } else if (codes.has('intent_conflict')) {
             toast.error(
               i18next.t(
                 'Check the previous EPay order before starting another.'
               )
             )
-          else handleServerError(e, i18next.t('Payment request failed'))
+          } else handleServerError(e, i18next.t('Payment request failed'))
           if (d) await check(d, owner).catch(() => {})
         }
         return false
@@ -285,7 +321,7 @@ export function useEpayIntent(onRequote?: () => void) {
         busy.current = false
       }
     },
-    [owner, check, onRequote]
+    [owner, epoch, check, onRequote]
   )
   const visible = recovery?.owner === owner ? recovery : null
   const forget = () => {
@@ -294,8 +330,9 @@ export function useEpayIntent(onRequote?: () => void) {
       !owner ||
       busy.current ||
       stored(owner)?.id !== visible.draft.id
-    )
+    ) {
       return
+    }
     sessionStorage.removeItem(key(owner))
     lookupSeq.current++
     setRecovery(null)

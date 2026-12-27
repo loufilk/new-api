@@ -22,6 +22,7 @@
     "format": "node scripts/format-with-protected-headers.mjs --write",
     "copyright:check": "node scripts/add-copyright.mjs --check",
     "copyright": "node scripts/add-copyright.mjs",
+    "icons:generate": "bun scripts/generate-catalog-icon-ids.ts",
     "i18n:sync": "node scripts/sync-i18n.mjs",
     "knip": "knip"
   },
@@ -44,7 +45,6 @@
     "@tanstack/react-query": "^5.108.0",
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-table": "9.3.1",
-    "@tanstack/react-virtual": "^3.14.26",
     "@visactor/react-vchart": "^2.2.2",
     "@visactor/vchart": "^2.2.2",
     "ai": "^7.0.177",
@@ -58,6 +58,7 @@
     "i18next": "27.2.1",
     "i18next-browser-languagedetector": "^8.3.1",
     "input-otp": "^1.5.0",
+    "ip-address": "10.7.6",
     "katex": "0.19.1",
     "lucide-react": "^1.76.0",
     "marked": "^18.2.1",

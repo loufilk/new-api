@@ -16,8 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import {
   buildRegistrationResult,
   createCredential,
@@ -33,42 +35,41 @@ import {
   finishPasskeyRegistration,
   getPasskeyStatus,
 } from '../api'
-import type { PasskeyStatus } from '../types'
 
 export function usePasskeyManagement() {
-  const [status, setStatus] = useState<PasskeyStatus | null>(null)
-  const [statusError, setStatusError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [registering, setRegistering] = useState(false)
-  const [removing, setRemoving] = useState(false)
-  const [supported, setSupported] = useState(false)
-  const operation = useRef<AbortController | null>(null)
-  const mounted = useRef(true)
-
-  const fetchStatus = useCallback(async () => {
-    setLoading(true)
-    try {
+  const epoch = useAuthSessionEpoch()
+  const statusQuery = useQuery({
+    queryKey: ['passkey-status', epoch],
+    queryFn: async () => {
       const response = await getPasskeyStatus()
       if (!response.success || !response.data) {
         throw new AuthOperationError(
           getServerMessage(response) || 'Failed to load Passkey status'
         )
       }
-      if (!mounted.current) return
-      setStatus(response.data)
-      setStatusError(null)
-    } catch (error) {
-      if (mounted.current) {
-        setStatusError(AuthOperationError.from(error).message)
-      }
-    } finally {
-      if (mounted.current) setLoading(false)
-    }
-  }, [])
+      return response.data
+    },
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    meta: { errorToast: false },
+  })
+  const status = statusQuery.data ?? null
+  const statusError = statusQuery.error
+    ? AuthOperationError.from(statusQuery.error).message
+    : null
+  const refresh = statusQuery.refetch
+  const fetchStatus = useCallback(async () => {
+    await refresh()
+  }, [refresh])
+  const [registering, setRegistering] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [supported, setSupported] = useState(false)
+  const operation = useRef<AbortController | null>(null)
+  const mounted = useRef(true)
 
   useEffect(() => {
     mounted.current = true
-    void fetchStatus()
     void isPasskeySupported().then((value) => {
       if (mounted.current) setSupported(value)
     })
@@ -76,7 +77,7 @@ export function usePasskeyManagement() {
       mounted.current = false
       operation.current?.abort()
     }
-  }, [fetchStatus])
+  }, [epoch])
 
   const register = useCallback(
     async (proofToken: string) => {
@@ -179,7 +180,7 @@ export function usePasskeyManagement() {
   return {
     status,
     statusError,
-    loading,
+    loading: statusQuery.isPending || statusQuery.isFetching,
     registering,
     removing,
     supported,

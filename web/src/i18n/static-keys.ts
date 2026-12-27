@@ -275,7 +275,6 @@ export const STATIC_I18N_KEYS = [
   'Request retry',
 
   // System settings sidebar
-  'System Administration',
   'General',
   'Authentication',
   'Request Limits',

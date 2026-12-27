@@ -305,8 +305,8 @@ describe('wallet funding flow', () => {
     })
     vi.mocked(requestPayment).mockResolvedValue({
       success: true,
-      data: { out_trade_no: 'EI' + 'A'.repeat(26) },
-      trade_no: 'EI' + 'A'.repeat(26),
+      data: { out_trade_no: `EI${'A'.repeat(26)}` },
+      trade_no: `EI${'A'.repeat(26)}`,
       order_status: 'pending',
       url: 'https://pay.example.com/submit',
     })

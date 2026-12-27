@@ -26,6 +26,7 @@ import { api } from '@/lib/api'
 
 import { ModelSquareOrderDialog } from '../components/dialogs/model-square-order-dialog'
 import type { ModelSquareOrder as Order } from '../types'
+
 const defaultOrder: Order = {
   sort_mode: 'manual',
   sort_metric: 'tokens',

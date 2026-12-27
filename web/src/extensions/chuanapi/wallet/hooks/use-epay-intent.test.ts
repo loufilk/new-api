@@ -1,16 +1,43 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { useAuthStore } from '@/stores/auth-store'
 import { handleServerError } from '@/lib/handle-server-error'
-import { usePayment } from './use-payment'
-import { calculateAmount, getEpayIntent, requestPayment } from '../api'
+import { useAuthStore } from '@/stores/auth-store'
+
+import {
+  calculateAmount,
+  getEpayIntent,
+  requestPayment,
+  requestStripePayment,
+  calculateStripeAmount,
+} from '../api'
 import { submitPaymentForm } from '../lib'
 import { useEpayIntent } from './use-epay-intent'
+import { usePayment } from './use-payment'
 
 vi.mock('../api', async (original) => ({
   ...(await original<typeof import('../api')>()),
   calculateAmount: vi.fn(),
+  calculateStripeAmount: vi.fn(),
+  requestStripePayment: vi.fn(),
   getEpayIntent: vi.fn(),
   requestPayment: vi.fn(),
 }))
@@ -20,7 +47,7 @@ vi.mock('../lib', async (original) => ({
 }))
 vi.mock('@/lib/handle-server-error', () => ({ handleServerError: vi.fn() }))
 const gateway = 'a'.repeat(32)
-const trade_no = 'EI' + 'A'.repeat(26)
+const trade_no = `EI${'A'.repeat(26)}`
 const pending = {
   success: true,
   trade_no,
@@ -62,7 +89,7 @@ test('lost acknowledgement, double click, refresh and explicit continuation use 
   )
   const id = vi.mocked(requestPayment).mock.calls[0][0].intent_id
   await act(async () => {
-    reject(Error('lost ACK'))
+    reject(new Error('lost ACK'))
     expect(await attempt).toBe(false)
   })
   expect(first.result.current.recovery?.tradeNo).toBe(trade_no)
@@ -130,7 +157,7 @@ test('an unmounted request does not launch payment; terminal status never reopen
   expect(submitPaymentForm).not.toHaveBeenCalled()
 })
 test('untyped gateway 404 cannot start a different checkout; authoritative absence may update terms but not the id', async () => {
-  vi.mocked(requestPayment).mockRejectedValueOnce(Error('timeout'))
+  vi.mocked(requestPayment).mockRejectedValueOnce(new Error('timeout'))
   const h = renderHook(useEpayIntent)
   await act(async () => {
     await h.result.current.pay(10, 'alipay', 7300, gateway)
@@ -182,7 +209,7 @@ test('only the current quote failure is displayed; neither stale failures nor re
     )
   })
   await act(async () => {
-    fail(Error('old quote'))
+    fail(new Error('old quote'))
     await older
   })
   expect(handleServerError).not.toHaveBeenCalled()
@@ -223,7 +250,7 @@ test('closing confirmation before signed checkout returns only reconciles the ex
   expect(requestPayment).toHaveBeenCalledTimes(1)
 })
 test('a new gateway with the same payment method cannot resume the previous checkout', async () => {
-  vi.mocked(requestPayment).mockRejectedValueOnce(Error('lost response'))
+  vi.mocked(requestPayment).mockRejectedValueOnce(new Error('lost response'))
   const h = renderHook(useEpayIntent)
   await act(async () => {
     await h.result.current.pay(10, 'alipay', 7300, gateway)
@@ -273,7 +300,7 @@ test('rotation between quote and first submit: a confirmed pre-insert refusal re
 })
 test('a prior ambiguous dispatch cannot be released by a later definitive refusal, nor by a typed missing lookup', async () => {
   vi.mocked(requestPayment)
-    .mockRejectedValueOnce(Error('timeout'))
+    .mockRejectedValueOnce(new Error('timeout'))
     .mockImplementationOnce(async ({ intent_id }) => {
       throw definitiveRotation(intent_id)
     })
@@ -315,4 +342,63 @@ test('an uncorrelated or unproven gateway rejection does not release even a firs
   })
   expect(h.result.current.recovery?.tradeNo).toBe(trade_no)
   expect(submitPaymentForm).not.toHaveBeenCalled()
+})
+
+test('a confirmation from the previous account does not start checkout after switching users', async () => {
+  const h = renderHook(useEpayIntent)
+  const oldPay = h.result.current.pay
+  const auth = useAuthStore.getState().auth
+  const user = auth.user
+  if (!user) throw new Error('Missing checkout fixture')
+  act(() => auth.setUser({ ...user, id: 8 }))
+  await act(async () => {
+    expect(await oldPay(10, 'alipay', 7300, gateway)).toBe(false)
+  })
+  expect(requestPayment).not.toHaveBeenCalled()
+  expect(sessionStorage.getItem('chuanapi:epay-intent:v1:7')).toBeNull()
+  h.unmount()
+})
+
+test('Stripe does not dispatch without a matching current quote', async () => {
+  const h = renderHook(usePayment)
+  vi.mocked(requestStripePayment).mockResolvedValue({ success: false })
+  await act(async () => {
+    expect(await h.result.current.processPayment(10, 'stripe')).toBe(false)
+  })
+  expect(requestStripePayment).not.toHaveBeenCalled()
+  vi.mocked(calculateStripeAmount).mockResolvedValue({
+    success: true,
+    data: '73',
+  })
+  await act(async () => {
+    await h.result.current.calculatePaymentAmount(10, 'stripe')
+  })
+  expect(h.result.current.isQuoteCurrent(10, 'stripe')).toBe(true)
+  await act(async () => {
+    await h.result.current.processPayment(10, 'stripe')
+  })
+  expect(requestStripePayment).toHaveBeenCalledExactlyOnceWith({
+    amount: 10,
+    payment_method: 'stripe',
+  })
+  h.unmount()
+})
+test('invalid quantities cancel an earlier payable quote without requesting a new one', async () => {
+  const h = renderHook(usePayment)
+  vi.mocked(calculateAmount).mockResolvedValue({
+    success: true,
+    data: '73',
+    epay_gateway: gateway,
+  })
+  await act(async () => {
+    await h.result.current.calculatePaymentAmount(10, 'alipay')
+  })
+  expect(h.result.current.isQuoteCurrent(10, 'alipay')).toBe(true)
+  await act(async () => {
+    await h.result.current.calculatePaymentAmount(0, 'alipay')
+  })
+  expect(h.result.current.isQuoteCurrent(10, 'alipay')).toBe(false)
+  expect(h.result.current.amount).toBe(0)
+  expect(calculateAmount).toHaveBeenCalledTimes(1)
+  h.unmount()
 })

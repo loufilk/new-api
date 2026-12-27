@@ -328,8 +328,9 @@ export async function pollAcceptedImageTask(params: {
     if (
       task.status !== 'running' &&
       !(params.protocol === 2 && task.status === 'awaiting_admission')
-    )
+    ) {
       throw new Error(t('Image generation failed'))
+    }
     delay = 2000
     await waitForImageTask(params.signal, delay)
   }
