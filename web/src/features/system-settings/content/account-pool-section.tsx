@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
@@ -49,11 +49,9 @@ export function AccountPoolSection() {
     meta: { errorToast: false },
   })
   const savedEnabled = query.data?.account_pool_enabled === true
-  const [enabled, setEnabled] = useState(false)
+  const [draft, setDraft] = useState<boolean | null>(null)
+  const enabled = draft ?? savedEnabled
   const updateOption = useUpdateOption()
-  useEffect(() => {
-    if (query.isFetchedAfterMount) setEnabled(savedEnabled)
-  }, [query.isFetchedAfterMount, savedEnabled])
   if (!isRoot) return null
   if (query.isError) {
     return (
@@ -75,7 +73,9 @@ export function AccountPoolSection() {
           'Disabled by default. Turning this off hides the entry and blocks the account pool page and API. Sub2API forwarding, model tests and referral rewards are unaffected.'
         )}
         checked={enabled}
-        onCheckedChange={setEnabled}
+        onCheckedChange={(next) =>
+          setDraft(next === savedEnabled ? null : next)
+        }
         disabled={updateOption.isPending}
       />
       <p className='text-muted-foreground text-sm'>
@@ -85,13 +85,14 @@ export function AccountPoolSection() {
       </p>
       <SettingsSaveEntry
         changes={enabled === savedEnabled ? 0 : 1}
-        onSave={() =>
-          updateOption.mutateAsync({
+        onSave={async () => {
+          await updateOption.mutateAsync({
             key: 'AccountPoolEnabled',
             value: enabled,
           })
-        }
-        onDiscard={() => setEnabled(savedEnabled)}
+          setDraft(null)
+        }}
+        onDiscard={() => setDraft(null)}
       />
       <PoolDiagnostics />
     </SettingsSection>

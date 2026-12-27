@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
@@ -115,6 +115,11 @@ export function HeaderNavigationSection({
   })
 
   useResetForm(form, formDefaults)
+  const [pricingEnabled, rankingsEnabled] = useWatch({
+    control: form.control,
+    name: ['pricingEnabled', 'rankingsEnabled'],
+  })
+  const moduleFlags = { pricingEnabled, rankingsEnabled }
 
   const onSubmit = async (values: HeaderNavFormValues) => {
     const payload: HeaderNavModulesConfig = {
@@ -294,7 +299,7 @@ export function HeaderNavigationSection({
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={!form.watch(module.requireAuthDependsOn)}
+                            disabled={!moduleFlags[module.requireAuthDependsOn]}
                           />
                         </FormControl>
                         <FormMessage />

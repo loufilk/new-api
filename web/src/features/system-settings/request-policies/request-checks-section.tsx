@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
@@ -73,6 +73,14 @@ export function RequestChecksSection({
   })
 
   useResetForm(form, defaultValues)
+  const [checksEnabled, promptEnabled, sensitiveWords] = useWatch({
+    control: form.control,
+    name: [
+      'CheckSensitiveEnabled',
+      'CheckSensitiveOnPromptEnabled',
+      'SensitiveWords',
+    ],
+  })
 
   const onSubmit = async (values: SensitiveFormValues) => {
     const normalizedDefaults = {
@@ -109,9 +117,7 @@ export function RequestChecksSection({
         <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <Alert>
             <AlertDescription>
-              {form.watch('CheckSensitiveEnabled') &&
-              form.watch('CheckSensitiveOnPromptEnabled') &&
-              form.watch('SensitiveWords')?.trim()
+              {checksEnabled && promptEnabled && sensitiveWords?.trim()
                 ? t(
                     'Prompt text filtering is active with the current form values.'
                   )
@@ -160,7 +166,7 @@ export function RequestChecksSection({
                     </SettingsSwitchContent>
                     <FormControl>
                       <Switch
-                        disabled={!form.watch('CheckSensitiveEnabled')}
+                        disabled={!checksEnabled}
                         checked={field.value}
                         onCheckedChange={field.onChange}
                       />

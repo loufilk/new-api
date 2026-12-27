@@ -20,7 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -113,7 +113,10 @@ function BenefitSettingsForm(props: {
     retry: false,
     meta: { errorToast: false },
   })
-  const values = form.watch()
+  const values = useWatch({
+    control: form.control,
+    compute: (values) => values,
+  })
   const busy = save.isPending || form.formState.isSubmitting || reloading
   const enableUnavailable =
     values.enabled && values.require_turnstile && !props.config.turnstile_ready

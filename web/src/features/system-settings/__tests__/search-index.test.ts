@@ -61,7 +61,7 @@ function settingsForms(): SettingsForm[] {
       .map((file) => {
         const code = readFileSync(path.join(SOURCE, folder, file), 'utf8')
         return {
-          file: `${folder}/${file}`,
+          file: path.posix.join(folder, file.split(path.sep).join('/')),
           labels: /SettingsSave(?:Form|Entry)/.test(code)
             ? LABELS.flatMap((label) =>
                 [...code.matchAll(label)].map((match) => match[2])

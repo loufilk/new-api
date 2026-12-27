@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useRef } from 'react'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -190,7 +190,10 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
     syncSettingsFormDefaults(form, buildFormDefaults(defaultValues))
   }, [defaultValues, form])
 
-  const isAdapterEnabled = form.watch('gemini.thinking_adapter_enabled')
+  const isAdapterEnabled = useWatch({
+    control: form.control,
+    name: 'gemini.thinking_adapter_enabled',
+  })
 
   const onSubmit = async (values: GeminiSettingsFormValues) => {
     const normalized: FlatGeminiSettings = {

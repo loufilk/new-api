@@ -271,8 +271,9 @@ export function SettingsSaveForm<T extends FieldValues, Output>(
     let saved = false
     try {
       await form.handleSubmit(async (values) => {
-        await onSubmit(values)
-        saved = true
+        // Forms with local validation may report a handled failure without
+        // throwing. Never acknowledge unsaved fields in that case.
+        saved = (await onSubmit(values)) !== false
       }, reveal)()
     } catch {
       // The request already reported the error. The changes stay in the bar.

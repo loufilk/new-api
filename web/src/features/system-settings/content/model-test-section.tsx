@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -90,7 +90,10 @@ function ModelTestSettingsForm(props: {
     resolver: zodResolver(modelTestSettingsSchema),
     defaultValues: modelTestSettingsSchema.parse(props.settings),
   })
-  const values = form.watch()
+  const values = useWatch({
+    control: form.control,
+    compute: (values) => values,
+  })
   const valid =
     validateModelTestTargets(values, props.settings.catalogue) &&
     (!values.automatic_enabled || props.settings.engine_ready)
