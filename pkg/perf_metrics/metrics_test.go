@@ -116,7 +116,7 @@ func TestHourlySuccessSeriesWeightsSmallerBuckets(t *testing.T) {
 		3900: {requestCount: 1},
 		7200: {requestCount: 1, successCount: 1},
 	})
-	assert.Equal(t, []SuccessRatePoint{{Ts: 3600, SuccessRate: 99.01}, {Ts: 7200, SuccessRate: 100}}, points)
+	assert.Equal(t, []SuccessRatePoint{{Ts: 3600, Samples: 101, SuccessRate: 99.01}, {Ts: 7200, Samples: 1, SuccessRate: 100}}, points)
 }
 
 func TestRecentHistoryRejectsOversizedModelLists(t *testing.T) {
@@ -277,7 +277,7 @@ func TestPerformanceAggregationAndFlush(t *testing.T) {
 			before, err := Query(QueryParams{Model: "test-model", Hours: 24, AllowedGroups: groups})
 			require.NoError(t, err)
 			require.NotNil(t, before.Summary)
-			assert.Equal(t, Summary{SuccessRate: 99.01, AvgLatencyMs: 1009, AvgTps: 5, AvgTtftMs: 100, HasLatency: true, HasTps: true, HasTtft: true}, *before.Summary)
+			assert.Equal(t, Summary{Samples: 101, SuccessRate: 99.01, AvgLatencyMs: 1009, AvgTps: 5, AvgTtftMs: 100, HasLatency: true, HasTps: true, HasTtft: true}, *before.Summary)
 			assert.Equal(t, start, before.WindowStart)
 			require.Len(t, before.Series, 1)
 			assert.Equal(t, hour, before.Series[0].Ts)
@@ -368,12 +368,12 @@ func TestPerformanceAggregationAndFlush(t *testing.T) {
 				require.Len(t, points, 24)
 				expected := make([]SuccessRatePoint, 0, 24)
 				for i := 23; i > 0; i-- {
-					expected = append(expected, SuccessRatePoint{Ts: hour - int64(i)*6*3600, SuccessRate: 100})
+					expected = append(expected, SuccessRatePoint{Ts: hour - int64(i)*6*3600, Samples: 1, SuccessRate: 100})
 				}
-				expected = append(expected, SuccessRatePoint{Ts: hour, SuccessRate: 99.01})
+				expected = append(expected, SuccessRatePoint{Ts: hour, Samples: 101, SuccessRate: 99.01})
 				assert.Equal(t, expected, points)
-				assert.Equal(t, []SuccessRatePoint{{Ts: hour - 3*24*3600, SuccessRate: 0}}, history.RecentSuccessSeries["history-idle"])
-				assert.Equal(t, []SuccessRatePoint{{Ts: hour, SuccessRate: 100}}, history.RecentSuccessSeries["history-hot"])
+				assert.Equal(t, []SuccessRatePoint{{Ts: hour - 3*24*3600, Samples: 1, SuccessRate: 0}}, history.RecentSuccessSeries["history-idle"])
+				assert.Equal(t, []SuccessRatePoint{{Ts: hour, Samples: 1, SuccessRate: 100}}, history.RecentSuccessSeries["history-hot"])
 				assert.Empty(t, history.RecentSuccessSeries["history-hidden"])
 				assert.Empty(t, history.RecentSuccessSeries["missing"])
 
@@ -410,8 +410,8 @@ func TestPerformanceAggregationAndFlush(t *testing.T) {
 					require.Len(t, got.Models, 1, phase)
 					assert.Equal(t, int64(1), got.Models[0].RequestCount, phase)
 					assert.Equal(t, 0.0, got.Models[0].SuccessRate, phase)
-					assert.Equal(t, &Summary{AvgLatencyMs: 200, HasLatency: true}, got.Summary, phase)
-					assert.Equal(t, []SuccessRatePoint{{Ts: oldHour, SuccessRate: 100}, {Ts: hour}}, got.RecentSuccessSeries[name], phase)
+					assert.Equal(t, &Summary{Samples: 1, AvgLatencyMs: 200, HasLatency: true}, got.Summary, phase)
+					assert.Equal(t, []SuccessRatePoint{{Ts: oldHour, Samples: 100, SuccessRate: 100}, {Ts: hour, Samples: 1}}, got.RecentSuccessSeries[name], phase)
 				}
 			})
 
@@ -433,8 +433,8 @@ func TestPerformanceAggregationAndFlush(t *testing.T) {
 
 				history, err := QuerySummaryAll(24, groups, "history-boundary", "history-expired", "history-hot-expired", "history-hot-boundary")
 				require.NoError(t, err)
-				assert.Equal(t, []SuccessRatePoint{{Ts: historyStart, SuccessRate: 100}}, history.RecentSuccessSeries["history-boundary"])
-				assert.Equal(t, []SuccessRatePoint{{Ts: historyStart, SuccessRate: 100}}, history.RecentSuccessSeries["history-hot-boundary"])
+				assert.Equal(t, []SuccessRatePoint{{Ts: historyStart, Samples: 1, SuccessRate: 100}}, history.RecentSuccessSeries["history-boundary"])
+				assert.Equal(t, []SuccessRatePoint{{Ts: historyStart, Samples: 1, SuccessRate: 100}}, history.RecentSuccessSeries["history-hot-boundary"])
 				assert.Empty(t, history.RecentSuccessSeries["history-expired"])
 				assert.Empty(t, history.RecentSuccessSeries["history-hot-expired"])
 			})

@@ -446,7 +446,7 @@ func TestTokenAutoMigrateUsesVarchar128KeyColumn(t *testing.T) {
 
 func TestTokenMigrationFromChar48ToVarchar128(t *testing.T) {
 	db := openTokenControllerTestDB(t)
-	runTokenMigrationCompatibilityTest(t, db, "sqlite", nil)
+	runTokenMigrationCompatibilityTest(t, db, db.Dialector.Name(), nil)
 }
 
 func TestTokenMigrationFromChar48ToVarchar128MySQL(t *testing.T) {
@@ -850,6 +850,7 @@ func verifyAPITokenAudit(t *testing.T) {
 		initialGroup                     string
 		failWrite, rateLimit, usePAT     bool
 		legacyRoutingStrategy            bool
+		versionConflict                  bool
 	}{
 		{name: "create", method: "POST", path: "/", body: `{"name":"created","expired_time":-1,"unlimited_quota":true,"group":"default"}`, action: "token.create", success: true},
 		{name: "invalid create", method: "POST", path: "/", body: `{"name":"attempt","remain_quota":-1,"group":"default"}`, action: "token.create", params: `{"name":"attempt"}`},
@@ -864,7 +865,9 @@ func verifyAPITokenAudit(t *testing.T) {
 		{name: "successful response exceeds audit buffer", method: "PUT", path: "/", body: `{"id":$id,"name":"owned","expired_time":-1,"remain_quota":100,"unlimited_quota":true,"allow_ips":"","model_limits":"` + strings.Repeat("m", 64*1024-128) + `"}`, action: "token.update", success: true, params: `{"id":$id,"name":"owned","changed_fields":["model_limits"]}`},
 		{name: "update storage failure", method: "PUT", path: "/", body: `{"id":$id,"name":"failed-rename","unlimited_quota":true}`, action: "token.update", params: `{"id":$id,"name":"owned"}`, failWrite: true},
 		{name: "foreign update", method: "PUT", path: "/", body: `{"id":$other,"name":"forged-name","unlimited_quota":true}`, action: "token.update", params: `{"id":$other}`},
-		{name: "unauthorized group update", method: "PUT", path: "/", body: `{"id":$id,"name":"forged-name","unlimited_quota":true,"group":"audit-forbidden"}`, action: "token.update", params: `{"id":$id,"name":"owned"}`},
+		// Exercise the version gate separately so it cannot mask an authorization failure.
+		{name: "legacy group change without version", method: "PUT", path: "/", body: `{"id":$id,"name":"forged-name","unlimited_quota":true,"group":"default"}`, versionConflict: true, action: "token.update", params: `{"id":$id,"name":"owned"}`},
+		{name: "unauthorized group update", method: "PUT", path: "/", body: `{"id":$id,"name":"forged-name","unlimited_quota":true,"group":"audit-forbidden","expected_version":$version}`, action: "token.update", params: `{"id":$id,"name":"owned"}`},
 		{name: "disable", method: "PUT", path: "/?status_only=true", body: `{"id":$id,"status":2}`, action: "token.status_update", success: true, params: `{"id":$id,"name":"owned","from":1,"to":2}`},
 		{name: "enable", method: "PUT", path: "/?status_only=true", body: `{"id":$id,"status":1}`, action: "token.status_update", success: true, params: `{"id":$id,"name":"owned","from":2,"to":1}`, initialStatus: common.TokenStatusDisabled},
 		{name: "unauthorized group enable", method: "PUT", path: "/?status_only=true", body: `{"id":$id,"status":1}`, action: "token.status_update", params: `{"id":$id,"name":"owned"}`, initialStatus: common.TokenStatusDisabled, initialGroup: "audit-forbidden"},
@@ -929,7 +932,7 @@ func verifyAPITokenAudit(t *testing.T) {
 			}
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)
-			if strings.HasPrefix(tc.name, "unauthorized group") {
+			if tc.versionConflict || strings.HasPrefix(tc.name, "unauthorized group") {
 				var unchanged model.Token
 				require.NoError(t, model.DB.First(&unchanged, owned.Id).Error)
 				assert.Equal(t, owned.Group, unchanged.Group)
@@ -963,7 +966,11 @@ func verifyAPITokenAudit(t *testing.T) {
 			if tc.rateLimit {
 				assert.Equal(t, 429, response.Code)
 			} else {
-				assert.Equal(t, 200, response.Code)
+				wantStatus := http.StatusOK
+				if tc.versionConflict {
+					wantStatus = http.StatusConflict
+				}
+				assert.Equal(t, wantStatus, response.Code)
 				assert.Equal(t, tc.success, decodeAPIResponse(t, response).Success, response.Body.String())
 			}
 			assert.Equal(t, user.Id, operation.UserId)

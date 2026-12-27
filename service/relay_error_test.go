@@ -74,15 +74,24 @@ func TestProcessChannelErrorMasksDisableReasonAndNotification(t *testing.T) {
 		httpClient, system_setting.WorkerUrl = previousClient, previousWorker
 		*fetch = previousFetch
 	})
-	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	require.NoError(t, err)
-	sqlDB, err := database.DB()
-	require.NoError(t, err)
-	sqlDB.SetMaxOpenConns(1)
-	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+	var database *gorm.DB
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		// Share the service tests' isolated PostgreSQL schema setup, including
+		// cleanup. Never switch an opted-in PostgreSQL run back to SQLite.
+		openTaskPollingSQLFixture(t, "postgres")
+		database = model.DB
+	} else {
+		var err error
+		database, err = gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+		require.NoError(t, err)
+		sqlDB, err := database.DB()
+		require.NoError(t, err)
+		sqlDB.SetMaxOpenConns(1)
+		t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+		model.DB = database
+		common.SetMainDatabaseType(common.DatabaseTypeSQLite)
+	}
 	require.NoError(t, database.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.User{}))
-	model.DB = database
-	common.SetMainDatabaseType(common.DatabaseTypeSQLite)
 	common.MemoryCacheEnabled, common.RedisEnabled = false, false
 	common.AutomaticDisableChannelEnabled, constant.ErrorLogEnabled = true, false
 	constant.NotifyLimitCount = 10

@@ -7,38 +7,21 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
-	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 func TestClientGoneNeverCreatesChannelErrorRows(t *testing.T) {
-	oldDB, oldLogDB := model.DB, model.LOG_DB
-	oldRedis, oldLog := common.RedisEnabled, constant.ErrorLogEnabled
-	oldMain, oldLogType := common.MainDatabaseType(), common.LogDatabaseType()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	require.NoError(t, err)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	sqlDB.SetMaxOpenConns(1)
+	db := openTokenControllerTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Log{}))
-	model.DB, model.LOG_DB = db, db
-	common.RedisEnabled = false
+	oldLog := constant.ErrorLogEnabled
 	constant.ErrorLogEnabled = true
-	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
-	t.Cleanup(func() {
-		model.DB, model.LOG_DB = oldDB, oldLogDB
-		common.RedisEnabled, constant.ErrorLogEnabled = oldRedis, oldLog
-		common.SetDatabaseTypes(oldMain, oldLogType)
-		require.NoError(t, sqlDB.Close())
-	})
+	t.Cleanup(func() { constant.ErrorLogEnabled = oldLog })
 	require.NoError(t, db.Create(&model.User{Id: 7, Username: "cancel-log-owner", Group: "default"}).Error)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("POST", "/v1/responses", nil)
