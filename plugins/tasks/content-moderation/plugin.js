@@ -240,8 +240,7 @@ function blockingCategories(results, listed) {
       throw new Error("moderation API returned an invalid result");
     }
     const categories = result.categories;
-    if (!categories || typeof categories !== "object" || Array.isArray(categories) ||
-        listed.some((name) => typeof categories[name] !== "boolean")) {
+    if (!categories || typeof categories !== "object" || Array.isArray(categories) || listed.some((name) => typeof categories[name] !== "boolean")) {
       throw new Error("moderation API returned incomplete categories");
     }
     if (listed.length === 0 && result.flagged !== true) continue;
@@ -281,7 +280,7 @@ function requestBody(config, input) {
 // one hook call.
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_FETCHES = 4;
-const encoder = new TextEncoder();
+const encoder = new globalThis.TextEncoder();
 
 // textInputs returns the inputs of the moderation requests that check texts,
 // at most maxRequests of them, or null when they need more. Texts that fit
@@ -351,9 +350,7 @@ export function ingress(ctx, req) {
   if (ctx.path === MODERATION_PATH || !req.body || typeof req.body !== "object") return { action: "continue" };
   const messages = userMessages(ctx.format, req.body);
   if (messages.length === 0) return { action: "continue" };
-  const attachments = utils.attachments().filter((attachment) =>
-    attachment.kind === "document" || (attachment.kind === "image" && config.images !== false)
-  );
+  const attachments = utils.attachments().filter((attachment) => attachment.kind === "document" || (attachment.kind === "image" && config.images !== false));
   const hasContent = (message) => message.text.trim() !== "" || attachments.some((attachment) => belongsTo(message, attachment));
   let selected = messages.filter(hasContent);
   if (config.scope !== "all_user") selected = selected.slice(-1);

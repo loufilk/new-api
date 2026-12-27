@@ -1246,23 +1246,35 @@ func routingProtocolExport(name string) string {
 // Every console page is a reserved namespace, so a plugin route cannot
 // answer a reload or a direct visit of the page.
 func TestReservedRouteNamespacesCoverConsolePages(t *testing.T) {
-	entries, err := os.ReadDir("../../web/src/routes/_authenticated")
+	const routeRoot = "../../web/src/routes"
+	root, err := os.ReadDir(routeRoot)
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Skip("the web sources are not in this tree")
 	}
 	require.NoError(t, err)
-	for _, entry := range entries {
-		name := strings.TrimSuffix(entry.Name(), ".tsx")
-		if name == "route" || strings.HasPrefix(name, "-") {
-			continue
+	for _, folder := range []string{"", "_authenticated", "(auth)", "(errors)"} {
+		entries := root
+		if folder != "" {
+			entries, err = os.ReadDir(routeRoot + "/" + folder)
+			require.NoError(t, err)
 		}
-		assert.Contains(t, reservedRouteNamespaces, "/"+name, "console page /%s", name)
+		for _, entry := range entries {
+			name := strings.TrimSuffix(entry.Name(), ".tsx")
+			if name == "route" || name == "index" || strings.HasPrefix(name, "-") || strings.HasPrefix(name, "_") || strings.HasPrefix(name, "(") {
+				continue
+			}
+			route := Route{Method: "GET", Path: "/" + name, Type: RouteTypeQuery, Render: "native"}
+			assert.ErrorContains(t, validateRoute(&route), "reserved namespace /"+name, "console page /%s", name)
+		}
 	}
 }
 
 // Keep the customized console protected even in backend-only source bundles.
 func TestReservedRouteNamespacesProtectChuanAPIConsole(t *testing.T) {
-	for _, namespace := range []string{"/account-pool", "/affiliate", "/agent-platform", "/agent-redemption", "/image", "/intelligence", "/invoice", "/invoice-management", "/model-management", "/support", "/agent-pay", "/help", "/model-monitor"} {
+	for _, namespace := range []string{"/account-pool", "/affiliate", "/agent-platform", "/agent-redemption", "/image", "/intelligence", "/invoice", "/invoice-management", "/model-management", "/support", "/agent-pay", "/help", "/model-monitor",
+		"/canvas-link", "/channel-status", "/groups", "/partner", "/partner-application-management", "/partner-applications", "/partner-apply",
+		"/changelog", "/enterprise", "/health", "/privacy", "/refund", "/status", "/terms", "/usage",
+	} {
 		t.Run(namespace, func(t *testing.T) {
 			for _, suffix := range []string{"", "/", "/:section", "/*rest"} {
 				route := Route{Method: "GET", Path: namespace + suffix, Type: RouteTypeQuery, Render: "native"}

@@ -955,7 +955,8 @@ export function parseSubmitResponse(ctx, resp) {
             if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value !== 0)) unknownUsage = true;
           }
         }
-        const terminalError = body.error && typeof body.error === "object" && !Array.isArray(body.error) && (trimmed(body.error.code) || trimmed(body.error.message));
+        const terminalError =
+          body.error && typeof body.error === "object" && !Array.isArray(body.error) && (trimmed(body.error.code) || trimmed(body.error.message));
         if (!unknownUsage && (terminalError || (usage && usage.generated_images === 0)))
           return { taskId: taskId, taskData: body, immediate: { status: "FAILURE", reason: failure } };
       }
@@ -1217,7 +1218,7 @@ export const protocols = {
           if (req[key] === undefined) continue;
           try {
             req[key] = JSON.parse(req[key]);
-          } catch (e) {
+          } catch {
             throw new Error(key + " must be a JSON string");
           }
         }
@@ -1317,7 +1318,7 @@ protocols.openai_video = {
       let parsed;
       try {
         parsed = JSON.parse(req.metadata);
-      } catch (e) {
+      } catch {
         throw new Error("metadata must be a JSON object string");
       }
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("metadata must be a JSON object string");
