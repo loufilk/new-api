@@ -126,10 +126,13 @@ func testGroupSettings(t *testing.T) {
 	spare := GroupSettings{Name: "spare", Ratio: 0.6, Access: GroupAccessGranted, Label: "Spare"}
 	next, err = SaveGroupSettings(ctx, next, GroupSettingsUpdate{GroupSettings: spare, GrantUsers: []int{alice.Id}}, identity)
 	require.NoError(t, err)
+	const currentAlert = `[{"type":"warning","content":"interruption","publishDate":"2026-12-25T05:00:00Z","group":"spare","id":84}]`
+	seedGroupRenameOption(t, announcementOptionKey, currentAlert)
 	token := Token{UserId: alice.Id, Key: "synthetic-groups-spare", Group: "spare", Status: common.TokenStatusEnabled}
 	require.NoError(t, DB.Create(&token).Error)
 	_, err = DeleteGroupSettings(ctx, next, "spare", identity)
 	require.ErrorIs(t, err, ErrGroupRenameReferencedGroup)
+	assert.JSONEq(t, currentAlert, option(announcementOptionKey))
 	groups, _ = read()
 	require.Contains(t, groups, "spare")
 	assert.Equal(t, "Spare", groups["spare"].Label, "a refused deletion keeps the group's settings")
@@ -146,6 +149,7 @@ func testGroupSettings(t *testing.T) {
 	afterDelete, err := ReadGroupSettings(ctx)
 	require.NoError(t, err)
 	assert.NotContains(t, afterDelete.Notices, "spare")
+	assert.JSONEq(t, `[{"type":"warning","content":"interruption","publishDate":"2026-12-25T05:00:00Z","id":84}]`, option(announcementOptionKey), "a reused name must not own the previous group's public incident")
 	assert.Empty(t, afterDelete.Notices["line"].SuggestGroup)
 	assert.Equal(t, notice.Message, afterDelete.Notices["line"].Message)
 	require.NoError(t, SaveGroupNotice(ctx, "line", GroupNotice{Message: "  "}, identity))

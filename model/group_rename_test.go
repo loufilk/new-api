@@ -8,10 +8,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/config"
+	"github.com/QuantumNous/new-api/setting/console_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
 	"github.com/stretchr/testify/assert"
@@ -23,6 +25,8 @@ import (
 func captureGroupRenameRuntimeState(t *testing.T) {
 	t.Helper()
 	t.Setenv(common.IM21RolloutModeEnv, "active")
+	originalAnnouncements := console_setting.GetConsoleSetting().Announcements
+	t.Cleanup(func() { console_setting.GetConsoleSetting().Announcements = originalAnnouncements })
 	previousMarket := marketRuntime.Swap(nil)
 	t.Cleanup(func() { marketRuntime.Store(previousMarket) })
 	previousBuckets := groupRateLimitBuckets.Load()
@@ -141,6 +145,7 @@ func TestGroupRenameMigratesEveryGroupSurface(t *testing.T) {
 	logEntry := Log{UserId: user.Id, Type: LogTypeConsume, Content: "consume", Group: "old"}
 	require.NoError(t, DB.Create(&logEntry).Error)
 
+	seedGroupRenameOption(t, announcementOptionKey, `[{"id":5,"group":"old","type":"error","publishDate":"2026-09-30T00:00:00Z","content":"old status","extra":"old"},{"id":6,"publishDate":"2026-08-01T00:00:00Z","content":"unrelated"}]`)
 	seedGroupRenameOption(t, groupNoticeOptionKey, `{"old":{"level":"info","message":"planned"},"keep":{"level":"down","message":"maintenance","suggest_group":"old"}}`)
 	result, err := RenameGroups([]GroupRenameMapping{{From: "old", To: "new"}})
 	require.NoError(t, err)
@@ -162,6 +167,18 @@ func TestGroupRenameMigratesEveryGroupSurface(t *testing.T) {
 	assert.NotContains(t, notices, "old")
 	assert.Equal(t, "planned", notices["new"].Message)
 	assert.Equal(t, "new", notices["keep"].SuggestGroup)
+	var announcements Option
+	require.NoError(t, DB.Where(&Option{Key: announcementOptionKey}).First(&announcements).Error)
+	assert.JSONEq(t, `[{"id":5,"group":"new","type":"error","publishDate":"2026-09-30T00:00:00Z","content":"old status","extra":"old"},{"id":6,"publishDate":"2026-08-01T00:00:00Z","content":"unrelated"}]`, announcements.Value)
+	assert.Equal(t, announcements.Value, console_setting.GetConsoleSetting().Announcements)
+	recovered, err := mergeGroupAnnouncement(announcements.Value, "new", GroupNotice{}, "back to normal", time.Unix(1800000000, 0).UTC())
+	require.NoError(t, err)
+	var updates []map[string]any
+	require.NoError(t, common.UnmarshalJsonStr(recovered, &updates))
+	require.Len(t, updates, 2)
+	assert.Equal(t, float64(5), updates[0]["id"])
+	assert.Equal(t, "success", updates[0]["type"])
+	assert.NotContains(t, updates[0], "group")
 
 	abilities := make([]Ability, 0)
 	require.NoError(t, DB.Find(&abilities).Error)

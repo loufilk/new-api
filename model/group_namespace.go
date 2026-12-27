@@ -398,7 +398,7 @@ func reloadGroupRuntimeOptions() error {
 	// The caller owns requestPolicyOptionMutex before groupConfigApplyMutex.
 	groupRenameRuntimeApplyMutex.Lock()
 	defer groupRenameRuntimeApplyMutex.Unlock()
-	keys := []string{groupMarketDataKey, groupMarketCursorKey, groupRateLimitBucketsOptionKey, groupCatalogOptionKey, groupCatalogIconsOptionKey, groupCatalogBadgesOptionKey, request_plugin_setting.InstancesOption}
+	keys := []string{groupMarketDataKey, groupMarketCursorKey, groupRateLimitBucketsOptionKey, groupCatalogOptionKey, groupCatalogIconsOptionKey, groupCatalogBadgesOptionKey, request_plugin_setting.InstancesOption, announcementOptionKey}
 	for key := range groupRenameWritableOptionKeys {
 		keys = append(keys, key)
 	}

@@ -57,7 +57,6 @@ func SaveGroupIncident(ctx context.Context, group string, notice GroupNotice, an
 		notice.SuggestGroup != "" && (!validPersonalGroupName(notice.SuggestGroup) || notice.SuggestGroup == group)) {
 		return ErrInvalidGroupSettings
 	}
-	var published string
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockGroupNamespace(tx); err != nil {
 			return err
@@ -88,8 +87,7 @@ func SaveGroupIncident(ctx context.Context, group string, notice GroupNotice, an
 			return err
 		}
 		if announcement != nil {
-			published, err = writeGroupAnnouncementTx(tx, group, notice, *announcement)
-			return err
+			return writeGroupAnnouncementTx(tx, group, notice, *announcement)
 		}
 		return nil
 	})
@@ -98,11 +96,9 @@ func SaveGroupIncident(ctx context.Context, group string, notice GroupNotice, an
 	}
 	// Publish only after both writes are durable. As with UpdateOption, other
 	// nodes refresh their public projections via the options sync topic.
-	if err := updateOptionMap(announcementOptionKey, published); err != nil {
-		return err
-	}
+	err = publishCommittedAnnouncements()
 	BumpSyncTopic(SyncTopicOptions)
-	return nil
+	return err
 }
 
 // Resolve each source once against the same pre-edit snapshot. A retired

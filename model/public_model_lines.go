@@ -311,6 +311,9 @@ func retireChangedPublicModelLinesTx(tx *gorm.DB, change *marketTransition) erro
 	if err := reconcileGroupNoticesTx(tx, change.mappings, ratios); err != nil {
 		return err
 	}
+	if err := reconcileGroupAnnouncementLinksTx(tx, change, ratios); err != nil {
+		return err
+	}
 	restricted := publicLineRestrictedGroups(rules)
 	return retirePublicModelLinesTx(tx, func(name string) bool {
 		return !eligiblePublicLineGroup(name, ratios, usable, false, restricted) ||
