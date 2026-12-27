@@ -44,6 +44,12 @@ func ActiveGroupNotices(ctx context.Context) (map[string]GroupNotice, error) {
 // SaveGroupNotice serializes the one-group delta with edits, deletions and
 // renames. A notice does not change routing, billing or admission revisions.
 func SaveGroupNotice(ctx context.Context, group string, notice GroupNotice, identity AuthSessionIdentity) error {
+	return SaveGroupIncident(ctx, group, notice, nil, identity)
+}
+
+// SaveGroupIncident applies the notice and its optional public announcement
+// under the same namespace lock. No change is visible on validation failure.
+func SaveGroupIncident(ctx context.Context, group string, notice GroupNotice, announcement *GroupAnnouncement, identity AuthSessionIdentity) error {
 	notice.Message = strings.TrimSpace(notice.Message)
 	if !validPersonalGroupName(group) || notice.Message != "" && (!slices.Contains([]string{"info", "degraded", "down"}, notice.Level) ||
 		utf8.RuneCountInString(notice.Message) > 240 || strings.ContainsRune(notice.Message, 0) ||
@@ -51,7 +57,8 @@ func SaveGroupNotice(ctx context.Context, group string, notice GroupNotice, iden
 		notice.SuggestGroup != "" && (!validPersonalGroupName(notice.SuggestGroup) || notice.SuggestGroup == group)) {
 		return ErrInvalidGroupSettings
 	}
-	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	var published string
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockGroupNamespace(tx); err != nil {
 			return err
 		}
@@ -77,8 +84,25 @@ func SaveGroupNotice(ctx context.Context, group string, notice GroupNotice, iden
 			}
 			notices[group] = notice
 		}
-		return writeGroupCatalogSidecarTx(tx, groupNoticeOptionKey, notices)
+		if err := writeGroupCatalogSidecarTx(tx, groupNoticeOptionKey, notices); err != nil {
+			return err
+		}
+		if announcement != nil {
+			published, err = writeGroupAnnouncementTx(tx, group, notice, *announcement)
+			return err
+		}
+		return nil
 	})
+	if err != nil || announcement == nil {
+		return err
+	}
+	// Publish only after both writes are durable. As with UpdateOption, other
+	// nodes refresh their public projections via the options sync topic.
+	if err := updateOptionMap(announcementOptionKey, published); err != nil {
+		return err
+	}
+	BumpSyncTopic(SyncTopicOptions)
+	return nil
 }
 
 // Resolve each source once against the same pre-edit snapshot. A retired

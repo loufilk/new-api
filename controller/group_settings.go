@@ -29,6 +29,7 @@ func GetGroupSettings(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{
 		"revision": snapshot.Revision, "groups": snapshot.Groups, "public_lines": snapshot.PublicLines, "usage": usage,
 		"visibility_grants": snapshot.VisibilityGrants, "notices": snapshot.Notices, "successors": snapshot.Successors,
+		"notice_announcement": true,
 	})
 }
 
@@ -172,6 +173,8 @@ func PutGroupNotice(c *gin.Context) {
 		Message      *string `json:"message"`
 		SuggestGroup string  `json:"suggest_group"`
 		EndsAt       int64   `json:"ends_at"`
+		Revision     *int64  `json:"revision"`
+		Announcement *string `json:"announcement"`
 	}
 	if !decodeGroupSettings(c, &request) {
 		return
@@ -186,10 +189,22 @@ func PutGroupNotice(c *gin.Context) {
 		return
 	}
 	notice := model.GroupNotice{Level: request.Level, Message: strings.TrimSpace(*request.Message), SuggestGroup: request.SuggestGroup, EndsAt: request.EndsAt}
-	if err := model.SaveGroupNotice(c.Request.Context(), request.Group, notice, identity); err != nil {
+	var announcement *model.GroupAnnouncement
+	if request.Announcement != nil {
+		if !requireGroupRevision(c, request.Revision) {
+			return
+		}
+		announcement = &model.GroupAnnouncement{Content: *request.Announcement, Revision: *request.Revision}
+	}
+	if err := model.SaveGroupIncident(c.Request.Context(), request.Group, notice, announcement, identity); err != nil {
+		var invalid *model.GroupAnnouncementValidationError
+		if errors.As(err, &invalid) {
+			common.ApiErrorStatus(c, http.StatusBadRequest, invalid.Cause)
+			return
+		}
 		groupSettingsError(c, err)
 		return
 	}
-	recordManageAudit(c, "option.group_settings.notice", map[string]any{"group": request.Group, "level": notice.Level, "suggest_group": notice.SuggestGroup, "ends_at": notice.EndsAt, "cleared": notice.Message == ""})
+	recordManageAudit(c, "option.group_settings.notice", map[string]any{"group": request.Group, "level": notice.Level, "suggest_group": notice.SuggestGroup, "ends_at": notice.EndsAt, "cleared": notice.Message == "", "announcement": announcement != nil})
 	common.ApiSuccess(c, nil)
 }

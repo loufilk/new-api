@@ -7,6 +7,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/console_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -110,4 +111,26 @@ func TestGetStatusReflectsPersistedInvoiceCenterSwitchPostgres(t *testing.T) {
 	status = readStatus()
 	assert.Equal(t, false, status["customer_invoice_center_visible"], "the environment override remains a hard shutdown")
 	assert.Equal(t, false, status["customer_invoice_enabled"])
+}
+
+func TestGetStatusOnlyReturnsPublicAnnouncementFields(t *testing.T) {
+	cfg := console_setting.GetConsoleSetting()
+	original := *cfg
+	t.Cleanup(func() { *cfg = original })
+	cfg.AnnouncementsEnabled = true
+	cfg.Announcements = `[{"id":1,"content":"Older","publishDate":"2026-11-01T00:00:00Z"},{"id":2,"content":"Maintenance","extra":"In progress","type":"warning","publishDate":"2026-12-01T00:00:00Z","group":"private-routing-canary","internal":{"source":"admin-canary"}}]`
+	stored := cfg.Announcements
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	GetStatus(c)
+	require.Equal(t, 200, w.Code)
+	var response struct {
+		Data struct{ Announcements []map[string]any }
+	}
+	require.NoError(t, common.Unmarshal(w.Body.Bytes(), &response))
+	require.Len(t, response.Data.Announcements, 2)
+	require.Equal(t, map[string]any{"id": float64(2), "content": "Maintenance", "type": "warning", "extra": "In progress", "publishDate": "2026-12-01T00:00:00Z"}, response.Data.Announcements[0])
+	require.NotContains(t, w.Body.String(), "canary")
+	require.Equal(t, stored, cfg.Announcements, "private editing metadata must survive the public read")
 }

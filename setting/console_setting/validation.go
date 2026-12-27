@@ -253,8 +253,22 @@ func getPublishTime(item map[string]any) time.Time {
 	return time.Time{}
 }
 
+// GetAnnouncements is the public view used by status and the public docs.
+// The option itself retains the group association for admin recovery.
 func GetAnnouncements() []map[string]any {
 	list := getJSONList(GetConsoleSetting().Announcements)
+	for i, raw := range list {
+		row := make(map[string]any, 5)
+		if id, ok := raw["id"].(float64); ok {
+			row["id"] = id
+		}
+		for _, key := range []string{"content", "publishDate", "type", "extra"} {
+			if value, ok := raw[key].(string); ok {
+				row[key] = value
+			}
+		}
+		list[i] = row
+	}
 	sort.SliceStable(list, func(i, j int) bool {
 		return getPublishTime(list[i]).After(getPublishTime(list[j]))
 	})
