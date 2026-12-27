@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /* eslint-disable react-refresh/only-export-components */
-import { useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ChevronDown,
@@ -26,11 +25,9 @@ import {
   Shuffle,
   SlidersHorizontal,
 } from 'lucide-react'
-import { useState, useMemo, useContext, useEffect } from 'react'
+import { useMemo, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { BadgeListCell } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { ProviderBadge } from '@/components/provider-badge'
@@ -53,16 +50,12 @@ import {
   getCurrencyLabel,
 } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
-import { handleServerError } from '@/lib/handle-server-error'
-import {
-  createServerError,
-  translateServerText,
-} from '@/lib/server-error-message'
+import { translateServerText } from '@/lib/server-error-message'
 import { truncateText } from '@/lib/utils'
 
-import { getCodexUsage, updateChannelBalance } from '../api'
 import {
   CHANNEL_STATUS_CONFIG,
+  CHANNEL_TYPE_CODEX,
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
@@ -82,10 +75,6 @@ import {
   parseModelsList,
   parseGroupsList,
   parseChannelSettings,
-  channelsQueryKeys,
-  handleUpdateChannelField,
-  handleUpdateTagField,
-  createChannelFieldUpdateScheduler,
   isTagAggregateRow,
   type TagRow,
 } from '../lib'
@@ -93,6 +82,7 @@ import {
   formatChannelBalanceSummary,
   getChannelBalanceUsedPercent,
 } from '../lib/channel-balance'
+import { CHANNEL_PROBLEM_LABEL, channelProblem } from '../lib/channel-problem'
 import { parseUpstreamUpdateMeta } from '../lib/upstream-update-utils'
 import type { Channel } from '../types'
 import { ChannelBalanceDetails } from './channel-balance-details'
@@ -101,12 +91,6 @@ import { TaskPluginChannelBadge } from './channel-type-badge'
 import { useChannels } from './channels-provider'
 import { DataTableRowActions } from './data-table-row-actions'
 import { DataTableTagRowActions } from './data-table-tag-row-actions'
-import { BalanceQueryDialog } from './dialogs/balance-query-dialog'
-import {
-  CodexUsageDialog,
-  type CodexUsageDialogData,
-} from './dialogs/codex-usage-dialog'
-import { NumericSpinnerInput } from './numeric-spinner-input'
 
 function parseIonetMeta(otherInfo: string | null | undefined): null | {
   source?: string
@@ -192,148 +176,17 @@ function UpstreamUpdateTags({ channel }: { channel: Channel }) {
 }
 
 /**
- * Priority cell component with inline editing
+ * Channels of one tag may differ, which leaves the shared value unknown.
  */
-function PriorityCell({ channel }: { channel: Channel }) {
-  if (isTagAggregateRow(channel)) {
-    return <TagPriorityCell channel={channel} />
-  }
-
-  return (
-    <ChannelFieldCell
-      channelId={channel.id}
-      value={channel.priority}
-      field='priority'
-      min={-999}
-    />
-  )
-}
-
-function TagPriorityCell({ channel }: { channel: TagRow }) {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const priority = channel.priority
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const [pendingValue, setPendingValue] = useState<number | null>(null)
-  const tag = channel.tag || ''
-  const channelCount = channel.children?.length || 0
-
-  return (
-    <>
-      <NumericSpinnerInput
-        value={priority ?? 0}
-        onChange={(value) => {
-          setPendingValue(value)
-          setConfirmOpen(true)
-        }}
-        min={-999}
-      />
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t('Confirm Batch Update')}
-        desc={t(
-          'This will update the priority to {{value}} for all {{count}} channel(s) with tag "{{tag}}". Continue?',
-          { value: pendingValue, count: channelCount, tag }
-        )}
-        confirmText={t('Update')}
-        handleConfirm={() => {
-          if (pendingValue !== null) {
-            handleUpdateTagField(tag, 'priority', pendingValue, queryClient)
-          }
-          setConfirmOpen(false)
-        }}
-      />
-    </>
-  )
-}
-
-function ChannelFieldCell({
-  channelId,
-  value,
-  field,
-  min,
-}: {
-  channelId: number
+function RoutingValue(props: {
+  channel: Channel
   value: number | null | undefined
-  field: 'priority' | 'weight'
-  min: number
 }) {
-  const queryClient = useQueryClient()
-  const fieldUpdateScheduler = useMemo(
-    () =>
-      createChannelFieldUpdateScheduler((nextValue) => {
-        void handleUpdateChannelField(channelId, field, nextValue, queryClient)
-      }),
-    [channelId, field, queryClient]
-  )
-
-  useEffect(() => () => fieldUpdateScheduler.flush(), [fieldUpdateScheduler])
-
+  const fallback = isTagAggregateRow(props.channel) ? '-' : 0
   return (
-    <NumericSpinnerInput
-      value={value ?? 0}
-      onChange={fieldUpdateScheduler.schedule}
-      onCommit={fieldUpdateScheduler.flush}
-      min={min}
-    />
-  )
-}
-
-/**
- * Weight cell component with inline editing
- */
-function WeightCell({ channel }: { channel: Channel }) {
-  if (isTagAggregateRow(channel)) {
-    return <TagWeightCell channel={channel} />
-  }
-
-  return (
-    <ChannelFieldCell
-      channelId={channel.id}
-      value={channel.weight}
-      field='weight'
-      min={0}
-    />
-  )
-}
-
-function TagWeightCell({ channel }: { channel: TagRow }) {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const weight = channel.weight
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const [pendingValue, setPendingValue] = useState<number | null>(null)
-  const tag = channel.tag || ''
-  const channelCount = channel.children?.length || 0
-
-  return (
-    <>
-      <NumericSpinnerInput
-        value={weight ?? 0}
-        onChange={(value) => {
-          setPendingValue(value)
-          setConfirmOpen(true)
-        }}
-        min={0}
-      />
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t('Confirm Batch Update')}
-        desc={t(
-          'This will update the weight to {{value}} for all {{count}} channel(s) with tag "{{tag}}". Continue?',
-          { value: pendingValue, count: channelCount, tag }
-        )}
-        confirmText={t('Update')}
-        handleConfirm={() => {
-          if (pendingValue !== null) {
-            handleUpdateTagField(tag, 'weight', pendingValue, queryClient)
-          }
-          setConfirmOpen(false)
-        }}
-      />
-    </>
+    <span data-slot='numeric-spinner-value' className='text-sm tabular-nums'>
+      {props.value ?? fallback}
+    </span>
   )
 }
 
@@ -345,30 +198,28 @@ const MAX_INLINE_BALANCE_CHARS = 8
 const SENSITIVE_MASK = '••••'
 
 /**
- * Balance cell component with click to update
+ * Used and remaining amounts; the row menu queries the balance
  */
 export function BalanceCell({ channel }: { channel: Channel }) {
   const { t, i18n } = useTranslation()
-  const queryClient = useQueryClient()
   const layout = useContext(ChannelRowActionsLayoutContext)
-  const { sensitiveVisible, setCurrentRow, setOpen } = useChannels()
+  const { sensitiveVisible } = useChannels()
   const isTagRow = isTagAggregateRow(channel)
   const balance = channel.balance || 0
   const usedQuota = channel.used_quota || 0
   const balanceQueryable = useChannelBalanceQueryable(channel)
+  // These types report an account or a server status instead of a balance.
+  const hasBalance =
+    balanceQueryable &&
+    channel.type !== CHANNEL_TYPE_CODEX &&
+    channel.type !== CHANNEL_TYPE_VLLM &&
+    channel.type !== CHANNEL_TYPE_SGLANG
   const detail = channel.balance_detail
   const usedPercent = getChannelBalanceUsedPercent(detail?.windows)
   const ownCurrency =
     detail?.amount != null &&
     Boolean(detail.currency?.trim()) &&
     detail.currency?.trim().toUpperCase() !== 'USD'
-  const [isUpdating, setIsUpdating] = useState(false)
-  const [rawBalanceResponse, setRawBalanceResponse] = useState<string | null>(
-    null
-  )
-  const [codexUsageOpen, setCodexUsageOpen] = useState(false)
-  const [codexUsageResponse, setCodexUsageResponse] =
-    useState<CodexUsageDialogData | null>(null)
   const currencyLabel = getCurrencyLabel()
   const tokenSuffix = currencyLabel === 'Tokens' ? ' Tokens' : ''
   const withSuffix = (value: string) =>
@@ -415,7 +266,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
       : remainingFull
   // Zero is only a balance once the upstream has actually reported it.
   const neverQueried = !channel.balance_updated_time && balance === 0 && !detail
-  if (!balanceQueryable || neverQueried) {
+  if (!hasBalance || neverQueried) {
     remainingFull = '-'
     remainingDisplay = '-'
   } else if (
@@ -471,109 +322,16 @@ export function BalanceCell({ channel }: { channel: Channel }) {
     )
   }
 
-  // Regular channel row: show used and remaining with click to update
-  const variant = getBalanceVariant(balance)
-  const isInferenceChannel =
-    channel.type === CHANNEL_TYPE_VLLM || channel.type === CHANNEL_TYPE_SGLANG
-  const inferenceStatusLabel =
-    channel.type === CHANNEL_TYPE_SGLANG ? t('SGLang status') : t('vLLM status')
-
-  const handleClickUpdate = async () => {
-    if (isInferenceChannel) {
-      setCurrentRow(channel)
-      setOpen('inference-status')
-      return
-    }
-    if (isUpdating) {
-      return
-    }
-
-    setIsUpdating(true)
-    if (channel.type === 57) {
-      try {
-        const res = await getCodexUsage(channel.id)
-        if (!res.success) {
-          throw createServerError(res, t('Failed to fetch usage'))
-        }
-        setCodexUsageResponse(res)
-        setCodexUsageOpen(true)
-      } catch (error) {
-        handleServerError(error, t('Failed to fetch usage'))
-      } finally {
-        setIsUpdating(false)
-      }
-      return
-    }
-
-    try {
-      const response = await updateChannelBalance(channel.id)
-      if (response.success && response.balance !== undefined) {
-        toast.success(
-          t('Balance updated: {{balance}}', {
-            balance: formatChannelBalanceSummary(
-              response.balance_detail,
-              response.balance,
-              { digitsLarge: 2, digitsSmall: 4, abbreviate: false, locale }
-            ),
-          })
-        )
-        void queryClient.invalidateQueries({
-          queryKey: channelsQueryKeys.lists(),
-        })
-      } else if (response.success && response.raw_response !== undefined) {
-        setCurrentRow(channel)
-        setRawBalanceResponse(response.raw_response)
-      } else {
-        handleServerError(response, t('Failed to update balance'))
-      }
-    } catch (error: unknown) {
-      handleServerError(error, t('Failed to update balance'))
-    } finally {
-      setIsUpdating(false)
-    }
-  }
-  let remainingBadgeLabel = sensitiveVisible ? remainingDisplay : SENSITIVE_MASK
-  if (sensitiveVisible && isUpdating) {
-    remainingBadgeLabel = t('Updating...')
-  } else if (sensitiveVisible && channel.type === 57) {
-    remainingBadgeLabel = t('Account Info')
-  } else if (sensitiveVisible && isInferenceChannel) {
-    remainingBadgeLabel = inferenceStatusLabel
-  }
-  let remainingTooltipLabel = remainingLabel
-  if (!sensitiveVisible) {
-    remainingTooltipLabel = maskedRemainingLabel
-  } else if (channel.type === 57) {
-    remainingTooltipLabel = t('Click to view Codex usage')
-  } else if (isInferenceChannel) {
-    remainingTooltipLabel = inferenceStatusLabel
-  }
-  let remainingBadgeVariant: StatusBadgeProps['variant'] = variant
-  if (channel.type === 57 || isInferenceChannel) {
-    remainingBadgeVariant = 'info'
-  } else if (isUpdating || !balanceQueryable) {
-    remainingBadgeVariant = 'neutral'
+  let remainingVariant: StatusBadgeProps['variant'] = getBalanceVariant(balance)
+  if (!hasBalance) {
+    remainingVariant = 'neutral'
   } else if (detail?.unlimited) {
-    remainingBadgeVariant = 'success'
+    remainingVariant = 'success'
   } else if (detail?.amount == null && usedPercent !== null) {
-    remainingBadgeVariant = 'success'
-    if (usedPercent >= 70) remainingBadgeVariant = 'warning'
-    if (usedPercent >= 90) remainingBadgeVariant = 'danger'
+    remainingVariant = 'success'
+    if (usedPercent >= 70) remainingVariant = 'warning'
+    if (usedPercent >= 90) remainingVariant = 'danger'
   }
-  const balanceClickable = !isInferenceChannel && balanceQueryable
-  const remainingBadge = (
-    <StatusBadge
-      label={remainingBadgeLabel}
-      variant={remainingBadgeVariant}
-      icon={sensitiveVisible && detail?.error ? AlertTriangle : undefined}
-      size='sm'
-      copyable={false}
-      showDot={false}
-      className={balanceClickable ? 'cursor-pointer' : 'cursor-help'}
-      onClick={balanceClickable ? handleClickUpdate : undefined}
-    />
-  )
-  const balanceQueryHint = balanceClickable && channel.type !== 57
 
   return (
     <TooltipProvider>
@@ -598,73 +356,42 @@ export function BalanceCell({ channel }: { channel: Channel }) {
         <Tooltip>
           <TooltipTrigger
             render={
-              isInferenceChannel ? (
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  className='h-auto rounded-full p-0'
-                  aria-haspopup='dialog'
-                  onClick={handleClickUpdate}
-                >
-                  {remainingBadge}
-                </Button>
-              ) : (
-                remainingBadge
-              )
+              <StatusBadge
+                label={sensitiveVisible ? remainingDisplay : SENSITIVE_MASK}
+                variant={remainingVariant}
+                icon={
+                  sensitiveVisible && detail?.error ? AlertTriangle : undefined
+                }
+                size='sm'
+                copyable={false}
+                showDot={false}
+                className='cursor-help'
+              />
             }
           />
           <TooltipContent className='flex-col items-start'>
-            <p>{remainingTooltipLabel}</p>
-            {sensitiveVisible && balanceQueryHint && (
+            <p>{sensitiveVisible ? remainingLabel : maskedRemainingLabel}</p>
+            {sensitiveVisible && hasBalance && (
               <ChannelBalanceDetails
                 result={detail}
                 updatedTime={channel.balance_updated_time}
               />
             )}
-            {balanceQueryHint && <p>{t('Click to update balance')}</p>}
           </TooltipContent>
         </Tooltip>
       </div>
-
-      <CodexUsageDialog
-        open={codexUsageOpen}
-        onOpenChange={setCodexUsageOpen}
-        channelName={channel.name}
-        channelId={channel.id}
-        channelDisplayName={sensitiveVisible ? undefined : SENSITIVE_MASK}
-        channelDisplayId={sensitiveVisible ? undefined : SENSITIVE_MASK}
-        response={codexUsageResponse}
-        onRefresh={async () => {
-          if (isUpdating) {
-            return
-          }
-          setIsUpdating(true)
-          try {
-            const res = await getCodexUsage(channel.id)
-            if (!res.success) {
-              throw createServerError(res, t('Failed to fetch usage'))
-            }
-            setCodexUsageResponse(res)
-          } catch (error) {
-            handleServerError(error, t('Failed to fetch usage'))
-          } finally {
-            setIsUpdating(false)
-          }
-        }}
-        isRefreshing={isUpdating}
-      />
-      {rawBalanceResponse !== null && (
-        <BalanceQueryDialog
-          initialRawResponse={rawBalanceResponse}
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              setRawBalanceResponse(null)
-            }
-          }}
-        />
-      )}
     </TooltipProvider>
+  )
+}
+
+function ChannelProblemNote(props: { channel: Channel }) {
+  const { t } = useTranslation()
+  const problem = channelProblem(props.channel)
+  if (!problem) return null
+  return (
+    <span className='text-destructive ps-1.5 text-xs font-medium'>
+      {t(CHANNEL_PROBLEM_LABEL[problem])}
+    </span>
   )
 }
 
@@ -759,7 +486,7 @@ export function useChannelsColumns(
                 <Button
                   variant='ghost'
                   size='sm'
-                  className='h-6 w-6 p-0'
+                  className='size-8 p-0'
                   onClick={row.getToggleExpandedHandler()}
                 >
                   {row.getIsExpanded() ? (
@@ -769,9 +496,9 @@ export function useChannelsColumns(
                   )}
                 </Button>
                 <div className='flex items-center gap-1.5'>
-                  <span className='font-semibold'>Tag：{tag}</span>
+                  <span className='font-semibold'>{tag}</span>
                   <StatusBadge
-                    label={`${childrenCount} channels`}
+                    label={t('{{count}} channels', { count: childrenCount })}
                     variant='blue'
                     size='sm'
                     copyable={false}
@@ -1012,7 +739,7 @@ export function useChannelsColumns(
             if (hasEnabled) {
               return (
                 <StatusBadge
-                  label={`Active (${childrenCount})`}
+                  label={`${t('Enabled')} (${childrenCount})`}
                   variant='success'
                   size='sm'
                   copyable={false}
@@ -1022,7 +749,7 @@ export function useChannelsColumns(
             } else {
               return (
                 <StatusBadge
-                  label={`Inactive (${childrenCount})`}
+                  label={`${t('Disabled')} (${childrenCount})`}
                   variant='neutral'
                   size='sm'
                   copyable={false}
@@ -1071,13 +798,14 @@ export function useChannelsColumns(
               return (
                 <TooltipProvider delay={100}>
                   <Tooltip>
-                    <TooltipTrigger render={<span />}>
+                    <TooltipTrigger render={<span className='grid gap-0.5' />}>
                       <StatusBadge
                         label={label}
                         variant={config.variant}
                         size='sm'
                         copyable={false}
                       />
+                      <ChannelProblemNote channel={channel} />
                     </TooltipTrigger>
                     <TooltipContent side='top' className='max-w-xs'>
                       <div className='space-y-1 text-xs'>
@@ -1101,12 +829,15 @@ export function useChannelsColumns(
           }
 
           return (
-            <StatusBadge
-              label={label}
-              variant={config.variant}
-              size='sm'
-              copyable={false}
-            />
+            <span className='grid gap-0.5'>
+              <StatusBadge
+                label={label}
+                variant={config.variant}
+                size='sm'
+                copyable={false}
+              />
+              <ChannelProblemNote channel={channel} />
+            </span>
           )
         },
         filterFn: (row, id, value) => {
@@ -1214,7 +945,9 @@ export function useChannelsColumns(
         accessorKey: 'priority',
         header: t('Priority'),
         meta: { mobileHidden: true },
-        cell: ({ row }) => <PriorityCell channel={row.original} />,
+        cell: ({ row }) => (
+          <RoutingValue channel={row.original} value={row.original.priority} />
+        ),
         size: 92,
       },
 
@@ -1223,7 +956,9 @@ export function useChannelsColumns(
         accessorKey: 'weight',
         header: t('Weight'),
         meta: { mobileHidden: true },
-        cell: ({ row }) => <WeightCell channel={row.original} />,
+        cell: ({ row }) => (
+          <RoutingValue channel={row.original} value={row.original.weight} />
+        ),
         size: 84,
         enableSorting: false,
       },
@@ -1285,7 +1020,7 @@ export function useChannelsColumns(
                       variant='neutral'
                       size='sm'
                       copyable={false}
-                      className='-ml-1.5 max-w-none cursor-pointer'
+                      className='-ml-1.5 max-w-none cursor-help'
                     />
                   }
                 />

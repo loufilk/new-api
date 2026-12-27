@@ -33,10 +33,13 @@ import type { Table } from '@/lib/console-table'
 
 type DataTableViewOptionsProps<TData extends object> = {
   table: Table<TData>
+  /** Menu items listed above the column toggles. */
+  children?: React.ReactNode
 }
 
 export function DataTableViewOptions<TData extends object>({
   table,
+  children,
 }: DataTableViewOptionsProps<TData>) {
   const { t } = useTranslation()
 
@@ -64,7 +67,8 @@ export function DataTableViewOptions<TData extends object>({
       >
         {t('View')}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='w-[150px]'>
+      <DropdownMenuContent align='end' className='w-auto min-w-[150px]'>
+        {children}
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t('Toggle columns')}</DropdownMenuLabel>
           {hideableColumns.map((column) => {

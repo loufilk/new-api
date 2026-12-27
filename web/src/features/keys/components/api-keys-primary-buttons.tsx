@@ -51,21 +51,18 @@ export function ApiKeysAddressBar({ addresses, loading }: ApiKeyAddressProps) {
   return (
     <ul
       aria-label={t('API Addresses')}
-      className='bg-muted/30 flex max-h-[min(9rem,25dvh)] shrink-0 flex-wrap items-start gap-2 overflow-y-auto rounded-lg border px-3 py-2'
+      className='flex max-h-[min(9rem,25dvh)] shrink-0 flex-wrap items-start gap-2 overflow-y-auto pb-1 max-sm:hidden'
     >
       {addresses.map((address) => (
         <li
           key={address.key}
-          className='bg-background flex max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2.5 py-1'
+          className='bg-card shadow-surface flex max-w-full min-w-0 items-center gap-2 rounded-full py-1 ps-3.5 pe-1.5'
         >
           <span
             className='text-muted-foreground max-w-[40%] shrink-0 truncate text-xs font-medium'
             title={address.route}
           >
             {address.route}
-          </span>
-          <span aria-hidden='true' className='text-muted-foreground text-xs'>
-            |
           </span>
           <code
             className='max-w-[200px] min-w-0 truncate text-xs select-text'

@@ -17,16 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
 import {
   Plus,
   MoreHorizontal,
   Settings2,
   Trash2,
-  Tags,
   TestTube,
   DollarSign,
-  ListChecks,
   RefreshCw,
   ArrowUpFromLine,
 } from 'lucide-react'
@@ -38,15 +35,11 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
 import {
   Tooltip,
   TooltipContent,
@@ -67,27 +60,13 @@ import {
   handleTestAllChannels,
   handleUpdateAllBalances,
 } from '../lib'
-import type { ChannelSortBy } from '../types'
-import { ChannelSortControl } from './channel-priority-controls'
+import { ChannelActiveModes, ChannelListModeItems } from './channel-list-modes'
 import { useChannels } from './channels-provider'
-
-const route = getRouteApi('/_authenticated/channels/')
 
 export function ChannelsPrimaryButtons() {
   const { t } = useTranslation()
-  const navigate = route.useNavigate()
-  const {
-    setOpen,
-    setCurrentRow,
-    enableTagMode,
-    setEnableTagMode,
-    sorting,
-    setSorting,
-    batchMode,
-    setBatchMode,
-    setPriorityActionContainer,
-    upstream,
-  } = useChannels()
+  const { setOpen, setCurrentRow, setPriorityActionContainer, upstream } =
+    useChannels()
   const queryClient = useQueryClient()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showConsistencyDialog, setShowConsistencyDialog] = useState(false)
@@ -114,66 +93,12 @@ export function ChannelsPrimaryButtons() {
     return () => controller.abort()
   }, [canOperate, currentUser?.id, queryClient])
 
-  const handleTagModeToggle = (checked: boolean) => {
-    localStorage.setItem('enable-tag-mode', String(checked))
-    setEnableTagMode(checked)
-  }
-
-  const handleBatchModeToggle = (checked: boolean) => {
-    setBatchMode(checked)
-  }
-
   return (
     <>
       <div className='flex flex-wrap items-center gap-2'>
         <NodeSyncIndicator topics={['channels']} />
         <div ref={setPriorityActionContainer} className='empty:hidden' />
-        {/* Desktop: Toggle switches visible */}
-        <div className='bg-muted/40 hidden h-8 shrink-0 items-center gap-2.5 rounded-lg border px-2.5 sm:flex'>
-          <div className='text-muted-foreground has-data-checked:text-foreground flex items-center gap-2'>
-            <Label
-              htmlFor='channel-batch-mode'
-              className='cursor-pointer gap-1.5 text-xs whitespace-nowrap'
-            >
-              <ListChecks className='size-3.5' aria-hidden />
-              {t('Batch Operations')}
-            </Label>
-            <Switch
-              id='channel-batch-mode'
-              size='sm'
-              checked={batchMode}
-              onCheckedChange={handleBatchModeToggle}
-            />
-          </div>
-          <Separator orientation='vertical' className='my-2' />
-          <div className='text-muted-foreground has-data-checked:text-foreground flex items-center gap-2'>
-            <Label
-              htmlFor='tag-mode'
-              className='cursor-pointer gap-1.5 text-xs whitespace-nowrap'
-            >
-              <Tags className='size-3.5' aria-hidden />
-              {t('Tag Mode')}
-            </Label>
-            <Switch
-              id='tag-mode'
-              size='sm'
-              checked={enableTagMode}
-              onCheckedChange={handleTagModeToggle}
-            />
-          </div>
-        </div>
-
-        <ChannelSortControl
-          field={(sorting[0]?.id ?? 'priority') as ChannelSortBy}
-          desc={sorting[0]?.desc ?? true}
-          onChange={(field, desc) => {
-            setSorting([{ id: field, desc }])
-            void navigate({
-              search: (previous) => ({ ...previous, page: 1 }),
-              replace: true,
-            })
-          }}
-        />
+        <ChannelActiveModes />
 
         {/* Create Channel */}
         <Tooltip>
@@ -208,25 +133,9 @@ export function ChannelsPrimaryButtons() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-56'>
             {/* Mobile-only: toggle switches */}
-            <DropdownMenuCheckboxItem
-              className='sm:hidden'
-              checked={batchMode}
-              onCheckedChange={handleBatchModeToggle}
-            >
-              <ListChecks className='mr-2 h-4 w-4' />
-              {t('Batch Operations')}
-            </DropdownMenuCheckboxItem>
+            <ChannelListModeItems />
 
-            <DropdownMenuCheckboxItem
-              className='sm:hidden'
-              checked={enableTagMode}
-              onCheckedChange={handleTagModeToggle}
-            >
-              <Tags className='mr-2 h-4 w-4' />
-              {t('Tag Mode')}
-            </DropdownMenuCheckboxItem>
-
-            <DropdownMenuSeparator className='sm:hidden' />
+            <DropdownMenuSeparator />
 
             <DropdownMenuItem
               onClick={() => {

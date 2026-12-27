@@ -251,6 +251,7 @@ export type DataTablePageProps<TData extends object> = {
    * (requires `toolbarProps`; ignored when a fully custom `toolbar` is used)
    * and the view switches between the table and a card grid on desktop and
    * mobile. Mobile card mode reuses the same card renderer in a single column.
+   * Pass `toolbarProps.viewToggle: null` to offer the switch elsewhere.
    */
   enableCardView?: boolean
 
@@ -383,7 +384,11 @@ function renderToolbar<TData extends object>(
       <DataTableToolbar
         table={props.table}
         {...props.toolbarProps}
-        viewToggle={props.toolbarProps.viewToggle ?? viewToggle}
+        viewToggle={
+          props.toolbarProps.viewToggle === undefined
+            ? viewToggle
+            : props.toolbarProps.viewToggle
+        }
       />
     )
   }

@@ -19,10 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { SiteSettings } from '@/features/system-settings/site'
-import {
-  SITE_DEFAULT_SECTION,
-  SITE_SECTION_IDS,
-} from '@/features/system-settings/site/section-registry.tsx'
+import { SITE_DEFAULT_SECTION, SITE_SECTION_IDS } from '@/features/system-settings/site/sections'
 import { movedSettingsSection } from '@/features/system-settings/utils/moved-sections'
 
 export const Route = createFileRoute(

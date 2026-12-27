@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button'
 import { ArticleToc } from '../components/article-toc'
 import { DocsShell } from '../components/docs-shell'
 import { DocsMarkdown } from '../components/guide-article'
+import { SampleKeyPicker } from '../components/sample-key-picker'
 import { PrevNextNav } from '../components/prev-next-nav'
 import { getGuide, getGuideGroup } from '../content/nav'
 import { getDocHeadings } from '../lib/doc-headings'
@@ -94,6 +95,7 @@ export function GuidePage({ slug }: { slug: string }) {
           <div className='xl:order-last'>
             <ArticleToc headings={headings} />
           </div>
+          {guide.body.includes('WANCHUAN_API_KEY') && <SampleKeyPicker />}
           <DocsMarkdown body={guide.body} headings={headings} />
         </div>
 

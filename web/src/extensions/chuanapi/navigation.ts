@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { t } from 'i18next'
 import { Activity, ClipboardCheck, Handshake } from 'lucide-react'
 
+import type { NavGroup } from '@/components/layout/types'
 import { ROLE } from '@/lib/roles'
 
 import type { NavigationExtension } from '../navigation'
@@ -50,7 +51,9 @@ export const chuanapiToolsNavigationExtension: NavigationExtension = {
     )
     const additions = [
       { title: t('pool.title'), href: '/account-pool' },
-      ...(result.some((link) => link.href === '/dashboard') &&
+      // Signed-in visitors already have both entries in the console sidebar.
+      ...(!context.isAuthenticated &&
+      result.some((link) => link.href === '/dashboard') &&
       !result.some((link) =>
         ['/partner', '/partner-apply', '/partner-applications'].includes(
           link.href
@@ -58,7 +61,6 @@ export const chuanapiToolsNavigationExtension: NavigationExtension = {
       )
         ? [{ title: t('Partner application'), href: '/partner' }]
         : []),
-      { title: t('Invitation Rewards'), href: '/affiliate' },
     ].filter(
       (link) =>
         (enabled || link.href !== '/account-pool') &&
@@ -75,27 +77,41 @@ export const chuanapiSidebarNavigationExtension: SidebarNavigationExtension = {
   apply(sidebar, context) {
     if (!context.isAuthenticated) return sidebar
 
+    const status = {
+      title: t('Channel status'),
+      url: '/channel-status',
+      icon: Activity,
+    }
+    const hasUrl = (group: NavGroup, url: string) =>
+      group.items.some((item) => 'url' in item && item.url === url)
+    const general = sidebar.navGroups.find((group) => group.id === 'general')
+    // Group status belongs next to the keys it helps to choose.
+    const nextToKeys = Boolean(general && hasUrl(general, '/keys'))
+
     return {
       ...sidebar,
       navGroups: sidebar.navGroups.map((group) => {
+        if (
+          nextToKeys &&
+          group.id === 'general' &&
+          !hasUrl(group, status.url)
+        ) {
+          return {
+            ...group,
+            items: group.items.flatMap((item) =>
+              'url' in item && item.url === '/keys' ? [item, status] : [item]
+            ),
+          }
+        }
         if (group.id === 'personal') {
           const additions = [
-            {
-              title: t('Channel status'),
-              url: '/channel-status',
-              icon: Activity,
-            },
+            ...(nextToKeys ? [] : [status]),
             {
               title: t('Partner application'),
               url: '/partner-applications',
               icon: Handshake,
             },
-          ].filter(
-            (link) =>
-              !group.items.some(
-                (item) => 'url' in item && item.url === link.url
-              )
-          )
+          ].filter((link) => !hasUrl(group, link.url))
           return additions.length
             ? { ...group, items: [...group.items, ...additions] }
             : group

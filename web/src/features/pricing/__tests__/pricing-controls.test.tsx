@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -211,6 +211,7 @@ describe('pricing controls', () => {
       }
       const models = [model]
       render(<PricingSidebar {...filterProps()} models={models} />)
+      fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
 
       for (const [quotaType, label] of [
         ['token', 'Token-based'],
@@ -221,11 +222,11 @@ describe('pricing controls', () => {
         expect(filterByQuotaType(models, quotaType)).toEqual(
           included ? [model] : []
         )
-        expect(
-          screen.getByRole('button', {
-            name: new RegExp(`^${label}\\s*${included ? 1 : 0}$`),
-          })
-        ).toBeVisible()
+        const option = screen.queryByRole('button', {
+          name: new RegExp(`^${label}\\s*\\d+$`),
+        })
+        if (included) expect(option).toHaveAccessibleName(`${label} 1`)
+        else expect(option).toBeNull()
       }
       expect(filterByQuotaType(models, 'all')).toEqual([model])
       expect(
@@ -282,7 +283,7 @@ describe('pricing controls', () => {
       const active = row.getByRole('button', { name: 'z' })
       expect(active).toHaveAttribute('aria-pressed', 'true')
       expect(row.queryByRole('button', { name: 'f' })).toBeNull()
-      const expand = row.getByRole('button', { name: 'Expand' })
+      const expand = row.getByRole('button', { name: 'All 7' })
       expect(expand).toHaveAttribute('aria-expanded', 'false')
       expand.focus()
       await userEvent.keyboard('{Enter}')
@@ -313,6 +314,7 @@ describe('pricing controls', () => {
         ]}
       />
     )
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
     expect(screen.getByRole('button', { name: 'audio-speech 1' })).toBeVisible()
     expect(screen.queryByRole('group', { name: 'Model Tags' })).toBeNull()
   })

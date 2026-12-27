@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, test } from 'vitest'
 
-import { getChannelConfigurationState } from '../channel-configuration'
+import { getChannelAdvancedStatus } from '../channel-configuration'
 import {
   CHANNEL_FORM_DEFAULT_VALUES,
   transformFormDataToCreatePayload,
@@ -72,10 +72,9 @@ describe('VolcEngine model discovery capability', () => {
       upstream_model_update_auto_sync_enabled: true,
       retained_property: 'unchanged',
     })
-    expect(
-      getChannelConfigurationState(values, {}, true).blocks
-        .upstreamModelDetection
-    ).toBe('idle')
+    expect(getChannelAdvancedStatus(values, {}).upstreamModelDetection).toBe(
+      'idle'
+    )
     expect(values.upstream_model_update_check_enabled).toBe(true)
   })
 
@@ -95,9 +94,8 @@ describe('VolcEngine model discovery capability', () => {
       upstream_model_update_check_enabled: true,
       upstream_model_update_auto_sync_enabled: true,
     })
-    expect(
-      getChannelConfigurationState(values, {}, true).blocks
-        .upstreamModelDetection
-    ).toBe('configured')
+    expect(getChannelAdvancedStatus(values, {}).upstreamModelDetection).toBe(
+      'configured'
+    )
   })
 })

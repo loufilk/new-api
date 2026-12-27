@@ -61,6 +61,13 @@ import { Textarea } from '@/components/ui/textarea'
 import type { TranslateText } from '@/i18n/translate'
 import { cn } from '@/lib/utils'
 
+import {
+  mergePlainOverrides,
+  parseOverride,
+  plainOverrides,
+  type OverrideObject,
+} from '../../lib/param-override-common'
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -1184,6 +1191,8 @@ export function ParamOverrideEditorDialog(
   const [operations, setOperations] = useState<ParamOverrideOperation[]>(() => [
     createDefaultOperation(),
   ])
+  // Plain parameters saved next to the rules; the rule list cannot show them.
+  const [plainKeys, setPlainKeys] = useState<OverrideObject>({})
   const [jsonText, setJsonText] = useState('')
   const [jsonError, setJsonError] = useState('')
   const [operationSearch, setOperationSearch] = useState('')
@@ -1210,6 +1219,11 @@ export function ParamOverrideEditorDialog(
       setVisualMode(state.visualMode)
       setLegacyValue(state.legacyValue)
       setOperations(state.operations)
+      setPlainKeys(
+        state.visualMode === 'operations'
+          ? plainOverrides(parseOverride(nextSource) ?? {})
+          : {}
+      )
       setJsonText(state.jsonText)
       setJsonError(state.jsonError)
       setOperationSearch('')
@@ -1570,8 +1584,11 @@ export function ParamOverrideEditorDialog(
       }
       return JSON.stringify(parsed, null, 2)
     }
-    return buildOperationsJson(operations, { validate: true }, t)
-  }, [legacyValue, operations, t, visualMode])
+    return mergePlainOverrides(
+      plainKeys,
+      buildOperationsJson(operations, { validate: true }, t)
+    )
+  }, [legacyValue, operations, plainKeys, t, visualMode])
 
   const switchToJsonMode = useCallback(() => {
     if (editMode === 'json') return
@@ -1583,14 +1600,27 @@ export function ParamOverrideEditorDialog(
       if (visualMode === 'legacy') {
         setJsonText(legacyValue)
       } else {
-        setJsonText(buildOperationsJson(operations, { validate: false }, t))
+        setJsonText(
+          mergePlainOverrides(
+            plainKeys,
+            buildOperationsJson(operations, { validate: false }, t)
+          )
+        )
       }
       setJsonError(
         (error as Error).message || t('Parameter configuration error')
       )
     }
     setEditMode('json')
-  }, [buildVisualJson, editMode, legacyValue, operations, t, visualMode])
+  }, [
+    buildVisualJson,
+    editMode,
+    legacyValue,
+    operations,
+    plainKeys,
+    t,
+    visualMode,
+  ])
 
   const switchToVisualMode = useCallback(() => {
     if (editMode === 'visual') return
@@ -1599,6 +1629,7 @@ export function ParamOverrideEditorDialog(
       const fallback = createDefaultOperation()
       setVisualMode('operations')
       setOperations([fallback])
+      setPlainKeys({})
       setSelectedOperationId(fallback.id)
       setLegacyValue('')
       setJsonError('')
@@ -1624,6 +1655,7 @@ export function ParamOverrideEditorDialog(
           : [createDefaultOperation()]
       setVisualMode('operations')
       setOperations(nextOps)
+      setPlainKeys(plainOverrides(parsed))
       setSelectedOperationId(nextOps[0]?.id || '')
       setLegacyValue('')
       setJsonError('')
@@ -1634,6 +1666,7 @@ export function ParamOverrideEditorDialog(
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const fallback = createDefaultOperation()
       setVisualMode('legacy')
+      setPlainKeys({})
       setLegacyValue(JSON.stringify(parsed, null, 2))
       setOperations([fallback])
       setSelectedOperationId(fallback.id)
@@ -1651,6 +1684,8 @@ export function ParamOverrideEditorDialog(
         TEMPLATE_PRESET_CONFIG[templatePresetKey] ||
         TEMPLATE_PRESET_CONFIG.operations_default
       const payload = preset.payload as Record<string, unknown>
+
+      if (mode === 'fill' || preset.kind === 'legacy') setPlainKeys({})
 
       if (preset.kind === 'legacy') {
         if (mode === 'append' && visualMode === 'legacy') {
@@ -1719,6 +1754,7 @@ export function ParamOverrideEditorDialog(
     const fallback = createDefaultOperation()
     setVisualMode('operations')
     setLegacyValue('')
+    setPlainKeys({})
     setOperations([fallback])
     setSelectedOperationId(fallback.id)
     setJsonText('')

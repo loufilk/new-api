@@ -163,7 +163,7 @@ function sidebarFor(
 }
 
 describe('security sidebar visibility', () => {
-  it('old configurations show Security & Access immediately after Profile and keep API Keys', () => {
+  it('old configurations show one Account entry for Profile and Security and keep API Keys', () => {
     const { result } = sidebarFor(
       { personal: { enabled: true, personal: true, topup: true } },
       { personal: { enabled: true, personal: true } }
@@ -172,13 +172,7 @@ describe('security sidebar visibility', () => {
       result.current
         .find((group) => group.id === 'personal')
         ?.items.flatMap((item) => ('url' in item ? [item.url] : []))
-    ).toEqual([
-      '/wallet',
-      '/affiliate',
-      '/support',
-      '/profile',
-      '/security',
-    ])
+    ).toEqual(['/wallet', '/affiliate', '/support', '/profile'])
     expect(
       result.current
         .flatMap((group) => group.items)
@@ -191,26 +185,26 @@ describe('security sidebar visibility', () => {
     [undefined, { personal: { enabled: true, security: false } }],
     [undefined, { personal: { enabled: false } }],
   ])(
-    'admin or user disablement hides Security & Access (%j, %j)',
+    'admin or user disablement never leads to Security & Access (%j, %j)',
     (admin, user) => {
       const { result } = sidebarFor(admin, user)
       expect(
         result.current
           .flatMap((group) => group.items)
-          .some((item) => item.title === 'Security & Access')
+          .some((item) => 'url' in item && item.url === '/security')
       ).toBe(false)
     }
   )
   it('users without sidebar configuration permission retain the admin view', () => {
     const { result } = sidebarFor(
       undefined,
-      { personal: { security: false } },
+      { personal: { personal: false, security: false } },
       false
     )
     expect(
       result.current
         .flatMap((group) => group.items)
-        .some((item) => item.title === 'Security & Access')
+        .some((item) => item.title === 'Account')
     ).toBe(true)
   })
 })
@@ -292,22 +286,17 @@ describe('audit log sidebar entry', () => {
     expect(titles).toContain('Usage Logs')
   })
 
-  it('legacy configurations show a separate Audit Logs link immediately after Usage Logs', () => {
+  it('legacy configurations reach Audit Logs through the Usage Logs entry', () => {
     const { result } = sidebarFor(
       { console: { enabled: true, log: true } },
       { console: { enabled: true, log: true } }
     )
     const items =
       result.current.find((group) => group.id === 'general')?.items ?? []
-    const usageIndex = items.findIndex((item) => item.title === 'Usage Logs')
-    expect(items[usageIndex + 1]).toMatchObject({
-      title: 'Audit Logs',
-      url: '/usage-logs/audit',
-    })
     const selected = items.filter((item) =>
       checkIsActive('/usage-logs/audit', item)
     )
-    expect(selected.map((item) => item.title)).toEqual(['Audit Logs'])
+    expect(selected.map((item) => item.title)).toEqual(['Usage Logs'])
   })
 
   it.each([
@@ -327,13 +316,13 @@ describe('audit log sidebar entry', () => {
     }
   )
 
-  it('hiding Usage Logs does not hide the independently configured Audit Logs entry', () => {
+  it('hiding Usage Logs keeps one entry that opens the other log pages', () => {
     const { result } = sidebarFor({ console: { enabled: true, log: false } })
-    const titles = result.current
+    const urls = result.current
       .flatMap((group) => group.items)
-      .map((item) => item.title)
-    expect(titles).not.toContain('Usage Logs')
-    expect(titles).toContain('Audit Logs')
+      .map((item) => ('url' in item ? item.url : undefined))
+    expect(urls).not.toContain('/usage-logs/common')
+    expect(urls).toContain('/usage-logs/task')
   })
 })
 

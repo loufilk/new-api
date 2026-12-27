@@ -181,7 +181,7 @@ function ApiKeysMobileList({
           <div
             key={row.id}
             className={cn(
-              'border-border/60 bg-card min-w-0 space-y-2 rounded-xl border p-3.5 text-xs leading-4',
+              'border-border/60 bg-card min-w-0 space-y-2 rounded-2xl border p-4 text-xs leading-4',
               isDisabledApiKeyRow(apiKey) && DISABLED_ROW_MOBILE
             )}
           >
@@ -209,7 +209,7 @@ function ApiKeysMobileList({
 
             <div className='flex min-w-0 items-center justify-end gap-2'>
               {visibleColumns.has('key') && (
-                <div className='min-w-0 flex-1 [&_button:first-child]:max-w-full [&_button:first-child]:truncate [&_button:first-child]:px-0'>
+                <div className='min-w-0 flex-1 [&_button:first-child]:max-w-full [&_button:first-child]:min-w-0 [&_button:first-child]:shrink [&_button:first-child]:truncate [&_button:first-child]:px-0'>
                   <ApiKeyCell apiKey={apiKey} />
                 </div>
               )}
@@ -465,7 +465,7 @@ export function ApiKeysTable() {
             spellCheck={false}
             value={tokenFilterInput}
             onChange={(e) => setTokenFilterInput(e.target.value)}
-            className='w-full sm:w-50 lg:w-60'
+            className='flex-1 basis-32 sm:w-50 sm:flex-none lg:w-60'
           />
         ),
         filters: [

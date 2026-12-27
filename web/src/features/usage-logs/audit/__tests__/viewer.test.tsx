@@ -44,6 +44,10 @@ import { useAuthStore } from '@/stores/auth-store'
 import { AuditLogs } from '..'
 import { AuditLogViewer } from '../components/audit-log-viewer'
 
+vi.mock('@/components/layout/components/page-tabs', () => ({
+  PageTabs: () => null,
+}))
+
 it.each([
   [
     'generic',

@@ -92,6 +92,8 @@ type DynamicPricingBreakdownProps = {
    * icon header and uses the dialog's small text sizes. Defaults to false.
    */
   compact?: boolean
+  /** Leave the tier table out when the page already shows those prices. */
+  rulesOnly?: boolean
   usageSchema?: BillingUsageSchema
   taskPriceOptions?: Pick<
     DynamicPriceOptions,
@@ -303,6 +305,7 @@ export function DynamicPricingBreakdown({
   requestRules,
   hideCacheColumns = false,
   compact = false,
+  rulesOnly = false,
   usageSchema,
   taskPriceOptions,
   usageFacts,
@@ -352,16 +355,17 @@ export function DynamicPricingBreakdown({
   }, [expr, usageSchema, requestRules])
 
   const hasTiers = tiers.length > 0
+  const showTiers = hasTiers && !rulesOnly
   const hasRules = ruleGroups.length > 0
 
-  if (!expr) return null
+  if (!expr || (rulesOnly && !hasRules)) return null
 
   if (!hasTiers) {
     return (
       <section className={cn('min-w-0', !compact && 'py-4')}>
         {!compact && (
           <div className='mb-3 flex items-center gap-2'>
-            <span className='inline-flex size-6 items-center justify-center rounded-lg bg-amber-100 text-amber-700 shadow-sm dark:bg-amber-500/20 dark:text-amber-300'>
+            <span className='inline-flex size-6 items-center justify-center rounded-lg bg-foreground/[0.06] text-foreground/70'>
               <TagIcon className='size-3.5' />
             </span>
             <div>
@@ -477,10 +481,10 @@ export function DynamicPricingBreakdown({
   const requestRuleKeyOccurrences = new Map<string, number>()
 
   return (
-    <section className={cn('min-w-0', !compact && 'py-3 sm:py-4')}>
-      {!compact && !usageSchema && (
+    <section className={cn('min-w-0', !compact && !rulesOnly && 'py-3 sm:py-4')}>
+      {!compact && !usageSchema && !rulesOnly && (
         <div className='mb-3 flex items-start gap-2 sm:mb-4'>
-          <span className='mt-0.5 inline-flex size-6 items-center justify-center rounded-lg bg-amber-100 text-amber-700 shadow-sm dark:bg-amber-500/20 dark:text-amber-300'>
+          <span className='mt-0.5 inline-flex size-6 items-center justify-center rounded-lg bg-foreground/[0.06] text-foreground/70'>
             <TagIcon className='size-3.5' />
           </span>
           <div>
@@ -494,7 +498,7 @@ export function DynamicPricingBreakdown({
         </div>
       )}
 
-      {hasTiers && (
+      {showTiers && (
         <div className={cn(compact ? cn(hasRules && 'mb-2') : 'mb-3 sm:mb-4')}>
           {!usageSchema && (
             <div
@@ -540,7 +544,6 @@ export function DynamicPricingBreakdown({
                     {!usageSchema && (
                       <Badge
                         variant='secondary'
-                        className='bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
                       >
                         {tier.label || t('Default')}
                       </Badge>
@@ -660,7 +663,6 @@ export function DynamicPricingBreakdown({
                         {!usageSchema && (
                           <Badge
                             variant='secondary'
-                            className='bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
                           >
                             {tier.label || t('Default')}
                           </Badge>

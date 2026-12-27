@@ -37,16 +37,17 @@ import { I18nextProvider } from 'react-i18next'
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import type { Row } from '@/lib/console-table'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { CHANNEL_TYPE_VLLM, CHANNEL_TYPE_SGLANG } from '../../constants'
 import type { InferenceStatus } from '../../lib/inference-status'
-import { channelSchema } from '../../types'
+import { channelSchema, type Channel } from '../../types'
 import { ChannelRowActionsLayoutContext } from '../channel-row-actions-context'
-import { BalanceCell } from '../channels-columns'
 import { ChannelsDialogs } from '../channels-dialogs'
 import { ChannelsProvider } from '../channels-provider'
+import { DataTableRowActions } from '../data-table-row-actions'
 import { InferenceStatusDialog } from '../dialogs/inference-status-dialog'
 import { ChannelMutateDrawer } from '../drawers/channel-mutate-drawer'
 
@@ -143,7 +144,7 @@ it.each([
     type: CHANNEL_TYPE_SGLANG,
   },
 ])(
-  'opens $name status from the balance cell in $layout view using $action',
+  'opens $name status from the row menu in $layout view using $action',
   async ({ layout, action, provider, name, type }) => {
     const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
       if (url === `/api/channel/42/${provider}/status`) {
@@ -167,14 +168,16 @@ it.each([
       <QueryClientProvider client={client}>
         <ChannelsProvider>
           <ChannelRowActionsLayoutContext.Provider value={layout}>
-            <BalanceCell channel={channel} />
+            <DataTableRowActions row={{ original: channel } as Row<Channel>} />
           </ChannelRowActionsLayoutContext.Provider>
           <ChannelsDialogs />
         </ChannelsProvider>
       </QueryClientProvider>
     )
-    const entry = screen.getByRole('button', { name: `${name} status` })
-    expect(entry).toHaveAttribute('aria-haspopup', 'dialog')
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    const entry = await screen.findByRole('menuitem', {
+      name: `${name} status`,
+    })
     if (action === 'click') {
       await user.click(entry)
     } else {

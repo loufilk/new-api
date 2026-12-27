@@ -130,6 +130,10 @@ export type DataTableToolbarProps<TData extends object> = {
    */
   viewToggle?: ReactNode
   /**
+   * Menu items listed above the column toggles of the View Options dropdown.
+   */
+  viewMenuItems?: ReactNode
+  /**
    * Content rendered on the LEFT side of the secondary action row. When
    * provided the toolbar splits into two visual rows:
    *   Row 1: search inputs / filter chips …… Expand
@@ -321,7 +325,9 @@ export function DataTableToolbar<TData extends object>(
   ) : null
 
   const viewOptionsNode = !props.hideViewOptions ? (
-    <DataTableViewOptions table={props.table} />
+    <DataTableViewOptions table={props.table}>
+      {props.viewMenuItems}
+    </DataTableViewOptions>
   ) : null
 
   const viewToggleNode = props.viewToggle ?? null

@@ -329,3 +329,48 @@ it('does not query a virtual Auto group or a signed-out account', () => {
   expect(screen.queryByRole('region')).not.toBeInTheDocument()
   expect(get).not.toHaveBeenCalled()
 })
+
+it('shows the operator notice for a working group and offers the recommended one', async () => {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+  const card = {
+    description: '',
+    platform: 'anthropic' as const,
+    sortOrder: 0,
+    ratio: 1,
+  }
+  render(
+    <I18nextProvider i18n={i18n}>
+      <KeyGroupCards
+        groups={[
+          { ...card, id: 'busy', label: 'Busy' },
+          { ...card, id: 'near', label: 'Near' },
+          { ...card, id: 'picked', label: 'Picked', ratio: 9 },
+        ]}
+        value=''
+        onChange={onChange}
+        statuses={{
+          busy: {
+            state: 'healthy',
+            successRate: 99,
+            notice: {
+              level: 'degraded',
+              message: 'Slower than usual tonight.',
+              suggest_group: 'picked',
+            },
+          },
+          near: { state: 'healthy', successRate: 99 },
+          picked: { state: 'healthy', successRate: 99 },
+        }}
+      />
+    </I18nextProvider>
+  )
+  const row = screen.getByRole('button', { name: 'Busy' })
+  expect(row).toHaveAccessibleDescription(/Slower than usual tonight\./)
+  await user.click(row)
+  await user.click(
+    screen.getByRole('button', { name: 'Look at Picked instead' })
+  )
+  await user.click(screen.getByRole('button', { name: 'Use this group' }))
+  expect(onChange).toHaveBeenCalledWith('picked')
+})

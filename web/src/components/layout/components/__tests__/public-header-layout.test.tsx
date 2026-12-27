@@ -123,13 +123,14 @@ async function renderHeader(requiresAuth = false, channelStatus?: boolean) {
 }
 
 describe('public header responsive navigation', () => {
-  test('scrolling contracts the pill without retaining a viewport-sized desktop navigation', async () => {
+  test('scrolling keeps the full-width bar and separates it from the page', async () => {
     await renderHeader()
     const banner = screen.getByRole('banner')
     const desktopLinks = within(banner).getByRole('link', {
       name: 'Home',
     }).parentElement
-    expect(banner.firstElementChild).toHaveClass('@container/public-header')
+    const bar = banner.querySelector('.\\@container\\/public-header')
+    expect(bar).toBeInTheDocument()
     expect(desktopLinks).toHaveClass('@min-[64rem]/public-header:flex')
     expect(desktopLinks).not.toHaveClass('lg:flex')
     expect(
@@ -139,7 +140,7 @@ describe('public header responsive navigation', () => {
 
     vi.spyOn(window, 'scrollY', 'get').mockReturnValue(100)
     act(() => window.dispatchEvent(new Event('scroll')))
-    expect(banner.firstElementChild).toHaveClass('max-w-[52rem]')
+    expect(banner).toHaveClass('backdrop-blur-xl')
     expect(desktopLinks).toHaveClass('@min-[64rem]/public-header:flex')
   })
 

@@ -229,7 +229,8 @@ export function getServerErrorMessage(
   if (status === 204) return i18next.t('Content not found.')
   for (const source of sources) {
     const message = messageText(source.message)
-    if (message) return message
+    // Errors raised in the console itself carry an English source key.
+    if (message) return translateServerText(i18next.t, message) || message
   }
   return messageText(value) || (fallback ?? i18next.t('Something went wrong!'))
 }

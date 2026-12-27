@@ -44,21 +44,20 @@ export function RankingsHero(props: RankingsHeroProps) {
   return (
     <section className='space-y-5'>
       <div className='space-y-2'>
-        <h1 className='text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.15] font-bold tracking-tight'>
+        <h1 className='text-[2rem] leading-tight font-semibold tracking-[-0.03em] sm:text-[2.5rem]'>
           {t('Rankings')}
         </h1>
-        <p className='text-muted-foreground/80 max-w-2xl text-sm'>
+        <p className='text-muted-foreground max-w-2xl text-base'>
           {t(
             'Discover the most-used models and rising vendors on the platform, updated from live usage data.'
           )}
         </p>
       </div>
 
-      {/* Underline tabs for period — clean and unobtrusive. */}
       <div
         role='tablist'
         aria-label={t('Period')}
-        className='border-border/60 flex items-center border-b'
+        className='bg-foreground/[0.055] dark:bg-foreground/[0.08] flex h-9 w-fit items-center gap-0.5 rounded-xl p-[3px]'
       >
         {PERIODS.map((p) => {
           const isActive = props.period === p.id
@@ -70,20 +69,13 @@ export function RankingsHero(props: RankingsHeroProps) {
               aria-selected={isActive}
               onClick={() => props.onPeriodChange(p.id)}
               className={cn(
-                'focus-visible:ring-ring/40 relative -mb-px rounded-sm px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                'focus-visible:ring-ring/50 h-full rounded-[0.55rem] px-3.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2',
                 isActive
-                  ? 'text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-card dark:bg-foreground/[0.14] text-foreground shadow-[0_0_0_0.5px_oklch(0.21_0.006_70/6%),0_1px_3px_oklch(0.21_0.006_70/12%)]'
+                  : 'text-foreground/65 hover:text-foreground'
               )}
             >
               {t(p.labelKey)}
-              <span
-                aria-hidden
-                className={cn(
-                  'bg-foreground absolute inset-x-3 -bottom-px h-[2px] rounded-full transition-opacity',
-                  isActive ? 'opacity-100' : 'opacity-0'
-                )}
-              />
             </button>
           )
         })}

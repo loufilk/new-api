@@ -1,0 +1,59 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import type { Channel } from '../types'
+
+export type ChannelProblem = 'no_credit' | 'bad_key'
+
+export const CHANNEL_PROBLEM_LABEL: Record<ChannelProblem, string> = {
+  no_credit: 'Upstream out of credit',
+  bad_key: 'Upstream key rejected',
+}
+
+const NO_CREDIT =
+  /insufficient|quota|balance|credit|billing|arrears|payment required|\b402\b|余额|额度|欠费/i
+const BAD_KEY =
+  /unauthori[sz]ed|authentication|invalid.{0,20}(key|token)|(key|token).{0,20}(invalid|expired|revoked)|\b401\b|密钥|令牌/i
+
+function disabledReason(channel: Channel): string {
+  try {
+    const info: unknown = JSON.parse(channel.other_info || '{}')
+    if (info && typeof info === 'object' && 'status_reason' in info) {
+      return String(info.status_reason ?? '')
+    }
+  } catch {
+    return ''
+  }
+  return ''
+}
+
+/**
+ * What the upstream account needs, read from what the list already has: the
+ * last queried balance and the reason of an automatic shutdown.
+ */
+export function channelProblem(channel: Channel): ChannelProblem | null {
+  if (channel.status === 3) {
+    const reason = disabledReason(channel)
+    if (NO_CREDIT.test(reason)) return 'no_credit'
+    if (BAD_KEY.test(reason)) return 'bad_key'
+  }
+  if (channel.balance_updated_time > 0 && channel.balance <= 0) {
+    return 'no_credit'
+  }
+  return null
+}

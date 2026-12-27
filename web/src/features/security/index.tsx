@@ -20,7 +20,9 @@ import { Link2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageTabs } from '@/components/layout/components/page-tabs'
 import { SectionPageLayout } from '@/components/layout/components/section-page-layout'
+import { useAccountPageTabs } from '@/components/layout/lib/shared-page-tabs'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -136,13 +138,17 @@ export function Security() {
     )
   }
 
+  const accountTabs = useAccountPageTabs()
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>
-        {t('Security & Access')}
+        {t('Account')}
       </SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className='mx-auto w-full max-w-7xl'>{content}</div>
+        <div className='mx-auto w-full max-w-7xl space-y-5'>
+          <PageTabs label={t('Account')} tabs={accountTabs} />
+          {content}
+        </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
   )

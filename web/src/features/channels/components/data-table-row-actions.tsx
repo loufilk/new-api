@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  Activity,
   MoreHorizontal,
   Boxes,
   Pencil,
@@ -26,12 +27,11 @@ import {
   DollarSign,
   Download,
   Copy,
-  Power,
-  PowerOff,
   Key,
   Trash2,
   RefreshCw,
   Loader2,
+  Scale,
 } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -46,19 +46,21 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { Switch } from '@/components/ui/switch'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
   hasPermission,
 } from '@/lib/admin-permissions'
 import type { Row } from '@/lib/console-table'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
+import {
+  CHANNEL_TYPE_CODEX,
+  CHANNEL_TYPE_SGLANG,
+  CHANNEL_TYPE_VLLM,
+} from '../constants'
 import {
   useChannelBalanceQueryable,
   useChannelModelFetchable,
@@ -99,10 +101,26 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     ADMIN_PERMISSION_RESOURCES.CHANNEL,
     ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
   )
+  const canWrite = hasPermission(
+    currentUser,
+    ADMIN_PERMISSION_RESOURCES.CHANNEL,
+    ADMIN_PERMISSION_ACTIONS.WRITE
+  )
+  let inferenceStatusLabel = ''
+  if (channel.type === CHANNEL_TYPE_VLLM) {
+    inferenceStatusLabel = t('vLLM status')
+  } else if (channel.type === CHANNEL_TYPE_SGLANG) {
+    inferenceStatusLabel = t('SGLang status')
+  }
 
   const handleEdit = () => {
     setCurrentRow(channel)
     setOpen('update-channel')
+  }
+
+  const handleEditRouting = () => {
+    setCurrentRow(channel)
+    setOpen('routing')
   }
 
   const handleTest = () => {
@@ -110,8 +128,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     setOpen('test-channel')
   }
 
-  const handleDirectTest = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation()
+  const handleDirectTest = async () => {
     setIsTesting(true)
     try {
       await handleTestChannel(channel.id, { channelName: channel.name }, () => {
@@ -125,6 +142,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const handleQueryBalance = () => {
     setCurrentRow(channel)
     setOpen('balance-query')
+  }
+
+  const handleInferenceStatus = () => {
+    setCurrentRow(channel)
+    setOpen('inference-status')
   }
 
   const handleFetchModels = () => {
@@ -147,10 +169,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     setOpen('multi-key-manage')
   }
 
-  const handleToggleStatus = async (
-    e?: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    e?.stopPropagation()
+  const handleToggleStatus = async () => {
     setIsTogglingStatus(true)
     try {
       await handleToggleChannelStatus(channel.id, channel.status, queryClient)
@@ -159,101 +178,28 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     }
   }
 
-  let statusIcon = <Power className='size-4' />
-  if (isTogglingStatus) {
-    statusIcon = <Loader2 className='size-4 animate-spin' />
-  } else if (isEnabled) {
-    statusIcon = <PowerOff className='size-4' />
-  }
-
   return (
-    <div className='-ml-1.5 flex items-center gap-1'>
-      {layout !== 'card' && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleEdit()
-                }}
-                aria-label={t('Edit')}
-              />
-            }
-          >
-            <Pencil className='size-4' />
-          </TooltipTrigger>
-          <TooltipContent>{t('Edit')}</TooltipContent>
-        </Tooltip>
+    <div
+      className={cn(
+        'flex items-center gap-2',
+        layout !== 'card' && 'justify-end'
       )}
-
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={handleDirectTest}
-              disabled={isTesting}
-              aria-label={t('Test Connection')}
-            />
-          }
-        >
-          {isTesting ? (
-            <Loader2 className='size-4 animate-spin' />
-          ) : (
-            <Gauge className='size-4' />
-          )}
-        </TooltipTrigger>
-        <TooltipContent>{t('Test Connection')}</TooltipContent>
-      </Tooltip>
-
-      {layout === 'card' && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleTest()
-                }}
-                aria-label={t('Test Channel Connection')}
-              />
-            }
-          >
-            <PlugZap className='size-4' />
-          </TooltipTrigger>
-          <TooltipContent>{t('Test Channel Connection')}</TooltipContent>
-        </Tooltip>
+    >
+      {(isTesting || isTogglingStatus) && (
+        <Loader2
+          aria-hidden
+          className='text-muted-foreground size-4 animate-spin'
+        />
       )}
-
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={handleToggleStatus}
-              disabled={isTogglingStatus}
-              aria-label={isEnabled ? t('Disable') : t('Enable')}
-              className={
-                isEnabled
-                  ? 'text-muted-foreground hover:text-destructive'
-                  : 'text-success hover:text-success'
-              }
-            />
-          }
-        >
-          {statusIcon}
-        </TooltipTrigger>
-        <TooltipContent>
-          {isEnabled ? t('Disable') : t('Enable')}
-        </TooltipContent>
-      </Tooltip>
+      <Switch
+        checked={isEnabled}
+        disabled={isTogglingStatus}
+        aria-label={isEnabled ? t('Disable') : t('Enable')}
+        title={isEnabled ? t('Disable') : t('Enable')}
+        className='data-checked:bg-success'
+        onClick={(event) => event.stopPropagation()}
+        onCheckedChange={() => void handleToggleStatus()}
+      />
 
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -268,14 +214,26 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <span className='sr-only'>{t('Open menu')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-48'>
-          {layout === 'card' && (
-            <DropdownMenuItem onClick={handleEdit}>
-              {t('Edit')}
-              <DropdownMenuShortcut>
-                <Pencil size={16} />
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem onClick={handleEdit}>
+            {t('Edit')}
+            <DropdownMenuShortcut>
+              <Pencil size={16} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+
+          <DropdownMenuItem disabled={!canWrite} onClick={handleEditRouting}>
+            {t('Priority and weight')}
+            <DropdownMenuShortcut>
+              <Scale size={16} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+
+          <DropdownMenuItem disabled={isTesting} onClick={handleDirectTest}>
+            {t('Test now')}
+            <DropdownMenuShortcut>
+              <Gauge size={16} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
 
           {/* Test Connection */}
           <DropdownMenuItem onClick={handleTest}>
@@ -288,9 +246,20 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           {/* Query Balance */}
           {balanceQueryable && (
             <DropdownMenuItem onClick={handleQueryBalance}>
-              {t('Query Balance')}
+              {channel.type === CHANNEL_TYPE_CODEX
+                ? t('Account Info')
+                : t('Query Balance')}
               <DropdownMenuShortcut>
                 <DollarSign size={16} />
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
+
+          {inferenceStatusLabel && (
+            <DropdownMenuItem onClick={handleInferenceStatus}>
+              {inferenceStatusLabel}
+              <DropdownMenuShortcut>
+                <Activity size={16} />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           )}

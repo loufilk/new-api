@@ -116,7 +116,7 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
       {/* 桌面端水平导航 */}
       <nav
         className={cn(
-          'hidden items-center space-x-4 lg:flex lg:space-x-4 xl:space-x-6',
+          'hidden items-center gap-0.5 lg:flex',
           className
         )}
         {...props}
@@ -130,7 +130,7 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
             external,
             documentNavigation,
           } = link
-          const linkClassName = `hover:text-primary text-sm font-medium transition-colors ${isActive ? '' : 'text-muted-foreground'}`
+          const linkClassName = `rounded-full px-3 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 outline-none ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
           if (documentNavigation) {
             return (
               <a key={`${title}-${href}`} href={href} className={linkClassName}>

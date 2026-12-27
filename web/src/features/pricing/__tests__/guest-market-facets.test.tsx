@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { PricingSidebar } from '../components/pricing-sidebar'
@@ -201,14 +201,15 @@ describe('guest model-market facets', () => {
       'true'
     )
     expect(tiers.queryByText('×9')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
     const protocols = within(
       screen.getByRole('group', { name: 'Endpoint Type' })
     )
     expect(protocols.getByRole('button', { name: 'All 2' })).toBeVisible()
-    expect(protocols.getByRole('button', { name: 'Gemini 0' })).toBeVisible()
+    expect(protocols.queryByRole('button', { name: /Gemini/ })).toBeNull()
     rerender(<PricingSidebar {...props} groupFilter='all' />)
     expect(protocols.getByRole('button', { name: 'Gemini 1' })).toBeVisible()
-    expect(protocols.getByRole('button', { name: 'Anthropic 0' })).toBeVisible()
+    expect(protocols.queryByRole('button', { name: /Anthropic/ })).toBeNull()
   })
   it('does not confuse an authenticated group platform with a public model vendor', () => {
     const m = {

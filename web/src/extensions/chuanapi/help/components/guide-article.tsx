@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useLocation, useRouter } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, type MouseEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Markdown } from '@/components/ui/markdown'
@@ -25,6 +25,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 
 import type { DocHeading } from '../lib/doc-headings'
 import { applyBaseUrl } from '../lib/docs-utils'
+import { useSampleKey } from '../lib/sample-key'
 
 const COPY_ICON_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>'
@@ -48,7 +49,9 @@ export function DocsMarkdown({
   const router = useRouter()
   const hash = useLocation({ select: (location) => location.hash })
   const containerRef = useRef<HTMLDivElement>(null)
-  const rendered = useMemo(() => applyBaseUrl(body), [body])
+  const sampleKey = useSampleKey()
+  const rendered = sampleKey.show(applyBaseUrl(body))
+  const reveal = useEffectEvent(sampleKey.reveal)
 
   const { copyToClipboard } = useCopyToClipboard()
 
@@ -95,7 +98,7 @@ export function DocsMarkdown({
       if (label) label.textContent = copyLabel
       button.addEventListener('click', () => {
         const code = pre.querySelector('code')?.textContent ?? ''
-        void copyToClipboard(code).then((success) => {
+        void copyToClipboard(reveal(code)).then((success) => {
           if (!success || !button.isConnected) return
           button.innerHTML = `${CHECK_ICON_SVG}<span></span>`
           const successLabel = button.querySelector('span')

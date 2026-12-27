@@ -40,6 +40,8 @@ import { chuanapiSidebarNavigationExtension } from '@/extensions/chuanapi/naviga
 import en from '@/i18n/locales/en.json'
 import { Route as ChannelStatusRoute } from '@/routes/_authenticated/channel-status'
 
+import { groupState } from './group-state'
+
 const { get } = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
@@ -62,12 +64,30 @@ vi.mock('@/lib/auth-session', async (importOriginal) => ({
 
 const i18n = createInstance()
 await i18n.init({ lng: 'en', resources: { en }, initAsync: false })
+const windowStart = 1_700_002_800
 let queryClient: QueryClient
+let myKeys: Array<Record<string, unknown>> = []
+
+function key(id: number, group: string, status = 1) {
+  return {
+    id,
+    group,
+    status,
+    name: `Key ${id}`,
+    key: 'masked',
+    remain_quota: 0,
+    used_quota: 0,
+    unlimited_quota: true,
+    expired_time: -1,
+    created_time: windowStart,
+    accessed_time: windowStart,
+    model_limits_enabled: false,
+  }
+}
 
 function response(data: unknown) {
   return { data: { success: true, data } }
 }
-const windowStart = 1_700_002_800
 function health(group: string, successRate: number, ttft: number) {
   return {
     group,
@@ -89,6 +109,7 @@ function health(group: string, successRate: number, ttft: number) {
 beforeEach(() => {
   queryClient = new QueryClient()
   get.mockImplementation(async (url: string, config) => {
+    if (url.startsWith('/api/token/?')) return response({ items: myKeys })
     expect(config.params.view).toBe('channel-status')
     expect(config.authSessionEpoch).toBe(8)
     expect(config.signal).toBeInstanceOf(AbortSignal)
@@ -127,10 +148,21 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  myKeys = []
   cleanup()
   queryClient.clear()
   get.mockReset()
 })
+
+function withNotice(group: string, notice: unknown) {
+  const load = get.getMockImplementation()
+  get.mockImplementation(async (url: string, config) => {
+    const result = await load?.(url, config)
+    return url === '/api/token/group-health' && config.params.group === group
+      ? response({ ...result.data.data, notice })
+      : result
+  })
+}
 
 function openStatusFromSidebar() {
   const sidebar = chuanapiSidebarNavigationExtension.apply(
@@ -171,7 +203,7 @@ function openStatusFromSidebar() {
 test('sidebar entry renders only authorized aggregate groups and supports filtering and sorting', async () => {
   openStatusFromSidebar()
   expect(
-    await screen.findByRole('heading', { name: 'Channel status' })
+    await screen.findByRole('heading', { name: 'Group status' })
   ).toBeVisible()
   expect(
     await screen.findByRole('heading', { name: 'Affordable' })
@@ -181,7 +213,7 @@ test('sidebar entry renders only authorized aggregate groups and supports filter
   expect(screen.queryByText('Revoked Group')).not.toBeInTheDocument()
   expect(
     get.mock.calls
-      .slice(1)
+      .filter(([url]) => url === '/api/token/group-health')
       .map(([, config]) => config.params.group)
       .sort()
   ).toEqual(['changed', 'cheap', 'fast'])
@@ -201,7 +233,7 @@ test('sidebar entry renders only authorized aggregate groups and supports filter
   expect(screen.getByText('Some health results are unavailable.')).toBeVisible()
 })
 
-test('offers actual hourly history, marks longer periods unavailable, and passes only one group to API Keys', async () => {
+test('offers actual hourly history and passes only one group to API Keys', async () => {
   const router = openStatusFromSidebar()
   fireEvent.click(
     await screen.findByRole('button', { name: 'Details for Affordable' })
@@ -209,16 +241,7 @@ test('offers actual hourly history, marks longer periods unavailable, and passes
   const dialog = await screen.findByRole('dialog', { name: 'Affordable' })
   expect(within(dialog).getByRole('table')).toBeVisible()
   expect(within(dialog).getAllByRole('row')).toHaveLength(25)
-  expect(within(dialog).getByText('91%')).toBeVisible()
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Last 30 days' }))
-  expect(
-    within(dialog).getByText(
-      'Only the last 24 hours of group history are available.'
-    )
-  ).toBeVisible()
-  expect(within(dialog).queryByRole('table')).not.toBeInTheDocument()
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Last 12 weeks' }))
-  expect(within(dialog).queryByRole('table')).not.toBeInTheDocument()
+  expect(within(dialog).getAllByText('91%')).toHaveLength(2)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -249,4 +272,64 @@ test('can stop auto-refresh without stopping manual refresh', async () => {
       get.mock.calls.filter(([url]) => url === '/api/user/self/groups')
     ).toHaveLength(2)
   )
+})
+
+test('puts the groups used by enabled keys first, whatever the sort order', async () => {
+  myKeys = [key(1, 'fast'), key(2, 'cheap', 2)]
+  openStatusFromSidebar()
+  const mine = await screen.findByRole('heading', { name: 'Groups I use' })
+  const section = mine.closest('section')
+  if (!section) throw new Error('Missing section')
+  expect(within(section).getByRole('heading', { name: 'Fast' })).toBeVisible()
+  expect(within(section).queryByText('Affordable')).not.toBeInTheDocument()
+  expect(
+    screen.getByText('Every group your keys use is working.')
+  ).toBeVisible()
+})
+
+test.each([
+  ['a day of failures', { success_rate: 12, recent: [] }, 'down'],
+  ['some failures', { success_rate: 82, recent: [] }, 'degraded'],
+  ['a normal day', { success_rate: 96, recent: [] }, 'healthy'],
+  ['a new outage', { success_rate: 96, recent: [0, 0, 0] }, 'down'],
+  ['a recovery', { success_rate: 40, recent: [100, 99, 100] }, 'healthy'],
+  ['one recent hour', { success_rate: 96, recent: [0] }, 'healthy'],
+  ['no requests', { success_rate: null, recent: [] }, 'unknown'],
+  ['no route', { success_rate: 99, recent: [], available: false }, 'offline'],
+] as const)('%s reads as %s', (_, sample, expected) => {
+  expect(
+    groupState({
+      available: !('available' in sample),
+      metrics_available: true,
+      success_rate: sample.success_rate,
+      buckets: [
+        { success_rate: null },
+        ...sample.recent.map((success_rate) => ({ success_rate })),
+      ],
+    })
+  ).toBe(expected)
+})
+
+test('shows the operator notice and offers the recommended group', async () => {
+  withNotice('cheap', {
+    level: 'down',
+    message: 'The provider is under maintenance.',
+    suggest_group: 'fast',
+    ends_at: windowStart,
+  })
+  openStatusFromSidebar()
+  expect(
+    await screen.findByText('The provider is under maintenance.')
+  ).toBeVisible()
+  const link = screen.getByRole('link', { name: 'Use Fast instead' })
+  expect(link.getAttribute('href')).toContain('group=fast')
+})
+
+test('keeps a group whose notice cannot be read', async () => {
+  withNotice('cheap', { level: 'unheard-of', message: 12 })
+  openStatusFromSidebar()
+  expect(
+    await screen.findByRole('heading', { name: 'Affordable' })
+  ).toBeVisible()
+  expect(screen.queryByText('12')).toBeNull()
 })

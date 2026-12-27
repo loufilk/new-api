@@ -27,6 +27,7 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 import { ApiCodeBlock } from '../components/api-code-block'
+import { SampleKeyPicker } from '../components/sample-key-picker'
 import { DocsShell } from '../components/docs-shell'
 import { getDocsOrigin } from '../lib/docs-utils'
 import {
@@ -65,6 +66,8 @@ export function IntegrationWizard({
     queryKey: ['help', 'wizard-model-lines'],
     queryFn: ({ signal }) => getWizardCatalogue(signal),
     refetchInterval: 15_000,
+    // The page shows the failure in place, with a retry button.
+    meta: { errorToast: false },
   })
   const connectionQuery = useQuery({
     queryKey: ['help', 'wizard-addresses'],
@@ -328,6 +331,7 @@ export function IntegrationWizard({
               'Merge these settings with your existing configuration. Test in your client and check the request time, model and status in your usage logs. A model request may incur charges.'
             )}
           </p>
+          <SampleKeyPicker />
           <ApiCodeBlock label={config.label} code={config.setup} />
           <div className='flex flex-wrap gap-2'>
             <Button

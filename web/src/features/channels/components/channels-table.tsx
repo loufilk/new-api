@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { Eye, EyeOff, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useState, useMemo, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -73,11 +73,12 @@ import { ChannelCard } from './channel-card'
 import { ChannelPriorityContext } from './channel-priority-context'
 import {
   ChannelPriorityHandle,
-  ChannelPriorityModeToggle,
+  ChannelPriorityModeBar,
   ChannelPriorityStatus,
 } from './channel-priority-controls'
 import { ChannelPriorityDropHint } from './channel-priority-drop-hint'
 import { ChannelTypeLogo } from './channel-type-badge'
+import { ChannelViewMenuItems } from './channel-view-menu-items'
 import { useChannelsColumns } from './channels-columns'
 import { useChannels } from './channels-provider'
 import { DataTableBulkActions } from './data-table-bulk-actions'
@@ -110,11 +111,13 @@ export function ChannelsTable() {
     sorting,
     setSorting,
     batchMode,
+    reorderEnabled,
+    setReorderEnabled,
     sensitiveVisible,
-    setSensitiveVisible,
     priorityActionContainer,
   } = useChannels()
   const isMobile = useMediaQuery('(max-width: 640px)')
+  const [columnResizing, setColumnResizing] = useState(false)
 
   const idSort = sorting[0]?.id === 'id'
 
@@ -329,13 +332,11 @@ export function ChannelsTable() {
   const sortField = (sorting[0]?.id ??
     (idSort ? 'id' : 'priority')) as ChannelSortBy
   const sortDesc = sorting[0]?.desc ?? true
-  const [reorderEnabled, setReorderEnabled] = useState(false)
   const canReorder =
     sortField === 'priority' &&
     !enableTagMode &&
     hasPermission(user, 'channel', 'write')
   const reorderActive = reorderEnabled && canReorder
-  if (!canReorder && reorderEnabled) setReorderEnabled(false)
   const reorderScope = JSON.stringify([
     viewMode,
     reorderActive,
@@ -509,11 +510,11 @@ export function ChannelsTable() {
     <ChannelPriorityContext.Provider value={dragControls}>
       {priorityActionContainer &&
         createPortal(
-          <ChannelPriorityModeToggle
+          <ChannelPriorityModeBar
             active={reorderActive}
             viewMode={viewMode}
-            reason={dragReason}
-            onChange={() => setReorderEnabled((value) => !value)}
+            saving={priorityOrder.saving}
+            onFinish={() => setReorderEnabled(false)}
           />,
           priorityActionContainer
         )}
@@ -527,7 +528,10 @@ export function ChannelsTable() {
         role='region'
         aria-label={t('Channels')}
         {...rootEvents}
-        className='relative h-full min-h-0 data-[priority-dragging=true]:select-none data-[priority-dragging=true]:[&_[data-sortable-id]]:pointer-events-none'
+        className={cn(
+          'relative h-full min-h-0 data-[priority-dragging=true]:select-none data-[priority-dragging=true]:[&_[data-sortable-id]]:pointer-events-none',
+          !columnResizing && '[&_[data-column-resizer]]:hidden'
+        )}
       >
         <DataTablePage
           table={table}
@@ -590,50 +594,36 @@ export function ChannelsTable() {
               },
             ],
             preActions: (
-              <>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        onClick={() => setSensitiveVisible(!sensitiveVisible)}
-                        aria-label={sensitiveVisible ? t('Hide') : t('Show')}
-                        className='text-muted-foreground hover:text-foreground size-8'
-                      />
-                    }
-                  >
-                    {sensitiveVisible ? (
-                      <Eye aria-hidden />
-                    ) : (
-                      <EyeOff aria-hidden />
-                    )}
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {sensitiveVisible ? t('Hide') : t('Show')}
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        onClick={() => void refetch()}
-                        aria-label={t('Refresh')}
-                        aria-busy={isFetching}
-                        className='text-muted-foreground hover:text-foreground size-8'
-                      />
-                    }
-                  >
-                    <RefreshCw
-                      aria-hidden
-                      className={cn(isFetching && 'animate-spin')}
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant='ghost'
+                      size='icon'
+                      onClick={() => void refetch()}
+                      aria-label={t('Refresh')}
+                      aria-busy={isFetching}
+                      className='text-muted-foreground hover:text-foreground size-8'
                     />
-                  </TooltipTrigger>
-                  <TooltipContent>{t('Refresh')}</TooltipContent>
-                </Tooltip>
-              </>
+                  }
+                >
+                  <RefreshCw
+                    aria-hidden
+                    className={cn(isFetching && 'animate-spin')}
+                  />
+                </TooltipTrigger>
+                <TooltipContent>{t('Refresh')}</TooltipContent>
+              </Tooltip>
+            ),
+            viewToggle: null,
+            viewMenuItems: (
+              <ChannelViewMenuItems
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                resizingAvailable={!isMobile && viewMode === 'table'}
+                resizing={columnResizing}
+                onResizingChange={setColumnResizing}
+              />
             ),
           }}
           getRowClassName={(row, { isMobile }) => {

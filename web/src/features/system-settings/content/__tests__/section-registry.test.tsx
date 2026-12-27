@@ -23,7 +23,7 @@ import {
   CONTENT_DEFAULT_SECTION,
   CONTENT_SECTION_IDS,
   getContentSectionNavItems,
-} from '../section-registry'
+} from '../sections'
 
 test('content settings keep announcements and retire model settings', () => {
   expect(CONTENT_SECTION_IDS).toContain('announcements')

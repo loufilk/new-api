@@ -334,7 +334,10 @@ export function filterAndSortModels(
     filters.modelOrder
   )
 
-  return result
+  // A model nobody has priced yet is not something a visitor can compare.
+  const unpriced = new Set(result.filter(isCatalogPriceUnavailable))
+  if (unpriced.size === 0) return result
+  return [...result.filter((model) => !unpriced.has(model)), ...unpriced]
 }
 
 /**

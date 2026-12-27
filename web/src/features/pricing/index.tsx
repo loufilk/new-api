@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
+import { useMediaQuery } from '@/hooks/use-media-query'
 
 import {
   LoadingSkeleton,
@@ -33,12 +34,16 @@ import {
   ModelCardGrid,
   ModelDetailsDrawer,
 } from './components'
+import { BillingExplainer } from './components/billing-explainer'
+import { GroupSpotlight } from './components/group-spotlight'
+import { ModelCompactList } from './components/model-compact-list'
 import { EXCLUDED_GROUPS, FILTER_ALL, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
 export function Pricing() {
   const { t } = useTranslation()
+  const isPhone = useMediaQuery('(max-width: 639px)')
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
   )
@@ -138,6 +143,24 @@ export function Pricing() {
       endpointTypeFilter,
       sortBy,
     ])
+    if (isPhone) {
+      return (
+        <ModelCompactList
+          key={resultKey}
+          models={filteredModels}
+          platformPriceGroups={platformPriceGroups}
+          options={{
+            tokenUnit,
+            priceRate,
+            usdExchangeRate,
+            showRechargePrice,
+            selectedGroup: groupFilter,
+          }}
+          onModelClick={handleModelClick}
+        />
+      )
+    }
+
     if (viewMode === VIEW_MODES.CARD) {
       return (
         <ModelCardGrid
@@ -196,17 +219,27 @@ export function Pricing() {
   return (
     <PublicLayout showMainContainer={false}>
       <PageTransition className='mx-auto w-full max-w-[1440px] min-w-0 px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'>
-        <header className='mx-auto mb-5 max-w-3xl pt-5 text-center sm:mb-7 sm:pt-7'>
-          <h1 className='text-[clamp(2rem,4vw,3rem)] leading-tight font-bold tracking-tight'>
+        <header className='mx-auto mb-6 pt-6 text-center sm:mb-8 sm:pt-12'>
+          <h1 className='text-[clamp(2rem,4.4vw,3.25rem)] leading-[1.08] font-semibold tracking-[-0.035em]'>
             {t('Model Square')}
           </h1>
-          <p className='text-muted-foreground mt-2 text-sm sm:text-base'>
-            {t('This site currently has {{count}} models enabled', {
+          <p className='text-muted-foreground mt-3 text-base sm:text-lg'>
+            {t('{{count}} models, one key. Pay only for what you use.', {
               count: models.length,
             })}
           </p>
+          <SearchBar
+            value={searchInput}
+            onChange={setSearchInput}
+            onClear={clearSearch}
+            placeholder={t('Search model name, provider, endpoint, or tag...')}
+            className='mx-auto mt-6 w-full max-w-xl'
+          />
+          <div className='mt-2'>
+            <BillingExplainer displayTiers={displayTiers} />
+          </div>
         </header>
-        <main className='min-w-0 space-y-5'>
+        <main className='min-w-0 space-y-4 sm:space-y-5'>
           <PricingSidebar
             facets={facets}
             displayTiers={displayTiers}
@@ -224,13 +257,21 @@ export function Pricing() {
             onEndpointTypeChange={setEndpointTypeFilter}
             models={models}
           />
-          <SearchBar
-            value={searchInput}
-            onChange={setSearchInput}
-            onClear={clearSearch}
-            placeholder={t('Search model name, provider, endpoint, or tag...')}
-            className='mx-auto w-full max-w-2xl'
-          />
+          {groupFilter !== FILTER_ALL && (
+            <GroupSpotlight
+              key={groupFilter}
+              group={groupFilter}
+              catalog={groupCatalog}
+              ratio={groupRatio?.[groupFilter]}
+              displayOnly={displayTiers}
+              modelCount={
+                models.filter((model) =>
+                  model.enable_groups.includes(groupFilter)
+                ).length
+              }
+              onClear={() => setGroupFilter(FILTER_ALL)}
+            />
+          )}
           <PricingToolbar
             filteredCount={filteredModels.length}
             totalCount={models.length}

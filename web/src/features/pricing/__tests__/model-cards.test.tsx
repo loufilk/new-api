@@ -159,7 +159,11 @@ describe('model cards', () => {
   it('shows missing values without placeholder bars when metrics are unavailable', () => {
     render(<ModelCard model={pricingModel()} onClick={vi.fn()} />)
     const metrics = screen.getByLabelText('Performance')
-    expect(within(metrics).getAllByText('Unavailable')).toHaveLength(4)
+    expect(
+      within(metrics).getByText(
+        'Not enough requests yet to measure speed or success.'
+      )
+    ).toBeVisible()
     expect(within(metrics).queryByRole('img')).not.toBeInTheDocument()
     expect(screen.getByText('No description available.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Details' })).toBeEnabled()
@@ -237,7 +241,11 @@ describe('model cards', () => {
       }).children[0]
     ).toHaveClass('bg-red-500')
     expect(within(idle).queryByRole('img')).not.toBeInTheDocument()
-    expect(within(idle).getAllByText('Unavailable')).toHaveLength(4)
+    expect(
+      within(idle).getByText(
+        'Not enough requests yet to measure speed or success.'
+      )
+    ).toBeVisible()
   })
 
   it('keeps group, endpoint and tag overflow counts with their own metadata', () => {
@@ -307,7 +315,7 @@ describe('model cards', () => {
   it.each([
     { success_rate: 0, expected: '0.00%' },
     { success_rate: 99.8, expected: '99.80%' },
-    { success_rate: Number.NaN, expected: 'Unavailable' },
+    { success_rate: Number.NaN, expected: '–' },
   ])(
     'shows $expected for the reported request success rate $success_rate',
     ({ success_rate, expected }) => {
@@ -607,8 +615,10 @@ describe('model cards', () => {
       paramsSerializer: { indexes: null },
     })
     expect(
-      within(screen.getByLabelText('Performance')).getAllByText('Unavailable')
-    ).toHaveLength(4)
+      within(screen.getByLabelText('Performance')).getByText(
+        'Not enough requests yet to measure speed or success.'
+      )
+    ).toBeVisible()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Details' }))
     expect(onModelClick).toHaveBeenCalledWith('example-model')
@@ -697,7 +707,7 @@ describe('model cards', () => {
     expect(spans).toHaveLength(3)
     expect(spans[0]).toHaveClass('bg-amber-500')
     expect(spans[1]).toHaveClass('bg-red-500')
-    expect(spans[2]).toHaveClass('bg-emerald-500')
+    expect(spans[2]).toHaveClass('bg-success/80')
     vi.useRealTimers()
   })
 
@@ -734,7 +744,7 @@ describe('model cards', () => {
       }).children,
     ]
     expect(spans).toHaveLength(2)
-    expect(spans[0]).toHaveClass('bg-emerald-500')
+    expect(spans[0]).toHaveClass('bg-success/80')
     expect(spans[1]).toHaveClass('bg-red-500')
   })
 
@@ -768,7 +778,7 @@ describe('model cards', () => {
     ]
     expect(spans).toHaveLength(24)
     spans.forEach((sample) => {
-      expect(sample).toHaveClass('bg-emerald-500')
+      expect(sample).toHaveClass('bg-success/80')
     })
     expect(recentSeries).toEqual(originalSeries)
   })

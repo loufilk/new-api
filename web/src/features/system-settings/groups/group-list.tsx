@@ -59,10 +59,11 @@ import {
 import { GroupDeleteDialog, GroupRenameDialog } from './group-dialogs'
 import { GroupDrawer } from './group-drawer'
 import { isGroupRate } from './group-form'
+import { GroupNoticeDialog } from './group-notice-dialog'
 
 type Editor =
   | { kind: 'create' }
-  | { kind: 'edit' | 'rename' | 'delete'; name: string }
+  | { kind: 'edit' | 'rename' | 'delete' | 'notice'; name: string }
 
 export function GroupList(props: {
   data: GroupsData
@@ -155,11 +156,19 @@ export function GroupList(props: {
     assigned: t('Not selectable'),
   }
   const term = query.trim().toLowerCase()
-  const rows = groups.filter((group) =>
+  const matching = groups.filter((group) =>
     [group.name, group.label, group.description].some((text) =>
       text.toLowerCase().includes(term)
     )
   )
+  const cannotServe = (group: GroupSettings) =>
+    Boolean(usage) && !usage?.[group.name]?.enabled_channels
+  // Groups that cannot answer any request need attention first.
+  const rows = [
+    ...matching.filter(cannotServe),
+    ...matching.filter((group) => !cannotServe(group)),
+  ]
+  const notices = props.data.notices
   const counted = (
     group: GroupSettings,
     field: 'users' | 'keys'
@@ -184,6 +193,11 @@ export function GroupList(props: {
             <span className='block truncate text-sm font-medium'>
               {group.label || group.name}
             </span>
+            {notices?.[group.name] && (
+              <span className='text-warning block truncate text-xs'>
+                {notices[group.name].message}
+              </span>
+            )}
             {group.label && group.label !== group.name && (
               <span className='text-muted-foreground block truncate text-xs'>
                 {group.name}
@@ -317,6 +331,13 @@ export function GroupList(props: {
             >
               {t('Edit')}
             </DropdownMenuItem>
+            {notices && (
+              <DropdownMenuItem
+                onClick={() => setEditor({ kind: 'notice', name: group.name })}
+              >
+                {t('Notice for customers')}
+              </DropdownMenuItem>
+            )}
             {group.name !== 'default' && (
               <>
                 <DropdownMenuItem
@@ -406,6 +427,18 @@ export function GroupList(props: {
           <EmptyState className='min-h-40' title={t('No matching groups')} />
         }
       />
+      {editor?.kind === 'notice' &&
+        groups
+          .filter((group) => group.name === editor.name)
+          .map((group) => (
+            <GroupNoticeDialog
+              key={group.name}
+              group={group}
+              groups={groups}
+              notice={notices?.[group.name]}
+              onClose={() => setEditor(undefined)}
+            />
+          ))}
       {conflict && (
         <ConfirmDialog
           open

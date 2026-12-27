@@ -36,6 +36,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 
 import { getCodexUsage, updateChannelBalance } from '../../api'
+import { CHANNEL_TYPE_CODEX } from '../../constants'
 import { channelsQueryKeys } from '../../lib'
 import { formatChannelBalanceSummary } from '../../lib/channel-balance'
 import { ChannelBalanceDetails } from '../channel-balance-details'
@@ -46,27 +47,24 @@ import {
 } from './codex-usage-dialog'
 
 type BalanceQueryDialogProps = {
-  initialRawResponse?: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
 export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
   const { t, i18n } = useTranslation()
-  const { currentRow, setCurrentRow } = useChannels()
+  const { currentRow, setCurrentRow, sensitiveVisible } = useChannels()
   const queryClient = useQueryClient()
   const [isQuerying, setIsQuerying] = useState(false)
   const [balance, setBalance] = useState<number | null>(null)
   const [balanceUpdatedTime, setBalanceUpdatedTime] = useState<number | null>(
     null
   )
-  const [rawResponse, setRawResponse] = useState<string | null>(
-    props.initialRawResponse ?? null
-  )
+  const [rawResponse, setRawResponse] = useState<string | null>(null)
   const [codexUsageResponse, setCodexUsageResponse] =
     useState<CodexUsageDialogData | null>(null)
 
-  const isCodex = currentRow?.type === 57
+  const isCodex = currentRow?.type === CHANNEL_TYPE_CODEX
 
   const handleQueryCodexUsage = async () => {
     const row = currentRow
@@ -162,6 +160,8 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
         }}
         channelName={currentRow.name}
         channelId={currentRow.id}
+        channelDisplayName={sensitiveVisible ? undefined : '••••'}
+        channelDisplayId={sensitiveVisible ? undefined : '••••'}
         response={codexUsageResponse}
         onRefresh={handleQueryCodexUsage}
         isRefreshing={isQuerying}

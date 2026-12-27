@@ -18,10 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { SettingsPage } from '../components/settings-page'
 import { defaultRequestPolicySettings } from './defaults'
-import {
-  getPolicySectionContent,
-  getPolicySectionMeta,
-} from './section-registry'
+import { getPolicySectionContent } from './section-registry.tsx'
+import { getPolicySectionMeta } from './sections'
 
 export function RequestPolicies() {
   return (

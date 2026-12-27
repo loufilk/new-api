@@ -21,11 +21,8 @@ import { useTranslation } from 'react-i18next'
 
 import { SettingsPage, SettingsPageFrame } from '../components/settings-page'
 import type { BillingSettings } from '../types'
-import {
-  BILLING_DEFAULT_SECTION,
-  getBillingSectionContent,
-  getBillingSectionMeta,
-} from './section-registry.tsx'
+import { getBillingSectionContent } from './section-registry.tsx'
+import { BILLING_DEFAULT_SECTION, getBillingSectionMeta } from './sections'
 import { SpeedBillingPanel } from './speed-billing'
 
 const defaultBillingSettings: BillingSettings = {

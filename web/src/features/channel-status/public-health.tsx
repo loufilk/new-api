@@ -28,6 +28,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import { PublicLineHealth } from './public-line-health'
 import { usePublicLineHealth } from './use-public-line-health'
@@ -68,6 +69,13 @@ const heartbeatLabels: Readonly<Record<number, string>> = {
   3: 'Maintenance',
 }
 
+const heartbeatDots: Readonly<Record<number, string>> = {
+  0: 'bg-destructive',
+  1: 'bg-success',
+  2: 'bg-amber-500',
+  3: 'bg-muted-foreground/50',
+}
+
 export function PublicChannelHealthPage() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -93,14 +101,16 @@ export function PublicChannelHealthPage() {
   })
   return (
     <PublicLayout>
-      <section className='mx-auto w-full max-w-5xl space-y-6 px-4 py-12 sm:px-6'>
+      <section className='mx-auto w-full max-w-5xl space-y-8 px-4 py-12 sm:px-6 sm:py-16'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
-          <h1 className='text-2xl font-semibold'>{t('Channel status')}</h1>
+          <h1 className='text-[2rem] leading-tight font-semibold tracking-[-0.03em] sm:text-[2.5rem]'>
+            {t('Channel status')}
+          </h1>
           <div className='flex flex-wrap items-center gap-2'>
             <label className='text-sm'>
               <span className='sr-only'>{t('Auto-refresh interval')}</span>
               <select
-                className='bg-background h-9 rounded-md border px-2'
+                className='bg-card h-9 rounded-xl border px-3'
                 value={refresh}
                 onChange={(event) =>
                   setRefresh(Number(event.currentTarget.value))
@@ -137,7 +147,9 @@ export function PublicChannelHealthPage() {
           </div>
         </div>
         <PublicLineHealth query={lines} />
-        <h2 className='text-xl font-semibold'>{t('Public monitors')}</h2>
+        <h2 className='mb-1 text-xl font-semibold tracking-[-0.02em]'>
+          {t('Public monitors')}
+        </h2>
         <p className='text-muted-foreground text-sm'>
           {t(
             'Only publicly configured monitors are shown. Sign in for the status of your groups.'
@@ -156,7 +168,7 @@ export function PublicChannelHealthPage() {
               ? new Date(group.updated_at * 1000).toLocaleString(locale)
               : ''
             return (
-              <Card className='gap-3 p-4' key={group.categoryName}>
+              <Card className='gap-3 rounded-3xl p-5' key={group.categoryName}>
                 <h3 className='flex items-center gap-2 font-medium'>
                   <Activity size={16} aria-hidden />
                   {group.categoryName}
@@ -182,8 +194,18 @@ export function PublicChannelHealthPage() {
                         <span className='min-w-0 break-words'>
                           {monitor.name}
                         </span>
-                        <span className='shrink-0'>
-                          {t(heartbeatLabels[monitor.status] ?? 'Unknown')}
+                        <span className='flex shrink-0 items-center gap-2 text-sm'>
+                          <span
+                            aria-hidden
+                            className={cn(
+                              'size-2 rounded-full',
+                              heartbeatDots[monitor.status] ??
+                                'bg-muted-foreground/50'
+                            )}
+                          />
+                          <span>
+                            {t(heartbeatLabels[monitor.status] ?? 'Unknown')}
+                          </span>
                         </span>
                       </li>
                     ))}
@@ -194,7 +216,7 @@ export function PublicChannelHealthPage() {
           })}
         <Link
           to='/channel-status'
-          className={buttonVariants({ variant: 'outline' })}
+          className={buttonVariants({ className: 'h-10 rounded-full px-5' })}
         >
           {t('View my group status')}
         </Link>

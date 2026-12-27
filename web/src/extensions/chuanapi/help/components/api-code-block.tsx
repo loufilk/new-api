@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next'
 import { CopyButton } from '@/components/copy-button'
 import { cn } from '@/lib/utils'
 
+import { useSampleKey } from '../lib/sample-key'
+
 export function ApiCodeBlock({
   code,
   label,
@@ -31,29 +33,31 @@ export function ApiCodeBlock({
   className?: string
 }) {
   const { t } = useTranslation()
+  const sampleKey = useSampleKey()
+  const shown = sampleKey.show(code)
 
   return (
     <div
       className={cn(
-        'border-border bg-muted/20 overflow-hidden rounded-xl border',
+        'bg-card shadow-surface overflow-hidden rounded-2xl',
         className
       )}
     >
-      <div className='border-border bg-muted/40 flex items-center justify-between border-b px-3 py-2'>
-        <span className='text-muted-foreground font-mono text-[11px] font-medium'>
+      <div className='border-border/60 flex items-center justify-between border-b px-4 py-2'>
+        <span className='text-muted-foreground text-xs font-medium'>
           {label}
         </span>
         <CopyButton
-          value={code}
+          value={sampleKey.reveal(shown)}
           size='sm'
-          className='h-6 px-2 text-[11px]'
+          className='h-8 px-2.5 text-xs'
           aria-label={t('Copy code')}
         >
           {t('Copy')}
         </CopyButton>
       </div>
-      <pre className='max-h-[28rem] overflow-auto p-3 text-xs leading-5'>
-        <code>{code}</code>
+      <pre className='max-h-[28rem] overflow-auto p-4 text-[13px] leading-6'>
+        <code>{shown}</code>
       </pre>
     </div>
   )

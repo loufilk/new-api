@@ -25,6 +25,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -43,6 +44,7 @@ import type {
   PriorityOrder,
 } from '../../lib/channel-priority-order'
 import type { Channel } from '../../types'
+import { ChannelsDialogs } from '../channels-dialogs'
 import { ChannelsPrimaryButtons } from '../channels-primary-buttons'
 import { ChannelsProvider } from '../channels-provider'
 import { ChannelsTable } from '../channels-table'
@@ -182,7 +184,39 @@ beforeEach(() => {
   })
 })
 
-async function mount(view: 'table' | 'card' = 'card', enabled = true) {
+type User = ReturnType<typeof userEvent.setup>
+
+async function openMoreActions(user: User) {
+  await user.click(
+    within(screen.getByRole('banner')).getByRole('button', {
+      name: 'More actions',
+    })
+  )
+}
+
+async function openDragModeItem(user: User) {
+  await openMoreActions(user)
+  return screen.findByRole('menuitemcheckbox', { name: /^Drag mode/ })
+}
+
+async function openSortMenu(user: User) {
+  await openMoreActions(user)
+  await user.click(await screen.findByRole('menuitem', { name: /^Sort by/ }))
+  await screen.findByRole('menuitemradio', { name: 'Descending' })
+}
+
+async function closeMenus(user: User) {
+  while (screen.queryAllByRole('menu').length > 0) {
+    await user.keyboard('{Escape}')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+  }
+}
+
+async function mount(
+  view: 'table' | 'card' = 'card',
+  enabled = true,
+  dialogs = false
+) {
   localStorage.setItem('channels:view-mode', view)
   const root = createRootRoute()
   const authenticated = createRoute({
@@ -199,6 +233,7 @@ async function mount(view: 'table' | 'card' = 'card', enabled = true) {
           <ChannelsPrimaryButtons />
         </header>
         <ChannelsTable />
+        {dialogs && <ChannelsDialogs />}
       </ChannelsProvider>
     ),
   })
@@ -214,14 +249,11 @@ async function mount(view: 'table' | 'card' = 'card', enabled = true) {
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
-  await screen.findByRole('button', { name: 'Drag mode' })
+  await screen.findByRole('button', { name: 'More actions' })
+  await waitFor(() => expect(orderInView()).not.toHaveLength(0))
   if (enabled) {
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Drag mode' })).toBeEnabled()
-    )
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: 'Drag mode' }))
+    const user = userEvent.setup()
+    await user.click(await openDragModeItem(user))
     await screen.findByRole('button', { name: 'Reorder channel 3' })
   }
   return { client, router }
@@ -234,11 +266,12 @@ function orderInView() {
 }
 
 test.each(['table', 'card'] as const)(
-  '%s view opens the matching tutorial without enabling drag mode',
+  'drag mode explains itself with the tutorial of the %s view',
   async (view) => {
+    localStorage.removeItem(CHANNEL_PRIORITY_GUIDE_KEYS[view])
     await mount(view, false)
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Drag mode help' }))
+    await user.click(await openDragModeItem(user))
     const guide = within(await screen.findByRole('dialog'))
     expect(
       guide.getByRole('list', {
@@ -249,10 +282,9 @@ test.each(['table', 'card'] as const)(
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     )
-    expect(screen.getByRole('button', { name: 'Drag mode' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Finish reordering' })
+    ).toBeVisible()
     expect(requests).toEqual([])
   }
 )
@@ -287,19 +319,24 @@ test.each(['table', 'card'] as const)(
 test('switching sort exits reorder mode without automatically reopening it', async () => {
   await mount()
   const user = userEvent.setup()
-  await user.click(screen.getByRole('combobox', { name: 'Sort channels by' }))
-  await user.click(await screen.findByRole('option', { name: /^ID$/ }))
+  await openSortMenu(user)
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'ID' }))
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Drag mode' })).toBeDisabled()
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: /^Drag mode/ })
+    ).toHaveAttribute('aria-disabled', 'true')
+  )
+  expect(screen.getByText('Sort by priority to drag channels')).toBeVisible()
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Priority' }))
+  await waitFor(() =>
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Drag mode' })
+    ).not.toHaveAttribute('aria-disabled', 'true')
   )
   expect(
-    screen.queryByRole('button', { name: 'Reorder channel 3' })
-  ).not.toBeInTheDocument()
-  await user.click(screen.getByRole('combobox', { name: 'Sort channels by' }))
-  await user.click(await screen.findByRole('option', { name: /^Priority$/ }))
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Drag mode' })).toBeEnabled()
-  )
+    screen.getByRole('menuitemcheckbox', { name: 'Drag mode' })
+  ).not.toBeChecked()
+  await closeMenus(user)
   expect(
     screen.queryByRole('button', { name: 'Reorder channel 3' })
   ).not.toBeInTheDocument()
@@ -329,20 +366,19 @@ test('card and table views share the saved order', async () => {
     key: 'ArrowUp',
   })
   await screen.findByRole('button', { name: 'Undo' })
-  const views = within(screen.getByRole('group', { name: 'View mode' }))
-  views.getByRole('button', { name: 'Card view' }).focus()
-  await user.tab()
-  expect(views.getByRole('button', { name: 'Table view' })).toHaveFocus()
+  screen.getByRole('button', { name: 'View' }).focus()
+  await user.keyboard('{Enter}')
+  const tableView = await screen.findByRole('menuitemradio', {
+    name: 'Table view',
+  })
+  await waitFor(() => expect(tableView).toHaveFocus())
+  expect(screen.getByRole('menuitemradio', { name: 'Card view' })).toBeChecked()
   await user.keyboard('{Enter}')
   await screen.findByRole('table')
-  expect(views.getByRole('button', { name: 'Table view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  )
-  expect(views.getByRole('button', { name: 'Card view' })).toHaveAttribute(
-    'aria-pressed',
-    'false'
-  )
+  expect(tableView).toBeChecked()
+  expect(
+    screen.getByRole('menuitemradio', { name: 'Card view' })
+  ).not.toBeChecked()
   expect(orderInView()).toEqual(['channel:1', 'channel:3', 'channel:2'])
 })
 
@@ -359,10 +395,16 @@ test('mobile view controls stay available with the filter panel collapsed', asyn
     screen.queryByPlaceholderText('Filter by name, ID, or key...')
   ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Drag mode' })).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Table view' }))
-  expect(await screen.findByRole('table')).toBeVisible()
+  expect(await openDragModeItem(user)).toBeVisible()
+  await closeMenus(user)
   await user.click(screen.getByRole('button', { name: 'View' }))
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: 'Table view' })
+  )
+  expect(await screen.findByRole('table')).toBeInTheDocument()
+  expect(
+    screen.queryByRole('menuitemcheckbox', { name: 'Resize columns' })
+  ).not.toBeInTheDocument()
   expect(
     await screen.findByRole('menuitemcheckbox', { name: 'Weight' })
   ).toBeVisible()
@@ -448,7 +490,12 @@ test.each([
 
 test('the compact table preview respects masked channel names', async () => {
   await mount('table')
-  await userEvent.setup().click(screen.getByRole('button', { name: /^Hide$/ }))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'View' }))
+  await user.click(
+    await screen.findByRole('menuitemcheckbox', { name: 'Hide sensitive data' })
+  )
+  await closeMenus(user)
   pointerGeometry()
   const scope = screen.getByRole('region', { name: 'Channels' })
   fireEvent.pointerDown(
@@ -613,11 +660,11 @@ test('moving from a card edge to its center joins the tier despite the moving pl
 test('tag grouping disables reorder mode', async () => {
   localStorage.setItem('enable-tag-mode', 'true')
   await mount('card', false)
+  const user = userEvent.setup()
+  expect(await openDragModeItem(user)).toHaveAttribute('aria-disabled', 'true')
   expect(
-    screen.getByRole('button', {
-      name: 'Drag mode',
-    })
-  ).toBeDisabled()
+    screen.getByText('Disable tag grouping to drag channels')
+  ).toBeVisible()
   expect(requests).toEqual([])
 })
 
@@ -628,10 +675,7 @@ test.each(['table', 'card'] as const)(
     expect(
       screen.queryByRole('button', { name: 'Reorder channel 3' })
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Drag mode' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(await openDragModeItem(userEvent.setup())).not.toBeChecked()
   }
 )
 
@@ -640,19 +684,10 @@ test.each(['table', 'card'] as const)(
   async (view) => {
     await mount(view, false)
     const user = userEvent.setup()
-    const reorder = screen.getByRole('button', { name: 'Drag mode' })
-    // The header mounts before the channel list. A disabled control cannot
-    // take focus while the order is still loading.
-    await waitFor(() => expect(reorder).toBeEnabled())
-    reorder.focus()
-    expect(reorder).toHaveFocus()
-    await user.keyboard('{Enter}')
+    await user.click(await openDragModeItem(user))
     expect(
-      screen.getByRole('button', { name: 'Reorder channel 3' })
+      await screen.findByRole('button', { name: 'Reorder channel 3' })
     ).toBeEnabled()
-    expect(
-      screen.getByRole('button', { name: 'Finish reordering' })
-    ).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'Finish reordering' }))
     expect(
       screen.queryByRole('button', { name: 'Reorder channel 3' })
@@ -662,68 +697,165 @@ test.each(['table', 'card'] as const)(
   }
 )
 
-test('the page header provides the single sorting control without an ID switch', async () => {
-  await mount('card', false)
-  expect(
-    screen.queryByRole('switch', { name: 'Sort by ID' })
-  ).not.toBeInTheDocument()
-  expect(
-    screen.getAllByRole('combobox', { name: 'Sort channels by' })
-  ).toHaveLength(1)
-  expect(
-    within(screen.getByRole('banner')).getByRole('combobox', {
-      name: 'Sort channels by',
-    })
-  ).toBeEnabled()
-  expect(
-    within(screen.getByRole('region', { name: 'Channels' })).queryByRole(
-      'combobox',
-      { name: 'Sort channels by' }
-    )
-  ).not.toBeInTheDocument()
-})
-
-test('the header places reorder before batch mode while shared display controls stay in the table toolbar', async () => {
+test('the page header offers creating and one menu, and modes only while they are on', async () => {
   await mount('card', false)
   const user = userEvent.setup()
   const header = within(screen.getByRole('banner'))
-  const toolbar = within(screen.getByRole('region', { name: 'Channels' }))
-  const reorder = header.getByRole('button', { name: 'Drag mode' })
-  await waitFor(() => expect(reorder).toBeEnabled())
-  reorder.focus()
-  expect(reorder).toHaveFocus()
-  await user.tab()
-  expect(header.getByRole('button', { name: 'Drag mode help' })).toHaveFocus()
-  await user.tab()
-  expect(header.getByRole('switch', { name: 'Batch Operations' })).toHaveFocus()
-  expect(
-    toolbar.queryByRole('button', { name: 'Drag mode' })
-  ).not.toBeInTheDocument()
-  expect(toolbar.getByRole('button', { name: 'Hide' })).toBeVisible()
-  expect(toolbar.getByRole('group', { name: 'View mode' })).toBeVisible()
+  const names = () =>
+    header
+      .getAllByRole('button')
+      .map((item) => item.getAttribute('aria-label') ?? item.textContent)
+  expect(names()).toEqual(['Create ChannelCreate', 'More actions'])
+
+  for (const mode of ['Batch Operations', 'Tag Mode']) {
+    await openMoreActions(user)
+    await user.click(
+      await screen.findByRole('menuitemcheckbox', { name: mode })
+    )
+    await user.click(
+      await header.findByRole('button', { name: `Exit ${mode}` })
+    )
+    expect(names()).toEqual(['Create ChannelCreate', 'More actions'])
+  }
 })
 
-test('the header honors the saved ID preference and changes the shared sort direction', async () => {
+test('the sort menu honors the saved ID preference and changes the shared sort direction', async () => {
   localStorage.setItem('channels-id-sort', 'true')
   await mount('card', false)
-  const header = within(screen.getByRole('banner'))
-  expect(
-    header.getByRole('combobox', { name: 'Sort channels by' })
-  ).toHaveTextContent('ID')
   await waitFor(() =>
     expect(orderInView()).toEqual(['channel:3', 'channel:2', 'channel:1'])
   )
-  const sort = within(header.getByRole('group', { name: 'Sort channels by' }))
-  sort.getByRole('combobox', { name: 'Sort channels by' }).focus()
   const user = userEvent.setup()
-  await user.tab()
-  expect(sort.getByRole('button', { name: 'Descending' })).toHaveFocus()
-  await user.keyboard('{Enter}')
+  await openSortMenu(user)
+  expect(screen.getByRole('menuitemradio', { name: 'ID' })).toBeChecked()
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Ascending' }))
   await waitFor(() =>
     expect(orderInView()).toEqual(['channel:1', 'channel:2', 'channel:3'])
   )
-  expect(header.getByRole('button', { name: 'Ascending' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Drag mode' })).toBeDisabled()
+  expect(
+    screen.getByRole('menuitemcheckbox', { name: /^Drag mode/ })
+  ).toHaveAttribute('aria-disabled', 'true')
+})
+
+test('column resizing handles stay hidden until the view menu turns them on', async () => {
+  await mount('table', false)
+  const user = userEvent.setup()
+  const region = screen.getByRole('region', { name: 'Channels' })
+  expect(region).toHaveClass('[&_[data-column-resizer]]:hidden')
+  await user.click(screen.getByRole('button', { name: 'View' }))
+  await user.click(
+    await screen.findByRole('menuitemcheckbox', { name: 'Resize columns' })
+  )
+  expect(region).not.toHaveClass('[&_[data-column-resizer]]:hidden')
+})
+
+test('names can be masked from the view menu', async () => {
+  await mount('table', false)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'View' }))
+  await user.click(
+    await screen.findByRole('menuitemcheckbox', { name: 'Hide sensitive data' })
+  )
+  expect(screen.queryByText('Channel 3')).not.toBeInTheDocument()
+})
+
+test('a row shows priority and weight as text and edits both from its menu', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  await mount('table', false, true)
+  const user = userEvent.setup()
+  const row = document.querySelector<HTMLElement>(
+    '[data-sortable-id="channel:3"]'
+  )
+  if (!row) throw new Error('row missing')
+  expect(
+    within(row)
+      .getAllByRole('button')
+      .map((button) => button.textContent)
+  ).toEqual(['Open menu'])
+  expect(within(row).getAllByRole('switch')).toHaveLength(1)
+
+  await user.click(within(row).getByRole('button', { name: 'Open menu' }))
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Priority and weight' })
+  )
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Priority and weight' })
+  )
+  const priority = dialog.getByLabelText('Priority')
+  expect(priority).toHaveValue(0)
+  expect(dialog.getByLabelText('Weight')).toHaveValue(10)
+  await user.clear(priority)
+  await user.type(priority, '35')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/api/channel/',
+      { id: 3, priority: 35 },
+      expect.anything()
+    )
+  )
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
+})
+
+test('a failed priority change keeps the dialog and its draft', async () => {
+  vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: false, message: 'Denied' },
+  })
+  await mount('table', false, true)
+  const user = userEvent.setup()
+  await user.click(screen.getAllByRole('button', { name: 'Open menu' })[0])
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Priority and weight' })
+  )
+  const weight = await screen.findByLabelText('Weight')
+  await user.clear(weight)
+  await user.type(weight, '7')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  )
+  expect(screen.getByLabelText('Weight')).toHaveValue(7)
+})
+
+test('a tag whose channels differ keeps the values that were left empty', async () => {
+  localStorage.setItem('enable-tag-mode', 'true')
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const baseGet = vi.mocked(api.get).getMockImplementation()
+  vi.mocked(api.get).mockImplementation(async (url, config) => {
+    if (url === '/api/channel') {
+      const items = current.items.map((item) => ({
+        ...channel(item),
+        tag: 'team',
+      }))
+      return { data: { success: true, data: { items, total: 3 } } }
+    }
+    return baseGet?.(url, config)
+  })
+  await mount('table', false, true)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Open menu' }))
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Priority and weight' })
+  )
+  expect(await screen.findByLabelText('Priority')).toHaveValue(null)
+  const weight = screen.getByLabelText('Weight')
+  expect(weight).toHaveValue(10)
+  await user.clear(weight)
+  await user.type(weight, '4')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/api/channel/tag',
+      { tag: 'team', weight: 4 },
+      expect.anything()
+    )
+  )
 })
 
 test('the compact more-actions button opens by keyboard and restores focus on Escape', async () => {
@@ -743,7 +875,7 @@ test('the compact more-actions button opens by keyboard and restores focus on Es
   expect(more).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('sorting a table column updates the header selection and remains active in card view', async () => {
+test('sorting a table column updates the sort menu and remains active in card view', async () => {
   await mount('table', false)
   const user = userEvent.setup()
   await user.click(
@@ -752,16 +884,14 @@ test('sorting a table column updates the header selection and remains active in 
     })
   )
   await user.click(await screen.findByRole('menuitem', { name: 'Asc' }))
-  const header = within(screen.getByRole('banner'))
-  expect(
-    header.getByRole('combobox', { name: 'Sort channels by' })
-  ).toHaveTextContent('Name')
-  expect(header.getByRole('button', { name: 'Ascending' })).toBeEnabled()
-  await user.click(screen.getByRole('button', { name: 'Card view' }))
-  expect(
-    header.getByRole('combobox', { name: 'Sort channels by' })
-  ).toHaveTextContent('Name')
-  expect(screen.getByRole('button', { name: 'Drag mode' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'View' }))
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: 'Card view' })
+  )
+  await closeMenus(user)
+  await openSortMenu(user)
+  expect(screen.getByRole('menuitemradio', { name: 'Name' })).toBeChecked()
+  expect(screen.getByRole('menuitemradio', { name: 'Ascending' })).toBeChecked()
 })
 
 test('dropping onto a card that moved into the original slot joins its priority tier', async () => {
@@ -910,7 +1040,10 @@ test.each([
       permissions: { admin_permissions: { channel: { write } } },
     })
     await mount('table', false)
-    expect(screen.getByRole('button', { name: 'Drag mode' })).toBeDisabled()
+    expect(await openDragModeItem(userEvent.setup())).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
     expect(
       screen.queryByRole('button', { name: 'Reorder channel 3' })
     ).not.toBeInTheDocument()

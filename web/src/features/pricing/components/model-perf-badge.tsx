@@ -43,6 +43,13 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
 ) {
   const { t, i18n } = useTranslation()
   const values = marketMeasurements(props.perf)
+  const rows = [
+    [t('Average latency'), values.latency],
+    [t('Average TTFT'), values.ttft],
+    ['TPS', values.tps],
+    [t('Success rate'), values.success],
+  ] as const
+  const measured = rows.some(([, value]) => value)
   const start = props.perf?.window_start
   const end = props.perf?.window_end
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -100,13 +107,14 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
             </span>
           )}
         </div>
+        {!measured && (
+          <p className='text-muted-foreground text-sm'>
+            {t('Not enough requests yet to measure speed or success.')}
+          </p>
+        )}
+        {measured && (
         <dl className='grid grid-cols-2 gap-2 @sm/market-card:grid-cols-4'>
-          {[
-            [t('Average latency'), values.latency],
-            [t('Average TTFT'), values.ttft],
-            ['TPS', values.tps],
-            [t('Success rate'), values.success],
-          ].map(([label, value]) => (
+          {rows.map(([label, value]) => (
             <div className='min-w-0' key={label}>
               <dt className='text-muted-foreground text-xs'>{label}</dt>
               <dd
@@ -115,11 +123,12 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
                   !value && 'text-muted-foreground'
                 )}
               >
-                {value ?? t('Unavailable')}
+                {value ?? '–'}
               </dd>
             </div>
           ))}
         </dl>
+        )}
       </div>
       {props.children}
     </div>

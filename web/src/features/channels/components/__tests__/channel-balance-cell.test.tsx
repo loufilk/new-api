@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -108,9 +107,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('a balance in another currency is shown in that currency, and a query reports it the same way', async () => {
-  const success = vi.spyOn(toast, 'success')
-  const user = userEvent.setup()
+test('a balance in another currency is shown in that currency', async () => {
   renderCell(
     pluginChannel('with-balance', {
       amount: 42,
@@ -120,11 +117,7 @@ test('a balance in another currency is shown in that currency, and a query repor
     })
   )
 
-  const badge = await screen.findByText('CN¥42')
-  await user.click(badge)
-  await waitFor(() =>
-    expect(success).toHaveBeenCalledWith('Balance updated: CN¥88')
-  )
+  expect(await screen.findByText('CN¥42')).toBeInTheDocument()
 })
 
 test('an unlimited balance says so', async () => {
@@ -164,10 +157,9 @@ test('a balance of limits only shows its fullest limit, and the hover lists ever
   expect(screen.getByText(/^Weekly: 10 \/ 100$/)).toBeVisible()
   expect(screen.getByText(/^Last updated:/)).toBeVisible()
   expect(screen.getByText('Last error: Upstream answered 429')).toBeVisible()
-  expect(screen.getByText('Click to update balance')).toBeVisible()
 })
 
-test('a plugin channel whose plugin cannot query a balance shows none and offers no query', async () => {
+test('a plugin channel whose plugin cannot query a balance shows none', async () => {
   const user = userEvent.setup()
   renderCell(pluginChannel('no-balance'))
 
@@ -182,7 +174,4 @@ test('a plugin channel whose plugin cannot query a balance shows none and offers
     return content
   })
   expect(tooltip).toHaveTextContent(/-$/)
-  expect(tooltip).not.toHaveTextContent('Click to update balance')
-  await user.click(badge)
-  expect(api.get).not.toHaveBeenCalledWith('/api/channel/update_balance/5')
 })

@@ -48,6 +48,7 @@ const fixture = vi.hoisted(() => ({
   announcements: [
     {
       id: 1,
+      type: 'warning',
       content: 'Platform announcement',
       publishDate: '2026-10-10T08:00:00Z',
     },
@@ -126,6 +127,7 @@ beforeEach(() => {
   fixture.announcements = [
     {
       id: 1,
+      type: 'warning',
       content: 'Platform announcement',
       publishDate: '2026-10-10T08:00:00Z',
     },

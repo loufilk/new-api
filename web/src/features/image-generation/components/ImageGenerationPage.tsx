@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -288,6 +289,13 @@ function ImageGenerationWorkspace() {
           <span>
             {t('Create an API key first, then return to generate images.')}
           </span>
+          <Button
+            size='sm'
+            nativeButton={false}
+            render={<Link to='/keys' search={{ create: true }} />}
+          >
+            {t('Create API Key')}
+          </Button>
           <Button
             type='button'
             variant='outline'

@@ -104,8 +104,7 @@ it.each([1, 5])(
       'API Keys',
       'Text Generation',
       'Image Generation',
-      'Profile',
-      'Security & Access',
+      'Account',
     ]) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument()
     }

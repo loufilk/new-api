@@ -269,6 +269,10 @@ export interface LogOtherData {
   // Login audit fields (type=7); visible to the log owner
   login_method?: string
   user_agent?: string
+  // Failure classification of an error log (type=5); visible to the log owner
+  status_code?: number
+  error_type?: string
+  error_code?: string
   request_path?: string
   request_conversion?: string[]
   ws?: boolean

@@ -59,6 +59,16 @@ export type PublicLine = {
   publish_health?: boolean
 }
 
+export type GroupNoticeLevel = 'info' | 'degraded' | 'down'
+
+export type GroupNotice = {
+  level: GroupNoticeLevel
+  message: string
+  suggest_group?: string
+  /** Unix seconds after which customers no longer see it. */
+  ends_at?: number
+}
+
 export type GroupsData = {
   revision: number
   groups: GroupSettings[]
@@ -66,6 +76,8 @@ export type GroupsData = {
   usage: Record<string, GroupUsage> | null
   public_lines: Record<string, PublicLine>
   visibility_grants?: Record<string, string[]>
+  /** Notices by group. Missing while the server cannot store them. */
+  notices?: Record<string, GroupNotice>
 }
 
 export type GroupAccount = {
@@ -161,6 +173,13 @@ export async function saveGroupRates(
 ) {
   return data(await api.put<Envelope<Revision>>(`${groupsURL}/rates`, body))
     .revision
+}
+
+/** An empty message clears the notice. */
+export async function saveGroupNotice(body: GroupNotice & { group: string }) {
+  requireServerSuccess(
+    (await api.put<Envelope<unknown>>(`${groupsURL}/notice`, body)).data
+  )
 }
 
 export async function deleteGroup(name: string, revision: number) {

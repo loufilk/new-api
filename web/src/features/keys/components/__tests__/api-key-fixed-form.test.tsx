@@ -146,7 +146,7 @@ async function pickGroup(
   await user.click(
     within(screen.getByRole('region', { name: 'Group preview' })).getByRole(
       'button',
-      { name: 'Set as primary channel' }
+      { name: 'Use this group' }
     )
   )
 }
@@ -250,7 +250,7 @@ test('keyboard previews without choosing and announces a spaced group’s whole 
   expect(one).toHaveAttribute('aria-pressed', 'true')
   expect(screen.queryByText('Selected: Group One')).not.toBeInTheDocument()
   const choose = within(preview).getByRole('button', {
-    name: 'Set as primary channel',
+    name: 'Use this group',
   })
   choose.focus()
   await user.keyboard('[Space]')

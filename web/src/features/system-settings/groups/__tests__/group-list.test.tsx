@@ -213,3 +213,48 @@ it('accepting the current price keeps unrelated bulk edits', async () => {
     })
   )
 })
+
+it('lists groups without a working channel first', () => {
+  const data = groupsData()
+  const last = data.groups.at(-1)?.name ?? ''
+  for (const name of Object.keys(data.usage ?? {})) {
+    const usage = data.usage?.[name]
+    if (usage) usage.enabled_channels = name === last ? 0 : 1
+  }
+  renderList(data)
+  const first = within(screen.getByRole('table')).getAllByRole('row')[1]
+  expect(within(first).getByText(last)).toBeInTheDocument()
+})
+
+it('offers a customer notice only when the server can store it', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true, data: {} } })
+  const { user } = renderList()
+  await user.click(screen.getByRole('button', { name: 'Actions for GPT main' }))
+  expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeVisible()
+  expect(
+    screen.queryByRole('menuitem', { name: 'Notice for customers' })
+  ).toBeNull()
+  cleanup()
+
+  const next = renderList({ ...groupsData(), notices: {} })
+  await next.user.click(
+    screen.getByRole('button', { name: 'Actions for GPT main' })
+  )
+  await next.user.click(
+    await screen.findByRole('menuitem', { name: 'Notice for customers' })
+  )
+  await next.user.type(
+    await screen.findByRole('textbox', { name: 'What customers read' }),
+    'Maintenance'
+  )
+  await next.user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledExactlyOnceWith('/api/option/groups/notice', {
+      group: 'gpt-main',
+      level: 'degraded',
+      message: 'Maintenance',
+    })
+  )
+})
