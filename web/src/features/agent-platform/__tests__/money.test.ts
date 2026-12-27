@@ -69,6 +69,7 @@ describe('original-currency money', () => {
       expect(parseAgentQuota('100.01')).toBe(50_005_000)
       expect(parseAgentQuota('9.05')).toBe(4_525_000)
       expect(formatAgentCash(4_525_000)).toBe('¥9.05')
+      expect(formatAgentCash(500_000_000)).toBe('¥1,000.00')
       expect(formatAgentQuota(50_005_000)).toBe('$100.01')
       expect(parseAgentQuota('100.001')).toBeNull()
       expect(parseAgentQuota('9007199254740992')).toBeNull()
@@ -97,7 +98,11 @@ describe('original-currency money', () => {
     expect(parseMinorMoney(value, 2)).toBeNull()
   })
   it('does not apply current exchange rates to original payment amounts', () => {
-    expect(formatMinorMoney('12345', 'CNY', 2, 'en')).toBe('CNY 123.45')
+    expect(formatMinorMoney('12345', 'CNY', 2, 'en')).toBe('¥123.45')
+    expect(formatMinorMoney('12345', 'CNY', 2, 'zh-CN')).toBe('¥123.45')
+    expect(formatMinorMoney('12345', 'CNY', 2, 'ja')).not.toBe(
+      formatMinorMoney('12345', 'JPY', 2, 'ja')
+    )
     expect(formatMinorMoney('9223372036854775807', 'USD', 2, 'en')).toBe(
       'USD 92,233,720,368,547,758.07'
     )

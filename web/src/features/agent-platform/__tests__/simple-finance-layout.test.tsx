@@ -102,17 +102,19 @@ test('an empty first page uses a compact empty state without redundant paging', 
     'sm:min-h-60'
   )
   expect(
-    screen.queryByRole('button', { name: 'Previous' })
+    screen.queryByRole('button', { name: 'Previous page' })
   ).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Next page' })
+  ).not.toBeInTheDocument()
 })
 
 test('paging remains available to return from a later page that becomes empty', async () => {
   renderFinance(21)
-  fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Next page' }))
   await screen.findByText('No agents found')
-  expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+  expect(screen.getByRole('button', { name: 'Previous page' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
   expect(await screen.findByText('Example agent')).toBeVisible()
 })
 
@@ -154,3 +156,23 @@ test.each([
     expect(mutation).not.toHaveBeenCalled()
   }
 )
+
+test('an agent row shows two buttons and keeps money operations in its menu', async () => {
+  renderFinance(1)
+  await screen.findByText('Example agent')
+  expect(screen.getByRole('button', { name: 'Fund details' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Codes' })).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Adjust' })
+  ).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+  for (const name of [
+    'Adjust',
+    'Credit limit',
+    'Repayment',
+    'Record withdrawal',
+    'Pause',
+  ]) {
+    expect(await screen.findByRole('menuitem', { name })).toBeVisible()
+  }
+})

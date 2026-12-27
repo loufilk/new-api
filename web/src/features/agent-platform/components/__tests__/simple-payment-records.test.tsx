@@ -86,9 +86,9 @@ test('shows per-order income and maturity and retains previous-page navigation o
   expect(await screen.findByText('Customer order')).toBeVisible()
   expect(screen.getByText(/\$0.28 · Profit frozen/)).toBeVisible()
   expect(screen.getByText('Expected arrival')).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
   expect(await screen.findByText('No customer payment records')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Previous page' })).toBeEnabled()
   expect(vi.mocked(api.get).mock.calls[1][1]).toMatchObject({
     params: { p: 2 },
   })

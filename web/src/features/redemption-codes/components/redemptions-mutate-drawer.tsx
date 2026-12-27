@@ -290,7 +290,7 @@ export function RedemptionsMutateDrawer({
   const quotaPlaceholder = tokensOnly
     ? t('Enter quota in tokens')
     : t('Enter quota in {{currency}}', { currency: currencyLabel })
-  let submitButtonLabel = t('Save changes')
+  let submitButtonLabel = isUpdate ? t('Save changes') : t('Create')
   if (isLoadingRedemption) {
     submitButtonLabel = t('Loading...')
   } else if (isSubmitting) {
@@ -317,10 +317,7 @@ export function RedemptionsMutateDrawer({
             <SheetDescription>
               {isUpdate
                 ? t('Update the redemption code by providing necessary info.')
-                : t(
-                    'Add new redemption code(s) by providing necessary info.'
-                  )}{' '}
-              {t('Click save when you&apos;re done.')}
+                : t('Add new redemption code(s) by providing necessary info.')}
             </SheetDescription>
           </SheetHeader>
           {loadedRedemption?.status === REDEMPTION_STATUS.USED && (

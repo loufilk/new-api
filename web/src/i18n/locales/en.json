@@ -273,7 +273,6 @@
     "14 Days": "14 Days",
     "15 or more characters": "15 or more characters",
     "180 days": "180 days",
-    "192.168.1.1&#10;10.0.0.0/8": "192.168.1.1&#10;10.0.0.0/8",
     "1M": "1M",
     "1M token": "1M token",
     "1W": "1W",
@@ -1732,7 +1731,6 @@
     "Click any category to drill into its models, apps, and trends": "Click any category to drill into its models, apps, and trends",
     "Click for details": "Click for details",
     "Click save when you're done.": "Click save when you're done.",
-    "Click save when you&apos;re done.": "Click save when you&apos;re done.",
     "Click the button below to bind your Telegram account": "Click the button below to bind your Telegram account",
     "Click to copy": "Click to copy",
     "Click to open deployment": "Click to open deployment",
@@ -2234,7 +2232,6 @@
     "Create Channel": "Create Channel",
     "Create channels or edit keys, base URLs, and overrides.": "Create channels or edit keys, base URLs, and overrides.",
     "Create code": "Create code",
-    "Create Code": "Create Code",
     "Create credentials for the root user": "Create credentials for the root user",
     "Create customer delivery": "Create customer delivery",
     "Create deployment": "Create deployment",
@@ -3246,8 +3243,6 @@
     "Example:": "Example:",
     "Example: {{value}}": "Example: {{value}}",
     "Example: users call gpt-4o; upstream receives gpt-4o-all.": "Example: users call gpt-4o; upstream receives gpt-4o-all.",
-    "example.com&#10;blocked-site.com": "example.com&#10;blocked-site.com",
-    "example.com&#10;company.com": "example.com&#10;company.com",
     "Excellent": "Excellent",
     "Exception code": "Exception code",
     "Exception ID": "Exception ID",
@@ -5240,7 +5235,6 @@
     "Never used an API Gateway?": "Never used an API Gateway?",
     "NEW": "NEW",
     "New API": "New API",
-    "New API &lt;noreply@example.com&gt;": "New API &lt;noreply@example.com&gt;",
     "New API Project Repository:": "New API Project Repository:",
     "New API's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently": "New API's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently",
     "New commission financial policies are disabled": "New commission financial policies are disabled",
@@ -10534,6 +10528,9 @@
     "Show explanation": "Show explanation",
     "Hide explanation": "Hide explanation",
     "Prices already include the multiplier. Input, output and cached input are billed separately.": "Prices already include the multiplier. Input, output and cached input are billed separately.",
-    "Show {{count}} models": "Show {{count}} models"
+    "Show {{count}} models": "Show {{count}} models",
+    "Application #{{id}}": "Application #{{id}}",
+    "Application No.": "Application No.",
+    "Edit User": "Edit User"
   }
 }

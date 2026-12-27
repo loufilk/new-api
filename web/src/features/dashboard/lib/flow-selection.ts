@@ -53,10 +53,6 @@ export function flowDisplayState(options: {
   return 'chart'
 }
 
-export function compactFlowSelectionLabel(count: number): string {
-  return count > 0 ? String(count) : '*'
-}
-
 export function visibleFlowUsers(
   users: FlowUserFilterOption[],
   selectedUsers: string[]

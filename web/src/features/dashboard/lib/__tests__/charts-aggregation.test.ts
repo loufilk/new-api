@@ -68,5 +68,9 @@ describe('dashboard chart aggregation boundaries', () => {
     const rankValues = (result.spec_user_rank.data[0] as { values: unknown[] })
       .values
     expect(rankValues.length).toBe(2)
+    // The card header names the chart and carries the total.
+    expect(result.spec_user_rank).not.toHaveProperty('title')
+    expect(result.spec_user_trend).not.toHaveProperty('title')
+    expect(result.totalQuotaDisplay).toMatch(/^\$/)
   })
 })

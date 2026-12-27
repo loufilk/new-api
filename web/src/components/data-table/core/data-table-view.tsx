@@ -30,7 +30,7 @@ import {
 import { DataTableColgroup } from './data-table-colgroup'
 import { DataTableHeader } from './data-table-header'
 import { DataTableRow } from './data-table-row'
-import { TableEmpty } from './table-empty'
+import { TABLE_EMPTY_VIEWPORT_CLASS, TableEmpty } from './table-empty'
 import { getTableSizeStyle } from './table-sizing'
 import { TableSkeleton } from './table-skeleton'
 import type {
@@ -100,7 +100,12 @@ function UnifiedTableView<TData extends object>({
   const tableSizing = getTableSizing(props)
 
   return (
-    <div className={props.tableContainerClassName}>
+    <div
+      className={cn(
+        rows.length === 0 && '@container',
+        props.tableContainerClassName
+      )}
+    >
       <Table className={props.tableClassName} style={tableSizing.style}>
         {tableSizing.colgroup}
         <DataTableHeader
@@ -139,6 +144,7 @@ function SplitHeaderTableView<TData extends object>({
       <div
         className={cn(
           'min-h-0 flex-1 overflow-auto',
+          rows.length === 0 && '@container',
           '**:data-[slot=table-header]:[--table-header-bg:var(--table-header)]',
           '**:data-[slot=table-header]:bg-(--table-header-bg)',
           props.splitHeaderScrollClassName,
@@ -296,7 +302,7 @@ function renderEmptyState<TData extends object>(
     return (
       <TableRow>
         <TableCell colSpan={colSpan} className={props.emptyCellClassName}>
-          {props.emptyContent}
+          <div className={TABLE_EMPTY_VIEWPORT_CLASS}>{props.emptyContent}</div>
         </TableCell>
       </TableRow>
     )

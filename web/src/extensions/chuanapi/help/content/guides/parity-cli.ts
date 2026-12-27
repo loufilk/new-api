@@ -30,7 +30,7 @@ export const parityCliGuides: readonly GuideDoc[] = [
 
 ## 先排除地址和网络问题
 
-检查 DNS 和 HTTPS 是否可达；仅验证连接时不要附带令牌：
+检查 DNS 和 HTTPS 是否可达；仅验证连接时不要附带密钥：
 
 \`\`\`sh
 curl -I --max-time 10 {{BASE_URL}}/

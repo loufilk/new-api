@@ -127,7 +127,7 @@ function ReviewQueue(props: { reviewer: number }) {
                   columns={[
                     {
                       id: 'id',
-                      header: label('Application', '申请编号'),
+                      header: label('Application No.', '申请编号'),
                       cell: (row) => (
                         <Button
                           variant='link'

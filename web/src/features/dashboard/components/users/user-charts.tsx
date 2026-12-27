@@ -36,10 +36,7 @@ import {
   saveGranularity,
   processUserChartData,
 } from '@/features/dashboard/lib'
-import type {
-  ProcessedUserChartData,
-  UserChartsFilters,
-} from '@/features/dashboard/types'
+import type { UserChartsFilters } from '@/features/dashboard/types'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
@@ -51,7 +48,7 @@ let themeManagerPromise: Promise<
 const USER_CHARTS: {
   value: string
   labelKey: string
-  specKey: keyof ProcessedUserChartData
+  specKey: 'spec_user_rank' | 'spec_user_trend'
 }[] = [
   {
     value: 'rank',
@@ -155,6 +152,7 @@ export function UserCharts(props: UserChartsProps) {
       ),
     [userData, isLoading, timeGranularity, t, topUserLimit]
   )
+  const isEmpty = !isLoading && !userData?.length
 
   return (
     <div className='space-y-3'>
@@ -237,24 +235,30 @@ export function UserCharts(props: UserChartsProps) {
                   <Users />
                 </IconBadge>
                 <div className='text-sm font-semibold'>{t(chart.labelKey)}</div>
+                {!isLoading && !isEmpty && (
+                  <span className='text-muted-foreground text-xs tabular-nums'>
+                    {t('Total:')} {chartData.totalQuotaDisplay}
+                  </span>
+                )}
               </div>
 
               <div className='h-[300px] p-1.5 sm:h-96 sm:p-2'>
-                {isLoading ? (
-                  <Skeleton className='h-full w-full' />
-                ) : (
-                  themeReady &&
-                  spec && (
-                    <VChart
-                      key={`user-${chart.value}-${topUserLimit}-${resolvedTheme}`}
-                      spec={{
-                        ...spec,
-                        theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-                        background: 'transparent',
-                      }}
-                      option={VCHART_OPTION}
-                    />
-                  )
+                {isLoading && <Skeleton className='h-full w-full' />}
+                {isEmpty && (
+                  <p className='text-muted-foreground flex h-full items-center justify-center text-sm'>
+                    {t('No data available')}
+                  </p>
+                )}
+                {!isLoading && !isEmpty && themeReady && spec && (
+                  <VChart
+                    key={`user-${chart.value}-${topUserLimit}-${resolvedTheme}`}
+                    spec={{
+                      ...spec,
+                      theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+                      background: 'transparent',
+                    }}
+                    option={VCHART_OPTION}
+                  />
                 )}
               </div>
             </div>

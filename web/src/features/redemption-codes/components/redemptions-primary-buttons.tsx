@@ -80,7 +80,9 @@ export function RedemptionsPrimaryButtons(props: {
           }}
         >
           <Plus className='h-4 w-4' />
-          {props.center ? t('Issue Redemption Code') : t('Create Code')}
+          {props.center
+            ? t('Issue Redemption Code')
+            : t('Create Redemption Code')}
         </Button>
       </div>
       <ConfirmDialog

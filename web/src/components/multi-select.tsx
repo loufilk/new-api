@@ -318,6 +318,7 @@ export function MultiSelect(props: MultiSelectProps) {
         <ComboboxValue>
           {(values: string[]) => {
             if (props.renderSelectedSummary) {
+              if (values.length === 0) return null
               return (
                 <span className='bg-muted text-muted-foreground flex h-[calc(--spacing(5.25))] w-fit items-center justify-center rounded-sm px-1.5 font-mono text-xs font-medium whitespace-nowrap'>
                   {props.renderSelectedSummary(values)}
@@ -413,11 +414,7 @@ export function MultiSelect(props: MultiSelectProps) {
         </ComboboxValue>
         <ComboboxChipsInput
           id={props.id}
-          placeholder={
-            props.selected.length === 0 && !props.renderSelectedSummary
-              ? placeholder
-              : undefined
-          }
+          placeholder={props.selected.length === 0 ? placeholder : undefined}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           aria-label={props['aria-label'] ?? placeholder}

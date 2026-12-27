@@ -64,6 +64,6 @@ export const billing: GuideDoc = {
 
 1. 在 [定价页](/pricing) 确认 model id 与当前单价。
 2. 在 [使用日志](/usage-logs) 中按时间与 model id 定位具体请求，核对输入 / 输出 token 数与扣费。
-3. 想弄清「哪个客户端花的」，按令牌筛选——前提是你按用途分开建了令牌，见 [控制台导览](/help/guides/console-tour)。
+3. 想弄清「哪个客户端花的」，按密钥筛选——前提是你按用途分开建了密钥，见 [控制台导览](/help/guides/console-tour)。
 `.trim(),
 }

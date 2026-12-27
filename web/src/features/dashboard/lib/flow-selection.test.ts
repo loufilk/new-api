@@ -20,7 +20,6 @@ import { describe, expect, test } from 'vitest'
 
 import type { FlowUserFilterOption } from '../types'
 import {
-  compactFlowSelectionLabel,
   flowDisplayState,
   requireSuccessfulFlowRows,
   visibleFlowUsers,
@@ -59,12 +58,6 @@ describe('dashboard flow selection helpers', () => {
 
     expect(visible.map((user) => user.value)).toEqual(['user:1'])
     expect(users.map((user) => user.value)).toEqual(['user:1', 'user:2'])
-  })
-
-  test('formats compact selected counts for flow multiselect summaries', () => {
-    expect(compactFlowSelectionLabel(0)).toBe('*')
-    expect(compactFlowSelectionLabel(1)).toBe('1')
-    expect(compactFlowSelectionLabel(23)).toBe('23')
   })
 
   test('prioritizes loading and error states before empty flow data', () => {

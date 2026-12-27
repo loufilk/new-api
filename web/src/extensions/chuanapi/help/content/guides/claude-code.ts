@@ -31,7 +31,7 @@ Claude Code 走 Anthropic Messages 协议。本站提供 \`/v1/messages\` 端点
 
 ## 前置条件
 
-- 已在 [控制台 → API 令牌](/keys) 创建令牌，账户余额充足。创建方式见 [快速开始](/help/guides/quick-start)。
+- 已在 [控制台 → API 密钥](/keys) 创建密钥，账户余额充足。创建方式见 [快速开始](/help/guides/quick-start)。
 - 本机已安装 Claude Code 并能正常启动。
 
 ## 配置步骤

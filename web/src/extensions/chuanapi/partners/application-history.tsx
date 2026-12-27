@@ -7,7 +7,6 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SimpleRecordPager } from '@/features/agent-platform/components/simple-record-pager'
@@ -21,34 +20,9 @@ import {
   partnerKey,
   privateRead,
 } from './api'
+import { ApplicationStatus } from './application-status'
 import { contactTitle, platformTitle } from './catalog'
-import type { PartnerApplication, PartnerApplicationStatus } from './types'
-
-function statusTitle(
-  status: PartnerApplicationStatus,
-  t: (key: string) => string
-) {
-  switch (status) {
-    case 'submitted':
-      return t('Submitted')
-    case 'reviewing':
-      return t('Reviewing')
-    case 'approved':
-      return t('Approved')
-    case 'rejected':
-      return t('Rejected')
-    case 'cancelled':
-      return t('Cancelled')
-  }
-}
-
-function statusVariant(status: PartnerApplicationStatus) {
-  if (status === 'approved') return 'default' as const
-  if (status === 'rejected' || status === 'cancelled') {
-    return 'secondary' as const
-  }
-  return 'warning' as const
-}
+import type { PartnerApplication } from './types'
 
 function ApplicationRow(props: {
   application: PartnerApplication
@@ -70,9 +44,7 @@ function ApplicationRow(props: {
           </p>
         </div>
         <div className='flex shrink-0 items-center gap-2'>
-          <Badge variant={statusVariant(application.status)}>
-            {statusTitle(application.status, t)}
-          </Badge>
+          <ApplicationStatus status={application.status} />
           {canCancel && (
             <Button
               size='sm'

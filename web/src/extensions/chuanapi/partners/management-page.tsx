@@ -30,6 +30,7 @@ import {
   saveAdminPartnerSettings,
 } from './api'
 import { PartnerApplicationDetailDialog } from './application-detail-dialog'
+import { ApplicationStatus } from './application-status'
 import { partnerManagementAccess } from './permissions'
 import type {
   PartnerApplication,
@@ -182,33 +183,6 @@ function PartnerSettingsPanel(props: { reviewer: number; canEdit: boolean }) {
   )
 }
 
-function ApplicationStatus(props: { status: PartnerApplicationStatus }) {
-  const { t } = useTranslation()
-  return (
-    <Badge variant={props.status === 'approved' ? 'default' : 'warning'}>
-      {statusTitle(props.status, t)}
-    </Badge>
-  )
-}
-
-function statusTitle(
-  status: PartnerApplicationStatus,
-  t: (key: string) => string
-) {
-  switch (status) {
-    case 'submitted':
-      return t('Submitted')
-    case 'reviewing':
-      return t('Reviewing')
-    case 'approved':
-      return t('Approved')
-    case 'rejected':
-      return t('Rejected')
-    case 'cancelled':
-      return t('Cancelled')
-  }
-}
-
 function ReviewQueue(props: { reviewer: number; canReview: boolean }) {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
@@ -284,7 +258,7 @@ function ReviewQueue(props: { reviewer: number; canReview: boolean }) {
               columns={[
                 {
                   id: 'application',
-                  header: t('Application'),
+                  header: t('Application No.'),
                   className: 'w-20 whitespace-normal',
                   cell: (row: PartnerApplication) => (
                     <Button

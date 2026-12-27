@@ -266,7 +266,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
               render={({ field }) => (
                 <SettingsSwitchItem>
                   <SettingsSwitchContent>
-                    <FormLabel>{t('Enabled')}</FormLabel>
+                    <FormLabel>{t('Enable')}</FormLabel>
                     <FormDescription>
                       {t('Allow users to sign in with this provider')}
                     </FormDescription>

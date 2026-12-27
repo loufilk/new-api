@@ -195,7 +195,7 @@ function RecordsPager(props: {
       <PaginationContent>
         <PaginationItem>
           <PaginationPrevious
-            text={t('Previous')}
+            text={t('Previous page')}
             href='#'
             aria-disabled={!canGoPrevious}
             tabIndex={canGoPrevious ? undefined : -1}
@@ -218,7 +218,7 @@ function RecordsPager(props: {
         </PaginationItem>
         <PaginationItem>
           <PaginationNext
-            text={t('Next')}
+            text={t('Next page')}
             href='#'
             aria-disabled={!canGoNext}
             tabIndex={canGoNext ? undefined : -1}

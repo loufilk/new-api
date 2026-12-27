@@ -38,11 +38,11 @@ export const ccSwitch: GuideDoc = {
 ## 配置步骤
 
 1. 从 GitHub Releases 下载并安装 CC Switch。
-2. 在 [控制台 → API 令牌](/keys) 创建令牌。
+2. 在 [控制台 → API 密钥](/keys) 创建密钥。
 3. 在 CC Switch 中新增供应商，填三项：
    - **名称**：万川（任意）
    - **Base URL / 接口地址**：Claude Code 供应商填 \`{{BASE_URL}}\`（不带 /v1）；Codex 供应商填 \`{{BASE_URL}}/v1\`
-   - **API Key**：控制台创建的令牌
+   - **API Key**：控制台创建的密钥
 4. 把新供应商设为当前生效项，重启 Claude Code / Codex CLI 生效。
 
 用这里配置的密钥查询 \`GET /v1/models\`，从列表中选择支持客户端协议的模型 ID。

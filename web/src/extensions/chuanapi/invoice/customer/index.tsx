@@ -121,8 +121,8 @@ function CustomerInvoiceCenter(props: { owner: number }) {
         </Button>
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <div className='space-y-4'>
-          <div className='grid gap-3 sm:grid-cols-3'>
+        <div className='@container space-y-4'>
+          <div className='grid gap-3 @xl:grid-cols-3'>
             {stats.map((stat) => (
               <Card key={stat.key} className='min-w-0'>
                 <CardContent className='flex items-start justify-between gap-3'>
@@ -133,7 +133,7 @@ function CustomerInvoiceCenter(props: { owner: number }) {
                     {totals.isPending ? (
                       <Skeleton className='mt-2 h-7 w-28' />
                     ) : (
-                      <p className='mt-2 text-xl font-semibold tracking-tight break-all tabular-nums'>
+                      <p className='mt-2 text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums @3xl:text-xl'>
                         {totals.data
                           ? money(totals.data[`${stat.key}_minor`])
                           : '—'}
@@ -147,7 +147,11 @@ function CustomerInvoiceCenter(props: { owner: number }) {
                       </p>
                     )}
                   </div>
-                  <IconBadge tone={stat.tone} size='stat'>
+                  <IconBadge
+                    tone={stat.tone}
+                    size='stat'
+                    className='@max-3xl:hidden'
+                  >
                     <stat.icon aria-hidden='true' />
                   </IconBadge>
                 </CardContent>

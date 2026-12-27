@@ -34,7 +34,7 @@ test('finance sees the original fee and configured tax rate on a versioned appli
   const dialog = within(
     await screen.findByRole('dialog', { name: /Invoice application/ })
   )
-  expect(await dialog.findByText(/CNY\s*3\.45/)).toBeVisible()
+  expect(await dialog.findByText(/¥3\.45/)).toBeVisible()
   expect(dialog.getByText('3.01%')).toBeVisible()
   expect(dialog.getByText('13%')).toBeVisible()
 })

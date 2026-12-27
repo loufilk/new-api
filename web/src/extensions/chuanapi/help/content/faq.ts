@@ -36,7 +36,7 @@ export const fallbackFaq: readonly FAQItem[] = [
   {
     question: '为什么返回 401 / 403？',
     answer:
-      '401 是认证没通过：令牌缺失、拼错或已删除。403 是认证通过但没有权限：请按响应体检查密钥的模型限制或来源 IP 限制。详见 [认证与密钥](/help/guides/authentication)。',
+      '401 是认证没通过：密钥缺失、拼错或已删除。403 是认证通过但没有权限：请按响应体检查密钥的模型限制或来源 IP 限制。详见 [认证与密钥](/help/guides/authentication)。',
   },
   {
     question: '余额和计费怎么看？',

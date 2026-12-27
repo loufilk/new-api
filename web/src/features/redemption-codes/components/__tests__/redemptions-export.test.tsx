@@ -222,9 +222,7 @@ test('successful batch creation opens export with returned codes and the configu
   fireEvent.change(within(createDialog).getByLabelText('Quota (CNY)'), {
     target: { value: '2000' },
   })
-  await user.click(
-    within(createDialog).getByRole('button', { name: 'Save changes' })
-  )
+  await user.click(within(createDialog).getByRole('button', { name: 'Create' }))
   const exportDialog = await screen.findByRole('dialog', {
     name: 'Redemption codes created',
   })
@@ -266,7 +264,7 @@ test('failed creation does not open a success export dialog', async () => {
   fireEvent.change(screen.getByLabelText('Name'), {
     target: { value: 'batch' },
   })
-  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await user.click(screen.getByRole('button', { name: 'Create' }))
   expect(await screen.findByText('Creation failed')).toBeInTheDocument()
   expect(
     screen.queryByRole('dialog', { name: 'Redemption codes created' })

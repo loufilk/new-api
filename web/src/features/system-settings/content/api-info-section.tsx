@@ -295,7 +295,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
           <SettingsSwitchField
             checked={isEnabled}
             onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
+            label={t('Enable')}
             className='py-0'
           />
         </div>

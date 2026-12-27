@@ -40,7 +40,7 @@ it('puts management before personal entries and splits it by task', () => {
     [
       group('chat', ['/playground']),
       group('general', ['/dashboard/overview']),
-      group('personal', ['/wallet']),
+      group('personal', ['/wallet', '/support']),
       group('admin', ['/system-info', '/users', '/channels']),
     ],
     t
@@ -48,7 +48,7 @@ it('puts management before personal entries and splits it by task', () => {
   expect(layout(arranged)).toEqual([
     ['general', ['/dashboard/overview']],
     ['admin', ['/channels']],
-    ['admin-customers', ['/users']],
+    ['admin-customers', ['/users', '/support']],
     ['admin-system', ['/system-info']],
     ['personal', ['/wallet']],
     ['chat', ['/playground']],
@@ -61,4 +61,11 @@ it('keeps an unknown management entry visible and omits empty sections', () => {
     t
   )
   expect(layout(arranged)).toEqual([['admin', ['/new-extension-page']]])
+})
+
+it('leaves support with personal entries when there is no management group', () => {
+  const groups = [group('personal', ['/wallet', '/support'])]
+  expect(layout(arrangeAdminNavigation(groups, t))).toEqual([
+    ['personal', ['/wallet', '/support']],
+  ])
 })

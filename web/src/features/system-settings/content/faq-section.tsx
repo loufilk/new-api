@@ -261,7 +261,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
           <SettingsSwitchField
             checked={isEnabled}
             onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
+            label={t('Enable')}
             className='py-0'
           />
         </div>

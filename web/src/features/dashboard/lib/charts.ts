@@ -61,11 +61,16 @@ function renderQuotaCompat(rawQuota: number, digits = 4): string {
   const rate = 'exchangeRate' in meta ? meta.exchangeRate : 1
   const symbol = 'symbol' in meta ? meta.symbol : '$'
   const value = usd * rate
-  const fixed = value.toFixed(digits)
-  if (Number.parseFloat(fixed) === 0 && rawQuota > 0 && value > 0) {
+  if (Number(value.toFixed(digits)) === 0 && rawQuota > 0 && value > 0) {
     return symbol + Math.pow(10, -digits).toFixed(digits)
   }
-  return symbol + fixed
+  return (
+    symbol +
+    value.toLocaleString('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    })
+  )
 }
 
 /**
@@ -730,11 +735,6 @@ export function processUserChartData(
       yField: 'User',
       seriesField: 'User',
       direction: 'horizontal',
-      title: {
-        visible: true,
-        text: tt('User Consumption Ranking'),
-        subtext: tt('No data available'),
-      },
       legends: { visible: false },
       color: { type: 'ordinal', range: USER_COLORS },
       background: { fill: 'transparent' },
@@ -745,16 +745,12 @@ export function processUserChartData(
       xField: 'Time',
       yField: 'rawQuota',
       seriesField: 'User',
-      title: {
-        visible: true,
-        text: tt('User Consumption Trend'),
-        subtext: tt('No data available'),
-      },
       legends: { visible: true, selectMode: 'single' },
       color: { type: 'ordinal', range: USER_COLORS },
       point: { visible: false },
       background: { fill: 'transparent' },
     },
+    totalQuotaDisplay: formatVal(0),
   }
 
   if (!data || data.length === 0) return emptyResult
@@ -832,11 +828,6 @@ export function processUserChartData(
       yField: 'User',
       seriesField: 'User',
       direction: 'horizontal',
-      title: {
-        visible: true,
-        text: tt('User Consumption Ranking'),
-        subtext: `${tt('Total:')} ${formatVal(totalQuota)}`,
-      },
       legends: { visible: false },
       bar: {
         state: { hover: { stroke: '#000', lineWidth: 1 } },
@@ -888,11 +879,6 @@ export function processUserChartData(
       yField: 'rawQuota',
       seriesField: 'User',
       stack: false,
-      title: {
-        visible: true,
-        text: tt('User Consumption Trend'),
-        subtext: `${tt('Total:')} ${formatVal(totalQuota)}`,
-      },
       legends: { visible: true, selectMode: 'single' },
       axes: [
         { orient: 'bottom', type: 'band' },
@@ -962,5 +948,6 @@ export function processUserChartData(
       background: { fill: 'transparent' },
       animation: true,
     },
+    totalQuotaDisplay: formatVal(totalQuota),
   }
 }

@@ -118,8 +118,11 @@ test('root sees the precise debt and can record a one-fen payment to settle it',
       <SimpleAgentFinance />
     </QueryClientProvider>
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'Repayment' }))
-  expect(screen.getByText(/Amount due: ¥0.004/)).toBeVisible()
+  fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Repayment' }))
+  expect(screen.getByText('Amount due').parentElement).toHaveTextContent(
+    '¥0.004'
+  )
   expect(
     screen.getByRole('textbox', { name: 'Repayment amount (CNY)' })
   ).toHaveValue('0.01')
@@ -169,8 +172,9 @@ test('root can settle an entire fractional balance without rounding it through t
       <SimpleAgentFinance />
     </QueryClientProvider>
   )
+  fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Settle remaining balance' })
+    await screen.findByRole('menuitem', { name: 'Settle remaining balance' })
   )
   fireEvent.click(
     screen.getByRole('checkbox', { name: 'Settle all available balance' })

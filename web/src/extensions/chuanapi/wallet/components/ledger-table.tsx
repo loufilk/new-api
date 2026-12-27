@@ -259,7 +259,7 @@ function LedgerContent(props: {
           <PaginationContent>
             <PaginationItem>
               <PaginationPrevious
-                text={t('Previous')}
+                text={t('Previous page')}
                 href='#'
                 onClick={(event) => {
                   event.preventDefault()
@@ -298,7 +298,7 @@ function LedgerContent(props: {
               ))}
             <PaginationItem>
               <PaginationNext
-                text={t('Next')}
+                text={t('Next page')}
                 href='#'
                 onClick={(event) => {
                   event.preventDefault()

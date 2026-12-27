@@ -273,7 +273,6 @@
     "14 Days": "14 jours",
     "15 or more characters": "15 caractères ou plus",
     "180 days": "180 jours",
-    "192.168.1.1&#10;10.0.0.0/8": "192.168.1.1&#10;10.0.0.0/8",
     "1M": "1M",
     "1M token": "1M token",
     "1W": "1S",
@@ -1732,7 +1731,6 @@
     "Click any category to drill into its models, apps, and trends": "Cliquez sur une catégorie pour explorer ses modèles, applications et tendances",
     "Click for details": "Cliquez pour les détails",
     "Click save when you're done.": "Cliquez sur Enregistrer lorsque vous avez terminé.",
-    "Click save when you&apos;re done.": "Cliquez sur Enregistrer lorsque vous avez terminé.",
     "Click the button below to bind your Telegram account": "Cliquez sur le bouton ci-dessous pour lier votre compte Telegram",
     "Click to copy": "Cliquer pour copier",
     "Click to open deployment": "Cliquez pour ouvrir le déploiement",
@@ -2234,7 +2232,6 @@
     "Create Channel": "Créer un canal",
     "Create channels or edit keys, base URLs, and overrides.": "Créer des canaux ou modifier les clés, URL de base et règles de remplacement.",
     "Create code": "Créer un code",
-    "Create Code": "Créer un code",
     "Create credentials for the root user": "Créer les identifiants pour le compte administrateur",
     "Create customer delivery": "Créer une livraison client",
     "Create deployment": "Créer un déploiement",
@@ -3246,8 +3243,6 @@
     "Example:": "Exemple :",
     "Example: {{value}}": "Exemple : {{value}}",
     "Example: users call gpt-4o; upstream receives gpt-4o-all.": "Exemple : l’utilisateur appelle gpt-4o ; le fournisseur reçoit gpt-4o-all.",
-    "example.com&#10;blocked-site.com": "example.com&#10;blocked-site.com",
-    "example.com&#10;company.com": "example.com&#10;company.com",
     "Excellent": "Excellent",
     "Exception code": "Code d’anomalie",
     "Exception ID": "ID de l’anomalie",
@@ -5240,7 +5235,6 @@
     "Never used an API Gateway?": "Vous n'avez jamais utilisé de passerelle API ?",
     "NEW": "NOUVEAU",
     "New API": "New API",
-    "New API &lt;noreply@example.com&gt;": "New API &lt;noreply@example.com&gt;",
     "New API Project Repository:": "Dépôt du projet New API :",
     "New API's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently": "Le canal flexible de New API permet de configurer les adresses amont et l’authentification par interface, de choisir le transfert natif ou une conversion de protocole prise en charge, et de configurer séparément la liste des modèles et la consultation du solde",
     "New commission financial policies are disabled": "Les nouvelles politiques financières de commissions sont désactivées",
@@ -10534,6 +10528,9 @@
     "Show explanation": "Afficher l’explication",
     "Hide explanation": "Masquer l’explication",
     "Prices already include the multiplier. Input, output and cached input are billed separately.": "Les prix incluent déjà le multiplicateur. L’entrée, la sortie et l’entrée en cache sont facturées séparément.",
-    "Show {{count}} models": "Voir {{count}} modèles"
+    "Show {{count}} models": "Voir {{count}} modèles",
+    "Application #{{id}}": "Demande n° {{id}}",
+    "Application No.": "N° de demande",
+    "Edit User": "Modifier l’utilisateur"
   }
 }

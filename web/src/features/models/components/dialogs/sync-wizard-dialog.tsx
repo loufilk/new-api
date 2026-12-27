@@ -654,7 +654,7 @@ export function SyncWizardDialog(props: {
                   disabled={currentPage === 0}
                   onClick={() => setPage(currentPage - 1)}
                 >
-                  {t('Previous')}
+                  {t('Previous page')}
                 </Button>
                 <span>
                   {currentPage + 1} / {pageCount}
@@ -665,7 +665,7 @@ export function SyncWizardDialog(props: {
                   disabled={currentPage + 1 >= pageCount}
                   onClick={() => setPage(currentPage + 1)}
                 >
-                  {t('Next')}
+                  {t('Next page')}
                 </Button>
               </div>
             </>

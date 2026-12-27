@@ -20,10 +20,11 @@ For commercial licensing, please contact support@quantumnous.com
 import { getCurrencyDisplay } from '@/lib/currency'
 
 export function formatAgentCash(quota: number): string {
-  const amount = (quota / getCurrencyDisplay().config.quotaPerUnit)
-    .toFixed(6)
-    .replace(/(\.\d{2,}?)0+$/, '$1')
-  return `¥${amount}`
+  const amount = quota / getCurrencyDisplay().config.quotaPerUnit
+  return `¥${amount.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  })}`
 }
 
 /** A gateway payment must cover the whole debt even when it includes sub-fen units. */
@@ -89,7 +90,8 @@ export function formatMinorMoney(
   const number = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
-    currencyDisplay: 'code',
+    // Yen and yuan share a sign: only CNY uses it, others keep their code.
+    currencyDisplay: currency === 'CNY' ? 'narrowSymbol' : 'code',
     minimumFractionDigits: exponent,
     maximumFractionDigits: exponent,
   })

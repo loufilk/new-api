@@ -55,6 +55,12 @@ interface TableEmptyProps {
 }
 
 /**
+ * Keeps an empty message inside the visible part of a table that is wider than
+ * its scroll area. The scroll area must be a size container (`@container`).
+ */
+export const TABLE_EMPTY_VIEWPORT_CLASS = 'sticky start-0 w-[100cqi] max-w-full'
+
+/**
  * Generic table empty state component
  * Displays a centered empty state message when table has no data
  */
@@ -72,7 +78,7 @@ export function TableEmpty({
   return (
     <TableRow>
       <TableCell colSpan={colSpan} className='h-[400px] p-0'>
-        <Empty>
+        <Empty className={TABLE_EMPTY_VIEWPORT_CLASS}>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
               {icon || <Database className='size-6' />}

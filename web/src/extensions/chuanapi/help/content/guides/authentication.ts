@@ -24,7 +24,7 @@ export const authentication: GuideDoc = {
   description: 'Authorization Bearer、密钥管理与 401 / 403 排查。',
   updated: '2026-11-23',
   body: `
-> 密钥只在 [控制台 → API 令牌](/keys) 创建与吊销；万川不会通过任何其他渠道向你索要密钥。
+> 密钥只在 [控制台 → API 密钥](/keys) 创建与吊销；万川不会通过任何其他渠道向你索要密钥。
 
 万川使用与 OpenAI 一致的 Bearer 认证，迁移时通常只需替换 Base URL 与密钥两处。
 
@@ -41,7 +41,7 @@ Content-Type: application/json
 
 ## 密钥在哪里创建
 
-密钥在 [控制台 → API 令牌](/keys) 创建和管理，新密钥必须选定一个账号有权使用的分组；还可设置额度与过期时间，调用明细见 [使用日志](/usage-logs)。
+密钥在 [控制台 → API 密钥](/keys) 创建和管理，新密钥必须选定一个账号有权使用的分组；还可设置额度与过期时间，调用明细见 [使用日志](/usage-logs)。
 
 一个账号可以创建多个密钥。建议按用途分开，例如本地开发、CI、线上服务各用一个，出问题时可以单独吊销而不影响其他环境。
 

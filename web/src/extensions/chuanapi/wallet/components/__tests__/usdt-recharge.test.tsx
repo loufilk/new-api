@@ -126,7 +126,7 @@ describe('USDT wallet rail', () => {
     expect(calls.post).toHaveBeenCalledTimes(1)
     settle?.()
     expect(await screen.findByText('8.099007000000000005 USDT')).toBeVisible()
-    expect(screen.getByText('CNY 60', { exact: true })).toBeVisible()
+    expect(screen.getByText('¥60', { exact: true })).toBeVisible()
     expect(screen.getByText('60 wallet units')).toBeVisible()
     expect(screen.getByText('1.50 wallet units')).toBeVisible()
     expect(
@@ -364,7 +364,7 @@ describe('USDT wallet rail', () => {
         await screen.findByRole('button', { name: 'Pay with USDT' })
       )
       await user.click(
-        await screen.findByRole('button', { name: /Polygon · CNY 60/ })
+        await screen.findByRole('button', { name: /Polygon · ¥60/ })
       )
       expect(await screen.findByRole('alert')).toHaveTextContent(
         status === 'expired' ? 'Do not send funds' : 'Do not transfer again'

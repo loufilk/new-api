@@ -43,7 +43,7 @@ const rateLimited: EndpointResponseExample = {
   status: 429,
   label: '请求过于频繁',
   description:
-    '触发令牌、模型或系统限速；若有 Retry-After 头则遵从，否则使用带抖动的指数退避，不要立即反复提交。',
+    '触发密钥、模型或系统限速；若有 Retry-After 头则遵从，否则使用带抖动的指数退避，不要立即反复提交。',
   body: json({
     error: {
       message: 'Rate limit reached. Retry later.',
@@ -99,7 +99,7 @@ function imageResponses(
 }
 
 const commonAvailabilityNote =
-  '本页是网关路由与协议的静态说明，不代表端点已启用或模型实际可用。实际可用性取决于模型目录、令牌分组、渠道和插件配置及上游能力；请用请求所用的密钥查询 GET /v1/models，再用目标协议发起实际调用。'
+  '本页是网关路由与协议的静态说明，不代表端点已启用或模型实际可用。实际可用性取决于模型目录、密钥分组、渠道和插件配置及上游能力；请用请求所用的密钥查询 GET /v1/models，再用目标协议发起实际调用。'
 
 export const endpointCategories: readonly EndpointCategory[] = [
   {
@@ -180,7 +180,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
           'stream=true 时使用 Server-Sent Events，客户端应逐块读取并处理结束标记。',
           commonAvailabilityNote,
         ],
-        responses: responses('聊天完成', '返回一个或多个选择和令牌用量。', {
+        responses: responses('聊天完成', '返回一个或多个选择和 Token 用量。', {
           id: 'chatcmpl-abc123',
           object: 'chat.completion',
           created: 1710000000,
@@ -526,7 +526,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseType: 'WebSocket 事件流',
         requestKind: 'websocket',
         notes: [
-          '使用 wss:// 协议并在连接请求中携带 API 令牌。',
+          '使用 wss:// 协议并在连接请求中携带 API 密钥。',
           '会话事件与音频能力取决于所选实时模型。',
           commonAvailabilityNote,
         ],
@@ -566,7 +566,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '生成请求使用 JSON。图片返回 URL 或 base64 取决于模型与请求参数。',
           '原生图片中继仅在对应模型与上游支持时接受 stream=true，并返回 SSE；本页示例使用非流式响应。',
-          '若收到 504 task_timeout 且含 task_id/status_url/retryable:false，请用 API 令牌查询 status_url 指向的已有任务，不要重复提交；X-Should-Retry:false 同样表示不应自动重试创建。错误消息可本地化或附带本地请求 id。',
+          '若收到 504 task_timeout 且含 task_id/status_url/retryable:false，请用 API 密钥查询 status_url 指向的已有任务，不要重复提交；X-Should-Retry:false 同样表示不应自动重试创建。错误消息可本地化或附带本地请求 id。',
           '任务插件的 openai_image 是同步等待接口：网关会等待或轮询到终态再返回图片 JSON，不是视频式创建后轮询，也不承诺 SSE。超时或客户端断开不代表任务已取消，避免盲目重提交。',
           commonAvailabilityNote,
         ],
@@ -655,7 +655,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseType: 'application/json',
         notes: [
           '将 {task_id} 替换为创建结果中的 id。插件任务返回最近持久化的状态快照；不是每次读取都实时请求上游。',
-          'completed 后再请求 content；failed 时检查错误并停止轮询。查询需要有权访问该任务的 API 令牌。',
+          'completed 后再请求 content；failed 时检查错误并停止轮询。查询需要有权访问该任务的 API 密钥。',
           commonAvailabilityNote,
         ],
         responses: responses('视频任务状态', '示例为生成完成的任务。', {
@@ -680,7 +680,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseKind: 'binary',
         outputFilename: 'output.mp4',
         notes: [
-          '使用创建返回的公开 id，并携带 API 令牌。不要按 JSON 解析成功响应；未就绪、失败或不存在时可能返回 JSON 错误。',
+          '使用创建返回的公开 id，并携带 API 密钥。不要按 JSON 解析成功响应；未就绪、失败或不存在时可能返回 JSON 错误。',
           '产物是否存在、保留时间及格式取决于渠道、插件和上游。',
           commonAvailabilityNote,
         ],
@@ -771,7 +771,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseKind: 'binary',
         outputFilename: 'output.bin',
         notes: [
-          '将 artifact_key 替换为列表中真实 key；使用 API 令牌。成功响应为二进制，错误响应可能为 JSON。',
+          '将 artifact_key 替换为列表中真实 key；使用 API 密钥。成功响应为二进制，错误响应可能为 JSON。',
           commonAvailabilityNote,
         ],
         responses: responses(
@@ -791,7 +791,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         responseType: '响应头，无响应体',
         responseKind: 'none',
         notes: [
-          '需要有权访问该任务与产物的令牌；HEAD 不提供 JSON 响应体。',
+          '需要有权访问该任务与产物的密钥；HEAD 不提供 JSON 响应体。',
           commonAvailabilityNote,
         ],
         responses: responses(
@@ -813,7 +813,7 @@ export const endpointCategories: readonly EndpointCategory[] = [
         notes: [
           '仅适用于本地任务插件记录；不承诺查询任意上游原生 Responses id。',
           'background=true 仅在所选插件声明支持时返回待处理响应。无 background/stream 的插件请求同步等待；stream=true 同样需要插件明确支持。',
-          '使用创建返回的公开 response id 及有权访问任务的令牌。终态失败应检查 error，不要无限轮询。',
+          '使用创建返回的公开 response id 及有权访问任务的密钥。终态失败应检查 error，不要无限轮询。',
           commonAvailabilityNote,
         ],
         responses: responses(

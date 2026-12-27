@@ -117,6 +117,13 @@ export function SupportCenter(
     else setLocalSelection(ticketId)
   }
   const [createOpen, setCreateOpen] = useState(false)
+  const statusOptions = [
+    { value: 'all', label: t('All statuses') },
+    ...(['processing', 'awaiting_user', 'resolved'] as const).map((status) => ({
+      value: status,
+      label: supportTicketStatusLabel(t, status, admin),
+    })),
+  ]
 
   const listQueryKey = [
     'support-tickets',
@@ -456,7 +463,7 @@ export function SupportCenter(
               disabled={page <= 1}
               onClick={() => setPage((current) => Math.max(1, current - 1))}
             >
-              {t('Previous')}
+              {t('Previous page')}
             </Button>
             <span className='text-muted-foreground text-xs'>
               {t('Page {{page}} of {{total}}', { page, total: totalPages })}
@@ -469,7 +476,7 @@ export function SupportCenter(
                 setPage((current) => Math.min(totalPages, current + 1))
               }
             >
-              {t('Next')}
+              {t('Next page')}
             </Button>
           </div>
         )}
@@ -555,6 +562,7 @@ export function SupportCenter(
                   </Button>
                 </form>
                 <Select
+                  items={statusOptions}
                   value={statusFilter}
                   onValueChange={(value) => {
                     if (typeof value !== 'string') return
@@ -569,14 +577,11 @@ export function SupportCenter(
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent alignItemWithTrigger={false}>
-                    <SelectItem value='all'>{t('All statuses')}</SelectItem>
-                    <SelectItem value='processing'>
-                      {t('Platform processing')}
-                    </SelectItem>
-                    <SelectItem value='awaiting_user'>
-                      {supportTicketStatusLabel(t, 'awaiting_user', admin)}
-                    </SelectItem>
-                    <SelectItem value='resolved'>{t('Resolved')}</SelectItem>
+                    {statusOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
                 <div className='flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2'>

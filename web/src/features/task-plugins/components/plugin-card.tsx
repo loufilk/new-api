@@ -189,7 +189,7 @@ function PluginCardComponent({
 
       {/* Footer: enabled toggle pinned to the card bottom */}
       <div className='mt-auto flex items-center justify-between gap-2 border-t pt-2'>
-        <span className={labelClass}>{t('Enabled')}</span>
+        <span className={labelClass}>{t('Enable')}</span>
         {renderCell('enabled')}
       </div>
     </div>

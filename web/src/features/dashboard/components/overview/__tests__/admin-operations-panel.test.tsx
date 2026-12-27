@@ -125,6 +125,6 @@ it('shows each top-up currency with its own order count', async () => {
     ],
   })
   expect(screen.getByText(/USD/)).toHaveTextContent(/12\.00.*2 orders/)
-  expect(screen.getByText(/CNY/)).toHaveTextContent(/9,?988\.00.*1 order/)
+  expect(screen.getByText(/¥/)).toHaveTextContent(/9,?988\.00.*1 order/)
   expect(screen.queryByText('3 orders')).not.toBeInTheDocument()
 })

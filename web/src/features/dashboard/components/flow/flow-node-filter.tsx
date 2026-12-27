@@ -108,7 +108,7 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
               <Button
                 type='button'
                 variant='outline'
-                size='sm'
+                className='h-9'
                 aria-label={t('Filter by node')}
               />
             }

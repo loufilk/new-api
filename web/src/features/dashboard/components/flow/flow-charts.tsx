@@ -71,7 +71,6 @@ import {
   getFlowStages,
 } from '@/features/dashboard/lib'
 import {
-  compactFlowSelectionLabel,
   flowDisplayState,
   requireSuccessfulFlowRows,
 } from '@/features/dashboard/lib/flow-selection'
@@ -656,6 +655,8 @@ export function FlowCharts(props: FlowChartsProps) {
           {isAdmin && (
             <div className='flex min-w-0 flex-col gap-2 sm:flex-row xl:w-[min(24rem,34vw)]'>
               <MultiSelect
+                className='min-h-9'
+                aria-label={t('User')}
                 options={userFilterOptions}
                 selected={selectedUsers}
                 onChange={setSelectedUsers}
@@ -663,7 +664,7 @@ export function FlowCharts(props: FlowChartsProps) {
                 emptyText={t('No users')}
                 maxVisibleChips={2}
                 renderSelectedSummary={(values) =>
-                  compactFlowSelectionLabel(values.length)
+                  t('{{count}} selected', { count: values.length })
                 }
               />
             </div>

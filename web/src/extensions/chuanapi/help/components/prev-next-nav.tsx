@@ -42,7 +42,7 @@ export function PrevNextNav({ slug }: { slug: string }) {
         >
           <span className='text-muted-foreground flex items-center gap-1 text-xs'>
             <ArrowLeft className='size-3.5 transition-transform group-hover:-translate-x-0.5' />
-            {t('Previous')}
+            {t('Previous page')}
           </span>
           <span className='text-foreground text-sm font-medium'>
             {previous.title}
@@ -61,7 +61,7 @@ export function PrevNextNav({ slug }: { slug: string }) {
           )}
         >
           <span className='text-muted-foreground flex items-center justify-end gap-1 text-xs'>
-            {t('Next')}
+            {t('Next page')}
             <ArrowRight className='size-3.5 transition-transform group-hover:translate-x-0.5' />
           </span>
           <span className='text-foreground text-sm font-medium'>

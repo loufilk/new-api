@@ -116,7 +116,7 @@ export const INVOICE_TEXT_KEYS = [
   'Rejected',
   'Cancelled',
   'No applications found',
-  'Application',
+  'Application #{{id}}',
   'Details',
   'Application details',
   'Submitted at',

@@ -3,6 +3,8 @@ import {
   type CHANNEL_TYPES,
 } from '@/features/channels/constants'
 
+import type { PartnerApplicationStatus } from './types'
+
 // Channel labels and ordering are shared; the partner API persists stable string
 // IDs, not channel numbers. Only explicitly supported options may be submitted.
 const platformByChannel = {
@@ -98,6 +100,24 @@ export function platformTitle(
   t: (key: string) => string
 ) {
   return t(platformLabels.get(platform) ?? 'Other')
+}
+
+export function applicationStatusTitle(
+  status: PartnerApplicationStatus,
+  t: (key: string) => string
+): string {
+  switch (status) {
+    case 'submitted':
+      return t('Submitted')
+    case 'reviewing':
+      return t('Reviewing')
+    case 'approved':
+      return t('Approved')
+    case 'rejected':
+      return t('Rejected')
+    case 'cancelled':
+      return t('Cancelled')
+  }
 }
 
 export function contactTitle(

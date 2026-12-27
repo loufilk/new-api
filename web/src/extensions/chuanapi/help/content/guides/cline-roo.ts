@@ -31,7 +31,7 @@ export const clineRoo: GuideDoc = {
 
 ## 前置条件
 
-- 已在 [控制台 → API 令牌](/keys) 创建令牌，账户余额充足。
+- 已在 [控制台 → API 密钥](/keys) 创建密钥，账户余额充足。
 - VS Code 已安装 Cline 或 Roo Code 扩展。
 
 ## 配置步骤
@@ -39,7 +39,7 @@ export const clineRoo: GuideDoc = {
 1. 打开扩展面板右上角的设置。
 2. **API Provider** 选择 \`OpenAI Compatible\`。不要选 Anthropic 或 OpenAI 官方选项，那两个会走各自的固定域名。
 3. **Base URL** 填 \`{{BASE_URL}}/v1\`。
-4. **API Key** 填控制台创建的令牌。
+4. **API Key** 填控制台创建的密钥。
 5. **Model ID**：用同一把密钥查询 \`GET /v1/models\`，手动填入支持工具调用的模型 ID。
 6. 如果设置里有 \`Function Calling\` 或 \`Tool Use\` 开关，保持开启。
 

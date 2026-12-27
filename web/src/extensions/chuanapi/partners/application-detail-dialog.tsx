@@ -10,7 +10,6 @@ import {
   sideDrawerHeaderClassName,
 } from '@/components/drawer-layout'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -32,26 +31,8 @@ import {
   privateRead,
   reviewPartnerApplication,
 } from './api'
-import { contactTitle, platformTitle } from './catalog'
-import type { PartnerApplicationStatus } from './types'
-
-function statusTitle(
-  status: PartnerApplicationStatus,
-  t: (key: string) => string
-) {
-  switch (status) {
-    case 'submitted':
-      return t('Submitted')
-    case 'reviewing':
-      return t('Reviewing')
-    case 'approved':
-      return t('Approved')
-    case 'rejected':
-      return t('Rejected')
-    case 'cancelled':
-      return t('Cancelled')
-  }
-}
+import { ApplicationStatus } from './application-status'
+import { applicationStatusTitle, contactTitle, platformTitle } from './catalog'
 
 export function PartnerApplicationDetailDialog(props: {
   id: number | null
@@ -166,13 +147,7 @@ export function PartnerApplicationDetailDialog(props: {
           {application && (
             <div className='flex flex-col gap-5'>
               <div className='flex flex-wrap items-center justify-between gap-2'>
-                <Badge
-                  variant={
-                    application.status === 'approved' ? 'default' : 'warning'
-                  }
-                >
-                  {statusTitle(application.status, t)}
-                </Badge>
+                <ApplicationStatus status={application.status} />
                 <span className='text-muted-foreground text-sm'>
                   {t('User ID')}: {application.user_id} ·{' '}
                   {formatTimestamp(application.created_at)}
@@ -265,7 +240,9 @@ export function PartnerApplicationDetailDialog(props: {
                   <ol className='flex flex-col gap-2'>
                     {application.events.map((event) => (
                       <li key={event.id} className='border-s-2 ps-3 text-sm'>
-                        <span>{statusTitle(event.to_status, t)}</span>
+                        <span>
+                          {applicationStatusTitle(event.to_status, t)}
+                        </span>
                         <span className='text-muted-foreground ms-2 text-xs'>
                           {formatTimestamp(event.created_at)} · {t('User ID')}{' '}
                           {event.actor_id}

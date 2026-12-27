@@ -20,13 +20,19 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
 import { Dialog } from '@/components/dialog'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
+import { StatusBadge, type StatusVariant } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
 import { useRequestId } from '@/features/agent-platform/hooks/use-request-id'
 
 import { ActionForm, type ActionField } from './components/action-form'
@@ -162,6 +168,117 @@ const actionFields: Record<string, ActionField[]> = {
   ],
 }
 
+const agentStatusVariants: Record<string, StatusVariant> = {
+  active: 'success',
+  paused: 'warning',
+  cancelled: 'neutral',
+}
+
+function AgentRow(props: {
+  agent: SimpleAgentRow
+  onDetails: () => void
+  onCodes: () => void
+  onAction: (action: string) => void
+}) {
+  const { t } = useTranslation()
+  const agent = props.agent
+  const statusLabels: Record<string, string> = {
+    active: t('Active'),
+    paused: t('Paused'),
+    cancelled: t('Cancelled'),
+  }
+  const figures = [
+    { label: t('Agent balance'), value: formatQuota(agent.available_quota) },
+    {
+      label: t('Available credit'),
+      value: formatAgentCash(agent.available_credit_quota),
+    },
+    { label: t('Amount due'), value: formatAgentCash(agent.amount_due_quota) },
+  ]
+  return (
+    <div className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 rounded-lg border p-3 @3xl:grid-cols-[minmax(0,1fr)_auto_auto]'>
+      <div className='min-w-0'>
+        <div className='truncate font-medium'>{agent.username}</div>
+        <div className='text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs'>
+          <StatusBadge
+            label={statusLabels[agent.status] ?? agent.status}
+            variant={agentStatusVariants[agent.status] ?? 'neutral'}
+            size='sm'
+            copyable={false}
+            className='-ml-1.5'
+          />
+          {agent.inactive && <span>{t('Inactive')}</span>}
+        </div>
+      </div>
+      <dl className='order-1 col-span-full grid grid-cols-3 gap-3 @3xl:order-none @3xl:col-span-1 @3xl:w-96'>
+        {figures.map((figure) => (
+          <div key={figure.label} className='min-w-0'>
+            <dt className='text-muted-foreground truncate text-xs'>
+              {figure.label}
+            </dt>
+            <dd className='mt-0.5 text-sm font-medium break-words tabular-nums'>
+              {figure.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className='flex items-center gap-2'>
+        <Button size='sm' variant='outline' onClick={props.onDetails}>
+          {t('Fund details')}
+        </Button>
+        <Button size='sm' variant='outline' onClick={props.onCodes}>
+          {t('Codes')}
+        </Button>
+        <DataTableRowActionMenu ariaLabel={t('Open menu')} modal={false}>
+          <DropdownMenuItem onClick={() => props.onAction('adjust')}>
+            {t('Adjust')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => props.onAction('credit')}>
+            {t('Credit limit')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => props.onAction('repay')}>
+            {t('Repayment')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => props.onAction('withdrawal')}>
+            {t('Record withdrawal')}
+          </DropdownMenuItem>
+          {agent.status !== 'active' && (
+            <DropdownMenuItem onClick={() => props.onAction('exit')}>
+              {t('Settle remaining balance')}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() =>
+              props.onAction(agent.status === 'active' ? 'pause' : 'resume')
+            }
+          >
+            {agent.status === 'active' ? t('Pause') : t('Resume')}
+          </DropdownMenuItem>
+          {agent.status === 'paused' && (
+            <DropdownMenuItem
+              className='text-destructive focus:text-destructive'
+              onClick={() => props.onAction('cancel')}
+            >
+              {t('Cancel agent')}
+            </DropdownMenuItem>
+          )}
+        </DataTableRowActionMenu>
+      </div>
+      {agent.overdue_quota > 0 && (
+        <p
+          role='status'
+          className='text-destructive order-2 col-span-full text-xs'
+        >
+          {t('Overdue amount: {{amount}}. Please repay or contact support.', {
+            amount: formatAgentCash(agent.overdue_quota),
+          })}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function SimpleAgentFinance() {
   const { t } = useTranslation()
   const client = useQueryClient()
@@ -236,7 +353,7 @@ export function SimpleAgentFinance() {
               <CardHeader>
                 <CardTitle>{t('Agents')}</CardTitle>
               </CardHeader>
-              <CardContent className='flex flex-col gap-3'>
+              <CardContent className='@container flex flex-col gap-3'>
                 {!agents.length ? (
                   <EmptyState
                     title={t('No agents found')}
@@ -244,136 +361,16 @@ export function SimpleAgentFinance() {
                   />
                 ) : (
                   agents.map((agent) => (
-                    <div
+                    <AgentRow
                       key={agent.agent_user_id}
-                      className='flex flex-wrap items-center gap-3 rounded-lg border p-3'
-                    >
-                      <div className='min-w-44 flex-1'>
-                        <div className='font-medium'>{agent.username}</div>
-                        <div className='text-muted-foreground text-xs'>
-                          {{
-                            active: t('Active'),
-                            paused: t('Paused'),
-                            cancelled: t('Cancelled'),
-                          }[agent.status] ?? agent.status}
-                          {agent.inactive ? ` · ${t('Inactive')}` : ''}
-                        </div>
-                      </div>
-                      <div className='text-xs'>
-                        <div>
-                          {t('Agent balance')}:{' '}
-                          {formatQuota(agent.available_quota)}
-                        </div>
-                        <div>
-                          {t('Available credit')}:{' '}
-                          {formatAgentCash(agent.available_credit_quota)}
-                        </div>
-                        <div>
-                          {t('Amount due')}:{' '}
-                          {formatAgentCash(agent.amount_due_quota)}
-                        </div>
-                        {agent.overdue_quota > 0 && (
-                          <p role='status' className='text-destructive'>
-                            {t(
-                              'Overdue amount: {{amount}}. Please repay or contact support.',
-                              { amount: formatAgentCash(agent.overdue_quota) }
-                            )}
-                          </p>
-                        )}
-                      </div>
-                      <div className='flex flex-wrap gap-2'>
-                        <Button
-                          size='sm'
-                          variant='outline'
-                          onClick={() => setDetailsAgentId(agent.agent_user_id)}
-                        >
-                          {t('Fund details')}
-                        </Button>
-                        <Button
-                          size='sm'
-                          variant='outline'
-                          onClick={() => {
-                            setSelected(agent)
-                            setAction(
-                              agent.status === 'active' ? 'pause' : 'resume'
-                            )
-                          }}
-                        >
-                          {agent.status === 'active' ? t('Pause') : t('Resume')}
-                        </Button>
-                        <Button
-                          size='sm'
-                          variant='outline'
-                          onClick={() => {
-                            setSelected(agent)
-                            setAction('adjust')
-                          }}
-                        >
-                          {t('Adjust')}
-                        </Button>
-                        <Button
-                          size='sm'
-                          variant='outline'
-                          onClick={() => {
-                            setSelected(agent)
-                            setAction('credit')
-                          }}
-                        >
-                          {t('Credit limit')}
-                        </Button>
-                        <Button
-                          size='sm'
-                          variant='outline'
-                          onClick={() => {
-                            setSelected(agent)
-                            setAction('repay')
-                          }}
-                        >
-                          {t('Repayment')}
-                        </Button>
-                        <Button
-                          size='sm'
-                          variant='outline'
-                          onClick={() => setRecordsAgent(agent.agent_user_id)}
-                        >
-                          {t('Codes')}
-                        </Button>
-                        <Button
-                          size='sm'
-                          variant='outline'
-                          onClick={() => {
-                            setSelected(agent)
-                            setAction('withdrawal')
-                          }}
-                        >
-                          {t('Record withdrawal')}
-                        </Button>
-                        {agent.status === 'paused' && (
-                          <Button
-                            size='sm'
-                            variant='outline'
-                            onClick={() => {
-                              setSelected(agent)
-                              setAction('cancel')
-                            }}
-                          >
-                            {t('Cancel agent')}
-                          </Button>
-                        )}
-                        {agent.status !== 'active' && (
-                          <Button
-                            size='sm'
-                            variant='outline'
-                            onClick={() => {
-                              setSelected(agent)
-                              setAction('exit')
-                            }}
-                          >
-                            {t('Settle remaining balance')}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
+                      agent={agent}
+                      onDetails={() => setDetailsAgentId(agent.agent_user_id)}
+                      onCodes={() => setRecordsAgent(agent.agent_user_id)}
+                      onAction={(next) => {
+                        setSelected(agent)
+                        setAction(next)
+                      }}
+                    />
                   ))
                 )}
                 {(query.data.total > 0 || page > 1) && (

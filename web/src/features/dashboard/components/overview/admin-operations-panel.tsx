@@ -46,7 +46,7 @@ function Figure(props: { label: string; value: ReactNode; note: ReactNode }) {
   return (
     <div className='bg-card min-w-0 px-4 py-3.5 max-lg:last:col-span-2'>
       <dt className='text-muted-foreground truncate text-xs'>{props.label}</dt>
-      <dd className='mt-1 truncate text-xl font-semibold tabular-nums'>
+      <dd className='mt-1 truncate text-lg font-semibold tabular-nums sm:text-xl'>
         {props.value}
       </dd>
       {props.note != null && (
@@ -227,7 +227,7 @@ export function AdminOperationsPanel() {
               : data.top_ups.map((topUp) => (
                   <span
                     key={`${topUp.currency}-${topUp.exponent}`}
-                    className='mb-1 block break-words whitespace-normal last:mb-0'
+                    className='mb-1 block last:mb-0'
                   >
                     {topUp.currency
                       ? formatMinorMoney(
@@ -237,7 +237,7 @@ export function AdminOperationsPanel() {
                           locale
                         )
                       : '—'}
-                    <span className='text-muted-foreground block text-xs font-normal'>
+                    <span className='text-muted-foreground mt-1 block text-xs font-normal'>
                       {t('{{count}} orders', { count: topUp.orders })}
                     </span>
                   </span>

@@ -30,7 +30,7 @@ Codex CLI 支持自定义 model provider。把 base_url 指向本站即可，其
 
 ## 前置条件
 
-- 已在 [控制台 → API 令牌](/keys) 创建令牌并写入环境变量 \`WANCHUAN_API_KEY\`。
+- 已在 [控制台 → API 密钥](/keys) 创建密钥并写入环境变量 \`WANCHUAN_API_KEY\`。
 - 本机已安装 Codex CLI，且存在 \`~/.codex\` 目录。
 
 ## 配置步骤

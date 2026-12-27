@@ -158,7 +158,7 @@ describe('PluginCard layout', () => {
   test('given a plugin, the footer pins the enabled toggle at the card bottom', () => {
     render(<PluginCardHarness item={makeItem()} />)
 
-    const label = screen.getByText('Enabled')
+    const label = screen.getByText('Enable')
     const footer = label.parentElement
     expect(footer).toHaveClass('mt-auto')
     expect(screen.getByText('enabled-switch')).toBeInTheDocument()

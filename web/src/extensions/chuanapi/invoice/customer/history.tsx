@@ -117,7 +117,7 @@ export function InvoiceHistory(props: {
                   <div className='min-w-0 space-y-1'>
                     <div className='flex flex-wrap items-center gap-2'>
                       <span className='font-medium'>
-                        {text('Application')} #{entry.id}
+                        {text('Application #{{id}}', { id: entry.id })}
                       </span>
                       <StatusBadge
                         label={text(applicationStatusLabel(entry))}

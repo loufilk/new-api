@@ -67,7 +67,7 @@ async function setup() {
     </QueryClientProvider>
   )
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
   )
   fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
     target: { value: 'customer' },
@@ -90,7 +90,7 @@ it('admin creates ordinary codes directly and cannot duplicate a pending submiss
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
     target: { value: '3' },
   })
-  await userEvent.dblClick(screen.getByRole('button', { name: 'Save changes' }))
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Create' }))
   await waitFor(() => expect(post).toHaveBeenCalledOnce())
   expect(post).toHaveBeenCalledWith(
     '/api/redemption/',
@@ -136,10 +136,10 @@ it('failed creation keeps the form open and does not export codes', async () => 
     .spyOn(api, 'post')
     .mockResolvedValue({ data: { success: false, message: 'Create failed' } })
   const { close } = await setup()
-  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Create' }))
   await waitFor(() => expect(post).toHaveBeenCalledOnce())
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
   )
   expect(close).not.toHaveBeenCalled()
   expect(
@@ -155,10 +155,10 @@ it.each([false, true])(
       .mockRejectedValueOnce(new Error('Network unavailable'))
       .mockResolvedValueOnce({ data: { success: true, data: ['issued-code'] } })
     await setup()
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(post).toHaveBeenCalledOnce())
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
     )
     const initial = post.mock.calls[0][1] as { request_id: string }
     expect(initial.request_id).toEqual(expect.any(String))
@@ -167,7 +167,7 @@ it.each([false, true])(
         target: { value: 'revised batch' },
       })
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
     const retried = post.mock.calls[1][1] as { request_id: string }
     if (changed) expect(retried.request_id).not.toBe(initial.request_id)

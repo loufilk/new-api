@@ -77,6 +77,28 @@ function agentSidebarWrapper(props: { children: ReactNode }) {
   )
 }
 
+it.each([
+  ['/dashboard/models', '/dashboard/models'],
+  ['/dashboard/flow', '/dashboard/models'],
+  ['/dashboard/users', '/dashboard/models'],
+  ['/dashboard/overview', '/dashboard/overview'],
+  ['/model-management/vendors', '/model-management/metadata'],
+  ['/model-management/deployments', '/model-management/metadata'],
+])('%s highlights exactly one sidebar entry', (href, expected) => {
+  useAuthStore.getState().auth.setUser({
+    id: 1,
+    username: 'operator',
+    role: ROLE.SUPER_ADMIN,
+  })
+  const view = renderHook(() => useSidebarData(), {
+    wrapper: agentSidebarWrapper,
+  })
+  const active = view.result.current.navGroups
+    .flatMap((group) => group.items)
+    .filter((item) => checkIsActive(href, item))
+  expect(active.map((item) => 'url' in item && item.url)).toEqual([expected])
+})
+
 it('root uses one agent management entry while only agents see the sales workspace', () => {
   for (const role of [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.USER]) {
     useAuthStore.getState().auth.setUser({

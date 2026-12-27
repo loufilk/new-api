@@ -321,7 +321,7 @@ export function UsdtRecharge({
                     : t('Not available')}
                 </dd>
                 <dt>{t('Recharge principal (CNY)')}</dt>
-                <dd>CNY {order.amount}</dd>
+                <dd>¥{order.amount}</dd>
                 <dt>{t('Wallet credit (principal)')}</dt>
                 <dd>
                   {order.wallet_credit
@@ -485,7 +485,7 @@ export function UsdtRecharge({
                 </AlertDescription>
               </Alert>
               <p className='text-sm'>
-                {networkNames[attempt.network]} · CNY {attempt.amount}
+                {networkNames[attempt.network]} · ¥{attempt.amount}
               </p>
               <p className='font-mono text-xs break-all'>
                 {attempt.idempotency_key}
@@ -650,7 +650,7 @@ export function UsdtRecharge({
                       }}
                     >
                       <span className='min-w-0 break-words'>
-                        {networkNames[item.network]} · CNY {item.amount}
+                        {networkNames[item.network]} · ¥{item.amount}
                       </span>
                       <span className='shrink-0 text-xs'>
                         {statusLabel(item.status)}

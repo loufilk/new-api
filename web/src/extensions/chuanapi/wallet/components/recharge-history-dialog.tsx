@@ -396,7 +396,7 @@ function RechargeHistory(props: RechargeHistoryProps) {
               <PaginationContent>
                 <PaginationItem>
                   <PaginationPrevious
-                    text={t('Previous')}
+                    text={t('Previous page')}
                     aria-label={t('Go to previous page')}
                     href='#'
                     aria-disabled={page <= 1}
@@ -413,7 +413,7 @@ function RechargeHistory(props: RechargeHistoryProps) {
                 </PaginationItem>
                 <PaginationItem>
                   <PaginationNext
-                    text={t('Next')}
+                    text={t('Next page')}
                     aria-label={t('Go to next page')}
                     href='#'
                     aria-disabled={page >= totalPages}

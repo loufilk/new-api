@@ -317,7 +317,7 @@ describe('create access token dialog', () => {
     await verifyPassword(user)
 
     const shown = await screen.findByRole('dialog', { name: 'Access tokens' })
-    expect(within(shown).getByLabelText('Token')).toHaveValue(token)
+    expect(within(shown).getByLabelText('Access Token')).toHaveValue(token)
     expect(
       screen.queryByRole('dialog', { name: 'Create access token' })
     ).not.toBeInTheDocument()

@@ -304,7 +304,7 @@ describe('metadata sync preview', () => {
     expect(screen.getByText('20 selected models')).toBeVisible()
     await user.click(screen.getByRole('checkbox', { name: 'Select z-sync-01' }))
     expect(pageSelection).toBePartiallyChecked()
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
     expect(screen.getByText('z-sync-21')).toBeVisible()
     expect(screen.getByText('Not found upstream')).toBeVisible()
     for (const item of skipped) {
@@ -684,7 +684,7 @@ describe('metadata sync preview', () => {
         'No models can be synced with the current filters. Adjust the search or sync scope.'
       )
     ).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
     expect(screen.getByText('2 / 2')).toBeVisible()
     await user.click(
       screen.getByRole('checkbox', { name: 'Only show syncable models' })

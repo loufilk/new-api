@@ -40,7 +40,7 @@ export function SimpleRecordPager(props: {
           disabled={props.page <= 1}
           onClick={() => props.onChange(Math.max(1, props.page - 1))}
         >
-          {t('Previous')}
+          {t('Previous page')}
         </Button>
         <Button
           size='sm'
@@ -48,7 +48,7 @@ export function SimpleRecordPager(props: {
           disabled={props.page >= pages}
           onClick={() => props.onChange(props.page + 1)}
         >
-          {t('Next')}
+          {t('Next page')}
         </Button>
       </div>
     </div>

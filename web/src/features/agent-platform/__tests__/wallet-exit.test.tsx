@@ -61,8 +61,9 @@ test('wallet-funded exit defaults to original wallet and rejects a cash refund',
       <SimpleAgentFinance />
     </QueryClientProvider>
   )
+  fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Settle remaining balance' })
+    await screen.findByRole('menuitem', { name: 'Settle remaining balance' })
   )
   fireEvent.change(screen.getByRole('textbox', { name: 'Amount ($)' }), {
     target: { value: '1' },

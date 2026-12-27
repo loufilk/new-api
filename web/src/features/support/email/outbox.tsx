@@ -206,7 +206,7 @@ export function SupportEmailOutbox(props: { userId: number }) {
               disabled={page <= 1 || mutation.isPending}
               onClick={() => setPage((value) => Math.max(1, value - 1))}
             >
-              {t('Previous')}
+              {t('Previous page')}
             </Button>
             <span className='text-muted-foreground text-sm'>
               {t('Page {{page}} of {{total}}', { page, total: totalPages })}
@@ -216,7 +216,7 @@ export function SupportEmailOutbox(props: { userId: number }) {
               disabled={page >= totalPages || mutation.isPending}
               onClick={() => setPage((value) => value + 1)}
             >
-              {t('Next')}
+              {t('Next page')}
             </Button>
           </div>
         )}

@@ -253,6 +253,7 @@ export interface ProcessedChartData {
 export interface ProcessedUserChartData {
   spec_user_rank: VChartSpec
   spec_user_trend: VChartSpec
+  totalQuotaDisplay: string
 }
 
 // ============================================================================

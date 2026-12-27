@@ -127,6 +127,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
           {
             title: t('Dashboard'),
             url: '/dashboard/models',
+            activeUrls: ['/dashboard/flow', '/dashboard/users'],
             icon: LayoutDashboard,
           },
         ],
@@ -205,6 +206,10 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
           {
             title: t('Models'),
             url: '/model-management/metadata',
+            activeUrls: [
+              '/model-management/vendors',
+              '/model-management/deployments',
+            ],
             icon: Box,
           },
           {

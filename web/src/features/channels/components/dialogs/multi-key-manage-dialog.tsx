@@ -536,7 +536,7 @@ export function MultiKeyManageDialog({
                   onClick={() => handlePageChange(currentPage - 1)}
                   disabled={currentPage === 1 || isLoading}
                 >
-                  {t('Previous')}
+                  {t('Previous page')}
                 </Button>
                 <Button
                   variant='outline'
@@ -544,7 +544,7 @@ export function MultiKeyManageDialog({
                   onClick={() => handlePageChange(currentPage + 1)}
                   disabled={currentPage >= totalPages || isLoading}
                 >
-                  {t('Next')}
+                  {t('Next page')}
                 </Button>
               </div>
             </div>

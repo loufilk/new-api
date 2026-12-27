@@ -116,6 +116,7 @@ export function UsersMutateDrawer({
 }: UsersMutateDrawerProps) {
   const { t } = useTranslation()
   const isUpdate = !!currentRow
+  const submitLabel = isUpdate ? t('Save changes') : t('Create')
   const { triggerRefresh, requestVerification } = useUsers()
   const currentUser = useAuthStore((s) => s.auth.user)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -306,9 +307,7 @@ export function UsersMutateDrawer({
           className={sideDrawerContentClassName('sm:max-w-[600px]')}
         >
           <SheetHeader className={sideDrawerHeaderClassName()}>
-            <SheetTitle>
-              {isUpdate ? t('Update') : t('Create')} {t('User')}
-            </SheetTitle>
+            <SheetTitle>{isUpdate ? t('Edit User') : t('Add User')}</SheetTitle>
             <SheetDescription>
               {isUpdate
                 ? t('Update the user by providing necessary info.')
@@ -624,7 +623,7 @@ export function UsersMutateDrawer({
               {t('Close')}
             </SheetClose>
             <Button form='user-form' type='submit' disabled={isSubmitting}>
-              {isSubmitting ? t('Saving...') : t('Save changes')}
+              {isSubmitting ? t('Saving...') : submitLabel}
             </Button>
           </SheetFooter>
         </SheetContent>

@@ -20,6 +20,8 @@ import type { TFunction } from 'i18next'
 
 import type { NavGroup, NavItem } from '../types'
 
+const SUPPORT_URLS = new Set(['/support'])
+
 const CUSTOMER_URLS = new Set([
   '/users',
   '/redemption-codes',
@@ -55,6 +57,7 @@ function hasUrl(item: NavItem, urls: ReadonlySet<string>): boolean {
  * Administrators run the site from this sidebar, so management comes before
  * their own wallet and playground. The single `admin` group is split by task;
  * entries without a known home (new or extension items) stay in the first one.
+ * Support tickets are customer work for them, so they join the customer entries.
  *
  * This only arranges already authorized entries. Visibility and role checks
  * have been applied by the caller.
@@ -63,9 +66,22 @@ export function arrangeAdminNavigation(
   groups: NavGroup[],
   t: TFunction
 ): NavGroup[] {
+  const hasAdminGroup = groups.some((group) => group.id === 'admin')
+  const support = groups
+    .filter((group) => hasAdminGroup && group.id === 'personal')
+    .flatMap((group) =>
+      group.items.filter((item) => hasUrl(item, SUPPORT_URLS))
+    )
   const arranged = groups.flatMap((group) => {
+    if (group.id === 'personal' && support.length > 0) {
+      const items = group.items.filter((item) => !support.includes(item))
+      return items.length > 0 ? [{ ...group, items }] : []
+    }
     if (group.id !== 'admin') return [group]
-    const customers = group.items.filter((item) => hasUrl(item, CUSTOMER_URLS))
+    const customers = [
+      ...group.items.filter((item) => hasUrl(item, CUSTOMER_URLS)),
+      ...support,
+    ]
     const system = group.items.filter((item) => hasUrl(item, SYSTEM_URLS))
     const upstream = group.items.filter(
       (item) => !customers.includes(item) && !system.includes(item)

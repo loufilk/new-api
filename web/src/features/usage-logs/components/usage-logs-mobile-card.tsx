@@ -121,6 +121,18 @@ function CompactCell<TData extends object>({
   )
 }
 
+/** The status sits in a card corner and must always be readable in full. */
+function StatusCell<TData extends object>(props: {
+  cell?: Cell<TData, unknown>
+}) {
+  return (
+    <CompactCell
+      cell={props.cell}
+      className='shrink-0 overflow-visible text-right [&_span]:max-w-none'
+    />
+  )
+}
+
 function SummaryField<TData extends object>({
   label,
   cell,
@@ -168,7 +180,7 @@ function TaskLogsCard<TData extends object>({
     <div className='space-y-2.5'>
       <div className='flex min-w-0 items-start justify-between gap-3'>
         <CompactCell cell={taskIdCell} className='flex-1' />
-        <CompactCell cell={statusCell} className='shrink-0 text-right' />
+        <StatusCell cell={statusCell} />
       </div>
 
       <div className='grid grid-cols-2 gap-1.5'>
