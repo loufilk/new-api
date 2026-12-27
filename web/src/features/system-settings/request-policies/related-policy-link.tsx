@@ -39,7 +39,7 @@ export function RelatedPolicyLink(props: { section: 'routing' | 'health' }) {
       to='/system-settings/$area/$section'
       params={{ area: 'request-policies', section: props.section }}
     >
-      {t('Request policies')}
+      {t('Retries & auto-disable')}
     </Link>
   )
 }

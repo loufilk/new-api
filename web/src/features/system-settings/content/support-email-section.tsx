@@ -53,6 +53,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { useResetForm } from '../hooks/use-reset-form'
 
 export function SupportEmailSection() {
@@ -178,60 +179,66 @@ function SupportEmailSettingsForm(props: {
               />
             )}
           />
-          <FormField
+          <SettingsWhenOn
             control={form.control}
-            name='recipients'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t('Administrator notification addresses')}
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    placeholder='support@example.com; admin@example.com'
-                    disabled={pending}
-                    autoComplete='off'
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name='siteOrigin'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Trusted site origin')}</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    placeholder='https://api.example.com'
-                    disabled={pending}
-                    autoComplete='off'
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <p className='text-muted-foreground text-sm'>
-            {t(
-              'Up to five addresses, separated by commas or semicolons. Each recipient receives a separate email.'
-            )}
-          </p>
+            name='enabled'
+            fields={['recipients', 'siteOrigin']}
+          >
+            <FormField
+              control={form.control}
+              name='recipients'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {t('Administrator notification addresses')}
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      placeholder='support@example.com; admin@example.com'
+                      disabled={pending}
+                      autoComplete='off'
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name='siteOrigin'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Trusted site origin')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      placeholder='https://api.example.com'
+                      disabled={pending}
+                      autoComplete='off'
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Up to five addresses, separated by commas or semicolons. Each recipient receives a separate email.'
+              )}
+            </p>
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Delivery is rate limited and retried with a limit. Pending notifications expire after seven days. Security emails are unaffected.'
+              )}
+            </p>
+          </SettingsWhenOn>
           <p role='status' className='text-sm'>
             {deliveryStatus}
           </p>
           <p className='text-muted-foreground text-sm'>
             {t(
               'Disabling notifications cancels queued mail. Changing recipients or the site origin cancels old queued mail instead of redirecting it. Already dispatched mail cannot be recalled.'
-            )}
-          </p>
-          <p className='text-muted-foreground text-sm'>
-            {t(
-              'Delivery is rate limited and retried with a limit. Pending notifications expire after seven days. Security emails are unaffected.'
             )}
           </p>
           <p className='text-muted-foreground text-sm'>

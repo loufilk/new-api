@@ -56,33 +56,31 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.clear())
 })
 
-test('toggling the dashboard enables and disables its refresh and granularity controls', async () => {
+test('the refresh and granularity settings only show while the dashboard is on', async () => {
   const user = userEvent.setup()
   renderDashboard({
     DataExportEnabled: false,
     DataExportInterval: 5,
     DataExportDefaultTime: 'hour',
   })
-  const toggle = screen.getByRole('switch', { name: 'Enable Data Dashboard' })
-  const interval = screen.getByRole('spinbutton', {
-    name: 'Refresh interval (minutes)',
-  })
-  const granularity = screen.getByRole('combobox', {
-    name: 'Default time granularity',
-  })
+  const toggle = screen.getByRole('switch', { name: 'Enable dashboard' })
+  const interval = () =>
+    screen.queryByRole('spinbutton', { name: 'Refresh interval (minutes)' })
+  const granularity = () =>
+    screen.queryByRole('combobox', { name: 'Default time granularity' })
   expect(toggle).not.toBeChecked()
-  expect(interval).toBeDisabled()
-  expect(granularity).toBeDisabled()
+  expect(interval()).not.toBeInTheDocument()
+  expect(granularity()).not.toBeInTheDocument()
 
   await user.click(toggle)
   expect(toggle).toBeChecked()
-  expect(interval).toBeEnabled()
-  expect(granularity).toBeEnabled()
+  expect(interval()).toHaveValue(5)
+  expect(granularity()).toBeEnabled()
 
   await user.click(toggle)
   expect(toggle).not.toBeChecked()
-  expect(interval).toBeDisabled()
-  expect(granularity).toBeDisabled()
+  expect(interval()).not.toBeInTheDocument()
+  expect(granularity()).not.toBeInTheDocument()
 })
 
 test('refreshed values reach untouched settings and keep the ones being edited', async () => {
@@ -92,14 +90,11 @@ test('refreshed values reach untouched settings and keep the ones being edited',
     DataExportInterval: 5,
     DataExportDefaultTime: 'hour',
   })
-  const interval = screen.getByRole('spinbutton', {
-    name: 'Refresh interval (minutes)',
-  })
-  fireEvent.change(interval, { target: { value: '30' } })
-  await user.click(
-    screen.getByRole('switch', { name: 'Enable Data Dashboard' })
-  )
-  expect(interval).toBeDisabled()
+  const interval = () =>
+    screen.getByRole('spinbutton', { name: 'Refresh interval (minutes)' })
+  const toggle = screen.getByRole('switch', { name: 'Enable dashboard' })
+  fireEvent.change(interval(), { target: { value: '30' } })
+  await user.click(toggle)
 
   view.rerender(
     <DashboardSection
@@ -111,13 +106,12 @@ test('refreshed values reach untouched settings and keep the ones being edited',
     />
   )
 
+  expect(toggle).not.toBeChecked()
+  await user.click(toggle)
   await waitFor(() => {
     expect(
       screen.getByRole('combobox', { name: 'Default time granularity' })
     ).toHaveTextContent('Week')
   })
-  expect(
-    screen.getByRole('switch', { name: 'Enable Data Dashboard' })
-  ).not.toBeChecked()
-  expect(interval).toHaveValue(30)
+  expect(interval()).toHaveValue(30)
 })

@@ -39,6 +39,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { removeTrailingSlash } from './utils'
@@ -135,53 +136,59 @@ export function WorkerSettingsSection({
             )}
           />
 
-          <FormField
+          <SettingsWhenOn
             control={form.control}
-            name='WorkerValidKey'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Worker Access Key')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='password'
-                    placeholder={t('Enter new key to update')}
-                    autoComplete='new-password'
-                    {...field}
-                    onChange={(event) => field.onChange(event.target.value)}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Used to authenticate with the worker. Leave blank to keep the existing secret.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name='WorkerAllowHttpImageRequestEnabled'
-            render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Allow HTTP image requests')}</FormLabel>
+            name='WorkerUrl'
+            fields={['WorkerValidKey', 'WorkerAllowHttpImageRequestEnabled']}
+          >
+            <FormField
+              control={form.control}
+              name='WorkerValidKey'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Worker Access Key')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='password'
+                      placeholder={t('Enter new key to update')}
+                      autoComplete='new-password'
+                      {...field}
+                      onChange={(event) => field.onChange(event.target.value)}
+                    />
+                  </FormControl>
                   <FormDescription>
                     {t(
-                      'Enable when proxying workers that fetch images over HTTP.'
+                      'Used to authenticate with the worker. Leave blank to keep the existing secret.'
                     )}
                   </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
-            )}
-          />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='WorkerAllowHttpImageRequestEnabled'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Allow HTTP image requests')}</FormLabel>
+                    <FormDescription>
+                      {t(
+                        'Enable when proxying workers that fetch images over HTTP.'
+                      )}
+                    </FormDescription>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
+              )}
+            />
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
     </SettingsSection>

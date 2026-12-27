@@ -137,7 +137,7 @@ test('fund details refreshes the selected agent data without making a write', as
 test.each([
   ['Open agent', 'Open agent'],
   ['Payment channel fees', 'Payment channel fees'],
-  ['Record user withdrawal', 'Record agent finance action'],
+  ['Record user withdrawal', 'Record withdrawal'],
   ['All financial history', 'All financial history'],
 ])(
   '%s can be opened, dismissed and reopened without a financial mutation',

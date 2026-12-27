@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useLocation } from '@tanstack/react-router'
 
 import { SupportCenter } from '@/features/support'
 import { supportTicketSearch } from '@/features/support/email/schema'
@@ -29,9 +29,21 @@ export const Route = createFileRoute('/_authenticated/support/')({
 function SupportRoute() {
   const search = supportTicketSearch(Route.useSearch())
   const navigate = Route.useNavigate()
+  const draft = useLocation({
+    select: (location) => location.state.supportTicketDraft,
+  })
   return (
     <SupportCenter
       ticketId={search.ticket}
+      draft={draft}
+      onDraftClosed={() => {
+        // Otherwise reloading the page would open the form again.
+        void navigate({
+          search: true,
+          replace: true,
+          state: { supportTicketDraft: undefined },
+        })
+      }}
       onTicketSelect={(ticket) => {
         void navigate({ search: { ticket } })
       }}

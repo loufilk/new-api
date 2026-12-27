@@ -68,6 +68,7 @@ import {
   supportTicketStatusLabel,
   supportTicketStatusVariant,
 } from './lib/status'
+import type { SupportTicketDraft } from './lib/ticket-draft'
 import type { SupportTicketListData, SupportTicketStatus } from './types'
 
 const PAGE_SIZE = 20
@@ -94,7 +95,13 @@ const supportRefreshOptions = {
 } as const
 
 export function SupportCenter(
-  props: { ticketId?: number; onTicketSelect?: (ticketId: number) => void } = {}
+  props: {
+    ticketId?: number
+    onTicketSelect?: (ticketId: number) => void
+    /** Opens a new ticket with this text. */
+    draft?: SupportTicketDraft
+    onDraftClosed?: () => void
+  } = {}
 ) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -116,7 +123,7 @@ export function SupportCenter(
     if (props.onTicketSelect) props.onTicketSelect(ticketId)
     else setLocalSelection(ticketId)
   }
-  const [createOpen, setCreateOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(!admin && Boolean(props.draft))
   const statusOptions = [
     { value: 'all', label: t('All statuses') },
     ...(['processing', 'awaiting_user', 'resolved'] as const).map((status) => ({
@@ -617,7 +624,11 @@ export function SupportCenter(
 
       <CreateTicketDialog
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open)
+          if (!open && props.draft) props.onDraftClosed?.()
+        }}
+        draft={props.draft}
         pending={createMutation.isPending}
         onSubmit={(values) =>
           createMutation.mutateAsync(values).then(() => undefined)

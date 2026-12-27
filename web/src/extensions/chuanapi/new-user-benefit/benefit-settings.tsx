@@ -45,6 +45,7 @@ import {
 } from '@/features/system-settings/components/settings-form-layout'
 import { SettingsSaveForm } from '@/features/system-settings/components/settings-save'
 import { SettingsSection } from '@/features/system-settings/components/settings-section'
+import { SettingsWhenOn } from '@/features/system-settings/components/settings-when-on'
 import { toIntlLocale } from '@/i18n/languages'
 import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { formatNumber } from '@/lib/format'
@@ -305,218 +306,237 @@ function BenefitSettingsForm(props: {
               </SettingsSwitchItem>
             )}
           />
-          <Alert>
-            <AlertTitle>{t('Benefit risk controls')}</AlertTitle>
-            <AlertDescription>
-              {t(
-                'Choose the checks required for new benefit orders. Each account can reserve the benefit once. Existing orders retain their saved policies and amounts.'
-              )}
-            </AlertDescription>
-          </Alert>
-          {(
-            [
-              {
-                name: 'require_verified_email',
-                label: t('Require a verified email'),
-                description: t(
-                  'Require a verified email before ordering and allow each verified email to reserve the benefit once. When off, email verification and email deduplication are skipped.'
-                ),
-              },
-              {
-                name: 'require_turnstile',
-                label: t('Require human verification'),
-                description: t(
-                  'Require a Turnstile challenge for new orders. When off, this benefit does not require a human verification challenge.'
-                ),
-              },
-              {
-                name: 'network_limit_enabled',
-                label: t('Limit orders per network'),
-                description: t(
-                  'Apply the 24-hour network limit to new orders. When off, the network limit is skipped; total orders, daily orders and the bonus budget still apply.'
-                ),
-              },
-              {
-                name: 'payment_identity_check_enabled',
-                label: t('Check payment identity'),
-                description: t(
-                  'Only Alipay is available when enabled. ZPAY must return a complete Alipay user ID when the server queries the paid order. Each payment identity can receive the bonus once across accounts. Missing identity details leave the bonus pending; a previously used identity receives no bonus. The payment amount is still credited.'
-                ),
-              },
-            ] as const
-          ).map((policy) => (
-            <FormField
-              key={policy.name}
-              control={form.control}
-              name={policy.name}
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{policy.label}</FormLabel>
-                    <FormDescription>{policy.description}</FormDescription>
-                    <FormMessage />
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={(checked) => {
-                        field.onChange(checked)
-                        if (
-                          policy.name === 'network_limit_enabled' &&
-                          !checked
-                        ) {
-                          form.clearErrors('max_orders_per_network_24h')
-                        }
-                      }}
-                      disabled={busy || conflict}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
-              )}
-            />
-          ))}
-          <FormField
+          <SettingsWhenOn
             control={form.control}
-            name='pay_amount_cny'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Payment amount (CNY)')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='text'
-                    inputMode='decimal'
-                    placeholder='0.10'
-                    disabled={busy || conflict}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t('The amount charged by Epay for this benefit.')}{' '}
-                  {t('Allowed range: CNY 0.01 to CNY 1,000,000.00.')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name='credit_amount_cny'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Total credit (CNY)')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='text'
-                    inputMode='decimal'
-                    placeholder='1.00'
-                    disabled={busy || conflict}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Includes the paid amount and bonus. The bonus follows the existing bonus balance usage rules.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {(
-            [
-              {
-                name: 'max_total_orders',
-                label: t('Total benefit order limit'),
-                placeholder: '1000',
-              },
-              {
-                name: 'max_orders_per_24h',
-                label: t('Benefit order limit per 24 hours'),
-                placeholder: '100',
-              },
-              {
-                name: 'max_orders_per_network_24h',
-                label: t('Benefit order limit per network per 24 hours'),
-                placeholder: '3',
-              },
-            ] as const
-          ).map((limit) => (
+            name='enabled'
+            fields={[
+              'require_verified_email',
+              'require_turnstile',
+              'network_limit_enabled',
+              'payment_identity_check_enabled',
+              'pay_amount_cny',
+              'credit_amount_cny',
+              'max_total_orders',
+              'max_orders_per_24h',
+              'max_orders_per_network_24h',
+              'total_bonus_budget_cny',
+            ]}
+            alsoWhen={values.require_turnstile && !props.config.turnstile_ready}
+          >
+            <Alert>
+              <AlertTitle>{t('Benefit risk controls')}</AlertTitle>
+              <AlertDescription>
+                {t(
+                  'Choose the checks required for new benefit orders. Each account can reserve the benefit once. Existing orders retain their saved policies and amounts.'
+                )}
+              </AlertDescription>
+            </Alert>
+            {(
+              [
+                {
+                  name: 'require_verified_email',
+                  label: t('Require a verified email'),
+                  description: t(
+                    'Require a verified email before ordering and allow each verified email to reserve the benefit once. When off, email verification and email deduplication are skipped.'
+                  ),
+                },
+                {
+                  name: 'require_turnstile',
+                  label: t('Require human verification'),
+                  description: t(
+                    'Require a Turnstile challenge for new orders. When off, this benefit does not require a human verification challenge.'
+                  ),
+                },
+                {
+                  name: 'network_limit_enabled',
+                  label: t('Limit orders per network'),
+                  description: t(
+                    'Apply the 24-hour network limit to new orders. When off, the network limit is skipped; total orders, daily orders and the bonus budget still apply.'
+                  ),
+                },
+                {
+                  name: 'payment_identity_check_enabled',
+                  label: t('Check payment identity'),
+                  description: t(
+                    'Only Alipay is available when enabled. ZPAY must return a complete Alipay user ID when the server queries the paid order. Each payment identity can receive the bonus once across accounts. Missing identity details leave the bonus pending; a previously used identity receives no bonus. The payment amount is still credited.'
+                  ),
+                },
+              ] as const
+            ).map((policy) => (
+              <FormField
+                key={policy.name}
+                control={form.control}
+                name={policy.name}
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>{policy.label}</FormLabel>
+                      <FormDescription>{policy.description}</FormDescription>
+                      <FormMessage />
+                    </SettingsSwitchContent>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={(checked) => {
+                          field.onChange(checked)
+                          if (
+                            policy.name === 'network_limit_enabled' &&
+                            !checked
+                          ) {
+                            form.clearErrors('max_orders_per_network_24h')
+                          }
+                        }}
+                        disabled={busy || conflict}
+                      />
+                    </FormControl>
+                  </SettingsSwitchItem>
+                )}
+              />
+            ))}
             <FormField
-              key={limit.name}
               control={form.control}
-              name={limit.name}
+              name='pay_amount_cny'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{limit.label}</FormLabel>
+                  <FormLabel>{t('Payment amount (CNY)')}</FormLabel>
                   <FormControl>
                     <Input
                       type='text'
-                      inputMode='numeric'
-                      placeholder={limit.placeholder}
-                      disabled={
-                        busy ||
-                        conflict ||
-                        (limit.name === 'max_orders_per_network_24h' &&
-                          !values.network_limit_enabled)
-                      }
+                      inputMode='decimal'
+                      placeholder='0.10'
+                      disabled={busy || conflict}
                       {...field}
                     />
                   </FormControl>
-                  {limit.name === 'max_orders_per_network_24h' && (
-                    <FormDescription>
-                      {t(
-                        'A network is one IPv4 address or one IPv6 /64. Shared networks may include multiple customers.'
-                      )}
-                    </FormDescription>
-                  )}
+                  <FormDescription>
+                    {t('The amount charged by Epay for this benefit.')}{' '}
+                    {t('Allowed range: CNY 0.01 to CNY 1,000,000.00.')}
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
-          ))}
-          <FormField
-            control={form.control}
-            name='total_bonus_budget_cny'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Total bonus credit limit (CNY)')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='text'
-                    inputMode='decimal'
-                    placeholder='900.00'
-                    disabled={busy || conflict}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Caps the cumulative bonus face value: total credit minus the payment amount. Limits must be positive; use the switch to pause new orders.'
+            <FormField
+              control={form.control}
+              name='credit_amount_cny'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Total credit (CNY)')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='text'
+                      inputMode='decimal'
+                      placeholder='1.00'
+                      disabled={busy || conflict}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Includes the paid amount and bonus. The bonus follows the existing bonus balance usage rules.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {(
+              [
+                {
+                  name: 'max_total_orders',
+                  label: t('Total benefit order limit'),
+                  placeholder: '1000',
+                },
+                {
+                  name: 'max_orders_per_24h',
+                  label: t('Benefit order limit per 24 hours'),
+                  placeholder: '100',
+                },
+                {
+                  name: 'max_orders_per_network_24h',
+                  label: t('Benefit order limit per network per 24 hours'),
+                  placeholder: '3',
+                },
+              ] as const
+            )
+              .filter(
+                (limit) =>
+                  limit.name !== 'max_orders_per_network_24h' ||
+                  values.network_limit_enabled
+              )
+              .map((limit) => (
+                <FormField
+                  key={limit.name}
+                  control={form.control}
+                  name={limit.name}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{limit.label}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='text'
+                          inputMode='numeric'
+                          placeholder={limit.placeholder}
+                          disabled={busy || conflict}
+                          {...field}
+                        />
+                      </FormControl>
+                      {limit.name === 'max_orders_per_network_24h' && (
+                        <FormDescription>
+                          {t(
+                            'A network is one IPv4 address or one IPv6 /64. Shared networks may include multiple customers.'
+                          )}
+                        </FormDescription>
+                      )}
+                      <FormMessage />
+                    </FormItem>
                   )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <Alert>
-            <AlertTitle>{t('Benefit preview')}</AlertTitle>
-            <AlertDescription>
-              {t('Pay {{pay}} and get {{credit}} in total credit', {
-                pay: formatBenefitCny(values.pay_amount_cny, locale),
-                credit: formatBenefitCny(values.credit_amount_cny, locale),
-              })}
-              <p className='mt-2'>
-                {t(
-                  'Each account can reserve the benefit once. The selected risk controls, total order limit, daily order limit and bonus budget apply to new orders.'
-                )}
-              </p>
-              <p className='mt-2'>
-                {t(
-                  'Uses the configured Epay payment methods. Confirm that your provider accepts the payment amount before enabling.'
-                )}
-              </p>
-            </AlertDescription>
-          </Alert>
+                />
+              ))}
+            <FormField
+              control={form.control}
+              name='total_bonus_budget_cny'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Total bonus credit limit (CNY)')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='text'
+                      inputMode='decimal'
+                      placeholder='900.00'
+                      disabled={busy || conflict}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Caps the cumulative bonus face value: total credit minus the payment amount. Limits must be positive; use the switch to pause new orders.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <Alert>
+              <AlertTitle>{t('Benefit preview')}</AlertTitle>
+              <AlertDescription>
+                {t('Pay {{pay}} and get {{credit}} in total credit', {
+                  pay: formatBenefitCny(values.pay_amount_cny, locale),
+                  credit: formatBenefitCny(values.credit_amount_cny, locale),
+                })}
+                <p className='mt-2'>
+                  {t(
+                    'Each account can reserve the benefit once. The selected risk controls, total order limit, daily order limit and bonus budget apply to new orders.'
+                  )}
+                </p>
+                <p className='mt-2'>
+                  {t(
+                    'Uses the configured Epay payment methods. Confirm that your provider accepts the payment amount before enabling.'
+                  )}
+                </p>
+              </AlertDescription>
+            </Alert>
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
     </SettingsSection>

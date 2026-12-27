@@ -16,13 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { buttonVariants } from '@/components/ui/button'
+import { WITHDRAWAL_TICKET_TAG } from '@/features/support/lib/ticket-draft'
 
 import { formatAgentQuota } from '../lib/money'
+
+// $20
+const MINIMUM_WITHDRAWAL_QUOTA = 10_000_000
 
 export function WithdrawalContactDialog(props: {
   userId: number
@@ -59,7 +64,7 @@ export function WithdrawalContactDialog(props: {
       open
       title={t('Contact support to withdraw')}
       description={t(
-        'Referral rewards and payment income remain separate. Tell support which source and amount to use; root records the completed result.'
+        'Referral rewards and payment income remain separate. Tell support which source and amount to use; support records the completed result.'
       )}
       onOpenChange={(open) => {
         if (!open) props.onClose()
@@ -76,12 +81,28 @@ export function WithdrawalContactDialog(props: {
           >
             {t('Copy withdrawal summary')}
           </CopyButton>
-          <a
-            className={buttonVariants({ className: 'w-full sm:w-auto' })}
-            href='/support'
-          >
-            {t('Contact customer support')}
-          </a>
+          {total < MINIMUM_WITHDRAWAL_QUOTA ? (
+            <Link
+              className={buttonVariants({ className: 'w-full sm:w-auto' })}
+              to='/support'
+            >
+              {t('Contact customer support')}
+            </Link>
+          ) : (
+            <Link
+              className={buttonVariants({ className: 'w-full sm:w-auto' })}
+              to='/support'
+              state={{
+                supportTicketDraft: {
+                  category: 'billing',
+                  subject: `${t('Withdrawal request')} ${WITHDRAWAL_TICKET_TAG}`,
+                  message: `${summary}\n\n${t('Amount to withdraw and from which source:')} `,
+                },
+              }}
+            >
+              {t('Write a withdrawal request')}
+            </Link>
+          )}
         </>
       }
     >
@@ -104,7 +125,7 @@ export function WithdrawalContactDialog(props: {
           'Handled by support. Minimum $20 combined, once per calendar month, with a 2% fee.'
         )}
       </p>
-      {total < 10_000_000 && (
+      {total < MINIMUM_WITHDRAWAL_QUOTA && (
         <p role='status' className='text-muted-foreground mt-2 text-xs'>
           {t('The available total has not reached the $20 withdrawal minimum.')}
         </p>

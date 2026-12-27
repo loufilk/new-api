@@ -105,7 +105,7 @@ export const SETTINGS_PAGES = [
   },
   {
     id: 'reliability',
-    group: 'Request rules',
+    group: 'Stability & safety',
     titleKey: 'Retries & auto-disable',
     blocks: [
       { address: 'request-policies/routing', titleKey: 'Sessions and retries' },
@@ -114,13 +114,13 @@ export const SETTINGS_PAGES = [
   },
   {
     id: 'limits',
-    group: 'Request rules',
+    group: 'Stability & safety',
     titleKey: 'Access limits',
     blocks: [{ address: 'security/rate-limit', titleKey: 'Access limits' }],
   },
   {
     id: 'filtering',
-    group: 'Request rules',
+    group: 'Stability & safety',
     titleKey: 'Content filtering',
     blocks: [
       { address: 'request-policies/filtering', titleKey: 'Content filtering' },

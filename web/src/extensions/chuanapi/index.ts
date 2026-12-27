@@ -98,6 +98,7 @@ export const chuanapiConsoleToolsExtension: ConsoleToolsExtension = {
   loadPartnerApplicationPage: () => import('./partners/user-page'),
   loadPartnerApplicationManagementPage: () =>
     import('./partners/management-page'),
+  loadOpenWork: () => import('./open-work'),
 }
 
 export const chuanapiPaymentSettingsExtension: PaymentSettingsExtension = {

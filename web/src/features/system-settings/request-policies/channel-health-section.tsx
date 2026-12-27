@@ -56,6 +56,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { useResetForm } from '../hooks/use-reset-form'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import type { HealthSettings } from './defaults'
@@ -349,92 +350,103 @@ export function ChannelHealthSection({
                   )}
                 />
 
-                <SettingsControlChildren
-                  role='group'
-                  aria-label={t('Scheduled test options')}
-                  className='grid gap-x-5 gap-y-4 lg:grid-cols-2'
+                <SettingsWhenOn
+                  control={form.control}
+                  name='monitor_setting.auto_test_channel_enabled'
+                  fields={[
+                    'monitor_setting.channel_test_mode',
+                    'monitor_setting.auto_test_channel_minutes',
+                  ]}
                 >
-                  <FormField
-                    control={form.control}
-                    name='monitor_setting.channel_test_mode'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Channel test mode')}</FormLabel>
-                        <Select
-                          items={[
-                            {
-                              value: 'scheduled_all',
-                              label: t('Actively check all channels'),
-                            },
-                            {
-                              value: 'auto_ban_only',
-                              label: t(
-                                'Actively check auto-disable-enabled channels'
-                              ),
-                            },
-                            {
-                              value: 'passive_recovery',
-                              label: t('Check channels awaiting recovery only'),
-                            },
-                          ]}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                        >
-                          <FormControl>
-                            <SelectTrigger className='w-full'>
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                              <SelectItem value='scheduled_all'>
-                                {t('Actively check all channels')}
-                              </SelectItem>
-                              <SelectItem value='auto_ban_only'>
-                                {t(
+                  <SettingsControlChildren
+                    role='group'
+                    aria-label={t('Scheduled test options')}
+                    className='grid gap-x-5 gap-y-4 lg:grid-cols-2'
+                  >
+                    <FormField
+                      control={form.control}
+                      name='monitor_setting.channel_test_mode'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('Channel test mode')}</FormLabel>
+                          <Select
+                            items={[
+                              {
+                                value: 'scheduled_all',
+                                label: t('Actively check all channels'),
+                              },
+                              {
+                                value: 'auto_ban_only',
+                                label: t(
                                   'Actively check auto-disable-enabled channels'
-                                )}
-                              </SelectItem>
-                              <SelectItem value='passive_recovery'>
-                                {t('Check channels awaiting recovery only')}
-                              </SelectItem>
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                        <FormDescription>
-                          {channelTestModeDescription}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                                ),
+                              },
+                              {
+                                value: 'passive_recovery',
+                                label: t(
+                                  'Check channels awaiting recovery only'
+                                ),
+                              },
+                            ]}
+                            value={field.value}
+                            onValueChange={field.onChange}
+                          >
+                            <FormControl>
+                              <SelectTrigger className='w-full'>
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent alignItemWithTrigger={false}>
+                              <SelectGroup>
+                                <SelectItem value='scheduled_all'>
+                                  {t('Actively check all channels')}
+                                </SelectItem>
+                                <SelectItem value='auto_ban_only'>
+                                  {t(
+                                    'Actively check auto-disable-enabled channels'
+                                  )}
+                                </SelectItem>
+                                <SelectItem value='passive_recovery'>
+                                  {t('Check channels awaiting recovery only')}
+                                </SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                          <FormDescription>
+                            {channelTestModeDescription}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                  <FormField
-                    control={form.control}
-                    name='monitor_setting.auto_test_channel_minutes'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Test interval (minutes)')}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            min={1}
-                            step={1}
-                            {...safeNumberFieldProps(field)}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {channelTestMode === 'passive_recovery'
-                            ? t(
-                                'How frequently the system checks auto-disabled channels for recovery'
-                              )
-                            : t('Time between scheduled channel checks')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </SettingsControlChildren>
+                    <FormField
+                      control={form.control}
+                      name='monitor_setting.auto_test_channel_minutes'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('Test interval (minutes)')}</FormLabel>
+                          <FormControl>
+                            <Input
+                              type='number'
+                              min={1}
+                              step={1}
+                              {...safeNumberFieldProps(field)}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            {channelTestMode === 'passive_recovery'
+                              ? t(
+                                  'How frequently the system checks auto-disabled channels for recovery'
+                                )
+                              : t('Time between scheduled channel checks')}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </SettingsControlChildren>
+                </SettingsWhenOn>
               </SettingsControlGroup>
 
               <FormField
@@ -515,86 +527,103 @@ export function ChannelHealthSection({
                 )}
               />
 
-              <FormField
+              <SettingsWhenOn
                 control={form.control}
-                name='ChannelDisableThreshold'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t('Health check timeout threshold (seconds)')}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        type='number'
-                        min={0}
-                        step={1}
-                        value={field.value}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Scheduled or bulk health checks can disable a channel when this duration is exceeded, if both global and channel auto-disable are enabled.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='AutomaticDisableStatusCodes'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Auto-disable status codes')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('e.g. 401, 403, 429, 500-599')}
-                        value={field.value}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Accepts comma-separated status codes and inclusive ranges.'
-                      )}{' '}
-                      {autoDisableParsed.ok &&
-                        autoDisableParsed.normalized &&
-                        autoDisableParsed.normalized !== field.value.trim() && (
-                          <span className='text-muted-foreground'>
-                            {t('Normalized:')} {autoDisableParsed.normalized}
-                          </span>
+                name='AutomaticDisableChannelEnabled'
+                fields={[
+                  'ChannelDisableThreshold',
+                  'AutomaticDisableStatusCodes',
+                  'AutomaticDisableKeywords',
+                ]}
+              >
+                <FormField
+                  control={form.control}
+                  name='ChannelDisableThreshold'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('Health check timeout threshold (seconds)')}
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          type='number'
+                          min={0}
+                          step={1}
+                          value={field.value}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Scheduled or bulk health checks can disable a channel when this duration is exceeded, if both global and channel auto-disable are enabled.'
                         )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name='AutomaticDisableKeywords'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Failure keywords')}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        rows={6}
-                        placeholder={t('one keyword per line')}
-                        {...field}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'If an upstream error contains any of these keywords (case insensitive), the channel will be disabled automatically.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='AutomaticDisableStatusCodes'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Auto-disable status codes')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('e.g. 401, 403, 429, 500-599')}
+                          value={field.value}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Accepts comma-separated status codes and inclusive ranges.'
+                        )}{' '}
+                        {autoDisableParsed.ok &&
+                          autoDisableParsed.normalized &&
+                          autoDisableParsed.normalized !==
+                            field.value.trim() && (
+                            <span className='text-muted-foreground'>
+                              {t('Normalized:')} {autoDisableParsed.normalized}
+                            </span>
+                          )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='AutomaticDisableKeywords'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Failure keywords')}</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          rows={6}
+                          placeholder={t('one keyword per line')}
+                          {...field}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'If an upstream error contains any of these keywords (case insensitive), the channel will be disabled automatically.'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsWhenOn>
             </SettingsFormGrid>
           </div>
         </SettingsSaveForm>

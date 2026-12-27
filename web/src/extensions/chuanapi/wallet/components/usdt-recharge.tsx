@@ -37,6 +37,7 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { toIntlLocale } from '@/i18n/languages'
+import { formatDateTimeObject } from '@/lib/time'
 
 import {
   liveUsdtOrder,
@@ -343,9 +344,7 @@ export function UsdtRecharge({
                     <dt>{t('Order expires at')}</dt>
                     <dd>
                       <time dateTime={expiry}>
-                        {new Date(expiry).toLocaleString(
-                          toIntlLocale(i18n.resolvedLanguage || i18n.language)
-                        )}
+                        {formatDateTimeObject(new Date(expiry))}
                       </time>
                     </dd>
                   </>

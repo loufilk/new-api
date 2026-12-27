@@ -23,7 +23,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
-import { JsonCodeEditor } from '@/components/json-code-editor'
 import {
   Form,
   FormControl,
@@ -46,31 +45,19 @@ import { SettingsSection } from '../components/settings-section'
 import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
-  formatJsonForTextarea,
-  normalizeJsonString,
-  validateJsonString,
-} from './utils'
+  jsonSetting,
+  maxTokensFormat,
+  modelHeadersFormat,
+  storedJson,
+} from './json-fields/formats'
+import { JsonField } from './json-fields/json-field'
+import { MaxTokensRows, ModelHeaderRows } from './json-fields/model-rows'
+import { formatJsonForTextarea } from './utils'
 
 const schema = z.object({
   claude: z.object({
-    model_headers_settings: z.string().superRefine((value, ctx) => {
-      const result = validateJsonString(value)
-      if (!result.valid) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: result.message || 'Invalid JSON',
-        })
-      }
-    }),
-    default_max_tokens: z.string().superRefine((value, ctx) => {
-      const result = validateJsonString(value)
-      if (!result.valid) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: result.message || 'Invalid JSON',
-        })
-      }
-    }),
+    model_headers_settings: jsonSetting(modelHeadersFormat),
+    default_max_tokens: jsonSetting(maxTokensFormat),
     thinking_adapter_enabled: z.boolean(),
     thinking_adapter_budget_tokens_percentage: z.coerce
       .number()
@@ -97,11 +84,13 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
   const normalizedDefaultsRef = useRef<FlatClaudeSettings>({
-    'claude.model_headers_settings': normalizeJsonString(
-      defaultValues.claude.model_headers_settings
+    'claude.model_headers_settings': storedJson(
+      defaultValues.claude.model_headers_settings,
+      '{}'
     ),
-    'claude.default_max_tokens': normalizeJsonString(
-      defaultValues.claude.default_max_tokens
+    'claude.default_max_tokens': storedJson(
+      defaultValues.claude.default_max_tokens,
+      '{}'
     ),
     'claude.thinking_adapter_enabled':
       defaultValues.claude.thinking_adapter_enabled,
@@ -137,11 +126,13 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
 
   useEffect(() => {
     normalizedDefaultsRef.current = {
-      'claude.model_headers_settings': normalizeJsonString(
-        defaultValues.claude.model_headers_settings
+      'claude.model_headers_settings': storedJson(
+        defaultValues.claude.model_headers_settings,
+        '{}'
       ),
-      'claude.default_max_tokens': normalizeJsonString(
-        defaultValues.claude.default_max_tokens
+      'claude.default_max_tokens': storedJson(
+        defaultValues.claude.default_max_tokens,
+        '{}'
       ),
       'claude.thinking_adapter_enabled':
         defaultValues.claude.thinking_adapter_enabled,
@@ -155,11 +146,13 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
 
   const onSubmit = async (values: ClaudeSettingsFormValues) => {
     const normalized: FlatClaudeSettings = {
-      'claude.model_headers_settings': normalizeJsonString(
-        values.claude.model_headers_settings
+      'claude.model_headers_settings': storedJson(
+        values.claude.model_headers_settings,
+        '{}'
       ),
-      'claude.default_max_tokens': normalizeJsonString(
-        values.claude.default_max_tokens
+      'claude.default_max_tokens': storedJson(
+        values.claude.default_max_tokens,
+        '{}'
       ),
       'claude.thinking_adapter_enabled': values.claude.thinking_adapter_enabled,
       'claude.thinking_adapter_budget_tokens_percentage':
@@ -185,60 +178,29 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
       <Form {...form}>
         {/* eslint-disable-next-line react-hooks/refs */}
         <SettingsSaveForm form={form} onSubmit={onSubmit}>
-          <FormField
+          <JsonField
             control={form.control}
             name='claude.model_headers_settings'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Request Header Overrides')}</FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={field.onChange}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    aria-invalid={Boolean(
-                      form.formState.errors.claude?.model_headers_settings
-                    )}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Provide per-model header overrides as JSON. Useful for enabling beta features such as expanded context windows.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+            format={modelHeadersFormat}
+            label={t('Request Header Overrides')}
+            description={t(
+              'Added to the request headers of these models, for example to turn on beta features such as a longer context. Separate several values with commas.'
             )}
-          />
+          >
+            {(editor) => <ModelHeaderRows {...editor} />}
+          </JsonField>
 
-          <FormField
+          <JsonField
             control={form.control}
             name='claude.default_max_tokens'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Default Max Tokens')}</FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={field.onChange}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    aria-invalid={Boolean(
-                      form.formState.errors.claude?.default_max_tokens
-                    )}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t('Example')}{' '}
-                  {`{ "default": 8192, "claude-3-haiku-20240307": 4096, "claude-3-opus-20240229": 4096, "claude-3-7-sonnet-20250219-thinking": 8192 }`}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+            format={maxTokensFormat}
+            label={t('Default Max Tokens')}
+            description={t(
+              'Used when a request does not say how many tokens the answer may have.'
             )}
-          />
+          >
+            {(editor) => <MaxTokensRows {...editor} />}
+          </JsonField>
 
           <SettingsControlGroup>
             <FormField

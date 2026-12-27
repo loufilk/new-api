@@ -16,31 +16,24 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
-import { Dialog } from '@/components/dialog'
 import { ErrorState } from '@/components/error-state'
-import { LoadingState } from '@/components/loading-state'
-import { WithdrawalContactDialog } from '@/features/agent-platform/components/withdrawal-contact-dialog'
-import { getSimpleAgentBalance } from '@/features/agent-platform/simple-api'
-import { getSelf } from '@/lib/api'
-import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { REFERRAL_RECORDS_PAGE_SIZE } from '../constants'
 import {
   useAffiliate,
+  useReferralAccount,
   useReferralRewards,
   useTopupInfo,
   useWalletSummary,
 } from '../hooks'
-import type { UserWalletData } from '../types'
 import { AffiliateRewardsCard } from './affiliate-rewards-card'
+import { ReferralWithdrawalDialog } from './dialogs/referral-withdrawal-dialog'
 import { TransferDialog } from './dialogs/transfer-dialog'
 
 export function ReferralPanel() {
-  const { t } = useTranslation()
   const client = useQueryClient()
   const [page, setPage] = useState(1)
   const [transferOpen, setTransferOpen] = useState(false)
@@ -49,19 +42,8 @@ export function ReferralPanel() {
   const affiliate = useAffiliate()
   const wallet = useWalletSummary()
   const info = useTopupInfo()
-  const user = useQuery({
-    queryKey: ['wallet', 'user'],
-    meta: { redirectOnInternalServerError: false },
-    queryFn: async () =>
-      requireServerSuccess(await getSelf()).data as UserWalletData,
-  })
-  const isAgent = !!user.data?.agent_profile && (user.data?.role ?? 1) < 10
-  const balance = useQuery({
-    queryKey: ['agent-platform', user.data?.id, 'simple-balance'],
-    meta: { redirectOnInternalServerError: false },
-    queryFn: ({ signal }) => getSimpleAgentBalance(signal),
-    enabled: isAgent,
-  })
+  const account = useReferralAccount()
+  const { user, balance } = account
   const readFailed = user.isError || !!wallet.error
   return (
     <>
@@ -116,33 +98,13 @@ export function ReferralPanel() {
           return success
         }}
       />
-      {withdrawalOpen &&
-        (isAgent && (balance.isPending || balance.isError) ? (
-          <Dialog
-            open
-            title={t('Contact support to withdraw')}
-            onOpenChange={setWithdrawalOpen}
-          >
-            {balance.isPending ? (
-              <LoadingState />
-            ) : (
-              <ErrorState
-                onRetry={() => {
-                  void balance.refetch()
-                }}
-              />
-            )}
-          </Dialog>
-        ) : (
-          <WithdrawalContactDialog
-            userId={user.data?.id ?? 0}
-            referralQuota={wallet.summary?.referral_available_quota ?? 0}
-            paymentQuota={balance.data?.payment_available_quota ?? 0}
-            amountDue={balance.data?.amount_due_quota}
-            recoveryDebt={balance.data?.payment_debt_quota}
-            onClose={() => setWithdrawalOpen(false)}
-          />
-        ))}
+      {withdrawalOpen && (
+        <ReferralWithdrawalDialog
+          account={account}
+          referralQuota={wallet.summary?.referral_available_quota ?? 0}
+          onClose={() => setWithdrawalOpen(false)}
+        />
+      )}
     </>
   )
 }

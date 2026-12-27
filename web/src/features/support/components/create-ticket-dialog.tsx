@@ -46,6 +46,7 @@ import {
   createSupportTicketSchema,
   type CreateSupportTicketValues,
 } from '../lib/schema'
+import type { SupportTicketDraft } from '../lib/ticket-draft'
 import type { SupportTicketCreateSubmission } from '../types'
 import { SupportImagePicker } from './support-image-picker'
 
@@ -54,6 +55,14 @@ interface CreateTicketDialogProps {
   onOpenChange: (open: boolean) => void
   onSubmit: (values: SupportTicketCreateSubmission) => Promise<void>
   pending: boolean
+  /** What the form starts with. It can still be changed before sending. */
+  draft?: SupportTicketDraft
+}
+
+const EMPTY_DRAFT: SupportTicketDraft = {
+  category: 'api_model',
+  subject: '',
+  message: '',
 }
 
 export function CreateTicketDialog(props: CreateTicketDialogProps) {
@@ -72,9 +81,8 @@ function CreateTicketForm(props: CreateTicketDialogProps) {
   const form = useForm<CreateSupportTicketValues>({
     resolver: zodResolver(createSupportTicketSchema),
     defaultValues: {
-      subject: '',
-      message: '',
-      category: 'api_model',
+      ...EMPTY_DRAFT,
+      ...props.draft,
       contact_email: accountEmail,
     },
   })

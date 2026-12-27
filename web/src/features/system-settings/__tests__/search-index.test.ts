@@ -104,7 +104,8 @@ describe('the list of settings the search window offers', () => {
       const shown = SETTINGS_SEARCH_INDEX.find(
         (other) =>
           other.address === group.address &&
-          other.inside === group.inside &&
+          // The switch may also hide the panel these settings are in.
+          (!other.inside || other.inside === group.inside) &&
           !other.shownBy &&
           other.settings.includes(group.shownBy ?? '')
       )

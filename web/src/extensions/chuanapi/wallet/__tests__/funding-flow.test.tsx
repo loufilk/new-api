@@ -18,6 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router'
+import {
   act,
   cleanup,
   fireEvent,
@@ -28,6 +34,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
+import type { ReactElement } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -45,6 +52,7 @@ import {
   redeemTopupCode,
   requestPayment,
 } from '../api'
+import { ReferralPanel } from '../components/referral-panel'
 import { Wallet } from '../index'
 import type {
   ReferralCommissionPage,
@@ -162,18 +170,26 @@ beforeAll(async () => {
   })
 })
 
-function renderWallet() {
+function renderPage(page: ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  return render(
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/wallet'] }),
+  })
+  const view = render(
     <I18nextProvider i18n={testI18n}>
-      <QueryClientProvider client={queryClient}>
-        <Wallet />
-      </QueryClientProvider>
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={queryClient}>{page}</QueryClientProvider>
+      </RouterContextProvider>
     </I18nextProvider>
   )
+  return { ...view, queryClient }
 }
+const renderWallet = () => renderPage(<Wallet />)
+/** The rewards of an agent, on the agent page. */
+const renderRewards = () => renderPage(<ReferralPanel />)
 
 describe('wallet funding flow', () => {
   beforeEach(() => {
@@ -248,7 +264,7 @@ describe('wallet funding flow', () => {
     expect(
       (await screen.findAllByText('Oops! Something went wrong'))[0]
     ).toBeInTheDocument()
-    expect(container.querySelector('[data-wallet-stat="paid"]')).toBeNull()
+    expect(container.querySelector('[data-wallet-stat="balance"]')).toBeNull()
     expect(
       screen.getAllByRole('button', { name: 'Retry' }).length
     ).toBeGreaterThan(0)
@@ -268,9 +284,6 @@ describe('wallet funding flow', () => {
     expect(screen.getByRole('region', { name: 'Add Funds' })).toContainElement(
       amountInput
     )
-    expect(
-      screen.getByRole('region', { name: 'Invitation Rewards' })
-    ).toContainElement(screen.getByLabelText('Invitation Link'))
     expect(screen.getByLabelText('Have a Code?')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Redeem' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Epay' })).toBeEnabled()
@@ -282,20 +295,21 @@ describe('wallet funding flow', () => {
     )
   })
 
-  test('keeps recharge before rewards in a responsive two-column workspace', async () => {
+  test('leaves invitation rewards to their own page', async () => {
     vi.mocked(getTopupInfo).mockResolvedValue({
       success: true,
       data: onlineTopupInfo,
     })
     renderWallet()
     await screen.findByLabelText('Custom Amount')
-    const recharge = screen.getByRole('region', { name: 'Add Funds' })
-    const rewards = screen.getByRole('region', { name: 'Invitation Rewards' })
-    expect(recharge.parentElement).toHaveClass('grid', 'lg:grid-cols-2')
-    expect(recharge.parentElement).toBe(rewards.parentElement)
-    expect(recharge.nextElementSibling).toBe(rewards)
-    expect(recharge).toHaveClass('min-w-0')
-    expect(rewards).toHaveClass('min-w-0')
+    expect(
+      screen.getByRole('link', { name: 'Invite friends to earn extra rewards' })
+    ).toHaveAttribute('href', '/affiliate')
+    expect(screen.queryByLabelText('Invitation Link')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Transfer to Balance' })
+    ).not.toBeInTheDocument()
+    expect(getReferralRewards).not.toHaveBeenCalled()
   })
 
   test('opens the payment confirm dialog and submits the selected method with the entered amount', async () => {
@@ -441,12 +455,15 @@ describe('wallet funding flow', () => {
     ).toBeInTheDocument()
   })
 
+  let refreshWallet = async () => {}
   async function openTransfer() {
     vi.mocked(getTopupInfo).mockResolvedValue({
       success: true,
       data: onlineTopupInfo,
     })
-    renderWallet()
+    const { queryClient } = renderRewards()
+    refreshWallet = () =>
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
     await userEvent.click(
       await screen.findByRole('button', { name: 'Transfer to Balance' })
     )
@@ -576,7 +593,7 @@ describe('wallet funding flow', () => {
       data: onlineTopupInfo,
     })
 
-    renderWallet()
+    renderRewards()
 
     const user = userEvent.setup()
     await user.click(
@@ -597,7 +614,7 @@ describe('wallet funding flow', () => {
       .mockResolvedValueOnce({ success: false, message: 'records unavailable' })
       .mockResolvedValue({ success: true, data: referralRewards })
 
-    renderWallet()
+    renderRewards()
     await userEvent.click(
       await screen.findByRole('button', { name: 'Commission Records' })
     )
@@ -623,7 +640,7 @@ describe('wallet funding flow', () => {
       data: onlineTopupInfo,
     })
 
-    renderWallet()
+    renderRewards()
     await userEvent.click(
       await screen.findByRole('button', { name: 'Reward Rules' })
     )
@@ -736,7 +753,7 @@ describe('wallet funding flow', () => {
       success: true,
       data: { ...walletSummary, referral_available_quota: 0 },
     })
-    renderWallet()
+    renderRewards()
     await userEvent.click(
       await screen.findByRole('button', { name: 'Transfer to Balance' })
     )
@@ -752,7 +769,7 @@ describe('wallet funding flow', () => {
     await waitFor(() => expect(transferCalls()).toHaveLength(2))
     expect(transferCalls()[1]).toEqual(submitted)
   })
-  test('wallet focus failure, recovery and changed summary preserve the open transfer and its draft', async () => {
+  test('a failed refresh, recovery and changed summary preserve the open transfer and its draft', async () => {
     const dialog = await openTransfer()
     const input = within(dialog).getByLabelText('Transfer Amount')
     fireEvent.change(input, { target: { value: '0.25' } })
@@ -760,9 +777,7 @@ describe('wallet funding flow', () => {
       success: false,
       message: 'temporary outage',
     })
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'))
-    })
+    await act(() => refreshWallet())
     await waitFor(() =>
       expect(
         within(dialog).getByRole('button', { name: 'Transfer' })
@@ -773,9 +788,7 @@ describe('wallet funding flow', () => {
       success: true,
       data: { ...walletSummary, referral_available_quota: 200000 },
     })
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'))
-    })
+    await act(() => refreshWallet())
     await waitFor(() =>
       expect(
         within(dialog).getByRole('button', { name: 'Transfer' })

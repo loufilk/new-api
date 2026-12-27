@@ -37,6 +37,7 @@ import {
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../../components/settings-form-layout'
+import { SettingsWhenOn } from '../../components/settings-when-on'
 
 /** Matches the server's text-model allowlist bounds. */
 export const MAX_TEXT_MODELS = 50
@@ -82,40 +83,46 @@ export function CanvasTextKeyFields() {
             </SettingsSwitchItem>
           )}
         />
-        <FormField
+        <SettingsWhenOn
           control={form.control}
-          name='text_token_name'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Text API key name')}</FormLabel>
-              <FormControl>
-                <Input {...field} autoComplete='off' />
-              </FormControl>
-              <FormDescription>
-                {t('Use a different name from the Canvas API key.')}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name='text_models'
-          render={({ field }) => (
-            <FormItem className='lg:col-span-2'>
-              <FormLabel>{t('Text models')}</FormLabel>
-              <FormControl>
-                <Textarea {...field} rows={4} className='font-mono' />
-              </FormControl>
-              <FormDescription>
-                {t(
-                  'One text model per line, up to 50; image, video, audio and embedding models are rejected. Issued keys keep their model limits, and Canvas offers only listed models those limits allow.'
-                )}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+          name='text_token_enabled'
+          fields={['text_token_name', 'text_models']}
+        >
+          <FormField
+            control={form.control}
+            name='text_token_name'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Text API key name')}</FormLabel>
+                <FormControl>
+                  <Input {...field} autoComplete='off' />
+                </FormControl>
+                <FormDescription>
+                  {t('Use a different name from the Canvas API key.')}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name='text_models'
+            render={({ field }) => (
+              <FormItem className='lg:col-span-2'>
+                <FormLabel>{t('Text models')}</FormLabel>
+                <FormControl>
+                  <Textarea {...field} rows={4} className='font-mono' />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'One text model per line, up to 50; image, video, audio and embedding models are rejected. Issued keys keep their model limits, and Canvas offers only listed models those limits allow.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </SettingsWhenOn>
       </SettingsFormGrid>
     </SettingsCard>
   )

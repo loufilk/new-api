@@ -20,7 +20,7 @@ import type { FAQItem } from '@/features/dashboard/types'
 
 /**
  * 静态兜底 FAQ：当管理后台未配置（/api/status 的 faq 为空或关闭）时展示。
- * 管理员在 控制台 → 系统设置 → 仪表盘 配置 FAQ 后自动替换为动态内容。
+ * 管理员在 系统设置 → API 地址与常见问题 配置 FAQ 后自动替换为动态内容。
  */
 export const fallbackFaq: readonly FAQItem[] = [
   {

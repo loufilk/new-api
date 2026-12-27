@@ -127,11 +127,14 @@ describe('OAuth settings saves', () => {
       screen.getByRole('switch', { name: 'Enable Google OAuth' })
     ).not.toBeChecked()
     expect(
-      screen.getByText('https://gateway.example.com/oauth/google')
-    ).toBeVisible()
+      screen.queryByRole('textbox', { name: 'Client ID' })
+    ).not.toBeInTheDocument()
     await user.click(
       screen.getByRole('switch', { name: 'Enable Google OAuth' })
     )
+    expect(
+      screen.getByText('https://gateway.example.com/oauth/google')
+    ).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('textbox', { name: 'Client ID' })).toHaveAttribute(
       'aria-invalid',
@@ -144,6 +147,9 @@ describe('OAuth settings saves', () => {
     const user = userEvent.setup()
     await renderSettings()
     await user.click(screen.getByRole('tab', { name: 'Google' }))
+    await user.click(
+      screen.getByRole('switch', { name: 'Enable Google OAuth' })
+    )
     await user.type(
       screen.getByRole('textbox', { name: 'Client ID' }),
       'test-client.apps.googleusercontent.com'
@@ -151,9 +157,6 @@ describe('OAuth settings saves', () => {
     await user.type(
       screen.getByLabelText('Client Secret', { selector: 'input' }),
       'synthetic-secret'
-    )
-    await user.click(
-      screen.getByRole('switch', { name: 'Enable Google OAuth' })
     )
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
@@ -182,12 +185,12 @@ describe('OAuth settings saves', () => {
       'google.client_secret_configured': true,
     })
     await user.click(screen.getByRole('tab', { name: 'Google' }))
-    expect(
-      screen.getByLabelText('Client Secret', { selector: 'input' })
-    ).toHaveValue('')
     await user.click(
       screen.getByRole('switch', { name: 'Enable Google OAuth' })
     )
+    expect(
+      screen.getByLabelText('Client Secret', { selector: 'input' })
+    ).toHaveValue('')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
@@ -212,7 +215,11 @@ describe('OAuth settings saves', () => {
         .mockReturnValue(discoveryClient)
       const errorToast = vi.spyOn(toast, 'error')
       const user = userEvent.setup()
-      await renderSettings({ 'oidc.enabled': enabled, 'oidc.well_known': url })
+      await renderSettings({
+        GitHubOAuthEnabled: true,
+        'oidc.enabled': enabled,
+        'oidc.well_known': url,
+      })
       await user.type(
         screen.getByRole('textbox', { name: 'Client ID' }),
         'github-client'
@@ -236,11 +243,38 @@ describe('OAuth settings saves', () => {
     }
   )
 
+  it.each([
+    ['GitHub', 'GitHubClientId', 'GitHubOAuthEnabled'],
+    ['Discord', 'discord.client_id', 'discord.enabled'],
+    ['LinuxDO', 'LinuxDOClientId', 'LinuxDOOAuthEnabled'],
+  ])(
+    'stores the %s client before turning sign-in on, because the server checks it',
+    async (provider, idKey, switchKey) => {
+      const user = userEvent.setup()
+      await renderSettings()
+      await user.click(screen.getByRole('tab', { name: provider }))
+      await user.click(
+        screen.getByRole('switch', { name: `Enable ${provider} OAuth` })
+      )
+      await user.type(
+        screen.getByRole('textbox', { name: 'Client ID' }),
+        'client'
+      )
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
+      expect(vi.mocked(api.put).mock.calls.map(([, body]) => body)).toEqual([
+        { key: idKey, value: 'client' },
+        { key: switchKey, value: true },
+      ])
+    }
+  )
+
   it('does nothing when Enter is pressed in an unchanged form', async () => {
     const discovery = vi.spyOn(axios, 'create')
     const infoToast = vi.spyOn(toast, 'info')
     const user = userEvent.setup()
     await renderSettings({
+      GitHubOAuthEnabled: true,
       'oidc.well_known': 'provider.example.com/discovery',
     })
     await user.type(
@@ -277,6 +311,7 @@ describe('OAuth settings saves', () => {
     const user = userEvent.setup()
     await renderSettings()
     await user.click(screen.getByRole('tab', { name: 'OIDC' }))
+    await user.click(screen.getByRole('switch', { name: 'Enable OIDC' }))
     await user.type(
       screen.getByRole('textbox', { name: 'Well-Known URL' }),
       'provider.example.com/discovery'
@@ -330,6 +365,7 @@ describe('OAuth settings saves', () => {
     const user = userEvent.setup()
     await renderSettings()
     await user.click(screen.getByRole('tab', { name: 'OIDC' }))
+    await user.click(screen.getByRole('switch', { name: 'Enable OIDC' }))
     await user.type(
       screen.getByRole('textbox', { name: 'Well-Known URL' }),
       'https://provider.example.com/discovery'
@@ -344,7 +380,7 @@ describe('OAuth settings saves', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
     expect(api.put).not.toHaveBeenCalled()
     finishDiscovery(response)
-    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(4))
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(5))
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
       key: 'oidc.authorization_endpoint',
       value: response.data.authorization_endpoint,
@@ -357,6 +393,11 @@ describe('OAuth settings saves', () => {
       key: 'oidc.user_info_endpoint',
       value: response.data.userinfo_endpoint,
     })
+    // The server refuses to turn it on before the rest is stored.
+    expect(api.put).toHaveBeenLastCalledWith('/api/option/', {
+      key: 'oidc.enabled',
+      value: true,
+    })
     await waitFor(() => expect(saveBar()).not.toBeInTheDocument())
   })
 
@@ -367,6 +408,9 @@ describe('OAuth settings saves', () => {
       const user = userEvent.setup()
       await renderSettings()
       await user.click(screen.getByRole('tab', { name: 'OIDC' }))
+      await user.click(
+        screen.getByRole('switch', { name: testI18n.t('Enable OIDC') })
+      )
       await user.type(
         screen.getByRole('textbox', { name: 'Well-Known URL' }),
         'invalid'
@@ -393,6 +437,7 @@ describe('OAuth settings saves', () => {
     const user = userEvent.setup()
     await renderSettings()
     await user.click(screen.getByRole('tab', { name: 'OIDC' }))
+    await user.click(screen.getByRole('switch', { name: 'Enable OIDC' }))
     await user.type(
       screen.getByRole('textbox', { name: 'Well-Known URL' }),
       'https://provider.example.com/discovery'
@@ -419,12 +464,20 @@ describe('OAuth settings saves', () => {
 
 it('keeps an edited OAuth field on refresh, then Undo reads the latest server value', async () => {
   const user = userEvent.setup()
-  const view = render(<Fixture values={{ 'google.client_id': 'initial' }} />)
+  const view = render(
+    <Fixture
+      values={{ GoogleOAuthEnabled: true, 'google.client_id': 'initial' }}
+    />
+  )
   await user.click(screen.getByRole('tab', { name: 'Google' }))
   const id = screen.getByRole('textbox', { name: 'Client ID' })
   await user.clear(id)
   await user.type(id, 'draft')
-  view.rerender(<Fixture values={{ 'google.client_id': 'new-default' }} />)
+  view.rerender(
+    <Fixture
+      values={{ GoogleOAuthEnabled: true, 'google.client_id': 'new-default' }}
+    />
+  )
   expect(id).toHaveValue('draft')
   await user.click(screen.getByRole('button', { name: 'Undo' }))
   expect(id).toHaveValue('new-default')

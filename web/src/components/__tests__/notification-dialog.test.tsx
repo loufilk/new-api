@@ -75,8 +75,7 @@ function NotificationFixture() {
       open={notifications.popoverOpen}
       onOpenChange={notifications.setPopoverOpen}
       unreadCount={notifications.unreadCount}
-      activeTab={notifications.activeTab}
-      onTabChange={notifications.setActiveTab}
+      startAtUnread={notifications.startAtUnread}
       notice={notifications.notice}
       announcements={notifications.announcements}
       loading={notifications.loading}
@@ -142,17 +141,14 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('automatic announcement dialog', () => {
-  test('available announcements automatically open an accessible large dialog on the announcement tab', async () => {
+  test('available announcements automatically open an accessible large dialog', async () => {
     renderNotifications()
     const dialog = await screen.findByRole('dialog', {
-      name: 'System Announcements',
+      name: 'Announcements',
     })
     expect(
       await within(dialog).findByText('Platform announcement')
     ).toBeVisible()
-    expect(
-      within(dialog).getByRole('tab', { name: 'System Announcements' })
-    ).toHaveAttribute('aria-selected', 'true')
     expect(dialog).toHaveClass('sm:max-w-4xl')
     expect(
       within(dialog).getByRole('button', { name: 'Close Today' })
@@ -176,7 +172,7 @@ describe('automatic announcement dialog', () => {
     const next = renderNotifications()
     await waitFor(() => expect(next.client.isFetching()).toBe(0))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Notifications' }))
+    await user.click(screen.getByRole('button', { name: 'Announcements' }))
     expect(await screen.findByRole('dialog')).toBeVisible()
     expect(await screen.findByText('Platform announcement')).toBeVisible()
   })
@@ -215,7 +211,7 @@ describe('automatic announcement dialog', () => {
     const next = renderNotifications()
     await waitFor(() => expect(next.client.isFetching()).toBe(0))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Notifications' }))
+    await user.click(screen.getByRole('button', { name: 'Announcements' }))
     expect(await screen.findByRole('dialog')).toBeVisible()
     expect(await screen.findByText('Platform announcement')).toBeVisible()
   })
@@ -239,20 +235,45 @@ describe('automatic announcement dialog', () => {
     }
   )
 
-  test('notice-only content opens on the notice tab and Escape closes the dialog', async () => {
+  test('a pinned announcement opens on its own and Escape closes the dialog', async () => {
     fixture.announcements = []
     fixture.notice = 'Maintenance notice'
     const user = userEvent.setup()
     renderNotifications()
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Maintenance notice')).toBeVisible()
-    expect(within(dialog).getByRole('tab', { name: 'Notice' })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
     await user.keyboard('{Escape}')
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     )
+  })
+
+  test('one page shows the pinned announcement first and the dated ones below', async () => {
+    fixture.notice = 'Maintenance notice'
+    renderNotifications()
+    const dialog = await screen.findByRole('dialog')
+    const pinned = within(dialog).getByText('Maintenance notice')
+    const dated = within(dialog).getByText('Platform announcement')
+    expect(pinned.compareDocumentPosition(dated)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+    expect(within(dialog).queryByRole('tab')).not.toBeInTheDocument()
+    await waitFor(() => {
+      const read = useNotificationStore.getState()
+      expect(read.lastReadNotice).toBe('Maintenance notice')
+      expect(read.readAnnouncementKeys).toHaveLength(1)
+    })
+  })
+
+  test('a long pinned announcement that was read does not hide a new one', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+    fixture.notice = 'Maintenance notice'
+    useNotificationStore.setState({ lastReadNotice: 'Maintenance notice' })
+    renderNotifications()
+    await screen.findByRole('dialog')
+    expect(scroll).toHaveBeenCalled()
+    expect(scroll.mock.contexts[0]).toHaveTextContent('Platform announcement')
+    expect(scroll.mock.contexts[0]).not.toHaveTextContent('Maintenance notice')
+    scroll.mockRestore()
   })
 })

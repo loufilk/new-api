@@ -102,11 +102,14 @@ export function useSettingTarget(
 
     const reveal = () => {
       const content = inside ? openContainer(root, t(inside)) : root
-      if (!content) return false
+      // A switch can hide the panel itself, not only the settings in it.
+      if (!content && !shownBy) return false
       const element =
-        findByText(content, 'label', t(name)) ??
-        findByText(content, 'h2, h3, h4, legend', t(name)) ??
-        (shownBy ? findByText(content, 'label', t(shownBy)) : undefined)
+        (content
+          ? (findByText(content, 'label', t(name)) ??
+            findByText(content, 'h2, h3, h4, legend', t(name)))
+          : undefined) ??
+        (shownBy ? findByText(content ?? root, 'label', t(shownBy)) : undefined)
       if (element) pointAt(element)
       return element !== undefined
     }

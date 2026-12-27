@@ -39,7 +39,13 @@ afterEach(() => {
 function show() {
   render(
     <QueryClientProvider client={client}>
-      <ChannelHealthSection defaultValues={defaultRequestPolicySettings} />
+      <ChannelHealthSection
+        defaultValues={{
+          ...defaultRequestPolicySettings,
+          'monitor_setting.auto_test_channel_enabled': true,
+          AutomaticDisableChannelEnabled: true,
+        }}
+      />
     </QueryClientProvider>
   )
 }

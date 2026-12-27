@@ -325,6 +325,8 @@
     "Do not include API keys. Submitted applications cannot be edited. Review the details before submitting.": "Do not include API keys. Submitted applications cannot be edited. Review the details before submitting.",
     "Partner applications are currently closed. You can still view your submissions.": "Partner applications are currently closed. You can still view your submissions.",
     "An application is already awaiting review. You can follow its status below.": "An application is already awaiting review. You can follow its status below.",
-    "Unable to verify whether an application is already pending. Retry before submitting.": "Unable to verify whether an application is already pending. Retry before submitting."
+    "Unable to verify whether an application is already pending. Retry before submitting.": "Unable to verify whether an application is already pending. Retry before submitting.",
+    "{{count}} invoice applications are waiting for review": "{{count}} invoice applications are waiting for review",
+    "{{count}} partner applications are waiting for review": "{{count}} partner applications are waiting for review"
   }
 }

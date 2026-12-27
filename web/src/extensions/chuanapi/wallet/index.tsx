@@ -33,7 +33,6 @@ import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialo
 import { LedgerTable } from './components/ledger-table'
 import { RechargeFormCard } from './components/recharge-form-card'
 import { RechargeHistoryButton } from './components/recharge-history-dialog'
-import { ReferralPanel } from './components/referral-panel'
 import { UsdtRecharge } from './components/usdt-recharge'
 import { WalletStatsCard } from './components/wallet-stats-card'
 import { DEFAULT_DISCOUNT_RATE, PAYMENT_TYPES } from './constants'
@@ -352,20 +351,20 @@ export function Wallet(props: WalletPageProps) {
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='mx-auto flex w-full max-w-[1600px] flex-col gap-3'>
-            {walletError ? (
-              <ErrorState
-                className='min-h-[160px] rounded-lg border'
-                onRetry={() => void refetchWallet()}
-              />
-            ) : (
-              <WalletStatsCard
-                user={user}
-                summary={summary}
-                userLoading={userLoading}
-                summaryLoading={walletLoading}
-              />
-            )}
-            <div className='grid items-stretch gap-4 lg:grid-cols-2'>
+            <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'>
+              {walletError ? (
+                <ErrorState
+                  className='min-h-[160px] rounded-lg border'
+                  onRetry={() => void refetchWallet()}
+                />
+              ) : (
+                <WalletStatsCard
+                  user={user}
+                  summary={summary}
+                  userLoading={userLoading}
+                  summaryLoading={walletLoading}
+                />
+              )}
               <section aria-label={t('Add Funds')} className='min-w-0'>
                 {recovery && (
                   <div
@@ -439,9 +438,6 @@ export function Wallet(props: WalletPageProps) {
                     topupInfo?.enable_waffo_pancake_topup
                   }
                 />
-              </section>
-              <section aria-label={t('Invitation Rewards')} className='min-w-0'>
-                <ReferralPanel />
               </section>
             </div>
             <LedgerTable />

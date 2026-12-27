@@ -183,8 +183,7 @@ export function AppHeader({
                 open={notifications.popoverOpen}
                 onOpenChange={notifications.setPopoverOpen}
                 unreadCount={notifications.unreadCount}
-                activeTab={notifications.activeTab}
-                onTabChange={notifications.setActiveTab}
+                startAtUnread={notifications.startAtUnread}
                 notice={notifications.notice}
                 announcements={notifications.announcements}
                 loading={notifications.loading}

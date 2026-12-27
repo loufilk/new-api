@@ -259,12 +259,12 @@ describe('request policy settings', () => {
     await userEvent.click(
       await screen.findByRole('switch', { name: 'Enable filtering' })
     )
-    const prompt = screen.getByRole('switch', { name: 'Inspect user prompts' })
-    expect(prompt).toHaveAttribute('aria-disabled', 'true')
-    expect(prompt).toBeChecked()
     expect(
-      screen.getByRole('textbox', { name: 'Blocked keywords' })
-    ).toHaveValue('blocked')
+      screen.queryByRole('switch', { name: 'Inspect user prompts' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('textbox', { name: 'Blocked keywords' })
+    ).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledExactlyOnceWith(
@@ -272,6 +272,15 @@ describe('request policy settings', () => {
         { options: { CheckSensitiveEnabled: 'false' } }
       )
     )
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Enable filtering' })
+    )
+    expect(
+      screen.getByRole('switch', { name: 'Inspect user prompts' })
+    ).toBeChecked()
+    expect(
+      screen.getByRole('textbox', { name: 'Blocked keywords' })
+    ).toHaveValue('blocked')
   })
 
   it('refreshing another policy keeps unsaved filter text', async () => {
@@ -351,6 +360,7 @@ describe('request policy settings', () => {
   })
 
   it('the affinity cache section opens with the keyboard and keeps the existing values', async () => {
+    settings['channel_affinity_setting.enabled'] = true
     await renderPolicies('/system-settings/request-policies/affinity')
     const toggle = await screen.findByRole('button', {
       name: 'Affinity cache settings',

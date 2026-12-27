@@ -50,6 +50,7 @@ import {
   SettingsSwitchItem,
 } from '@/features/system-settings/components/settings-form-layout'
 import { SettingsSaveForm } from '@/features/system-settings/components/settings-save'
+import { SettingsWhenOn } from '@/features/system-settings/components/settings-when-on'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 
 import {
@@ -198,85 +199,91 @@ function UsdtSettingsEditor(props: {
           )}
         />
 
-        {(['min_amount', 'max_amount'] as const).map((name) => (
-          <FormField
-            key={name}
-            control={form.control}
-            name={name}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {name === 'min_amount'
-                    ? t('Minimum recharge (CNY)')
-                    : t('Maximum recharge (CNY)')}
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    inputMode='decimal'
-                    maxLength={10}
-                    disabled={save.isPending}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ))}
-
-        <fieldset className='min-w-0 space-y-3'>
-          <legend className='mb-2 text-sm font-medium'>
-            {t('USDT networks')}
-          </legend>
-          <p className='text-muted-foreground text-sm'>
-            {t(
-              'Bonuses are credited separately and do not reduce the payment amount.'
-            )}
-          </p>
-          {USDT_NETWORKS.map((network) => (
-            <SettingsControlGroup
-              key={network.id}
-              className='grid items-center space-y-0 gap-x-5 gap-y-2 sm:grid-cols-2'
-            >
-              <FormField
-                control={form.control}
-                name={`networks.${network.id}.enabled`}
-                render={({ field }) => (
-                  <SettingsSwitchItem className='px-0'>
-                    <FormLabel>{network.label}</FormLabel>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                        disabled={save.isPending}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name={`networks.${network.id}.bonus`}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t('{{network}} bonus (%)', { network: network.label })}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        inputMode='decimal'
-                        maxLength={6}
-                        disabled={save.isPending}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </SettingsControlGroup>
+        <SettingsWhenOn
+          control={form.control}
+          name='enabled'
+          fields={['min_amount', 'max_amount', 'networks']}
+        >
+          {(['min_amount', 'max_amount'] as const).map((name) => (
+            <FormField
+              key={name}
+              control={form.control}
+              name={name}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {name === 'min_amount'
+                      ? t('Minimum recharge (CNY)')
+                      : t('Maximum recharge (CNY)')}
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      inputMode='decimal'
+                      maxLength={10}
+                      disabled={save.isPending}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           ))}
-        </fieldset>
+
+          <fieldset className='min-w-0 space-y-3'>
+            <legend className='mb-2 text-sm font-medium'>
+              {t('USDT networks')}
+            </legend>
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Bonuses are credited separately and do not reduce the payment amount.'
+              )}
+            </p>
+            {USDT_NETWORKS.map((network) => (
+              <SettingsControlGroup
+                key={network.id}
+                className='grid items-center space-y-0 gap-x-5 gap-y-2 sm:grid-cols-2'
+              >
+                <FormField
+                  control={form.control}
+                  name={`networks.${network.id}.enabled`}
+                  render={({ field }) => (
+                    <SettingsSwitchItem className='px-0'>
+                      <FormLabel>{network.label}</FormLabel>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          disabled={save.isPending}
+                        />
+                      </FormControl>
+                    </SettingsSwitchItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name={`networks.${network.id}.bonus`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('{{network}} bonus (%)', { network: network.label })}
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          inputMode='decimal'
+                          maxLength={6}
+                          disabled={save.isPending}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsControlGroup>
+            ))}
+          </fieldset>
+        </SettingsWhenOn>
 
         {save.isError && (
           <Alert variant='destructive'>

@@ -24,6 +24,7 @@ import * as z from 'zod'
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -71,7 +72,7 @@ export function NoticeSection({ defaultValue }: NoticeSectionProps) {
   }
 
   return (
-    <SettingsSection title={t('System Notice')}>
+    <SettingsSection title={t('Pinned announcement')}>
       <Form {...form}>
         <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
@@ -89,6 +90,11 @@ export function NoticeSection({ defaultValue }: NoticeSectionProps) {
                     {...field}
                   />
                 </FormControl>
+                <FormDescription>
+                  {t(
+                    'Always first in the announcement window. The window opens by itself for everyone who has not read this text yet.'
+                  )}
+                </FormDescription>
                 <FormMessage />
                 <AnnouncementEditorTools
                   value={field.value ?? ''}

@@ -151,236 +151,243 @@ export function WaffoSettingsSection({
             )}
           </p>
         </div>
-        <Alert>
-          <AlertDescription className='text-xs'>
-            {t(
-              'Obtain the API key, merchant ID, and RSA key pair from the Waffo dashboard, and configure the callback URL.'
-            )}
-          </AlertDescription>
-        </Alert>
 
-        <div className='grid gap-4 sm:grid-cols-2'>
-          <SettingsSwitchField
-            checked={values.WaffoEnabled}
-            onCheckedChange={(v) => onValueChange('WaffoEnabled', v)}
-            label={t('Enable Waffo')}
-            className='py-0'
-          />
-          <SettingsSwitchField
-            checked={values.WaffoSandbox}
-            onCheckedChange={(v) => onValueChange('WaffoSandbox', v)}
-            label={t('Sandbox mode')}
-            className='py-0'
-          />
-        </div>
+        <SettingsSwitchField
+          checked={values.WaffoEnabled}
+          onCheckedChange={(v) => onValueChange('WaffoEnabled', v)}
+          label={t('Enable Waffo')}
+          className='py-0'
+        />
+        {values.WaffoEnabled && (
+          <>
+            <SettingsSwitchField
+              checked={values.WaffoSandbox}
+              onCheckedChange={(v) => onValueChange('WaffoSandbox', v)}
+              label={t('Sandbox mode')}
+              className='py-0'
+            />
+            <Alert>
+              <AlertDescription className='text-xs'>
+                {t(
+                  'Obtain the API key, merchant ID, and RSA key pair from the Waffo dashboard, and configure the callback URL.'
+                )}
+              </AlertDescription>
+            </Alert>
 
-        <div className='grid grid-cols-2 gap-4'>
-          <div className='grid gap-1.5'>
-            <Label>{t('API Key (Production)')}</Label>
-            <Input
-              type='password'
-              value={values.WaffoApiKey}
-              onChange={(event) =>
-                onValueChange('WaffoApiKey', event.target.value)
-              }
-            />
-          </div>
-          <div className='grid gap-1.5'>
-            <Label>{t('API Key (Sandbox)')}</Label>
-            <Input
-              type='password'
-              value={values.WaffoSandboxApiKey}
-              onChange={(event) =>
-                onValueChange('WaffoSandboxApiKey', event.target.value)
-              }
-            />
-          </div>
-        </div>
+            <div className='grid grid-cols-2 gap-4'>
+              <div className='grid gap-1.5'>
+                <Label>{t('API Key (Production)')}</Label>
+                <Input
+                  type='password'
+                  value={values.WaffoApiKey}
+                  onChange={(event) =>
+                    onValueChange('WaffoApiKey', event.target.value)
+                  }
+                />
+              </div>
+              <div className='grid gap-1.5'>
+                <Label>{t('API Key (Sandbox)')}</Label>
+                <Input
+                  type='password'
+                  value={values.WaffoSandboxApiKey}
+                  onChange={(event) =>
+                    onValueChange('WaffoSandboxApiKey', event.target.value)
+                  }
+                />
+              </div>
+            </div>
 
-        <div className='grid gap-1.5'>
-          <Label>{t('Merchant ID')}</Label>
-          <Input
-            value={values.WaffoMerchantId}
-            onChange={(event) =>
-              onValueChange('WaffoMerchantId', event.target.value)
-            }
-          />
-        </div>
+            <div className='grid gap-1.5'>
+              <Label>{t('Merchant ID')}</Label>
+              <Input
+                value={values.WaffoMerchantId}
+                onChange={(event) =>
+                  onValueChange('WaffoMerchantId', event.target.value)
+                }
+              />
+            </div>
 
-        <div className='grid grid-cols-2 gap-4'>
-          <div className='grid gap-1.5'>
-            <Label>{t('RSA Private Key (Production)')}</Label>
-            <Textarea
-              rows={3}
-              value={values.WaffoPrivateKey}
-              onChange={(event) =>
-                onValueChange('WaffoPrivateKey', event.target.value)
-              }
-              className='font-mono text-xs'
-            />
-          </div>
-          <div className='grid gap-1.5'>
-            <Label>{t('RSA Private Key (Sandbox)')}</Label>
-            <Textarea
-              rows={3}
-              value={values.WaffoSandboxPrivateKey}
-              onChange={(event) =>
-                onValueChange('WaffoSandboxPrivateKey', event.target.value)
-              }
-              className='font-mono text-xs'
-            />
-          </div>
-        </div>
+            <div className='grid grid-cols-2 gap-4'>
+              <div className='grid gap-1.5'>
+                <Label>{t('RSA Private Key (Production)')}</Label>
+                <Textarea
+                  rows={3}
+                  value={values.WaffoPrivateKey}
+                  onChange={(event) =>
+                    onValueChange('WaffoPrivateKey', event.target.value)
+                  }
+                  className='font-mono text-xs'
+                />
+              </div>
+              <div className='grid gap-1.5'>
+                <Label>{t('RSA Private Key (Sandbox)')}</Label>
+                <Textarea
+                  rows={3}
+                  value={values.WaffoSandboxPrivateKey}
+                  onChange={(event) =>
+                    onValueChange('WaffoSandboxPrivateKey', event.target.value)
+                  }
+                  className='font-mono text-xs'
+                />
+              </div>
+            </div>
 
-        <div className='grid grid-cols-2 gap-4'>
-          <div className='grid gap-1.5'>
-            <Label>{t('Waffo Public Key (Production)')}</Label>
-            <Textarea
-              rows={3}
-              value={values.WaffoPublicCert}
-              onChange={(event) =>
-                onValueChange('WaffoPublicCert', event.target.value)
-              }
-              className='font-mono text-xs'
-            />
-          </div>
-          <div className='grid gap-1.5'>
-            <Label>{t('Waffo Public Key (Sandbox)')}</Label>
-            <Textarea
-              rows={3}
-              value={values.WaffoSandboxPublicCert}
-              onChange={(event) =>
-                onValueChange('WaffoSandboxPublicCert', event.target.value)
-              }
-              className='font-mono text-xs'
-            />
-          </div>
-        </div>
+            <div className='grid grid-cols-2 gap-4'>
+              <div className='grid gap-1.5'>
+                <Label>{t('Waffo Public Key (Production)')}</Label>
+                <Textarea
+                  rows={3}
+                  value={values.WaffoPublicCert}
+                  onChange={(event) =>
+                    onValueChange('WaffoPublicCert', event.target.value)
+                  }
+                  className='font-mono text-xs'
+                />
+              </div>
+              <div className='grid gap-1.5'>
+                <Label>{t('Waffo Public Key (Sandbox)')}</Label>
+                <Textarea
+                  rows={3}
+                  value={values.WaffoSandboxPublicCert}
+                  onChange={(event) =>
+                    onValueChange('WaffoSandboxPublicCert', event.target.value)
+                  }
+                  className='font-mono text-xs'
+                />
+              </div>
+            </div>
 
-        <div className='grid grid-cols-3 gap-4'>
-          <div className='grid gap-1.5'>
-            <Label>{t('Currency')}</Label>
-            <Input value={values.WaffoCurrency} disabled />
-          </div>
-          <div className='grid gap-1.5'>
-            <Label>{t('Unit price (USD)')}</Label>
-            <Input
-              type='number'
-              step={0.1}
-              min={0}
-              value={values.WaffoUnitPrice}
-              onChange={(event) =>
-                onValueChange(
-                  'WaffoUnitPrice',
-                  event.target.value === '' ? 0 : event.target.valueAsNumber
-                )
-              }
-            />
-          </div>
-          <div className='grid gap-1.5'>
-            <Label>{t('Minimum top-up quantity')}</Label>
-            <Input
-              type='number'
-              min={1}
-              value={values.WaffoMinTopUp}
-              onChange={(event) =>
-                onValueChange(
-                  'WaffoMinTopUp',
-                  event.target.value === '' ? 1 : event.target.valueAsNumber
-                )
-              }
-            />
-          </div>
-        </div>
-
-        <div className='grid grid-cols-2 gap-4'>
-          <div className='grid gap-1.5'>
-            <Label>{t('Callback notification URL')}</Label>
-            <Input
-              placeholder='https://example.com/api/waffo/webhook'
-              value={values.WaffoNotifyUrl}
-              onChange={(event) =>
-                onValueChange('WaffoNotifyUrl', event.target.value)
-              }
-            />
-          </div>
-          <div className='grid gap-1.5'>
-            <Label>{t('Payment return URL')}</Label>
-            <Input
-              placeholder='https://example.com/wallet'
-              value={values.WaffoReturnUrl}
-              onChange={(event) =>
-                onValueChange('WaffoReturnUrl', event.target.value)
-              }
-            />
-          </div>
-        </div>
-
-        <Separator />
-
-        <div className='flex items-center justify-between'>
-          <h4 className='font-medium'>{t('Payment Methods')}</h4>
-          <Button type='button' variant='outline' size='sm' onClick={openAdd}>
-            <Plus className='mr-1 h-3 w-3' />
-            {t('Add payment method')}
-          </Button>
-        </div>
-
-        <StaticDataTable
-          data={payMethods}
-          emptyClassName='text-muted-foreground py-8'
-          emptyContent={t('No payment methods configured')}
-          columns={[
-            {
-              id: 'name',
-              header: t('Display name'),
-              cell: (m) => m.name,
-            },
-            {
-              id: 'icon',
-              header: t('Icon'),
-              cell: (m) =>
-                m.icon ? (
-                  <img
-                    src={m.icon}
-                    alt={m.name}
-                    className='h-6 w-6 rounded object-contain'
-                  />
-                ) : (
-                  <span className='text-muted-foreground'>-</span>
-                ),
-            },
-            {
-              id: 'type',
-              header: t('Payment method type'),
-              cell: (m) => m.payMethodType || '-',
-            },
-            {
-              id: 'method',
-              header: t('Payment method name'),
-              cell: (m) => m.payMethodName || '-',
-            },
-            {
-              id: 'actions',
-              header: t('Actions'),
-              className: 'text-right',
-              cellClassName: 'text-right',
-              cell: (_m, idx) => (
-                <StaticRowActions
-                  editLabel={t('Edit')}
-                  deleteLabel={t('Delete')}
-                  menuLabel={t('Open menu')}
-                  onEdit={() => openEdit(idx)}
-                  onDelete={() =>
-                    onPayMethodsChange((prev) =>
-                      prev.filter((_, i) => i !== idx)
+            <div className='grid grid-cols-3 gap-4'>
+              <div className='grid gap-1.5'>
+                <Label>{t('Currency')}</Label>
+                <Input value={values.WaffoCurrency} disabled />
+              </div>
+              <div className='grid gap-1.5'>
+                <Label>{t('Unit price (USD)')}</Label>
+                <Input
+                  type='number'
+                  step={0.1}
+                  min={0}
+                  value={values.WaffoUnitPrice}
+                  onChange={(event) =>
+                    onValueChange(
+                      'WaffoUnitPrice',
+                      event.target.value === '' ? 0 : event.target.valueAsNumber
                     )
                   }
                 />
-              ),
-            },
-          ]}
-        />
+              </div>
+              <div className='grid gap-1.5'>
+                <Label>{t('Minimum top-up quantity')}</Label>
+                <Input
+                  type='number'
+                  min={1}
+                  value={values.WaffoMinTopUp}
+                  onChange={(event) =>
+                    onValueChange(
+                      'WaffoMinTopUp',
+                      event.target.value === '' ? 1 : event.target.valueAsNumber
+                    )
+                  }
+                />
+              </div>
+            </div>
+
+            <div className='grid grid-cols-2 gap-4'>
+              <div className='grid gap-1.5'>
+                <Label>{t('Callback notification URL')}</Label>
+                <Input
+                  placeholder='https://example.com/api/waffo/webhook'
+                  value={values.WaffoNotifyUrl}
+                  onChange={(event) =>
+                    onValueChange('WaffoNotifyUrl', event.target.value)
+                  }
+                />
+              </div>
+              <div className='grid gap-1.5'>
+                <Label>{t('Payment return URL')}</Label>
+                <Input
+                  placeholder='https://example.com/wallet'
+                  value={values.WaffoReturnUrl}
+                  onChange={(event) =>
+                    onValueChange('WaffoReturnUrl', event.target.value)
+                  }
+                />
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className='flex items-center justify-between'>
+              <h4 className='font-medium'>{t('Payment Methods')}</h4>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={openAdd}
+              >
+                <Plus className='mr-1 h-3 w-3' />
+                {t('Add payment method')}
+              </Button>
+            </div>
+
+            <StaticDataTable
+              data={payMethods}
+              emptyClassName='text-muted-foreground py-8'
+              emptyContent={t('No payment methods configured')}
+              columns={[
+                {
+                  id: 'name',
+                  header: t('Display name'),
+                  cell: (m) => m.name,
+                },
+                {
+                  id: 'icon',
+                  header: t('Icon'),
+                  cell: (m) =>
+                    m.icon ? (
+                      <img
+                        src={m.icon}
+                        alt={m.name}
+                        className='h-6 w-6 rounded object-contain'
+                      />
+                    ) : (
+                      <span className='text-muted-foreground'>-</span>
+                    ),
+                },
+                {
+                  id: 'type',
+                  header: t('Payment method type'),
+                  cell: (m) => m.payMethodType || '-',
+                },
+                {
+                  id: 'method',
+                  header: t('Payment method name'),
+                  cell: (m) => m.payMethodName || '-',
+                },
+                {
+                  id: 'actions',
+                  header: t('Actions'),
+                  className: 'text-right',
+                  cellClassName: 'text-right',
+                  cell: (_m, idx) => (
+                    <StaticRowActions
+                      editLabel={t('Edit')}
+                      deleteLabel={t('Delete')}
+                      menuLabel={t('Open menu')}
+                      onEdit={() => openEdit(idx)}
+                      onDelete={() =>
+                        onPayMethodsChange((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                    />
+                  ),
+                },
+              ]}
+            />
+          </>
+        )}
       </div>
 
       <Dialog

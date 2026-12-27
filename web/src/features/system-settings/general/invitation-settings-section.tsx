@@ -42,6 +42,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { useSettingsForm } from '../hooks/use-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
@@ -112,37 +113,43 @@ export function InvitationSettingsSection(props: {
               )}
             />
 
-            <FormField
+            <SettingsWhenOn
               control={form.control}
-              name='AffiliateRewardRate'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Referral Reward Rate')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      max={1}
-                      step={0.001}
-                      value={field.value ?? ''}
-                      onChange={(event) => {
-                        const rate = event.currentTarget.valueAsNumber
-                        field.onChange(Number.isNaN(rate) ? '' : rate)
-                      }}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Share of each qualifying online balance top-up credited as a pending referral reward'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+              name='AffiliateRewardEnabled'
+              fields={['AffiliateRewardRate']}
+            >
+              <FormField
+                control={form.control}
+                name='AffiliateRewardRate'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Referral Reward Rate')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        min={0}
+                        max={1}
+                        step={0.001}
+                        value={field.value ?? ''}
+                        onChange={(event) => {
+                          const rate = event.currentTarget.valueAsNumber
+                          field.onChange(Number.isNaN(rate) ? '' : rate)
+                        }}
+                        name={field.name}
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Share of each qualifying online balance top-up credited as a pending referral reward'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </SettingsWhenOn>
           </SettingsFormGrid>
         </SettingsSaveForm>
       </Form>

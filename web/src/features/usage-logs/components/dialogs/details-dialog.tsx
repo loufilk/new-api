@@ -889,7 +889,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Quota saturation marker (admin only) */}
         {props.isAdmin && adminInfo?.request_policy?.length ? (
           <DetailSection
-            label={t('Request policy decisions')}
+            label={t('Channel choice and retries')}
             icon={<Route className='size-4' />}
           >
             <PolicyDecisionRecord events={adminInfo.request_policy} />

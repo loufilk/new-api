@@ -16,12 +16,34 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { QueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import type { QueryClient, QueryKey } from '@tanstack/react-query'
+import type { LinkProps } from '@tanstack/react-router'
+import type { ComponentType, ReactNode } from 'react'
+
+import type { AuthUser } from '@/stores/auth-store'
 
 export type ModelTestAvailability = { enabled: boolean }
 
 type ConsolePageLoader = () => Promise<{ default: () => ReactNode }>
+
+export type OpenWorkEntry = { id: number; title: string; detail: string }
+
+/** Applications of one kind that wait for the signed-in administrator. */
+export type OpenWorkSource = {
+  key: string
+  /** Changes with the account, and starts like the queries of the page. */
+  queryKey: QueryKey
+  load: (
+    signal: AbortSignal,
+    locale: string | undefined
+  ) => Promise<{ total: number; entries: OpenWorkEntry[] }>
+  /** Translation key with {{count}}. */
+  label: string
+  /** The page with the complete list. */
+  page: LinkProps['to']
+  /** Reviews one entry without leaving the current page. */
+  Review: ComponentType<{ id: number; onClose: () => void }>
+}
 
 export type ConsoleToolsExtension = {
   id: string
@@ -33,6 +55,9 @@ export type ConsoleToolsExtension = {
   loadInvoiceManagementPage: ConsolePageLoader
   loadPartnerApplicationPage: ConsolePageLoader
   loadPartnerApplicationManagementPage: ConsolePageLoader
+  loadOpenWork: () => Promise<{
+    default: (user: AuthUser) => OpenWorkSource[]
+  }>
 }
 
 let consoleToolsExtension: ConsoleToolsExtension | null = null

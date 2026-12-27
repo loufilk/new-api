@@ -18,6 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router'
+import {
   fireEvent,
   render,
   screen,
@@ -78,10 +84,16 @@ function renderPage() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/affiliate'] }),
+  })
   return render(
-    <QueryClientProvider client={client}>
-      <AffiliatePage />
-    </QueryClientProvider>
+    <RouterContextProvider router={router}>
+      <QueryClientProvider client={client}>
+        <AffiliatePage />
+      </QueryClientProvider>
+    </RouterContextProvider>
   )
 }
 
@@ -255,22 +267,72 @@ describe('ordinary referral page', () => {
     expect(
       screen.getByRole('heading', { name: 'Contact support to withdraw' })
     ).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Wallet' })).toHaveAttribute(
-      'href',
-      '/wallet'
-    )
     expect(
       screen.getByText(
         /Minimum \$20 combined, once per calendar month, with a 2% fee/
       )
     ).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: /withdraw/i })
-    ).not.toBeInTheDocument()
-    expect(
       screen.queryByText(/USDT withdrawal|TRC20|available U/i)
     ).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Request a withdrawal' })
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Contact support to withdraw',
+    })
+    expect(
+      within(dialog).getByRole('link', { name: 'Contact customer support' })
+    ).toHaveAttribute('href', '/support')
     expect(post).not.toHaveBeenCalled()
+  })
+
+  test('an active agent can move rewards to the agent balance and withdraws payment income too', async () => {
+    const get = readResponses()
+    const original = get.getMockImplementation()
+    const refreshed = vi.fn()
+    get.mockImplementation(async (url, options) => {
+      if (url === '/api/user/self') {
+        const data = { id: 1, role: 1, agent_profile: { status: 'active' } }
+        return { data: { success: true, data } }
+      }
+      if (url.includes('/agent-platform/')) {
+        refreshed()
+        const data = { status: 'active', payment_available_quota: 5000000 }
+        return { data: { success: true, data } }
+      }
+      return original?.(url, options)
+    })
+    const request = vi.spyOn(api, 'request').mockResolvedValue({
+      data: { success: true, data: { agent_user_id: 1 } },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByText('User wallet / Agent balance')).toBeVisible()
+    await user.click(
+      screen.getByRole('button', { name: 'Request a withdrawal' })
+    )
+    expect(
+      (await screen.findByText('Combined amount available')).nextSibling
+    ).toHaveTextContent('$12')
+    await user.keyboard('{Escape}')
+    await user.click(
+      await screen.findByRole('button', { name: 'Transfer to Balance' })
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Transfer Rewards',
+    })
+    await user.selectOptions(within(dialog).getByRole('combobox'), 'agent')
+    const reads = refreshed.mock.calls.length
+    await user.click(within(dialog).getByRole('button', { name: 'Transfer' }))
+    await waitFor(() => expect(request).toHaveBeenCalledOnce())
+    expect(request.mock.calls[0][0]).toMatchObject({
+      method: 'post',
+      data: { quota: 500000, expected_user_id: 1 },
+    })
+    await waitFor(() =>
+      expect(refreshed.mock.calls.length).toBeGreaterThan(reads)
+    )
   })
 
   test('does not show a copyable placeholder when the invitation code is empty', async () => {

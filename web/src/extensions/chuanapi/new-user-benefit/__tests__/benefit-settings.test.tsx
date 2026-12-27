@@ -139,9 +139,12 @@ test('the defaults are disabled and a single save atomically submits amounts and
     name: 'Enable new user recharge benefit',
   })
   expect(enabled).not.toBeChecked()
+  expect(
+    screen.queryByLabelText('Payment amount (CNY)')
+  ).not.toBeInTheDocument()
+  await user.click(enabled)
   expect(screen.getByLabelText('Payment amount (CNY)')).toHaveValue('0.10')
   expect(screen.getByLabelText('Total credit (CNY)')).toHaveValue('1.00')
-  await user.click(enabled)
   fireEvent.change(screen.getByLabelText('Payment amount (CNY)'), {
     target: { value: '0.2' },
   })
@@ -168,6 +171,7 @@ test('the defaults are disabled and a single save atomically submits amounts and
 })
 
 test('limits and prices save together while reservation statistics remain read-only', async () => {
+  config.enabled = true
   config.reserved_orders = 17
   config.reserved_orders_24h = 4
   config.reserved_bonus_cny = '15.30'
@@ -212,7 +216,7 @@ test('limits and prices save together while reservation statistics remain read-o
   await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
   expect(put.mock.calls[0][1]).toEqual({
-    enabled: false,
+    enabled: true,
     require_verified_email: true,
     require_turnstile: true,
     network_limit_enabled: true,
@@ -236,6 +240,7 @@ test.each([
   ['Benefit order limit per network per 24 hours', '10001', '10,000'],
   ['Benefit order limit per network per 24 hours', '', '10,000'],
 ])('invalid %s value %s cannot be saved', async (label, value, maximum) => {
+  config.enabled = true
   const put = vi.spyOn(api, 'put')
   const { user } = renderSettings()
   const input = await screen.findByLabelText(label)
@@ -251,6 +256,7 @@ test.each([
 test.each(['0', '900.001', '1000000.01'])(
   'invalid bonus budget %s cannot be saved',
   async (value) => {
+    config.enabled = true
     const put = vi.spyOn(api, 'put')
     const { user } = renderSettings()
     fireEvent.change(
@@ -305,6 +311,7 @@ test('an enabled offer can still be disabled after Turnstile becomes unavailable
 test.each(['0', '-0.1', '0.001', 'NaN', 'Infinity', '1e3', '1000000.01', ''])(
   'invalid payment amount %j never reaches the server',
   async (value) => {
+    config.enabled = true
     const put = vi.spyOn(api, 'put')
     const { user } = renderSettings()
     const input = await screen.findByLabelText('Payment amount (CNY)')
@@ -320,6 +327,7 @@ test.each(['0', '-0.1', '0.001', 'NaN', 'Infinity', '1e3', '1000000.01', ''])(
 )
 
 test('the total credit includes the payment and cannot be lower', async () => {
+  config.enabled = true
   const put = vi.spyOn(api, 'put')
   const { user } = renderSettings()
   fireEvent.change(await screen.findByLabelText('Total credit (CNY)'), {
@@ -333,6 +341,7 @@ test('the total credit includes the payment and cannot be lower', async () => {
 })
 
 test('a configuration conflict preserves edits and reload is an explicit action', async () => {
+  config.enabled = true
   const errorToast = vi.spyOn(toast, 'error')
   const put = vi.spyOn(api, 'put').mockRejectedValue(
     Object.assign(new Error('Conflict'), {
@@ -605,6 +614,7 @@ test('turning off the human check permits activation without Turnstile and saves
 })
 
 test('disabling the network limit clears invalid input as a save blocker and preserves its saved limit', async () => {
+  config.enabled = true
   const put = vi
     .spyOn(api, 'put')
     .mockImplementation(async (_url, request) => ({
@@ -621,7 +631,7 @@ test('disabling the network limit clears invalid input as a save blocker and pre
   await user.click(
     screen.getByRole('switch', { name: 'Limit orders per network' })
   )
-  expect(limit).toBeDisabled()
+  expect(limit).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
   expect(put.mock.calls[0][1]).toMatchObject({
@@ -631,6 +641,7 @@ test('disabling the network limit clears invalid input as a save blocker and pre
 })
 
 test('legacy configuration without policy fields preserves the original enabled protections', async () => {
+  config.enabled = true
   const legacy = { ...config } as Partial<NewUserBenefitConfig>
   delete legacy.require_verified_email
   delete legacy.require_turnstile
@@ -710,10 +721,12 @@ test('an unavailable HTTPS Alipay gateway preserves policy edits and shows the s
   })
   const { user } = renderSettings()
   await user.click(
-    await screen.findByRole('switch', { name: 'Check payment identity' })
+    await screen.findByRole('switch', {
+      name: 'Enable new user recharge benefit',
+    })
   )
   await user.click(
-    screen.getByRole('switch', { name: 'Enable new user recharge benefit' })
+    screen.getByRole('switch', { name: 'Check payment identity' })
   )
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(

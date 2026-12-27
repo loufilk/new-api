@@ -346,6 +346,8 @@
     "Check status": "查詢狀態",
     "Dismiss reminder (does not cancel the order)": "略過提醒（不會取消訂單）",
     "The payment quote changed. Close this dialog and select the payment method again.": "應付金額已變更。請關閉確認框，重新選擇付款方式並核對報價。",
-    "If it stays unconfirmed, check recharge history or give support this reference:": "若一直無法確認，請先查看充值記錄，或將此編號提供給客服核對："
+    "If it stays unconfirmed, check recharge history or give support this reference:": "若一直無法確認，請先查看充值記錄，或將此編號提供給客服核對：",
+    "{{count}} invoice applications are waiting for review": "{{count}} 個開票申請等待審核",
+    "{{count}} partner applications are waiting for review": "{{count}} 個供貨商申請等待審核"
   }
 }

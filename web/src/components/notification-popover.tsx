@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
-import { Bell, Megaphone } from 'lucide-react'
+import { Bell, Megaphone, Pin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -33,7 +33,6 @@ import {
 } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAnnouncementColorClass } from '@/lib/colors'
 import { formatDateTimeObject } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -50,8 +49,9 @@ interface NotificationPopoverProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   unreadCount: number
-  activeTab: 'notice' | 'announcements'
-  onTabChange: (tab: 'notice' | 'announcements') => void
+  /** Opens at the dated announcements instead of the pinned one. */
+  startAtUnread: boolean
+  /** The pinned announcement. */
   notice: string
   announcements: AnnouncementItem[]
   loading: boolean
@@ -171,134 +171,119 @@ function EmptyState({
 }
 
 /**
- * Notice tab content
+ * The dated announcements
  */
-function NoticeContent({
-  notice,
-  loading,
-  t,
-}: {
-  notice: string
-  loading: boolean
-  t: TFunction
-}) {
-  if (loading) {
-    return (
-      <EmptyState
-        icon={<Bell />}
-        title={t('Loading...')}
-        description={t('Latest platform updates and notices')}
-      />
-    )
-  }
-
-  if (!notice) {
-    return (
-      <EmptyState icon={<Bell />} title={t('No announcements at this time')} />
-    )
-  }
-
-  return (
-    <ScrollArea className='h-[min(52vh,28rem)] pr-3'>
-      <RichContent imagePolicy='announcement' breaks content={notice} />
-    </ScrollArea>
-  )
-}
-
-/**
- * Announcements tab content
- */
-function AnnouncementsContent({
+function AnnouncementList({
   announcements,
-  loading,
   t,
 }: {
   announcements: AnnouncementItem[]
-  loading: boolean
   t: TFunction
 }) {
-  if (loading) {
-    return (
-      <EmptyState
-        icon={<Megaphone />}
-        title={t('Loading...')}
-        description={t('Latest platform updates and notices')}
-      />
-    )
-  }
-
-  if (announcements.length === 0) {
-    return (
-      <EmptyState icon={<Megaphone />} title={t('No system announcements')} />
-    )
-  }
-
   return (
-    <ScrollArea className='h-[min(52vh,28rem)] pr-3'>
-      <div className='flex flex-col'>
-        {announcements.map((item, idx) => {
-          const announcementKey = getAnnouncementRenderKey(item)
-          const publishDate = item.publishDate
-            ? new Date(item.publishDate)
-            : null
-          const relativeTime = publishDate
-            ? getRelativeTime(publishDate, t)
-            : ''
-          const absoluteTime = publishDate
-            ? formatDateTimeObject(publishDate)
-            : ''
+    <div className='flex flex-col'>
+      {announcements.map((item, idx) => {
+        const announcementKey = getAnnouncementRenderKey(item)
+        const publishDate = item.publishDate ? new Date(item.publishDate) : null
+        const relativeTime = publishDate ? getRelativeTime(publishDate, t) : ''
+        const absoluteTime = publishDate
+          ? formatDateTimeObject(publishDate)
+          : ''
 
-          return (
-            <div key={announcementKey}>
-              <div className='py-3'>
-                <div className='flex items-start gap-3'>
-                  <AnnouncementDot type={item.type} />
-                  <div className='flex min-w-0 flex-1 flex-col gap-2'>
-                    <div className='text-sm'>
+        return (
+          <div key={announcementKey}>
+            <div className='py-3'>
+              <div className='flex items-start gap-3'>
+                <AnnouncementDot type={item.type} />
+                <div className='flex min-w-0 flex-1 flex-col gap-2'>
+                  <div className='text-sm'>
+                    <RichContent
+                      imagePolicy='announcement'
+                      breaks
+                      content={item.content || ''}
+                    />
+                  </div>
+
+                  {item.extra ? (
+                    <div className='text-muted-foreground text-xs'>
                       <RichContent
                         imagePolicy='announcement'
                         breaks
-                        content={item.content || ''}
+                        content={item.extra}
                       />
                     </div>
+                  ) : null}
 
-                    {item.extra ? (
-                      <div className='text-muted-foreground text-xs'>
-                        <RichContent
-                          imagePolicy='announcement'
-                          breaks
-                          content={item.extra}
-                        />
-                      </div>
-                    ) : null}
-
-                    {absoluteTime ? (
-                      <div className='text-muted-foreground text-xs'>
-                        {relativeTime ? `${relativeTime} • ` : null}
-                        {absoluteTime}
-                      </div>
-                    ) : null}
-                  </div>
+                  {absoluteTime ? (
+                    <div className='text-muted-foreground text-xs'>
+                      {relativeTime ? `${relativeTime} • ` : null}
+                      {absoluteTime}
+                    </div>
+                  ) : null}
                 </div>
               </div>
-              {idx < announcements.length - 1 ? <Separator /> : null}
             </div>
-          )
-        })}
-      </div>
+            {idx < announcements.length - 1 ? <Separator /> : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function scrollToStart(section: HTMLElement | null) {
+  section?.scrollIntoView({ block: 'start' })
+}
+
+function AnnouncementPage(props: {
+  notice: string
+  announcements: AnnouncementItem[]
+  loading: boolean
+  startAtUnread: boolean
+}) {
+  const { t } = useTranslation()
+  const { notice, announcements } = props
+  if (!notice && announcements.length === 0) {
+    return (
+      <EmptyState
+        icon={<Megaphone />}
+        title={
+          props.loading ? t('Loading...') : t('No announcements at this time')
+        }
+      />
+    )
+  }
+  return (
+    <ScrollArea className='h-[min(56vh,30rem)] pr-3'>
+      {notice && (
+        <section
+          aria-label={t('Pinned announcement')}
+          className='bg-muted/50 mb-2 rounded-lg border p-3 text-sm'
+        >
+          <p className='text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-medium'>
+            <Pin className='size-3.5' aria-hidden='true' />
+            {t('Pinned announcement')}
+          </p>
+          <RichContent imagePolicy='announcement' breaks content={notice} />
+        </section>
+      )}
+      {announcements.length > 0 && (
+        <div ref={props.startAtUnread ? scrollToStart : undefined}>
+          <AnnouncementList announcements={announcements} t={t} />
+        </div>
+      )}
     </ScrollArea>
   )
 }
 
 /**
- * Notification center with a responsive announcement dialog.
+ * All announcements in one window: the pinned one first, then the dated ones.
  */
 export function NotificationPopover({
   open,
   onOpenChange,
   unreadCount,
-  activeTab,
-  onTabChange,
+  startAtUnread,
   notice,
   announcements,
   loading,
@@ -310,15 +295,15 @@ export function NotificationPopover({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t('System Announcements')}
-      description={t('Latest platform updates and notices')}
+      title={t('Announcements')}
+      description={t('Latest platform updates')}
       contentClassName='sm:max-w-4xl'
       trigger={
         <Button
           variant='ghost'
           size='icon'
           className={cn('relative size-9', className)}
-          aria-label={t('Notifications')}
+          aria-label={t('Announcements')}
         >
           <Bell className='size-[1.2rem]' />
           {unreadCount > 0 ? (
@@ -342,33 +327,12 @@ export function NotificationPopover({
         </>
       }
     >
-      <Tabs
-        value={activeTab}
-        onValueChange={onTabChange as (value: string) => void}
-      >
-        <TabsList className='grid w-full grid-cols-2'>
-          <TabsTrigger value='notice' className='gap-1.5'>
-            <Bell className='size-3.5' />
-            {t('Notice')}
-          </TabsTrigger>
-          <TabsTrigger value='announcements' className='gap-1.5'>
-            <Megaphone className='size-3.5' />
-            {t('System Announcements')}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value='notice' className='mt-2'>
-          <NoticeContent notice={notice} loading={loading} t={t} />
-        </TabsContent>
-
-        <TabsContent value='announcements' className='mt-2'>
-          <AnnouncementsContent
-            announcements={announcements}
-            loading={loading}
-            t={t}
-          />
-        </TabsContent>
-      </Tabs>
+      <AnnouncementPage
+        notice={notice}
+        announcements={announcements}
+        loading={loading}
+        startAtUnread={startAtUnread}
+      />
     </Dialog>
   )
 }

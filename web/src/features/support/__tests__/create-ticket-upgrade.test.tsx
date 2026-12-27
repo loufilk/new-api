@@ -205,3 +205,32 @@ test('image picker is keyboard operable but an image alone cannot create a ticke
   await user.click(screen.getByRole('button', { name: 'Remove synthetic.png' }))
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-preview')
 })
+
+test('a prepared request can still be changed before it is sent', async () => {
+  const onSubmit = vi.fn(
+    async (_values: SupportTicketCreateSubmission): Promise<void> => undefined
+  )
+  const user = userEvent.setup()
+  render(
+    <CreateTicketDialog
+      open
+      pending={false}
+      onOpenChange={vi.fn()}
+      onSubmit={onSubmit}
+      draft={{
+        category: 'billing',
+        subject: 'Withdrawal request #withdrawal',
+        message: 'Amount:',
+      }}
+    />
+  )
+  expect(screen.getByLabelText('Problem type')).toHaveValue('billing')
+  await user.type(screen.getByLabelText('Message'), ' $25')
+  await user.click(screen.getByRole('button', { name: 'Create ticket' }))
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({
+    category: 'billing',
+    subject: 'Withdrawal request #withdrawal',
+    message: 'Amount: $25',
+  })
+})

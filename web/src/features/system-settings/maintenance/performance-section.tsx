@@ -61,6 +61,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
@@ -295,13 +296,9 @@ export function PerformanceSection(props: Props) {
     }
   }
 
-  const [diskEnabled, monitorEnabled, maxCacheSizeRaw] = useWatch({
+  const maxCacheSizeRaw = useWatch({
     control: form.control,
-    name: [
-      'performance_setting.disk_cache_enabled',
-      'performance_setting.monitor_enabled',
-      'performance_setting.disk_cache_max_size_mb',
-    ],
+    name: 'performance_setting.disk_cache_max_size_mb',
   })
   const maxCacheSizeMb =
     typeof maxCacheSizeRaw === 'number'
@@ -309,7 +306,6 @@ export function PerformanceSection(props: Props) {
       : Number(maxCacheSizeRaw) || 0
 
   const lowDiskSpace =
-    diskEnabled &&
     stats?.disk_space_info &&
     stats.disk_space_info.free > 0 &&
     maxCacheSizeMb > 0 &&
@@ -339,110 +335,117 @@ export function PerformanceSection(props: Props) {
             </p>
           </div>
 
-          <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
-            <FormField
-              control={form.control}
-              name='performance_setting.disk_cache_enabled'
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Enable Disk Cache')}</FormLabel>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='performance_setting.disk_cache_threshold_mb'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Disk Cache Threshold (MB)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={1}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!diskEnabled}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Use disk cache when request body exceeds this size')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='performance_setting.disk_cache_max_size_mb'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Max Disk Cache Size (MB)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={100}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!diskEnabled}
-                    />
-                  </FormControl>
-                  {stats?.disk_space_info &&
-                    stats.disk_space_info.total > 0 && (
-                      <FormDescription>
-                        {t('Free: {{free}} / Total: {{total}}', {
-                          free: formatBytes(stats.disk_space_info.free),
-                          total: formatBytes(stats.disk_space_info.total),
-                        })}
-                      </FormDescription>
-                    )}
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-
-          {lowDiskSpace && (
-            <Alert variant='destructive'>
-              <AlertDescription>
-                {`${t('Warning')}: ${t('Available disk space')} (${formatBytes(stats?.disk_space_info?.free ?? 0)}) ${t('is less than the configured maximum cache size')} (${maxCacheSizeMb} MB). ${t('This may cause cache failures.')}`}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {/* Containers cannot change it, and only the server knows. */}
-          {stats && !stats.config?.is_running_in_container && (
-            <FormField
-              control={form.control}
-              name='performance_setting.disk_cache_path'
-              render={({ field }) => (
-                <FormItem className='max-w-md'>
-                  <FormLabel>{t('Cache Directory')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t(
-                        'Leave empty to use system temp directory'
+          <FormField
+            control={form.control}
+            name='performance_setting.disk_cache_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Enable Disk Cache')}</FormLabel>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+          <SettingsWhenOn
+            control={form.control}
+            name='performance_setting.disk_cache_enabled'
+            fields={[
+              'performance_setting.disk_cache_threshold_mb',
+              'performance_setting.disk_cache_max_size_mb',
+              'performance_setting.disk_cache_path',
+            ]}
+          >
+            <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+              <FormField
+                control={form.control}
+                name='performance_setting.disk_cache_threshold_mb'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Disk Cache Threshold (MB)')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        min={1}
+                        step={1}
+                        {...safeNumberFieldProps(field)}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t('Use disk cache when request body exceeds this size')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name='performance_setting.disk_cache_max_size_mb'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Max Disk Cache Size (MB)')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        min={100}
+                        step={1}
+                        {...safeNumberFieldProps(field)}
+                      />
+                    </FormControl>
+                    {stats?.disk_space_info &&
+                      stats.disk_space_info.total > 0 && (
+                        <FormDescription>
+                          {t('Free: {{free}} / Total: {{total}}', {
+                            free: formatBytes(stats.disk_space_info.free),
+                            total: formatBytes(stats.disk_space_info.total),
+                          })}
+                        </FormDescription>
                       )}
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                      disabled={!diskEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {lowDiskSpace && (
+              <Alert variant='destructive'>
+                <AlertDescription>
+                  {`${t('Warning')}: ${t('Available disk space')} (${formatBytes(stats?.disk_space_info?.free ?? 0)}) ${t('is less than the configured maximum cache size')} (${maxCacheSizeMb} MB). ${t('This may cause cache failures.')}`}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Containers cannot change it, and only the server knows. */}
+            {stats && !stats.config?.is_running_in_container && (
+              <FormField
+                control={form.control}
+                name='performance_setting.disk_cache_path'
+                render={({ field }) => (
+                  <FormItem className='max-w-md'>
+                    <FormLabel>{t('Cache Directory')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder={t(
+                          'Leave empty to use system temp directory'
+                        )}
+                        value={field.value ?? ''}
+                        onChange={(event) => field.onChange(event.target.value)}
+                        name={field.name}
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </SettingsWhenOn>
 
           <Separator />
 
@@ -458,84 +461,91 @@ export function PerformanceSection(props: Props) {
             </p>
           </div>
 
-          <div className='grid grid-cols-1 gap-4 md:grid-cols-4'>
-            <FormField
-              control={form.control}
-              name='performance_setting.monitor_enabled'
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Enable Performance Monitoring')}</FormLabel>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='performance_setting.monitor_cpu_threshold'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('CPU Threshold (%)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!monitorEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='performance_setting.monitor_memory_threshold'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Memory Threshold (%)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      max={100}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!monitorEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='performance_setting.monitor_disk_threshold'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Disk Threshold (%)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={0}
-                      max={100}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!monitorEnabled}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
+          <FormField
+            control={form.control}
+            name='performance_setting.monitor_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Enable Performance Monitoring')}</FormLabel>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+          <SettingsWhenOn
+            control={form.control}
+            name='performance_setting.monitor_enabled'
+            fields={[
+              'performance_setting.monitor_cpu_threshold',
+              'performance_setting.monitor_memory_threshold',
+              'performance_setting.monitor_disk_threshold',
+            ]}
+          >
+            <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
+              <FormField
+                control={form.control}
+                name='performance_setting.monitor_cpu_threshold'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('CPU Threshold (%)')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        min={0}
+                        step={1}
+                        {...safeNumberFieldProps(field)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name='performance_setting.monitor_memory_threshold'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Memory Threshold (%)')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        min={0}
+                        max={100}
+                        step={1}
+                        {...safeNumberFieldProps(field)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name='performance_setting.monitor_disk_threshold'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Disk Threshold (%)')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        min={0}
+                        max={100}
+                        step={1}
+                        {...safeNumberFieldProps(field)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
 
