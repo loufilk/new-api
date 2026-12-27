@@ -49,6 +49,7 @@ type DialogType =
   | 'tag-batch-edit'
   | 'edit-tag'
   | 'copy-channel'
+  | 'routing'
   | null
 
 type UpstreamUpdateState = ReturnType<typeof useChannelUpstreamUpdates>
@@ -66,6 +67,8 @@ type ChannelsContextType = {
   setSorting: OnChangeFn<SortingState>
   batchMode: boolean
   setBatchMode: (enabled: boolean) => void
+  reorderEnabled: boolean
+  setReorderEnabled: (enabled: boolean) => void
   sensitiveVisible: boolean
   setSensitiveVisible: (visible: boolean) => void
   priorityActionContainer: HTMLDivElement | null
@@ -105,6 +108,11 @@ export function ChannelsProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('channels-id-sort', String(idSort))
   }, [idSort])
   const [batchMode, setBatchMode] = useState(false)
+  const [reorderEnabled, setReorderEnabled] = useState(false)
+  const sortedByPriority = (sorting[0]?.id ?? 'priority') === 'priority'
+  if (reorderEnabled && (!sortedByPriority || enableTagMode)) {
+    setReorderEnabled(false)
+  }
   const [sensitiveVisible, setSensitiveVisible] = useState(true)
   const [priorityActionContainer, setPriorityActionContainer] =
     useState<HTMLDivElement | null>(null)
@@ -132,6 +140,8 @@ export function ChannelsProvider({ children }: { children: React.ReactNode }) {
       setSorting,
       batchMode,
       setBatchMode,
+      reorderEnabled,
+      setReorderEnabled,
       sensitiveVisible,
       setSensitiveVisible,
       priorityActionContainer,
@@ -145,6 +155,7 @@ export function ChannelsProvider({ children }: { children: React.ReactNode }) {
       enableTagMode,
       sorting,
       batchMode,
+      reorderEnabled,
       sensitiveVisible,
       priorityActionContainer,
       upstream,

@@ -57,6 +57,7 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { LOG_TYPE_ALL_VALUE } from '../../constants'
 import type { UsageLog } from '../../data/schema'
+import { explainFailure } from '../../lib/failure-reason'
 import {
   formatModelName,
   decodeBillingExprB64,
@@ -137,6 +138,11 @@ function buildTypeDetailSegments(
 
   if (log.type === 6) {
     return [{ text: t('Async task refund') }]
+  }
+
+  if (log.type === 5) {
+    const reason = explainFailure(other, log.content)
+    return reason ? [{ text: t(reason.title), danger: true }] : []
   }
 
   if (log.type !== 2) return []
@@ -368,7 +374,7 @@ export function useCommonLogsColumns(
           return value.includes(String(row.original.type))
         },
         enableHiding: false,
-        size: 180,
+        size: 164,
       },
     ]
 
@@ -709,6 +715,7 @@ export function useCommonLogsColumns(
           )
         },
         meta: { label: t('Stream') },
+        size: 104,
       },
       {
         accessorKey: 'prompt_tokens',
@@ -756,6 +763,7 @@ export function useCommonLogsColumns(
             </div>
           )
         },
+        size: 132,
       },
       {
         accessorKey: 'quota',
@@ -774,6 +782,7 @@ export function useCommonLogsColumns(
             />
           )
         },
+        size: 116,
       },
 
       {
@@ -796,6 +805,7 @@ export function useCommonLogsColumns(
             />
           )
         },
+        size: 132,
       },
 
       {
@@ -832,7 +842,7 @@ export function useCommonLogsColumns(
           if (primary?.muted) {
             primaryTextClass = 'text-muted-foreground/60'
           } else if (primary?.danger) {
-            primaryTextClass = 'text-red-600 dark:text-red-400'
+            primaryTextClass = 'text-destructive font-medium'
           }
           let detailPreview = (
             <span className='text-muted-foreground/40'>—</span>

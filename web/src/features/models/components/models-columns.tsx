@@ -156,7 +156,7 @@ export function useModelsColumns(
                   </Button>
                   <CopyButton
                     value={model.model_name}
-                    className='size-6 shrink-0'
+                    className='size-7 shrink-0'
                   />
                 </div>
                 <div className='text-muted-foreground mt-1 flex min-w-0 items-center gap-2 text-xs'>

@@ -32,6 +32,7 @@ import { saveAffiliateCode } from '@/features/auth/lib/storage'
 import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 import { setupStatusQueryOptions } from '@/features/setup/api'
+import { usePageTitle } from '@/hooks/use-page-title'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import {
   bootstrapAuthentication,
@@ -62,7 +63,8 @@ function RootComponent() {
   const queryClient = useQueryClient()
 
   // Load system configuration (logo, system name, etc.) from backend
-  useSystemConfig({ autoLoad: true })
+  const { systemName } = useSystemConfig({ autoLoad: true })
+  usePageTitle(systemName)
 
   useEffect(() => {
     const aff = new URLSearchParams(window.location.search).get('aff')?.trim()

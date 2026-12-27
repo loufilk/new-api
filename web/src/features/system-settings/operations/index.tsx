@@ -20,11 +20,11 @@ import { useStatus } from '@/hooks/use-status'
 
 import { SettingsPage } from '../components/settings-page'
 import type { OperationsSettings } from '../types'
+import { getOperationsSectionContent } from './section-registry.tsx'
 import {
   OPERATIONS_DEFAULT_SECTION,
-  getOperationsSectionContent,
   getOperationsSectionMeta,
-} from './section-registry.tsx'
+} from './sections'
 
 const defaultOperationsSettings: OperationsSettings = {
   DefaultCollapseSidebar: false,

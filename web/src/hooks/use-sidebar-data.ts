@@ -27,13 +27,11 @@ import {
   Key,
   LayoutDashboard,
   LifeBuoy,
-  ListTodo,
   PlugZap,
   Radio,
   Receipt,
   ServerCog,
   Settings,
-  ShieldCheck,
   Ticket,
   User,
   Users,
@@ -97,6 +95,43 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
     navGroups: [
       ...agentGroups,
       {
+        id: 'general',
+        title: t('General'),
+        items: [
+          {
+            title: t('Overview'),
+            url: '/dashboard/overview',
+            icon: Activity,
+          },
+          {
+            title: t('API Keys'),
+            url: '/keys',
+            icon: Key,
+          },
+          {
+            title: t('Usage Logs'),
+            url: '/usage-logs/common',
+            activeUrls: [
+              '/usage-logs/task',
+              '/usage-logs/drawing',
+              '/usage-logs/audit',
+            ],
+            configUrls: [
+              '/usage-logs/common',
+              '/usage-logs/task',
+              '/usage-logs/drawing',
+              '/usage-logs/audit',
+            ],
+            icon: FileText,
+          },
+          {
+            title: t('Dashboard'),
+            url: '/dashboard/models',
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
         id: 'chat',
         title: t('Chat'),
         items: [
@@ -109,44 +144,6 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Image Generation'),
             url: '/image',
             icon: ImageIcon,
-          },
-        ],
-      },
-      {
-        id: 'general',
-        title: t('General'),
-        items: [
-          {
-            title: t('Overview'),
-            url: '/dashboard/overview',
-            icon: Activity,
-          },
-          {
-            title: t('Dashboard'),
-            url: '/dashboard/models',
-            icon: LayoutDashboard,
-          },
-          {
-            title: t('API Keys'),
-            url: '/keys',
-            icon: Key,
-          },
-          {
-            title: t('Usage Logs'),
-            url: '/usage-logs/common',
-            icon: FileText,
-          },
-          {
-            title: t('Audit Logs'),
-            url: '/usage-logs/audit',
-            icon: ClipboardList,
-          },
-          {
-            title: t('Task Logs'),
-            url: '/usage-logs/task',
-            activeUrls: ['/usage-logs/drawing'],
-            configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
-            icon: ListTodo,
           },
         ],
       },
@@ -188,14 +185,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: LifeBuoy,
           },
           {
-            title: t('Profile'),
+            title: t('Account'),
             url: '/profile',
+            activeUrls: ['/security'],
+            configUrls: ['/profile', '/security'],
             icon: User,
-          },
-          {
-            title: t('Security & Access'),
-            url: '/security',
-            icon: ShieldCheck,
           },
         ],
       },

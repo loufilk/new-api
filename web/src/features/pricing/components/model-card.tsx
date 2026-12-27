@@ -49,6 +49,7 @@ import {
   getModelEndpointTypes,
   type ModelEndpointMap,
 } from '../lib/model-endpoints'
+import { modelFacts } from '../lib/model-facts'
 import { isTokenBasedModel } from '../lib/model-helpers'
 import {
   hasRedactedProviderPricing,
@@ -210,7 +211,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                       {label}
                     </span>
                   )}
-                  <span className='flex flex-wrap items-baseline gap-x-1 font-mono text-lg font-semibold [overflow-wrap:anywhere] tabular-nums'>
+                  <span className='flex flex-wrap items-baseline gap-x-1 text-lg font-semibold tracking-[-0.015em] [overflow-wrap:anywhere] tabular-nums'>
                     <span>{entry.formattedRange ?? entry.formatted}</span>
                     <span className='text-muted-foreground max-w-full text-sm font-normal [overflow-wrap:anywhere] whitespace-normal'>
                       {' '}
@@ -273,7 +274,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     priceSummary = prices.map((price) => (
       <div key={price.type} className='flex min-w-0 flex-col gap-1'>
         <span className='text-muted-foreground text-sm'>{price.label}</span>
-        <span className='flex flex-wrap items-baseline gap-x-1 font-mono text-lg font-semibold [overflow-wrap:anywhere] tabular-nums'>
+        <span className='flex flex-wrap items-baseline gap-x-1 text-lg font-semibold tracking-[-0.015em] [overflow-wrap:anywhere] tabular-nums'>
           {formatPrice(
             model,
             price.type,
@@ -293,7 +294,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   } else {
     priceSummary = (
       <div className='col-span-full flex min-w-0 flex-col gap-1'>
-        <span className='flex flex-wrap items-baseline gap-x-1 font-mono text-lg font-semibold [overflow-wrap:anywhere] tabular-nums'>
+        <span className='flex flex-wrap items-baseline gap-x-1 text-lg font-semibold tracking-[-0.015em] [overflow-wrap:anywhere] tabular-nums'>
           {formatRequestPrice(
             model,
             showRechargePrice,
@@ -311,11 +312,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   }
 
   return (
-    <Card className='hover:ring-foreground/20 @container/market-card h-full min-w-0 gap-4 pt-5 transition-colors'>
+    <Card className='@container/market-card h-full min-w-0 gap-4 pt-5'>
       <CardHeader className='flex flex-row items-start gap-3 px-5'>
         <div
           aria-hidden
-          className='bg-muted/50 flex size-10 shrink-0 items-center justify-center rounded-lg'
+          className='bg-muted/60 flex size-11 shrink-0 items-center justify-center rounded-xl'
         >
           <CatalogModelIcon
             icon={props.model.icon}
@@ -328,7 +329,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         </div>
         <div className='min-w-0 flex-1'>
           <h3
-            className='font-mono text-lg leading-[1.4] font-semibold [overflow-wrap:anywhere]'
+            className='text-lg leading-[1.3] font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]'
             title={props.model.model_name}
           >
             {props.model.model_name}
@@ -352,7 +353,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       <CardContent className='flex flex-1 flex-col gap-4 px-5'>
         <div className='flex min-w-0 flex-col gap-1.5'>
           <p className='text-muted-foreground line-clamp-2 text-[15px] leading-6 break-words'>
-            {props.model.description || t('No description available.')}
+            {props.model.description ||
+              modelFacts(props.model, t) ||
+              t('No description available.')}
           </p>
           {tags.length > 0 && (
             <div
@@ -380,7 +383,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           <ModelBillingModeBadge
             model={props.model}
             appearance='caption'
-            className='text-sm'
+            className='text-muted-foreground text-sm'
           />
           {dynamicSummary?.providerCount && (
             <span className='text-muted-foreground text-sm break-words'>

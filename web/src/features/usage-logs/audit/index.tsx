@@ -21,6 +21,8 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
+import { PageTabs } from '@/components/layout/components/page-tabs'
+import { useLogPageTabs } from '@/components/layout/lib/shared-page-tabs'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getUserProfile } from '@/features/profile/api'
 import {
@@ -87,9 +89,10 @@ export function AuditLogs() {
       // Keep the denied scope closed when refreshing capabilities fails.
     }
   }, [queryClient, userId])
+  const logTabs = useLogPageTabs()
   return (
     <SectionPageLayout fixedContent>
-      <SectionPageLayout.Title>{t('Audit Logs')}</SectionPageLayout.Title>
+      <SectionPageLayout.Title>{t('Usage Logs')}</SectionPageLayout.Title>
       <SectionPageLayout.Actions>
         {canReadAll && !accessRevoked && (
           <Tabs
@@ -106,7 +109,8 @@ export function AuditLogs() {
         )}
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <div className='flex h-full min-h-0 flex-col gap-3'>
+        <div className='flex h-full min-h-0 flex-col gap-4'>
+          <PageTabs label={t('Usage Logs')} tabs={logTabs} />
           {accessRevoked && (
             <p role='status' className='text-muted-foreground shrink-0 text-xs'>
               {t('Audit access changed. Showing only your records.')}

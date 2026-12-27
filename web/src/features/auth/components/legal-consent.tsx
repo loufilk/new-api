@@ -50,21 +50,15 @@ export function LegalConsent({
   }
 
   return (
-    <div
-      className={cn(
-        'border-border/60 bg-muted/40 flex items-start gap-3 rounded-md border p-3',
-        className
-      )}
-    >
+    <div className={cn('flex min-h-11 items-center gap-3', className)}>
       <Checkbox
         id='legal-consent'
         checked={checked}
         onCheckedChange={handleChange}
-        className='mt-0.5'
       />
       <Label
         htmlFor='legal-consent'
-        className='text-muted-foreground items-start gap-1 text-left text-xs leading-5 font-normal'
+        className='text-muted-foreground flex-1 text-left text-sm leading-6 font-normal'
       >
         <span>
           {t('I have read and agree to the')}{' '}
@@ -93,5 +87,14 @@ export function LegalConsent({
         </span>
       </Label>
     </div>
+  )
+}
+
+export function ConsentHint() {
+  const { t } = useTranslation()
+  return (
+    <p role='status' className='text-muted-foreground text-center text-sm'>
+      {t('Tick the agreement above to use these buttons.')}
+    </p>
   )
 }

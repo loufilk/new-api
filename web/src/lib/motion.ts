@@ -83,16 +83,6 @@ export const MOTION_VARIANTS = {
   },
 } as const
 
-export const STAGGER_VARIANTS: Variants = {
-  initial: {},
-  animate: { transition: { staggerChildren: 0.04 } },
-}
-
-export const STAGGER_ITEM_VARIANTS: Variants = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0, transition: MOTION_TRANSITION.default },
-}
-
 export const TABLE_STAGGER_VARIANTS: Variants = {
   initial: {},
   animate: { transition: { staggerChildren: 0.03 } },

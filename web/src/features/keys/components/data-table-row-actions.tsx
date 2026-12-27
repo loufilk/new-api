@@ -20,13 +20,10 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   Trash2,
   Edit,
-  Power,
-  PowerOff,
   ArrowRightLeft,
   Bird,
   Copy,
   Link,
-  Loader2,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -39,6 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
+import { Switch } from '@/components/ui/switch'
 import {
   Tooltip,
   TooltipContent,
@@ -94,10 +92,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
   const toggleLabel = isEnabled ? t('Disable') : t('Enable')
 
-  const handleToggleStatus = async (
-    event?: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    event?.stopPropagation()
+  const handleToggleStatus = async () => {
     const newStatus = isEnabled
       ? API_KEY_STATUS.DISABLED
       : API_KEY_STATUS.ENABLED
@@ -121,36 +116,16 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     }
   }
 
-  let statusIcon = <Power className='size-4' />
-  if (isTogglingStatus) {
-    statusIcon = <Loader2 className='size-4 animate-spin' />
-  } else if (isEnabled) {
-    statusIcon = <PowerOff className='size-4' />
-  }
-
   return (
     <div className='-ml-1.5 flex items-center gap-1'>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={handleToggleStatus}
-              disabled={isTogglingStatus}
-              aria-label={toggleLabel}
-              className={
-                isEnabled
-                  ? 'text-destructive hover:text-destructive'
-                  : 'text-emerald-600 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400'
-              }
-            />
-          }
-        >
-          {statusIcon}
-        </TooltipTrigger>
-        <TooltipContent>{toggleLabel}</TooltipContent>
-      </Tooltip>
+      <Switch
+        checked={isEnabled}
+        disabled={isTogglingStatus}
+        aria-label={toggleLabel}
+        title={toggleLabel}
+        className='data-checked:bg-success me-2 ms-1.5'
+        onCheckedChange={() => void handleToggleStatus()}
+      />
 
       <Tooltip>
         <TooltipTrigger

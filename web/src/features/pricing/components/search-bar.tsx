@@ -58,7 +58,7 @@ export function SearchBar(props: SearchBarProps) {
     >
       <Search
         aria-hidden
-        className='text-muted-foreground/60 pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2'
+        className='text-muted-foreground pointer-events-none absolute top-1/2 left-4 z-10 size-4 -translate-y-1/2'
       />
       <Input
         ref={inputRef}
@@ -67,10 +67,9 @@ export function SearchBar(props: SearchBarProps) {
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         className={cn(
-          'border-border/60 bg-background placeholder:text-muted-foreground/50',
-          'hover:border-border',
-          'focus:border-primary/50 focus:ring-primary/20 focus:ring-2',
-          'h-11 w-full rounded-full border pr-16 pl-10 text-sm transition-all outline-none'
+          'bg-card shadow-surface placeholder:text-muted-foreground/80 border-transparent',
+          'focus:ring-ring/35 focus:ring-4',
+          'h-12 w-full rounded-full border pr-16 pl-11 text-base transition-shadow outline-none'
         )}
         aria-label={t('Search models')}
       />

@@ -51,7 +51,6 @@ it('shows the simplified agent entries without legacy agent workspaces', () => {
       '/keys',
       '/playground',
       '/profile',
-      '/security',
       '/agent-platform',
       '/redemption-codes?view=center',
       '/redemption-codes?view=records',

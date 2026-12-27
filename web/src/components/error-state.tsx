@@ -44,6 +44,7 @@ interface ErrorStateProps {
 export function ErrorState(props: ErrorStateProps) {
   const { t } = useTranslation()
   const Icon = props.icon ?? AlertTriangle
+  const title = props.title ?? t('Oops! Something went wrong')
 
   return (
     <FadeIn>
@@ -52,10 +53,8 @@ export function ErrorState(props: ErrorStateProps) {
           <EmptyMedia variant='icon'>
             <Icon className='text-destructive size-6' />
           </EmptyMedia>
-          <EmptyTitle>
-            {props.title ?? t('Oops! Something went wrong')}
-          </EmptyTitle>
-          {props.description != null && (
+          <EmptyTitle>{title}</EmptyTitle>
+          {props.description != null && props.description !== title && (
             <EmptyDescription>{props.description}</EmptyDescription>
           )}
         </EmptyHeader>

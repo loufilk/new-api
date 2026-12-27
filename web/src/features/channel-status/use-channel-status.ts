@@ -26,6 +26,8 @@ import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { groupNotice } from './notice'
+
 const clock = z.number().int().nonnegative().max(8_640_000_000_000)
 const measurement = z.object({
   success_rate: z.number().min(0).max(100).nullable(),
@@ -39,6 +41,8 @@ const groupHealth = measurement.extend({
   observed_at: clock,
   bucket_seconds: z.literal(3600),
   buckets: z.array(measurement.extend({ bucket_start: clock })).length(24),
+  // A malformed notice must not hide the group's own state.
+  notice: groupNotice.nullish().catch(null),
 })
 const groupCatalog = z.object({
   ratio: z.number().nonnegative(),
@@ -73,7 +77,11 @@ function assertCurrent(signal: AbortSignal, epoch: number) {
   }
 }
 
-async function loadChannelStatus(signal: AbortSignal, epoch: number) {
+async function loadChannelStatus(
+  signal: AbortSignal,
+  epoch: number,
+  only?: string[]
+) {
   const response = await api.get('/api/user/self/groups', {
     params: { view },
     signal,
@@ -86,6 +94,7 @@ async function loadChannelStatus(signal: AbortSignal, epoch: number) {
       .parse(requireServerSuccess(response.data)?.data)
   ).flatMap(([name, value]) => {
     if (!name.trim() || name === 'auto' || name === 'all') return []
+    if (only && !only.includes(name)) return []
     const result = groupCatalog.safeParse(value)
     return result.success && !result.data.catalog?.exclusive
       ? [[name, result.data] as const]
@@ -169,5 +178,21 @@ export function useChannelStatus(autoRefresh: boolean) {
     retry: false,
     meta: { errorToast: false, redirectOnInternalServerError: false },
     queryFn: ({ signal }) => loadChannelStatus(signal, epoch),
+  })
+}
+
+/** The same measurements for use outside the page; no names means all groups. */
+export function useGroupStatuses(names?: string[], enabled = true) {
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const sessionId = useAuthStore((state) => state.auth.session?.sid)
+  const epoch = getAuthSessionEpoch()
+  return useQuery({
+    queryKey: ['channel-status', userId, sessionId, epoch, names ?? 'all'],
+    enabled: enabled && Boolean(userId && sessionId) && names?.length !== 0,
+    staleTime: CHANNEL_STATUS_REFRESH_MS,
+    refetchOnWindowFocus: false,
+    retry: false,
+    meta: { errorToast: false, redirectOnInternalServerError: false },
+    queryFn: ({ signal }) => loadChannelStatus(signal, epoch, names),
   })
 }

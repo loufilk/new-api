@@ -16,20 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ArrowDown, ArrowUp, GripVertical, Undo2 } from 'lucide-react'
+import { GripVertical, Undo2 } from 'lucide-react'
 import { useContext, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DataTableViewMode } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   Tooltip,
   TooltipContent,
@@ -40,7 +33,6 @@ import { formatNumber } from '@/lib/format'
 
 import { CHANNEL_PRIORITY_GUIDE_KEYS } from '../constants'
 import type { useChannelPriorityOrder } from '../hooks/use-channel-priority-order'
-import type { ChannelSortBy } from '../types'
 import { ChannelPriorityContext } from './channel-priority-context'
 import { ChannelPriorityGuide } from './channel-priority-guide'
 
@@ -84,69 +76,11 @@ export function ChannelPriorityHandle(props: { id: number }) {
   )
 }
 
-export function ChannelSortControl(props: {
-  field: ChannelSortBy
-  desc: boolean
-  disabled?: boolean
-  onChange: (field: ChannelSortBy, desc: boolean) => void
-}) {
-  const { t } = useTranslation()
-  const options = [
-    { value: 'priority', label: t('Priority') },
-    { value: 'id', label: t('ID') },
-    { value: 'name', label: t('Name') },
-    { value: 'balance', label: t('Balance') },
-    { value: 'response_time', label: t('Response') },
-    { value: 'test_time', label: t('Last Tested') },
-  ]
-  return (
-    <ButtonGroup aria-label={t('Sort channels by')} className='shrink-0'>
-      <Select
-        value={props.field}
-        disabled={props.disabled}
-        onValueChange={(value) => {
-          if (value) props.onChange(value as ChannelSortBy, props.desc)
-        }}
-        items={options}
-      >
-        <SelectTrigger
-          aria-label={t('Sort channels by')}
-          className='bg-background min-w-24'
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Button
-        type='button'
-        size='icon'
-        variant='outline'
-        disabled={props.disabled}
-        aria-label={props.desc ? t('Descending') : t('Ascending')}
-        title={props.desc ? t('Descending') : t('Ascending')}
-        onClick={() => props.onChange(props.field, !props.desc)}
-      >
-        {props.desc ? (
-          <ArrowDown aria-hidden className='size-4' />
-        ) : (
-          <ArrowUp aria-hidden className='size-4' />
-        )}
-      </Button>
-    </ButtonGroup>
-  )
-}
-
-export function ChannelPriorityModeToggle(props: {
+export function ChannelPriorityModeBar(props: {
   active: boolean
   viewMode: DataTableViewMode
-  reason: 'sort' | 'tag' | 'permission' | 'busy' | null
-  onChange: () => void
+  saving: boolean
+  onFinish: () => void
 }) {
   const { t } = useTranslation()
   const [guideOpen, setGuideOpen] = useState(false)
@@ -163,6 +97,11 @@ export function ChannelPriorityModeToggle(props: {
       return {}
     }
   })
+  const [wasActive, setWasActive] = useState(false)
+  if (props.active !== wasActive) {
+    setWasActive(props.active)
+    setGuideOpen(props.active && !guideSeen[props.viewMode])
+  }
   const handleGuideOpenChange = (open: boolean) => {
     setGuideOpen(open)
     if (open) return
@@ -173,38 +112,21 @@ export function ChannelPriorityModeToggle(props: {
       // Remember dismissal for this visit when browser storage is unavailable.
     }
   }
-  let hint = t('Drag mode')
-  if (props.reason === 'sort') hint = t('Sort by priority to drag channels')
-  if (props.reason === 'tag') hint = t('Disable tag grouping to drag channels')
-  if (props.reason === 'permission') {
-    hint = t('You do not have permission to edit channels')
-  }
-  if (props.reason === 'busy') hint = t('Saving...')
+
+  if (!props.active) return null
+
   return (
     <ButtonGroup aria-label={t('Drag mode')} className='shrink-0'>
-      <Tooltip>
-        <TooltipTrigger
-          render={<span className='inline-flex [&>button]:rounded-r-none' />}
-        >
-          <Button
-            type='button'
-            variant='outline'
-            className='text-muted-foreground aria-pressed:border-primary/30 aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15'
-            aria-pressed={props.active}
-            disabled={!!props.reason}
-            onClick={() => {
-              props.onChange()
-              if (!props.active && !guideSeen[props.viewMode]) {
-                setGuideOpen(true)
-              }
-            }}
-          >
-            <GripVertical className='size-4' aria-hidden />
-            {props.active ? t('Finish reordering') : t('Drag mode')}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{hint}</TooltipContent>
-      </Tooltip>
+      <Button
+        type='button'
+        variant='outline'
+        className='border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+        disabled={props.saving}
+        onClick={props.onFinish}
+      >
+        <GripVertical className='size-4' aria-hidden />
+        {props.saving ? t('Saving...') : t('Finish reordering')}
+      </Button>
       <ChannelPriorityGuide
         open={guideOpen}
         viewMode={props.viewMode}

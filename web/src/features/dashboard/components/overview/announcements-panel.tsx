@@ -16,12 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Megaphone } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { IconBadge } from '@/components/ui/icon-badge'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAnnouncements } from '@/features/dashboard/hooks/use-status-data'
 import { getPreviewText } from '@/features/dashboard/lib'
 import type { AnnouncementItem } from '@/features/dashboard/types'
@@ -32,13 +30,15 @@ import { cn } from '@/lib/utils'
 import { PanelWrapper } from '../ui/panel-wrapper'
 import { AnnouncementDetailModal } from './announcement-detail-dialog'
 
+const RECENT_COUNT = 3
+
 const AnnouncementStatusDot = memo(function AnnouncementStatusDot(props: {
   type?: string
 }) {
   return (
     <span
       className={cn(
-        'mt-1.5 inline-block size-2 shrink-0 rounded-full',
+        'mt-2 inline-block size-2 shrink-0 rounded-full',
         getAnnouncementColorClass(props.type)
       )}
     />
@@ -59,58 +59,46 @@ export function AnnouncementsPanel() {
 
   return (
     <PanelWrapper
-      title={
-        <span className='flex items-center gap-2'>
-          <IconBadge tone='warning' size='sm'>
-            <Megaphone />
-          </IconBadge>
-          {t('Announcements')}
-        </span>
-      }
-      description={t('Latest platform updates and notices')}
+      title={t('Announcements')}
       loading={loading}
       empty={!list.length}
       emptyMessage={t('No announcements at this time')}
-      height='h-72'
-      contentClassName='p-0'
+      height='h-40'
+      contentClassName='p-0 sm:p-0'
     >
-      <ScrollArea className='h-72'>
-        <div>
-          {list.map((item: AnnouncementItem, idx: number) => {
-            const key = item.id ?? `announcement-${idx}`
-            return (
+      <ul className='divide-border/70 divide-y border-t'>
+        {list
+          .slice(0, RECENT_COUNT)
+          .map((item: AnnouncementItem, index: number) => (
+            <li key={item.id ?? `announcement-${index}`}>
               <button
-                key={key}
                 type='button'
                 onClick={() => handleAnnouncementClick(item)}
-                className={cn(
-                  'group hover:bg-muted/40 w-full px-3 py-3 text-left transition-colors sm:px-5 sm:py-3.5',
-                  idx < list.length - 1 && 'border-border/60 border-b'
-                )}
+                className='hover:bg-muted/50 focus-visible:ring-ring/50 flex w-full items-start gap-3 px-4 py-3 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:px-5'
               >
-                <div className='flex items-start gap-2.5'>
-                  <AnnouncementStatusDot type={item.type} />
-                  <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                    <p className='line-clamp-1 text-sm font-medium'>
-                      {getPreviewText(item.content) || t('Announcements')}
-                    </p>
-                    <div className='flex items-center justify-between'>
-                      {item.publishDate && (
-                        <time className='text-muted-foreground/60 text-xs'>
-                          {formatDateTimeObject(new Date(item.publishDate))}
-                        </time>
-                      )}
-                      <span className='text-muted-foreground/40 text-xs opacity-0 transition-opacity group-hover:opacity-100'>
-                        {t('Click for details')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <AnnouncementStatusDot type={item.type} />
+                <span className='min-w-0 flex-1 space-y-0.5'>
+                  <span className='line-clamp-2 block text-sm leading-6'>
+                    {getPreviewText(item.content) || t('Announcements')}
+                  </span>
+                  {item.publishDate && (
+                    <time className='text-muted-foreground block text-xs'>
+                      {formatDateTimeObject(new Date(item.publishDate))}
+                    </time>
+                  )}
+                </span>
               </button>
-            )
-          })}
-        </div>
-      </ScrollArea>
+            </li>
+          ))}
+      </ul>
+      {list.length > RECENT_COUNT && (
+        <Link
+          to='/changelog'
+          className='text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 block border-t px-4 py-2.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:px-5'
+        >
+          {t('See all updates')}
+        </Link>
+      )}
 
       <AnnouncementDetailModal
         open={isDialogOpen}

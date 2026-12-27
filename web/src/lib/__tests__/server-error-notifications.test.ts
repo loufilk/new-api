@@ -24,6 +24,7 @@ import {
   CanceledError,
   type AxiosAdapter,
 } from 'axios'
+import i18next from 'i18next'
 import { createElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -441,4 +442,14 @@ it('rejects an unsuccessful setting update so callers cannot proceed as if it sa
   expect(success).not.toHaveBeenCalled()
   unmount()
   client.clear()
+})
+
+it('shows errors raised in the console in the chosen language', async () => {
+  const key = 'Referral rewards are unavailable'
+  i18next.addResource('en', 'translation', key, 'translated text')
+
+  expect(getServerErrorMessage(new Error(key))).toBe('translated text')
+  expect(getServerErrorMessage(new Error('upstream said {{no}}'))).toBe(
+    'upstream said {{no}}'
+  )
 })

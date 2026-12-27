@@ -29,7 +29,10 @@ import vi from '@/i18n/locales/vi.json'
 import zhTW from '@/i18n/locales/zh-TW.json'
 import zh from '@/i18n/locales/zh.json'
 
-import { ChannelConfiguration } from '../drawers/channel-configuration'
+import {
+  ChannelAdvancedBlock,
+  ChannelFormBlock,
+} from '../drawers/channel-form-block'
 
 const resources = { en, fr, ja, ru, vi, zh, 'zh-TW': zhTW }
 const configurationKeys = [
@@ -38,12 +41,15 @@ const configurationKeys = [
   'Use channel name as label',
   'Channel model owner label must be at most 64 characters without control or formatting characters',
 
-  'Configure the connection and models, then create the channel.',
-  'Channel configuration',
-  'Connection & Models',
-  'Routing & Mapping',
-  'Request & Response',
-  'Other Settings',
+  'Fill in the basics and models, then create the channel.',
+  'Basics',
+  'Models & Groups',
+  'Advanced',
+  'Set: {{names}}',
+  'Most channels need no changes here',
+  'Test and auto-disable',
+  'Upstream connection',
+  'Upstream model checks',
   'Configure Models',
 ]
 
@@ -59,41 +65,30 @@ test.each(Object.entries(resources))(
   }
 )
 
-test('changing the language updates configuration tab labels and their accessible name', async () => {
+test('the three blocks follow the language', async () => {
   const i18n = createInstance()
   await i18n
     .use(initReactI18next)
     .init({ lng: 'en', fallbackLng: 'en', resources })
   render(
     <I18nextProvider i18n={i18n}>
-      <ChannelConfiguration
-        section='connection'
-        onSectionChange={() => undefined}
-        statuses={{
-          connection: 'ready',
-          routing: 'idle',
-          request: 'idle',
-          other: 'idle',
-        }}
-        connection={null}
-        models={null}
-        quickOptions={null}
-        routing={null}
-        request={null}
-        other={null}
-      />
+      <ChannelFormBlock title={i18n.t('Basics', { lng: 'zh' })}>
+        {null}
+      </ChannelFormBlock>
+      <ChannelAdvancedBlock
+        open={false}
+        onOpenChange={() => undefined}
+        configured={['透传']}
+        hasError={false}
+      >
+        {null}
+      </ChannelAdvancedBlock>
     </I18nextProvider>
   )
-  expect(
-    screen.getByRole('tablist', { name: 'Channel configuration' })
-  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Advanced' })).toBeVisible()
   await act(() => i18n.changeLanguage('zh'))
-  expect(screen.getByRole('tablist', { name: '渠道配置' })).toBeVisible()
-  expect(screen.getByRole('tab', { name: /^连接与模型/ })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  )
-  expect(screen.getByRole('tab', { name: '路由与映射' })).toBeVisible()
-  expect(screen.getByRole('tab', { name: '请求与响应' })).toBeVisible()
-  expect(screen.getByRole('tab', { name: '其他设置' })).toBeVisible()
+  expect(screen.getByRole('region', { name: '基本' })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: '高级' })
+  ).toHaveAccessibleDescription('已设置：透传')
 })

@@ -22,11 +22,8 @@ import { useTranslation } from 'react-i18next'
 import { SettingsPage, SettingsPageFrame } from '../components/settings-page'
 import type { AuthSettings } from '../types'
 import { CanvasIntegrationPanel } from './canvas-integration'
-import {
-  AUTH_DEFAULT_SECTION,
-  getAuthSectionContent,
-  getAuthSectionMeta,
-} from './section-registry.tsx'
+import { getAuthSectionContent } from './section-registry.tsx'
+import { AUTH_DEFAULT_SECTION, getAuthSectionMeta } from './sections'
 
 const defaultAuthSettings: AuthSettings = {
   PasswordLoginEnabled: true,

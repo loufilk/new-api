@@ -282,3 +282,30 @@ it('refreshes history when the last running task finishes', async () => {
   expect(screen.getByText('history-runner')).toBeVisible()
   client.clear()
 })
+
+it('shows waiting tasks of one type as a single counted row and keeps others apart', async () => {
+  const pending = { ...task, status: 'pending', locked_by: '' }
+  vi.spyOn(api, 'get').mockImplementation(
+    async (_url, config?: ApiRequestConfig) => ({
+      data: {
+        success: true,
+        data:
+          config?.params?.scope === 'active'
+            ? [
+                { ...pending, task_id: 'a' },
+                { ...pending, task_id: 'b' },
+                { ...pending, task_id: 'c', error: 'lost lock' },
+                { ...pending, task_id: 'd', status: 'running' },
+              ]
+            : [],
+        total: 0,
+      },
+    })
+  )
+  const client = renderPanel()
+  expect(await screen.findByText('2 waiting')).toBeVisible()
+  expect(screen.getByText('lost lock')).toBeVisible()
+  const table = screen.getByText('2 waiting').closest('table')
+  expect(within(table as HTMLElement).getAllByRole('row')).toHaveLength(4)
+  client.clear()
+})

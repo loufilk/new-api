@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ReactNode } from 'react'
+
 import {
   SettingsSubsection,
   StableDefaults,
@@ -31,85 +33,68 @@ import {
 import { HeaderNavigationSection } from '../maintenance/header-navigation-section'
 import { SidebarModulesSection } from '../maintenance/sidebar-modules-section'
 import type { SiteSettings } from '../types'
-import { createSectionRegistry } from '../utils/section-registry'
+import type { SiteSectionId } from './sections'
 
-const SITE_SECTIONS = [
-  {
-    id: 'system-info',
-    titleKey: 'System Information',
-    build: (settings: SiteSettings) => (
-      <SystemInfoSection
-        defaultValues={{
-          SystemName: settings.SystemName,
-          Logo: settings.Logo,
-          Footer: settings.Footer,
-          About: settings.About,
-          HomePageContent: settings.HomePageContent,
-          ServerAddress: settings.ServerAddress,
-          TaskPublicAddress: settings.TaskPublicAddress,
-          general_setting: {
-            docs_link: settings['general_setting.docs_link'],
-          },
-          legal: {
-            user_agreement: settings['legal.user_agreement'],
-            privacy_policy: settings['legal.privacy_policy'],
-          },
-        }}
+const SITE_CONTENT: Record<
+  SiteSectionId,
+  (settings: SiteSettings) => ReactNode
+> = {
+  'system-info': (settings) => (
+    <SystemInfoSection
+      defaultValues={{
+        SystemName: settings.SystemName,
+        Logo: settings.Logo,
+        Footer: settings.Footer,
+        About: settings.About,
+        HomePageContent: settings.HomePageContent,
+        ServerAddress: settings.ServerAddress,
+        TaskPublicAddress: settings.TaskPublicAddress,
+        general_setting: {
+          docs_link: settings['general_setting.docs_link'],
+        },
+        legal: {
+          user_agreement: settings['legal.user_agreement'],
+          privacy_policy: settings['legal.privacy_policy'],
+        },
+      }}
+    />
+  ),
+
+  'header-navigation': (settings) => {
+    const headerNavConfig = parseHeaderNavModules(settings.HeaderNavModules)
+    const headerNavSerialized = serializeHeaderNavModules(headerNavConfig)
+    return (
+      <HeaderNavigationSection
+        config={headerNavConfig}
+        initialSerialized={headerNavSerialized}
       />
-    ),
+    )
   },
-  {
-    id: 'header-navigation',
-    titleKey: 'Header navigation',
-    build: (settings: SiteSettings) => {
-      const headerNavConfig = parseHeaderNavModules(settings.HeaderNavModules)
-      const headerNavSerialized = serializeHeaderNavModules(headerNavConfig)
-      return (
-        <HeaderNavigationSection
-          config={headerNavConfig}
-          initialSerialized={headerNavSerialized}
-        />
-      )
-    },
+
+  'sidebar-modules': (settings) => {
+    const sidebarConfig = parseSidebarModulesAdmin(settings.SidebarModulesAdmin)
+    const sidebarSerialized = serializeSidebarModulesAdmin(sidebarConfig)
+    return (
+      <>
+        <StableDefaults values={sidebarConfig}>
+          {(config) => (
+            <SidebarModulesSection
+              config={config}
+              initialSerialized={sidebarSerialized}
+            />
+          )}
+        </StableDefaults>
+        <SettingsSubsection titleKey='pool.title'>
+          <AccountPoolSection />
+        </SettingsSubsection>
+      </>
+    )
   },
-  {
-    id: 'sidebar-modules',
-    titleKey: 'Sidebar modules',
-    build: (settings: SiteSettings) => {
-      const sidebarConfig = parseSidebarModulesAdmin(
-        settings.SidebarModulesAdmin
-      )
-      const sidebarSerialized = serializeSidebarModulesAdmin(sidebarConfig)
-      return (
-        <>
-          <StableDefaults values={sidebarConfig}>
-            {(config) => (
-              <SidebarModulesSection
-                config={config}
-                initialSerialized={sidebarSerialized}
-              />
-            )}
-          </StableDefaults>
-          <SettingsSubsection titleKey='pool.title'>
-            <AccountPoolSection />
-          </SettingsSubsection>
-        </>
-      )
-    },
-  },
-] as const
+}
 
-export type SiteSectionId = (typeof SITE_SECTIONS)[number]['id']
-
-const siteRegistry = createSectionRegistry<SiteSectionId, SiteSettings>({
-  sections: SITE_SECTIONS,
-  defaultSection: 'system-info',
-  basePath: '/system-settings/site',
-  urlStyle: 'path',
-})
-
-export const SITE_SECTION_IDS = siteRegistry.sectionIds
-export const SITE_DEFAULT_SECTION = siteRegistry.defaultSection
-export const getSiteSectionNavItems = siteRegistry.getSectionNavItems
-export const getSiteSectionContent = siteRegistry.getSectionContent
-export const getSiteSectionMeta = siteRegistry.getSectionMeta
+export function getSiteSectionContent(
+  sectionId: SiteSectionId,
+  settings: SiteSettings
+) {
+  return SITE_CONTENT[sectionId](settings)
+}

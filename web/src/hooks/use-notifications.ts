@@ -36,6 +36,7 @@ import { useNotificationStore } from '@/stores/notification-store'
 type Announcement = Record<string, unknown>
 const EMPTY_ANNOUNCEMENTS: Announcement[] = []
 const ANNOUNCEMENT_KEY_PREFIX = 'v2:'
+const IMPORTANT_ANNOUNCEMENT_TYPES = new Set(['warning', 'error'])
 const subscribeFocus = (listener: () => void) =>
   focusManager.subscribe(listener)
 const isFocused = () => focusManager.isFocused()
@@ -189,16 +190,26 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
       noticeContent && noticeContent !== lastReadNotice ? 1 : 0
 
     const read = new Set(effectiveReadKeys)
-    const announcementsUnread = announcementKeys.filter(
-      (key) => !read.has(key)
-    ).length
+    const unreadAnnouncements = announcements.filter(
+      (_, index) => !read.has(announcementKeys[index])
+    )
+    const announcementsUnread = unreadAnnouncements.length
 
     return {
       notice: noticeUnread,
       announcements: announcementsUnread,
+      importantAnnouncements: unreadAnnouncements.filter((item) =>
+        IMPORTANT_ANNOUNCEMENT_TYPES.has(String(item.type))
+      ).length,
       total: noticeUnread + announcementsUnread,
     }
-  }, [noticeContent, lastReadNotice, announcementKeys, effectiveReadKeys])
+  }, [
+    noticeContent,
+    lastReadNotice,
+    announcements,
+    announcementKeys,
+    effectiveReadKeys,
+  ])
 
   useEffect(() => {
     if (
@@ -246,8 +257,9 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
       noticeLoading ||
       statusLoading ||
       closedUntilDate === new Date().toDateString() ||
-      // Content the user has already opened must not cover the page again.
-      unreadCounts.total === 0
+      // Only a new notice or an announcement marked as a warning or an error
+      // may cover the page. Everything else waits behind the bell.
+      (unreadCounts.notice === 0 && unreadCounts.importantAnnouncements === 0)
     ) {
       return
     }
@@ -257,7 +269,7 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
     const timer = setTimeout(() => {
       if (isFocused() && !useNotificationStore.getState().autoPopupShown) {
         handleOpenPopover(
-          unreadCounts.announcements > 0 ? 'announcements' : 'notice'
+          unreadCounts.importantAnnouncements > 0 ? 'announcements' : 'notice'
         )
       }
     }, 0)
@@ -271,8 +283,8 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
     statusLoading,
     closedUntilDate,
     noticeContent,
-    unreadCounts.announcements,
-    unreadCounts.total,
+    unreadCounts.importantAnnouncements,
+    unreadCounts.notice,
     handleOpenPopover,
   ])
 

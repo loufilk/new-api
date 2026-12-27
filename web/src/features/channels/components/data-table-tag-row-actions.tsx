@@ -17,22 +17,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Power, PowerOff, Pencil, Edit } from 'lucide-react'
+import { Power, PowerOff, Pencil, Edit, Scale } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+  ADMIN_PERMISSION_ACTIONS,
+  ADMIN_PERMISSION_RESOURCES,
+  hasPermission,
+} from '@/lib/admin-permissions'
 import type { Row } from '@/lib/console-table'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { handleEnableTagChannels, handleDisableTagChannels } from '../lib'
 import type { Channel } from '../types'
@@ -45,8 +45,13 @@ interface DataTableTagRowActionsProps {
 export function DataTableTagRowActions({ row }: DataTableTagRowActionsProps) {
   const { t } = useTranslation()
   const tag = row.original.tag
-  const { setOpen, setCurrentTag } = useChannels()
+  const { setOpen, setCurrentTag, setCurrentRow } = useChannels()
   const queryClient = useQueryClient()
+  const canWrite = hasPermission(
+    useAuthStore((state) => state.auth.user),
+    ADMIN_PERMISSION_RESOURCES.CHANNEL,
+    ADMIN_PERMISSION_ACTIONS.WRITE
+  )
 
   if (!tag) return null
 
@@ -63,56 +68,57 @@ export function DataTableTagRowActions({ row }: DataTableTagRowActionsProps) {
     setOpen('tag-batch-edit')
   }
 
+  const handleEditRouting = () => {
+    setCurrentRow(row.original)
+    setOpen('routing')
+  }
+
   const handleEditTag = () => {
     setCurrentTag(tag)
     setOpen('edit-tag')
   }
 
   return (
-    <div className='-ml-1.5 flex items-center gap-1'>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={handleEditTag}
-              aria-label={t('Edit Tag')}
-            />
-          }
-        >
-          <Edit />
-        </TooltipTrigger>
-        <TooltipContent>{t('Edit Tag')}</TooltipContent>
-      </Tooltip>
+    <DataTableRowActionMenu ariaLabel={t('Open menu')}>
+      <DropdownMenuItem onClick={handleEditTag}>
+        {t('Edit Tag')}
+        <DropdownMenuShortcut>
+          <Edit size={16} />
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
 
-      <DataTableRowActionMenu ariaLabel={t('Open menu')}>
-        {/* Batch Edit */}
-        <DropdownMenuItem onClick={handleBatchEdit}>
-          {t('Batch Edit')}
-          <DropdownMenuShortcut>
-            <Pencil size={16} />
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
+      <DropdownMenuItem disabled={!canWrite} onClick={handleEditRouting}>
+        {t('Priority and weight')}
+        <DropdownMenuShortcut>
+          <Scale size={16} />
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
 
-        <DropdownMenuSeparator />
+      {/* Batch Edit */}
+      <DropdownMenuItem onClick={handleBatchEdit}>
+        {t('Batch Edit')}
+        <DropdownMenuShortcut>
+          <Pencil size={16} />
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
 
-        {/* Enable All */}
-        <DropdownMenuItem onClick={handleEnableAll}>
-          {t('Enable All')}
-          <DropdownMenuShortcut>
-            <Power size={16} />
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
+      <DropdownMenuSeparator />
 
-        {/* Disable All */}
-        <DropdownMenuItem onClick={handleDisableAll}>
-          {t('Disable All')}
-          <DropdownMenuShortcut>
-            <PowerOff size={16} />
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
-      </DataTableRowActionMenu>
-    </div>
+      {/* Enable All */}
+      <DropdownMenuItem onClick={handleEnableAll}>
+        {t('Enable All')}
+        <DropdownMenuShortcut>
+          <Power size={16} />
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      {/* Disable All */}
+      <DropdownMenuItem onClick={handleDisableAll}>
+        {t('Disable All')}
+        <DropdownMenuShortcut>
+          <PowerOff size={16} />
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+    </DataTableRowActionMenu>
   )
 }

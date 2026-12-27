@@ -21,7 +21,12 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-const initialAnnouncements = [
+const initialAnnouncements: Array<{
+  id: number
+  title: string
+  content: string
+  type?: string
+}> = [
   { id: 1, title: 'First', content: 'hello' },
   { id: 2, title: 'Second', content: 'world' },
 ]
@@ -89,6 +94,28 @@ describe('automatic notification popup', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(second.result.current.popoverOpen).toBe(false)
   })
+
+  test.each([
+    ['default', false],
+    ['success', false],
+    ['ongoing', false],
+    ['warning', true],
+    ['error', true],
+  ])(
+    'an unread %s announcement counts on the bell and covers the page: %s',
+    async (type, opens) => {
+      statusState.status.announcements = [{ ...initialAnnouncements[0], type }]
+      const { result } = renderHook(
+        () => useNotifications({ autoOpen: true }),
+        { wrapper }
+      )
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      await act(() => new Promise((resolve) => setTimeout(resolve, 5)))
+      expect(result.current.popoverOpen).toBe(opens)
+      // Opening the dialog is what reads it; a quiet one stays on the bell.
+      expect(result.current.unreadAnnouncementsCount).toBe(opens ? 0 : 1)
+    }
+  )
 })
 
 describe('use notifications announcements', () => {
@@ -183,7 +210,11 @@ describe('use notifications announcements', () => {
     expect(result.current.popoverOpen).toBe(false)
     statusState.status.announcements = [
       initialAnnouncements[0],
-      { ...initialAnnouncements[1], content: 'changed after migration' },
+      {
+        ...initialAnnouncements[1],
+        type: 'warning',
+        content: 'changed after migration',
+      },
     ]
     rerender()
     await waitFor(() => expect(result.current.popoverOpen).toBe(true))

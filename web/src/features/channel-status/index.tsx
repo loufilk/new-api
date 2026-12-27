@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { Activity, KeyRound, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Activity, ChevronRight, RefreshCw } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/empty-state'
@@ -26,7 +26,6 @@ import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout/components/section-page-layout'
 import { LoadingState } from '@/components/loading-state'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -44,10 +43,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  getSuccessRateDotClass,
-  getSuccessRateLevel,
-} from '@/features/performance-metrics/lib/format'
+import { useMyKeyGroups } from '@/features/keys/hooks/use-my-key-groups'
+import { getSuccessRateDotClass } from '@/features/performance-metrics/lib/format'
 import { MarketGroupIcon } from '@/features/pricing/components/market-group-icon'
 import {
   MARKET_PLATFORMS,
@@ -56,6 +53,9 @@ import {
 import { toIntlLocale } from '@/i18n/languages'
 import { cn } from '@/lib/utils'
 
+import { GroupNoticeText } from './group-notice'
+import { groupState, type GroupState } from './group-state'
+import { GroupStateBadge } from './group-state-badge'
 import {
   CHANNEL_STATUS_REFRESH_MS,
   useChannelStatus,
@@ -67,35 +67,36 @@ const sorts = [
   ['ratio', 'Lowest multiplier'],
   ['success', 'Highest success rate'],
   ['ttft', 'Fastest first token'],
-  ['cache', 'Highest cache hit rate'],
   ['status', 'Operational first'],
 ] as const
 type Sort = (typeof sorts)[number][0]
 
-const ranges = [
-  ['24h', 'Last 24 hours'],
-  ['30d', 'Last 30 days'],
-  ['12w', 'Last 12 weeks'],
-] as const
-type Range = (typeof ranges)[number][0]
+type Verdict = 'healthy' | 'degraded' | 'broken' | 'unknown'
 
-function healthStatus(health: ChannelGroupHealth) {
-  if (!health.available) return 'offline'
-  if (!health.metrics_available || health.success_rate == null) return 'unknown'
-  const level = getSuccessRateLevel(health.success_rate)
-  return level === 'excellent' || level === 'good' ? 'healthy' : 'degraded'
+const verdicts: Array<{ value: Verdict; label: string; dot: string }> = [
+  { value: 'healthy', label: 'Operational', dot: 'bg-success' },
+  { value: 'degraded', label: 'Unstable', dot: 'bg-amber-500' },
+  { value: 'broken', label: 'Not usable', dot: 'bg-destructive' },
+  {
+    value: 'unknown',
+    label: 'Too few requests',
+    dot: 'bg-muted-foreground/50',
+  },
+]
+
+function verdictOf(state: GroupState): Verdict {
+  return state === 'down' || state === 'offline' ? 'broken' : state
 }
-
-const statuses = {
-  healthy: ['Operational', 'text-emerald-700 dark:text-emerald-400'],
-  degraded: ['Degraded', 'text-amber-700 dark:text-amber-400'],
-  offline: ['No enabled route', 'text-destructive'],
-  unknown: ['Insufficient observations', 'text-muted-foreground'],
-} as const
 
 function sortGroups(groups: ChannelStatusGroup[], sort: Sort, locale?: string) {
   const missing = Number.POSITIVE_INFINITY
-  const statusOrder = { healthy: 0, degraded: 1, unknown: 2, offline: 3 }
+  const statusOrder = {
+    healthy: 0,
+    degraded: 1,
+    unknown: 2,
+    down: 3,
+    offline: 4,
+  }
   function rank({ ratio, health }: ChannelStatusGroup) {
     switch (sort) {
       case 'ratio':
@@ -109,10 +110,7 @@ function sortGroups(groups: ChannelStatusGroup[], sort: Sort, locale?: string) {
           ? (health.average_ttft_ms ?? missing)
           : missing
       case 'status':
-        return statusOrder[healthStatus(health)]
-      // The existing group instrumentation does not provide cache hit rates.
-      case 'cache':
-        return missing
+        return statusOrder[groupState(health)]
     }
   }
   return [...groups].sort((a, b) => {
@@ -157,22 +155,6 @@ function useFormats() {
   }
 }
 
-function Status({ value }: { value: keyof typeof statuses }) {
-  const { t } = useTranslation()
-  const [label, color] = statuses[value]
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 text-xs font-medium',
-        color
-      )}
-    >
-      <span aria-hidden='true' className='size-1.5 rounded-full bg-current' />
-      {t(label)}
-    </span>
-  )
-}
-
 function RefreshCountdown({ from }: { from: number }) {
   const { t } = useTranslation()
   const [now, setNow] = useState(Date.now)
@@ -198,8 +180,8 @@ function HistoryBar({ health }: { health: ChannelGroupHealth }) {
   const { t } = useTranslation()
   const format = useFormats()
   return (
-    <div>
-      <div className='flex gap-0.5' aria-hidden='true'>
+    <div className='min-w-0'>
+      <div className='flex gap-[3px]' aria-hidden='true'>
         {health.buckets.map((bucket) => {
           const rate = health.metrics_available ? bucket.success_rate : null
           return (
@@ -207,14 +189,16 @@ function HistoryBar({ health }: { health: ChannelGroupHealth }) {
               key={bucket.bucket_start}
               title={`${format.time(bucket.bucket_start)} · ${format.rate(rate)}`}
               className={cn(
-                'h-4 min-w-0 flex-1 rounded-full',
-                rate == null ? 'bg-muted' : getSuccessRateDotClass(rate)
+                'h-6 min-w-0 flex-1 rounded-[3px]',
+                rate == null
+                  ? 'bg-foreground/[0.07]'
+                  : getSuccessRateDotClass(rate)
               )}
             />
           )
         })}
       </div>
-      <div className='text-muted-foreground mt-1 flex justify-between text-[0.7rem]'>
+      <div className='text-muted-foreground mt-1 flex justify-between text-[0.6875rem]'>
         <span>{t('24 hours ago')}</span>
         <span>{t('Now')}</span>
       </div>
@@ -233,7 +217,7 @@ function HistoryTable({ health }: { health: ChannelGroupHealth }) {
     )
   }
   return (
-    <div className='overflow-hidden rounded-lg border'>
+    <div className='overflow-hidden rounded-xl border'>
       <Table className='table-fixed [&_td]:whitespace-normal max-sm:[&_td]:text-xs [&_th]:whitespace-normal max-sm:[&_th]:text-xs'>
         <caption className='sr-only'>{t('Hourly history')}</caption>
         <TableHeader>
@@ -241,16 +225,14 @@ function HistoryTable({ health }: { health: ChannelGroupHealth }) {
             <TableHead>{t('Time')}</TableHead>
             <TableHead>{t('Success rate')}</TableHead>
             <TableHead>{t('Avg. first-token latency')}</TableHead>
-            <TableHead>{t('Cache hit rate')}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody className='[&>tr]:h-auto'>
+        <TableBody className='tabular-nums [&>tr]:h-auto'>
           {[...health.buckets].reverse().map((bucket) => (
             <TableRow key={bucket.bucket_start}>
               <TableCell>{format.time(bucket.bucket_start)}</TableCell>
               <TableCell>{format.rate(bucket.success_rate)}</TableCell>
               <TableCell>{format.latency(bucket.average_ttft_ms)}</TableCell>
-              <TableCell>{t('No data')}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -259,124 +241,201 @@ function HistoryTable({ health }: { health: ChannelGroupHealth }) {
   )
 }
 
-function GroupCard({ group }: { group: ChannelStatusGroup }) {
+function GroupRow({
+  group,
+  suggested,
+}: {
+  group: ChannelStatusGroup
+  suggested?: ChannelStatusGroup
+}) {
   const { t } = useTranslation()
   const format = useFormats()
-  const [range, setRange] = useState<Range>('24h')
   const { health } = group
-  const metrics = [
-    [
-      t('Success rate'),
-      format.rate(health.metrics_available ? health.success_rate : null),
-    ],
-    [
-      t('Avg. first-token latency'),
-      format.latency(health.metrics_available ? health.average_ttft_ms : null),
-    ],
-    [t('Cache hit rate'), t('No data')],
-  ] as const
+  const state = groupState(health)
+  const usable = state !== 'offline' && state !== 'down'
   return (
-    <Card className='min-w-0 gap-3 p-3.5 sm:p-4' aria-label={group.label}>
-      <Dialog
-        onOpenChange={(open) => {
-          if (open) setRange('24h')
-        }}
-      >
-        <div className='flex items-start justify-between gap-2'>
-          <div className='flex min-w-0 items-center gap-2'>
-            <span
-              aria-hidden='true'
-              className='bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg'
-            >
-              <MarketGroupIcon
-                meta={group.catalog}
-                platform={group.platform}
-                size={18}
-              />
-            </span>
-            <div className='min-w-0'>
-              <h3 className='truncate text-sm leading-tight font-semibold'>
-                {group.label}
-              </h3>
-              <div className='text-muted-foreground mt-1 text-xs'>
-                {t(MARKET_PLATFORMS[group.platform])} ·{' '}
-                {format.ratio(group.ratio)}
-              </div>
-            </div>
+    <Dialog>
+      <li className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(9rem,1.1fr)_7rem_12rem]'>
+        <div className='flex min-w-0 items-center gap-3.5'>
+          <span
+            aria-hidden='true'
+            className='bg-muted flex size-10 shrink-0 items-center justify-center rounded-xl'
+          >
+            <MarketGroupIcon
+              meta={group.catalog}
+              platform={group.platform}
+              size={20}
+            />
+          </span>
+          <div className='min-w-0'>
+            <h3 className='truncate text-[0.9375rem] leading-snug font-semibold tracking-[-0.01em]'>
+              {group.label}
+            </h3>
+            <p className='text-muted-foreground mt-0.5 truncate text-sm'>
+              <span className='tabular-nums'>{format.ratio(group.ratio)}</span>
+              {group.description && ` · ${t(group.description)}`}
+            </p>
           </div>
-          <Status value={healthStatus(health)} />
         </div>
-        {group.description && (
-          <p className='text-muted-foreground line-clamp-2 text-xs'>
-            {t(group.description)}
-          </p>
+        <GroupStateBadge
+          state={state}
+          className='justify-self-end lg:order-3 lg:justify-self-start'
+        />
+        {health.notice && (
+          <div className='col-span-full flex flex-wrap items-center gap-x-4 gap-y-1 lg:order-5 lg:ps-[3.375rem]'>
+            <GroupNoticeText notice={health.notice} />
+            {suggested && (
+              <Link
+                to='/keys'
+                search={{ create: true, group: suggested.name }}
+                className='text-primary text-sm font-medium hover:underline'
+              >
+                {t('Use {{group}} instead', { group: suggested.label })}
+              </Link>
+            )}
+          </div>
         )}
-        <dl className='bg-muted/40 grid grid-cols-3 gap-2 rounded-lg p-2.5 text-xs'>
-          {metrics.map(([label, value]) => (
-            <div key={label}>
-              <dt className='text-muted-foreground'>{label}</dt>
-              <dd className='mt-1 font-semibold tabular-nums'>{value}</dd>
+        <div className='col-span-full lg:order-2 lg:col-span-1'>
+          <HistoryBar health={health} />
+        </div>
+        <div className='col-span-full flex items-center justify-between gap-3 lg:order-4 lg:col-span-1 lg:justify-end'>
+          <dl className='text-sm lg:me-auto'>
+            <div className='flex gap-1.5'>
+              <dt className='text-muted-foreground lg:sr-only'>
+                {t('Success rate')}
+              </dt>
+              <dd className='font-medium tabular-nums'>
+                {format.rate(
+                  health.metrics_available ? health.success_rate : null
+                )}
+              </dd>
             </div>
-          ))}
+          </dl>
+          <div className='flex items-center gap-1'>
+            {usable && (
+              <Link
+                to='/keys'
+                search={{ create: true, group: group.name }}
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  'rounded-full'
+                )}
+                aria-label={t('Create API key for {{name}}', {
+                  name: group.label,
+                })}
+              >
+                {t('Create key')}
+              </Link>
+            )}
+            <DialogTrigger
+              render={
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  className='text-muted-foreground rounded-full'
+                />
+              }
+              aria-label={t('Details for {{name}}', { name: group.label })}
+            >
+              <ChevronRight aria-hidden='true' />
+            </DialogTrigger>
+          </div>
+        </div>
+      </li>
+      <DialogContent className='sm:max-w-xl'>
+        <DialogHeader>
+          <DialogTitle className='pr-8'>{group.label}</DialogTitle>
+          <DialogDescription>
+            {group.description ? t(group.description) : t('Hourly history')}
+          </DialogDescription>
+        </DialogHeader>
+        <dl className='grid grid-cols-3 gap-4'>
+          <div>
+            <dt className='text-muted-foreground text-xs'>{t('Now')}</dt>
+            <dd className='mt-1.5'>
+              <GroupStateBadge state={state} />
+            </dd>
+          </div>
+          <div>
+            <dt className='text-muted-foreground text-xs'>
+              {t('24h success rate')}
+            </dt>
+            <dd className='mt-1 text-lg font-semibold tabular-nums'>
+              {format.rate(
+                health.metrics_available ? health.success_rate : null
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className='text-muted-foreground text-xs'>
+              {t('Avg. first-token latency')}
+            </dt>
+            <dd className='mt-1 text-lg font-semibold tabular-nums'>
+              {format.latency(
+                health.metrics_available ? health.average_ttft_ms : null
+              )}
+            </dd>
+          </div>
         </dl>
         <HistoryBar health={health} />
-        <div className='mt-auto flex flex-wrap justify-between gap-2'>
-          <DialogTrigger
-            render={<Button variant='outline' size='sm' />}
-            aria-label={t('Details for {{name}}', { name: group.label })}
-          >
-            <Activity aria-hidden='true' />
-            {t('Details')}
-          </DialogTrigger>
-          {health.available && (
-            <Link
-              to='/keys'
-              search={{ create: true, group: group.name }}
-              className={buttonVariants({ size: 'sm' })}
-              aria-label={t('Create API key for {{name}}', {
-                name: group.label,
-              })}
-            >
-              <KeyRound aria-hidden='true' />
-              {t('Create API Key')}
-            </Link>
-          )}
-        </div>
-        <DialogContent className='sm:max-w-2xl'>
-          <DialogHeader>
-            <DialogTitle className='pr-8'>{group.label}</DialogTitle>
-            <DialogDescription>
-              {group.description ? t(group.description) : t('Hourly history')}
-            </DialogDescription>
-          </DialogHeader>
-          <Status value={healthStatus(health)} />
-          <div className='flex flex-wrap gap-1.5'>
-            {ranges.map(([value, label]) => (
-              <Button
-                key={value}
-                variant={value === range ? 'secondary' : 'outline'}
-                size='sm'
-                aria-pressed={value === range}
-                onClick={() => setRange(value)}
-              >
-                {t(label)}
-              </Button>
-            ))}
-          </div>
-          {range === '24h' ? (
-            <>
-              <HistoryBar health={health} />
-              <HistoryTable health={health} />
-            </>
-          ) : (
-            <p className='text-muted-foreground rounded-lg border px-3 py-4 text-sm'>
-              {t('Only the last 24 hours of group history are available.')}
-            </p>
-          )}
-        </DialogContent>
-      </Dialog>
-    </Card>
+        <HistoryTable health={health} />
+      </DialogContent>
+    </Dialog>
   )
+}
+
+function GroupSection(props: {
+  title: string
+  description?: string
+  groups: ChannelStatusGroup[]
+  /** Every group the customer may pick, for "use this one instead". */
+  all: ChannelStatusGroup[]
+}) {
+  if (props.groups.length === 0) return null
+  return (
+    <section className='space-y-2.5'>
+      <div className='flex flex-wrap items-baseline gap-x-2.5 px-1'>
+        <h2 className='text-base font-semibold tracking-[-0.01em]'>
+          {props.title}
+        </h2>
+        {props.description && (
+          <p className='text-muted-foreground text-sm'>{props.description}</p>
+        )}
+      </div>
+      <ul className='bg-card shadow-surface divide-border/70 divide-y rounded-2xl'>
+        {props.groups.map((group) => (
+          <GroupRow
+            key={group.name}
+            group={group}
+            suggested={props.all.find(
+              (item) =>
+                item.name !== group.name &&
+                item.name === group.health.notice?.suggest_group
+            )}
+          />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function headline(mine: ChannelStatusGroup[], all: ChannelStatusGroup[]) {
+  const scope = mine.length > 0 ? mine : all
+  const troubled = scope.filter((group) => {
+    const verdict = verdictOf(groupState(group.health))
+    return verdict === 'broken' || verdict === 'degraded'
+  }).length
+  if (mine.length > 0) {
+    return troubled === 0
+      ? { key: 'Every group your keys use is working.', count: 0 }
+      : {
+          key: '{{count}} of the groups your keys use need attention.',
+          count: troubled,
+        }
+  }
+  return troubled === 0
+    ? { key: 'All groups are working.', count: 0 }
+    : { key: '{{count}} groups need attention.', count: troubled }
 }
 
 export function ChannelStatusPage() {
@@ -384,28 +443,25 @@ export function ChannelStatusPage() {
   const { locale } = useFormats()
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [platform, setPlatform] = useState<MarketPlatform | 'all'>('all')
+  const [verdict, setVerdict] = useState<Verdict | 'all'>('all')
   const [sort, setSort] = useState<Sort>('ratio')
   const query = useChannelStatus(autoRefresh)
+  const myGroups = useMyKeyGroups()
   const groups = query.isError ? [] : (query.data?.groups ?? [])
+  const isMine = (group: ChannelStatusGroup) =>
+    myGroups.groups.includes(group.name)
   const shown = sortGroups(
-    groups.filter((group) => platform === 'all' || group.platform === platform),
+    groups.filter(
+      (group) =>
+        (platform === 'all' || group.platform === platform) &&
+        (verdict === 'all' || verdictOf(groupState(group.health)) === verdict)
+    ),
     sort,
     locale
   )
-  let overall: keyof typeof statuses = 'unknown'
-  if (
-    groups.some(
-      ({ health }) => !health.available || healthStatus(health) === 'degraded'
-    )
-  ) {
-    overall = 'degraded'
-  } else if (
-    groups.length > 0 &&
-    !query.data?.incomplete &&
-    groups.every(({ health }) => healthStatus(health) === 'healthy')
-  ) {
-    overall = 'healthy'
-  }
+  const mine = shown.filter(isMine)
+  const others = shown.filter((group) => !isMine(group))
+  const summary = headline(groups.filter(isMine), groups)
   const refresh = () => {
     void query.refetch()
   }
@@ -423,7 +479,7 @@ export function ChannelStatusPage() {
             />
           )}
         <Button
-          variant='outline'
+          variant={autoRefresh ? 'secondary' : 'outline'}
           aria-pressed={autoRefresh}
           onClick={() => setAutoRefresh((value) => !value)}
         >
@@ -438,15 +494,7 @@ export function ChannelStatusPage() {
         </Button>
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <div className='space-y-3'>
-          <div className='bg-muted/35 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5'>
-            <p className='text-muted-foreground text-xs'>
-              {t(
-                'Only aggregate service health is shown, without request counts, per-request records, or internal channel information.'
-              )}
-            </p>
-            <Status value={overall} />
-          </div>
+        <div className='mx-auto w-full max-w-6xl space-y-6'>
           {query.isPending && <LoadingState />}
           {query.isError && (
             <ErrorState
@@ -456,25 +504,73 @@ export function ChannelStatusPage() {
           )}
           {query.isSuccess && (
             <>
-              {query.data?.incomplete && (
-                <p role='status' className='text-muted-foreground text-xs'>
-                  {t('Some health results are unavailable.')}
-                </p>
-              )}
+              <section className='space-y-4'>
+                <div className='space-y-1'>
+                  {groups.length > 0 && (
+                    <p className='text-lg leading-snug font-medium tracking-[-0.01em]'>
+                      {t(summary.key, { count: summary.count })}
+                    </p>
+                  )}
+                  <p className='text-muted-foreground text-sm'>
+                    {t(
+                      'Status looks at the last few hours. The bars show the last 24 hours, one per hour.'
+                    )}
+                  </p>
+                  {query.data?.incomplete && (
+                    <p role='status' className='text-muted-foreground text-sm'>
+                      {t('Some health results are unavailable.')}
+                    </p>
+                  )}
+                </div>
+                <div
+                  role='group'
+                  aria-label={t('Status')}
+                  className='grid grid-cols-2 gap-2.5 sm:grid-cols-4'
+                >
+                  {verdicts.map((item) => {
+                    const count = groups.filter(
+                      (group) =>
+                        verdictOf(groupState(group.health)) === item.value
+                    ).length
+                    const active = verdict === item.value
+                    return (
+                      <button
+                        key={item.value}
+                        type='button'
+                        aria-pressed={active}
+                        onClick={() => setVerdict(active ? 'all' : item.value)}
+                        className={cn(
+                          'bg-card shadow-surface focus-visible:ring-ring/50 rounded-2xl px-4 py-3 text-start transition-shadow outline-none focus-visible:ring-3',
+                          active && 'ring-foreground/70 ring-2'
+                        )}
+                      >
+                        <span className='text-muted-foreground flex items-center gap-1.5 text-sm'>
+                          <span
+                            aria-hidden
+                            className={cn('size-2 rounded-full', item.dot)}
+                          />
+                          {t(item.label)}
+                        </span>
+                        <span className='mt-0.5 block text-2xl font-semibold tracking-[-0.02em] tabular-nums'>
+                          {count}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <div
                   className='flex flex-wrap gap-1.5'
                   role='group'
                   aria-label={t('Platform')}
                 >
-                  <Button
-                    variant={platform === 'all' ? 'secondary' : 'outline'}
-                    size='sm'
-                    aria-pressed={platform === 'all'}
+                  <PlatformButton
+                    active={platform === 'all'}
                     onClick={() => setPlatform('all')}
                   >
                     {t('All')} ({groups.length})
-                  </Button>
+                  </PlatformButton>
                   {Object.entries(MARKET_PLATFORMS).map(([key, label]) => {
                     const value = key as MarketPlatform
                     const count = groups.filter(
@@ -482,18 +578,16 @@ export function ChannelStatusPage() {
                     ).length
                     // Keep the selected platform operable even if it becomes empty.
                     return count || platform === value ? (
-                      <Button
+                      <PlatformButton
                         key={value}
-                        variant={platform === value ? 'secondary' : 'outline'}
-                        size='sm'
-                        aria-pressed={platform === value}
+                        active={platform === value}
                         onClick={() => setPlatform(value)}
                       >
                         <span aria-hidden='true' className='inline-flex'>
                           <MarketGroupIcon platform={value} size={13} />
                         </span>
                         {t(label)} ({count})
-                      </Button>
+                      </PlatformButton>
                     ) : null
                   })}
                 </div>
@@ -510,16 +604,20 @@ export function ChannelStatusPage() {
                   ))}
                 </NativeSelect>
               </div>
-              {sort === 'cache' && (
-                <p className='text-muted-foreground text-xs'>
-                  {t('Group cache hit rates are not collected.')}
-                </p>
-              )}
               {shown.length ? (
-                <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
-                  {shown.map((group) => (
-                    <GroupCard key={group.name} group={group} />
-                  ))}
+                <div className='space-y-7'>
+                  <GroupSection
+                    title={t('Groups I use')}
+                    groups={mine}
+                    all={query.data.groups}
+                  />
+                  <GroupSection
+                    title={
+                      mine.length > 0 ? t('Other groups') : t('All groups')
+                    }
+                    groups={others}
+                    all={query.data.groups}
+                  />
                 </div>
               ) : (
                 <EmptyState
@@ -533,5 +631,28 @@ export function ChannelStatusPage() {
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
+  )
+}
+
+function PlatformButton(props: {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Button
+      variant='ghost'
+      size='sm'
+      aria-pressed={props.active}
+      onClick={props.onClick}
+      className={cn(
+        'h-8 rounded-full px-3 text-sm font-normal',
+        props.active
+          ? 'bg-foreground text-background hover:bg-foreground/90 hover:text-background font-medium'
+          : 'bg-foreground/[0.045] hover:bg-foreground/[0.08] dark:bg-foreground/[0.07]'
+      )}
+    >
+      {props.children}
+    </Button>
   )
 }

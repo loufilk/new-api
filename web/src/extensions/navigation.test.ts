@@ -44,7 +44,6 @@ describe('frontend extension navigation contract', () => {
         documentNavigation: true,
       },
       { title: 'Pricing', href: '/pricing' },
-      { title: 'Invitation Rewards', href: '/affiliate' },
     ])
     expect(links).toEqual([
       { title: 'Home', href: '/' },
@@ -67,7 +66,6 @@ describe('frontend extension navigation contract', () => {
     )
 
     expect(result).toEqual([
-      { title: 'Invitation Rewards', href: '/affiliate' },
       {
         title: 'Docs',
         href: '/help',
@@ -92,7 +90,7 @@ test.each([
     )
     expect(result.some((link) => link.href === '/account-pool')).toBe(false)
     expect(result.some((link) => link.href === '/intelligence')).toBe(false)
-    expect(result.some((link) => link.href === '/affiliate')).toBe(true)
+    expect(result.some((link) => link.href === '/affiliate')).toBe(false)
   }
 )
 
@@ -117,7 +115,7 @@ test.each([
       { isAuthenticated: true, status }
     )
     expect(result.some((link) => link.href === '/intelligence')).toBe(false)
-    expect(result.some((link) => link.href === '/affiliate')).toBe(true)
+    expect(result.some((link) => link.href === '/affiliate')).toBe(false)
   }
 )
 test('model test and pool navigation are independent', () => {

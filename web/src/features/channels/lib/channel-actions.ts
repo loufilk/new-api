@@ -48,7 +48,8 @@ import {
   type ChannelBalanceTask,
 } from '../api'
 import { CHANNEL_STATUS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
-import type { ChannelTestResponse, CopyChannelParams } from '../types'
+import type { Channel, ChannelTestResponse, CopyChannelParams } from '../types'
+import { isTagAggregateRow } from './channel-utils'
 
 // ============================================================================
 // Query Keys
@@ -211,68 +212,35 @@ export async function handleDeleteChannel(
 }
 
 /**
- * Update a specific channel field (e.g., priority, weight)
+ * Update priority and weight of a channel, or of every channel with a tag
  */
-export async function handleUpdateChannelField(
-  id: number,
-  fieldName: string,
-  value: number,
-  queryClient?: QueryClient,
-  onSuccess?: () => void
-): Promise<void> {
+export async function handleUpdateRouting(
+  row: Channel,
+  changes: { priority?: number; weight?: number },
+  queryClient: QueryClient
+): Promise<boolean> {
+  const isTag = isTagAggregateRow(row)
+  const failure = isTag
+    ? i18next.t('Failed to update tag')
+    : i18next.t(ERROR_MESSAGES.UPDATE_FAILED)
   try {
-    const response = await updateChannel(id, { [fieldName]: value })
-    if (response.success) {
-      // Show success toast with field name
-      const fieldLabel =
-        fieldName.charAt(0).toUpperCase() + fieldName.slice(1).toLowerCase()
-      toast.success(
-        i18next.t('{{field}} updated to {{value}}', {
-          field: fieldLabel,
-          value,
-        })
-      )
-      queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
-      onSuccess?.()
-    } else {
-      handleServerError(response, i18next.t(ERROR_MESSAGES.UPDATE_FAILED))
+    const response = isTag
+      ? await editTagChannels({ tag: row.tag ?? '', ...changes })
+      : await updateChannel(row.id, changes)
+    if (!response.success) {
+      handleServerError(response, failure)
+      return false
     }
+    toast.success(
+      isTag
+        ? i18next.t('Tag updated successfully')
+        : i18next.t(SUCCESS_MESSAGES.UPDATED)
+    )
+    void queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+    return true
   } catch (error) {
-    handleServerError(error, i18next.t(ERROR_MESSAGES.UPDATE_FAILED))
-  }
-}
-
-/**
- * Update a specific field for all channels with a tag
- */
-export async function handleUpdateTagField(
-  tag: string,
-  fieldName: 'priority' | 'weight',
-  value: number,
-  queryClient?: QueryClient,
-  onSuccess?: () => void
-): Promise<void> {
-  try {
-    const params = { tag, [fieldName]: value }
-    const response = await editTagChannels(params)
-    if (response.success) {
-      // Show success toast with field name
-      const fieldLabel =
-        fieldName.charAt(0).toUpperCase() + fieldName.slice(1).toLowerCase()
-      toast.success(
-        i18next.t('{{field}} updated to {{value}} for tag: {{tag}}', {
-          field: fieldLabel,
-          value,
-          tag,
-        })
-      )
-      queryClient?.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
-      onSuccess?.()
-    } else {
-      handleServerError(response, i18next.t(ERROR_MESSAGES.UPDATE_FAILED))
-    }
-  } catch (error) {
-    handleServerError(error, i18next.t(ERROR_MESSAGES.UPDATE_FAILED))
+    handleServerError(error, failure)
+    return false
   }
 }
 

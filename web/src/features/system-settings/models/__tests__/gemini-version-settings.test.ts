@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+
 import { validateGeminiVersionOverrides } from '../utils'
 
 describe('Gemini version overrides', () => {

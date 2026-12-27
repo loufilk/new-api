@@ -145,7 +145,7 @@ export function SystemTasksPanel() {
                 <Badge variant='outline'>{activeTasks.length}</Badge>
               </div>
               {activeTasks.length > 0 ? (
-                <SystemTasksTable tasks={activeTasks} />
+                <SystemTasksTable tasks={activeTasks} mergeWaiting />
               ) : (
                 <div className='text-muted-foreground rounded-md border border-dashed px-4 py-6 text-center text-sm'>
                   {t('No active system tasks.')}

@@ -31,6 +31,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { GroupNoticeText } from '@/features/channel-status/group-notice'
+import {
+  GROUP_STATE_META,
+  type GroupState,
+} from '@/features/channel-status/group-state'
+import { GroupStateBadge } from '@/features/channel-status/group-state-badge'
+import type { CustomerGroupNotice } from '@/features/channel-status/notice'
 import { GroupCatalogBadges } from '@/features/pricing/components/group-catalog-badges'
 import { MarketGroupIcon } from '@/features/pricing/components/market-group-icon'
 import {
@@ -38,6 +45,7 @@ import {
   type MarketPlatform,
 } from '@/features/pricing/lib/market-groups'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { toIntlLocale } from '@/i18n/languages'
 import { cn } from '@/lib/utils'
 
 export type KeyGroupCard = {
@@ -50,6 +58,12 @@ export type KeyGroupCard = {
   badges?: string[]
   exclusive?: boolean
   icon?: string
+}
+
+export type KeyGroupStatus = {
+  state: GroupState
+  successRate: number | null
+  notice?: CustomerGroupNotice
 }
 
 export type KeyGroupPreviewDetails = ComponentType<{ groupId: string }>
@@ -112,14 +126,94 @@ function GroupBadges(props: { group: KeyGroupCard; id?: string }) {
   )
 }
 
+const ACTIVE_PILL = 'bg-foreground text-background hover:bg-foreground/90'
+
+const NOT_USABLE = new Set<GroupState>(['offline', 'down'])
+
+/**
+ * The group the operator recommends, or else a working one on the same
+ * platform, as close in price as possible.
+ */
+function alternativeGroup(
+  group: KeyGroupCard,
+  groups: KeyGroupCard[],
+  statuses: Record<string, KeyGroupStatus> | undefined
+): KeyGroupCard | undefined {
+  const suggested = statuses?.[group.id]?.notice?.suggest_group
+  const recommended = groups.find(
+    (item) => item.id !== group.id && item.id === suggested
+  )
+  if (recommended) return recommended
+  const target = numericRate(group) ?? 0
+  return groups
+    .filter(
+      (item) =>
+        item.id !== group.id &&
+        item.platform === group.platform &&
+        statuses?.[item.id]?.state === 'healthy'
+    )
+    .sort(
+      (a, b) =>
+        Math.abs((numericRate(a) ?? 0) - target) -
+        Math.abs((numericRate(b) ?? 0) - target)
+    )[0]
+}
+
+function GroupProblem(props: {
+  status: KeyGroupStatus
+  alternative?: KeyGroupCard
+  onChoose: (group: KeyGroupCard) => void
+}) {
+  const { t } = useTranslation()
+  const alternative = props.alternative
+  const { state, notice } = props.status
+  return (
+    <div
+      role='status'
+      className={cn(
+        'space-y-2 rounded-xl p-3 text-sm',
+        NOT_USABLE.has(state) ? 'bg-destructive/8' : 'bg-muted'
+      )}
+    >
+      {notice && <GroupNoticeText notice={notice} />}
+      {state === 'offline' && (
+        <p>
+          {t(
+            'This group has no working channel, so a key using it cannot make any call.'
+          )}
+        </p>
+      )}
+      {state === 'down' && (
+        <p>
+          {t(
+            'Most requests to this group have failed in the last few hours. You can still pick it, but expect errors.'
+          )}
+        </p>
+      )}
+      {alternative && (
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          className='h-auto min-h-8 rounded-full px-3 whitespace-normal'
+          onClick={() => props.onChoose(alternative)}
+        >
+          {t('Look at {{group}} instead', { group: alternative.label })}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function KeyGroupCards(props: {
   groups: KeyGroupCard[]
   value: string
   onChange: (id: string) => void
   disabled?: boolean
   previewDetails?: KeyGroupPreviewDetails
+  statuses?: Record<string, KeyGroupStatus>
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const id = useId()
   const [platform, setPlatform] = useState<MarketPlatform | ''>('')
   const [search, setSearch] = useState('')
@@ -155,6 +249,20 @@ export function KeyGroupCards(props: {
     )
     .sort((a, b) => compareGroups(a, b, sort))
   const PreviewDetails = props.previewDetails
+  const percent = new Intl.NumberFormat(
+    toIntlLocale(i18n.resolvedLanguage || i18n.language),
+    { style: 'percent', maximumFractionDigits: 1 }
+  )
+  const previewStatus = preview ? props.statuses?.[preview.id] : undefined
+  const previewState = previewStatus?.state
+  const previewAlternative =
+    preview &&
+    previewStatus &&
+    (NOT_USABLE.has(previewStatus.state) ||
+      previewStatus.notice?.level === 'down' ||
+      previewStatus.notice?.suggest_group)
+      ? alternativeGroup(preview, props.groups, props.statuses)
+      : undefined
   const ratio = preview ? numericRate(preview) : undefined
 
   function openPreview(
@@ -188,29 +296,26 @@ export function KeyGroupCards(props: {
         </p>
       )}
 
-      <div className='grid min-w-0 gap-3 lg:grid-cols-[minmax(8.5rem,0.66fr)_minmax(0,1.55fr)_minmax(0,1.2fr)]'>
+      <div className='grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]'>
         <div
           role='group'
           aria-label={t('Platform')}
           className={cn(
-            'flex min-w-0 flex-wrap items-start gap-1.5 lg:flex-col lg:flex-nowrap lg:rounded-lg lg:border lg:p-2',
+            'flex min-w-0 flex-wrap items-center gap-1.5 lg:col-span-2',
             preview && 'hidden lg:flex'
           )}
         >
-          <h3 className='text-muted-foreground hidden px-2 text-xs font-medium lg:block'>
-            {t('Platform')}
-          </h3>
           <Button
             type='button'
-            variant={platform ? 'ghost' : 'secondary'}
+            variant='secondary'
             size='sm'
-            className='lg:w-full lg:justify-between'
+            className={cn('rounded-full px-3', !platform && ACTIVE_PILL)}
             aria-pressed={!platform}
             aria-label={`${t('All')} ${props.groups.length}`}
             onClick={() => setPlatform('')}
           >
             {t('All')}{' '}
-            <span className='text-muted-foreground tabular-nums'>
+            <span className='tabular-nums opacity-60'>
               {props.groups.length}
             </span>
           </Button>
@@ -218,9 +323,12 @@ export function KeyGroupCards(props: {
             <Button
               key={item}
               type='button'
-              variant={platform === item ? 'secondary' : 'ghost'}
+              variant='secondary'
               size='sm'
-              className='lg:w-full lg:justify-between'
+              className={cn(
+                'rounded-full px-3',
+                platform === item && ACTIVE_PILL
+              )}
               aria-pressed={platform === item}
               aria-label={`${platformName(item)} ${counts.get(item)}`}
               onClick={() => setPlatform(item)}
@@ -231,7 +339,7 @@ export function KeyGroupCards(props: {
                 </span>
                 {platformName(item)}
               </span>
-              <span className='text-muted-foreground tabular-nums'>
+              <span className='tabular-nums opacity-60'>
                 {counts.get(item)}
               </span>
             </Button>
@@ -239,10 +347,7 @@ export function KeyGroupCards(props: {
         </div>
 
         <div
-          className={cn(
-            'min-w-0 space-y-2 rounded-lg border p-2.5',
-            preview && 'hidden lg:block'
-          )}
+          className={cn('min-w-0 space-y-2.5', preview && 'hidden lg:block')}
         >
           <div className='flex flex-wrap items-center gap-2'>
             <div className='relative min-w-36 flex-1'>
@@ -291,13 +396,16 @@ export function KeyGroupCards(props: {
           <div
             role='group'
             aria-label={t('Groups')}
-            className='grid min-w-0 gap-1.5 lg:max-h-[clamp(14rem,44dvh,32rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-1'
+            className='divide-border/70 grid min-w-0 divide-y rounded-2xl border lg:max-h-[clamp(14rem,42dvh,30rem)] lg:overflow-y-auto lg:overscroll-contain'
           >
             {matches.map((group) => {
               const cardId = `${id}-${encodeURIComponent(group.id)}`
               const rate = numericRate(group)
               const descriptions = [`${cardId}-desc`]
+              const status = props.statuses?.[group.id]
               if (rate !== undefined) descriptions.push(`${cardId}-rate`)
+              if (status) descriptions.push(`${cardId}-status`)
+              if (status?.notice) descriptions.push(`${cardId}-notice`)
               if (group.exclusive || group.badges?.length) {
                 descriptions.push(`${cardId}-badges`)
               }
@@ -305,13 +413,15 @@ export function KeyGroupCards(props: {
                 <Button
                   key={group.id}
                   type='button'
-                  variant='outline'
+                  variant='ghost'
                   aria-labelledby={`${cardId}-name`}
                   aria-describedby={descriptions.join(' ')}
                   aria-pressed={preview?.id === group.id}
                   className={cn(
-                    'h-auto min-h-11 w-full min-w-0 justify-between gap-2 rounded-md px-2 py-2 text-start whitespace-normal',
-                    preview?.id === group.id && 'border-primary bg-primary/5'
+                    'h-auto min-h-11 w-full min-w-0 justify-between gap-3 rounded-none border-0 px-3.5 py-3 text-start whitespace-normal focus-visible:ring-inset',
+                    preview?.id === group.id &&
+                      'bg-primary/8 hover:bg-primary/8',
+                    status?.state === 'offline' && 'text-muted-foreground'
                   )}
                   onClick={(event) => openPreview(event, group)}
                 >
@@ -323,9 +433,37 @@ export function KeyGroupCards(props: {
                     >
                       {group.description}
                     </span>
+                    {status?.notice && (
+                      <GroupNoticeText
+                        id={`${cardId}-notice`}
+                        notice={status.notice}
+                        className='text-xs'
+                      />
+                    )}
                     <GroupBadges group={group} id={`${cardId}-badges`} />
                   </span>
-                  <span className='flex shrink-0 items-center gap-1'>
+                  <span className='flex shrink-0 items-center gap-2.5'>
+                    {status && (
+                      <span
+                        id={`${cardId}-status`}
+                        className={cn(
+                          'flex items-center gap-1.5 text-xs font-medium tabular-nums',
+                          GROUP_STATE_META[status.state].text
+                        )}
+                      >
+                        <span
+                          aria-hidden
+                          className={cn(
+                            'size-2 rounded-full',
+                            GROUP_STATE_META[status.state].dot
+                          )}
+                        />
+                        {status.state === 'healthy' &&
+                        status.successRate != null
+                          ? percent.format(status.successRate / 100)
+                          : t(GROUP_STATE_META[status.state].label)}
+                      </span>
+                    )}
                     {rate !== undefined && (
                       <span id={`${cardId}-rate`}>
                         <GroupMultiplierBadge
@@ -356,7 +494,7 @@ export function KeyGroupCards(props: {
         <section
           aria-labelledby={`${id}-preview-heading`}
           className={cn(
-            'min-w-0 space-y-3 rounded-lg border p-3',
+            'bg-muted/50 min-w-0 space-y-3 self-start rounded-2xl p-4',
             !preview && 'hidden lg:block'
           )}
         >
@@ -395,15 +533,27 @@ export function KeyGroupCards(props: {
                   <GroupMultiplierBadge ratio={ratio} label={`${ratio}×`} />
                 </div>
               )}
-              {PreviewDetails && <PreviewDetails groupId={preview.id} />}
+              {previewState && <GroupStateBadge state={previewState} />}
+              {previewStatus &&
+                (NOT_USABLE.has(previewStatus.state) ||
+                  previewStatus.notice) && (
+                  <GroupProblem
+                    status={previewStatus}
+                    alternative={previewAlternative}
+                    onChoose={(group) => setPreviewId(group.id)}
+                  />
+                )}
               <Button
                 type='button'
-                className='h-auto min-h-8 w-full whitespace-normal'
-                disabled={preview.id === props.value}
+                className='h-auto min-h-9 w-full rounded-xl whitespace-normal'
+                disabled={
+                  preview.id === props.value || previewState === 'offline'
+                }
                 onClick={() => props.onChange(preview.id)}
               >
-                {t('Set as primary channel')}
+                {t('Use this group')}
               </Button>
+              {PreviewDetails && <PreviewDetails groupId={preview.id} />}
             </>
           ) : (
             <p className='text-muted-foreground text-xs'>

@@ -22,82 +22,73 @@ import { useState } from 'react'
 import { expect, test } from 'vitest'
 
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 
-import type { ChannelConfigurationSection } from '../../lib/channel-configuration'
-import { ChannelConfiguration } from '../drawers/channel-configuration'
+import {
+  ChannelAdvancedBlock,
+  ChannelFormBlock,
+} from '../drawers/channel-form-block'
 
-function ConfigurationLayoutHarness() {
-  const [section, setSection] =
-    useState<ChannelConfigurationSection>('connection')
+function LayoutHarness(props: { configured?: string[]; hasError?: boolean }) {
+  const [open, setOpen] = useState(false)
   return (
-    <ChannelConfiguration
-      section={section}
-      onSectionChange={setSection}
-      statuses={{
-        connection: 'ready',
-        routing: 'idle',
-        request: 'idle',
-        other: 'idle',
-      }}
-      connection={
-        <div className='flex items-center justify-between gap-3'>
-          <Label htmlFor='enabled'>Enabled</Label>
-          <Switch id='enabled' defaultChecked />
-        </div>
-      }
-      models={
-        <Input
-          aria-label='Model name'
-          defaultValue='a-long-custom-model-name'
-        />
-      }
-      quickOptions={null}
-      routing={<Input aria-label='Model mapping' />}
-      request={<Input aria-label='Request override' />}
-      other={<Input aria-label='Channel notes' />}
-    />
+    <>
+      <ChannelFormBlock title='Basics'>
+        <Input aria-label='Name' />
+      </ChannelFormBlock>
+      <ChannelAdvancedBlock
+        open={open}
+        onOpenChange={setOpen}
+        configured={props.configured ?? []}
+        hasError={props.hasError ?? false}
+      >
+        <Input aria-label='Proxy' defaultValue='saved-proxy' />
+      </ChannelAdvancedBlock>
+    </>
   )
 }
 
-test('right-aligned switches reserve their expanded pointer target without clipping the scrollable form', () => {
-  render(<ConfigurationLayoutHarness />)
-  const toggle = screen.getByRole('switch', { name: 'Enabled' })
-  expect(toggle.closest('[data-slot=tabs]')).toHaveClass(
-    '[&_[role=switch]]:mx-3'
+test('a block is a region named after its heading', () => {
+  render(<LayoutHarness />)
+  expect(screen.getByRole('region', { name: 'Basics' })).toContainElement(
+    screen.getByRole('textbox', { name: 'Name' })
   )
-  expect(toggle).toHaveClass('after:-inset-x-3')
-  const panel = screen.getByRole('tabpanel')
-  expect(panel).toHaveClass('overflow-y-auto', 'p-1')
-  expect(panel).not.toHaveClass('overflow-x-hidden', 'overflow-hidden')
-  const tablist = screen.getByRole('tablist', { name: 'Channel configuration' })
-  expect(tablist.parentElement).toHaveClass('overflow-x-auto', 'shrink-0')
 })
 
-test('keyboard users can toggle a switch and navigate overflowing tabs without losing the form draft', async () => {
+test('keyboard users open and close the advanced block without losing the draft', async () => {
   const user = userEvent.setup()
-  render(<ConfigurationLayoutHarness />)
-  const toggle = screen.getByRole('switch', { name: 'Enabled' })
-  toggle.focus()
-  await user.keyboard(' ')
-  expect(toggle).toHaveFocus()
-  expect(toggle).not.toBeChecked()
-
-  const model = screen.getByRole('textbox', { name: 'Model name' })
-  await user.clear(model)
-  await user.type(model, 'my-channel-model')
-  screen.getByRole('tab', { name: /^Connection & Models/ }).focus()
-  await user.keyboard('{ArrowRight}')
-  expect(screen.getByRole('tab', { name: 'Routing & Mapping' })).toHaveFocus()
-  await user.keyboard('{Enter}')
+  render(<LayoutHarness />)
   expect(
-    screen.getByRole('tab', { name: 'Routing & Mapping' })
-  ).toHaveAttribute('aria-selected', 'true')
-  expect(screen.getByRole('textbox', { name: 'Model mapping' })).toBeVisible()
-  await user.keyboard('{ArrowLeft}{Enter}')
-  expect(screen.getByRole('textbox', { name: 'Model name' })).toHaveValue(
-    'my-channel-model'
+    screen.queryByRole('textbox', { name: 'Proxy' })
+  ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('textbox', { name: 'Name' }))
+  await user.tab()
+  const trigger = screen.getByRole('button', { name: 'Advanced' })
+  expect(trigger).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+
+  const proxy = screen.getByRole('textbox', { name: 'Proxy' })
+  await user.clear(proxy)
+  await user.type(proxy, 'draft-proxy')
+  await user.click(trigger)
+  expect(proxy).not.toBeVisible()
+  await user.click(trigger)
+  expect(screen.getByRole('textbox', { name: 'Proxy' })).toHaveValue(
+    'draft-proxy'
   )
-  expect(screen.getByRole('switch', { name: 'Enabled' })).not.toBeChecked()
+})
+
+test('the closed advanced block names what is set and marks an error', () => {
+  const view = render(<LayoutHarness />)
+  const trigger = screen.getByRole('button', { name: 'Advanced' })
+  expect(trigger).toHaveAccessibleDescription(
+    'Most channels need no changes here'
+  )
+  view.rerender(
+    <LayoutHarness configured={['Pass-through', 'Override Rules']} hasError />
+  )
+  expect(trigger).toHaveAccessibleDescription(
+    'Set: Pass-through · Override Rules'
+  )
+  expect(screen.getByRole('img', { name: 'Error' })).toBeVisible()
 })

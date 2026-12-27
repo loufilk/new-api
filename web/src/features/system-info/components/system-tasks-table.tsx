@@ -46,26 +46,23 @@ const STATUS_VARIANT: Record<SystemTaskStatus, 'secondary' | 'destructive'> = {
 }
 
 const STATUS_CLASS_NAME: Record<SystemTaskStatus, string> = {
-  pending:
-    'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  running:
-    'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 [&_span]:bg-sky-500',
-  succeeded:
-    'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  pending: 'text-muted-foreground',
+  running: 'text-foreground',
+  succeeded: 'bg-success/10 text-success',
   failed: '',
 }
 
 const STATUS_DOT_CLASS_NAME: Record<SystemTaskStatus, string> = {
-  pending: 'bg-amber-500',
-  running: 'bg-sky-500',
-  succeeded: 'bg-emerald-500',
+  pending: 'bg-muted-foreground/50',
+  running: 'bg-success',
+  succeeded: 'bg-success',
   failed: 'bg-destructive',
 }
 
 const PROGRESS_BAR_CLASS_NAME: Record<SystemTaskStatus, string> = {
-  pending: '[&_[data-slot=progress-indicator]]:bg-amber-500',
-  running: '[&_[data-slot=progress-indicator]]:bg-sky-500',
-  succeeded: '[&_[data-slot=progress-indicator]]:bg-emerald-500',
+  pending: '[&_[data-slot=progress-indicator]]:bg-muted-foreground/50',
+  running: '[&_[data-slot=progress-indicator]]:bg-foreground',
+  succeeded: '[&_[data-slot=progress-indicator]]:bg-success',
   failed: '[&_[data-slot=progress-indicator]]:bg-destructive',
 }
 
@@ -81,10 +78,36 @@ function getProgress(task: SystemTask): number | null {
 
 type SystemTasksTableProps = {
   tasks: SystemTask[]
+  /** Show waiting tasks of one type as a single row with a count. */
+  mergeWaiting?: boolean
+}
+
+type TaskRow = { task: SystemTask; count: number }
+
+function mergeWaitingTasks(tasks: SystemTask[]): TaskRow[] {
+  const rows: TaskRow[] = []
+  const waiting = new Map<string, TaskRow>()
+  for (const task of tasks) {
+    const same =
+      task.status === 'pending' && !task.error
+        ? waiting.get(task.type)
+        : undefined
+    if (same) {
+      same.count += 1
+      continue
+    }
+    const row = { task, count: 1 }
+    rows.push(row)
+    if (task.status === 'pending' && !task.error) waiting.set(task.type, row)
+  }
+  return rows
 }
 
 export function SystemTasksTable(props: SystemTasksTableProps) {
   const { t, i18n } = useTranslation()
+  const rows = props.mergeWaiting
+    ? mergeWaitingTasks(props.tasks)
+    : props.tasks.map((task) => ({ task, count: 1 }))
 
   return (
     <StaticDataTable tableClassName='min-w-[900px]'>
@@ -109,7 +132,7 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {props.tasks.map((task) => {
+        {rows.map(({ task, count }) => {
           const progress = getProgress(task)
           return (
             <TableRow key={task.task_id} className='hover:bg-muted/30'>
@@ -117,6 +140,11 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
                 <div className='space-y-0.5'>
                   <div className='font-medium'>
                     {t(SYSTEM_TASK_TYPE_LABEL[task.type] ?? task.type)}
+                    {count > 1 && (
+                      <span className='text-muted-foreground ms-2 text-xs font-normal'>
+                        {t('{{count}} waiting', { count })}
+                      </span>
+                    )}
                   </div>
                   <div className='text-muted-foreground font-mono text-[11px]'>
                     {TYPE_DISPLAY_ID[task.type] ?? task.type}

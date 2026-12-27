@@ -20,8 +20,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Card } from '@/components/ui/card'
+import { getSuccessRateDotClass } from '@/features/performance-metrics/lib/format'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import type {
   Measurement,
@@ -56,28 +58,28 @@ function HealthMeasures({ data }: { data: Measurement }) {
     maximumFractionDigits: 0,
   })
   return (
-    <dl className='grid grid-cols-3 gap-2 text-sm'>
+    <dl className='grid grid-cols-3 gap-3 text-sm'>
       <div>
-        <dt className='text-muted-foreground'>{t('Success rate')}</dt>
-        <dd>
+        <dt className='text-muted-foreground text-xs'>{t('Success rate')}</dt>
+        <dd className='mt-0.5 font-medium tabular-nums'>
           {data.success_rate == null
             ? '–'
             : percent.format(data.success_rate / 100)}
         </dd>
       </div>
       <div>
-        <dt className='text-muted-foreground'>
+        <dt className='text-muted-foreground text-xs'>
           {t('Average request latency')}
         </dt>
-        <dd>
+        <dd className='mt-0.5 font-medium tabular-nums'>
           {data.average_latency_ms == null
             ? '–'
             : `${formatNumber(data.average_latency_ms, locale)} ms`}
         </dd>
       </div>
       <div>
-        <dt className='text-muted-foreground'>{t('Cache hit rate')}</dt>
-        <dd>
+        <dt className='text-muted-foreground text-xs'>{t('Cache hit rate')}</dt>
+        <dd className='mt-0.5 font-medium tabular-nums'>
           {data.cache_hit_rate == null
             ? '–'
             : percent.format(data.cache_hit_rate / 100)}
@@ -107,7 +109,9 @@ export function PublicLineHealth({
   const dateLabel = (ts: number) => new Date(ts * 1000).toLocaleString(locale)
   return (
     <section aria-label={t('Public line performance')} className='space-y-4'>
-      <h2 className='text-xl font-semibold'>{t('Public line performance')}</h2>
+      <h2 className='text-xl font-semibold tracking-[-0.02em]'>
+        {t('Public line performance')}
+      </h2>
       {query.isError && (
         <p role='alert'>{t('Unable to load public line metrics.')}</p>
       )}
@@ -129,7 +133,7 @@ export function PublicLineHealth({
             <label className='grid gap-1 text-sm'>
               {t('Vendor')}
               <select
-                className='bg-background h-9 rounded-md border px-2'
+                className='bg-card h-9 rounded-xl border px-3'
                 value={selectedVendor}
                 onChange={(event) => setVendor(event.currentTarget.value)}
               >
@@ -144,7 +148,7 @@ export function PublicLineHealth({
             <label className='grid gap-1 text-sm'>
               {t('Sort by')}
               <select
-                className='bg-background h-9 rounded-md border px-2'
+                className='bg-card h-9 rounded-xl border px-3'
                 value={sort}
                 onChange={(event) => {
                   const value = event.currentTarget.value
@@ -167,20 +171,35 @@ export function PublicLineHealth({
               </select>
             </label>
           </div>
-          <div className='grid gap-3 md:grid-cols-2'>
+          <div className='grid gap-4 md:grid-cols-2'>
             {visible.map((line) => (
-              <Card key={line.id} className='min-w-0 gap-3 p-4'>
+              <Card key={line.id} className='min-w-0 gap-4 rounded-3xl p-5'>
                 <div>
-                  <h3 className='font-medium break-words'>{line.label}</h3>
+                  <h3 className='text-base font-semibold tracking-[-0.01em] break-words'>
+                    {line.label}
+                  </h3>
                   <p className='text-muted-foreground text-sm break-words'>
                     {line.representative_model}
                     {line.vendor && ` · ${line.vendor}`} ·{' '}
                     {formatNumber(line.ratio, locale)}×
                   </p>
                 </div>
+                <div aria-hidden className='flex h-7 gap-[3px]'>
+                  {line.buckets.map((bucket) => (
+                    <span
+                      key={bucket.bucket_start}
+                      className={cn(
+                        'flex-1 rounded-[3px]',
+                        bucket.success_rate == null
+                          ? 'bg-foreground/10'
+                          : getSuccessRateDotClass(bucket.success_rate)
+                      )}
+                    />
+                  ))}
+                </div>
                 <HealthMeasures data={line} />
-                <details className='border-t pt-2'>
-                  <summary className='cursor-pointer text-sm'>
+                <details className='border-t pt-3'>
+                  <summary className='text-muted-foreground hover:text-foreground cursor-pointer text-sm'>
                     {t('Hourly history')}
                   </summary>
                   <ol className='max-h-72 divide-y overflow-y-auto'>

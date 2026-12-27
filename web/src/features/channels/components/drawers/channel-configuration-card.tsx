@@ -16,45 +16,58 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Check, CircleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 
 import {
   channelConfigurationBlockClassName,
   type ChannelConfigurationStatus,
 } from '../../lib/channel-configuration'
-import { ChannelConfigurationStatusIndicator } from './channel-configuration'
 
-export function CardHeading(props: {
-  title: string
-  icon?: ReactNode
-  iconTone?: IconBadgeTone
-  status?: ChannelConfigurationStatus
+/** Marks settings that differ from the defaults, and those with an error. */
+export function ChannelConfigurationStatusIndicator(props: {
+  status: ChannelConfigurationStatus
 }) {
+  const { t } = useTranslation()
+  if (props.status === 'idle') return null
+  const hasError = props.status === 'error'
+  const label = hasError ? t('Error') : t('Configured')
+  const StatusIcon = hasError ? CircleAlert : Check
   return (
-    <div className='flex items-center gap-3'>
-      {props.icon && (
-        <IconBadge tone={props.iconTone} size='md'>
-          {props.icon}
-        </IconBadge>
-      )}
-      <h3 className='min-w-0 flex-1 text-sm font-semibold tracking-tight'>
-        {props.title}
-      </h3>
-      {props.status && (
-        <ChannelConfigurationStatusIndicator status={props.status} />
-      )}
-    </div>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            role='img'
+            aria-label={label}
+            className={cn(
+              'inline-flex shrink-0 items-center',
+              hasError ? 'text-destructive' : 'text-success'
+            )}
+          />
+        }
+      >
+        <StatusIcon className='size-4' aria-hidden='true' />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
-/** One bordered settings block of the form, named after its heading. */
+/** One card of advanced settings, named after its heading. */
 export function ChannelConfigurationCard(props: {
   title: string
   icon: ReactNode
   status: ChannelConfigurationStatus
-  disabled: boolean
+  disabled?: boolean
   children: ReactNode
 }) {
   return (
@@ -63,14 +76,18 @@ export function ChannelConfigurationCard(props: {
       aria-label={props.title}
       className={channelConfigurationBlockClassName(props.status, 'space-y-4')}
     >
-      <CardHeading
-        title={props.title}
-        icon={props.icon}
-        status={props.status}
-      />
+      <div className='flex items-center gap-2.5'>
+        <span className='text-muted-foreground' aria-hidden='true'>
+          {props.icon}
+        </span>
+        <h4 className='min-w-0 flex-1 text-sm font-semibold tracking-tight'>
+          {props.title}
+        </h4>
+        <ChannelConfigurationStatusIndicator status={props.status} />
+      </div>
       <fieldset
         disabled={props.disabled}
-        className='space-y-4 disabled:opacity-60'
+        className='min-w-0 space-y-4 disabled:opacity-60'
       >
         {props.children}
       </fieldset>

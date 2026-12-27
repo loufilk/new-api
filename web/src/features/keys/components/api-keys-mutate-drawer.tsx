@@ -72,6 +72,7 @@ import {
   KeyGroupCards,
   type KeyGroupCard,
   type KeyGroupPreviewDetails,
+  type KeyGroupStatus,
 } from './key-group-cards'
 
 type ApiKeyMutateDrawerProps = {
@@ -81,6 +82,7 @@ type ApiKeyMutateDrawerProps = {
   onCreated?: () => void
   draft?: MarketKeyDraft
   previewDetails?: KeyGroupPreviewDetails
+  groupStatuses?: Record<string, KeyGroupStatus>
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
@@ -92,6 +94,7 @@ export function ApiKeysMutateDrawer({
   onCreated,
   draft,
   previewDetails,
+  groupStatuses,
 }: ApiKeyMutateDrawerProps) {
   const { t } = useTranslation()
   const userId = useAuthStore((state) => state.auth.user?.id ?? null)
@@ -170,6 +173,7 @@ export function ApiKeysMutateDrawer({
         groups={groupCards}
         draft={currentRow ? undefined : draft}
         previewDetails={previewDetails}
+        groupStatuses={groupStatuses}
         onClose={() => onOpenChange(false)}
         onCreated={onCreated}
         onReload={reload}
@@ -199,6 +203,7 @@ function ApiKeyEditor({
   groups,
   draft,
   previewDetails,
+  groupStatuses,
   onClose,
   onCreated,
   onReload,
@@ -207,6 +212,7 @@ function ApiKeyEditor({
   groups: KeyGroupCard[]
   draft?: MarketKeyDraft
   previewDetails?: KeyGroupPreviewDetails
+  groupStatuses?: Record<string, KeyGroupStatus>
   onClose: () => void
   onCreated?: () => void
   onReload: () => Promise<void>
@@ -544,6 +550,7 @@ function ApiKeyEditor({
         groups={groups}
         value={values.group}
         previewDetails={previewDetails}
+        statuses={groupStatuses}
         disabled={busy || draftPending}
         onChange={(group) => {
           set('group', group)

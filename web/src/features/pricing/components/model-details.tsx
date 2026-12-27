@@ -20,10 +20,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft,
   CalendarClock,
-  Code2,
   FileText,
-  HeartPulse,
-  Info,
   Layers,
   Maximize2,
   Sparkles,
@@ -115,6 +112,7 @@ import type {
 import { CatalogGroupBadge } from './catalog-group-badge'
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
 import { GroupMarketBadges } from './group-market-activity'
+import { GroupPriceTable } from './group-price-table'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelDetailsApi } from './model-details-api'
 import { ModelDetailsPerformance } from './model-details-performance'
@@ -264,7 +262,7 @@ function OverviewSummaryGrid(props: { model: PricingModel }) {
   return (
     <ModelPerfBadge
       perf={perf}
-      className='bg-muted/20 @container/market-card rounded-lg border p-3'
+      className='bg-card shadow-surface @container/market-card rounded-3xl p-5'
     />
   )
 }
@@ -603,7 +601,7 @@ function ModelHeader(props: { model: PricingModel }) {
           name={model.model_name}
           size={32}
         />
-        <h1 className='min-w-0 font-mono text-xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl'>
+        <h1 className='min-w-0 text-2xl font-semibold tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-[2.25rem]'>
           {model.model_name}
         </h1>
         <CopyButton
@@ -615,7 +613,7 @@ function ModelHeader(props: { model: PricingModel }) {
           aria-label={t('Copy model name')}
         />
       </div>
-      <div className='mt-1 flex flex-wrap items-center gap-1.5 text-xs'>
+      <div className='mt-2 flex flex-wrap items-center gap-1.5 text-sm'>
         {model.vendor_name && (
           <span className='text-muted-foreground'>{model.vendor_name}</span>
         )}
@@ -1199,6 +1197,31 @@ function ProviderGroupPricingSection(
       )
     }
 
+    if (!props.model.billing_usage_schema) {
+      return (
+        <section>
+          {!props.hideTitle && (
+            <SectionTitle>
+              {props.model.group_keys_are_display_only
+                ? t('Pricing tiers')
+                : t('Pricing by Group')}
+            </SectionTitle>
+          )}
+          <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
+          <GroupPriceTable
+            key={props.model.model_name}
+            model={props.model}
+            groups={availableGroups}
+            groupRatio={props.groupRatio}
+            priceRate={props.priceRate}
+            usdExchangeRate={props.usdExchangeRate}
+            tokenUnit={props.tokenUnit}
+            showRechargePrice={showRechargePrice}
+          />
+        </section>
+      )
+    }
+
     const usageExampleRows = evaluateTaskUsageExamples(
       props.model.billing_expr,
       props.model.billing_usage_schema,
@@ -1539,13 +1562,10 @@ function ProviderGroupPricingSection(
 const TAB_VALUES = ['overview', 'performance', 'api'] as const
 type TabValue = (typeof TAB_VALUES)[number]
 
-const TAB_META: Record<
-  TabValue,
-  { icon: React.ComponentType<{ className?: string }>; labelKey: string }
-> = {
-  overview: { icon: Info, labelKey: 'Overview' },
-  performance: { icon: HeartPulse, labelKey: 'Performance' },
-  api: { icon: Code2, labelKey: 'API' },
+const TAB_LABELS: Record<TabValue, string> = {
+  overview: 'Overview',
+  performance: 'Performance',
+  api: 'API',
 }
 
 export interface ModelDetailsContentProps {
@@ -1583,27 +1603,33 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
     baseModel.billing_expr,
     baseModel.billing_usage_schema
   )
+  // One table with a row per group already carries every tier of these models.
+  const pricedByGroup =
+    isDynamic &&
+    !baseModel.billing_usage_schema &&
+    !baseModel.billing_plugin_variants?.length &&
+    getDynamicPricingTiers(baseModel).length > 0 &&
+    getAvailableGroups(baseModel, props.usableGroup || {}).length > 0
   const showBasePrices =
-    !baseModel.billing_usage_schema ||
-    simpleTaskPricing ||
-    taskTiers.length === 0
+    !pricedByGroup &&
+    (!baseModel.billing_usage_schema ||
+      simpleTaskPricing ||
+      taskTiers.length === 0)
 
   return (
     <div className='@container/details space-y-4'>
       <ModelHeader model={props.model} />
 
       <Tabs defaultValue='overview' className='gap-4'>
-        <TabsList className='bg-muted/60 grid w-full grid-cols-3 gap-1 rounded-lg p-1 group-data-horizontal/tabs:h-auto'>
+        <TabsList className='grid w-full max-w-md grid-cols-3 group-data-horizontal/tabs:h-auto'>
           {TAB_VALUES.map((value) => {
-            const Icon = TAB_META[value].icon
             return (
               <TabsTrigger
                 key={value}
                 value={value}
-                className='h-8 min-w-0 gap-1.5 rounded-md px-3 text-xs sm:text-sm'
+                className='h-8 min-w-0 px-3 text-sm'
               >
-                <Icon className='size-3.5' />
-                <span className='truncate'>{t(TAB_META[value].labelKey)}</span>
+                <span className='truncate'>{t(TAB_LABELS[value])}</span>
               </TabsTrigger>
             )
           })}
@@ -1612,8 +1638,8 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
         <TabsContent value='overview' className='space-y-6 outline-none'>
           <OverviewSummaryGrid model={props.model} />
 
-          <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
-            <SectionTitle>{t('Pricing')}</SectionTitle>
+          <section className='bg-card shadow-surface space-y-5 rounded-3xl p-5 sm:p-6'>
+            {!pricedByGroup && <SectionTitle>{t('Pricing')}</SectionTitle>}
             {redactedProviderPricing && (
               <p className='text-muted-foreground text-sm'>
                 {t('Sign in to view provider pricing')}
@@ -1633,18 +1659,6 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
                 showRechargePrice={showRechargePrice}
               />
             )}
-            {!quoteUnavailable && isDynamic && !simpleTaskPricing && (
-              <DynamicPricingBreakdown
-                modelName={baseModel.model_name}
-                billingExpr={baseModel.billing_expr}
-                usageSchema={baseModel.billing_usage_schema}
-                taskPriceOptions={{
-                  showRechargePrice,
-                  priceRate: props.priceRate,
-                  usdExchangeRate: props.usdExchangeRate,
-                }}
-              />
-            )}
             {!quoteUnavailable && (
               <GroupPricingSection
                 model={props.model}
@@ -1655,6 +1669,19 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
                 usdExchangeRate={props.usdExchangeRate}
                 tokenUnit={props.tokenUnit}
                 showRechargePrice={showRechargePrice}
+              />
+            )}
+            {!quoteUnavailable && isDynamic && !simpleTaskPricing && (
+              <DynamicPricingBreakdown
+                modelName={baseModel.model_name}
+                billingExpr={baseModel.billing_expr}
+                usageSchema={baseModel.billing_usage_schema}
+                rulesOnly={pricedByGroup}
+                taskPriceOptions={{
+                  showRechargePrice,
+                  priceRate: props.priceRate,
+                  usdExchangeRate: props.usdExchangeRate,
+                }}
               />
             )}
           </section>

@@ -16,94 +16,72 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ReactNode } from 'react'
+
 import { SettingsSubsection } from '../components/settings-subsection'
 import { NoticeSection } from '../maintenance/notice-section'
 import type { ContentSettings } from '../types'
-import { createSectionRegistry } from '../utils/section-registry'
 import { AnnouncementsSection } from './announcements-section'
 import { ApiInfoSection } from './api-info-section'
 import { DrawingSettingsSection } from './drawing-settings-section'
 import { FAQSection } from './faq-section'
+import type { ContentSectionId } from './sections'
 import { UptimeKumaSection } from './uptime-kuma-section'
 
-const CONTENT_SECTIONS = [
-  {
-    id: 'announcements',
-    titleKey: 'Announcements',
-    build: (settings: ContentSettings) => (
-      <>
-        <AnnouncementsSection
-          enabled={settings['console_setting.announcements_enabled']}
-          data={settings['console_setting.announcements']}
-        />
-        <SettingsSubsection titleKey='Notice'>
-          <NoticeSection defaultValue={settings.Notice ?? ''} />
-        </SettingsSubsection>
-      </>
-    ),
-  },
-  {
-    id: 'api-info',
-    titleKey: 'API Addresses',
-    build: (settings: ContentSettings) => (
-      <ApiInfoSection
-        enabled={settings['console_setting.api_info_enabled']}
-        data={settings['console_setting.api_info']}
-      />
-    ),
-  },
-  {
-    id: 'faq',
-    titleKey: 'FAQ',
-    build: (settings: ContentSettings) => (
-      <FAQSection
-        enabled={settings['console_setting.faq_enabled']}
-        data={settings['console_setting.faq']}
-      />
-    ),
-  },
-  {
-    id: 'uptime-kuma',
-    titleKey: 'Uptime Kuma',
-    build: (settings: ContentSettings) => (
-      <UptimeKumaSection
-        enabled={settings['console_setting.uptime_kuma_enabled']}
-        data={settings['console_setting.uptime_kuma_groups']}
-      />
-    ),
-  },
-  {
-    id: 'drawing',
-    titleKey: 'Drawing',
-    build: (settings: ContentSettings) => (
-      <DrawingSettingsSection
-        defaultValues={{
-          DrawingEnabled: settings.DrawingEnabled,
-          MjNotifyEnabled: settings.MjNotifyEnabled,
-          MjAccountFilterEnabled: settings.MjAccountFilterEnabled,
-          MjForwardUrlEnabled: settings.MjForwardUrlEnabled,
-          MjModeClearEnabled: settings.MjModeClearEnabled,
-          MjActionCheckSuccessEnabled: settings.MjActionCheckSuccessEnabled,
-        }}
-      />
-    ),
-  },
-] as const
-
-export type ContentSectionId = (typeof CONTENT_SECTIONS)[number]['id']
-
-const contentRegistry = createSectionRegistry<
+const CONTENT_CONTENT: Record<
   ContentSectionId,
-  ContentSettings
->({
-  sections: CONTENT_SECTIONS,
-  defaultSection: 'announcements',
-  basePath: '/system-settings/content',
-  urlStyle: 'path',
-})
+  (settings: ContentSettings) => ReactNode
+> = {
+  announcements: (settings) => (
+    <>
+      <AnnouncementsSection
+        enabled={settings['console_setting.announcements_enabled']}
+        data={settings['console_setting.announcements']}
+      />
+      <SettingsSubsection titleKey='Notice'>
+        <NoticeSection defaultValue={settings.Notice ?? ''} />
+      </SettingsSubsection>
+    </>
+  ),
 
-export const CONTENT_SECTION_IDS = contentRegistry.sectionIds
-export const CONTENT_DEFAULT_SECTION = contentRegistry.defaultSection
-export const getContentSectionNavItems = contentRegistry.getSectionNavItems
-export const getContentSectionContent = contentRegistry.getSectionContent
-export const getContentSectionMeta = contentRegistry.getSectionMeta
+  'api-info': (settings) => (
+    <ApiInfoSection
+      enabled={settings['console_setting.api_info_enabled']}
+      data={settings['console_setting.api_info']}
+    />
+  ),
+
+  faq: (settings) => (
+    <FAQSection
+      enabled={settings['console_setting.faq_enabled']}
+      data={settings['console_setting.faq']}
+    />
+  ),
+
+  'uptime-kuma': (settings) => (
+    <UptimeKumaSection
+      enabled={settings['console_setting.uptime_kuma_enabled']}
+      data={settings['console_setting.uptime_kuma_groups']}
+    />
+  ),
+
+  drawing: (settings) => (
+    <DrawingSettingsSection
+      defaultValues={{
+        DrawingEnabled: settings.DrawingEnabled,
+        MjNotifyEnabled: settings.MjNotifyEnabled,
+        MjAccountFilterEnabled: settings.MjAccountFilterEnabled,
+        MjForwardUrlEnabled: settings.MjForwardUrlEnabled,
+        MjModeClearEnabled: settings.MjModeClearEnabled,
+        MjActionCheckSuccessEnabled: settings.MjActionCheckSuccessEnabled,
+      }}
+    />
+  ),
+}
+
+export function getContentSectionContent(
+  sectionId: ContentSectionId,
+  settings: ContentSettings
+) {
+  return CONTENT_CONTENT[sectionId](settings)
+}

@@ -30,17 +30,22 @@ import { StrictMode, useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { CHANNEL_PRIORITY_GUIDE_KEYS } from '../../constants'
-import { ChannelPriorityModeToggle } from '../channel-priority-controls'
+import { ChannelPriorityModeBar } from '../channel-priority-controls'
 
-function Fixture(props: { reason?: 'sort'; viewMode?: 'card' | 'table' }) {
+function Fixture(props: { saving?: boolean; viewMode?: 'card' | 'table' }) {
   const [active, setActive] = useState(false)
   return (
-    <ChannelPriorityModeToggle
-      active={active}
-      viewMode={props.viewMode ?? 'table'}
-      reason={props.reason ?? null}
-      onChange={() => setActive((value) => !value)}
-    />
+    <>
+      <button type='button' onClick={() => setActive(true)}>
+        Drag mode
+      </button>
+      <ChannelPriorityModeBar
+        active={active}
+        viewMode={props.viewMode ?? 'table'}
+        saving={props.saving ?? false}
+        onFinish={() => setActive(false)}
+      />
+    </>
   )
 }
 
@@ -52,11 +57,23 @@ afterEach(() => {
   localStorage.clear()
 })
 
-test('drag mode and its help are presented as one accessible control group', () => {
+test('finishing and help appear as one control group only while drag mode is on', async () => {
+  localStorage.setItem(CHANNEL_PRIORITY_GUIDE_KEYS.table, 'seen')
+  const user = userEvent.setup()
   render(<Fixture />)
+  expect(screen.queryByRole('group')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Drag mode' }))
   const group = within(screen.getByRole('group', { name: 'Drag mode' }))
-  expect(group.getByRole('button', { name: 'Drag mode' })).toBeVisible()
   expect(group.getByRole('button', { name: 'Drag mode help' })).toBeVisible()
+  await user.click(group.getByRole('button', { name: 'Finish reordering' }))
+  expect(screen.queryByRole('group')).not.toBeInTheDocument()
+})
+
+test('reordering cannot be finished while an order is being saved', async () => {
+  localStorage.setItem(CHANNEL_PRIORITY_GUIDE_KEYS.table, 'seen')
+  render(<Fixture saving />)
+  await userEvent.click(screen.getByRole('button', { name: 'Drag mode' }))
+  expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
 })
 
 test('seeing the table guide does not hide the first card guide', async () => {
@@ -97,7 +114,7 @@ test('first activation shows the guide and remembers dismissal across visits', a
   expect(localStorage.getItem(CHANNEL_PRIORITY_GUIDE_KEYS.table)).toBe('seen')
   expect(
     screen.getByRole('button', { name: 'Finish reordering' })
-  ).toHaveAttribute('aria-pressed', 'true')
+  ).toBeVisible()
   page.unmount()
   render(<Fixture />)
   await user.click(screen.getByRole('button', { name: 'Drag mode' }))
@@ -108,6 +125,7 @@ test('returning users can reopen the demo and Escape returns focus to help', asy
   localStorage.setItem(CHANNEL_PRIORITY_GUIDE_KEYS.table, 'seen')
   const user = userEvent.setup()
   render(<Fixture />)
+  await user.click(screen.getByRole('button', { name: 'Drag mode' }))
   const help = screen.getByRole('button', { name: 'Drag mode help' })
   help.focus()
   await user.keyboard('{Enter}')
@@ -119,23 +137,6 @@ test('returning users can reopen the demo and Escape returns focus to help', asy
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   )
   await waitFor(() => expect(help).toHaveFocus())
-  expect(screen.getByRole('button', { name: 'Drag mode' })).toHaveAttribute(
-    'aria-pressed',
-    'false'
-  )
-})
-
-test('an unavailable drag mode keeps help accessible without enabling reordering', async () => {
-  const user = userEvent.setup()
-  render(<Fixture reason='sort' />)
-  expect(screen.getByRole('button', { name: 'Drag mode' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Drag mode help' }))
-  await user.click(screen.getByRole('button', { name: 'Got it' }))
-  expect(screen.getByRole('button', { name: 'Drag mode' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Drag mode' })).toHaveAttribute(
-    'aria-pressed',
-    'false'
-  )
 })
 
 test('unavailable browser storage does not block the guide or repeat it within the visit', async () => {
@@ -247,7 +248,7 @@ test('autoplay can pause, resume from the same point, and replay the complete se
   }))
   vi.useFakeTimers()
   render(<Fixture />)
-  fireEvent.click(screen.getByRole('button', { name: 'Drag mode help' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Drag mode' }))
   const guide = within(screen.getByRole('dialog'))
   act(() => vi.advanceTimersByTime(1600))
   fireEvent.click(guide.getByRole('button', { name: 'Pause drag demo' }))
@@ -288,7 +289,7 @@ test('manually selecting a demo starts its own complete playback without an old 
   }))
   vi.useFakeTimers()
   render(<Fixture />)
-  fireEvent.click(screen.getByRole('button', { name: 'Drag mode help' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Drag mode' }))
   const guide = within(screen.getByRole('dialog'))
   const insertTab = guide.getByRole('tab', {
     name: 'Insert a new priority tier',
@@ -319,7 +320,7 @@ test('reduced motion shows the result of the selected demo immediately', async (
   render(<Fixture />)
   await userEvent
     .setup()
-    .click(screen.getByRole('button', { name: 'Drag mode help' }))
+    .click(screen.getByRole('button', { name: 'Drag mode' }))
   const guide = within(await screen.findByRole('dialog'))
   expect(guide.getByRole('status')).toHaveTextContent('New priority: 80')
   expect(guide.getByText('Channel C').closest('li')).toHaveTextContent(
@@ -337,7 +338,7 @@ test('reduced motion shows the result of the selected demo immediately', async (
 test('keyboard selection switches to the other explicitly named demo', async () => {
   const user = userEvent.setup()
   render(<Fixture />)
-  await user.click(screen.getByRole('button', { name: 'Drag mode help' }))
+  await user.click(screen.getByRole('button', { name: 'Drag mode' }))
   const guide = within(await screen.findByRole('dialog'))
   guide.getByRole('tab', { name: 'Join the same priority tier' }).focus()
   await user.keyboard('{ArrowRight}')

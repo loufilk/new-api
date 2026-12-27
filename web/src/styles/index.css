@@ -115,6 +115,19 @@ For commercial licensing, please contact support@quantumnous.com
      * (defined in theme.css, swapped by `[data-theme-font='...']` blocks
      * in theme-presets.css). Defaults to the browser's sans-serif. */
     font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
   }
 
   /* Keep sticky headers stable while primitives lock body scrolling. */
@@ -126,6 +139,17 @@ For commercial licensing, please contact support@quantumnous.com
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+
+  /* A fingertip needs about 44px; the pointer layout is denser than that. */
+  @media (pointer: coarse) {
+    [data-slot='button'],
+    [data-slot='sidebar-menu-button'] {
+      touch-action: manipulation;
+    }
+    [data-slot='sidebar-menu-button'] {
+      min-height: 2.75rem;
+    }
   }
 
   /* Prevent focus zoom on mobile devices */
@@ -557,28 +581,25 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
-/* Micro-interactions — Vercel-style subtle hover/active feedback */
+/* Micro-interactions: only things you can act on respond to the pointer.
+ * Plain cards stay still, so motion always means "this does something". */
 @media (prefers-reduced-motion: no-preference) {
-  [data-slot='card']:not([data-card-hover='false']) {
+  [data-card-hover='true'] {
     transition:
-      transform 150ms ease,
-      box-shadow 150ms ease;
+      transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   @media (min-width: 641px) {
-    [data-slot='card']:not([data-card-hover='false']):hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgb(0 0 0 / 0.06);
-    }
-
-    .dark [data-slot='card']:not([data-card-hover='false']):hover {
-      box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+    [data-card-hover='true']:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--surface-shadow-raised);
     }
   }
 
   button:not(:disabled):active,
   [role='button']:not(:disabled):active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 
   [data-slot='table'] tr {

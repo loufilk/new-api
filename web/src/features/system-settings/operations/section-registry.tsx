@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ReactNode } from 'react'
+
 import {
   SettingsSubsection,
   StableDefaults,
@@ -30,7 +32,7 @@ import { LogSettingsSection } from '../maintenance/log-settings-section'
 import { PerformanceSection } from '../maintenance/performance-section'
 import { UpdateCheckerSection } from '../maintenance/update-checker-section'
 import type { OperationsSettings } from '../types'
-import { createSectionRegistry } from '../utils/section-registry'
+import type { OperationsSectionId } from './sections'
 
 /**
  * Validate and coerce DataExportDefaultTime to a safe value
@@ -43,172 +45,145 @@ function validateDataExportDefaultTime(value: string): 'week' | 'hour' | 'day' {
   return 'hour'
 }
 
-const OPERATIONS_SECTIONS = [
-  {
-    id: 'behavior',
-    titleKey: 'System Behavior',
-    build: (
-      settings: OperationsSettings,
-      currentVersion?: string | null,
-      startTime?: number | null
-    ) => (
-      <>
-        <SystemBehaviorSection
-          defaultValues={{
-            DefaultCollapseSidebar: settings.DefaultCollapseSidebar,
-            DemoSiteEnabled: settings.DemoSiteEnabled,
-            SelfUseModeEnabled: settings.SelfUseModeEnabled,
-          }}
+const OPERATIONS_CONTENT: Record<
+  OperationsSectionId,
+  (
+    settings: OperationsSettings,
+    currentVersion?: string | null,
+    startTime?: number | null
+  ) => ReactNode
+> = {
+  behavior: (settings, currentVersion, startTime) => (
+    <>
+      <SystemBehaviorSection
+        defaultValues={{
+          DefaultCollapseSidebar: settings.DefaultCollapseSidebar,
+          DemoSiteEnabled: settings.DemoSiteEnabled,
+          SelfUseModeEnabled: settings.SelfUseModeEnabled,
+        }}
+      />
+      <SettingsSubsection titleKey='System maintenance'>
+        <UpdateCheckerSection
+          currentVersion={currentVersion}
+          startTime={startTime}
         />
-        <SettingsSubsection titleKey='System maintenance'>
-          <UpdateCheckerSection
-            currentVersion={currentVersion}
-            startTime={startTime}
-          />
-        </SettingsSubsection>
-      </>
-    ),
-  },
-  {
-    id: 'statistics',
-    titleKey: 'Data Dashboard',
-    build: (settings: OperationsSettings) => (
-      <>
+      </SettingsSubsection>
+    </>
+  ),
+
+  statistics: (settings) => (
+    <>
+      <StableDefaults
+        values={{
+          DataExportEnabled: settings.DataExportEnabled,
+          DataExportInterval: settings.DataExportInterval,
+          DataExportDefaultTime: validateDataExportDefaultTime(
+            settings.DataExportDefaultTime
+          ),
+        }}
+      >
+        {(values) => <DashboardSection defaultValues={values} />}
+      </StableDefaults>
+      <SettingsSubsection titleKey='Model performance metrics'>
         <StableDefaults
           values={{
-            DataExportEnabled: settings.DataExportEnabled,
-            DataExportInterval: settings.DataExportInterval,
-            DataExportDefaultTime: validateDataExportDefaultTime(
-              settings.DataExportDefaultTime
-            ),
+            'perf_metrics_setting.enabled':
+              settings['perf_metrics_setting.enabled'] ?? true,
+            'perf_metrics_setting.flush_interval':
+              settings['perf_metrics_setting.flush_interval'] ?? 5,
+            'perf_metrics_setting.bucket_time':
+              settings['perf_metrics_setting.bucket_time'] ?? 'hour',
+            'perf_metrics_setting.retention_days':
+              settings['perf_metrics_setting.retention_days'] ?? 0,
           }}
         >
-          {(values) => <DashboardSection defaultValues={values} />}
+          {(values) => <MonitoringSettingsSection defaultValues={values} />}
         </StableDefaults>
-        <SettingsSubsection titleKey='Model performance metrics'>
-          <StableDefaults
-            values={{
-              'perf_metrics_setting.enabled':
-                settings['perf_metrics_setting.enabled'] ?? true,
-              'perf_metrics_setting.flush_interval':
-                settings['perf_metrics_setting.flush_interval'] ?? 5,
-              'perf_metrics_setting.bucket_time':
-                settings['perf_metrics_setting.bucket_time'] ?? 'hour',
-              'perf_metrics_setting.retention_days':
-                settings['perf_metrics_setting.retention_days'] ?? 0,
-            }}
-          >
-            {(values) => <MonitoringSettingsSection defaultValues={values} />}
-          </StableDefaults>
-        </SettingsSubsection>
-      </>
-    ),
-  },
-  {
-    id: 'email',
-    titleKey: 'Email & Notifications',
-    build: (settings: OperationsSettings) => (
-      <>
-        <EmailSettingsSection
-          defaultValues={{
-            QuotaRemindEnabled: settings.QuotaRemindEnabled,
-            QuotaRemindThreshold: settings.QuotaRemindThreshold,
-            EmailProvider: settings.EmailProvider,
-            ResendApiKey: settings.ResendApiKey,
-            ResendKeyConfigured: settings.ResendKeyConfigured,
-            ResendFrom: settings.ResendFrom,
-            SMTPServer: settings.SMTPServer,
-            SMTPPort: settings.SMTPPort,
-            SMTPAccount: settings.SMTPAccount,
-            SMTPFrom: settings.SMTPFrom,
-            SMTPToken: settings.SMTPToken,
-            SMTPSSLEnabled: settings.SMTPSSLEnabled,
-            SMTPStartTLSEnabled: settings.SMTPStartTLSEnabled,
-            SMTPInsecureSkipVerify: settings.SMTPInsecureSkipVerify,
-            SMTPForceAuthLogin: settings.SMTPForceAuthLogin,
-          }}
-        />
-        <SettingsSubsection titleKey='Support email notifications'>
-          <SupportEmailSection />
-        </SettingsSubsection>
-      </>
-    ),
-  },
-  {
-    id: 'worker',
-    titleKey: 'Worker Proxy',
-    build: (settings: OperationsSettings) => (
-      <WorkerSettingsSection
+      </SettingsSubsection>
+    </>
+  ),
+
+  email: (settings) => (
+    <>
+      <EmailSettingsSection
         defaultValues={{
-          WorkerUrl: settings.WorkerUrl,
-          WorkerValidKey: settings.WorkerValidKey,
-          WorkerAllowHttpImageRequestEnabled:
-            settings.WorkerAllowHttpImageRequestEnabled,
+          QuotaRemindEnabled: settings.QuotaRemindEnabled,
+          QuotaRemindThreshold: settings.QuotaRemindThreshold,
+          EmailProvider: settings.EmailProvider,
+          ResendApiKey: settings.ResendApiKey,
+          ResendKeyConfigured: settings.ResendKeyConfigured,
+          ResendFrom: settings.ResendFrom,
+          SMTPServer: settings.SMTPServer,
+          SMTPPort: settings.SMTPPort,
+          SMTPAccount: settings.SMTPAccount,
+          SMTPFrom: settings.SMTPFrom,
+          SMTPToken: settings.SMTPToken,
+          SMTPSSLEnabled: settings.SMTPSSLEnabled,
+          SMTPStartTLSEnabled: settings.SMTPStartTLSEnabled,
+          SMTPInsecureSkipVerify: settings.SMTPInsecureSkipVerify,
+          SMTPForceAuthLogin: settings.SMTPForceAuthLogin,
         }}
       />
-    ),
-  },
-  {
-    id: 'logs',
-    titleKey: 'Log Maintenance',
-    build: (settings: OperationsSettings) => (
-      <LogSettingsSection
-        defaultValues={{
-          LogConsumeEnabled: Boolean(settings.LogConsumeEnabled),
-          'log_setting.user_export_enabled':
-            settings['log_setting.user_export_enabled'] ?? true,
-          'log_setting.max_range_days':
-            settings['log_setting.max_range_days'] ?? 365,
-          'system_task_setting.retention_days':
-            settings['system_task_setting.retention_days'] ?? 30,
-        }}
-      />
-    ),
-  },
-  {
-    id: 'performance',
-    titleKey: 'Performance',
-    build: (settings: OperationsSettings) => (
-      <PerformanceSection
-        defaultValues={{
-          'performance_setting.disk_cache_enabled':
-            settings['performance_setting.disk_cache_enabled'] ?? false,
-          'performance_setting.disk_cache_threshold_mb':
-            settings['performance_setting.disk_cache_threshold_mb'] ?? 10,
-          'performance_setting.disk_cache_max_size_mb':
-            settings['performance_setting.disk_cache_max_size_mb'] ?? 1024,
-          'performance_setting.disk_cache_path':
-            settings['performance_setting.disk_cache_path'] ?? '',
-          'performance_setting.monitor_enabled':
-            settings['performance_setting.monitor_enabled'] ?? false,
-          'performance_setting.monitor_cpu_threshold':
-            settings['performance_setting.monitor_cpu_threshold'] ?? 90,
-          'performance_setting.monitor_memory_threshold':
-            settings['performance_setting.monitor_memory_threshold'] ?? 90,
-          'performance_setting.monitor_disk_threshold':
-            settings['performance_setting.monitor_disk_threshold'] ?? 95,
-        }}
-      />
-    ),
-  },
-] as const
+      <SettingsSubsection titleKey='Support email notifications'>
+        <SupportEmailSection />
+      </SettingsSubsection>
+    </>
+  ),
 
-export type OperationsSectionId = (typeof OPERATIONS_SECTIONS)[number]['id']
+  worker: (settings) => (
+    <WorkerSettingsSection
+      defaultValues={{
+        WorkerUrl: settings.WorkerUrl,
+        WorkerValidKey: settings.WorkerValidKey,
+        WorkerAllowHttpImageRequestEnabled:
+          settings.WorkerAllowHttpImageRequestEnabled,
+      }}
+    />
+  ),
 
-const operationsRegistry = createSectionRegistry<
-  OperationsSectionId,
-  OperationsSettings,
-  [string | null | undefined, number | null | undefined]
->({
-  sections: OPERATIONS_SECTIONS,
-  defaultSection: 'behavior',
-  basePath: '/system-settings/operations',
-  urlStyle: 'path',
-})
+  logs: (settings) => (
+    <LogSettingsSection
+      defaultValues={{
+        LogConsumeEnabled: Boolean(settings.LogConsumeEnabled),
+        'log_setting.user_export_enabled':
+          settings['log_setting.user_export_enabled'] ?? true,
+        'log_setting.max_range_days':
+          settings['log_setting.max_range_days'] ?? 365,
+        'system_task_setting.retention_days':
+          settings['system_task_setting.retention_days'] ?? 30,
+      }}
+    />
+  ),
 
-export const OPERATIONS_SECTION_IDS = operationsRegistry.sectionIds
-export const OPERATIONS_DEFAULT_SECTION = operationsRegistry.defaultSection
-export const getOperationsSectionNavItems =
-  operationsRegistry.getSectionNavItems
-export const getOperationsSectionContent = operationsRegistry.getSectionContent
-export const getOperationsSectionMeta = operationsRegistry.getSectionMeta
+  performance: (settings) => (
+    <PerformanceSection
+      defaultValues={{
+        'performance_setting.disk_cache_enabled':
+          settings['performance_setting.disk_cache_enabled'] ?? false,
+        'performance_setting.disk_cache_threshold_mb':
+          settings['performance_setting.disk_cache_threshold_mb'] ?? 10,
+        'performance_setting.disk_cache_max_size_mb':
+          settings['performance_setting.disk_cache_max_size_mb'] ?? 1024,
+        'performance_setting.disk_cache_path':
+          settings['performance_setting.disk_cache_path'] ?? '',
+        'performance_setting.monitor_enabled':
+          settings['performance_setting.monitor_enabled'] ?? false,
+        'performance_setting.monitor_cpu_threshold':
+          settings['performance_setting.monitor_cpu_threshold'] ?? 90,
+        'performance_setting.monitor_memory_threshold':
+          settings['performance_setting.monitor_memory_threshold'] ?? 90,
+        'performance_setting.monitor_disk_threshold':
+          settings['performance_setting.monitor_disk_threshold'] ?? 95,
+      }}
+    />
+  ),
+}
+
+export function getOperationsSectionContent(
+  sectionId: OperationsSectionId,
+  settings: OperationsSettings,
+  currentVersion?: string | null,
+  startTime?: number | null
+) {
+  return OPERATIONS_CONTENT[sectionId](settings, currentVersion, startTime)
+}

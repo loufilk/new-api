@@ -16,11 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { memo, useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { cn } from '@/lib/utils'
 
@@ -61,7 +66,7 @@ interface Option {
 function FilterRow(props: {
   title: string
   description?: string
-  collapsible?: boolean
+  limit?: number
   value: string
   options: Option[]
   onChange: (value: string) => void
@@ -69,14 +74,13 @@ function FilterRow(props: {
   const { t } = useTranslation()
   const id = useId()
   const [expanded, setExpanded] = useState(false)
-  const compact = Boolean(
-    props.collapsible && props.options.length > MAX_FILTER_ITEMS
-  )
+  const limit = props.limit ?? props.options.length
+  const compact = props.options.length > limit
   const visible =
     compact && !expanded
       ? props.options.filter(
           (option, index) =>
-            index < MAX_FILTER_ITEMS || option.value === props.value
+            index < limit || option.value === props.value
         )
       : props.options
   return (
@@ -84,10 +88,10 @@ function FilterRow(props: {
       role='group'
       aria-describedby={props.description ? `${id}-description` : undefined}
       aria-label={props.title}
-      className='grid min-w-0 gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:gap-x-4'
+      className='grid min-w-0 gap-2 sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:gap-x-4'
     >
-      <div className='flex flex-wrap items-baseline gap-x-2 sm:block'>
-        <span className='text-foreground text-sm font-semibold'>
+      <div className='flex flex-wrap items-baseline gap-x-2 sm:block sm:pt-1.5'>
+        <span className='text-foreground text-sm font-medium'>
           {props.title}
         </span>
         {props.description && (
@@ -105,9 +109,14 @@ function FilterRow(props: {
           return (
             <Button
               key={option.value}
-              variant={active ? 'default' : 'outline'}
+              variant={active ? 'secondary' : 'ghost'}
               size='sm'
-              className='h-auto min-h-8 max-w-full min-w-0 flex-wrap gap-x-1.5 gap-y-1 rounded-full px-3 py-1 text-sm'
+              className={cn(
+                'h-auto min-h-8 max-w-full min-w-0 flex-wrap gap-x-1.5 gap-y-1 rounded-full px-3 py-1 text-sm font-normal',
+                active
+                  ? 'bg-foreground text-background hover:bg-foreground/90 font-medium'
+                  : 'bg-foreground/[0.045] hover:bg-foreground/[0.08] dark:bg-foreground/[0.07] dark:hover:bg-foreground/[0.12]'
+              )}
               type='button'
               aria-pressed={active}
               aria-describedby={
@@ -130,10 +139,8 @@ function FilterRow(props: {
               {option.suffix != null && (
                 <span
                   className={cn(
-                    'shrink-0 rounded-full px-1.5 text-xs tabular-nums',
-                    active
-                      ? 'bg-background/20'
-                      : 'bg-muted text-muted-foreground'
+                    'shrink-0 text-xs tabular-nums',
+                    active ? 'text-background/75' : 'text-muted-foreground'
                   )}
                 >
                   {option.suffix}
@@ -153,11 +160,14 @@ function FilterRow(props: {
             type='button'
             variant='ghost'
             size='sm'
+            className='rounded-full'
             aria-controls={id}
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
           >
-            {expanded ? t('Collapse') : t('Expand')}
+            {expanded
+              ? t('Collapse')
+              : t('All {{count}}', { count: props.options.length - 1 })}
             <ChevronDown
               aria-hidden
               className={cn('size-3.5', expanded && 'rotate-180')}
@@ -290,7 +300,9 @@ export const PricingSidebar = memo(function PricingSidebar(
       value: key,
       label: quotaLabels[key as keyof typeof counts.quotas],
       suffix: count,
-    })),
+    })).filter(
+      (option) => option.suffix > 0 || option.value === props.quotaTypeFilter
+    ),
   ]
   const endpointLabels: Record<string, string> = getEndpointTypeLabels(t)
   const endpointOptions = [
@@ -303,14 +315,18 @@ export const PricingSidebar = memo(function PricingSidebar(
         value: key,
         label: endpointLabels[key] ?? key,
         suffix: counts.endpoints.get(key) ?? 0,
-      })),
+      }))
+      .filter(
+        (option) =>
+          option.suffix > 0 || option.value === props.endpointTypeFilter
+      ),
   ]
   return (
     <section
       aria-label={t('Filter')}
-      className='bg-card min-w-0 rounded-2xl border px-4 py-4 shadow-sm sm:px-6 sm:py-5'
+      className='bg-card shadow-surface min-w-0 rounded-3xl p-4 sm:p-6'
     >
-      <div className='divide-border/60 divide-y'>
+      <div className='space-y-4'>
         <FilterRow
           title={t('Platform')}
           description={
@@ -323,23 +339,40 @@ export const PricingSidebar = memo(function PricingSidebar(
         <FilterRow
           key={props.platform}
           title={props.displayTiers && !groupOptions.some(({value}) => props.groupCatalog?.[value]?.public_line) ? t('Pricing tiers') : t('Group')}
-          collapsible={compact}
+          limit={compact ? MAX_FILTER_ITEMS : MAX_FILTER_ITEMS * 2 + 1}
           value={props.groupFilter}
           options={groupOptions}
           onChange={props.onGroupChange}
         />
-        <FilterRow
-          title={t('Pricing Type')}
-          value={props.quotaTypeFilter}
-          options={quotaOptions}
-          onChange={props.onQuotaTypeChange}
-        />
-        <FilterRow
-          title={t('Endpoint Type')}
-          value={props.endpointTypeFilter}
-          options={endpointOptions}
-          onChange={props.onEndpointTypeChange}
-        />
+        <Collapsible
+          defaultOpen={
+            props.quotaTypeFilter !== FILTER_ALL ||
+            props.endpointTypeFilter !== FILTER_ALL
+          }
+        >
+          <CollapsibleTrigger className='text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 group -ms-2 flex min-h-8 items-center gap-1.5 rounded-full px-2 text-sm outline-none focus-visible:ring-2'>
+            <SlidersHorizontal aria-hidden className='size-3.5' />
+            {t('More filters')}
+            <ChevronDown
+              aria-hidden
+              className='size-3.5 transition-transform duration-200 group-aria-expanded:rotate-180'
+            />
+          </CollapsibleTrigger>
+          <CollapsibleContent className='space-y-4 pt-3'>
+            <FilterRow
+              title={t('Pricing Type')}
+              value={props.quotaTypeFilter}
+              options={quotaOptions}
+              onChange={props.onQuotaTypeChange}
+            />
+            <FilterRow
+              title={t('Endpoint Type')}
+              value={props.endpointTypeFilter}
+              options={endpointOptions}
+              onChange={props.onEndpointTypeChange}
+            />
+          </CollapsibleContent>
+        </Collapsible>
       </div>
     </section>
   )

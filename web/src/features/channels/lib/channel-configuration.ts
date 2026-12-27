@@ -32,7 +32,7 @@ import {
   CHANNEL_TYPE_ADVANCED_CUSTOM,
   parseAdvancedCustomConfig,
 } from './advanced-custom'
-import { channelFormSchema, type ChannelFormValues } from './channel-form'
+import type { ChannelFormValues } from './channel-form'
 import {
   getHeaderPassthroughState,
   setHeaderPassthrough,
@@ -83,17 +83,7 @@ export function supportsEmptyStreamWaiver(
   return EMPTY_STREAM_WAIVER_TYPES.has(type)
 }
 
-export type ChannelConfigurationSection =
-  | 'connection'
-  | 'routing'
-  | 'request'
-  | 'other'
-
-export type ChannelConfigurationStatus =
-  | 'idle'
-  | 'configured'
-  | 'ready'
-  | 'error'
+export type ChannelConfigurationStatus = 'idle' | 'configured' | 'error'
 
 export function channelConfigurationBlockClassName(
   status: ChannelConfigurationStatus,
@@ -101,93 +91,63 @@ export function channelConfigurationBlockClassName(
 ) {
   return cn(
     'border-border/60 rounded-lg border p-4 transition-colors',
-    status === 'configured' && 'border-primary/35 ring-primary/20 ring-1',
     status === 'error' && 'border-destructive/50 ring-destructive/20 ring-1',
     className
   )
 }
 
-const CONFIGURATION_BLOCKS = {
-  modelMapping: { section: 'routing', fields: ['model_mapping'] },
-  routingStrategy: {
-    section: 'routing',
-    fields: ['priority', 'weight', 'test_model', 'auto_ban'],
-  },
-  overrideRules: {
-    section: 'request',
-    fields: [
-      'status_code_mapping',
-      'param_override',
-      'request_plugins',
-      'header_override',
-    ],
-  },
-  requestProcessing: {
-    section: 'request',
-    fields: [
-      'force_format',
-      'thinking_to_content',
-      'responses_websocket_enabled',
-      'ollama_openai_chat',
-      'system_prompt',
-      'system_prompt_override',
-    ],
-  },
-  passthrough: {
-    section: 'request',
-    fields: [
-      'pass_through_body_enabled',
-      'header_passthrough_enabled',
-      'allow_service_tier',
-      'disable_store',
-      'allow_safety_identifier',
-      'allow_include_obfuscation',
-      'allow_inference_geo',
-      'allow_speed',
-    ],
-  },
-  claudeRequests: {
-    section: 'request',
-    fields: ['claude_native_passthrough', 'claude_beta_query'],
-  },
-  extraSettings: {
-    section: 'other',
-    fields: [
-      'proxy',
-      'http_protocol',
-      'http2_connection_shards',
-      'tls_insecure_skip_verify',
-      'disable_task_polling_sleep',
-    ],
-  },
-  upstreamModelDetection: {
-    section: 'other',
-    fields: [
-      'upstream_model_update_check_enabled',
-      'upstream_model_update_auto_sync_enabled',
-      'upstream_model_update_ignored_models',
-    ],
-  },
-  internalNotes: { section: 'other', fields: ['tag', 'remark'] },
-} as const satisfies Record<
-  string,
-  {
-    section: ChannelConfigurationSection
-    fields: readonly FieldPath<ChannelFormValues>[]
-  }
->
+/** The cards of the advanced block and the form fields each one holds. */
+const ADVANCED_BLOCKS = {
+  passthrough: [
+    'pass_through_body_enabled',
+    'header_passthrough_enabled',
+    'allow_service_tier',
+    'disable_store',
+    'allow_safety_identifier',
+    'allow_include_obfuscation',
+    'allow_inference_geo',
+    'allow_speed',
+  ],
+  claudeRequests: ['claude_native_passthrough', 'claude_beta_query'],
+  overrideRules: [
+    'status_code_mapping',
+    'param_override',
+    'request_plugins',
+    'header_override',
+  ],
+  requestProcessing: [
+    'force_format',
+    'thinking_to_content',
+    'responses_websocket_enabled',
+    'ollama_openai_chat',
+    'system_prompt',
+    'system_prompt_override',
+  ],
+  network: [
+    'proxy',
+    'http_protocol',
+    'http2_connection_shards',
+    'tls_insecure_skip_verify',
+    'disable_task_polling_sleep',
+  ],
+  upstreamModelDetection: [
+    'upstream_model_update_check_enabled',
+    'upstream_model_update_auto_sync_enabled',
+    'upstream_model_update_ignored_models',
+  ],
+  testing: ['test_model', 'auto_ban'],
+  internalNotes: ['tag', 'remark', 'model_owned_by'],
+} as const satisfies Record<string, readonly FieldPath<ChannelFormValues>[]>
 
-export type ChannelConfigurationBlock = keyof typeof CONFIGURATION_BLOCKS
+export type ChannelAdvancedBlock = keyof typeof ADVANCED_BLOCKS
 
-export function getChannelConfigurationSection(
-  field: string
-): ChannelConfigurationSection {
-  for (const block of Object.values(CONFIGURATION_BLOCKS)) {
-    if ((block.fields as readonly string[]).includes(field)) {
-      return block.section
-    }
-  }
-  return 'connection'
+const ADVANCED_FIELDS: ReadonlySet<string> = new Set(
+  Object.values(ADVANCED_BLOCKS).flat()
+)
+
+/** Whether a field sits in the advanced block, which starts closed. */
+export function isAdvancedChannelField(field: string): boolean {
+  return ADVANCED_FIELDS.has(field)
 }
 
 function hasConfiguredJson(value: string | undefined): boolean {
@@ -204,17 +164,15 @@ function hasConfiguredJson(value: string | undefined): boolean {
 }
 
 /**
- * `keyOptional` is true when the form may save without a key: edits keep the
- * stored key, and login plugins get theirs from the login dialog. `plugin` is
+ * Which advanced cards differ from the defaults or hold an error. `plugin` is
  * the plugin a plugin channel is bound to; what it can serve decides which
  * settings apply.
  */
-export function getChannelConfigurationState(
+export function getChannelAdvancedStatus(
   values: ChannelFormValues,
   errors: FieldErrors<ChannelFormValues>,
-  keyOptional: boolean,
   plugin?: Pick<TaskPluginOption, 'provider' | 'responsesWebsocket'>
-) {
+): Record<ChannelAdvancedBlock, ChannelConfigurationStatus> {
   const pluginChannel = values.type === CHANNEL_TYPE_TASK_PLUGIN
   const relays = !pluginChannel || plugin?.provider === true
   const openaiPassthrough =
@@ -224,14 +182,8 @@ export function getChannelConfigurationState(
   const headersPassedThrough = values.header_override?.trim()
     ? getHeaderPassthroughState(values.header_override) === 'enabled'
     : values.header_passthrough_enabled === true
-  const configured: Record<ChannelConfigurationBlock, boolean> = {
-    modelMapping: hasConfiguredJson(values.model_mapping),
-    routingStrategy: Boolean(
-      values.priority ||
-      values.weight ||
-      values.test_model?.trim() ||
-      (values.auto_ban ?? 1) !== 1
-    ),
+  const configured: Record<ChannelAdvancedBlock, boolean> = {
+    testing: Boolean(values.test_model?.trim() || (values.auto_ban ?? 1) !== 1),
     overrideRules:
       hasConfiguredJson(values.status_code_mapping) ||
       hasConfiguredJson(values.param_override) ||
@@ -264,7 +216,7 @@ export function getChannelConfigurationState(
         values.claude_native_passthrough ||
         (values.type === 14 && values.claude_beta_query)
       ),
-    extraSettings: Boolean(
+    network: Boolean(
       values.proxy?.trim() ||
       (values.http_protocol && values.http_protocol !== 'auto') ||
       (values.http2_connection_shards ?? 1) > 1 ||
@@ -279,56 +231,18 @@ export function getChannelConfigurationState(
         values.upstream_model_update_auto_sync_enabled ||
         values.upstream_model_update_ignored_models?.trim()
       ),
-    internalNotes: Boolean(values.tag?.trim() || values.remark?.trim()),
+    internalNotes: Boolean(
+      values.tag?.trim() ||
+      values.remark?.trim() ||
+      values.model_owned_by?.trim()
+    ),
   }
-  const blocks = {} as Record<
-    ChannelConfigurationBlock,
-    ChannelConfigurationStatus
-  >
-  const sections: Record<
-    ChannelConfigurationSection,
-    ChannelConfigurationStatus
-  > = {
-    connection: 'idle',
-    routing: 'idle',
-    request: 'idle',
-    other: 'idle',
-  }
-  for (const id of Object.keys(
-    CONFIGURATION_BLOCKS
-  ) as ChannelConfigurationBlock[]) {
-    const block = CONFIGURATION_BLOCKS[id]
-    const hasError = block.fields.some((field) => Boolean(errors[field]))
-    blocks[id] = configured[id] ? 'configured' : 'idle'
-    if (hasError) blocks[id] = 'error'
-    if (hasError || (sections[block.section] !== 'error' && configured[id])) {
-      sections[block.section] = blocks[id]
+  const status = {} as Record<ChannelAdvancedBlock, ChannelConfigurationStatus>
+  for (const block of Object.keys(ADVANCED_BLOCKS) as ChannelAdvancedBlock[]) {
+    status[block] = configured[block] ? 'configured' : 'idle'
+    if (ADVANCED_BLOCKS[block].some((field) => Boolean(errors[field]))) {
+      status[block] = 'error'
     }
   }
-
-  // Reuse provider-specific validation without displaying errors before submit.
-  const validation = channelFormSchema.safeParse(values)
-  const connectionInvalid =
-    !validation.success &&
-    validation.error.issues.some(
-      (issue) =>
-        getChannelConfigurationSection(String(issue.path[0])) === 'connection'
-    )
-  if (
-    !connectionInvalid &&
-    values.name.trim() &&
-    values.type > 0 &&
-    values.models.trim() &&
-    (keyOptional || values.key?.trim())
-  ) {
-    sections.connection = 'ready'
-  }
-  if (
-    Object.keys(errors).some(
-      (field) => getChannelConfigurationSection(field) === 'connection'
-    )
-  ) {
-    sections.connection = 'error'
-  }
-  return { blocks, sections }
+  return status
 }

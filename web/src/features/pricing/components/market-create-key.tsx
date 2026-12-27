@@ -28,9 +28,14 @@ import type { PricingModel } from '../types'
 export function MarketCreateKey(props: {
   model: PricingModel
   selectedGroup?: string
+  /** Short label and quiet look for use inside a table row. */
+  compact?: boolean
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const label = props.compact ? t('Create key') : t('Create API Key')
+  const variant = props.compact ? 'secondary' : 'outline'
+  const className = props.compact ? 'rounded-full px-3' : undefined
   const groups = props.model.enable_groups.filter(
     (group) => !EXCLUDED_GROUPS.includes(group)
   )
@@ -53,14 +58,15 @@ export function MarketCreateKey(props: {
     return (
       <Button
         size='sm'
-        variant='outline'
+        variant={variant}
+        className={className}
         type='button'
         onClick={() => {
           stagePrivateMarketKeyDraft(privateGroup, name)
           void navigate({ to: '/keys', search: { create: true } })
         }}
       >
-        {t('Create API Key')}
+        {label}
       </Button>
     )
   }
@@ -70,7 +76,8 @@ export function MarketCreateKey(props: {
   return (
     <Button
       role='link'
-      variant='outline'
+      variant={variant}
+      className={className}
       size='sm'
       render={
         <Link
@@ -84,7 +91,7 @@ export function MarketCreateKey(props: {
         />
       }
     >
-      {t('Create API Key')}
+      {label}
     </Button>
   )
 }

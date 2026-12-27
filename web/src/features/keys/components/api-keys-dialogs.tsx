@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useKeyGroupStatuses } from '../hooks/use-key-group-statuses'
 import type { MarketKeyDraft } from '../lib/market-key-draft'
 import { ApiKeysDeleteDialog } from './api-keys-delete-dialog'
 import { ApiKeysMutateDrawer } from './api-keys-mutate-drawer'
@@ -27,6 +28,8 @@ import { KeyGroupHealthPreview } from './key-group-health-preview'
 
 export function ApiKeysDialogs({ draft }: { draft?: MarketKeyDraft }) {
   const { open, setOpen, currentRow, resolvedKey } = useApiKeys()
+  const editing = open === 'create' || open === 'update'
+  const groupStatuses = useKeyGroupStatuses(editing)
 
   return (
     <>
@@ -36,11 +39,12 @@ export function ApiKeysDialogs({ draft }: { draft?: MarketKeyDraft }) {
             ? `update:${currentRow?.id ?? 'none'}`
             : (open ?? 'closed')
         }
-        open={open === 'create' || open === 'update'}
+        open={editing}
         onOpenChange={(isOpen) => !isOpen && setOpen(null)}
         currentRow={open === 'update' ? currentRow || undefined : undefined}
         draft={open === 'create' ? draft : undefined}
         previewDetails={KeyGroupHealthPreview}
+        groupStatuses={groupStatuses}
       />
       <ApiKeysDeleteDialog />
       <KeyDiagnosticHost />

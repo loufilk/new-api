@@ -60,8 +60,8 @@ function getPinnedColumnClassName(
 ) {
   const edgeClassName =
     pinnedColumn.side === 'left'
-      ? 'shadow-[8px_0_10px_-10px_hsl(var(--foreground))]'
-      : 'shadow-[-8px_0_10px_-10px_hsl(var(--foreground))]'
+      ? 'shadow-[8px_0_10px_-10px_color-mix(in_oklch,var(--foreground)_35%,transparent)]'
+      : 'shadow-[-8px_0_10px_-10px_color-mix(in_oklch,var(--foreground)_35%,transparent)]'
 
   return cn(
     'sticky whitespace-nowrap',
@@ -69,7 +69,7 @@ function getPinnedColumnClassName(
     edgeClassName,
     kind === 'header'
       ? '[background-color:var(--table-header-bg,var(--table-header))] group-hover:[background-color:var(--table-header-hover)] z-30'
-      : '[background-color:var(--data-table-card-bg,var(--background))] z-10 group-hover:[background-color:var(--data-table-card-bg,color-mix(in_oklch,var(--muted)_50%,var(--background)))] group-data-[state=selected]:bg-muted',
+      : '[background-color:var(--data-table-card-bg,var(--table-row))] z-10 group-hover:[background-color:var(--data-table-card-bg,color-mix(in_oklch,var(--muted)_55%,var(--table-row)))] group-data-[state=selected]:bg-muted',
     pinnedColumn.className,
     kind === 'header'
       ? pinnedColumn.headerClassName

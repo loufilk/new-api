@@ -590,7 +590,7 @@ it.each([
   async (status, action, nextStatus, nextLabel) => {
     const { post, put } = await renderKeysPage(status)
     const user = userEvent.setup()
-    const button = screen.getByRole('button', { name: action })
+    const button = screen.getByRole('switch', { name: action })
     act(() => button.focus())
     await user.keyboard('{Enter}')
     await waitFor(() =>
@@ -612,7 +612,7 @@ it.each([
 it('keeps expired status when the server refuses reactivation', async () => {
   const { put, post } = await renderKeysPage(3)
   put.mockResolvedValue({ data: { success: false, message: 'Token expired' } })
-  await userEvent.click(screen.getByRole('button', { name: 'Enable' }))
+  await userEvent.click(screen.getByRole('switch', { name: 'Enable' }))
   await screen.findByText('Token expired')
   expect(screen.getByText('Expired')).toBeInTheDocument()
   expect(screen.queryByText('Enabled')).not.toBeInTheDocument()
@@ -929,7 +929,7 @@ it('renders a legacy empty-strategy key with working row actions instead of a ro
   })
   expect(screen.getByText('legacy empty strategy')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Disable' })).toBeEnabled()
+  expect(screen.getByRole('switch', { name: 'Disable' })).toBeEnabled()
 })
 
 it('shows a retryable local error for an invalid key response and recovers without discarding a row', async () => {

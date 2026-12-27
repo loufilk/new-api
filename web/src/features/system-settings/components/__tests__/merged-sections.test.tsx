@@ -31,18 +31,14 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { AUTH_SECTION_IDS } from '../../auth/section-registry'
-import { CONTENT_SECTION_IDS } from '../../content/section-registry'
-import { MODELS_SECTION_IDS } from '../../models/section-registry'
-import {
-  getOperationsSectionContent,
-  OPERATIONS_SECTION_IDS,
-} from '../../operations/section-registry'
-import {
-  getSecuritySectionContent,
-  SECURITY_SECTION_IDS,
-} from '../../security/section-registry'
-import { SITE_SECTION_IDS } from '../../site/section-registry'
+import { AUTH_SECTION_IDS } from '../../auth/sections'
+import { CONTENT_SECTION_IDS } from '../../content/sections'
+import { MODELS_SECTION_IDS } from '../../models/sections'
+import { getOperationsSectionContent } from '../../operations/section-registry'
+import { OPERATIONS_SECTION_IDS } from '../../operations/sections'
+import { getSecuritySectionContent } from '../../security/section-registry'
+import { SECURITY_SECTION_IDS } from '../../security/sections'
+import { SITE_SECTION_IDS } from '../../site/sections'
 import type { OperationsSettings, SecuritySettings } from '../../types'
 import { movedSettingsSection } from '../../utils/moved-sections'
 import { SettingsPageProvider } from '../settings-page-context'
