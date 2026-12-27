@@ -16,7 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen } from '@testing-library/react'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router'
+import { render as renderBare, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { describe, expect, test } from 'vitest'
 
 import type { UserWalletData, WalletSummary } from '../../types'
@@ -47,6 +54,19 @@ const summary: WalletSummary = {
     referral_bonus_rate: 0.05,
   },
 }
+
+const router = createRouter({
+  routeTree: createRootRoute(),
+  history: createMemoryHistory({ initialEntries: ['/wallet'] }),
+})
+const render = (card: ReactElement) =>
+  renderBare(card, {
+    wrapper: (props) => (
+      <RouterContextProvider router={router}>
+        {props.children}
+      </RouterContextProvider>
+    ),
+  })
 
 function getStat(container: HTMLElement, key: string): HTMLElement {
   const stat = container.querySelector<HTMLElement>(
@@ -88,102 +108,54 @@ describe('wallet stats card', () => {
       'Agent invitation test credit was not granted because payment compliance was not confirmed at registration. Contact support for details.'
     )
   })
-  test('renders paid, bonus, usage, and request metrics in the required order', () => {
+  test('shows one balance and how much of it is bonus credit', () => {
     const { container } = render(
       <WalletStatsCard user={user} summary={summary} />
     )
-
-    const stats = [
-      ...container.querySelectorAll<HTMLElement>('[data-wallet-stat]'),
-    ]
-    expect(stats.map((stat) => stat.dataset.walletStat)).toEqual([
-      'paid',
-      'bonus',
-      'usage',
-      'requests',
-    ])
-
-    expect(getStat(container, 'paid')).toHaveTextContent('Paid Balance')
-    expect(getStat(container, 'paid')).toHaveTextContent('$2.00')
-    expect(getStat(container, 'bonus')).toHaveTextContent('Bonus Balance')
-    expect(getStat(container, 'bonus')).toHaveTextContent('$2.00')
-    expect(getStat(container, 'bonus')).toHaveTextContent(
+    const balance = getStat(container, 'balance')
+    expect(balance).toHaveTextContent('Available balance$4.00')
+    expect(balance).toHaveTextContent('Includes $2.00 of bonus credit')
+    expect(balance).toHaveTextContent(
       'Signup bonus applies to eligible models; invitation rewards apply to all models'
     )
-    expect(getStat(container, 'usage')).toHaveTextContent('Total Usage')
-    expect(getStat(container, 'usage')).toHaveTextContent('$3.00')
-    expect(getStat(container, 'requests')).toHaveTextContent('API Requests')
-    expect(getStat(container, 'requests')).toHaveTextContent('12,345')
-    expect(container).not.toHaveTextContent('Current Balance')
-    expect(container).not.toHaveTextContent('Total Balance')
+    expect(getStat(container, 'usage')).toHaveTextContent('Total Usage$3.00')
+    expect(getStat(container, 'requests')).toHaveTextContent(
+      'API Requests12,345'
+    )
+    expect(container).not.toHaveTextContent('Paid Balance')
+  })
+
+  test('does not mention bonus credit when there is none, and never rounds the balance', () => {
+    const { container } = render(
+      <WalletStatsCard
+        user={user}
+        summary={{
+          ...summary,
+          total: 6_172_839_000,
+          paid: 6_172_839_000,
+          bonus: 0,
+          reward: 0,
+        }}
+      />
+    )
+    expect(getStat(container, 'balance')).toHaveTextContent(
+      /^Available balance\$12,?345\.68$/
+    )
   })
 
   test('loads balance and user metrics independently', () => {
     const { container, rerender } = render(
-      <WalletStatsCard
-        user={user}
-        summary={summary}
-        summaryLoading
-        userLoading={false}
-      />
+      <WalletStatsCard user={user} summary={summary} summaryLoading />
     )
-
-    expect(
-      getStat(container, 'paid').querySelectorAll('[data-slot="skeleton"]')
-    ).toHaveLength(3)
-    expect(
-      getStat(container, 'bonus').querySelectorAll('[data-slot="skeleton"]')
-    ).toHaveLength(3)
+    const skeletons = (key: string) =>
+      getStat(container, key).querySelectorAll('[data-slot="skeleton"]')
+    expect(skeletons('balance')).toHaveLength(2)
+    expect(getStat(container, 'balance')).not.toHaveTextContent('$')
     expect(getStat(container, 'usage')).toHaveTextContent('$3.00')
-    expect(getStat(container, 'requests')).toHaveTextContent('12,345')
 
-    rerender(
-      <WalletStatsCard
-        user={user}
-        summary={summary}
-        summaryLoading={false}
-        userLoading
-      />
-    )
-
-    expect(getStat(container, 'paid')).toHaveTextContent('$2.00')
-    expect(getStat(container, 'bonus')).toHaveTextContent('$2.00')
-    expect(
-      getStat(container, 'usage').querySelectorAll('[data-slot="skeleton"]')
-    ).toHaveLength(3)
-    expect(
-      getStat(container, 'requests').querySelectorAll('[data-slot="skeleton"]')
-    ).toHaveLength(3)
-  })
-
-  test('uses a two-column mobile grid and a four-column desktop grid with internal dividers', () => {
-    const { container } = render(
-      <WalletStatsCard user={user} summary={summary} />
-    )
-
-    const grid = container.querySelector<HTMLElement>(
-      '[data-wallet-stats-grid]'
-    )
-    expect(grid).toHaveClass('grid-cols-2', 'lg:grid-cols-4', 'overflow-hidden')
-
-    expect(getStat(container, 'paid')).not.toHaveClass('border-l', 'border-t')
-    expect(getStat(container, 'bonus')).toHaveClass('border-l')
-    expect(getStat(container, 'usage')).toHaveClass(
-      'border-t',
-      'lg:border-t-0',
-      'lg:border-l'
-    )
-    expect(getStat(container, 'requests')).toHaveClass(
-      'border-l',
-      'border-t',
-      'lg:border-t-0',
-      'lg:border-l'
-    )
-
-    for (const value of container.querySelectorAll(
-      '[data-wallet-stat-value]'
-    )) {
-      expect(value).toHaveClass('break-all', 'tabular-nums')
-    }
+    rerender(<WalletStatsCard user={user} summary={summary} userLoading />)
+    expect(getStat(container, 'balance')).toHaveTextContent('$4.00')
+    expect(skeletons('usage')).toHaveLength(1)
+    expect(skeletons('requests')).toHaveLength(1)
   })
 })

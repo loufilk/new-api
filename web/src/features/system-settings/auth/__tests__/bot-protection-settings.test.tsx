@@ -92,12 +92,15 @@ describe('Bot Protection settings saves', () => {
     })
     const user = userEvent.setup()
     await renderSettings()
+    expect(
+      screen.queryByRole('textbox', { name: 'Site Key' })
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('switch', { name: 'Enable Turnstile' }))
     await user.type(
       screen.getByRole('textbox', { name: 'Site Key' }),
       'site-key'
     )
     await user.type(screen.getByLabelText('Secret Key'), 'secret-key')
-    await user.click(screen.getByRole('switch', { name: 'Enable Turnstile' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(3))

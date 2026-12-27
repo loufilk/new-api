@@ -47,6 +47,8 @@ export { extensionWalletPage } from './wallet'
 export type { WalletExtension, WalletPageProps } from './wallet'
 export { extensionConsoleTools } from './console-tools'
 export type {
+  OpenWorkEntry,
+  OpenWorkSource,
   ConsoleToolsExtension,
   ModelTestAvailability,
 } from './console-tools'

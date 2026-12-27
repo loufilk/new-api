@@ -23,6 +23,7 @@ import { beforeAll, describe, expect, test, vi } from 'vitest'
 
 import { loadChuanapiI18nOverride } from '@/extensions/chuanapi/i18n'
 import zh from '@/i18n/locales/zh.json'
+import { formatTimestampToDate } from '@/lib/format'
 
 import type { ReferralCommissionItem, UserWalletData } from '../../types'
 import { AffiliateRewardsCard } from '../affiliate-rewards-card'
@@ -121,7 +122,7 @@ describe('affiliate rewards card Chinese copy', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('已到账')).toBeVisible()
     expect(
-      screen.getByText(new Date(record.created_at * 1000).toLocaleString('zh'))
+      screen.getByText(formatTimestampToDate(record.created_at))
     ).toBeInTheDocument()
   })
 

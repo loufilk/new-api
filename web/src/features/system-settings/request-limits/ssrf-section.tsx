@@ -50,6 +50,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
@@ -231,203 +232,217 @@ export function SSRFSection({ defaultValues }: SSRFSectionProps) {
             )}
           />
 
-          <FormField
+          <SettingsWhenOn
             control={form.control}
-            name='fetch_setting.allow_private_ip'
-            render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Allow Private IPs')}</FormLabel>
+            name='fetch_setting.enable_ssrf_protection'
+            fields={[
+              'fetch_setting.allow_private_ip',
+              'fetch_setting.domain_filter_mode',
+              'fetch_setting.domain_list',
+              'fetch_setting.ip_filter_mode',
+              'fetch_setting.ip_list',
+              'fetch_setting.allowed_ports',
+              'fetch_setting.apply_ip_filter_for_domain',
+            ]}
+          >
+            <FormField
+              control={form.control}
+              name='fetch_setting.allow_private_ip'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Allow Private IPs')}</FormLabel>
+                    <FormDescription>
+                      {t(
+                        'Allow requests to private IP ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)'
+                      )}
+                    </FormDescription>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='fetch_setting.domain_filter_mode'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Domain Filter Mode')}</FormLabel>
+                  <Select
+                    items={[
+                      {
+                        value: 'false',
+                        label: t('Blacklist (Block listed domains)'),
+                      },
+                      {
+                        value: 'true',
+                        label: t('Whitelist (Only allow listed domains)'),
+                      },
+                    ]}
+                    onValueChange={(value) => field.onChange(value === 'true')}
+                    value={field.value ? 'true' : 'false'}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        <SelectItem value='false'>
+                          {t('Blacklist (Block listed domains)')}
+                        </SelectItem>
+                        <SelectItem value='true'>
+                          {t('Whitelist (Only allow listed domains)')}
+                        </SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                   <FormDescription>
-                    {t(
-                      'Allow requests to private IP ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)'
-                    )}
+                    {t('Choose how to filter domains')}
                   </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
-            )}
-          />
+                </FormItem>
+              )}
+            />
 
-          <FormField
-            control={form.control}
-            name='fetch_setting.domain_filter_mode'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Domain Filter Mode')}</FormLabel>
-                <Select
-                  items={[
-                    {
-                      value: 'false',
-                      label: t('Blacklist (Block listed domains)'),
-                    },
-                    {
-                      value: 'true',
-                      label: t('Whitelist (Only allow listed domains)'),
-                    },
-                  ]}
-                  onValueChange={(value) => field.onChange(value === 'true')}
-                  value={field.value ? 'true' : 'false'}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      <SelectItem value='false'>
-                        {t('Blacklist (Block listed domains)')}
-                      </SelectItem>
-                      <SelectItem value='true'>
-                        {t('Whitelist (Only allow listed domains)')}
-                      </SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <FormDescription>
-                  {t('Choose how to filter domains')}
-                </FormDescription>
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name='fetch_setting.domain_list'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t('Domain')}{' '}
-                  {domainFilterMode ? t('Whitelist') : t('Blacklist')}
-                </FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder='example.com&#10;blocked-site.com'
-                    rows={4}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>{t('One domain per line')}</FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name='fetch_setting.ip_filter_mode'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('IP Filter Mode')}</FormLabel>
-                <Select
-                  items={[
-                    {
-                      value: 'false',
-                      label: t('Blacklist (Block listed IPs)'),
-                    },
-                    {
-                      value: 'true',
-                      label: t('Whitelist (Only allow listed IPs)'),
-                    },
-                  ]}
-                  onValueChange={(value) => field.onChange(value === 'true')}
-                  value={field.value ? 'true' : 'false'}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      <SelectItem value='false'>
-                        {t('Blacklist (Block listed IPs)')}
-                      </SelectItem>
-                      <SelectItem value='true'>
-                        {t('Whitelist (Only allow listed IPs)')}
-                      </SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <FormDescription>
-                  {t('Choose how to filter IP addresses')}
-                </FormDescription>
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name='fetch_setting.ip_list'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t('IP')} {ipFilterMode ? t('Whitelist') : t('Blacklist')}
-                </FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder='192.168.1.1&#10;10.0.0.0/8'
-                    rows={4}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t('One IP or CIDR range per line')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name='fetch_setting.allowed_ports'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Allowed Ports')}</FormLabel>
-                <FormControl>
-                  <Input placeholder={t('80,443,8080')} {...field} />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Comma-separated list of allowed ports (empty = all ports)'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name='fetch_setting.apply_ip_filter_for_domain'
-            render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
+            <FormField
+              control={form.control}
+              name='fetch_setting.domain_list'
+              render={({ field }) => (
+                <FormItem>
                   <FormLabel>
-                    {t('Apply IP Filter to Resolved Domains')}
+                    {t('Domain')}{' '}
+                    {domainFilterMode ? t('Whitelist') : t('Blacklist')}
                   </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder='example.com&#10;blocked-site.com'
+                      rows={4}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>{t('One domain per line')}</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='fetch_setting.ip_filter_mode'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('IP Filter Mode')}</FormLabel>
+                  <Select
+                    items={[
+                      {
+                        value: 'false',
+                        label: t('Blacklist (Block listed IPs)'),
+                      },
+                      {
+                        value: 'true',
+                        label: t('Whitelist (Only allow listed IPs)'),
+                      },
+                    ]}
+                    onValueChange={(value) => field.onChange(value === 'true')}
+                    value={field.value ? 'true' : 'false'}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        <SelectItem value='false'>
+                          {t('Blacklist (Block listed IPs)')}
+                        </SelectItem>
+                        <SelectItem value='true'>
+                          {t('Whitelist (Only allow listed IPs)')}
+                        </SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    {t('Choose how to filter IP addresses')}
+                  </FormDescription>
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='fetch_setting.ip_list'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {t('IP')} {ipFilterMode ? t('Whitelist') : t('Blacklist')}
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder='192.168.1.1&#10;10.0.0.0/8'
+                      rows={4}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t('One IP or CIDR range per line')}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='fetch_setting.allowed_ports'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Allowed Ports')}</FormLabel>
+                  <FormControl>
+                    <Input placeholder={t('80,443,8080')} {...field} />
+                  </FormControl>
                   <FormDescription>
                     {t(
-                      'Check resolved IPs against IP filters even when accessing by domain'
+                      'Comma-separated list of allowed ports (empty = all ports)'
                     )}
                   </FormDescription>
-                </SettingsSwitchContent>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </SettingsSwitchItem>
-            )}
-          />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='fetch_setting.apply_ip_filter_for_domain'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>
+                      {t('Apply IP Filter to Resolved Domains')}
+                    </FormLabel>
+                    <FormDescription>
+                      {t(
+                        'Check resolved IPs against IP filters even when accessing by domain'
+                      )}
+                    </FormDescription>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
+              )}
+            />
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
     </SettingsSection>

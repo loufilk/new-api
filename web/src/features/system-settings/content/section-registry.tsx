@@ -40,7 +40,7 @@ const CONTENT_CONTENT: Record<
         enabled={settings['console_setting.announcements_enabled']}
         data={settings['console_setting.announcements']}
       />
-      <SettingsSubsection titleKey='Notice'>
+      <SettingsSubsection titleKey='Pinned announcement'>
         <NoticeSection defaultValue={settings.Notice ?? ''} />
       </SettingsSubsection>
     </>

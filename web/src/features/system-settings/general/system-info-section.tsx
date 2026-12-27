@@ -138,7 +138,7 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
   })
 
   return (
-    <SettingsSection title={t('System Information')}>
+    <SettingsSection title={t('Site details')}>
       <Form {...form}>
         <SettingsSaveForm form={form} onSubmit={submit} tracksSavedValues>
           <SettingsFormGrid>

@@ -36,6 +36,7 @@ import {
 import { useRequestId } from '@/features/agent-platform/hooks/use-request-id'
 
 import { ActionForm, type ActionField } from './components/action-form'
+import { RecordWithdrawalForm } from './components/record-withdrawal-form'
 import { SimpleHistory } from './components/simple-history'
 import { SimplePaymentFeeForm } from './components/simple-payment-fee-form'
 import { SimpleRecordPager } from './components/simple-record-pager'
@@ -50,7 +51,6 @@ import {
   getSimpleAgents,
   adjustSimpleBalance,
   repaySimpleCredit,
-  recordSimpleWithdrawal,
   setSimpleCreditLimit,
   settleSimpleExit,
   updateSimpleStatus,
@@ -95,28 +95,6 @@ const actionFields: Record<string, ActionField[]> = {
           : 'Enter a valid amount',
     },
     { name: 'reason', label: 'Reason', kind: 'textarea', max: 255 },
-  ],
-  withdrawal: [
-    {
-      name: 'referral',
-      label: 'Referral reward ($)',
-      kind: 'text',
-      validate: (value) =>
-        (parseAgentQuota(String(value)) ?? -1) >= 0
-          ? undefined
-          : 'Enter a valid amount',
-    },
-    {
-      name: 'payment',
-      label: 'Payment-code profit ($)',
-      kind: 'text',
-      validate: (value) =>
-        (parseAgentQuota(String(value)) ?? -1) >= 0
-          ? undefined
-          : 'Enter a valid amount',
-    },
-    { name: 'reason', label: 'Reason', kind: 'textarea', max: 255 },
-    { name: 'evidence', label: 'Support evidence', kind: 'textarea', max: 255 },
   ],
   exit: [
     {
@@ -471,16 +449,20 @@ export function SimpleAgentFinance() {
         </Dialog>
       )}
       {userWithdrawalOpen && (
-        <RootActionForm
-          agent={{ agent_user_id: 0 }}
-          action='withdrawal'
-          selectUser
-          onClose={() => setUserWithdrawalOpen(false)}
-          onDone={refresh}
+        <RecordWithdrawalForm onClose={() => setUserWithdrawalOpen(false)} />
+      )}
+      {selected && action === 'withdrawal' && (
+        <RecordWithdrawalForm
+          userId={selected.agent_user_id}
+          onClose={() => {
+            setAction(null)
+            setSelected(null)
+          }}
         />
       )}
       {selected &&
       action &&
+      action !== 'withdrawal' &&
       action !== 'pause' &&
       action !== 'resume' &&
       action !== 'cancel' ? (
@@ -552,7 +534,6 @@ function RootActionForm(props: {
   agent: Pick<SimpleAgentRow, 'agent_user_id'> &
     Partial<Pick<SimpleAgentRow, 'amount_due_quota'>>
   action: string
-  selectUser?: boolean
   onClose: () => void
   onDone: () => Promise<void>
 }) {
@@ -566,23 +547,10 @@ function RootActionForm(props: {
     initial.quota = agentRepaymentAmount(props.agent.amount_due_quota ?? 0)
   }
   const fields = [
-    ...(props.selectUser
-      ? [
-          {
-            name: 'user_id',
-            label: 'User ID',
-            kind: 'integer' as const,
-            min: 1,
-          },
-        ]
-      : []),
     ...actionFields[props.action],
     {
       name: 'confirmed',
-      label:
-        props.action === 'withdrawal'
-          ? 'I confirm the manual payment is complete. Record it and deduct the balance.'
-          : 'I confirm this change and its financial impact',
+      label: 'I confirm this change and its financial impact',
       kind: 'checkbox' as const,
       mustBeTrue: true,
     },
@@ -595,9 +563,6 @@ function RootActionForm(props: {
       onClose={props.onClose}
       onSubmit={async (values) => {
         const id = requestId(values)
-        const targetUserId = props.selectUser
-          ? Number(values.user_id)
-          : props.agent.agent_user_id
         const quota = (name: string) =>
           parseAgentQuota(String(values[name] ?? '0')) ?? Number.NaN
         if (props.action === 'adjust') {
@@ -622,16 +587,6 @@ function RootActionForm(props: {
             agent_user_id: props.agent.agent_user_id,
             quota: quota('quota'),
             reason: String(values.reason),
-          })
-        }
-        if (props.action === 'withdrawal') {
-          await recordSimpleWithdrawal({
-            request_id: id,
-            user_id: targetUserId,
-            referral_quota: quota('referral'),
-            payment_quota: quota('payment'),
-            reason: String(values.reason),
-            evidence: String(values.evidence),
           })
         }
         if (props.action === 'exit') {

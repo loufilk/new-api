@@ -48,6 +48,7 @@ import {
   SettingsSwitchField,
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { ChannelAffinitySection } from '../general/channel-affinity'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import { getPolicyConfig, type PolicyConfig } from './api'
@@ -183,10 +184,6 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
 function AffinitySettings() {
   const { t } = useTranslation()
   const form = useFormContext<RoutingPolicyFormValues>()
-  const enabled = useWatch({
-    control: form.control,
-    name: 'channel_affinity_setting.enabled',
-  })
   return (
     <SettingsCard
       title={t('Session defaults')}
@@ -205,140 +202,150 @@ function AffinitySettings() {
           />
         )}
       />
-      <FormField
+      <SettingsWhenOn
         control={form.control}
-        name='channel_affinity_setting.session_mode'
-        render={({ field }) => (
-          <FormItem className='mt-4'>
-            <FormControl>
-              <RadioGroup
-                aria-label={t('Session behavior')}
-                value={field.value || 'prefer'}
-                onValueChange={field.onChange}
-                className='gap-2 sm:grid-cols-3'
-              >
-                {(['off', 'prefer', 'strict'] as const).map((mode) => (
-                  <div key={mode} className='rounded-lg border'>
-                    <Label
-                      htmlFor={`global-session-${mode}`}
-                      className='hover:bg-muted/30 flex h-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 font-normal'
-                    >
-                      <RadioGroupItem
-                        id={`global-session-${mode}`}
-                        aria-labelledby={`global-session-${mode}-label`}
-                        aria-describedby={
-                          mode === 'prefer'
-                            ? 'global-session-prefer-description'
-                            : undefined
-                        }
-                        value={mode}
-                        onClick={() => field.onChange(mode)}
-                      />
-                      <span className='flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1'>
-                        <span id={`global-session-${mode}-label`}>
-                          {policyLabel(t, mode)}
-                        </span>
-                        {mode === 'prefer' ? (
-                          <span
-                            id='global-session-prefer-description'
-                            className='text-muted-foreground text-xs font-normal'
-                          >
-                            {t('Reduces cache hit rate')}
-                          </span>
-                        ) : null}
-                      </span>
-                    </Label>
-                  </div>
-                ))}
-              </RadioGroup>
-            </FormControl>
-            <SettingsControlChildren
-              role='group'
-              aria-label={t('Channel switching options')}
-              className='mt-3'
-            >
-              <FormField
-                control={form.control}
-                name='channel_affinity_setting.switch_on_success'
-                render={({ field: switchField }) => (
-                  <SettingsSwitchField
-                    controlId='channel_affinity_setting.switch_on_success'
-                    disabled={!enabled}
-                    checked={switchField.value}
-                    onCheckedChange={switchField.onChange}
-                    label={t(
-                      'Update the session binding after a successful switch'
-                    )}
-                    description={t('Later requests follow the new channel.')}
-                  />
-                )}
-              />
-            </SettingsControlChildren>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name='channel_affinity_setting.keep_on_channel_disabled'
-        render={({ field }) => (
-          <SettingsSwitchField
-            controlId='channel_affinity_setting.keep_on_channel_disabled'
-            className='mt-4'
-            disabled={!enabled}
-            checked={field.value}
-            onCheckedChange={field.onChange}
-            label={t(
-              'Keep the session binding when the channel is unavailable'
-            )}
-            description={t('Otherwise the binding is removed.')}
-          />
-        )}
-      />
-      <Accordion className='mt-4'>
-        <SettingsAccordion
-          value='session-advanced'
-          title={t('Affinity cache settings')}
-          keepMounted
-        >
-          <div className='space-y-4'>
-            <div className='grid gap-4 sm:grid-cols-2'>
-              {(
-                [
-                  {
-                    name: 'channel_affinity_setting.max_entries',
-                    label: t('Maximum cached sessions'),
-                  },
-                  {
-                    name: 'channel_affinity_setting.default_ttl_seconds',
-                    label: t('Default session lifetime (seconds)'),
-                  },
-                ] as const
-              ).map((item) => (
-                <FormField
-                  key={item.name}
-                  control={form.control}
-                  name={item.name}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{item.label}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type='number'
-                          min={0}
-                          step={1}
-                          {...safeNumberFieldProps(field)}
+        name='channel_affinity_setting.enabled'
+        fields={[
+          'channel_affinity_setting.session_mode',
+          'channel_affinity_setting.switch_on_success',
+          'channel_affinity_setting.keep_on_channel_disabled',
+          'channel_affinity_setting.max_entries',
+          'channel_affinity_setting.default_ttl_seconds',
+        ]}
+      >
+        <FormField
+          control={form.control}
+          name='channel_affinity_setting.session_mode'
+          render={({ field }) => (
+            <FormItem className='mt-4'>
+              <FormControl>
+                <RadioGroup
+                  aria-label={t('Session behavior')}
+                  value={field.value || 'prefer'}
+                  onValueChange={field.onChange}
+                  className='gap-2 sm:grid-cols-3'
+                >
+                  {(['off', 'prefer', 'strict'] as const).map((mode) => (
+                    <div key={mode} className='rounded-lg border'>
+                      <Label
+                        htmlFor={`global-session-${mode}`}
+                        className='hover:bg-muted/30 flex h-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 font-normal'
+                      >
+                        <RadioGroupItem
+                          id={`global-session-${mode}`}
+                          aria-labelledby={`global-session-${mode}-label`}
+                          aria-describedby={
+                            mode === 'prefer'
+                              ? 'global-session-prefer-description'
+                              : undefined
+                          }
+                          value={mode}
+                          onClick={() => field.onChange(mode)}
                         />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                        <span className='flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1'>
+                          <span id={`global-session-${mode}-label`}>
+                            {policyLabel(t, mode)}
+                          </span>
+                          {mode === 'prefer' ? (
+                            <span
+                              id='global-session-prefer-description'
+                              className='text-muted-foreground text-xs font-normal'
+                            >
+                              {t('Reduces cache hit rate')}
+                            </span>
+                          ) : null}
+                        </span>
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+              </FormControl>
+              <SettingsControlChildren
+                role='group'
+                aria-label={t('Channel switching options')}
+                className='mt-3'
+              >
+                <FormField
+                  control={form.control}
+                  name='channel_affinity_setting.switch_on_success'
+                  render={({ field: switchField }) => (
+                    <SettingsSwitchField
+                      controlId='channel_affinity_setting.switch_on_success'
+                      checked={switchField.value}
+                      onCheckedChange={switchField.onChange}
+                      label={t(
+                        'Update the session binding after a successful switch'
+                      )}
+                      description={t('Later requests follow the new channel.')}
+                    />
                   )}
                 />
-              ))}
+              </SettingsControlChildren>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name='channel_affinity_setting.keep_on_channel_disabled'
+          render={({ field }) => (
+            <SettingsSwitchField
+              controlId='channel_affinity_setting.keep_on_channel_disabled'
+              className='mt-4'
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              label={t(
+                'Keep the session binding when the channel is unavailable'
+              )}
+              description={t('Otherwise the binding is removed.')}
+            />
+          )}
+        />
+        <Accordion className='mt-4'>
+          <SettingsAccordion
+            value='session-advanced'
+            title={t('Affinity cache settings')}
+            keepMounted
+          >
+            <div className='space-y-4'>
+              <div className='grid gap-4 sm:grid-cols-2'>
+                {(
+                  [
+                    {
+                      name: 'channel_affinity_setting.max_entries',
+                      label: t('Maximum cached sessions'),
+                    },
+                    {
+                      name: 'channel_affinity_setting.default_ttl_seconds',
+                      label: t('Default session lifetime (seconds)'),
+                    },
+                  ] as const
+                ).map((item) => (
+                  <FormField
+                    key={item.name}
+                    control={form.control}
+                    name={item.name}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{item.label}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type='number'
+                            min={0}
+                            step={1}
+                            {...safeNumberFieldProps(field)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        </SettingsAccordion>
-      </Accordion>
+          </SettingsAccordion>
+        </Accordion>
+      </SettingsWhenOn>
     </SettingsCard>
   )
 }

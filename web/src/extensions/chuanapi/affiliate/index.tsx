@@ -16,10 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowDownToLine,
-  ArrowUpRight,
   CircleHelp,
   Gift,
   Link2,
@@ -36,7 +35,7 @@ import { CopyButton } from '@/components/copy-button'
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -46,11 +45,13 @@ import { formatNumber, formatQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getTopupInfo } from '../wallet/api'
+import { ReferralWithdrawalDialog } from '../wallet/components/dialogs/referral-withdrawal-dialog'
 import { TransferDialog } from '../wallet/components/dialogs/transfer-dialog'
 import { ReferralCommissionRecords } from '../wallet/components/referral-commission-records'
 import { REFERRAL_RECORDS_PAGE_SIZE } from '../wallet/constants'
 import {
   useAffiliate,
+  useReferralAccount,
   useReferralRewards,
   useWalletSummary,
 } from '../wallet/hooks'
@@ -60,7 +61,11 @@ export function AffiliatePage() {
   const { t, i18n } = useTranslation()
   const [page, setPage] = useState(1)
   const [transferOpen, setTransferOpen] = useState(false)
+  const [withdrawalOpen, setWithdrawalOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const client = useQueryClient()
+  const account = useReferralAccount()
+  const allowAgentTarget = account.balance.data?.status === 'active'
   const affiliate = useAffiliate()
   const wallet = useWalletSummary()
   const rewards = useReferralRewards(page, REFERRAL_RECORDS_PAGE_SIZE)
@@ -108,11 +113,18 @@ export function AffiliatePage() {
       if (pending.quota !== quota || (pending.target ?? 'wallet') !== target) {
         return false
       }
-    } else if (target !== 'wallet' || quota > availableQuota) {
+    } else if (
+      quota > availableQuota ||
+      (target === 'agent' && !allowAgentTarget)
+    ) {
       return false
     }
     if (!(await affiliate.transferQuota(quota, target))) return false
-    await Promise.all([wallet.refetch(), rewards.refetch()])
+    await Promise.all([
+      wallet.refetch(),
+      rewards.refetch(),
+      client.invalidateQueries({ queryKey: ['agent-platform'] }),
+    ])
     return true
   }
 
@@ -259,7 +271,10 @@ export function AffiliatePage() {
                         <dt className='text-muted-foreground text-xs'>
                           {t('Transfer target')}
                         </dt>
-                        <dd className='mt-1 font-medium'>{t('User wallet')}</dd>
+                        <dd className='mt-1 font-medium'>
+                          {t('User wallet')}
+                          {allowAgentTarget && ` / ${t('Agent balance')}`}
+                        </dd>
                       </dl>
                       <p className='text-muted-foreground text-sm'>
                         {t(
@@ -299,16 +314,13 @@ export function AffiliatePage() {
                           'Handled by support. Minimum $20 combined, once per calendar month, with a 2% fee.'
                         )}
                       </p>
-                      <a
-                        href='/wallet'
-                        className={buttonVariants({
-                          variant: 'outline',
-                          size: 'sm',
-                        })}
+                      <Button
+                        className='h-auto min-h-9 w-full py-2 whitespace-normal'
+                        variant='outline'
+                        onClick={() => setWithdrawalOpen(true)}
                       >
-                        {t('Wallet')}
-                        <ArrowUpRight aria-hidden='true' />
-                      </a>
+                        {t('Request a withdrawal')}
+                      </Button>
                     </TitledCard>
                   </div>
                 </div>
@@ -342,7 +354,15 @@ export function AffiliatePage() {
         transferring={affiliate.transferring}
         pending={pending}
         unavailable={transferUnavailable}
+        allowAgentTarget={allowAgentTarget}
       />
+      {withdrawalOpen && (
+        <ReferralWithdrawalDialog
+          account={account}
+          referralQuota={availableQuota}
+          onClose={() => setWithdrawalOpen(false)}
+        />
+      )}
     </>
   )
 }

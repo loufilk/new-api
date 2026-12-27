@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -45,6 +45,7 @@ import {
   createSupportTicketSchema,
   type CreateSupportTicketValues,
 } from '../lib/schema'
+import type { SupportTicketDraft } from '../lib/ticket-draft'
 import type { SupportTicketCreateSubmission } from '../types'
 import { SupportImagePicker } from './support-image-picker'
 
@@ -53,6 +54,14 @@ interface CreateTicketDialogProps {
   onOpenChange: (open: boolean) => void
   onSubmit: (values: SupportTicketCreateSubmission) => Promise<void>
   pending: boolean
+  /** What the form starts with. It can still be changed before sending. */
+  draft?: SupportTicketDraft
+}
+
+const EMPTY_DRAFT: SupportTicketDraft = {
+  category: 'api_model',
+  subject: '',
+  message: '',
 }
 
 export function CreateTicketDialog(props: CreateTicketDialogProps) {
@@ -66,28 +75,28 @@ export function CreateTicketDialog(props: CreateTicketDialogProps) {
   const form = useForm<CreateSupportTicketValues>({
     resolver: zodResolver(createSupportTicketSchema),
     defaultValues: {
-      subject: '',
-      message: '',
-      category: 'api_model',
+      ...EMPTY_DRAFT,
+      ...props.draft,
       contact_email: accountEmail,
     },
   })
-  const accountEmailRef = useRef(accountEmail)
-  accountEmailRef.current = accountEmail
   const { clear: clearImages } = images
-  useEffect(() => {
+  // A changed account email or draft must not overwrite what is being typed.
+  const startOver = useEffectEvent(() => {
     form.reset({
-      subject: '',
-      message: '',
-      category: 'api_model',
-      contact_email: accountEmailRef.current,
+      ...EMPTY_DRAFT,
+      ...props.draft,
+      contact_email: accountEmail,
     })
     clearImages()
     resetRequestId()
-  }, [form, props.open, userId, clearImages, resetRequestId])
+  })
+  useEffect(() => {
+    startOver()
+  }, [props.open, userId])
 
   const busy = props.pending || localPending || form.formState.isSubmitting
-  const submit = form.handleSubmit(async (values) => {
+  const submit = async (values: CreateSupportTicketValues) => {
     if (submitting.current || props.pending) return
     submitting.current = true
     setLocalPending(true)
@@ -106,7 +115,7 @@ export function CreateTicketDialog(props: CreateTicketDialogProps) {
       submitting.current = false
       setLocalPending(false)
     }
-  })
+  }
 
   return (
     <Dialog
@@ -140,7 +149,10 @@ export function CreateTicketDialog(props: CreateTicketDialogProps) {
         </>
       }
     >
-      <form id='create-support-ticket-form' onSubmit={submit}>
+      <form
+        id='create-support-ticket-form'
+        onSubmit={(event) => void form.handleSubmit(submit)(event)}
+      >
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor='support-ticket-category'>

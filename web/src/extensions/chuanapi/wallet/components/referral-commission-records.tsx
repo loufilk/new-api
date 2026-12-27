@@ -32,8 +32,7 @@ import {
   PaginationPrevious,
 } from '@/components/ui/pagination'
 import { Skeleton } from '@/components/ui/skeleton'
-import { toIntlLocale } from '@/i18n/languages'
-import { formatQuota } from '@/lib/format'
+import { formatQuota, formatTimestampToDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { REFERRAL_RECORDS_PAGE_SIZE } from '../constants'
@@ -50,26 +49,20 @@ interface ReferralCommissionRecordsProps {
   onPageChange: (page: number) => void
 }
 
-function formatTime(timestamp: number, locale?: string): string {
-  if (!timestamp) return '—'
-  return new Date(timestamp * 1000).toLocaleString(locale)
-}
-
 export function ReferralCommissionRecords(
   props: ReferralCommissionRecordsProps
 ) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const totalPages = Math.max(
     1,
     Math.ceil(props.total / REFERRAL_RECORDS_PAGE_SIZE)
   )
-  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
 
   const columns: StaticDataTableColumn<ReferralCommissionItem>[] = [
     {
       id: 'time',
       header: t('Time'),
-      cell: (row) => formatTime(row.created_at, locale),
+      cell: (row) => formatTimestampToDate(row.created_at),
       className: 'w-40',
     },
     {
@@ -110,7 +103,7 @@ export function ReferralCommissionRecords(
       header: t('Expected arrival'),
       cell: (row) =>
         row.status === 'frozen' && row.matures_at > 0
-          ? formatTime(row.matures_at, locale)
+          ? formatTimestampToDate(row.matures_at)
           : '—',
       className: 'w-40',
     },

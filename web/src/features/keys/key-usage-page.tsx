@@ -119,7 +119,7 @@ function UsageResult(props: { usage: KeyUsage }) {
             {!!usage.daily_reset_at && (
               <div className='text-muted-foreground text-xs'>
                 {t('Resets at {{time}}', {
-                  time: new Date(usage.daily_reset_at * 1000).toLocaleString(),
+                  time: formatTimestampToDate(usage.daily_reset_at),
                 })}
               </div>
             )}

@@ -27,6 +27,7 @@ import type {
   UptimeGroupResult,
   UptimeMonitor,
 } from '@/features/dashboard/types'
+import { formatTimestampToDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
@@ -136,7 +137,7 @@ export function UptimePanel(props: { hideWhenEmpty?: boolean }) {
                   {group.state === 'stale' && !!group.updated_at && (
                     <span className='text-muted-foreground text-xs'>
                       {t('Last updated')}:{' '}
-                      {new Date(group.updated_at * 1000).toLocaleString()}
+                      {formatTimestampToDate(group.updated_at)}
                     </span>
                   )}
                   {group.state !== 'unavailable' &&

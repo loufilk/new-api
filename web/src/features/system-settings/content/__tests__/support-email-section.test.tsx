@@ -118,7 +118,8 @@ test('address normalization sends separate canonical recipients', async () => {
     .spyOn(api, 'put')
     .mockResolvedValue({ data: { success: true } })
   const { user } = renderSettings()
-  const recipients = await screen.findByRole('textbox', {
+  await user.click(await screen.findByRole('switch'))
+  const recipients = screen.getByRole('textbox', {
     name: 'Administrator notification addresses',
   })
   await user.clear(recipients)
@@ -185,7 +186,8 @@ test('pending saves disable controls and repeated clicks cannot duplicate the mu
 test('invalid site links show an accessible field error without writing settings', async () => {
   const put = vi.spyOn(api, 'put')
   const { user } = renderSettings()
-  const origin = await screen.findByRole('textbox', {
+  await user.click(await screen.findByRole('switch'))
+  const origin = screen.getByRole('textbox', {
     name: 'Trusted site origin',
   })
   await user.clear(origin)

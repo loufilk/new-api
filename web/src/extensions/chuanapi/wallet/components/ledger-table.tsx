@@ -41,7 +41,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatQuota } from '@/lib/format'
+import { formatQuota, formatTimestampToDate } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getWalletLedger } from '../api'
@@ -190,11 +190,6 @@ function deltaTone(delta: number): string {
   return ''
 }
 
-function formatTime(ts: number): string {
-  if (!ts) return '—'
-  return new Date(ts * 1000).toLocaleString()
-}
-
 function LedgerContent(props: {
   rows: WalletLedgerRow[]
   total: number
@@ -222,7 +217,7 @@ function LedgerContent(props: {
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell className='text-muted-foreground text-xs whitespace-nowrap'>
-                  {formatTime(row.created_at)}
+                  {formatTimestampToDate(row.created_at)}
                 </TableCell>
                 <TableCell>
                   <span

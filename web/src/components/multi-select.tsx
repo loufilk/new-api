@@ -340,7 +340,10 @@ export function MultiSelect(props: MultiSelectProps) {
                   const hint = hintMap.get(value)
                   const icon = iconMap.get(value)
                   return (
-                    <ComboboxChip key={value}>
+                    <ComboboxChip
+                      key={value}
+                      removeLabel={t('Remove {{value}}', { value: label })}
+                    >
                       {icon && (
                         <span
                           aria-hidden='true'

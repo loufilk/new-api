@@ -346,6 +346,8 @@
     "Check status": "查询状态",
     "Dismiss reminder (does not cancel the order)": "忽略提醒（不会取消订单）",
     "The payment quote changed. Close this dialog and select the payment method again.": "应付金额已变更。请关闭确认框，重新选择支付方式并核对报价。",
-    "If it stays unconfirmed, check recharge history or give support this reference:": "若一直无法确认，请先查看充值记录，或将此编号提供给客服核对："
+    "If it stays unconfirmed, check recharge history or give support this reference:": "若一直无法确认，请先查看充值记录，或将此编号提供给客服核对：",
+    "{{count}} invoice applications are waiting for review": "{{count}} 个开票申请等待审核",
+    "{{count}} partner applications are waiting for review": "{{count}} 个供货商申请等待审核"
   }
 }

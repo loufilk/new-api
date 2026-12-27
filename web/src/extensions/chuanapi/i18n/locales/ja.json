@@ -325,6 +325,8 @@
     "Do not include API keys. Submitted applications cannot be edited. Review the details before submitting.": "API キーは入力しないでください。送信後は編集できません。内容を確認してから送信してください。",
     "Partner applications are currently closed. You can still view your submissions.": "現在は受け付けていません。送信済みの申請は確認できます。",
     "An application is already awaiting review. You can follow its status below.": "審査待ちの申請があります。下で状況を確認できます。",
-    "Unable to verify whether an application is already pending. Retry before submitting.": "審査待ちの申請があるか確認できません。再試行してから送信してください。"
+    "Unable to verify whether an application is already pending. Retry before submitting.": "審査待ちの申請があるか確認できません。再試行してから送信してください。",
+    "{{count}} invoice applications are waiting for review": "{{count}} 件の請求書申請が審査待ちです",
+    "{{count}} partner applications are waiting for review": "{{count}} 件のパートナー申請が審査待ちです"
   }
 }

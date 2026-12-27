@@ -26,18 +26,9 @@ import { ClaudeSettingsCard } from './claude-settings-card'
 import { GeminiSettingsCard } from './gemini-settings-card'
 import { GlobalSettingsCard } from './global-settings-card'
 import { GrokSettingsCard } from './grok-settings-card'
+import { formatJsonForTextarea } from './utils'
 
 type ModelSectionId = SettingsSectionId<'models'>
-
-function formatJsonForEditor(value: string, fallback: string) {
-  const raw = (value ?? '').toString().trim()
-  if (!raw) return fallback
-  try {
-    return JSON.stringify(JSON.parse(raw), null, 2)
-  } catch {
-    return fallback
-  }
-}
 
 const MODELS_CONTENT: Record<
   ModelSectionId,
@@ -50,14 +41,14 @@ const MODELS_CONTENT: Record<
         global: {
           pass_through_request_enabled:
             settings['global.pass_through_request_enabled'],
-          thinking_model_blacklist: formatJsonForEditor(
-            settings['global.thinking_model_blacklist'],
-            '[]'
-          ),
-          chat_completions_to_responses_policy: formatJsonForEditor(
-            settings['global.chat_completions_to_responses_policy'],
-            '{}'
-          ),
+          thinking_model_blacklist:
+            formatJsonForTextarea(
+              settings['global.thinking_model_blacklist']
+            ) || '[]',
+          chat_completions_to_responses_policy:
+            formatJsonForTextarea(
+              settings['global.chat_completions_to_responses_policy']
+            ) || '{}',
         },
         general_setting: {
           ping_interval_enabled:

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
@@ -47,6 +47,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
@@ -77,11 +78,6 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
     resolver: zodResolver(dataDashboardSchema),
     defaultValues,
   })
-  const isEnabled = useWatch({
-    control: form.control,
-    name: 'DataExportEnabled',
-  })
-
   useResetForm(form, defaultValues)
 
   const onSubmit = async (values: DataDashboardFormValues) => {
@@ -96,7 +92,7 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
   }
 
   return (
-    <SettingsSection title={t('Data Dashboard')}>
+    <SettingsSection title={t('Dashboard')}>
       <Form {...form}>
         <SettingsSaveForm form={form} onSubmit={onSubmit}>
           <FormField
@@ -105,7 +101,7 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
             render={({ field }) => (
               <SettingsSwitchItem>
                 <SettingsSwitchContent>
-                  <FormLabel>{t('Enable Data Dashboard')}</FormLabel>
+                  <FormLabel>{t('Enable dashboard')}</FormLabel>
                 </SettingsSwitchContent>
                 <FormControl>
                   <Switch
@@ -117,69 +113,77 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
             )}
           />
 
-          <div className='grid gap-6 sm:grid-cols-2'>
-            <FormField
-              control={form.control}
-              name='DataExportInterval'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Refresh interval (minutes)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={1}
-                      max={1440}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
-                      disabled={!isEnabled}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Keep this above 1 minute to avoid heavy database load')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name='DataExportDefaultTime'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Default time granularity')}</FormLabel>
-                  <Select
-                    items={granularityOptions.map((option) => ({
-                      value: option.value,
-                      label: t(option.label),
-                    }))}
-                    onValueChange={field.onChange}
-                    value={field.value}
-                    disabled={!isEnabled}
-                  >
+          <SettingsWhenOn
+            control={form.control}
+            name='DataExportEnabled'
+            fields={['DataExportInterval', 'DataExportDefaultTime']}
+          >
+            <div className='grid gap-6 sm:grid-cols-2'>
+              <FormField
+                control={form.control}
+                name='DataExportInterval'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Refresh interval (minutes)')}</FormLabel>
                     <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder={t('Select granularity')} />
-                      </SelectTrigger>
+                      <Input
+                        type='number'
+                        min={1}
+                        max={1440}
+                        step={1}
+                        {...safeNumberFieldProps(field)}
+                      />
                     </FormControl>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        {granularityOptions.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {t(option.label)}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    {t('UI granularity only — data is still aggregated hourly')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
+                    <FormDescription>
+                      {t(
+                        'Keep this above 1 minute to avoid heavy database load'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='DataExportDefaultTime'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Default time granularity')}</FormLabel>
+                    <Select
+                      items={granularityOptions.map((option) => ({
+                        value: option.value,
+                        label: t(option.label),
+                      }))}
+                      onValueChange={field.onChange}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder={t('Select granularity')} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {granularityOptions.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {t(option.label)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {t(
+                        'UI granularity only — data is still aggregated hourly'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
     </SettingsSection>

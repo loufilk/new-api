@@ -47,8 +47,10 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { inSaveOrder } from '../utils/save-order'
 import {
   buildOAuthCallbackUrl,
   resolveOAuthSiteUrl,
@@ -401,15 +403,7 @@ export function OAuthSection(props: OAuthSectionProps) {
       return
     }
 
-    // Disable first when removing configuration; enable only after credentials.
-    if (
-      !normalized.GoogleOAuthEnabled &&
-      changedKeys.includes('GoogleOAuthEnabled')
-    ) {
-      changedKeys.splice(changedKeys.indexOf('GoogleOAuthEnabled'), 1)
-      changedKeys.unshift('GoogleOAuthEnabled')
-    }
-    for (const key of changedKeys) {
+    for (const key of inSaveOrder(changedKeys, (key) => normalized[key])) {
       await updateOption.mutateAsync({
         key,
         value: normalized[key],
@@ -451,30 +445,6 @@ export function OAuthSection(props: OAuthSectionProps) {
             </TabsList>
 
             <TabsContent value='google' className={oauthTabContentClassName}>
-              <OAuthSetupGuide
-                title={t('Setup guide')}
-                description={t(
-                  'Create a Google OAuth Web application client and register this exact callback URL. Sign-in requests only openid, email and profile; it does not read Gmail.'
-                )}
-                rows={[
-                  {
-                    label: t('Authorization callback URL'),
-                    value: googleCallbackUrl,
-                    copyLabel: t('Copy callback URL'),
-                  },
-                ]}
-              >
-                <p>
-                  {t(
-                    'Google sign-in requires secure session cookies and a trusted HTTPS site origin. Ask your administrator to configure the session cookie settings.'
-                  )}
-                </p>
-                <p>
-                  {t(
-                    'Google security verification requires a signed auth_time claim for a recent sign-in. If unavailable, use password, 2FA or Passkey verification.'
-                  )}
-                </p>
-              </OAuthSetupGuide>
               <FormField
                 control={form.control}
                 name='GoogleOAuthEnabled'
@@ -495,67 +465,79 @@ export function OAuthSection(props: OAuthSectionProps) {
                   </SettingsSwitchItem>
                 )}
               />
-              <FormField
+              <SettingsWhenOn
                 control={form.control}
-                name='google.client_id'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client ID')}</FormLabel>
-                    <FormControl>
-                      <Input {...field} autoComplete='off' />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='google.client_secret'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client Secret')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        type='password'
-                        autoComplete='new-password'
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {baselineRef.current['google.client_secret_configured']
-                        ? t(
-                            'Client secret is configured. Leave blank to keep it unchanged.'
-                          )
-                        : t(
-                            'Client secret is not configured. Enter it before enabling Google sign-in.'
-                          )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                name='GoogleOAuthEnabled'
+                fields={['google.client_id', 'google.client_secret']}
+              >
+                <OAuthSetupGuide
+                  title={t('Setup guide')}
+                  description={t(
+                    'Create a Google OAuth Web application client and register this exact callback URL. Sign-in requests only openid, email and profile; it does not read Gmail.'
+                  )}
+                  rows={[
+                    {
+                      label: t('Authorization callback URL'),
+                      value: googleCallbackUrl,
+                      copyLabel: t('Copy callback URL'),
+                    },
+                  ]}
+                >
+                  <p>
+                    {t(
+                      'Google sign-in requires secure session cookies and a trusted HTTPS site origin. Ask your administrator to configure the session cookie settings.'
+                    )}
+                  </p>
+                  <p>
+                    {t(
+                      'Google security verification requires a signed auth_time claim for a recent sign-in. If unavailable, use password, 2FA or Passkey verification.'
+                    )}
+                  </p>
+                </OAuthSetupGuide>
+
+                <FormField
+                  control={form.control}
+                  name='google.client_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client ID')}</FormLabel>
+                      <FormControl>
+                        <Input {...field} autoComplete='off' />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='google.client_secret'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client Secret')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type='password'
+                          autoComplete='new-password'
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {baselineRef.current['google.client_secret_configured']
+                          ? t(
+                              'Client secret is configured. Leave blank to keep it unchanged.'
+                            )
+                          : t(
+                              'Client secret is not configured. Enter it before enabling Google sign-in.'
+                            )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsWhenOn>
             </TabsContent>
 
             <TabsContent value='github' className={oauthTabContentClassName}>
-              <OAuthSetupGuide
-                title={t('Setup guide')}
-                description={t(
-                  'Set these values in the provider application before enabling login.'
-                )}
-                rows={[
-                  {
-                    label: t('Homepage URL'),
-                    value: siteUrl,
-                    copyLabel: t('Copy homepage URL'),
-                  },
-                  {
-                    label: t('Authorization callback URL'),
-                    value: githubCallbackUrl,
-                    copyLabel: t('Copy callback URL'),
-                  },
-                ]}
-              />
-
               <FormField
                 control={form.control}
                 name='GitHubOAuthEnabled'
@@ -577,72 +559,82 @@ export function OAuthSection(props: OAuthSectionProps) {
                 )}
               />
 
-              <FormField
+              <SettingsWhenOn
                 control={form.control}
-                name='GitHubClientId'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client ID')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('Your GitHub OAuth Client ID')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                name='GitHubOAuthEnabled'
+                fields={['GitHubClientId', 'GitHubClientSecret']}
+              >
+                <OAuthSetupGuide
+                  title={t('Setup guide')}
+                  description={t(
+                    'Set these values in the provider application before enabling login.'
+                  )}
+                  rows={[
+                    {
+                      label: t('Homepage URL'),
+                      value: siteUrl,
+                      copyLabel: t('Copy homepage URL'),
+                    },
+                    {
+                      label: t('Authorization callback URL'),
+                      value: githubCallbackUrl,
+                      copyLabel: t('Copy callback URL'),
+                    },
+                  ]}
+                />
 
-              <FormField
-                control={form.control}
-                name='GitHubClientSecret'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client Secret')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='password'
-                        placeholder={t('Your GitHub OAuth Client Secret')}
-                        autoComplete='new-password'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='GitHubClientId'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client ID')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('Your GitHub OAuth Client ID')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='GitHubClientSecret'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client Secret')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='password'
+                          placeholder={t('Your GitHub OAuth Client Secret')}
+                          autoComplete='new-password'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsWhenOn>
             </TabsContent>
 
             <TabsContent value='discord' className={oauthTabContentClassName}>
-              <OAuthSetupGuide
-                title={t('Setup guide')}
-                description={t(
-                  'Set these values in the provider application before enabling login.'
-                )}
-                rows={[
-                  {
-                    label: t('Homepage URL'),
-                    value: siteUrl,
-                    copyLabel: t('Copy homepage URL'),
-                  },
-                  {
-                    label: t('Authorization callback URL'),
-                    value: discordCallbackUrl,
-                    copyLabel: t('Copy callback URL'),
-                  },
-                ]}
-              />
-
               <FormField
                 control={form.control}
                 name='discord.enabled'
@@ -664,83 +656,82 @@ export function OAuthSection(props: OAuthSectionProps) {
                 )}
               />
 
-              <FormField
+              <SettingsWhenOn
                 control={form.control}
-                name='discord.client_id'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client ID')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('Your Discord OAuth Client ID')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                name='discord.enabled'
+                fields={['discord.client_id', 'discord.client_secret']}
+              >
+                <OAuthSetupGuide
+                  title={t('Setup guide')}
+                  description={t(
+                    'Set these values in the provider application before enabling login.'
+                  )}
+                  rows={[
+                    {
+                      label: t('Homepage URL'),
+                      value: siteUrl,
+                      copyLabel: t('Copy homepage URL'),
+                    },
+                    {
+                      label: t('Authorization callback URL'),
+                      value: discordCallbackUrl,
+                      copyLabel: t('Copy callback URL'),
+                    },
+                  ]}
+                />
 
-              <FormField
-                control={form.control}
-                name='discord.client_secret'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client Secret')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='password'
-                        placeholder={t('Your Discord OAuth Client Secret')}
-                        autoComplete='new-password'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='discord.client_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client ID')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('Your Discord OAuth Client ID')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='discord.client_secret'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client Secret')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='password'
+                          placeholder={t('Your Discord OAuth Client Secret')}
+                          autoComplete='new-password'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsWhenOn>
             </TabsContent>
 
             <TabsContent value='oidc' className={oauthTabContentClassName}>
-              <OAuthSetupGuide
-                title={t('Setup guide')}
-                description={
-                  <div className='space-y-1'>
-                    <p>
-                      {t(
-                        'Set these values in the provider application before enabling login.'
-                      )}
-                    </p>
-                    <p>
-                      {t(
-                        'OIDC discovery can fill the endpoint fields automatically when the provider supports it.'
-                      )}
-                    </p>
-                  </div>
-                }
-                rows={[
-                  {
-                    label: t('Homepage URL'),
-                    value: siteUrl,
-                    copyLabel: t('Copy homepage URL'),
-                  },
-                  {
-                    label: t('Redirect URL'),
-                    value: oidcCallbackUrl,
-                    copyLabel: t('Copy redirect URL'),
-                  },
-                ]}
-              />
-
               <FormField
                 control={form.control}
                 name='oidc.enabled'
@@ -762,186 +753,233 @@ export function OAuthSection(props: OAuthSectionProps) {
                 )}
               />
 
-              <FormField
+              <SettingsWhenOn
                 control={form.control}
-                name='oidc.display_name'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('OIDC Display Name')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('e.g. Company SSO')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Defaults to "OIDC" if left blank')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='oidc.client_id'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client ID')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('OIDC Client ID')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='oidc.client_secret'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client Secret')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='password'
-                        placeholder={t('OIDC Client Secret')}
-                        autoComplete='new-password'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='oidc.well_known'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Well-Known URL')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t(
-                          'https://provider.com/.well-known/openid-configuration'
+                name='oidc.enabled'
+                fields={[
+                  'oidc.display_name',
+                  'oidc.client_id',
+                  'oidc.client_secret',
+                  'oidc.well_known',
+                  'oidc.authorization_endpoint',
+                  'oidc.token_endpoint',
+                  'oidc.user_info_endpoint',
+                ]}
+              >
+                <OAuthSetupGuide
+                  title={t('Setup guide')}
+                  description={
+                    <div className='space-y-1'>
+                      <p>
+                        {t(
+                          'Set these values in the provider application before enabling login.'
                         )}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Auto-discovers endpoints from the provider')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      </p>
+                      <p>
+                        {t(
+                          'OIDC discovery can fill the endpoint fields automatically when the provider supports it.'
+                        )}
+                      </p>
+                    </div>
+                  }
+                  rows={[
+                    {
+                      label: t('Homepage URL'),
+                      value: siteUrl,
+                      copyLabel: t('Copy homepage URL'),
+                    },
+                    {
+                      label: t('Redirect URL'),
+                      value: oidcCallbackUrl,
+                      copyLabel: t('Copy redirect URL'),
+                    },
+                  ]}
+                />
 
-              <FormField
-                control={form.control}
-                name='oidc.authorization_endpoint'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t('Authorization Endpoint (Optional)')}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('Override auto-discovered endpoint')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='oidc.display_name'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('OIDC Display Name')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('e.g. Company SSO')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Defaults to "OIDC" if left blank')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name='oidc.token_endpoint'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Token Endpoint (Optional)')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('Override auto-discovered endpoint')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='oidc.client_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client ID')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('OIDC Client ID')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name='oidc.user_info_endpoint'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('User Info Endpoint (Optional)')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('Override auto-discovered endpoint')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='oidc.client_secret'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client Secret')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='password'
+                          placeholder={t('OIDC Client Secret')}
+                          autoComplete='new-password'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='oidc.well_known'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Well-Known URL')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t(
+                            'https://provider.com/.well-known/openid-configuration'
+                          )}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Auto-discovers endpoints from the provider')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='oidc.authorization_endpoint'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('Authorization Endpoint (Optional)')}
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('Override auto-discovered endpoint')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='oidc.token_endpoint'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Token Endpoint (Optional)')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('Override auto-discovered endpoint')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='oidc.user_info_endpoint'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('User Info Endpoint (Optional)')}
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('Override auto-discovered endpoint')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsWhenOn>
             </TabsContent>
 
             <TabsContent value='telegram' className={oauthTabContentClassName}>
-              <OAuthSetupGuide
-                title={t('Setup guide')}
-                description={t(
-                  'In BotFather, open Login Widget, register this callback URL, and copy the Client ID and Client Secret. Existing Telegram bindings will continue to work after configuration.'
-                )}
-                rows={[
-                  {
-                    label: t('Authorization callback URL'),
-                    value: telegramCallbackUrl,
-                    copyLabel: t('Copy callback URL'),
-                  },
-                ]}
-              />
               <FormField
                 control={form.control}
                 name='TelegramOAuthEnabled'
@@ -963,81 +1001,81 @@ export function OAuthSection(props: OAuthSectionProps) {
                 )}
               />
 
-              <FormField
+              <SettingsWhenOn
                 control={form.control}
-                name='telegram.client_secret'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client Secret')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='password'
-                        placeholder={t(
-                          'Telegram OAuth Client Secret from BotFather'
-                        )}
-                        autoComplete='new-password'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                name='TelegramOAuthEnabled'
+                fields={['telegram.client_id', 'telegram.client_secret']}
+              >
+                <OAuthSetupGuide
+                  title={t('Setup guide')}
+                  description={t(
+                    'In BotFather, open Login Widget, register this callback URL, and copy the Client ID and Client Secret. Existing Telegram bindings will continue to work after configuration.'
+                  )}
+                  rows={[
+                    {
+                      label: t('Authorization callback URL'),
+                      value: telegramCallbackUrl,
+                      copyLabel: t('Copy callback URL'),
+                    },
+                  ]}
+                />
 
-              <FormField
-                control={form.control}
-                name='telegram.client_id'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client ID')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t(
-                          'Telegram OAuth Client ID from BotFather'
-                        )}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='telegram.client_secret'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client Secret')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='password'
+                          placeholder={t(
+                            'Telegram OAuth Client Secret from BotFather'
+                          )}
+                          autoComplete='new-password'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='telegram.client_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client ID')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t(
+                            'Telegram OAuth Client ID from BotFather'
+                          )}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsWhenOn>
             </TabsContent>
 
             <TabsContent value='linuxdo' className={oauthTabContentClassName}>
-              <OAuthSetupGuide
-                title={t('Setup guide')}
-                description={t(
-                  'Set these values in the provider application before enabling login.'
-                )}
-                rows={[
-                  {
-                    label: t('Authorization callback URL'),
-                    value: linuxDOCallbackUrl,
-                    copyLabel: t('Copy callback URL'),
-                  },
-                ]}
-              >
-                <a
-                  href='https://connect.linux.do/'
-                  target='_blank'
-                  rel='noreferrer'
-                  className='text-primary inline-flex w-fit items-center gap-1 underline underline-offset-3 hover:no-underline'
-                >
-                  {t('Manage your LinuxDO OAuth app')}
-                  <ExternalLink className='size-3' aria-hidden='true' />
-                </a>
-              </OAuthSetupGuide>
-
               <FormField
                 control={form.control}
                 name='LinuxDOOAuthEnabled'
@@ -1059,75 +1097,115 @@ export function OAuthSection(props: OAuthSectionProps) {
                 )}
               />
 
-              <FormField
+              <SettingsWhenOn
                 control={form.control}
-                name='LinuxDOClientId'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client ID')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('LinuxDO Client ID')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                name='LinuxDOOAuthEnabled'
+                fields={[
+                  'LinuxDOClientId',
+                  'LinuxDOClientSecret',
+                  'LinuxDOMinimumTrustLevel',
+                ]}
+              >
+                <OAuthSetupGuide
+                  title={t('Setup guide')}
+                  description={t(
+                    'Set these values in the provider application before enabling login.'
+                  )}
+                  rows={[
+                    {
+                      label: t('Authorization callback URL'),
+                      value: linuxDOCallbackUrl,
+                      copyLabel: t('Copy callback URL'),
+                    },
+                  ]}
+                >
+                  <a
+                    href='https://connect.linux.do/'
+                    target='_blank'
+                    rel='noreferrer'
+                    className='text-primary inline-flex w-fit items-center gap-1 underline underline-offset-3 hover:no-underline'
+                  >
+                    {t('Manage your LinuxDO OAuth app')}
+                    <ExternalLink className='size-3' aria-hidden='true' />
+                  </a>
+                </OAuthSetupGuide>
 
-              <FormField
-                control={form.control}
-                name='LinuxDOClientSecret'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Client Secret')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='password'
-                        placeholder={t('LinuxDO Client Secret')}
-                        autoComplete='new-password'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='LinuxDOClientId'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client ID')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('LinuxDO Client ID')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name='LinuxDOMinimumTrustLevel'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Minimum Trust Level')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder='0'
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Minimum LinuxDO trust level required')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='LinuxDOClientSecret'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Client Secret')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='password'
+                          placeholder={t('LinuxDO Client Secret')}
+                          autoComplete='new-password'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='LinuxDOMinimumTrustLevel'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Minimum Trust Level')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='0'
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Minimum LinuxDO trust level required')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsWhenOn>
             </TabsContent>
 
             <TabsContent value='wechat' className={oauthTabContentClassName}>
@@ -1152,72 +1230,88 @@ export function OAuthSection(props: OAuthSectionProps) {
                 )}
               />
 
-              <FormField
+              <SettingsWhenOn
                 control={form.control}
-                name='WeChatServerAddress'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Server Address')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('https://wechat-server.example.com')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                name='WeChatAuthEnabled'
+                fields={[
+                  'WeChatServerAddress',
+                  'WeChatServerToken',
+                  'WeChatAccountQRCodeImageURL',
+                ]}
+              >
+                <FormField
+                  control={form.control}
+                  name='WeChatServerAddress'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Server Address')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('https://wechat-server.example.com')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name='WeChatServerToken'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Server Token')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='password'
-                        placeholder={t('Server Token')}
-                        autoComplete='new-password'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='WeChatServerToken'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Server Token')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='password'
+                          placeholder={t('Server Token')}
+                          autoComplete='new-password'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name='WeChatAccountQRCodeImageURL'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('QR Code Image URL')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('https://example.com/qr-code.png')}
-                        autoComplete='off'
-                        value={field.value ?? ''}
-                        onChange={(event) => field.onChange(event.target.value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name='WeChatAccountQRCodeImageURL'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('QR Code Image URL')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('https://example.com/qr-code.png')}
+                          autoComplete='off'
+                          value={field.value ?? ''}
+                          onChange={(event) =>
+                            field.onChange(event.target.value)
+                          }
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SettingsWhenOn>
             </TabsContent>
           </Tabs>
         </SettingsSaveForm>

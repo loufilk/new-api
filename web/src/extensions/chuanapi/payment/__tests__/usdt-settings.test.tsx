@@ -78,13 +78,16 @@ describe('administrator USDT recharge settings', () => {
     const form = await settings()
     expect(trigger()).toHaveAttribute('aria-expanded', 'true')
     expect(get).toHaveBeenCalledWith('/api/option/usdt', expect.any(Object))
-    expect(
-      within(form).getByRole('switch', { name: 'Enable USDT recharge' })
-    ).not.toBeChecked()
+    const toggle = within(form).getByRole('switch', {
+      name: 'Enable USDT recharge',
+    })
+    expect(toggle).not.toBeChecked()
+    expect(within(form).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(saveBar()).not.toBeInTheDocument()
+    await user.click(toggle)
     expect(
       within(form).getByRole('textbox', { name: 'USDT-BSC bonus (%)' })
     ).toHaveValue('0.00')
-    expect(saveBar()).not.toBeInTheDocument()
     expect(form.querySelector('input[type="password"]')).toBeNull()
   })
 
@@ -149,6 +152,9 @@ describe('administrator USDT recharge settings', () => {
       const put = vi.spyOn(api, 'put')
       await user.click(trigger())
       const form = within(await settings())
+      await user.click(
+        form.getByRole('switch', { name: 'Enable USDT recharge' })
+      )
       const input = form.getByRole('textbox', { name: label })
       await user.clear(input)
       await user.type(input, value)
@@ -179,6 +185,8 @@ describe('administrator USDT recharge settings', () => {
     })
     await user.click(trigger())
     const form = within(await settings())
+    await user.click(form.getByRole('switch', { name: 'Enable USDT recharge' }))
+    await user.click(form.getByRole('switch', { name: 'USDT-BSC' }))
     const minimum = form.getByRole('textbox', {
       name: 'Minimum recharge (CNY)',
     })

@@ -154,3 +154,18 @@ it('points at the setting that hides the one searched for', async () => {
   )
   expectFound('Email sending method')
 })
+
+it('points at the switch while the setting itself is hidden', async () => {
+  const { go } = await visit(
+    { name: 'Retention days', shownBy: 'Collect metrics' },
+    <>
+      <Field name='Collect metrics' />
+      <Field name='SMTP Host' />
+    </>
+  )
+  expectFound('Collect metrics')
+
+  // The switch can hide the whole tab as well.
+  await go({ name: 'API key', inside: 'Creem', shownBy: 'SMTP Host' })
+  expectFound('SMTP Host')
+})

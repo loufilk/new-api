@@ -325,6 +325,8 @@
     "Do not include API keys. Submitted applications cannot be edited. Review the details before submitting.": "Không điền khóa API. Đơn đã gửi không sửa được. Hãy kiểm tra trước khi gửi.",
     "Partner applications are currently closed. You can still view your submissions.": "Hiện không nhận đơn. Bạn vẫn xem được đơn đã gửi.",
     "An application is already awaiting review. You can follow its status below.": "Đã có một đơn đang chờ. Xem trạng thái bên dưới.",
-    "Unable to verify whether an application is already pending. Retry before submitting.": "Không kiểm tra được đơn đang chờ. Hãy thử lại trước khi gửi."
+    "Unable to verify whether an application is already pending. Retry before submitting.": "Không kiểm tra được đơn đang chờ. Hãy thử lại trước khi gửi.",
+    "{{count}} invoice applications are waiting for review": "{{count}} yêu cầu xuất hóa đơn đang chờ duyệt",
+    "{{count}} partner applications are waiting for review": "{{count}} đơn đăng ký đối tác đang chờ duyệt"
   }
 }

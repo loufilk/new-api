@@ -29,19 +29,14 @@ function source(relativePath: string): string {
 }
 
 describe('ChuanAPI wallet surface contract', () => {
-  test('wallet page composes supported funding surfaces and the shared referral panel', () => {
+  test('wallet page composes supported funding surfaces and leaves rewards to their own page', () => {
     const wallet = source('index.tsx')
-    const required = [
-      'WalletStatsCard',
-      'RechargeFormCard',
-      'ReferralPanel',
-      'LedgerTable',
-    ]
+    const required = ['WalletStatsCard', 'RechargeFormCard', 'LedgerTable']
     for (const component of required) {
       expect(wallet).toMatch(new RegExp(`<${component}`))
     }
     expect(wallet).not.toMatch(
-      /WalletAccountsCard|RedemptionCard|SubscriptionPlansCard|BillingHistoryDialog|ReferralRewardsCard|ReferralHistoryCard/
+      /ReferralPanel|WalletAccountsCard|RedemptionCard|SubscriptionPlansCard|BillingHistoryDialog|ReferralRewardsCard|ReferralHistoryCard/
     )
   })
 
@@ -49,23 +44,6 @@ describe('ChuanAPI wallet surface contract', () => {
     const form = source('components/recharge-form-card.tsx')
     expect(form).toMatch(/topupInfo\?\.enable_redemption === true/)
     expect(form).not.toMatch(/enable_redemption !== false/)
-  })
-
-  test('wallet summary combines bonus and reward with a scope hint', () => {
-    const stats = source('components/wallet-stats-card.tsx')
-    for (const label of [
-      'Paid Balance',
-      'Bonus Balance',
-      'Total Usage',
-      'API Requests',
-    ]) {
-      expect(stats).toContain(`t('${label}')`)
-    }
-    expect(stats).toMatch(/summary\?\.reward/)
-    expect(stats).toContain(
-      "'Signup bonus applies to eligible models; invitation rewards apply to all models'"
-    )
-    expect(stats).not.toMatch(/t\('(Current Balance|Total Balance)'\)/)
   })
 
   test('ledger filters expose paid, bonus, and reward but never affiliate', () => {

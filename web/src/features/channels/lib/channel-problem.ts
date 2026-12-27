@@ -30,7 +30,7 @@ const NO_CREDIT =
 const BAD_KEY =
   /unauthori[sz]ed|authentication|invalid.{0,20}(key|token)|(key|token).{0,20}(invalid|expired|revoked)|\b401\b|密钥|令牌/i
 
-function disabledReason(channel: Channel): string {
+export function channelDisabledReason(channel: Channel): string {
   try {
     const info: unknown = JSON.parse(channel.other_info || '{}')
     if (info && typeof info === 'object' && 'status_reason' in info) {
@@ -47,7 +47,7 @@ function disabledReason(channel: Channel): string {
  */
 export function channelProblem(channel: Channel): ChannelProblem | null {
   if (channel.status === 3) {
-    const reason = disabledReason(channel)
+    const reason = channelDisabledReason(channel)
     if (NO_CREDIT.test(reason)) return 'no_credit'
     if (BAD_KEY.test(reason)) return 'bad_key'
   }

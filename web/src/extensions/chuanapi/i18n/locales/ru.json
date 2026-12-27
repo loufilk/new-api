@@ -325,6 +325,8 @@
     "Do not include API keys. Submitted applications cannot be edited. Review the details before submitting.": "Не указывайте ключи API. После отправки изменить заявку нельзя. Проверьте данные.",
     "Partner applications are currently closed. You can still view your submissions.": "Приём заявок закрыт. Свои заявки можно посмотреть.",
     "An application is already awaiting review. You can follow its status below.": "Одна заявка уже ждёт рассмотрения. Её статус ниже.",
-    "Unable to verify whether an application is already pending. Retry before submitting.": "Не удалось проверить, есть ли заявка на рассмотрении. Повторите попытку."
+    "Unable to verify whether an application is already pending. Retry before submitting.": "Не удалось проверить, есть ли заявка на рассмотрении. Повторите попытку.",
+    "{{count}} invoice applications are waiting for review": "Ожидают проверки заявки на счёт: {{count}}",
+    "{{count}} partner applications are waiting for review": "Ожидают проверки заявки партнёров: {{count}}"
   }
 }

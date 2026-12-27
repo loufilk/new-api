@@ -17,13 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useWatch, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
-import { JsonCodeEditor } from '@/components/json-code-editor'
 import {
   Form,
   FormControl,
@@ -45,47 +44,23 @@ import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
 import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { LinesField, SafetyLevelFields } from './json-fields/fields'
 import {
-  formatJsonForTextarea,
-  normalizeJsonString,
-  validateGeminiVersionOverrides,
-  validateJsonString,
-} from './utils'
+  geminiVersionsFormat,
+  jsonSetting,
+  linesFormat,
+  safetyFormat,
+  storedJson,
+} from './json-fields/formats'
+import { JsonField } from './json-fields/json-field'
+import { GeminiVersionRows } from './json-fields/model-rows'
+import { formatJsonForTextarea } from './utils'
 
 const schema = z.object({
   gemini: z.object({
-    safety_settings: z.string().superRefine((value, ctx) => {
-      const result = validateJsonString(value)
-      if (!result.valid) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: result.message || 'Invalid JSON',
-        })
-      }
-    }),
-    version_settings: z.string().superRefine((value, ctx) => {
-      const result = validateGeminiVersionOverrides(value)
-      if (!result.valid) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: result.message || 'Invalid JSON',
-        })
-      }
-    }),
-    supported_imagine_models: z.string().superRefine((value, ctx) => {
-      const result = validateJsonString(value, {
-        predicate: (parsed) =>
-          Array.isArray(parsed) &&
-          parsed.every((item) => typeof item === 'string'),
-        predicateMessage: 'Expected a JSON array of model identifiers',
-      })
-      if (!result.valid) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: result.message || 'Invalid JSON array',
-        })
-      }
-    }),
+    safety_settings: jsonSetting(safetyFormat),
+    version_settings: jsonSetting(geminiVersionsFormat),
+    supported_imagine_models: jsonSetting(linesFormat),
     thinking_adapter_enabled: z.boolean(),
     thinking_adapter_budget_tokens_percentage: z.coerce
       .number()
@@ -117,14 +92,17 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
   const normalizedDefaultsRef = useRef<FlatGeminiSettings>({
-    'gemini.safety_settings': normalizeJsonString(
-      defaultValues.gemini.safety_settings
+    'gemini.safety_settings': storedJson(
+      defaultValues.gemini.safety_settings,
+      '{}'
     ),
-    'gemini.version_settings': normalizeJsonString(
-      defaultValues.gemini.version_settings
+    'gemini.version_settings': storedJson(
+      defaultValues.gemini.version_settings,
+      '{}'
     ),
-    'gemini.supported_imagine_models': normalizeJsonString(
-      defaultValues.gemini.supported_imagine_models
+    'gemini.supported_imagine_models': storedJson(
+      defaultValues.gemini.supported_imagine_models,
+      '[]'
     ),
     'gemini.thinking_adapter_enabled':
       defaultValues.gemini.thinking_adapter_enabled,
@@ -167,14 +145,17 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
 
   useEffect(() => {
     normalizedDefaultsRef.current = {
-      'gemini.safety_settings': normalizeJsonString(
-        defaultValues.gemini.safety_settings
+      'gemini.safety_settings': storedJson(
+        defaultValues.gemini.safety_settings,
+        '{}'
       ),
-      'gemini.version_settings': normalizeJsonString(
-        defaultValues.gemini.version_settings
+      'gemini.version_settings': storedJson(
+        defaultValues.gemini.version_settings,
+        '{}'
       ),
-      'gemini.supported_imagine_models': normalizeJsonString(
-        defaultValues.gemini.supported_imagine_models
+      'gemini.supported_imagine_models': storedJson(
+        defaultValues.gemini.supported_imagine_models,
+        '[]'
       ),
       'gemini.thinking_adapter_enabled':
         defaultValues.gemini.thinking_adapter_enabled,
@@ -197,14 +178,14 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
 
   const onSubmit = async (values: GeminiSettingsFormValues) => {
     const normalized: FlatGeminiSettings = {
-      'gemini.safety_settings': normalizeJsonString(
-        values.gemini.safety_settings
+      'gemini.safety_settings': storedJson(values.gemini.safety_settings, '{}'),
+      'gemini.version_settings': storedJson(
+        values.gemini.version_settings,
+        '{}'
       ),
-      'gemini.version_settings': normalizeJsonString(
-        values.gemini.version_settings
-      ),
-      'gemini.supported_imagine_models': normalizeJsonString(
-        values.gemini.supported_imagine_models
+      'gemini.supported_imagine_models': storedJson(
+        values.gemini.supported_imagine_models,
+        '[]'
       ),
       'gemini.thinking_adapter_enabled': values.gemini.thinking_adapter_enabled,
       'gemini.thinking_adapter_budget_tokens_percentage':
@@ -232,101 +213,48 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
     }
   }
 
-  const imaginePlaceholder = useMemo(
-    () => JSON.stringify(['gemini-2.0-flash-exp-image-generation'], null, 2),
-    []
-  )
-
   return (
     <SettingsSection title={t('Gemini')}>
       <Form {...form}>
         <SettingsSaveForm form={form} onSubmit={onSubmit}>
-          <FormField
+          <JsonField
             control={form.control}
             name='gemini.safety_settings'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Safety Settings')}</FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={field.onChange}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    aria-invalid={Boolean(
-                      form.formState.errors.gemini?.safety_settings
-                    )}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Provide per-category safety overrides as JSON. Use `default` for fallback values.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+            format={safetyFormat}
+            label={t('Safety Settings')}
+            description={t(
+              'How strictly Gemini blocks requests and answers in each category.'
             )}
-          />
+          >
+            {(editor) => <SafetyLevelFields {...editor} />}
+          </JsonField>
 
-          <FormField
+          <JsonField
             control={form.control}
             name='gemini.version_settings'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Version Overrides')}</FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={field.onChange}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    aria-invalid={Boolean(
-                      form.formState.errors.gemini?.version_settings
-                    )}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Map model identifiers to Gemini API versions. A `default` entry applies when no specific match is found.'
-                  )}{' '}
-                  <code>v1</code>, <code>v1beta</code>, <code>v1alpha</code>
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            format={geminiVersionsFormat}
+            label={t('Version Overrides')}
+            description={t('The version of the Gemini API each model uses.')}
+          >
+            {(editor) => <GeminiVersionRows {...editor} />}
+          </JsonField>
 
-          <FormField
+          <JsonField
             control={form.control}
             name='gemini.supported_imagine_models'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Supported Imagine Models')}</FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={field.onChange}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    placeholder={imaginePlaceholder}
-                    heightClassName='h-40 min-h-40 max-h-40'
-                    aria-invalid={Boolean(
-                      form.formState.errors.gemini?.supported_imagine_models
-                    )}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Accepts a JSON array of model identifiers that support the Imagine API.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+            format={linesFormat}
+            label={t('Supported Imagine Models')}
+            description={t(
+              'Models that can answer with images. One full model name per line.'
             )}
-          />
+          >
+            {(editor) => (
+              <LinesField
+                {...editor}
+                placeholder='gemini-2.0-flash-exp-image-generation'
+              />
+            )}
+          </JsonField>
 
           <SettingsControlGroup>
             <FormField

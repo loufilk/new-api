@@ -289,8 +289,8 @@ it('keeps binding options available for rule overrides regardless of the global 
       name: 'Enable session affinity',
     })
   )
-  expect(update).toHaveAttribute('aria-disabled', 'true')
-  expect(keep).toHaveAttribute('aria-disabled', 'true')
+  expect(children).not.toBeInTheDocument()
+  expect(keep).not.toBeInTheDocument()
   await userEvent.click(
     screen.getByRole('switch', {
       name: 'Enable session affinity',

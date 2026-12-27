@@ -40,8 +40,10 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { inSaveOrder } from '../utils/save-order'
 
 const basicAuthSchema = z.object({
   PasswordLoginEnabled: z.boolean(),
@@ -100,7 +102,7 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
       }
     })
 
-    for (const update of updates) {
+    for (const update of inSaveOrder(updates, ({ value }) => value)) {
       await updateOption.mutateAsync(update)
     }
   }
@@ -235,28 +237,34 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             )}
           />
 
-          <FormField
+          <SettingsWhenOn
             control={form.control}
-            name='EmailDomainWhitelist'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Email Domain Whitelist')}</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder='example.com&#10;company.com'
-                    rows={4}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'One domain per line (only used when domain restriction is enabled)'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            name='EmailDomainRestrictionEnabled'
+            fields={['EmailDomainWhitelist']}
+          >
+            <FormField
+              control={form.control}
+              name='EmailDomainWhitelist'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Email Domain Whitelist')}</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder='example.com&#10;company.com'
+                      rows={4}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'One domain per line (only used when domain restriction is enabled)'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
     </SettingsSection>

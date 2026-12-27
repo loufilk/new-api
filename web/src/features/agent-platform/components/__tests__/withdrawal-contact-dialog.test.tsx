@@ -16,13 +16,33 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen } from '@testing-library/react'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+  type AnyRouter,
+} from '@tanstack/react-router'
+import { render as renderBare, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactElement } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { WithdrawalContactDialog } from '../withdrawal-contact-dialog'
+
+let router: AnyRouter
+
+function render(dialog: ReactElement) {
+  router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/wallet'] }),
+  })
+  return renderBare(
+    <RouterContextProvider router={router}>{dialog}</RouterContextProvider>
+  )
+}
 
 beforeEach(() => {
   useSystemConfigStore.getState().setConfig({
@@ -51,7 +71,7 @@ test('contact summary separates income sources and explains the common withdrawa
   expect(screen.getByText('$20')).toBeVisible()
   expect(screen.getByText('$50')).toBeVisible()
   expect(
-    screen.getByRole('link', { name: 'Contact customer support' })
+    screen.getByRole('link', { name: 'Write a withdrawal request' })
   ).toHaveAttribute('href', '/support')
   const copyButton = screen.getByRole('button', {
     name: 'Copy withdrawal summary',
@@ -119,4 +139,49 @@ test('payment recovery does not reduce independent referral income', () => {
   expect(screen.getByText('$0')).toBeVisible()
   expect(screen.getAllByText('$30')).toHaveLength(2)
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('a withdrawal request starts as a ticket support can find in any language', async () => {
+  const user = userEvent.setup()
+  render(
+    <WithdrawalContactDialog
+      userId={42}
+      referralQuota={15_000_000}
+      paymentQuota={10_000_000}
+      onClose={vi.fn()}
+    />
+  )
+  await user.click(
+    screen.getByRole('link', { name: 'Write a withdrawal request' })
+  )
+  await waitFor(() => expect(router.latestLocation.pathname).toBe('/support'))
+  const draft = router.latestLocation.state.supportTicketDraft
+  expect(draft).toMatchObject({
+    category: 'billing',
+    subject: 'Withdrawal request #withdrawal',
+  })
+  expect(draft?.message).toContain('Combined amount available: $50')
+  // The balance stays out of the address.
+  expect(router.latestLocation.href).toBe('/support')
+})
+
+test('below the minimum it offers support without filing a withdrawal request', async () => {
+  const user = userEvent.setup()
+  render(
+    <WithdrawalContactDialog
+      userId={42}
+      referralQuota={5_000_000}
+      paymentQuota={0}
+      onClose={vi.fn()}
+    />
+  )
+  expect(screen.getByRole('status')).toHaveTextContent('$20')
+  expect(
+    screen.queryByRole('link', { name: 'Write a withdrawal request' })
+  ).not.toBeInTheDocument()
+  await user.click(
+    screen.getByRole('link', { name: 'Contact customer support' })
+  )
+  await waitFor(() => expect(router.latestLocation.pathname).toBe('/support'))
+  expect(router.latestLocation.state.supportTicketDraft).toBeUndefined()
 })

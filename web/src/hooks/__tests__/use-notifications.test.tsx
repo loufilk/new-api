@@ -78,7 +78,6 @@ describe('automatic notification popup', () => {
       wrapper,
     })
     await waitFor(() => expect(first.result.current.popoverOpen).toBe(true))
-    act(() => first.result.current.openPopover('announcements'))
     await waitFor(() => expect(first.result.current.unreadCount).toBe(0))
     first.unmount()
 
@@ -139,7 +138,7 @@ describe('use notifications announcements', () => {
     })
 
     const before = result.current.announcements
-    act(() => result.current.openPopover('announcements'))
+    act(() => result.current.openPopover())
 
     await waitFor(() => {
       expect(result.current.unreadAnnouncementsCount).toBe(0)
@@ -151,7 +150,7 @@ describe('use notifications announcements', () => {
     const { rerender, result } = renderHook(() => useNotifications(), {
       wrapper,
     })
-    act(() => result.current.openPopover('announcements'))
+    act(() => result.current.openPopover())
     await waitFor(() => expect(result.current.unreadAnnouncementsCount).toBe(0))
     act(() => result.current.closePopover())
 
@@ -161,7 +160,7 @@ describe('use notifications announcements', () => {
     ]
     rerender()
     expect(result.current.unreadAnnouncementsCount).toBe(1)
-    act(() => result.current.openPopover('announcements'))
+    act(() => result.current.openPopover())
     await waitFor(() => expect(result.current.unreadAnnouncementsCount).toBe(0))
     act(() => result.current.closePopover())
 
@@ -218,6 +217,6 @@ describe('use notifications announcements', () => {
     ]
     rerender()
     await waitFor(() => expect(result.current.popoverOpen).toBe(true))
-    expect(result.current.activeTab).toBe('announcements')
+    expect(result.current.startAtUnread).toBe(true)
   })
 })

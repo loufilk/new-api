@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 
 import { AnnouncementDetailModal } from '@/features/dashboard/components/overview/announcement-detail-dialog'
@@ -48,39 +48,38 @@ afterAll(() => {
 const source =
   'Before\n\n![Schedule](https://images.example.test/a.png)\n\nAfter'
 
-test.each(['notice', 'announcements'] as const)(
-  'notification %s tab applies the same safe image presentation',
-  async (tab) => {
-    render(
-      <NotificationPopover
-        open
-        onOpenChange={vi.fn()}
-        unreadCount={1}
-        activeTab={tab}
-        onTabChange={vi.fn()}
-        notice={source}
-        announcements={[
-          {
-            id: 1,
-            content: source,
-            extra: '![Note](https://images.example.test/note.png)',
-          },
-        ]}
-        loading={false}
-        onCloseToday={vi.fn()}
-      />
-    )
-    const image = await screen.findByRole('img', { name: 'Schedule' })
+test('the announcement window shows images of all announcements safely', async () => {
+  render(
+    <NotificationPopover
+      open
+      onOpenChange={vi.fn()}
+      unreadCount={1}
+      startAtUnread={false}
+      notice={source}
+      announcements={[
+        {
+          id: 1,
+          content: source,
+          extra: '![Note](https://images.example.test/note.png)',
+        },
+      ]}
+      loading={false}
+      onCloseToday={vi.fn()}
+    />
+  )
+  await waitFor(() =>
+    expect(screen.getAllByRole('img', { name: 'Schedule' })).toHaveLength(2)
+  )
+  const images = screen.getAllByRole('img', { name: 'Schedule' })
+  for (const image of images) {
     expect(image).toHaveAttribute('referrerpolicy', 'no-referrer')
     expect(image).toHaveClass('max-w-full', 'h-auto')
-    if (tab === 'announcements') {
-      expect(screen.getByRole('img', { name: 'Note' })).toHaveAttribute(
-        'referrerpolicy',
-        'no-referrer'
-      )
-    }
   }
-)
+  expect(await screen.findByRole('img', { name: 'Note' })).toHaveAttribute(
+    'referrerpolicy',
+    'no-referrer'
+  )
+})
 
 test('dashboard detail renders both announcement and extra image content safely', async () => {
   render(

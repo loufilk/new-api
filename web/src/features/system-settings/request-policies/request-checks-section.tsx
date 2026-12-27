@@ -42,6 +42,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { useResetForm } from '../hooks/use-reset-form'
 import {
   sensitiveExemptGroupsSchema,
@@ -73,13 +74,9 @@ export function RequestChecksSection({
   })
 
   useResetForm(form, defaultValues)
-  const [checksEnabled, promptEnabled, sensitiveWords] = useWatch({
+  const [promptEnabled, sensitiveWords] = useWatch({
     control: form.control,
-    name: [
-      'CheckSensitiveEnabled',
-      'CheckSensitiveOnPromptEnabled',
-      'SensitiveWords',
-    ],
+    name: ['CheckSensitiveOnPromptEnabled', 'SensitiveWords'],
   })
 
   const onSubmit = async (values: SensitiveFormValues) => {
@@ -115,17 +112,6 @@ export function RequestChecksSection({
       </p>
       <Form {...form}>
         <SettingsSaveForm form={form} onSubmit={onSubmit}>
-          <Alert>
-            <AlertDescription>
-              {checksEnabled && promptEnabled && sensitiveWords?.trim()
-                ? t(
-                    'Prompt text filtering is active with the current form values.'
-                  )
-                : t(
-                    'Prompt text filtering needs both switches enabled and a non-empty keyword list.'
-                  )}
-            </AlertDescription>
-          </Alert>
           <SettingsControlGroup>
             <FormField
               control={form.control}
@@ -150,82 +136,105 @@ export function RequestChecksSection({
               )}
             />
 
-            <SettingsControlChildren>
-              <FormField
-                control={form.control}
-                name='CheckSensitiveOnPromptEnabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Inspect user prompts')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'When enabled, prompts are scanned before reaching upstream models.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        disabled={!checksEnabled}
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
-                )}
-              />
-            </SettingsControlChildren>
+            <SettingsWhenOn
+              control={form.control}
+              name='CheckSensitiveEnabled'
+              fields={['CheckSensitiveOnPromptEnabled']}
+            >
+              <SettingsControlChildren>
+                <FormField
+                  control={form.control}
+                  name='CheckSensitiveOnPromptEnabled'
+                  render={({ field }) => (
+                    <SettingsSwitchItem>
+                      <SettingsSwitchContent>
+                        <FormLabel>{t('Inspect user prompts')}</FormLabel>
+                        <FormDescription>
+                          {t(
+                            'When enabled, prompts are scanned before reaching upstream models.'
+                          )}
+                        </FormDescription>
+                      </SettingsSwitchContent>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </SettingsSwitchItem>
+                  )}
+                />
+              </SettingsControlChildren>
+            </SettingsWhenOn>
           </SettingsControlGroup>
 
-          <FormField
+          <SettingsWhenOn
             control={form.control}
-            name='SensitiveCheckExemptGroups'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t('Groups exempt from local keyword checks')}
-                </FormLabel>
-                <FormControl>
-                  <Textarea
-                    rows={4}
-                    placeholder={t(
-                      'Enter one exact group name per line, for example 破甲'
+            name='CheckSensitiveEnabled'
+            fields={['SensitiveCheckExemptGroups', 'SensitiveWords']}
+          >
+            <Alert>
+              <AlertDescription>
+                {promptEnabled && sensitiveWords?.trim()
+                  ? t(
+                      'Prompt text filtering is active with the current form values.'
+                    )
+                  : t(
+                      'Prompt text filtering needs both switches enabled and a non-empty keyword list.'
                     )}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Empty by default. Only the authorized group actually selected for each attempt is exempt. Auto retries into other groups are checked. This does not disable upstream provider moderation.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+              </AlertDescription>
+            </Alert>
 
-          <FormField
-            control={form.control}
-            name='SensitiveWords'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Blocked keywords')}</FormLabel>
-                <FormControl>
-                  <Textarea
-                    rows={12}
-                    placeholder={t('Enter one keyword per line')}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Each line represents one keyword. Leave blank to disable the list but keep the switch states.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <FormField
+              control={form.control}
+              name='SensitiveCheckExemptGroups'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {t('Groups exempt from local keyword checks')}
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      rows={4}
+                      placeholder={t(
+                        'Enter one exact group name per line, for example 破甲'
+                      )}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Empty by default. Only the authorized group actually selected for each attempt is exempt. Auto retries into other groups are checked. This does not disable upstream provider moderation.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='SensitiveWords'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Blocked keywords')}</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      rows={12}
+                      placeholder={t('Enter one keyword per line')}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Each line represents one keyword. Leave blank to disable the list but keep the switch states.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
     </SettingsSection>

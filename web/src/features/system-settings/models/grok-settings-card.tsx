@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useRef } from 'react'
-import { useWatch, useForm } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -41,6 +41,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { syncSettingsFormDefaults } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
@@ -135,11 +136,6 @@ export function GrokSettingsCard(props: Props) {
     form.reset(buildFormDefaults(normalized))
   }
 
-  const enabled = useWatch({
-    control: form.control,
-    name: 'grok.violation_deduction_enabled',
-  })
-
   return (
     <SettingsSection title={t('Grok Settings')}>
       <Form {...form}>
@@ -175,30 +171,35 @@ export function GrokSettingsCard(props: Props) {
             )}
           />
 
-          <FormField
+          <SettingsWhenOn
             control={form.control}
-            name='grok.violation_deduction_amount'
-            render={({ field }) => (
-              <FormItem className='max-w-xs'>
-                <FormLabel>{t('Violation deduction amount')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='number'
-                    step={0.01}
-                    min={0}
-                    {...safeNumberFieldProps(field)}
-                    disabled={!enabled}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Base amount. Actual deduction = base amount × system group rate.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            name='grok.violation_deduction_enabled'
+            fields={['grok.violation_deduction_amount']}
+          >
+            <FormField
+              control={form.control}
+              name='grok.violation_deduction_amount'
+              render={({ field }) => (
+                <FormItem className='max-w-xs'>
+                  <FormLabel>{t('Violation deduction amount')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='number'
+                      step={0.01}
+                      min={0}
+                      {...safeNumberFieldProps(field)}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Base amount. Actual deduction = base amount × system group rate.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
     </SettingsSection>

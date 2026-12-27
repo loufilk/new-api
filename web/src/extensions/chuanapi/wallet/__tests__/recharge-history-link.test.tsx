@@ -23,6 +23,7 @@ import {
   createRoute,
   createRouter,
   Outlet,
+  RouterContextProvider,
   RouterProvider,
 } from '@tanstack/react-router'
 import {
@@ -160,10 +161,16 @@ test('a standalone wallet can dismiss an initially open history dialog without a
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
   render(
-    <QueryClientProvider client={client}>
-      <Wallet initialShowHistory />
-    </QueryClientProvider>
+    <RouterContextProvider router={router}>
+      <QueryClientProvider client={client}>
+        <Wallet initialShowHistory />
+      </QueryClientProvider>
+    </RouterContextProvider>
   )
   const dialog = await screen.findByRole('dialog', historyName)
   await userEvent

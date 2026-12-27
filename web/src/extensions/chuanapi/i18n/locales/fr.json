@@ -325,6 +325,8 @@
     "Do not include API keys. Submitted applications cannot be edited. Review the details before submitting.": "N’indiquez aucune clé API. Une candidature envoyée ne peut plus être modifiée. Vérifiez-la avant l’envoi.",
     "Partner applications are currently closed. You can still view your submissions.": "Les candidatures sont fermées. Vous pouvez toujours consulter les vôtres.",
     "An application is already awaiting review. You can follow its status below.": "Une candidature est déjà en attente. Suivez son statut ci-dessous.",
-    "Unable to verify whether an application is already pending. Retry before submitting.": "Impossible de vérifier si une candidature est déjà en attente. Réessayez avant l’envoi."
+    "Unable to verify whether an application is already pending. Retry before submitting.": "Impossible de vérifier si une candidature est déjà en attente. Réessayez avant l’envoi.",
+    "{{count}} invoice applications are waiting for review": "{{count}} demandes de facture à examiner",
+    "{{count}} partner applications are waiting for review": "{{count}} candidatures de partenaires à examiner"
   }
 }

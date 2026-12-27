@@ -59,10 +59,18 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
       'Docs',
       'About',
       'Model Square',
-      'Require login to view models',
       'Rankings',
-      'Require login to view rankings',
     ],
+  },
+  {
+    address: 'site/header-navigation',
+    shownBy: 'Rankings',
+    settings: ['Require login to view rankings'],
+  },
+  {
+    address: 'site/header-navigation',
+    shownBy: 'Model Square',
+    settings: ['Require login to view models'],
   },
   {
     address: 'site/sidebar-modules',
@@ -93,7 +101,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   },
   {
     address: 'content/announcements',
-    settings: ['Notice', 'Announcement content'],
+    settings: ['Pinned announcement', 'Announcement content'],
   },
   {
     address: 'operations/email',
@@ -102,9 +110,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
       'Low balance reminder',
       'Support email notifications',
       'Enable support email notifications',
-      'Administrator notification addresses',
-      'Trusted site origin',
     ],
+  },
+  {
+    address: 'operations/email',
+    shownBy: 'Enable support email notifications',
+    settings: ['Administrator notification addresses', 'Trusted site origin'],
   },
   {
     address: 'operations/email',
@@ -137,34 +148,64 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
       'Email Verification',
       'Email Domain Restriction',
       'Email Alias Restriction',
-      'Email Domain Whitelist',
       'Bot Protection',
       'Enable Turnstile',
-      'Site Key',
-      'Secret Key',
     ],
+  },
+  {
+    address: 'auth/basic-auth',
+    shownBy: 'Enable Turnstile',
+    settings: ['Site Key', 'Secret Key'],
+  },
+  {
+    address: 'auth/basic-auth',
+    shownBy: 'Email Domain Restriction',
+    settings: ['Email Domain Whitelist'],
   },
   { address: 'auth/oauth', settings: ['Custom OAuth'] },
   {
     address: 'auth/oauth',
     inside: 'Google',
-    settings: ['Enable Google OAuth', 'Client ID', 'Client Secret'],
+    settings: ['Enable Google OAuth'],
+  },
+  {
+    address: 'auth/oauth',
+    inside: 'Google',
+    shownBy: 'Enable Google OAuth',
+    settings: ['Client ID', 'Client Secret'],
   },
   {
     address: 'auth/oauth',
     inside: 'GitHub',
-    settings: ['Enable GitHub OAuth', 'Client ID', 'Client Secret'],
+    settings: ['Enable GitHub OAuth'],
+  },
+  {
+    address: 'auth/oauth',
+    inside: 'GitHub',
+    shownBy: 'Enable GitHub OAuth',
+    settings: ['Client ID', 'Client Secret'],
   },
   {
     address: 'auth/oauth',
     inside: 'Discord',
-    settings: ['Enable Discord OAuth', 'Client ID', 'Client Secret'],
+    settings: ['Enable Discord OAuth'],
+  },
+  {
+    address: 'auth/oauth',
+    inside: 'Discord',
+    shownBy: 'Enable Discord OAuth',
+    settings: ['Client ID', 'Client Secret'],
   },
   {
     address: 'auth/oauth',
     inside: 'OIDC',
+    settings: ['Enable OIDC'],
+  },
+  {
+    address: 'auth/oauth',
+    inside: 'OIDC',
+    shownBy: 'Enable OIDC',
     settings: [
-      'Enable OIDC',
       'OIDC Display Name',
       'Client ID',
       'Client Secret',
@@ -177,32 +218,44 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   {
     address: 'auth/oauth',
     inside: 'Telegram',
-    settings: ['Enable Telegram OAuth', 'Client ID', 'Client Secret'],
+    settings: ['Enable Telegram OAuth'],
+  },
+  {
+    address: 'auth/oauth',
+    inside: 'Telegram',
+    shownBy: 'Enable Telegram OAuth',
+    settings: ['Client ID', 'Client Secret'],
   },
   {
     address: 'auth/oauth',
     inside: 'LinuxDO',
-    settings: [
-      'Enable LinuxDO OAuth',
-      'Client ID',
-      'Client Secret',
-      'Minimum Trust Level',
-    ],
+    settings: ['Enable LinuxDO OAuth'],
+  },
+  {
+    address: 'auth/oauth',
+    inside: 'LinuxDO',
+    shownBy: 'Enable LinuxDO OAuth',
+    settings: ['Client ID', 'Client Secret', 'Minimum Trust Level'],
   },
   {
     address: 'auth/oauth',
     inside: 'WeChat',
-    settings: [
-      'Enable WeChat Auth',
-      'Server Address',
-      'Server Token',
-      'QR Code Image URL',
-    ],
+    settings: ['Enable WeChat Auth'],
+  },
+  {
+    address: 'auth/oauth',
+    inside: 'WeChat',
+    shownBy: 'Enable WeChat Auth',
+    settings: ['Server Address', 'Server Token', 'QR Code Image URL'],
   },
   {
     address: 'auth/passkey',
+    settings: ['Enable Passkey'],
+  },
+  {
+    address: 'auth/passkey',
+    shownBy: 'Enable Passkey',
     settings: [
-      'Enable Passkey',
       'Passkey display name',
       'Primary Passkey domain',
       'Compatible Passkey domains',
@@ -276,8 +329,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   {
     address: 'billing/payment',
     inside: 'Waffo',
+    settings: ['Enable Waffo'],
+  },
+  {
+    address: 'billing/payment',
+    inside: 'Waffo',
+    shownBy: 'Enable Waffo',
     settings: [
-      'Enable Waffo',
       'Sandbox mode',
       'API Key (Production)',
       'API Key (Sandbox)',
@@ -296,8 +354,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   {
     address: 'billing/payment',
     inside: 'USDT recharge',
+    settings: ['Enable USDT recharge'],
+  },
+  {
+    address: 'billing/payment',
+    inside: 'USDT recharge',
+    shownBy: 'Enable USDT recharge',
     settings: [
-      'Enable USDT recharge',
       'Minimum recharge (CNY)',
       'Maximum recharge (CNY)',
       'USDT networks',
@@ -321,8 +384,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   },
   {
     address: 'billing/new-user-benefit',
+    settings: ['Enable new user recharge benefit'],
+  },
+  {
+    address: 'billing/new-user-benefit',
+    shownBy: 'Enable new user recharge benefit',
     settings: [
-      'Enable new user recharge benefit',
       'Require a verified email',
       'Require human verification',
       'Limit orders per network',
@@ -343,7 +410,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   },
   {
     address: 'billing/invitation',
-    settings: ['Referral Rewards', 'Referral Reward Rate'],
+    settings: ['Referral Rewards'],
+  },
+  {
+    address: 'billing/invitation',
+    shownBy: 'Referral Rewards',
+    settings: ['Referral Reward Rate'],
   },
   {
     address: 'billing/quota',
@@ -358,8 +430,6 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
     address: 'request-policies/routing',
     settings: [
       'Enable session affinity',
-      'Update the session binding after a successful switch',
-      'Keep the session binding when the channel is unavailable',
       'Session rules',
       'Maximum retries',
       'Auto-retry status codes',
@@ -367,39 +437,67 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   },
   {
     address: 'request-policies/routing',
+    shownBy: 'Enable session affinity',
+    settings: [
+      'Update the session binding after a successful switch',
+      'Keep the session binding when the channel is unavailable',
+    ],
+  },
+  {
+    address: 'request-policies/routing',
     inside: 'Affinity cache settings',
+    shownBy: 'Enable session affinity',
     settings: ['Maximum cached sessions', 'Default session lifetime (seconds)'],
   },
   {
     address: 'request-policies/health',
     settings: [
       'Scheduled channel tests',
-      'Channel test mode',
-      'Test interval (minutes)',
       'Channel test concurrency',
       'Re-enable on success',
       'Disable on failure',
+    ],
+  },
+  {
+    address: 'request-policies/health',
+    shownBy: 'Disable on failure',
+    settings: [
       'Health check timeout threshold (seconds)',
       'Auto-disable status codes',
       'Failure keywords',
     ],
   },
   {
+    address: 'request-policies/health',
+    shownBy: 'Scheduled channel tests',
+    settings: ['Channel test mode', 'Test interval (minutes)'],
+  },
+  {
     address: 'security/rate-limit',
     settings: [
       'Enable rate limiting',
-      'Limit period',
-      'Max requests per period',
-      'Max successful requests',
-      'Group-based rate limits',
       'Token Limits',
       'Maximum tokens per user',
     ],
   },
   {
-    address: 'request-policies/filtering',
+    address: 'security/rate-limit',
+    shownBy: 'Enable rate limiting',
     settings: [
-      'Enable filtering',
+      'Limit period',
+      'Max requests per period',
+      'Max successful requests',
+      'Group-based rate limits',
+    ],
+  },
+  {
+    address: 'request-policies/filtering',
+    settings: ['Enable filtering'],
+  },
+  {
+    address: 'request-policies/filtering',
+    shownBy: 'Enable filtering',
+    settings: [
       'Inspect user prompts',
       'Groups exempt from local keyword checks',
       'Blocked keywords',
@@ -412,10 +510,20 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
       'Pass the request body through on every channel',
       'Models that skip thinking suffix processing',
       'ChatCompletions -> Responses Compatibility',
-      'Policy JSON',
+      'Conversion rule',
+      'Convert chat requests',
       'Keep-alive Ping',
-      'Ping Interval (seconds)',
     ],
+  },
+  {
+    address: 'models/global',
+    shownBy: 'Convert chat requests',
+    settings: ['Channels to convert', 'Models to convert'],
+  },
+  {
+    address: 'models/global',
+    shownBy: 'Keep-alive Ping',
+    settings: ['Ping Interval (seconds)'],
   },
   {
     address: 'models/claude',
@@ -440,7 +548,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   },
   {
     address: 'models/grok',
-    settings: ['Enable violation deduction', 'Violation deduction amount'],
+    settings: ['Enable violation deduction'],
+  },
+  {
+    address: 'models/grok',
+    shownBy: 'Enable violation deduction',
+    settings: ['Violation deduction amount'],
   },
   {
     address: 'operations/logs',
@@ -460,15 +573,24 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   {
     address: 'operations/statistics',
     settings: [
-      'Enable Data Dashboard',
-      'Refresh interval (minutes)',
-      'Default time granularity',
+      'Enable dashboard',
       'Model performance metrics',
       'Enable model performance metrics',
+    ],
+  },
+  {
+    address: 'operations/statistics',
+    shownBy: 'Enable model performance metrics',
+    settings: [
       'Flush interval (minutes)',
       'Aggregation bucket',
       'Retention days',
     ],
+  },
+  {
+    address: 'operations/statistics',
+    shownBy: 'Enable dashboard',
+    settings: ['Refresh interval (minutes)', 'Default time granularity'],
   },
   {
     address: 'auth/canvas',
@@ -478,9 +600,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
       'Canvas API key name',
       'Shared secret',
       'Also create a text API key',
-      'Text API key name',
-      'Text models',
     ],
+  },
+  {
+    address: 'auth/canvas',
+    shownBy: 'Also create a text API key',
+    settings: ['Text API key name', 'Text models'],
   },
   {
     address: 'auth/canvas',
@@ -504,11 +629,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   },
   {
     address: 'operations/performance',
+    settings: ['Enable Disk Cache', 'Enable Performance Monitoring'],
+  },
+  {
+    address: 'operations/performance',
+    shownBy: 'Enable Performance Monitoring',
     settings: [
-      'Enable Disk Cache',
-      'Disk Cache Threshold (MB)',
-      'Max Disk Cache Size (MB)',
-      'Enable Performance Monitoring',
       'CPU Threshold (%)',
       'Memory Threshold (%)',
       'Disk Threshold (%)',
@@ -517,16 +643,29 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchGroup[] = [
   {
     address: 'operations/performance',
     shownBy: 'Enable Disk Cache',
-    settings: ['Cache Directory'],
+    settings: [
+      'Disk Cache Threshold (MB)',
+      'Max Disk Cache Size (MB)',
+      'Cache Directory',
+    ],
   },
   {
     address: 'operations/worker',
-    settings: ['Worker URL', 'Worker Access Key', 'Allow HTTP image requests'],
+    settings: ['Worker URL'],
+  },
+  {
+    address: 'operations/worker',
+    shownBy: 'Worker URL',
+    settings: ['Worker Access Key', 'Allow HTTP image requests'],
   },
   {
     address: 'security/ssrf',
+    settings: ['Enable SSRF Protection'],
+  },
+  {
+    address: 'security/ssrf',
+    shownBy: 'Enable SSRF Protection',
     settings: [
-      'Enable SSRF Protection',
       'Allow Private IPs',
       'Domain Filter Mode',
       'Domain',

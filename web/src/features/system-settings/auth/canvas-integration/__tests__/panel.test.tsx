@@ -314,10 +314,11 @@ test('turning the text key off allows an empty model list', async () => {
   }))
   const { user } = renderPanel()
   const models = await screen.findByLabelText('Text models')
+  await user.clear(models)
   await user.click(
     screen.getByRole('switch', { name: 'Also create a text API key' })
   )
-  await user.clear(models)
+  expect(models).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Save/ }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   expect(put).toHaveBeenCalledWith(

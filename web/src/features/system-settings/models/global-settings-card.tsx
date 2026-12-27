@@ -17,15 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
-import { JsonCodeEditor } from '@/components/json-code-editor'
 import { StatusBadge } from '@/components/status-badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
@@ -45,54 +43,25 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsSaveForm } from '../components/settings-save'
 import { SettingsSection } from '../components/settings-section'
+import { SettingsWhenOn } from '../components/settings-when-on'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { publicModelOwnerSchema } from '../utils/public-policy-fields'
-
-const thinkingBlacklistExample = JSON.stringify(
-  ['moonshotai/kimi-k2-thinking', 'kimi-k2-thinking', 're:.*@sha256:.*'],
-  null,
-  2
-)
-
-const chatToResponsesPolicyExample = JSON.stringify(
-  {
-    enabled: true,
-    all_channels: false,
-    channel_ids: [1, 2],
-    model_patterns: ['^gpt-4o.*$', '^gpt-5.*$'],
-  },
-  null,
-  2
-)
-
-const chatToResponsesPolicyAllChannelsExample = JSON.stringify(
-  {
-    enabled: true,
-    all_channels: true,
-    model_patterns: ['^gpt-4o.*$', '^gpt-5.*$'],
-  },
-  null,
-  2
-)
-
-const jsonString = z.string().refine((value) => {
-  const trimmed = value.trim()
-  if (!trimmed) return true
-  try {
-    JSON.parse(trimmed)
-    return true
-  } catch {
-    return false
-  }
-}, 'Invalid JSON format')
+import { ConversionRuleFields, LinesField } from './json-fields/fields'
+import {
+  conversionRuleFormat,
+  jsonSetting,
+  linesFormat,
+  storedJson,
+} from './json-fields/formats'
+import { JsonField } from './json-fields/json-field'
 
 const schema = z.object({
   PublicModelOwnedBy: publicModelOwnerSchema,
   global: z.object({
     pass_through_request_enabled: z.boolean(),
-    thinking_model_blacklist: jsonString,
-    chat_completions_to_responses_policy: jsonString,
+    thinking_model_blacklist: jsonSetting(linesFormat),
+    chat_completions_to_responses_policy: jsonSetting(conversionRuleFormat),
   }),
   general_setting: z.object({
     ping_interval_enabled: z.boolean(),
@@ -118,11 +87,11 @@ const flattenGlobalValues = (
   PublicModelOwnedBy: values.PublicModelOwnedBy.trim() || 'chuanapi',
   'global.pass_through_request_enabled':
     values.global.pass_through_request_enabled,
-  'global.thinking_model_blacklist': normalizeJsonText(
+  'global.thinking_model_blacklist': storedJson(
     values.global.thinking_model_blacklist,
     '[]'
   ),
-  'global.chat_completions_to_responses_policy': normalizeJsonText(
+  'global.chat_completions_to_responses_policy': storedJson(
     values.global.chat_completions_to_responses_policy,
     '{}'
   ),
@@ -131,11 +100,6 @@ const flattenGlobalValues = (
   'general_setting.ping_interval_seconds':
     values.general_setting.ping_interval_seconds,
 })
-
-function normalizeJsonText(value: string, fallback: string) {
-  const trimmed = (value ?? '').toString().trim()
-  return trimmed ? trimmed : fallback
-}
 
 type GlobalSettingsCardProps = {
   defaultValues: GlobalModelSettingsFormValues
@@ -155,11 +119,6 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
   })
 
   useResetForm(form, defaultValues as GlobalModelSettingsFormInput)
-
-  const pingEnabled = useWatch({
-    control: form.control,
-    name: 'general_setting.ping_interval_enabled',
-  })
 
   const onSubmit = async (values: GlobalModelSettingsFormValues) => {
     const flattenedDefaults = flattenGlobalValues(defaultValues)
@@ -227,34 +186,27 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
             )}
           />
 
-          <FormField
+          <JsonField
             control={form.control}
             name='global.thinking_model_blacklist'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t('Models that skip thinking suffix processing')}
-                </FormLabel>
-                <FormControl>
-                  <JsonCodeEditor
-                    value={field.value}
-                    onChange={(value) => field.onChange(value)}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    textareaRef={field.ref}
-                    placeholder={`${t('Example:')}\n${thinkingBlacklistExample}`}
-                    heightClassName='h-32 min-h-32 max-h-32'
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Models listed here skip automatic -thinking / -nothinking suffix handling. Matched names are also exempt from @-modifier parsing and 400 validation. Prefix an entry with re: to match the full model name as a Go regular expression, for example re:.*@sha256:.*'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+            format={linesFormat}
+            label={t('Models that skip thinking suffix processing')}
+            description={
+              <>
+                {t('One entry per line.')}{' '}
+                {t(
+                  'Models listed here skip automatic -thinking / -nothinking suffix handling. Matched names are also exempt from @-modifier parsing and 400 validation. Prefix an entry with re: to match the full model name as a Go regular expression, for example re:.*@sha256:.*'
+                )}
+              </>
+            }
+          >
+            {(editor) => (
+              <LinesField
+                {...editor}
+                placeholder={'moonshotai/kimi-k2-thinking\nre:.*@sha256:.*'}
+              />
             )}
-          />
+          </JsonField>
 
           <Separator />
 
@@ -279,59 +231,17 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
               </AlertDescription>
             </Alert>
 
-            <FormField
+            <JsonField
               control={form.control}
               name='global.chat_completions_to_responses_policy'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Policy JSON')}</FormLabel>
-                  <FormControl>
-                    <JsonCodeEditor
-                      value={field.value}
-                      onChange={(value) => field.onChange(value)}
-                      name={field.name}
-                      onBlur={field.onBlur}
-                      textareaRef={field.ref}
-                      placeholder={`${t('Example (specific channels):')}\n${chatToResponsesPolicyExample}\n\n${t('Example (all channels):')}\n${chatToResponsesPolicyAllChannelsExample}`}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Empty value will be saved as {}.')}
-                  </FormDescription>
-                  <div className='flex flex-wrap gap-2'>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={() =>
-                        form.setValue(
-                          'global.chat_completions_to_responses_policy',
-                          chatToResponsesPolicyExample,
-                          { shouldDirty: true }
-                        )
-                      }
-                    >
-                      {t('Fill example (specific channels)')}
-                    </Button>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={() =>
-                        form.setValue(
-                          'global.chat_completions_to_responses_policy',
-                          chatToResponsesPolicyAllChannelsExample,
-                          { shouldDirty: true }
-                        )
-                      }
-                    >
-                      {t('Fill example (all channels)')}
-                    </Button>
-                  </div>
-                  <FormMessage />
-                </FormItem>
+              format={conversionRuleFormat}
+              label={t('Conversion rule')}
+              description={t(
+                'Applies when both the channel and the model match.'
               )}
-            />
+            >
+              {(editor) => <ConversionRuleFields {...editor} />}
+            </JsonField>
           </div>
 
           <Separator />
@@ -359,38 +269,43 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
             )}
           />
 
-          <FormField
+          <SettingsWhenOn
             control={form.control}
-            name='general_setting.ping_interval_seconds'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Ping Interval (seconds)')}</FormLabel>
-                <FormControl>
-                  <Input
-                    type='number'
-                    min={1}
-                    disabled={!pingEnabled}
-                    className='w-24'
-                    value={
-                      field.value === undefined || field.value === null
-                        ? ''
-                        : String(field.value)
-                    }
-                    onChange={(event) => field.onChange(event.target.value)}
-                    onBlur={field.onBlur}
-                    name={field.name}
-                    ref={field.ref}
-                  />
-                </FormControl>
-                <FormDescription>
-                  {t(
-                    'Recommended to keep this high to avoid upstream throttling.'
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            name='general_setting.ping_interval_enabled'
+            fields={['general_setting.ping_interval_seconds']}
+          >
+            <FormField
+              control={form.control}
+              name='general_setting.ping_interval_seconds'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Ping Interval (seconds)')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='number'
+                      min={1}
+                      className='w-24'
+                      value={
+                        field.value === undefined || field.value === null
+                          ? ''
+                          : String(field.value)
+                      }
+                      onChange={(event) => field.onChange(event.target.value)}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      ref={field.ref}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Recommended to keep this high to avoid upstream throttling.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </SettingsWhenOn>
         </SettingsSaveForm>
       </Form>
     </SettingsSection>

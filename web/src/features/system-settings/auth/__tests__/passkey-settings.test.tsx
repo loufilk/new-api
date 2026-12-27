@@ -142,6 +142,7 @@ describe('Passkey website guidance', () => {
           data:
             url === '/api/option/'
               ? [
+                  { key: 'passkey.enabled', value: 'true' },
                   { key: 'passkey.rp_id', value: 'nekoapi.com' },
                   { key: 'passkey.legacy_rp_ids', value: legacy },
                 ]

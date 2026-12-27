@@ -86,7 +86,7 @@ function getLegacyAnnouncementKey(item: Announcement): string {
 }
 
 /**
- * Hook to manage notifications (Notice + Announcements)
+ * Hook to manage announcements: the pinned one and the dated ones
  * Provides unread counts and read status management
  */
 export function useNotifications(options: { autoOpen?: boolean } = {}) {
@@ -94,9 +94,8 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
   const enabled = options.autoOpen !== false
   const focused = useSyncExternalStore(subscribeFocus, isFocused, () => true)
   const [popoverOpen, setPopoverOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'notice' | 'announcements'>(
-    'notice'
-  )
+  // A pinned announcement that was read must not hide a new one below it.
+  const [startAtUnread, setStartAtUnread] = useState(false)
 
   // Fetch Notice from API
   const {
@@ -211,41 +210,27 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
     effectiveReadKeys,
   ])
 
+  // Everything is on one page, so what is shown in the open window is read.
   useEffect(() => {
-    if (
-      focused &&
-      popoverOpen &&
-      activeTab === 'announcements' &&
-      announcementKeys.length > 0
-    ) {
-      markAnnouncementsRead(announcementKeys)
-    }
-  }, [activeTab, announcementKeys, focused, markAnnouncementsRead, popoverOpen])
+    if (!focused || !popoverOpen) return
+    if (noticeContent) markNoticeRead(noticeContent)
+    if (announcementKeys.length > 0) markAnnouncementsRead(announcementKeys)
+  }, [
+    announcementKeys,
+    focused,
+    markAnnouncementsRead,
+    markNoticeRead,
+    noticeContent,
+    popoverOpen,
+  ])
 
-  // Handle popover open
-  const handleOpenPopover = useCallback(
-    (tab?: 'notice' | 'announcements') => {
-      let nextTab = tab || activeTab
-      if (nextTab === 'notice' && !noticeContent && announcements.length > 0) {
-        nextTab = 'announcements'
-      }
-
-      // Mark currently visible content as read when opening the notification center
-      if (noticeContent) {
-        markNoticeRead(noticeContent)
-      }
-      setActiveTab(nextTab)
-      setAutoPopupShown()
-      setPopoverOpen(true)
-    },
-    [
-      activeTab,
-      announcements.length,
-      noticeContent,
-      markNoticeRead,
-      setAutoPopupShown,
-    ]
-  )
+  const openPopover = useCallback(() => {
+    setStartAtUnread(
+      unreadCounts.notice === 0 && unreadCounts.announcements > 0
+    )
+    setAutoPopupShown()
+    setPopoverOpen(true)
+  }, [unreadCounts.announcements, unreadCounts.notice, setAutoPopupShown])
 
   useEffect(() => {
     if (
@@ -268,9 +253,7 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
     // one-per-page popup before opening a second dialog.
     const timer = setTimeout(() => {
       if (isFocused() && !useNotificationStore.getState().autoPopupShown) {
-        handleOpenPopover(
-          unreadCounts.importantAnnouncements > 0 ? 'announcements' : 'notice'
-        )
+        openPopover()
       }
     }, 0)
     return () => clearTimeout(timer)
@@ -285,13 +268,13 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
     noticeContent,
     unreadCounts.importantAnnouncements,
     unreadCounts.notice,
-    handleOpenPopover,
+    openPopover,
   ])
 
   const handlePopoverOpenChange = (open: boolean) => {
     if (open) {
       refetchIfAnnouncementStale?.()
-      handleOpenPopover(activeTab)
+      openPopover()
       return
     }
 
@@ -312,11 +295,10 @@ export function useNotifications(options: { autoOpen?: boolean } = {}) {
     // Popover state
     popoverOpen,
     setPopoverOpen: handlePopoverOpenChange,
-    activeTab,
-    setActiveTab,
+    startAtUnread,
 
     // Actions
-    openPopover: handleOpenPopover,
+    openPopover,
     closePopover: () => setPopoverOpen(false),
     closeToday: () => {
       setClosedUntilDate(new Date().toDateString())

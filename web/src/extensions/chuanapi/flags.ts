@@ -32,7 +32,7 @@ For commercial licensing, please contact support@quantumnous.com
  * 是否展示上游的 affiliate 额度字段（邀请收益、邀请额度）。
  *
  * 恒为 false：管理端用户列表/用量详情不展示 aff_quota 原始字段；用户本人
- * 的待使用收益由钱包页「邀请奖励」卡片按原生 aff_quota/aff_history 展示，
+ * 的待使用收益由「邀请奖励」页按原生 aff_quota/aff_history 展示，
  * 并通过划转进入 reward 余额。此处不提供任何生产可误开的开关。
  */
 export const SHOW_LEGACY_AFFILIATE_QUOTA = false as const
