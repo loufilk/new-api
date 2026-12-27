@@ -23,6 +23,9 @@ import { apiUrl } from '@/lib/api-url'
 const keyUsage = z.object({
   data: z.object({
     name: z.string(),
+    daily_quota: z.number().nonnegative().optional(),
+    daily_used_quota: z.number().nonnegative().optional(),
+    daily_reset_at: z.number().nonnegative().optional(),
     total_granted: z.number(),
     total_used: z.number(),
     total_available: z.number(),

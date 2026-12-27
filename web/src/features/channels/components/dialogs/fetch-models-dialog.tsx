@@ -161,6 +161,7 @@ export function FetchModelsDialog({
     try {
       const modelsString = selectedModels.join(',')
       const response = await updateChannel(activeChannel.id, {
+        expected_version: activeChannel.version,
         models: modelsString,
       })
       if (response.success) {

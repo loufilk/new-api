@@ -29,6 +29,11 @@ export const apiKeySchema = z.object({
   settings_version: z.number().int().positive().optional(),
   effective_status: z.number().int().optional(),
   status: z.number(), // 1: enabled, 2: disabled, 3: expired, 4: exhausted
+  daily_quota: z.number().int().nonnegative().optional(),
+  daily_used_quota: z.number().int().nonnegative().optional(),
+  daily_reset_at: z.number().int().nonnegative().optional(),
+  auto_transfer: z.boolean().optional(),
+  pending_transfer_id: z.number().int().nonnegative().optional(),
   remain_quota: z.number(),
   used_quota: z.number(),
   unlimited_quota: z.boolean(),
@@ -99,6 +104,8 @@ export interface SearchApiKeysParams {
 }
 
 export interface ApiKeyFormData {
+  daily_quota?: number
+  auto_transfer?: boolean
   name: string
   remain_quota: number
   expired_time: number

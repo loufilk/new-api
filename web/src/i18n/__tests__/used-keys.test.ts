@@ -25,6 +25,7 @@ import { loadChuanapiI18nOverride } from '@/extensions/chuanapi/i18n'
 
 import { adminQuotaTranslations } from '../admin-quota-translations'
 import { adminTaskTranslations } from '../admin-task-translations'
+import { consoleApiTranslations } from '../console-api-translations'
 import { keyDiagnosticTranslations } from '../key-diagnostic-translations'
 import { INTERFACE_LANGUAGE_OPTIONS } from '../languages'
 
@@ -87,6 +88,7 @@ test.each(translated)(
       ...keyDiagnosticTranslations[locale],
       ...adminQuotaTranslations[locale],
       ...adminTaskTranslations[locale],
+      ...consoleApiTranslations[locale],
       ...extension?.translation,
     }
     const missing = [...used]
@@ -95,3 +97,16 @@ test.each(translated)(
     expect(missing).toEqual([])
   }
 )
+
+test('all console API messages preserve the English placeholders in every locale', () => {
+  const source = consoleApiTranslations.en
+  for (const bundle of Object.values(consoleApiTranslations)) {
+    expect(Object.keys(bundle).sort()).toEqual(Object.keys(source).sort())
+    for (const [key, value] of Object.entries(bundle)) {
+      expect(value.trim()).not.toBe('')
+      expect(value.match(/{{\w+}}/g)?.sort()).toEqual(
+        key.match(/{{\w+}}/g)?.sort()
+      )
+    }
+  }
+})

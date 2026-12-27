@@ -16,15 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-
-import {
-  Trash2,
-  Edit,
-  ArrowRightLeft,
-  Bird,
-  Copy,
-  Link,
-} from 'lucide-react'
+import { Trash2, Edit, ArrowRightLeft, Bird, Copy, Link } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -90,7 +82,9 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const isRealKeyLoading = Boolean(loadingKeys[apiKey.id])
   const moreRef = useRef<HTMLButtonElement>(null)
 
-  const toggleLabel = isEnabled ? t('Disable') : t('Enable')
+  const pending = Boolean(apiKey.pending_transfer_id)
+  const actionLabel = isEnabled ? t('Disable') : t('Enable')
+  const toggleLabel = pending ? t('Review group transfer') : actionLabel
 
   const handleToggleStatus = async () => {
     const newStatus = isEnabled
@@ -120,10 +114,10 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     <div className='-ml-1.5 flex items-center gap-1'>
       <Switch
         checked={isEnabled}
-        disabled={isTogglingStatus}
+        disabled={isTogglingStatus || pending}
         aria-label={toggleLabel}
         title={toggleLabel}
-        className='data-checked:bg-success me-2 ms-1.5'
+        className='data-checked:bg-success ms-1.5 me-2'
         onCheckedChange={() => void handleToggleStatus()}
       />
 
@@ -137,13 +131,15 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
                 setCurrentRow(apiKey)
                 setOpen('update')
               }}
-              aria-label={t('Edit')}
+              aria-label={pending ? t('Review group transfer') : t('Edit')}
             />
           }
         >
           <Edit />
         </TooltipTrigger>
-        <TooltipContent>{t('Edit')}</TooltipContent>
+        <TooltipContent>
+          {pending ? t('Review group transfer') : t('Edit')}
+        </TooltipContent>
       </Tooltip>
 
       <KeyDiagnosticButton tokenId={apiKey.id} disabled={!isEnabled} />

@@ -20,6 +20,7 @@ import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 
 import { QUOTA_TYPE_VALUES, TOKEN_UNIT_DIVISORS } from '../constants'
 import type { PricingModel, TokenUnit, PriceType } from '../types'
+import { callPrice } from './display-price'
 import { getConfiguredGroupRatio, getDisplayGroupRatio } from './model-helpers'
 
 // ----------------------------------------------------------------------------
@@ -65,6 +66,20 @@ export function calculateTokenPrice(
   type: PriceType,
   ratio: number
 ): number {
+  const quote = model.display_price
+  if (quote?.kind === 'token') {
+    const key = {
+      input: 'input',
+      output: 'output',
+      cache: 'cache_read',
+      create_cache: 'cache_write',
+      image: 'image_input',
+      audio_input: 'audio_input',
+      audio_output: 'audio_output',
+    }[type]
+    const unit = quote.base?.[key]
+    if (unit != null && Number.isFinite(unit) && unit >= 0) return unit * ratio
+  }
   if (!hasRatio(model.model_ratio)) return Number.NaN
   const base = model.model_ratio * 2 * ratio
 
@@ -227,14 +242,14 @@ export function formatFixedPrice(
 ): string {
   if (
     model.quota_type !== QUOTA_TYPE_VALUES.REQUEST ||
-    !Number.isFinite(model.model_price) ||
-    (model.model_price ?? -1) < 0
+    !Number.isFinite(callPrice(model)) ||
+    (callPrice(model) ?? -1) < 0
   ) {
     return '-'
   }
 
   const ratio = getConfiguredGroupRatio(groupRatio, group)
-  let priceInUSD = (model.model_price || 0) * ratio
+  let priceInUSD = (callPrice(model) || 0) * ratio
 
   priceInUSD = applyRechargeRate(
     priceInUSD,
@@ -263,15 +278,15 @@ export function formatRequestPrice(
 ): string {
   if (
     model.quota_type !== QUOTA_TYPE_VALUES.REQUEST ||
-    !Number.isFinite(model.model_price) ||
-    (model.model_price ?? -1) < 0
+    !Number.isFinite(callPrice(model)) ||
+    (callPrice(model) ?? -1) < 0
   ) {
     return '-'
   }
 
   const displayGroupRatio = getDisplayGroupRatio(model, selectedGroup)
 
-  let priceInUSD = (model.model_price || 0) * displayGroupRatio
+  let priceInUSD = (callPrice(model) || 0) * displayGroupRatio
 
   priceInUSD = applyRechargeRate(
     priceInUSD,

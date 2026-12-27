@@ -209,7 +209,10 @@ export function OllamaModelsDialog({
         : [...new Set([...existingModels, ...selected])]
 
     try {
-      const res = await updateChannel(currentRow.id, { models: next.join(',') })
+      const res = await updateChannel(currentRow.id, {
+        expected_version: currentRow.version,
+        models: next.join(','),
+      })
       if (res.success) {
         toast.success(
           mode === 'replace'

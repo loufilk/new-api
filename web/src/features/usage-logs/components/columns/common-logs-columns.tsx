@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-
 import { GitBranch, Sparkles, KeyRound } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -141,7 +140,7 @@ function buildTypeDetailSegments(
   }
 
   if (log.type === 5) {
-    const reason = explainFailure(other, log.content)
+    const reason = explainFailure(other, log.content, log.error_kind)
     return reason ? [{ text: t(reason.title), danger: true }] : []
   }
 

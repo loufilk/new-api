@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { groupNotice } from './notice'
+
 const measurement = z.object({
   success_rate: z.number().min(0).max(100).nullable(),
   average_latency_ms: z.number().nonnegative().nullable(),
@@ -34,6 +36,7 @@ const publicLineEnvelope = z.object({
       .array(
         measurement.extend({
           id: z.string().min(1),
+          notice: groupNotice.nullish().catch(null),
           label: z.string().min(1),
           representative_model: z.string().min(1),
           vendor: z.string().optional(),

@@ -99,13 +99,13 @@ import {
   isTimingLogType,
 } from '../../lib/utils'
 import { USAGE_BILLING_PATH, type LogOtherData } from '../../types'
+import { FailureNotice } from '../failure-notice'
 import { ResponseModelDetails } from '../model-badge'
 import { PluginAuthorLink } from '../plugin-author-link'
 import {
   RequestPluginAdminSteps,
   RequestPluginRecord,
 } from '../request-plugin-record'
-import { FailureNotice } from '../failure-notice'
 import { DetailRow, DetailSection } from './log-detail-layout'
 
 // Maps a channel-update changed-field token (as recorded by the backend audit)
@@ -652,7 +652,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
     props.log.content ??
     ''
   const failure =
-    props.log.type === 5 ? explainFailure(other, props.log.content) : null
+    props.log.type === 5
+      ? explainFailure(other, props.log.content, props.log.error_kind)
+      : null
   const auditRoute = isManage && props.isAdmin ? other?.audit_info : undefined
   // Channel update records which fields changed (stable field tokens); render
   // them with their localized labels for admins.

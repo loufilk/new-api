@@ -27,6 +27,7 @@ import {
 
 import { adminQuotaTranslations } from './admin-quota-translations'
 import { adminTaskTranslations } from './admin-task-translations'
+import { consoleApiTranslations } from './console-api-translations'
 import { keyDiagnosticTranslations } from './key-diagnostic-translations'
 import {
   INTERFACE_LANGUAGE_OPTIONS,
@@ -84,6 +85,7 @@ async function loadLocalizedBundle(
       ...keyDiagnosticTranslations[locale],
       ...adminQuotaTranslations[locale],
       ...adminTaskTranslations[locale],
+      ...consoleApiTranslations[locale],
       ...extension?.translation,
     },
   }

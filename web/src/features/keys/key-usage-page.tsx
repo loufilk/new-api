@@ -45,7 +45,7 @@ function Fact(props: { label: string; children: ReactNode }) {
   return (
     <div className='flex items-baseline justify-between gap-4 py-3'>
       <dt className='text-muted-foreground text-sm'>{props.label}</dt>
-      <dd className='min-w-0 text-end text-sm font-medium tabular-nums [overflow-wrap:anywhere]'>
+      <dd className='min-w-0 text-end text-sm font-medium [overflow-wrap:anywhere] tabular-nums'>
         {props.children}
       </dd>
     </div>
@@ -57,7 +57,10 @@ function UsageResult(props: { usage: KeyUsage }) {
   const { usage } = props
   const share =
     usage.total_granted > 0
-      ? Math.min(100, Math.max(0, (usage.total_used / usage.total_granted) * 100))
+      ? Math.min(
+          100,
+          Math.max(0, (usage.total_used / usage.total_granted) * 100)
+        )
       : 100
   const models = Object.entries(usage.model_limits ?? {})
     .filter(([, allowed]) => allowed)
@@ -105,6 +108,21 @@ function UsageResult(props: { usage: KeyUsage }) {
               used: formatQuota(usage.total_used),
               total: formatQuota(usage.total_granted),
             })}
+          </Fact>
+        )}
+        {!!usage.daily_quota && usage.daily_used_quota != null && (
+          <Fact label={t('Daily limit')}>
+            {t('{{used}} of {{total}} used', {
+              used: formatQuota(usage.daily_used_quota),
+              total: formatQuota(usage.daily_quota),
+            })}
+            {!!usage.daily_reset_at && (
+              <div className='text-muted-foreground text-xs'>
+                {t('Resets at {{time}}', {
+                  time: new Date(usage.daily_reset_at * 1000).toLocaleString(),
+                })}
+              </div>
+            )}
           </Fact>
         )}
         <Fact label={t('Expires')}>

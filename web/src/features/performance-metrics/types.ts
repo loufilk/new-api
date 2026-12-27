@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 /** Availability is explicit: a rounded zero can be a real observation. */
 type ObservedMeasurements = {
+  sample?: 'enough' | 'low' | 'none'
   has_latency?: boolean
   has_ttft?: boolean
   has_tps?: boolean
@@ -26,7 +27,7 @@ type ObservedMeasurements = {
 export type PerformanceSummary = ObservedMeasurements & {
   avg_ttft_ms?: number
   avg_latency_ms: number
-  success_rate: number
+  success_rate: number | null
   avg_tps: number
 }
 
@@ -34,7 +35,7 @@ export type PerformanceSeriesPoint = ObservedMeasurements & {
   ts: number
   avg_ttft_ms: number
   avg_latency_ms: number
-  success_rate: number
+  success_rate: number | null
   avg_tps: number
 }
 
@@ -42,7 +43,7 @@ export type PerformanceGroup = ObservedMeasurements & {
   group: string
   avg_ttft_ms: number
   avg_latency_ms: number
-  success_rate: number
+  success_rate: number | null
   avg_tps: number
   series: PerformanceSeriesPoint[]
 }
@@ -61,7 +62,7 @@ export type PerformanceMetricsData = {
   }
 }
 
-export type SuccessRatePoint = { ts: number; success_rate: number }
+export type SuccessRatePoint = { ts: number; success_rate: number | null }
 
 export type PerfModelSummary = PerformanceSummary & {
   model_name: string

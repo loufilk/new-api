@@ -38,7 +38,7 @@ import { ModelPerfBadge } from './model-perf-badge'
 function toSuccessSeries(series: PerformanceSeriesPoint[]) {
   return series
     .filter(
-      (point) =>
+      (point): point is PerformanceSeriesPoint & { success_rate: number } =>
         Number.isFinite(point.ts) && marketMeasurements(point).success !== null
     )
     .map((point) => ({
@@ -67,7 +67,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
       groups.map((group) => ({
         group: group.group,
         ...marketMeasurements(group),
-        successRate: group.success_rate,
+        successRate: group.success_rate ?? undefined,
         series: toSuccessSeries(group.series),
       })),
     [groups]

@@ -390,7 +390,9 @@ function ChannelProblemNote(props: { channel: Channel }) {
   if (!problem) return null
   return (
     <span className='text-destructive ps-1.5 text-xs font-medium'>
-      {t(CHANNEL_PROBLEM_LABEL[problem])}
+      {problem === 'no_credit' && props.channel.upstream_balance_exhausted
+        ? t('Upstream balance error (24h)')
+        : t(CHANNEL_PROBLEM_LABEL[problem])}
     </span>
   )
 }

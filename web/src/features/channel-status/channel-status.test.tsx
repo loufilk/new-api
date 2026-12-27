@@ -139,6 +139,10 @@ beforeEach(() => {
         all: { ratio: 1, desc: 'Virtual group' },
       })
     }
+    if (url === '/api/token/group-status') {
+      // The original server only implements the single-group route.
+      throw { isAxiosError: true, response: { status: 404 } }
+    }
     expect(url).toBe('/api/token/group-health')
     const group = config.params.group
     if (group === 'cheap') return response(health(group, 91, 183))
@@ -332,4 +336,79 @@ test('keeps a group whose notice cannot be read', async () => {
     await screen.findByRole('heading', { name: 'Affordable' })
   ).toBeVisible()
   expect(screen.queryByText('12')).toBeNull()
+})
+
+test('uses one authorized batch and renders cache hits without showing a revoked or private group', async () => {
+  const old = get.getMockImplementation()
+  get.mockImplementation(async (url: string, config) => {
+    if (url !== '/api/token/group-status') return old?.(url, config)
+    expect(config.authSessionEpoch).toBe(8)
+    expect(config.signal).toBeInstanceOf(AbortSignal)
+    const status = health('cheap', 91, 183)
+    const entry = {
+      ...status,
+      observed_at: undefined,
+      window_start: undefined,
+      bucket_seconds: undefined,
+      cache_hit_rate: 87.5,
+      sample: 'enough',
+      notice: {
+        level: 'degraded',
+        message: 'Batch notice',
+        suggest_group: 'hidden',
+      },
+    }
+    return response({
+      observed_at: status.observed_at,
+      bucket_seconds: 3600,
+      groups: [
+        entry,
+        { ...entry, group: 'hidden' },
+        { ...entry, group: 'fast', buckets: [] },
+      ],
+    })
+  })
+  openStatusFromSidebar()
+  expect(await screen.findByText('Batch notice')).toBeVisible()
+  expect(screen.queryByText('Exclusive Group')).toBeNull()
+  expect(screen.queryByText('Revoked Group')).toBeNull()
+  expect(screen.queryByText('Fast')).toBeNull()
+  expect(screen.getByText('Some health results are unavailable.')).toBeVisible()
+  expect(
+    get.mock.calls.filter(([url]) => url === '/api/token/group-status')
+  ).toHaveLength(1)
+  expect(
+    get.mock.calls.some(([url]) => url === '/api/token/group-health')
+  ).toBe(false)
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Details for Affordable' })
+  )
+  const dialog = await screen.findByRole('dialog', { name: 'Affordable' })
+  expect(within(dialog).getAllByText('Cache hit rate').length).toBeGreaterThan(
+    0
+  )
+  expect(within(dialog).getByText('87.5%')).toBeVisible()
+})
+
+test('does not retry a forbidden batch through the single-group API', async () => {
+  const old = get.getMockImplementation()
+  get.mockImplementation(async (url: string, config) => {
+    if (url === '/api/token/group-status') {
+      throw { isAxiosError: true, response: { status: 403 } }
+    }
+    return old?.(url, config)
+  })
+  openStatusFromSidebar()
+  await waitFor(() =>
+    expect(
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .some((q) => q.state.status === 'error')
+    ).toBe(true)
+  )
+  expect(
+    get.mock.calls.some(([url]) => url === '/api/token/group-health')
+  ).toBe(false)
+  expect(screen.queryByText('Affordable')).toBeNull()
 })

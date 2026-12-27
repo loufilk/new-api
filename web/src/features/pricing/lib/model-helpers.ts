@@ -74,6 +74,10 @@ export function getDisplayGroupRatio(
     return getConfiguredGroupRatio(groupRatio, selectedGroup)
   }
 
+  const lowest = model.display_price?.lowest_ratio
+  if (typeof lowest === 'number' && Number.isFinite(lowest) && lowest >= 0) {
+    return lowest
+  }
   if (modelEnableGroups.length === 0) {
     return 1
   }

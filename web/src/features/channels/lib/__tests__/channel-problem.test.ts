@@ -19,7 +19,12 @@ For commercial licensing, please contact support@quantumnous.com
 import { expect, test } from 'vitest'
 
 import { channelSchema } from '../../types'
-import { channelProblem } from '../channel-problem'
+import {
+  transformChannelToFormDefaults,
+  transformFormDataToUpdatePayload,
+  channelFormSchema,
+} from '../channel-form'
+import { channelProblem, withChannelFailures } from '../channel-problem'
 
 function channel(values: object) {
   return channelSchema.parse({
@@ -59,3 +64,51 @@ test.each([
 test('damaged extra information never breaks the list', () => {
   expect(channelProblem(channel({ status: 3, other_info: '{oops' }))).toBeNull()
 })
+
+test('an enabled channel reports an upstream funding incident without a balance probe', () => {
+  expect(channelProblem(channel({ upstream_balance_exhausted: true }))).toBe(
+    'no_credit'
+  )
+  expect(
+    channelProblem(channel({ upstream_balance_exhausted: false }))
+  ).toBeNull()
+})
+
+test('only matched recent funding incidents are added to the list without changing the balance', () => {
+  const rows = [
+    channel({ id: 1 }),
+    channel({ id: 2, balance: 9, balance_updated_time: 10 }),
+    channel({ id: 3 }),
+  ]
+  const incidents = {
+    metrics_available: true,
+    channels: [1, 2, 99].map((channel_id) => ({
+      channel_id,
+      upstream_balance_exhausted: true,
+      last_failure_at: 8,
+    })),
+  }
+  const result = withChannelFailures(rows, incidents)
+  expect(result.map(channelProblem)).toEqual(['no_credit', null, null])
+  expect(rows.map(channelProblem)).toEqual([null, null, null])
+  expect(result[0].balance_updated_time).toBe(0)
+  expect(
+    withChannelFailures(rows, { ...incidents, metrics_available: false })
+  ).toEqual(rows)
+})
+
+test.each([0, 14, undefined])(
+  'edits preserve the read version %s even if the list refreshes',
+  (version) => {
+    const row = channel({ version, group: 'default', models: 'qa-model' })
+    const values = channelFormSchema.parse(transformChannelToFormDefaults(row))
+    row.version = 32
+    const payload = transformFormDataToUpdatePayload(
+      { ...values, name: 'Changed' },
+      row.id
+    )
+    if (version === undefined) {
+      expect(payload).not.toHaveProperty('expected_version')
+    } else expect(payload).toHaveProperty('expected_version', version)
+  }
+)

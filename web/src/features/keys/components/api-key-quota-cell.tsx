@@ -80,6 +80,19 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
   if (!props.apiKey.unlimited_quota) {
     details.push({ label: t('Current total quota'), value: formattedTotal })
   }
+  if (props.apiKey.daily_quota && props.apiKey.daily_used_quota != null) {
+    details.push({
+      label: t('Daily limit'),
+      value: t('{{used}} of {{total}} used', {
+        used: formatQuotaWithCurrency(props.apiKey.daily_used_quota, {
+          showSymbol: false,
+        }),
+        total: formatQuotaWithCurrency(props.apiKey.daily_quota, {
+          showSymbol: false,
+        }),
+      }),
+    })
+  }
   if (hasProgress) {
     details.push({
       label: t('Remaining percentage'),
@@ -87,6 +100,13 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
     })
   }
 
+  const totalDescription = props.apiKey.unlimited_quota
+    ? t(
+        'This API key has no quota limit. Requests still require available wallet or subscription quota.'
+      )
+    : t(
+        'Total = used + remaining. It is not an initial allocation or a periodic budget; changing the remaining quota changes the total and percentage.'
+      )
   return (
     <QuotaDetailsPopover
       title={`${t('Quota')} (${quotaUnit})`}
@@ -97,13 +117,11 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
       }
       details={details}
       description={
-        props.apiKey.unlimited_quota
+        props.apiKey.daily_quota
           ? t(
-              'This API key has no quota limit. Requests still require available wallet or subscription quota.'
+              'Daily spending includes reserved quota and resets at midnight in Beijing.'
             )
-          : t(
-              'Total = used + remaining. It is not an initial allocation or a periodic budget; changing the remaining quota changes the total and percentage.'
-            )
+          : totalDescription
       }
       className={
         props.variant === 'card' ? 'space-y-2.5' : 'max-w-45 space-y-1.5'

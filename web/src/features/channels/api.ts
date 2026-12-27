@@ -26,6 +26,7 @@ import type { LocalizedTextValue } from '@/lib/localized-text'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import type { PriorityMove, PriorityOrder } from './lib/channel-priority-order'
+import type { FailureSnapshot } from './lib/channel-problem'
 import type { InferenceStatus } from './lib/inference-status'
 import type {
   PluginCredentialSummary,
@@ -34,6 +35,7 @@ import type {
 } from './lib/plugin-login'
 import type {
   AddChannelRequest,
+  ChannelUpdate,
   BatchDeleteParams,
   BatchSetTagParams,
   Channel,
@@ -60,6 +62,16 @@ const channelActionConfig = (
   skipBusinessError: true,
   skipErrorHandler: true,
 })
+
+export async function getChannelFailures(
+  signal: AbortSignal
+): Promise<FailureSnapshot> {
+  const result = await api.get<{ success: boolean; data: FailureSnapshot }>(
+    '/api/channel/failures',
+    channelActionConfig({ params: { hours: 24 }, signal })
+  )
+  return requireServerSuccess(result.data).data
+}
 
 export async function getChannelPriorityOrder(): Promise<PriorityOrder> {
   const response = await api.get<{ success: boolean; data: PriorityOrder }>(
@@ -246,7 +258,7 @@ export async function createChannel(
  */
 export async function updateChannel(
   id: number,
-  data: Partial<Channel>
+  data: ChannelUpdate
 ): Promise<{ success: boolean; message?: string; data?: Channel }> {
   const res = await api.put(
     '/api/channel/',

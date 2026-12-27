@@ -812,6 +812,7 @@ function ChannelTestDialogContent({
     setIsDeletingFailed(true)
     try {
       const response = await updateChannel(currentRow.id, {
+        expected_version: currentRow.version,
         models: remaining.join(','),
       })
       if (response.success) {
@@ -843,7 +844,14 @@ function ChannelTestDialogContent({
     } finally {
       setIsDeletingFailed(false)
     }
-  }, [currentRow.id, models, refreshChannelLists, t, testResults])
+  }, [
+    currentRow.id,
+    currentRow.version,
+    models,
+    refreshChannelLists,
+    t,
+    testResults,
+  ])
 
   const handleClose = useCallback(() => {
     resetState()

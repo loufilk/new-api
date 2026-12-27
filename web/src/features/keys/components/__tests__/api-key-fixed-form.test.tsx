@@ -81,9 +81,13 @@ function openEditor({
   entry,
   draft,
   groups = options,
+  offline = false,
+  transfer,
   previewDetails,
 }: {
   entry?: ApiKey
+  offline?: boolean
+  transfer?: Record<string, unknown>
   draft?: MarketKeyDraft
   groups?: Record<string, unknown>
   previewDetails?: KeyGroupPreviewDetails
@@ -93,6 +97,9 @@ function openEditor({
       return { data: { success: true, data: groups } }
     }
     if (url === '/api/token/7') return { data: { success: true, data: entry } }
+    if (url === '/api/token/7/transfer') {
+      return { data: { success: true, data: transfer } }
+    }
     if (url === '/api/token/7/models') {
       return { data: { success: true, data: ['a-model'] } }
     }
@@ -104,6 +111,7 @@ function openEditor({
         (input as { group: string }).group === 'a' ? ['a-model'] : ['b-model']
       return { data: { success: true, data: models } }
     }
+    if (url === '/api/token/7/transfer') return { data: { success: true } }
     if (url !== '/api/token/') throw new Error(`Unexpected POST: ${url}`)
     return { data: { success: true } }
   })
@@ -118,6 +126,11 @@ function openEditor({
           <ApiKeysMutateDrawer
             open
             currentRow={entry}
+            groupStatuses={
+              offline
+                ? { a: { state: 'offline', successRate: null } }
+                : undefined
+            }
             draft={draft}
             previewDetails={previewDetails}
             onOpenChange={close}
@@ -577,4 +590,149 @@ test('validates new IP restrictions and sends the normalized line-delimited form
       allow_ips: '192.0.2.1\n2001:db8::/32',
     })
   )
+})
+
+test('an unlimited key can opt into a separate daily cap and transfer consent', async () => {
+  const { user, post } = openEditor()
+  await user.type(await screen.findByLabelText('Token Name'), 'Capped')
+  await pickGroup(user, 'Group One')
+  await user.click(screen.getByRole('button', { name: 'Advanced Settings' }))
+  const consent = screen.getByRole('switch', {
+    name: 'Allow automatic group transfer',
+  })
+  expect(consent).not.toBeChecked()
+  const daily = screen.getByLabelText('Daily limit (USD)')
+  fireEvent.change(daily, { target: { value: '0.00000001' } })
+  expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
+  fireEvent.change(daily, { target: { value: '0.25' } })
+  await user.click(consent)
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+  expect(post).toHaveBeenCalledWith(
+    '/api/token/',
+    expect.objectContaining({
+      daily_quota: 125000,
+      unlimited_quota: true,
+      auto_transfer: true,
+    })
+  )
+})
+test('editing only the name preserves the daily cap and consent', async () => {
+  const { user, put } = openEditor({
+    entry: apiKeySchema.parse({
+      ...saved,
+      daily_quota: 500000,
+      daily_used_quota: 300,
+      auto_transfer: true,
+    }),
+  })
+  const name = await screen.findByLabelText('Token Name')
+  expect(screen.getByLabelText('Daily limit (USD)')).toHaveValue('1')
+  await user.type(name, ' 2')
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(put).toHaveBeenCalledWith('/api/token/', {
+    id: 7,
+    name: 'Old key 2',
+    expected_version: 17,
+  })
+})
+test('clearing a daily limit and revoking consent sends explicit zero and false', async () => {
+  const { user, put } = openEditor({
+    entry: apiKeySchema.parse({
+      ...saved,
+      daily_quota: 250000,
+      auto_transfer: true,
+    }),
+  })
+  await user.clear(await screen.findByLabelText('Daily limit (USD)'))
+  await user.click(
+    screen.getByRole('switch', { name: 'Allow automatic group transfer' })
+  )
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(put).toHaveBeenCalledWith('/api/token/', {
+    id: 7,
+    daily_quota: 0,
+    auto_transfer: false,
+    expected_version: 17,
+  })
+})
+test('a draft cannot bypass an offline group by skipping the picker', async () => {
+  const { user, post } = openEditor({ offline: true, draft: { group: 'a' } })
+  await user.type(await screen.findByLabelText('Token Name'), 'Offline')
+  expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
+  expect(post).not.toHaveBeenCalled()
+})
+const pending = apiKeySchema.parse({
+  ...saved,
+  status: 2,
+  pending_transfer_id: 29,
+  auto_transfer: true,
+})
+const quote = {
+  group: 'a',
+  successor: 'b',
+  available: true,
+  transfer_id: 29,
+  original_ratio: 0.25,
+  target_ratio: 0.5,
+  version: 17,
+}
+test('the owner must explicitly accept the exact group, version and price shown', async () => {
+  const { user, post, put, close } = openEditor({
+    entry: pending,
+    transfer: quote,
+  })
+  const confirm = await screen.findByRole('button', {
+    name: 'Confirm transfer and enable',
+  })
+  expect(post).not.toHaveBeenCalled()
+  expect(screen.getByText('Group One → Group Two')).toBeVisible()
+  expect(screen.getByText(/0.25×/)).toHaveTextContent('0.5×')
+  await user.click(confirm)
+  expect(post.mock.calls[0].slice(0, 2)).toEqual([
+    '/api/token/7/transfer',
+    {
+      decision: 'confirm',
+      transfer_id: 29,
+      expected_version: 17,
+      expected_ratio: 0.5,
+      successor: 'b',
+    },
+  ])
+  expect(put).not.toHaveBeenCalled()
+  expect(close).toHaveBeenCalledWith(false)
+})
+test('a withdrawn target cannot be confirmed or exposed and can be declined', async () => {
+  const { user, post } = openEditor({
+    entry: pending,
+    transfer: {
+      ...quote,
+      available: false,
+      successor: 'hidden-target',
+      target_ratio: null,
+    },
+  })
+  const decline = await screen.findByRole('button', {
+    name: 'Decline and stay paused',
+  })
+  expect(screen.queryByText(/hidden-target/)).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Confirm transfer and enable' })
+  ).not.toBeInTheDocument()
+  await user.click(decline)
+  expect(post.mock.calls[0].slice(0, 2)).toEqual([
+    '/api/token/7/transfer',
+    { decision: 'decline', transfer_id: 29, expected_version: 17 },
+  ])
+})
+test('a changed price forces a reload and does not replay consent', async () => {
+  const { user, post } = openEditor({ entry: pending, transfer: quote })
+  post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } })
+  await user.click(
+    await screen.findByRole('button', { name: 'Confirm transfer and enable' })
+  )
+  expect(await screen.findByRole('button', { name: 'Reload' })).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Confirm transfer and enable' })
+  ).not.toBeInTheDocument()
+  expect(post).toHaveBeenCalledTimes(1)
 })

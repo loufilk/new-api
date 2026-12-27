@@ -164,6 +164,11 @@ test('guest lines filter by vendor, sort by latency, open hourly history and hid
   const line = {
     id: 'public-a',
     label: 'Alpha public',
+    notice: {
+      level: 'degraded',
+      message: 'Scheduled maintenance',
+      suggest_group: 'public-b',
+    },
     representative_model: 'alpha-1',
     vendor: 'Alpha',
     ratio: 1,
@@ -186,6 +191,11 @@ test('guest lines filter by vendor, sort by latency, open hourly history and hid
             ...line,
             id: 'public-b',
             label: 'Beta public',
+            notice: {
+              level: 'down',
+              message: '',
+              suggest_group: 'unpublished-canary',
+            },
             representative_model: 'beta-1',
             vendor: 'Beta',
             sort_order: 2,
@@ -206,6 +216,9 @@ test('guest lines filter by vendor, sort by latency, open hourly history and hid
   expect(
     await screen.findByRole('heading', { name: 'Alpha public' })
   ).toBeVisible()
+  expect(screen.getByText('Scheduled maintenance')).toBeVisible()
+  expect(screen.getByText('Use Beta public instead')).toBeVisible()
+  expect(screen.queryByText(/unpublished-canary/)).toBeNull()
   expect(readLines).toHaveBeenCalledWith(
     '/api/uptime/lines',
     expect.objectContaining({ credentials: 'omit', cache: 'no-store' })

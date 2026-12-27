@@ -396,6 +396,8 @@ export interface LogOtherData {
  */
 export interface LogStatistics {
   quota: number
+  requests?: number
+  errors?: number | null
   rpm: number
   tpm: number
 }

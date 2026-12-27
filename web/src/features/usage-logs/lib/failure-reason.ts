@@ -29,7 +29,8 @@ export type FailureReason = {
 const REASONS = {
   too_long: {
     title: 'Too long for this model',
-    advice: 'Shorten the conversation or the attachments, or switch to a model with a larger context.',
+    advice:
+      'Shorten the conversation or the attachments, or switch to a model with a larger context.',
   },
   busy: {
     title: 'Too many requests at once',
@@ -40,6 +41,26 @@ const REASONS = {
     title: 'Balance used up',
     advice: 'Top up, then send it again.',
     link: 'wallet',
+  },
+  key: {
+    title: 'API key unavailable',
+    advice:
+      'Check that the key is enabled, has not expired and is allowed to make this request.',
+    link: 'keys',
+  },
+  restricted: {
+    title: 'API key restrictions',
+    advice: 'Check the permitted models and IP addresses for this key.',
+    link: 'keys',
+  },
+  other: {
+    title: 'Request failed',
+    advice: 'Please try again later.',
+  },
+  canceled: {
+    title: 'Cancelled',
+    advice:
+      'The client stopped this request. Retry if you still need a response.',
   },
   key_limit: {
     title: 'This key reached its limit',
@@ -52,7 +73,8 @@ const REASONS = {
   },
   no_line: {
     title: 'No working line for this model',
-    advice: 'This group has no line for the model right now. Switch to another group.',
+    advice:
+      'This group has no line for the model right now. Switch to another group.',
     link: 'groups',
   },
   model: {
@@ -62,7 +84,8 @@ const REASONS = {
   },
   timeout: {
     title: 'Timed out',
-    advice: 'The model took too long to answer. Try again, or send a shorter request.',
+    advice:
+      'The model took too long to answer. Try again, or send a shorter request.',
   },
   overloaded: {
     title: 'The model is overloaded',
@@ -76,7 +99,8 @@ const REASONS = {
   },
   bad_request: {
     title: 'The request was not accepted',
-    advice: 'Check the settings your tool sends and whether the conversation is too long. The same request will fail again.',
+    advice:
+      'Check the settings your tool sends and whether the conversation is too long. The same request will fail again.',
   },
   refused: {
     title: 'The request was refused',
@@ -85,12 +109,29 @@ const REASONS = {
   },
   line: {
     title: 'Problem on our side',
-    advice: 'Your key is fine. Try again or switch to another group. If it keeps happening, send us the request ID.',
+    advice:
+      'Your key is fine. Try again or switch to another group. If it keeps happening, send us the request ID.',
     link: 'groups',
   },
 } satisfies Record<string, FailureReason>
 
 type ReasonId = keyof typeof REASONS
+
+const BY_KIND: Record<string, ReasonId> = {
+  balance: 'balance',
+  key_quota: 'key_limit',
+  key: 'key',
+  key_restricted: 'restricted',
+  other: 'other',
+  model: 'model',
+  rate_limit: 'busy',
+  context: 'too_long',
+  content: 'blocked',
+  request: 'bad_request',
+  upstream: 'line',
+  timeout: 'timeout',
+  canceled: 'canceled',
+}
 
 const BY_CODE: Record<string, ReasonId> = {
   context_length_exceeded: 'too_long',
@@ -153,8 +194,13 @@ function reasonId(
 /** Why a request failed and what the customer can do, or null when unknown. */
 export function explainFailure(
   other: LogOtherData | null,
-  content?: string
+  content?: string,
+  errorKind?: string
 ): FailureReason | null {
+  if (errorKind && Object.hasOwn(BY_KIND, errorKind)) {
+    if (errorKind === 'upstream' && other?.empty_failure) return REASONS.empty
+    return REASONS[BY_KIND[errorKind]]
+  }
   const fromContent = Number(/status_code=(\d{3})/.exec(content ?? '')?.[1])
   const id = reasonId(
     other?.status_code || fromContent || 0,

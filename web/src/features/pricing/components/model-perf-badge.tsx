@@ -63,7 +63,8 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
   // The API's optional top-level seven-day history is intentionally not used.
   const samples = (props.perf?.recent_success_series ?? [])
     .filter(
-      (point) =>
+      (point): point is SuccessRatePoint & { success_rate: number } =>
+        typeof point.success_rate === 'number' &&
         Number.isFinite(point.ts) &&
         Number.isFinite(point.success_rate) &&
         point.success_rate >= 0 &&
@@ -113,21 +114,21 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
           </p>
         )}
         {measured && (
-        <dl className='grid grid-cols-2 gap-2 @sm/market-card:grid-cols-4'>
-          {rows.map(([label, value]) => (
-            <div className='min-w-0' key={label}>
-              <dt className='text-muted-foreground text-xs'>{label}</dt>
-              <dd
-                className={cn(
-                  'text-sm font-medium tabular-nums',
-                  !value && 'text-muted-foreground'
-                )}
-              >
-                {value ?? '–'}
-              </dd>
-            </div>
-          ))}
-        </dl>
+          <dl className='grid grid-cols-2 gap-2 @sm/market-card:grid-cols-4'>
+            {rows.map(([label, value]) => (
+              <div className='min-w-0' key={label}>
+                <dt className='text-muted-foreground text-xs'>{label}</dt>
+                <dd
+                  className={cn(
+                    'text-sm font-medium tabular-nums',
+                    !value && 'text-muted-foreground'
+                  )}
+                >
+                  {value ?? '–'}
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
       </div>
       {props.children}

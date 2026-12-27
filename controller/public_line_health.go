@@ -37,6 +37,7 @@ type publicHealthLine struct {
 	Vendor              string                `json:"vendor,omitempty"`
 	Ratio               float64               `json:"ratio"`
 	SortOrder           int                   `json:"sort_order"`
+	Notice              *model.GroupNotice    `json:"notice,omitempty"`
 	Buckets             []publicHealthHistory `json:"buckets"`
 	publicHealthMeasurement
 }
@@ -51,7 +52,7 @@ func GetPublicLineHealth(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
 	defer cancel()
 
-	result, err := readPublicLineHealth(ctx, time.Now(), perf_metrics_setting.GetSetting(), console.PublishedLines, model.ReadPublicLineHealthBuckets)
+	result, err := readPublicLineHealth(ctx, time.Now(), perf_metrics_setting.GetSetting(), console.PublishedLines, model.ReadPublicLineHealthBuckets, model.ActiveGroupNotices)
 	if err != nil {
 		// Do not return a last-good data set after a withdrawal or failed read.
 		common.ApiErrorStatus(c, http.StatusServiceUnavailable, common.NewMessage("Unable to load public line metrics."))
@@ -64,6 +65,7 @@ func readPublicLineHealth(
 	ctx context.Context, now time.Time, settings perf_metrics_setting.PerfMetricsSetting,
 	published func(context.Context) ([]console.PublishedLine, error),
 	read func(context.Context, []model.PublicLineHealthKey, int64, int64) ([]model.PublicLineHealthBucket, error),
+	readNotices func(context.Context) (map[string]model.GroupNotice, error),
 ) (publicHealthResponse, error) {
 	// Allow the normal flush to settle before reading the preceding hour.
 	// Constrain delay so an unusually large flush setting cannot present
@@ -95,7 +97,18 @@ func readPublicLineHealth(
 			}
 			results[row.PublicLineHealthKey][row.BucketStart] = row
 		}
-		// The measurement query is not an authority. Re-read publication
+	}
+	if len(lines) == 0 {
+		return response, nil
+	}
+	// A notice is optional. If its source fails, serve only fresh, authorized
+	// measurements and never reuse a previously published message.
+	notices, err := readNotices(ctx)
+	if err != nil {
+		notices = nil
+	}
+	if settings.Enabled || len(notices) > 0 {
+		// The measurement and notice queries are not authorities. Re-read publication
 		// configuration after that query so removed, renamed, restricted, or
 		// newly published lines cannot inherit a stale public measurement.
 		current, err := published(ctx)
@@ -115,11 +128,19 @@ func readPublicLineHealth(
 		}
 		lines = verified
 	}
+	publicIDs := make(map[string]string, len(lines))
+	for _, line := range lines {
+		publicIDs[line.Group] = line.ID
+	}
 	for _, line := range lines {
 		item := publicHealthLine{
 			ID: line.ID, Label: line.Label, RepresentativeModel: line.RepresentativeModel,
 			Vendor: line.Vendor, Ratio: line.Ratio, SortOrder: line.SortOrder,
 			Buckets: make([]publicHealthHistory, publicHealthHours),
+		}
+		if notice, exists := notices[line.Group]; exists && (notice.EndsAt == 0 || notice.EndsAt > common.GetTimestamp()) {
+			notice.SuggestGroup = publicIDs[notice.SuggestGroup]
+			item.Notice = &notice
 		}
 		buckets := results[lineHealthKey(line)]
 		var total model.PublicLineHealthBucket

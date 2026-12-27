@@ -25,6 +25,7 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { GroupNoticeText } from './group-notice'
 import type {
   Measurement,
   PublicLine,
@@ -99,6 +100,7 @@ export function PublicLineHealth({
   const [vendor, setVendor] = useState('')
   const [sort, setSort] = useState<LineSort>('default')
   const lines = query.isError ? [] : (query.data?.lines ?? [])
+  const publicNames = new Map(lines.map((line) => [line.id, line.label]))
   const vendors = [...new Set(lines.map((line) => line.vendor || ''))]
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, locale))
@@ -184,6 +186,20 @@ export function PublicLineHealth({
                     {formatNumber(line.ratio, locale)}×
                   </p>
                 </div>
+                {line.notice && (
+                  <div className='space-y-1 text-sm'>
+                    <GroupNoticeText notice={line.notice} />
+                    {line.notice.suggest_group &&
+                      line.notice.suggest_group !== line.id &&
+                      publicNames.has(line.notice.suggest_group) && (
+                        <p>
+                          {t('Use {{group}} instead', {
+                            group: publicNames.get(line.notice.suggest_group),
+                          })}
+                        </p>
+                      )}
+                  </div>
+                )}
                 <div aria-hidden className='flex h-7 gap-[3px]'>
                   {line.buckets.map((bucket) => (
                     <span

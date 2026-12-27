@@ -79,6 +79,8 @@ export const channelSchema = z.object({
   other: z.string().default(''),
   balance: z.number().default(0), // in USD
   balance_updated_time: z.number(),
+  version: z.number().int().nonnegative().optional(),
+  upstream_balance_exhausted: z.boolean().optional(),
   balance_detail: channelBalanceDetailSchema.nullish(),
   models: z.string().default(''),
   group: z.string().default('default'),
@@ -105,6 +107,7 @@ export const channelSchema = z.object({
 })
 
 export type Channel = z.infer<typeof channelSchema>
+export type ChannelUpdate = Partial<Channel> & { expected_version?: number }
 
 // ============================================================================
 // Channel Settings Types

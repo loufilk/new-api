@@ -225,6 +225,7 @@ function HistoryTable({ health }: { health: ChannelGroupHealth }) {
             <TableHead>{t('Time')}</TableHead>
             <TableHead>{t('Success rate')}</TableHead>
             <TableHead>{t('Avg. first-token latency')}</TableHead>
+            <TableHead>{t('Cache hit rate')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody className='tabular-nums [&>tr]:h-auto'>
@@ -233,6 +234,9 @@ function HistoryTable({ health }: { health: ChannelGroupHealth }) {
               <TableCell>{format.time(bucket.bucket_start)}</TableCell>
               <TableCell>{format.rate(bucket.success_rate)}</TableCell>
               <TableCell>{format.latency(bucket.average_ttft_ms)}</TableCell>
+              <TableCell>
+                {format.rate(bucket.cache_hit_rate ?? null)}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -377,6 +381,14 @@ function GroupRow({
             </dd>
           </div>
         </dl>
+        {health.metrics_available && health.cache_hit_rate != null && (
+          <p className='text-muted-foreground text-sm'>
+            {t('Cache hit rate')}{' '}
+            <span className='text-foreground font-medium tabular-nums'>
+              {format.rate(health.cache_hit_rate)}
+            </span>
+          </p>
+        )}
         <HistoryBar health={health} />
         <HistoryTable health={health} />
       </DialogContent>

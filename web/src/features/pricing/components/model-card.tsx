@@ -221,6 +221,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                 </div>
               )
             })}
+          {dynamicSummary.from && (
+            <span className='text-muted-foreground col-span-full text-sm'>
+              {t('Starting price')}
+            </span>
+          )}
           {dynamicSummary.isTimePricing && (
             <span className='text-muted-foreground col-span-full text-sm'>
               {t('Current period price')}

@@ -31,7 +31,7 @@ import {
   FIELD_PASSTHROUGH_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../constants'
-import type { AdvancedCustomConfig, Channel } from '../types'
+import type { AdvancedCustomConfig, Channel, ChannelUpdate } from '../types'
 import {
   CHANNEL_TYPE_ADVANCED_CUSTOM,
   advancedCustomConfigUsesRelativeUpstreamPath,
@@ -206,6 +206,8 @@ function addRequiredIssue(
 
 export const channelFormSchema = z
   .object({
+    // Reset alongside the editor values, never taken from a newer list refresh.
+    expected_version: z.number().int().nonnegative().optional(),
     name: z.string().min(1, ERROR_MESSAGES.REQUIRED_NAME),
     type: z.number().min(0, ERROR_MESSAGES.REQUIRED_TYPE),
     base_url: z.string().optional(),
@@ -661,6 +663,7 @@ export function transformChannelToFormDefaults(
   }
 
   return {
+    ...(channel.version != null ? { expected_version: channel.version } : {}),
     name: channel.name || '',
     type: channel.type,
     base_url: channel.base_url || '',
@@ -1008,9 +1011,12 @@ export function transformFormDataToUpdatePayload(
   formData: ChannelFormValues,
   channelId: number,
   storedHeaderPassthrough?: boolean
-): Partial<Channel> {
-  const payload: Partial<Channel> = {
+): ChannelUpdate {
+  const payload: ChannelUpdate = {
     id: channelId,
+    ...(formData.expected_version != null
+      ? { expected_version: formData.expected_version }
+      : {}),
     name: formData.name,
     type: formData.type,
     base_url: normalizeBaseUrl(formData.base_url) || null,

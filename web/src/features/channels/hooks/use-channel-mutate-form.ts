@@ -26,7 +26,10 @@ import {
   hasPermission,
 } from '@/lib/admin-permissions'
 import { handleServerError } from '@/lib/handle-server-error'
-import { createServerError } from '@/lib/server-error-message'
+import {
+  createServerError,
+  getServerErrorStatus,
+} from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { createChannel, updateChannel } from '../api'
@@ -125,7 +128,22 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
       props.onSuccess()
     },
     onError: (error: unknown) => {
-      handleServerError(error, t(ERROR_MESSAGES.CREATE_FAILED))
+      if (props.isEditing && getServerErrorStatus(error) === 409) {
+        toast.error(
+          t(
+            'This channel changed elsewhere. Copy your edits and reopen the channel before saving.'
+          )
+        )
+        return
+      }
+      handleServerError(
+        error,
+        t(
+          props.isEditing
+            ? ERROR_MESSAGES.UPDATE_FAILED
+            : ERROR_MESSAGES.CREATE_FAILED
+        )
+      )
     },
   })
 }

@@ -30,6 +30,7 @@ import {
 import type { ModelOrder, PricingModel } from '../types'
 import { compileBillingExpression } from './billing-expression/parser'
 import { visitExpression } from './billing-expression/types'
+import { callPrice } from './display-price'
 import {
   getCardExamplePrice,
   getDynamicPricingSummary,
@@ -198,7 +199,7 @@ function getSortPrice(
         (entry) => entry.field === 'fixedPrice' || entry.field === 'modelPrice'
       )?.value
     }
-    return isTokenBasedModel(model) ? undefined : model.model_price
+    return isTokenBasedModel(model) ? undefined : callPrice(model)
   }
   if (summary) {
     const field = kind === 'input' ? 'inputPrice' : 'outputPrice'

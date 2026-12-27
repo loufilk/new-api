@@ -78,6 +78,7 @@ export function withPluginPricing(
 ): PricingModel {
   return {
     ...model,
+    display_price: undefined,
     quota_type: variant.billing_mode === 'ratio' ? model.quota_type : 0,
     billing_mode: variant.billing_mode ?? 'tiered_expr',
     billing_expr: variant.billing_expr,
@@ -111,7 +112,12 @@ export function hasRedactedProviderPricing(model: PricingModel): boolean {
 
 export function isCatalogPriceUnavailable(model: PricingModel): boolean {
   if (model.billing_plugin_variants?.length) return false
-  if (model.ordinary_price_available === false) return true
+  if (
+    model.display_price === null ||
+    model.ordinary_price_available === false
+  ) {
+    return true
+  }
   // An old anonymous response cannot prove that its legacy values apply to
   // ordinary requests when it also announces undisclosed provider prices.
   return (

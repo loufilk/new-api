@@ -226,7 +226,10 @@ export async function handleUpdateRouting(
   try {
     const response = isTag
       ? await editTagChannels({ tag: row.tag ?? '', ...changes })
-      : await updateChannel(row.id, changes)
+      : await updateChannel(row.id, {
+          ...changes,
+          expected_version: row.version,
+        })
     if (!response.success) {
       handleServerError(response, failure)
       return false

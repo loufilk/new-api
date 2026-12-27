@@ -42,6 +42,7 @@ import { groupPlatform } from '@/features/pricing/lib/market-groups'
 import { getUserGroups } from '@/lib/api'
 import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { getCurrencyDisplay } from '@/lib/currency'
+import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
@@ -74,6 +75,7 @@ import {
   type KeyGroupPreviewDetails,
   type KeyGroupStatus,
 } from './key-group-cards'
+import { KeyTransferReview } from './key-transfer-review'
 
 type ApiKeyMutateDrawerProps = {
   open: boolean
@@ -165,6 +167,16 @@ export function ApiKeysMutateDrawer({
         <LoadingState inline size='sm' message={t('Loading...')} />
       </div>
     )
+  } else if (open && currentId && detail.data?.data?.pending_transfer_id) {
+    content = (
+      <KeyTransferReview
+        key={generation}
+        entry={detail.data.data}
+        groups={groupCards}
+        onClose={() => onOpenChange(false)}
+        onReload={reload}
+      />
+    )
   } else if (open) {
     content = (
       <ApiKeyEditor
@@ -189,7 +201,9 @@ export function ApiKeysMutateDrawer({
             {currentRow ? t('Update API Key') : t('Create API Key')}
           </DialogTitle>
           <DialogDescription>
-            {t('Choose one group for this API key.')}
+            {detail.data?.data?.pending_transfer_id
+              ? t('This key is paused until you review the group transfer.')
+              : t('Choose one group for this API key.')}
           </DialogDescription>
         </DialogHeader>
         {content}
@@ -235,7 +249,11 @@ function ApiKeyEditor({
     group: groupFromDraft ?? original.group,
   }))
   const [advanced, setAdvanced] = useState(
-    !!draft?.model || original.modelLimited || !!original.ips
+    !!draft?.model ||
+      original.modelLimited ||
+      !!original.ips ||
+      !!original.dailyQuota ||
+      original.autoTransfer
   )
   const [unavailableInitialGroup, setUnavailableInitialGroup] = useState(
     !!draft?.group && !groupFromDraft
@@ -260,7 +278,9 @@ function ApiKeyEditor({
   const legacy = !!currentKey && isLegacyApiKey(currentKey)
   const authorized = groups.some(({ id }) => id === enteredValues.group)
   const changedGroup = enteredValues.group !== original.group
-  const validGroup = currentKey && !changedGroup ? true : authorized
+  const validGroup =
+    (currentKey && !changedGroup) ||
+    (authorized && groupStatuses?.[enteredValues.group]?.state !== 'offline')
   const validVersion =
     !legacy || !changedGroup || !!currentKey?.settings_version
   const showModelQuery = advanced || !!draftModel
@@ -327,6 +347,11 @@ function ApiKeyEditor({
         })),
     ]
   }, [models.data, t, values.models])
+  const dailyUnits = quotaUnits(values.dailyQuota, quotaPerUSD)
+  const dailyValid =
+    values.dailyQuota === original.dailyQuota ||
+    (Number.isFinite(dailyUnits) &&
+      (dailyUnits > 0 || Number(values.dailyQuota) === 0))
   const quotaValid =
     (currentKey && values.quota === original.quota) ||
     Number.isFinite(quotaUnits(values.quota, quotaPerUSD))
@@ -343,6 +368,7 @@ function ApiKeyEditor({
     validGroup &&
     validVersion &&
     quotaValid &&
+    dailyValid &&
     expiryValid &&
     ipValid &&
     !busy &&
@@ -569,6 +595,57 @@ function ApiKeyEditor({
         </Button>
         {advanced && (
           <div className='space-y-3'>
+            <div className='grid gap-1.5'>
+              <Label htmlFor='fixed-key-daily'>{t('Daily limit (USD)')}</Label>
+              <Input
+                id='fixed-key-daily'
+                inputMode='decimal'
+                placeholder={t('Unlimited')}
+                value={values.dailyQuota}
+                onChange={(event) => set('dailyQuota', event.target.value)}
+                aria-invalid={!dailyValid}
+                disabled={busy}
+              />
+              <p className='text-muted-foreground text-xs'>
+                {t(
+                  'Resets at midnight in Beijing. Leave blank or enter 0 for no daily limit.'
+                )}
+              </p>
+              {!dailyValid && (
+                <p className='text-destructive text-xs'>
+                  {t('Enter a valid amount or leave this field blank.')}
+                </p>
+              )}
+              {!!currentKey?.daily_quota &&
+                currentKey.daily_used_quota != null && (
+                  <p className='text-muted-foreground text-xs'>
+                    {t('{{used}} of {{total}} used', {
+                      used: formatQuota(currentKey.daily_used_quota),
+                      total: formatQuota(currentKey.daily_quota),
+                    })}
+                  </p>
+                )}
+            </div>
+            {(!legacy || changedGroup) && (
+              <div className='space-y-1'>
+                <div className='flex items-center justify-between gap-2'>
+                  <Label htmlFor='fixed-key-transfer'>
+                    {t('Allow automatic group transfer')}
+                  </Label>
+                  <Switch
+                    id='fixed-key-transfer'
+                    checked={values.autoTransfer}
+                    disabled={busy}
+                    onCheckedChange={(checked) => set('autoTransfer', checked)}
+                  />
+                </div>
+                <p className='text-muted-foreground text-xs'>
+                  {t(
+                    'If this group closes, move this key to a replacement at the same or lower rate. A higher rate pauses the key until you confirm.'
+                  )}
+                </p>
+              </div>
+            )}
             <div className='flex items-center justify-between gap-2'>
               <Label htmlFor='fixed-key-model-limit'>
                 {t('Model limits enabled')}

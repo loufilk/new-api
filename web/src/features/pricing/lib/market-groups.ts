@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { MarketGroup, MarketGroupCatalog, PricingModel } from '../types'
+import { getDisplayGroupRatio } from './model-helpers'
 
 export const MARKET_PLATFORMS = {
   anthropic: 'Anthropic',
@@ -93,10 +94,20 @@ export function getMarketPriceModel(
   platformPriceGroups?: ReadonlySet<string>
 ): PricingModel {
   if (!platformPriceGroups) return model
-  return {
-    ...model,
-    enable_groups: (model.enable_groups ?? []).filter((group) =>
-      platformPriceGroups.has(group)
-    ),
+  const groups = (model.enable_groups ?? []).filter((group) =>
+    platformPriceGroups.has(group)
+  )
+  if (groups.length === model.enable_groups?.length) return model
+  const scoped = { ...model, enable_groups: groups }
+  // The server minimum spans the whole catalog, possibly another platform.
+  if (model.display_price) {
+    scoped.display_price = {
+      ...model.display_price,
+      lowest_ratio: getDisplayGroupRatio({
+        ...scoped,
+        display_price: undefined,
+      }),
+    }
   }
+  return scoped
 }

@@ -40,7 +40,7 @@ export function marketMeasurements(sample?: PerformanceSummary | null) {
   }
 }
 
-function validMeasurement(value?: number): value is number {
+function validMeasurement(value?: number | null): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 

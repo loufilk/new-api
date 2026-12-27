@@ -53,7 +53,12 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { getChannels, searchChannels, getGroups } from '../api'
+import {
+  getChannels,
+  searchChannels,
+  getGroups,
+  getChannelFailures,
+} from '../api'
 import {
   DEFAULT_PAGE_SIZE,
   CHANNEL_STATUS,
@@ -68,6 +73,7 @@ import {
   isTagAggregateRow,
   getChannelTypeLabel,
 } from '../lib'
+import { withChannelFailures } from '../lib/channel-problem'
 import type { Channel, ChannelSortBy } from '../types'
 import { ChannelCard } from './channel-card'
 import { ChannelPriorityContext } from './channel-priority-context'
@@ -310,16 +316,36 @@ export function ChannelsTable() {
     placeholderData: (previousData) => previousData,
   })
 
+  const user = useAuthStore((state) => state.auth.user)
+  const sessionId = useAuthStore((state) => state.auth.session?.sid)
+  const mayReadFailures = hasPermission(user, 'channel', 'read')
+  const failures = useQuery({
+    queryKey: [
+      ...channelsQueryKeys.lists(),
+      'failures',
+      24,
+      user?.id,
+      sessionId,
+    ],
+    enabled: mayReadFailures && Boolean(user?.id),
+    queryFn: ({ signal }) => getChannelFailures(signal),
+    staleTime: 60_000,
+    gcTime: 0,
+    retry: false,
+    meta: { errorToast: false, redirectOnInternalServerError: false },
+  })
+  const snapshot =
+    mayReadFailures && !failures.isError ? failures.data : undefined
   // Apply tag aggregation if tag mode is enabled
   const channels = useMemo(() => {
-    const rawChannels = data?.data?.items || []
+    const rawChannels = withChannelFailures(data?.data?.items || [], snapshot)
 
     if (enableTagMode && rawChannels.length > 0) {
       return aggregateChannelsByTag(rawChannels)
     }
 
     return rawChannels
-  }, [data, enableTagMode])
+  }, [data, enableTagMode, snapshot])
 
   const totalCount = data?.data?.total || 0
   const typeCounts = data?.data?.type_counts
@@ -328,7 +354,6 @@ export function ChannelsTable() {
     storageKey: CHANNELS_VIEW_MODE_STORAGE_KEY,
     defaultMode: isMobile ? 'card' : 'table',
   })
-  const user = useAuthStore((state) => state.auth.user)
   const sortField = (sorting[0]?.id ??
     (idSort ? 'id' : 'priority')) as ChannelSortBy
   const sortDesc = sorting[0]?.desc ?? true
@@ -600,7 +625,10 @@ export function ChannelsTable() {
                     <Button
                       variant='ghost'
                       size='icon'
-                      onClick={() => void refetch()}
+                      onClick={() => {
+                        void refetch()
+                        if (mayReadFailures) void failures.refetch()
+                      }}
                       aria-label={t('Refresh')}
                       aria-busy={isFetching}
                       className='text-muted-foreground hover:text-foreground size-8'

@@ -31,7 +31,7 @@ import {
   getSuccessRateDotClass,
   getSuccessRateTextClass,
 } from '@/features/performance-metrics/lib/format'
-import type { PerfModelSummary } from '@/features/performance-metrics/types'
+import type { DashboardPerformanceSummary } from '@/features/performance-metrics/lib/summary-response'
 import { cn } from '@/lib/utils'
 
 const TOP_MODEL_LIMIT = 6
@@ -164,7 +164,9 @@ function InlineMetric(props: {
   )
 }
 
-function ModelBadge(props: { model: PerfModelSummary }) {
+function ModelBadge(props: {
+  model: DashboardPerformanceSummary['models'][number]
+}) {
   const model = props.model
 
   return (

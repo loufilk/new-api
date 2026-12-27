@@ -33,6 +33,8 @@ const samples = z.object({
   success_rate: z.number().min(0).max(100).nullable(),
   ttft_sample_count: count,
   average_ttft_ms: z.number().nonnegative().nullable(),
+  cache_hit_rate: z.number().min(0).max(100).nullable().optional(),
+  sample: z.enum(['enough', 'low', 'none']).optional(),
 })
 
 const groupHealth = samples.extend({

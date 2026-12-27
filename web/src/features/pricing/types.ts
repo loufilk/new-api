@@ -57,7 +57,17 @@ export type BillingPluginVariant = {
   billing_usage_examples?: BillingUsageExample[]
 }
 
+export type DisplayPrice = {
+  kind: 'token' | 'call' | 'second' | 'rule'
+  base: Record<string, number> | null
+  lowest_ratio: number
+  condition: string
+  from: boolean
+}
+
 export type PricingModel = {
+  /** Per-viewer base USD prices before the selected group's multiplier. */
+  display_price?: DisplayPrice | null
   billing_plugin_variants?: BillingPluginVariant[]
   /** Anonymous projection only: provider identities and rates are withheld. */
   billing_variants_present?: boolean

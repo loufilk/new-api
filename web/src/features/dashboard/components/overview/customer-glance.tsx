@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -31,17 +31,16 @@ import {
 } from '@/features/channel-status/group-state'
 import { useGroupStatuses } from '@/features/channel-status/use-channel-status'
 import { useMyKeyGroups } from '@/features/keys/hooks/use-my-key-groups'
-import { getUserLogs } from '@/features/usage-logs/api'
 import { formatNumber, formatQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getUserQuotaDates } from '../../api'
+import { loadTodayStats, reconcileSpending } from './today-stats'
 
 const HOUR = 3600
 const DAY = 24 * HOUR
-const ERROR_LOG_TYPE = 5
 const MAX_GROUPS = 5
 
 function dayBounds() {
@@ -52,13 +51,15 @@ function dayBounds() {
 }
 
 function useSpending() {
-  const [range] = useState(dayBounds)
+  const session = useAuthStore((state) => state.auth.session?.sid)
   return useQuery({
-    queryKey: ['dashboard', 'overview', 'spending', range.midnight],
+    queryKey: ['dashboard', 'overview', 'spending', session],
+    refetchInterval: 60_000,
     staleTime: 60_000,
     retry: false,
     meta: { errorToast: false, redirectOnInternalServerError: false },
     queryFn: async () => {
+      const range = dayBounds()
       const response = requireServerSuccess(
         await getUserQuotaDates({
           start_timestamp: range.now - DAY,
@@ -87,25 +88,15 @@ function useSpending() {
   })
 }
 
-function useFailuresToday() {
-  const [range] = useState(dayBounds)
+function useTodayStats() {
+  const session = useAuthStore((state) => state.auth.session?.sid)
   return useQuery({
-    queryKey: ['dashboard', 'overview', 'failures', range.midnight],
+    queryKey: ['dashboard', 'overview', 'today', session],
     staleTime: 60_000,
+    refetchInterval: 60_000,
     retry: false,
     meta: { errorToast: false, redirectOnInternalServerError: false },
-    queryFn: async () => {
-      const response = requireServerSuccess(
-        await getUserLogs({
-          p: 1,
-          page_size: 1,
-          type: ERROR_LOG_TYPE,
-          start_timestamp: range.midnight,
-          end_timestamp: range.now + HOUR,
-        })
-      )
-      return response.data?.total ?? 0
-    },
+    queryFn: () => loadTodayStats(dayBounds()),
   })
 }
 
@@ -182,41 +173,48 @@ function BalanceTile(props: { lastDay: number | undefined }) {
   )
 }
 
-function SpendingTile(props: { query: ReturnType<typeof useSpending> }) {
+function SpendingTile(props: {
+  usage: ReturnType<typeof reconcileSpending>
+  failed: boolean
+}) {
   const { t } = useTranslation()
-  const data = props.query.data
-  const peak = Math.max(1, ...(data?.hours ?? []))
+  const { today, requests, hours } = props.usage
+  const peak = Math.max(1, ...(hours ?? []))
   return (
     <Tile
       label={t('Spent today')}
       footer={
-        data ? t('{{count}} requests', { count: data.requestsToday }) : '\u00a0'
+        requests != null
+          ? t('{{count}} requests', { count: requests })
+          : '\u00a0'
       }
     >
-      {data ? (
+      {today != null ? (
         <>
-          <BigNumber>{formatQuota(data.today)}</BigNumber>
-          <div
-            role='img'
-            aria-label={t('Spending per hour, last 24 hours')}
-            className='mt-3 flex h-8 items-end gap-[2px]'
-          >
-            {data.hours.map((quota, index) => (
-              <span
-                // Fixed hourly slots; the position is the identity.
-                // eslint-disable-next-line react/no-array-index-key
-                key={index}
-                className={cn(
-                  'min-h-[2px] flex-1 rounded-[1.5px]',
-                  quota > 0 ? 'bg-primary/70' : 'bg-foreground/10'
-                )}
-                style={{ height: `${(quota / peak) * 100}%` }}
-              />
-            ))}
-          </div>
+          <BigNumber>{formatQuota(today)}</BigNumber>
+          {hours && (
+            <div
+              role='img'
+              aria-label={t('Spending per hour, last 24 hours')}
+              className='mt-3 flex h-8 items-end gap-[2px]'
+            >
+              {hours.map((quota, index) => (
+                <span
+                  // Fixed hourly slots; the position is the identity.
+                  // eslint-disable-next-line react/no-array-index-key
+                  key={index}
+                  className={cn(
+                    'min-h-[2px] flex-1 rounded-[1.5px]',
+                    quota > 0 ? 'bg-primary/70' : 'bg-foreground/10'
+                  )}
+                  style={{ height: `${(quota / peak) * 100}%` }}
+                />
+              ))}
+            </div>
+          )}
         </>
       ) : (
-        <TileFallback failed={props.query.isError} />
+        <TileFallback failed={props.failed} />
       )}
     </Tile>
   )
@@ -234,10 +232,9 @@ function TileFallback(props: { failed: boolean }) {
   return <Skeleton className='mt-1 h-8 w-28 rounded-lg' />
 }
 
-function FailuresTile() {
+function FailuresTile({ query }: { query: ReturnType<typeof useTodayStats> }) {
   const { t } = useTranslation()
-  const query = useFailuresToday()
-  const failures = query.data
+  const failures = query.data?.errors
   return (
     <Tile
       label={t('Failed today')}
@@ -349,15 +346,28 @@ export function CustomerGlance() {
   const { t } = useTranslation()
   const headingId = 'overview-glance'
   const spending = useSpending()
+  const stats = useTodayStats()
+  const showFailures = stats.data?.errors !== null
+  const usage = reconcileSpending(spending.data, stats.data)
   return (
     <section aria-labelledby={headingId}>
       <h3 id={headingId} className='sr-only'>
         {t('Usage at a glance')}
       </h3>
-      <div className='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[1.15fr_1fr_0.85fr_1.3fr]'>
-        <BalanceTile lastDay={spending.data?.lastDay} />
-        <SpendingTile query={spending} />
-        <FailuresTile />
+      <div
+        className={cn(
+          'grid grid-cols-2 gap-3 sm:gap-4',
+          showFailures
+            ? 'lg:grid-cols-[1.15fr_1fr_0.85fr_1.3fr]'
+            : 'lg:grid-cols-3 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1'
+        )}
+      >
+        <BalanceTile lastDay={usage.lastDay} />
+        <SpendingTile
+          usage={usage}
+          failed={spending.isError && stats.isError}
+        />
+        {showFailures && <FailuresTile query={stats} />}
         <GroupsTile />
       </div>
     </section>

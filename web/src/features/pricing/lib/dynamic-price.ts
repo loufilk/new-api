@@ -41,6 +41,7 @@ import {
   getTierCachePricingMode,
   type CachePricingMode,
 } from './cache-pricing'
+import { displayPriceTier } from './display-price'
 import { getDisplayGroupRatio } from './model-helpers'
 import { withPluginPricing } from './plugin-pricing'
 import {
@@ -92,6 +93,7 @@ export type CardExamplePrice = {
 export type DynamicPricingTier = ParsedTier | ParsedTaskTier
 
 export type DynamicPricingSummary = {
+  from?: boolean
   tiers: DynamicPricingTier[]
   tier: DynamicPricingTier | null
   tierCount: number
@@ -265,10 +267,12 @@ export function getDynamicPricingTiers(
   const { billingExpr } = splitBillingExprAndRequestRules(
     model.billing_expr || ''
   )
-  if (isTaskUsagePricingModel(model)) {
-    return getTaskPricingDisplayTiers(billingExpr, model.billing_usage_schema)
-  }
-  return parseTiersFromExpr(billingExpr)
+  const parsed = isTaskUsagePricingModel(model)
+    ? getTaskPricingDisplayTiers(billingExpr, model.billing_usage_schema)
+    : parseTiersFromExpr(billingExpr)
+  if (parsed.length) return parsed
+  const quote = displayPriceTier(model)
+  return quote ? [quote] : []
 }
 
 export function hasDynamicRequestRules(model: PricingModel): boolean {
@@ -507,9 +511,14 @@ export function getDynamicPricingSummary(
     ? null
     : getCurrentTimePricingTiers(baseExpression, options.now ?? new Date())
   const summaryTiers = timeTiers ?? tiers
-  const tier = isTaskUsage
-    ? (summaryTiers.at(-1) ?? null)
-    : (summaryTiers[0] ?? null)
+  const original = isTaskUsage ? summaryTiers.at(-1) : summaryTiers[0]
+  // Preserve a live time-based price and the specific per-image billing unit.
+  const quoted =
+    timeTiers ||
+    (original && !isTaskPricingTier(original) && original.imageCount)
+      ? null
+      : displayPriceTier(model)
+  const tier = quoted ?? original ?? null
   const priceOptions = {
     ...options,
     modelName: model.model_name,
@@ -574,6 +583,7 @@ export function getDynamicPricingSummary(
     tiers,
     tier,
     tierCount: tiers.length,
+    from: Boolean(quoted && !isMixedBilling && model.display_price?.from),
     hasRequestRules: hasDynamicRequestRules(model),
     isSpecialExpression: rawExpression.trim().length > 0 && tiers.length === 0,
     rawExpression,

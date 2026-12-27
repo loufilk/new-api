@@ -25,6 +25,8 @@ const daySeconds = 86_400
 export type SingleGroupKeyValues = {
   name: string
   group: string
+  dailyQuota: string
+  autoTransfer: boolean
   quota: string
   days: string
   modelLimited: boolean
@@ -45,6 +47,8 @@ export function initialKeyValues(
   return {
     name: key?.name ?? '',
     group: key && !isLegacyApiKey(key) ? (key.group ?? '') : '',
+    dailyQuota: key?.daily_quota ? String(key.daily_quota / quotaPerUSD) : '',
+    autoTransfer: key?.auto_transfer ?? false,
     quota:
       key && !key.unlimited_quota ? String(key.remain_quota / quotaPerUSD) : '',
     days:
@@ -108,6 +112,10 @@ export function createFixedKeyPayload(
   return {
     name: values.name.trim(),
     group: values.group,
+    ...(values.dailyQuota.trim()
+      ? { daily_quota: quotaUnits(values.dailyQuota, quotaPerUSD) }
+      : {}),
+    ...(values.autoTransfer ? { auto_transfer: true } : {}),
     remain_quota: quotaUnits(values.quota, quotaPerUSD),
     unlimited_quota: values.quota.trim() === '',
     expired_time: expirySeconds(values.days, nowSeconds),
@@ -133,6 +141,12 @@ export function updateFixedKeyPayload(
   // No-op edits don't rewrite routing, recredit a balance or extend expiry.
   if (values.group !== original.group && values.group) {
     payload.group = values.group
+  }
+  if (values.dailyQuota !== original.dailyQuota) {
+    payload.daily_quota = quotaUnits(values.dailyQuota, quotaPerUSD)
+  }
+  if (values.autoTransfer !== original.autoTransfer) {
+    payload.auto_transfer = values.autoTransfer
   }
   if (values.quota !== original.quota) {
     payload.unlimited_quota = values.quota.trim() === ''

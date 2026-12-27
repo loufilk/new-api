@@ -43,8 +43,7 @@ function disabledReason(channel: Channel): string {
 }
 
 /**
- * What the upstream account needs, read from what the list already has: the
- * last queried balance and the reason of an automatic shutdown.
+ * An explicit shutdown reason takes precedence over historical incidents.
  */
 export function channelProblem(channel: Channel): ChannelProblem | null {
   if (channel.status === 3) {
@@ -52,8 +51,40 @@ export function channelProblem(channel: Channel): ChannelProblem | null {
     if (NO_CREDIT.test(reason)) return 'no_credit'
     if (BAD_KEY.test(reason)) return 'bad_key'
   }
-  if (channel.balance_updated_time > 0 && channel.balance <= 0) {
+  if (
+    channel.upstream_balance_exhausted ||
+    (channel.balance_updated_time > 0 && channel.balance <= 0)
+  ) {
     return 'no_credit'
   }
   return null
+}
+
+export type FailureSnapshot = {
+  metrics_available: boolean
+  channels: {
+    channel_id: number
+    last_failure_at: number | null
+    upstream_balance_exhausted: boolean
+  }[]
+}
+
+/** A recent incident is a hint, never a live balance or a reason to disable a channel. */
+export function withChannelFailures(
+  rows: Channel[],
+  snapshot?: FailureSnapshot
+): Channel[] {
+  if (!snapshot?.metrics_available || !snapshot.channels?.length) return rows
+  const incidents = new Map(
+    snapshot.channels
+      .filter((entry) => entry.upstream_balance_exhausted === true)
+      .map((entry) => [entry.channel_id, entry.last_failure_at])
+  )
+  return rows.map((row) => {
+    const when = incidents.get(row.id)
+    if (!when || (row.balance > 0 && row.balance_updated_time > when)) {
+      return row
+    }
+    return { ...row, upstream_balance_exhausted: true }
+  })
 }

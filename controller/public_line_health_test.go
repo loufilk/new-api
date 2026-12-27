@@ -34,10 +34,14 @@ func TestPublicLineHealthUsesCompletedOptInBuckets(t *testing.T) {
 	get := func(context.Context) ([]console.PublishedLine, error) {
 		return []console.PublishedLine{eligible, restricted}, nil
 	}
-	got, err := readPublicLineHealth(context.Background(), now, settings, get, read)
+	getNotices := func(context.Context) (map[string]model.GroupNotice, error) {
+		return map[string]model.GroupNotice{eligible.Group: {Level: "degraded", Message: "Scheduled maintenance", SuggestGroup: restricted.Group}, restricted.Group: {Level: "down", Message: "unpublished-canary"}}, nil
+	}
+	got, err := readPublicLineHealth(context.Background(), now, settings, get, read, getNotices)
 	require.NoError(t, err)
 	require.Len(t, got.Lines, 1)
 	line := got.Lines[0]
+	require.Equal(t, &model.GroupNotice{Level: "degraded", Message: "Scheduled maintenance"}, line.Notice)
 	require.Len(t, line.Buckets, 24)
 	require.Nil(t, line.Buckets[20].SuccessRate)
 	require.EqualValues(t, 0, *line.Buckets[22].CacheHitRate)
@@ -65,7 +69,9 @@ func TestPublicLineHealthRevocationAndInvalidMeasurements(t *testing.T) {
 	read := func(context.Context, []model.PublicLineHealthKey, int64, int64) ([]model.PublicLineHealthBucket, error) {
 		return nil, nil
 	}
-	out, err := readPublicLineHealth(context.Background(), now, perf_metrics_setting.PerfMetricsSetting{Enabled: true}, get, read)
+	out, err := readPublicLineHealth(context.Background(), now, perf_metrics_setting.PerfMetricsSetting{Enabled: true}, get, read, func(context.Context) (map[string]model.GroupNotice, error) {
+		return map[string]model.GroupNotice{"internal-group": {Level: "down", Message: "maintenance"}}, nil
+	})
 	require.NoError(t, err)
 	require.Empty(t, out.Lines)
 	require.Equal(t, 2, reads)
@@ -79,4 +85,39 @@ func TestPublicLineHealthRevocationAndInvalidMeasurements(t *testing.T) {
 		require.Nil(t, value.AverageLatencyMs)
 		require.Nil(t, value.CacheHitRate)
 	}
+}
+
+func TestPublicLineNoticesUseOnlyReverifiedPublicIDs(t *testing.T) {
+	now := time.Now()
+	current := []console.PublishedLine{
+		{ID: "id-1", Label: "First", Group: "internal-one", PublishHealth: true, ObservedSince: 1, RepresentativeModel: "qa"},
+		{ID: "id-2", Label: "Second", Group: "internal-two", PublishHealth: true, ObservedSince: 1, RepresentativeModel: "qa"},
+	}
+	get := func(context.Context) ([]console.PublishedLine, error) { return current, nil }
+	read := func(context.Context, []model.PublicLineHealthKey, int64, int64) ([]model.PublicLineHealthBucket, error) {
+		t.Fatal("must not fetch disabled metrics")
+		return nil, nil
+	}
+	notices := map[string]model.GroupNotice{
+		"internal-one": {Level: "degraded", Message: "maintenance", SuggestGroup: "internal-two"},
+		"internal-two": {Level: "down", Message: "Expired notice", EndsAt: now.Unix() - 1},
+	}
+	load := func(context.Context) (map[string]model.GroupNotice, error) { return notices, nil }
+	out, err := readPublicLineHealth(context.Background(), now, perf_metrics_setting.PerfMetricsSetting{}, get, read, load)
+	require.NoError(t, err)
+	require.Len(t, out.Lines, 2)
+	require.Equal(t, &model.GroupNotice{Level: "degraded", Message: "maintenance", SuggestGroup: "id-2"}, out.Lines[0].Notice)
+	require.Nil(t, out.Lines[1].Notice)
+	raw, err := json.Marshal(out)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "internal-")
+	require.Equal(t, "internal-two", notices["internal-one"].SuggestGroup)
+	withdraw := func(context.Context) (map[string]model.GroupNotice, error) {
+		current = current[:1]
+		return notices, nil
+	}
+	out, err = readPublicLineHealth(context.Background(), now, perf_metrics_setting.PerfMetricsSetting{}, get, read, withdraw)
+	require.NoError(t, err)
+	require.Len(t, out.Lines, 1)
+	require.Empty(t, out.Lines[0].Notice.SuggestGroup)
 }

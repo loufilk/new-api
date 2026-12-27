@@ -130,7 +130,11 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
           if (!statusConfig) return null
           return (
             <StatusBadge
-              label={t(statusConfig.label)}
+              label={
+                row.original.pending_transfer_id
+                  ? t('Transfer pending')
+                  : t(statusConfig.label)
+              }
               variant={statusConfig.variant}
               copyable={false}
               className='-ml-1.5'
