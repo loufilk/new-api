@@ -41,36 +41,42 @@ func GetCurrentLogPath() string {
 }
 
 func SetupLogger() {
-	defer func() {
-		setupLogWorking.Store(false)
-	}()
-	if *common.LogDir != "" {
-		ok := setupLogLock.TryLock()
-		if !ok {
-			log.Println(common.LogText("setup log is already working"))
-			return
-		}
-		defer func() {
-			setupLogLock.Unlock()
-		}()
-		logPath := filepath.Join(*common.LogDir, fmt.Sprintf("oneapi-%s.log", time.Now().Format("20060102150405")))
-		fd, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	defer setupLogWorking.Store(false)
+	if !setupLogLock.TryLock() {
+		log.Println(common.LogText("setup log is already working"))
+		return
+	}
+	defer setupLogLock.Unlock()
+	var path string
+	var file *os.File
+	if dir := *common.LogDir; dir != "" {
+		path = filepath.Join(dir, fmt.Sprintf("oneapi-%s.log", time.Now().Format("20060102150405")))
+		var err error
+		file, err = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
 			log.Fatal(common.LogText("failed to open log file"))
 		}
-		currentLogPathMu.Lock()
-		oldFile := currentLogFile
-		currentLogPath = logPath
-		currentLogFile = fd
-		currentLogPathMu.Unlock()
+	}
+	currentLogPathMu.Lock()
+	oldFile := currentLogFile
+	currentLogPath, currentLogFile = path, file
+	currentLogPathMu.Unlock()
 
-		common.LogWriterMu.Lock()
-		gin.DefaultWriter = io.MultiWriter(os.Stdout, fd)
-		gin.DefaultErrorWriter = io.MultiWriter(os.Stderr, fd)
-		if oldFile != nil {
-			_ = oldFile.Close()
-		}
-		common.LogWriterMu.Unlock()
+	// An empty log directory turns off file output. Leave any externally
+	// installed writers alone if this logger never opened a file.
+	if file == nil && oldFile == nil {
+		return
+	}
+	common.LogWriterMu.Lock()
+	defer common.LogWriterMu.Unlock()
+	if file != nil {
+		gin.DefaultWriter = io.MultiWriter(os.Stdout, file)
+		gin.DefaultErrorWriter = io.MultiWriter(os.Stderr, file)
+	} else {
+		gin.DefaultWriter, gin.DefaultErrorWriter = os.Stdout, os.Stderr
+	}
+	if oldFile != nil {
+		_ = oldFile.Close()
 	}
 }
 
