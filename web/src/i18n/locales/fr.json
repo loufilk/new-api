@@ -1,5 +1,17 @@
 {
   "translation": {
+    "Computed on demand through the last completed 15-minute interval. Over 240 minutes, compare groups with 20+ samples per channel and model across at least two channels. Use the higher of two medians or P75. Two rounds at ≥35% suggest degradation. Recovery below 20%. Red for a mismatch or a suspected drop with ≥50% loss or ≥20% shorter duration.": "Calcul à la demande jusqu’au dernier quart d’heure écoulé. Sur 240 min, au moins 20 échantillons par groupe, canal et modèle et deux canaux. Maximum de deux médianes ou P75. Suspicion après deux baisses ≥35 %, reprise sous 20 %. Rouge si modèle différent ou si la baisse suspecte atteint 50 % ou la durée diminue de 20 %.",
+    "Invalid model declarations": "Déclarations de modèle invalides",
+    "Channel quality query failed": "Échec de la requête de qualité du canal",
+    "Degradation detection": "Détection de dégradation",
+    "Duration vs peers (s)": "Durée moyenne / pairs (s)",
+    "Insufficient samples or peers": "Trop peu de données ou de canaux comparables",
+    "Output drop": "Baisse de sortie",
+    "Peer baseline": "Référence des pairs",
+    "Suspected · awaiting recovery": "Dégradation possible · en attente de reprise",
+    "Suspected · observing": "Dégradation possible · observation",
+    "Suspected · two rounds": "Dégradation possible · deux relevés",
+    "Upstream model mismatch": "Modèle amont différent",
     "Claude native passthrough": "Transmission native Claude",
     "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "Pour les erreurs Claude Messages, conserve le statut HTTP, le type, le message filtré et l’identifiant de requête disponible en amont. Le corps et les en-têtes se règlent séparément.",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "Uniquement pour les flux de texte HTTP pris en charge, terminés normalement sans aucun événement amont ni usage facturable vérifiés. Délais dépassés, annulations et tâches en attente exclus.",
