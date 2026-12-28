@@ -373,8 +373,7 @@ func TestSpeedBillingRedisOutputEstimateAdmissionCapacity(t *testing.T) {
 	// Hold a fixed output-only budget with one quota unit per estimated output
 	// token. This checks the admission effect of the changed default without
 	// conflating it with actual provider usage, final charges or throughput.
-	budget := common.DefaultSpeedBillingConfig().OutputEstimateTokens
-	require.Equal(t, 131072, budget)
+	const budget = 131072
 	f := newSpeedBillingPostgresFixture(t, budget, 0, 0)
 	require.NoError(t, DB.Model(&f.key).Update("remain_quota", budget).Error)
 	speedBillingNativeRedisFixture(t, f)
@@ -384,8 +383,8 @@ func TestSpeedBillingRedisOutputEstimateAdmissionCapacity(t *testing.T) {
 		capacity int
 	}{
 		{"historical_4096", 4096, 32},
-		{"default_131072", budget, 1},
-		{"explicit_32768", 32768, 4},
+		{"explicit_131072", 131072, 1},
+		{"default_32768", common.DefaultSpeedBillingConfig().OutputEstimateTokens, 4},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			holds := make([]SpeedBillingHold, 0, test.capacity)

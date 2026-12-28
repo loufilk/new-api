@@ -104,7 +104,7 @@ func TestSpeedBillingStatusObservesSharedRedisQueue(t *testing.T) {
 		}
 		require.NoError(t, common.Unmarshal(response.Body.Bytes(), &body))
 		require.True(t, body.Success)
-		assert.EqualValues(t, 131072, body.Data["configuration"].(map[string]any)["output_estimate_tokens"])
+		assert.EqualValues(t, cfg.OutputEstimateTokens, body.Data["configuration"].(map[string]any)["output_estimate_tokens"])
 		return body.Data["queue"].(map[string]any)
 	}
 	missing := read()

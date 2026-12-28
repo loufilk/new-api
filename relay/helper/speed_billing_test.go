@@ -16,21 +16,23 @@ func TestSpeedOutputEstimateDoesNotChangeProviderCap(t *testing.T) {
 	old := common.SpeedBillingConfigSnapshot()
 	t.Cleanup(func() { require.NoError(t, common.SetSpeedBillingConfig(old)) })
 	require.NoError(t, common.SetSpeedBillingConfig(common.DefaultSpeedBillingConfig()))
-	small, large, zero := uint(32768), uint(262144), uint(0)
+	const defaultEstimate = 32768
+	small, large, zero := uint(8192), uint(262144), uint(0)
 	for _, test := range []struct {
 		name    string
 		request dto.Request
 		want    int
 	}{
-		{"chat completion cap", &dto.GeneralOpenAIRequest{MaxCompletionTokens: &small, MaxTokens: &large}, 32768},
-		{"chat legacy cap", &dto.GeneralOpenAIRequest{MaxTokens: &large}, 131072},
-		{"chat omitted cap", &dto.GeneralOpenAIRequest{}, 131072},
-		{"responses cap", &dto.OpenAIResponsesRequest{MaxOutputTokens: &large}, 131072},
-		{"responses omitted cap", &dto.OpenAIResponsesRequest{}, 131072},
-		{"claude cap", &dto.ClaudeRequest{MaxTokens: &small}, 32768},
-		{"gemini cap", &dto.GeminiChatRequest{GenerationConfig: dto.GeminiChatGenerationConfig{MaxOutputTokens: &large}}, 131072},
-		{"gemini omitted cap", &dto.GeminiChatRequest{}, 131072},
-		{"zero completion with legacy cap", &dto.GeneralOpenAIRequest{MaxCompletionTokens: &zero, MaxTokens: &large}, 131072},
+		{"chat completion cap", &dto.GeneralOpenAIRequest{MaxCompletionTokens: &small, MaxTokens: &large}, 8192},
+		{"chat legacy cap", &dto.GeneralOpenAIRequest{MaxTokens: &large}, defaultEstimate},
+		{"chat omitted cap", &dto.GeneralOpenAIRequest{}, defaultEstimate},
+		{"responses cap", &dto.OpenAIResponsesRequest{MaxOutputTokens: &large}, defaultEstimate},
+		{"responses omitted cap", &dto.OpenAIResponsesRequest{}, defaultEstimate},
+		{"claude lower cap", &dto.ClaudeRequest{MaxTokens: &small}, 8192},
+		{"claude large cap", &dto.ClaudeRequest{MaxTokens: &large}, defaultEstimate},
+		{"gemini cap", &dto.GeminiChatRequest{GenerationConfig: dto.GeminiChatGenerationConfig{MaxOutputTokens: &large}}, defaultEstimate},
+		{"gemini omitted cap", &dto.GeminiChatRequest{}, defaultEstimate},
+		{"zero completion with legacy cap", &dto.GeneralOpenAIRequest{MaxCompletionTokens: &zero, MaxTokens: &small}, 8192},
 		{"explicit zero only", &dto.GeneralOpenAIRequest{MaxCompletionTokens: &zero}, 0},
 		{"image request", &dto.ImageRequest{}, 0},
 	} {
