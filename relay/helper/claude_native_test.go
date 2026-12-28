@@ -21,6 +21,7 @@ import (
 )
 
 func TestClaudeNativeErrorProjection(t *testing.T) {
+	const missingSignature = "messages.1.content.0.thinking.signature: Field required"
 	const tag = "messages.0.content.0: Input tag 'foo' does not match 'text_editor_code_execution_tool_result'"
 	const id = "req_0123456789abcdefghijklmn"
 	for _, tc := range []struct {
@@ -28,6 +29,9 @@ func TestClaudeNativeErrorProjection(t *testing.T) {
 		status                                                int
 	}{
 		{"preserve enum", "invalid_request_error", tag, id, "", id, tag, 400},
+		{"missing thinking signature", "invalid_request_error", missingSignature, id, id, id, missingSignature, 400},
+		{"signature value", "invalid_request_error", "messages.1.content.0.thinking.signature: private-value", id, "", id, "messages.1.content.0.thinking.***", 400},
+		{"signature plus header", "invalid_request_error", missingSignature + " Authorization: Bearer example", "", "", "", "invalid request", 400},
 		{"header only", "rate_limit_error", "slow down", "", id, id, "slow down", 429},
 		{"missing id", "api_error", "try later", "", "", "", "try later", 500},
 		{"overload", "overloaded_error", "busy", id, id, id, "busy", 529},
@@ -71,6 +75,9 @@ func TestClaudeNativeErrorProjection(t *testing.T) {
 			assert.Equal(t, 502, status)
 			assert.NotContains(t, body, "request_id")
 			assert.Contains(t, body["error"].(types.ClaudeError).Message, "(request id: local-01)")
+			if tc.msg == missingSignature {
+				assert.Equal(t, missingSignature+" (request id: local-01)", body["error"].(types.ClaudeError).Message)
+			}
 		})
 	}
 }

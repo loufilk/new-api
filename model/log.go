@@ -218,9 +218,8 @@ func (log *Log) classifyLogFailure() privacy.Failure {
 	return privacy.ClassifyFailure(source, code, fields.Status, log.Content)
 }
 
-// formatUserLogContent replaces stored error diagnostics with the generic
-// client-facing category. Consume/topup content is local billing data and is
-// preserved; only error logs can embed upstream messages or identities.
+// Only recognized validation errors may contribute detail to user logs.
+// Never expose raw stored diagnostics, including those from older gateways.
 func formatUserLogContent(log *Log) string {
 	if log == nil {
 		return ""
@@ -232,7 +231,15 @@ func formatUserLogContent(log *Log) string {
 		StatusCode int    `json:"status_code"`
 		ErrorType  string `json:"error_type"`
 	}
-	_ = common.UnmarshalJsonStr(log.Other, &stored)
+	if err := common.UnmarshalJsonStr(log.Other, &stored); err != nil {
+		return privacy.SafeErrorText(0, "")
+	}
+	message, relayError := strings.CutPrefix(log.Content, "status_code=400, ")
+	if relayError && stored.StatusCode == 400 && (stored.ErrorType == "openai_error" || stored.ErrorType == "claude_error") {
+		if detail := privacy.PublicValidationMessage(message); detail != "" {
+			return detail
+		}
+	}
 	return privacy.SafeErrorText(stored.StatusCode, stored.ErrorType)
 }
 

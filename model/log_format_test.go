@@ -350,6 +350,49 @@ func TestFormatUserLogsScrubsHistoricalErrorDiagnostics(t *testing.T) {
 	assert.Equal(t, "upstream-request-private", adminLogs[0].UpstreamRequestId)
 }
 
+func TestFormatUserLogsValidationDetails(t *testing.T) {
+	const diagnostic = "messages.1.content.0.thinking.signature: Field required"
+	const imageError = "messages.35.content.0.image.source.base64: The image was specified using the image/png media type, but the image appears to be a image/jpeg image"
+	const mediaType = "messages.0.content.2.document.source.base64.media_type: Input should be 'application/pdf'"
+	const schemaLimit = "Schemas contains too many parameters with union types (71 parameters with type arrays or anyOf). This causes exponential compilation cost. Reduce the number of nullable or union-typed parameters (limit: 50 parameters with unions)."
+	const prefix = "status_code=400, "
+	const public = `{"error_type":"openai_error","status_code":400,"admin_info":{"secret":"hidden"}}`
+	for _, tc := range []struct{ name, content, other, want string }{
+		{"missing signature", prefix + diagnostic, public, diagnostic},
+		{"image media type", prefix + imageError, public, imageError},
+		{"document media type", prefix + mediaType, public, mediaType},
+		{"schema limit", prefix + schemaLimit, public, schemaLimit},
+		{"private schema", prefix + schemaLimit + " hidden", public, "invalid request"},
+		{"adaptive thinking", prefix + "private-model requires adaptive thinking; omit thinking or use thinking.type=adaptive and output_config.effort", public, "This model requires adaptive thinking. Omit thinking or use thinking.type=adaptive and output_config.effort."},
+		{"image data appended", prefix + imageError + " data:base64,hidden", public, "invalid request"},
+		{"extra parameter", prefix + "metadata.session_id: Extra inputs are not permitted", public, "metadata.session_id: Extra inputs are not permitted"},
+		{"context length", prefix + "prompt is too long: 1059409 tokens > 1000000 maximum", public, "prompt is too long: 1059409 tokens > 1000000 maximum"},
+		{"wrong type", prefix + "messages.2.content.0.web_fetch_tool_result.content: Input should be an object", public, "messages.2.content.0.web_fetch_tool_result.content: Input should be an object"},
+		{"hide upstream name", prefix + "private-model requires adaptive thinking or thinking.type=between_tools; omit thinking or use one of those modes", public, "This model requires adaptive thinking or thinking.type=between_tools. Omit thinking or use one of those modes."},
+		{"hide schema path", prefix + "tools.3.custom: property 'nullable' at '#/properties/hidden' is not supported, because it is not a JSON Schema keyword.", public, `tools.3.custom: 'nullable' is not supported. To allow null, add "null" to 'type'.`},
+		{"unsupported schema", prefix + "tools.3.custom.input_schema: input_schema does not support oneOf, allOf, or anyOf at the top level", public, "tools.3.custom.input_schema: input_schema does not support oneOf, allOf, or anyOf at the top level"},
+		{"metadata appended", prefix + diagnostic + " (request id: hidden)", public, "invalid request"},
+		{"unstructured", diagnostic, public, "invalid request"},
+		{"secret", prefix + "messages.1.content.0.thinking.signature: hidden", public, "invalid request"},
+		{"extra text", prefix + diagnostic + "\nupstream: hidden", public, "invalid request"},
+		{"private field", prefix + "metadata.hidden: Field required", public, "invalid request"},
+		{"opaque index", prefix + "messages.12345678901234.content.0.type: Field required", public, "invalid request"},
+		{"different status", "status_code=502, " + diagnostic, public, "invalid request"},
+		{"internal", prefix + diagnostic, `{"status_code":400,"error_type":"new_api_error"}`, "invalid request"},
+		{"malformed", prefix + diagnostic, "{invalid", "request failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := Log{Type: LogTypeError, Content: tc.content, Other: tc.other, RequestId: "local", ChannelId: 27, UpstreamRequestId: "hidden"}
+			formatUserLogs([]*Log{&row}, 0)
+			assert.Equal(t, tc.want, row.Content)
+			assert.Zero(t, row.ChannelId)
+			assert.Empty(t, row.UpstreamRequestId)
+			assert.Equal(t, "local", row.RequestId)
+			assert.NotContains(t, row.Other, "hidden")
+		})
+	}
+}
+
 func TestFormatUserLogsKeepsConsumeContent(t *testing.T) {
 	stored := []*Log{{
 		Type:    LogTypeConsume,
