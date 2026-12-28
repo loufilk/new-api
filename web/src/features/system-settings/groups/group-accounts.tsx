@@ -21,6 +21,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
   StaticDataTable,
   type StaticDataTableColumn,
@@ -64,6 +65,25 @@ import {
 } from './api'
 import { normalizePersonalRatio } from './personal-ratio'
 
+/**
+ * One tag per group. The table keeps plain text on a single line, so a user
+ * with many groups would push the Edit buttons out of view.
+ */
+function GroupTags(props: { tags: { group: string; text: string }[] }) {
+  return (
+    <span className='flex flex-wrap gap-1 empty:hidden'>
+      {props.tags.map(({ group, text }) => (
+        <span
+          key={group}
+          className='bg-muted rounded-md px-2 py-0.5 [overflow-wrap:anywhere]'
+        >
+          {text}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 export function GroupAccounts(props: { data: GroupsData }) {
   const { t } = useTranslation()
   const query = useGroupAccounts()
@@ -84,12 +104,13 @@ export function GroupAccounts(props: { data: GroupsData }) {
   }
   const { accounts, truncated, personal_rates_enabled } = query.data
 
-  const grantText = (row: GroupAccount) =>
-    row.grants.map((name) => names.get(name) ?? name).join(', ')
-  const rateText = (row: GroupAccount) =>
-    Object.entries(row.rates)
-      .map(([name, rate]) => `${names.get(name) ?? name} ${rate}×`)
-      .join(', ')
+  const grantTags = (row: GroupAccount) =>
+    row.grants.map((group) => ({ group, text: names.get(group) ?? group }))
+  const rateTags = (row: GroupAccount) =>
+    Object.entries(row.rates).map(([group, rate]) => ({
+      group,
+      text: `${names.get(group) ?? group} ${rate}×`,
+    }))
   const columns: StaticDataTableColumn<GroupAccount>[] = [
     {
       id: 'account',
@@ -101,8 +122,9 @@ export function GroupAccounts(props: { data: GroupsData }) {
           <span className='block font-medium break-all'>{row.username}</span>
           <span className='text-muted-foreground text-xs'>#{row.user_id}</span>
           {/* Phones have no room for the two columns, so they go here. */}
-          <span className='text-muted-foreground block text-xs sm:hidden'>
-            {[grantText(row), rateText(row)].filter(Boolean).join(' · ')}
+          <span className='text-muted-foreground mt-1 block space-y-1 text-xs sm:hidden'>
+            <GroupTags tags={grantTags(row)} />
+            <GroupTags tags={rateTags(row)} />
           </span>
         </span>
       ),
@@ -112,14 +134,18 @@ export function GroupAccounts(props: { data: GroupsData }) {
       header: t('Authorized groups'),
       className: 'hidden sm:table-cell',
       cellClassName: 'hidden whitespace-normal sm:table-cell',
-      cell: (row) => grantText(row) || '-',
+      cell: (row) =>
+        row.grants.length > 0 ? <GroupTags tags={grantTags(row)} /> : '-',
     },
     {
       id: 'rates',
       header: t('Personal rates'),
       className: 'hidden sm:table-cell',
       cellClassName: 'hidden whitespace-normal tabular-nums sm:table-cell',
-      cell: (row) => rateText(row) || '-',
+      cell: (row) => {
+        const tags = rateTags(row)
+        return tags.length > 0 ? <GroupTags tags={tags} /> : '-'
+      },
     },
     {
       id: 'actions',
@@ -214,6 +240,7 @@ function AccountDrawer(props: {
   const [grantEdits, setGrantEdits] = useState(new Map<string, boolean>())
   const [draftRates, setDraftRates] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
+  const [discarding, setDiscarding] = useState(false)
 
   const saved = query.data
   // The API replaces the entire list. Reapply only the checkboxes this
@@ -252,6 +279,7 @@ function AccountDrawer(props: {
   const valid = rateChanges.every(
     ([, value]) => value.trim() === '' || normalizePersonalRatio(value) !== null
   )
+  const edited = grantsChanged || rateChanges.length > 0
 
   const save = useMutation({
     mutationFn: async () => {
@@ -298,11 +326,14 @@ function AccountDrawer(props: {
     },
   })
 
+  const close = () => {
+    if (save.isPending) return
+    if (edited) setDiscarding(true)
+    else props.onClose()
+  }
+
   return (
-    <Sheet
-      open
-      onOpenChange={(open) => !open && !save.isPending && props.onClose()}
-    >
+    <Sheet open onOpenChange={(open) => !open && close()}>
       <SheetContent className={sideDrawerContentClassName('sm:max-w-[560px]')}>
         <SheetHeader className={sideDrawerHeaderClassName('pe-12 sm:pe-12')}>
           <SheetTitle>{props.account.username}</SheetTitle>
@@ -416,20 +447,11 @@ function AccountDrawer(props: {
           )}
         </div>
         <SheetFooter className={sideDrawerFooterClassName()}>
-          <Button
-            variant='outline'
-            disabled={save.isPending}
-            onClick={props.onClose}
-          >
+          <Button variant='outline' disabled={save.isPending} onClick={close}>
             {t('Cancel')}
           </Button>
           <Button
-            disabled={
-              (!grantsChanged && rateChanges.length === 0) ||
-              !valid ||
-              query.isFetching ||
-              save.isPending
-            }
+            disabled={!edited || !valid || query.isFetching || save.isPending}
             onClick={() => {
               setNotice('')
               save.mutate()
@@ -439,6 +461,15 @@ function AccountDrawer(props: {
           </Button>
         </SheetFooter>
       </SheetContent>
+      <ConfirmDialog
+        open={discarding}
+        onOpenChange={setDiscarding}
+        title={t('Discard your changes?')}
+        desc={t('You have unsaved changes')}
+        confirmText={t('Discard')}
+        destructive
+        handleConfirm={props.onClose}
+      />
     </Sheet>
   )
 }
