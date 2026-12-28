@@ -68,7 +68,7 @@ export function useFilterOptions(props: FilterOptionsInput) {
       for (const type of new Set(getModelEndpointTypes(model, groupFilter))) {
         endpoints.set(type, (endpoints.get(type) ?? 0) + 1)
       }
-      const quota = getModelQuotaType(model)
+      const quota = getModelQuotaType(model, groupFilter)
       if (quota) quotas[quota]++
     }
     return { endpoints, quotas, total: groupModels.length }

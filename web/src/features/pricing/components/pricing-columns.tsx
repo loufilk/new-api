@@ -40,6 +40,7 @@ import {
   getModelEndpointTypes,
   type ModelEndpointMap,
 } from '../lib/model-endpoints'
+import { scopeProviderPricing } from '../lib/plugin-pricing'
 import type { PricingModel } from '../types'
 import { CachedPriceCell } from './cached-price-cell'
 import { CatalogGroupBadge } from './catalog-group-badge'
@@ -109,7 +110,10 @@ export function usePricingColumns(
       header: t('Type'),
       cell: ({ row }) => (
         <ModelBillingModeBadge
-          model={row.original}
+          model={scopeProviderPricing(
+            getMarketPriceModel(row.original, options.platformPriceGroups),
+            options.selectedGroup
+          )}
           className='-ml-1.5 max-w-none'
         />
       ),

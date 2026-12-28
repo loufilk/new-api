@@ -20,6 +20,7 @@ import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 
 import { TOKEN_UNIT_DIVISORS } from '../constants'
 import type {
+  BillingPluginVariant,
   BillingUsageSchema,
   BillingUsageUnit,
   PricingModel,
@@ -390,45 +391,78 @@ export function getDynamicPriceEntries(
   })
 }
 
+// A provider can only inherit a multiplier from a group it actually serves.
+// Callers without a display multiplier (e.g. raw price comparisons) expect USD.
+function providerRatio(
+  model: PricingModel,
+  variant: BillingPluginVariant,
+  options: DynamicPriceOptions
+) {
+  if (
+    options.groupRatioMultiplier === undefined ||
+    !variant.enable_groups?.length ||
+    !model.group_ratio
+  ) {
+    return options.groupRatioMultiplier ?? 1
+  }
+  return getDisplayGroupRatio(withPluginPricing(model, variant))
+}
+
 export function getDynamicPricingSummary(
   model: PricingModel,
   options: DynamicPriceOptions
 ): DynamicPricingSummary | null {
   const variants = model.billing_plugin_variants
   if (variants?.length) {
-    const summaries = variants.flatMap((variant) => {
+    const summaries: DynamicPricingSummary[] = []
+    const providerEntries: { entries: DynamicPriceEntry[]; ratio: number }[] =
+      []
+    let hasPerCall = false
+    for (const variant of variants) {
+      const ratio = providerRatio(model, variant, options)
       const summary = getDynamicPricingSummary(
         withPluginPricing(model, variant),
         options
       )
-      return summary ? [summary] : []
-    })
-    const perCallEntries: DynamicPriceEntry[] = []
-    if (
-      model.quota_type === 1 &&
-      typeof model.model_price === 'number' &&
-      variants.some((variant) => variant.billing_mode === 'ratio')
-    ) {
-      perCallEntries.push({
-        key: 'modelPrice',
-        field: 'modelPrice',
-        label: 'Price per request',
-        shortLabel: 'Per-call',
-        labelKind: 'i18n',
-        value: model.model_price,
-        formatted: formatTaskUsageUnitPrice(model.model_price, options),
-        unit: 'request',
-      })
+      if (summary) {
+        summaries.push(summary)
+        providerEntries.push({ entries: summary.entries, ratio })
+      }
+      if (
+        model.quota_type === 1 &&
+        typeof model.model_price === 'number' &&
+        variant.billing_mode === 'ratio'
+      ) {
+        hasPerCall = true
+        providerEntries.push({
+          ratio,
+          entries: [
+            {
+              key: 'modelPrice',
+              field: 'modelPrice',
+              label: 'Price per request',
+              shortLabel: 'Per-call',
+              labelKind: 'i18n',
+              value: model.model_price,
+              formatted: formatTaskUsageUnitPrice(model.model_price, options),
+              unit: 'request',
+            },
+          ],
+        })
+      }
     }
     const ranges = new Map<
       string,
-      { entry: DynamicPriceEntry; min: number; max: number }
+      {
+        entry: DynamicPriceEntry
+        min: number
+        max: number
+        displayMin: number
+        displayMax: number
+      }
     >()
-    for (const providerEntries of [
-      ...summaries.map((summary) => summary.entries),
-      perCallEntries,
-    ]) {
-      for (const entry of providerEntries) {
+    for (const { entries, ratio } of providerEntries) {
+      for (const entry of entries) {
         // Identical field names with different units describe different prices.
         const key = `${entry.field}:${entry.unit}`
         const range = ranges.get(key)
@@ -440,24 +474,31 @@ export function getDynamicPricingSummary(
         ) {
           merged.unitLabel = entry.unitLabel
         }
+        const min = entry.minValue ?? entry.value
+        const max = entry.maxValue ?? entry.value
         ranges.set(key, {
           entry: merged,
-          min: Math.min(range?.min ?? Infinity, entry.minValue ?? entry.value),
-          max: Math.max(range?.max ?? -Infinity, entry.maxValue ?? entry.value),
+          min: Math.min(range?.min ?? Infinity, min),
+          max: Math.max(range?.max ?? -Infinity, max),
+          displayMin: Math.min(range?.displayMin ?? Infinity, min * ratio),
+          displayMax: Math.max(range?.displayMax ?? -Infinity, max * ratio),
         })
       }
     }
-    const entries = [...ranges.values()].map(({ entry, min, max }) => ({
-      ...entry,
-      value: min,
-      minValue: min,
-      maxValue: max,
-      formatted: formatTaskUsageUnitPrice(min, options),
-      formattedRange:
-        min === max
-          ? undefined
-          : `${formatTaskUsageUnitPrice(min, options)} – ${formatTaskUsageUnitPrice(max, options)}`,
-    }))
+    const displayOptions = { ...options, groupRatioMultiplier: 1 }
+    const entries = [...ranges.values()].map(
+      ({ entry, min, max, displayMin, displayMax }) => ({
+        ...entry,
+        value: min,
+        minValue: min,
+        maxValue: max,
+        formatted: formatTaskUsageUnitPrice(displayMin, displayOptions),
+        formattedRange:
+          displayMin === displayMax
+            ? undefined
+            : `${formatTaskUsageUnitPrice(displayMin, displayOptions)} – ${formatTaskUsageUnitPrice(displayMax, displayOptions)}`,
+      })
+    )
     const primaryKeys = new Set(
       summaries.flatMap((summary) =>
         summary.primaryEntries
@@ -480,7 +521,7 @@ export function getDynamicPricingSummary(
       tierCount: tiers.length,
       hasRequestRules: summaries.some((summary) => summary.hasRequestRules),
       isSpecialExpression:
-        perCallEntries.length === 0 &&
+        !hasPerCall &&
         summaries.length > 0 &&
         summaries.every((summary) => summary.isSpecialExpression),
       rawExpression: summaries[0]?.rawExpression ?? '',
@@ -623,7 +664,10 @@ export function getCardExamplePrice(
       (provider) => provider.billing_expr
     )
     return variant
-      ? getCardExamplePrice(withPluginPricing(model, variant), options)
+      ? getCardExamplePrice(withPluginPricing(model, variant), {
+          ...options,
+          groupRatioMultiplier: providerRatio(model, variant, options),
+        })
       : null
   }
   if (!isTaskUsagePricingModel(model)) return null

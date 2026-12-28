@@ -318,3 +318,39 @@ test('uses the server order for authorized models only and falls back to name wh
   ])
   expect(ordered(SORT_OPTIONS.RECOMMENDED)).toEqual(['alpha', 'beta', 'delta'])
 })
+
+test('request price sorting uses only selected provider groups and leaves the catalogue intact', () => {
+  const shared = pricingModel('shared', {
+    enable_groups: ['default', 'premium'],
+    group_ratio: { default: 1, premium: 2 },
+    quota_type: 1,
+    model_price: 0.1,
+    ordinary_pricing: true,
+    ordinary_price_available: true,
+    ordinary_pricing_groups: ['default'],
+    billing_plugin_variants: [
+      {
+        plugin_key: 'task',
+        plugin_name: 'Task',
+        enable_groups: ['premium'],
+        billing_expr: 'tier("work", u("seconds") * 0.6)',
+        billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
+        billing_usage_examples: [{ label: 'one', facts: { seconds: 1 } }],
+      },
+    ],
+  })
+  const second = pricingModel('second', {
+    quota_type: 1,
+    model_price: 0.3,
+    enable_groups: ['default', 'premium'],
+    group_ratio: { default: 1, premium: 2 },
+  })
+  const list = [shared, second]
+  const sorted = (group: string) =>
+    sortModels(list, SORT_OPTIONS.REQUEST_PRICE_LOW, group).map(
+      (row) => row.model_name
+    )
+  expect(sorted('premium')).toEqual(['second', 'shared'])
+  expect(sorted('default')).toEqual(['shared', 'second'])
+  expect(shared.enable_groups).toEqual(['default', 'premium'])
+})

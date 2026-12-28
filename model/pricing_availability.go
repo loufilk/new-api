@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -30,17 +31,49 @@ func hasConfiguredOrdinaryPrice(modelName string) bool {
 // the shared catalogue. An ordinary route in a private group cannot justify
 // publishing a base quote to viewers who only have its task route.
 func (p Pricing) WithOrdinaryPriceScope(usableGroups map[string]string) Pricing {
-	if p.OrdinaryPriceAvailable == nil || !*p.OrdinaryPriceAvailable || p.ordinaryPriceGroups == nil {
-		return p
-	}
-	if len(usableGroups) > 0 && p.ordinaryPriceGroups.Contains("all") {
-		return p
-	}
-	for group := range usableGroups {
-		if p.ordinaryPriceGroups.Contains(group) {
-			return p
+	if p.OrdinaryPriceAvailable != nil && *p.OrdinaryPriceAvailable && p.ordinaryPriceGroups != nil {
+		visible := visiblePricingGroups(p.ordinaryPriceGroups.Items(), usableGroups)
+		if len(visible) == 0 {
+			p.OrdinaryPriceAvailable = common.GetPointer(false)
+		} else if p.OrdinaryPricing {
+			slices.Sort(visible)
+			p.OrdinaryPricingGroups = visible
 		}
 	}
-	p.OrdinaryPriceAvailable = common.GetPointer(false)
+	if p.OrdinaryPriceAvailable != nil && !*p.OrdinaryPriceAvailable {
+		p.OrdinaryPricing = false
+	}
+	if p.providerPriceGroups == nil || len(p.BillingPluginVariants) == 0 {
+		return p
+	}
+	original := p.BillingPluginVariants
+	p.BillingPluginVariants = nil
+	for _, variant := range original {
+		visible := visiblePricingGroups(p.providerPriceGroups[variant.PluginKey], usableGroups)
+		if len(visible) == 0 {
+			continue
+		}
+		slices.Sort(visible)
+		variant.EnableGroups = visible
+		p.BillingPluginVariants = append(p.BillingPluginVariants, variant)
+	}
+	if len(p.BillingPluginVariants) == 0 && !p.OrdinaryPricing {
+		// No sales path in this scope: a retained model-level quote must
+		// not be presented as a price for another provider.
+		p.BillingMode, p.BillingExpr = "", ""
+		p.BillingUsageSchema, p.BillingUsageExamples = nil, nil
+		p.ModelPrice, p.ModelRatio, p.CompletionRatio, p.QuotaType = 0, 0, 0, 0
+		p.OrdinaryPriceAvailable = common.GetPointer(false)
+	}
 	return p
+}
+
+func visiblePricingGroups(groups []string, usable map[string]string) []string {
+	var visible []string
+	for _, name := range groups {
+		if _, ok := usable[name]; ok || name == "all" {
+			visible = append(visible, name)
+		}
+	}
+	return visible
 }

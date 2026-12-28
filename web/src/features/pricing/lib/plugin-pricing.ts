@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { FILTER_ALL } from '../constants'
 import type {
   BillingPluginVariant,
   BillingUsageSchema,
@@ -23,6 +24,7 @@ import type {
 } from '../types'
 import { compileBillingExpression } from './billing-expression/parser'
 import { BILLING_VARIABLES, visitExpression } from './billing-expression/types'
+import { getDisplayGroupRatio } from './model-helpers'
 
 export function splitPluginBillingExprKey(
   key: string
@@ -78,6 +80,7 @@ export function withPluginPricing(
 ): PricingModel {
   return {
     ...model,
+    enable_groups: variant.enable_groups ?? model.enable_groups,
     display_price: undefined,
     quota_type: variant.billing_mode === 'ratio' ? model.quota_type : 0,
     billing_mode: variant.billing_mode ?? 'tiered_expr',
@@ -88,6 +91,7 @@ export function withPluginPricing(
     billing_variants_present: undefined,
     ordinary_price_available: undefined,
     ordinary_pricing: undefined,
+    ordinary_pricing_groups: undefined,
   }
 }
 
@@ -95,10 +99,12 @@ export function withPluginPricing(
 export function withOrdinaryPricing(model: PricingModel): PricingModel {
   return {
     ...model,
+    enable_groups: model.ordinary_pricing_groups ?? model.enable_groups,
     billing_usage_schema: undefined,
     billing_usage_examples: undefined,
     billing_plugin_variants: undefined,
     ordinary_pricing: undefined,
+    ordinary_pricing_groups: undefined,
   }
 }
 
@@ -125,8 +131,78 @@ export function isCatalogPriceUnavailable(model: PricingModel): boolean {
   )
 }
 
+// Match the selected group and the platform-filtered group list without
+// mutating the catalogue used by the model picker or by another page.
+export function scopeProviderPricing(
+  model: PricingModel,
+  selectedGroup?: string
+): PricingModel {
+  const variants = model.billing_plugin_variants
+  const ordinary = model.ordinary_pricing_groups
+  if (!ordinary && !variants?.some((v) => v.enable_groups)) return model
+  const selected =
+    selectedGroup && selectedGroup !== FILTER_ALL ? selectedGroup : undefined
+  const groups = (model.enable_groups ?? []).filter(
+    (group) => !selected || group === selected || group === 'all'
+  )
+  const eligible = (bound?: string[]) =>
+    groups.filter(
+      (group) => !bound || bound.includes(group) || bound.includes('all')
+    )
+  const baseGroups = eligible(ordinary)
+  const hasBase =
+    model.ordinary_pricing &&
+    model.ordinary_price_available !== false &&
+    baseGroups.length > 0
+  const visible = variants?.flatMap((variant) => {
+    const active = eligible(variant.enable_groups)
+    return active.length ? [{ ...variant, enable_groups: active }] : []
+  })
+  if (!hasBase && !visible?.length) {
+    return {
+      ...model,
+      display_price: null,
+      ordinary_price_available: false,
+      ordinary_pricing: false,
+      billing_plugin_variants: undefined,
+      billing_mode: undefined,
+      billing_expr: undefined,
+      billing_usage_schema: undefined,
+      billing_usage_examples: undefined,
+    }
+  }
+  // A cheaper group that has no price for this route cannot set its floor.
+  const enabled = hasBase
+    ? baseGroups
+    : [...new Set(visible?.flatMap((item) => item.enable_groups))]
+  const display = model.display_price
+  return {
+    ...model,
+    enable_groups: enabled,
+    display_price:
+      display && enabled.length !== model.enable_groups.length
+        ? {
+            ...display,
+            lowest_ratio: getDisplayGroupRatio({
+              ...model,
+              enable_groups: enabled,
+              display_price: undefined,
+            }),
+          }
+        : display,
+    ordinary_pricing: hasBase,
+    ordinary_price_available: !!hasBase,
+    ordinary_pricing_groups: baseGroups,
+    billing_plugin_variants: visible,
+  }
+}
+
 // Summarize the normal price when it applies; otherwise keep authorized providers.
-export function withBasePricing(model: PricingModel): PricingModel {
+export function withBasePricing(
+  listed: PricingModel,
+  selectedGroup?: string
+): PricingModel {
+  const model = scopeProviderPricing(listed, selectedGroup)
   return model.ordinary_pricing && model.ordinary_price_available !== false
     ? withOrdinaryPricing(model)
     : model

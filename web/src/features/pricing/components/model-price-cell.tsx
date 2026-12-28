@@ -55,7 +55,10 @@ export function ModelPriceCell(props: {
   showExpression?: boolean
 }) {
   const { t, i18n } = useTranslation()
-  const model = useMemo(() => withBasePricing(props.model), [props.model])
+  const model = useMemo(
+    () => withBasePricing(props.model, props.options?.selectedGroup),
+    [props.model, props.options?.selectedGroup]
+  )
   const currency = useSystemConfigStore((state) => state.config.currency)
   const currencyLabel =
     currency.quotaDisplayType === 'TOKENS' ? 'USD' : getCurrencyLabel()

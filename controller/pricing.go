@@ -30,20 +30,10 @@ func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string
 		groupAliases[name] = name
 	}
 	groupAliases["all"] = "all" // retain legacy scope without treating it as a concrete group
-	filtered := make([]model.Pricing, 0, len(pricing))
-	for _, item := range pricing {
-		// The pricing cache is shared by all viewers.
-		groups := make([]string, 0, len(item.EnableGroup))
-		for _, group := range item.EnableGroup {
-			if _, ok := usableGroup[group]; ok || group == "all" {
-				groups = append(groups, group)
-			}
-		}
-		if len(groups) > 0 {
-			item.EnableGroup = groups
-			item.SupportedEndpointTypes, item.SupportedEndpointTypesByGroup = item.ProjectEndpointGroups(groupAliases)
-			filtered = append(filtered, item.WithOrdinaryPriceScope(usableGroup))
-		}
+	filtered := model.FilterPricingByUsableGroups(pricing, usableGroup)
+	for i := range filtered {
+		item := &filtered[i]
+		item.SupportedEndpointTypes, item.SupportedEndpointTypesByGroup = item.ProjectEndpointGroups(groupAliases)
 	}
 	return filtered
 }

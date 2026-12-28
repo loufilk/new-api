@@ -39,6 +39,7 @@ import {
   type ModelEndpointMap,
 } from '../lib/model-endpoints'
 import { modelFacts } from '../lib/model-facts'
+import { scopeProviderPricing } from '../lib/plugin-pricing'
 import type { PricingModel } from '../types'
 import { MarketGroupIcon } from './market-group-icon'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
@@ -60,8 +61,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const { t } = useTranslation()
   const { model, selectedGroup } = props
   const quote = useMemo(
-    () => getMarketPriceModel(model, props.platformPriceGroups),
-    [model, props.platformPriceGroups]
+    () =>
+      scopeProviderPricing(
+        getMarketPriceModel(model, props.platformPriceGroups),
+        selectedGroup
+      ),
+    [model, props.platformPriceGroups, selectedGroup]
   )
   const groupKeys = quotedMarketGroups(quote, selectedGroup)
   const groups = groupKeys.map((group) =>
@@ -149,7 +154,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             </span>
           )}
           <ModelBillingModeBadge
-            model={model}
+            model={quote}
             appearance='caption'
             className='text-muted-foreground'
           />

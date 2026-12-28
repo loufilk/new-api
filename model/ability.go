@@ -28,7 +28,8 @@ type Ability struct {
 
 type AbilityWithChannel struct {
 	Ability
-	ChannelType int `json:"channel_type"`
+	ChannelType int     `json:"channel_type"`
+	TaskSetting *string `json:"-"`
 }
 
 // liveChannelAbilities is the common source for customer-facing model lists.
@@ -41,7 +42,10 @@ func liveChannelAbilities() *gorm.DB {
 
 func GetAllEnableAbilityWithChannels() ([]AbilityWithChannel, error) {
 	var abilities []AbilityWithChannel
-	err := liveChannelAbilities().Select("abilities.*, channels.type as channel_type").Scan(&abilities).Error
+	// Get the channel binding in the same snapshot as the live ability.
+	// Never serialize the raw setting, including on a malformed binding.
+	err := liveChannelAbilities().Select("abilities.*, channels.type as channel_type, CASE WHEN channels.type IN (?, ?) THEN channels.setting END as task_setting",
+		constant.ChannelTypeTaskPlugin, constant.ChannelTypeNewAPI).Scan(&abilities).Error
 	return abilities, err
 }
 

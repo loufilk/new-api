@@ -103,9 +103,10 @@ export function filterByGroup(
 
 /** Pricing category of the active configuration, shared by filters and counts. */
 export function getModelQuotaType(
-  listedModel: PricingModel
+  listedModel: PricingModel,
+  selectedGroup?: string
 ): Exclude<QuotaTypeOption, 'all'> | undefined {
-  const model = withBasePricing(listedModel)
+  const model = withBasePricing(listedModel, selectedGroup)
   if (hasRedactedProviderPricing(model) && isCatalogPriceUnavailable(model)) {
     return undefined
   }
@@ -143,10 +144,13 @@ export function getModelQuotaType(
  */
 export function filterByQuotaType(
   models: PricingModel[],
-  quotaType: string
+  quotaType: string,
+  selectedGroup?: string
 ): PricingModel[] {
   if (quotaType === QUOTA_TYPES.ALL) return models
-  return models.filter((model) => getModelQuotaType(model) === quotaType)
+  return models.filter(
+    (model) => getModelQuotaType(model, selectedGroup) === quotaType
+  )
 }
 
 /**
@@ -182,11 +186,10 @@ const PRICE_SORTS: Partial<
  * model has no price of that kind.
  */
 function getSortPrice(
-  listedModel: PricingModel,
+  model: PricingModel,
   kind: SortPriceKind,
   now?: Date
 ): number | undefined {
-  const model = withBasePricing(listedModel)
   if (isCatalogPriceUnavailable(model)) return undefined
   if (kind === 'request') {
     const example = getCardExamplePrice(model, { tokenUnit: 'M', now })
@@ -257,13 +260,13 @@ export function sortModels(
     // Extracting the price parses the billing expression, so compute once
     const price = new Map(
       sorted.map((m) => {
-        const base = getSortPrice(m, priceSort.kind, now)
+        const quote = withBasePricing(
+          getMarketPriceModel(m, platformPriceGroups),
+          selectedGroup
+        )
+        const base = getSortPrice(quote, priceSort.kind, now)
         const value = isValidSortPrice(base)
-          ? base *
-            getDisplayGroupRatio(
-              getMarketPriceModel(m, platformPriceGroups),
-              selectedGroup
-            )
+          ? base * getDisplayGroupRatio(quote, selectedGroup)
           : undefined
         return [m, value] as const
       })
@@ -323,7 +326,7 @@ export function filterAndSortModels(
   let result = filterBySearch(platformModels, filters.search, filters.group)
   if (filters.vendor) result = filterByVendor(result, filters.vendor)
   result = filterByGroup(result, filters.group)
-  result = filterByQuotaType(result, filters.quotaType)
+  result = filterByQuotaType(result, filters.quotaType, filters.group)
   result = filterByEndpointType(result, filters.endpointType, filters.group)
   if (filters.tag) result = filterByTag(result, filters.tag)
   result = sortModels(
@@ -336,7 +339,13 @@ export function filterAndSortModels(
   )
 
   // A model nobody has priced yet is not something a visitor can compare.
-  const unpriced = new Set(result.filter(isCatalogPriceUnavailable))
+  const unpriced = new Set(
+    result.filter((m) =>
+      isCatalogPriceUnavailable(
+        withBasePricing(getMarketPriceModel(m, platformGroups), filters.group)
+      )
+    )
+  )
   if (unpriced.size === 0) return result
   return [...result.filter((model) => !unpriced.has(model)), ...unpriced]
 }

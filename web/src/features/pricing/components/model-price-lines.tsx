@@ -185,7 +185,10 @@ export function ModelPriceLines(props: {
     selectedGroup,
   } = props.options
   // Prices summarise the model-level price when ordinary requests pay it.
-  const model = useMemo(() => withBasePricing(props.model), [props.model])
+  const model = useMemo(
+    () => withBasePricing(props.model, selectedGroup),
+    [props.model, selectedGroup]
+  )
   const expressions = useMemo(() => activeBillingExpressions([model]), [model])
   const billingTime = useBillingTime(expressions)
   const currency = useSystemConfigStore((state) => state.config.currency)

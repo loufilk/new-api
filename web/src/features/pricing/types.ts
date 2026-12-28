@@ -48,6 +48,8 @@ export type BillingUsageExample = {
 }
 
 export type BillingPluginVariant = {
+  /** Bound groups visible to this viewer, omitted by older servers. */
+  enable_groups?: string[]
   plugin_key: string
   plugin_name: string
   icon?: string
@@ -75,6 +77,7 @@ export type PricingModel = {
   ordinary_price_available?: boolean
   // Requests outside the plugin variants still pay the model-level price.
   ordinary_pricing?: boolean
+  ordinary_pricing_groups?: string[]
   id: number
   model_name: string
   description?: string

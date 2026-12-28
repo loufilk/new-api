@@ -549,7 +549,10 @@ func TestModelPricingSnapshotListsUsedBuiltinPrices(t *testing.T) {
 	clearPricing()
 	t.Cleanup(clearPricing)
 	require.NoError(t, DB.Create(&Option{Key: "billing_setting.billing_mode", Value: `{"deepseek-v4-pro":"tiered_expr"}`}).Error)
+	insertPricingEndpointChannel(t, 950, constant.ChannelTypeOpenAI, dto.ChannelOtherSettings{})
 	insertPricingEndpointAbility(t, 950, "gpt-image-2")
+	// The orphaned ability alone cannot advertise a model as available.
+	insertPricingEndpointAbility(t, 951, "gpt-6-astra")
 	require.NoError(t, DB.Create(&Ability{Group: "default", Model: "gpt-image-2.5-flare", ChannelId: 950, Enabled: false}).Error)
 
 	full, err := GetModelPricingSnapshot(nil)
@@ -587,4 +590,66 @@ func TestModelPricingSnapshotListsUsedBuiltinPrices(t *testing.T) {
 			assert.Equal(t, builtin, namedExpressions[tc.name])
 		})
 	}
+}
+
+func TestPricingSharedProviderGroupScopesPostgres(t *testing.T) {
+	resetPricingEndpointTestTables(t)
+	saved := config.GlobalConfig.ExportAllConfigs()
+	t.Cleanup(func() { require.NoError(t, config.GlobalConfig.LoadFromDB(saved)) })
+	const name = "pricing-usage-model"
+	for _, key := range []string{"market-public", "market-private"} {
+		src := strings.ReplaceAll(pricingUsagePluginSource("1.0.0", `{seconds:{type:"number",unit:"second"}}`), "pricing-usage-probe", key)
+		_, err := jsplugin.DefaultRegistry.Register(src, jsplugin.Options{})
+		require.NoError(t, err)
+		t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+	}
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		billing_setting.PluginBillingExprOption: `{"market-private::pricing-usage-model":"tier(\"confidential\", u(\"seconds\") * 0.1)","market-public::pricing-usage-model":"tier(\"open\", u(\"seconds\") * 0.5)"}`,
+	}))
+	for i, row := range []struct {
+		group   string
+		kind    int
+		binding dto.ChannelSettings
+	}{
+		{"standard", constant.ChannelTypeTaskPlugin, dto.ChannelSettings{TaskPluginKey: "market-public"}},
+		{"dedicated", constant.ChannelTypeNewAPI, dto.ChannelSettings{TaskExtendPluginKeys: []string{"market-private"}}},
+		{"unbound", constant.ChannelTypeTaskPlugin, dto.ChannelSettings{}},
+	} {
+		id := 970 + i
+		insertPricingEndpointChannel(t, id, row.kind, dto.ChannelOtherSettings{})
+		setting, err := common.Marshal(row.binding)
+		require.NoError(t, err)
+		require.NoError(t, DB.Model(&Channel{}).Where("id=?", id).Update("setting", string(setting)).Error)
+		require.NoError(t, DB.Create(&Ability{Group: row.group, ChannelId: id, Model: name, Enabled: true}).Error)
+	}
+	InvalidatePricingCache()
+	rows := GetPricing()
+	require.Len(t, pricingByModel(rows)[name].BillingPluginVariants, 2)
+	for _, tc := range []struct{ group, want, hidden string }{
+		{"standard", "market-public", "market-private"},
+		{"dedicated", "market-private", "market-public"},
+		{"unbound", "", "market-private"},
+		{"standard", "market-public", "market-private"},
+	} {
+		scoped := FilterPricingByUsableGroups(rows, map[string]string{tc.group: "visible"})
+		item, ok := pricingByModel(scoped)[name]
+		require.True(t, ok)
+		encoded, err := common.Marshal(item)
+		require.NoError(t, err)
+		assert.NotContains(t, string(encoded), tc.hidden)
+		if tc.group == "standard" {
+			assert.NotContains(t, string(encoded), "confidential")
+			assert.NotContains(t, string(encoded), "dedicated")
+		}
+		if tc.want == "" {
+			assert.Empty(t, item.BillingPluginVariants)
+			assert.Nil(t, item.CatalogDisplayPrice(map[string]float64{tc.group: 1}))
+			continue
+		}
+		if assert.Len(t, item.BillingPluginVariants, 1) {
+			assert.Equal(t, tc.want, item.BillingPluginVariants[0].PluginKey)
+			assert.Contains(t, string(encoded), `"enable_groups":["`+tc.group+`"]`)
+		}
+	}
+	require.Len(t, pricingByModel(rows)[name].BillingPluginVariants, 2, "viewer projection cannot mutate the shared snapshot")
 }

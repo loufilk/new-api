@@ -962,3 +962,76 @@ it('summarises the model-level token price in list and card views when ordinary 
   expect(screen.queryByText(/providers/)).not.toBeInTheDocument()
   expect(screen.queryByText(/price not configured/)).not.toBeInTheDocument()
 })
+
+it('quotes only a provider bound to the selected group on list, card and detail views', () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ data: { data: { groups: [] } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  clients.push(client)
+  const entry = {
+    ...model,
+    model_name: 'shared-quote',
+    enable_groups: ['default', 'premium'],
+    group_ratio: { default: 1, premium: 2 },
+    billing_mode: undefined,
+    billing_expr: undefined,
+    billing_plugin_variants: ['default', 'premium'].map((group, index) => ({
+      plugin_key: group,
+      plugin_name: index === 0 ? 'Standard service' : 'Premium service',
+      enable_groups: [group],
+      billing_expr:
+        index === 0
+          ? 'tier("low", u("seconds") * 0.4)'
+          : 'tier("high", u("seconds") * 0.8)',
+      billing_usage_schema: {
+        seconds: { type: 'number' as const, unit: 'second' as const },
+      },
+    })),
+  }
+  const page = (selectedGroup: string) => (
+    <QueryClientProvider client={client}>
+      <div aria-label='Quote list'>
+        <ModelPriceCell model={entry} options={{ selectedGroup }} />
+      </div>
+      <div aria-label='Quote card'>
+        <ModelCard
+          model={entry}
+          onClick={vi.fn()}
+          selectedGroup={selectedGroup}
+        />
+      </div>
+      <ModelDetailsContent
+        model={entry}
+        selectedGroup={selectedGroup}
+        groupRatio={entry.group_ratio}
+        usableGroup={{
+          default: { desc: '', ratio: 1 },
+          premium: { desc: '', ratio: 2 },
+        }}
+        endpointMap={{}}
+        autoGroups={[]}
+        priceRate={1}
+        usdExchangeRate={1}
+        tokenUnit='M'
+      />
+    </QueryClientProvider>
+  )
+  const view = render(page('premium'))
+  expect(screen.getByLabelText('Quote list')).toHaveTextContent('1.6/s')
+  expect(screen.getByLabelText('Quote card')).toHaveTextContent('$1.6')
+  expect(screen.getByRole('tab', { name: 'Premium service' })).toBeVisible()
+  expect(
+    screen.queryByRole('tab', { name: 'Standard service' })
+  ).not.toBeInTheDocument()
+  view.rerender(page('default'))
+  expect(screen.getByLabelText('Quote list')).toHaveTextContent('0.4/s')
+  expect(screen.getByRole('tab', { name: 'Standard service' })).toBeVisible()
+  expect(
+    screen.queryByRole('tab', { name: 'Premium service' })
+  ).not.toBeInTheDocument()
+  view.rerender(page('all'))
+  expect(screen.getByLabelText('Quote list')).toHaveTextContent('0.4 – 1.6/s')
+  expect(screen.getByLabelText('Quote card')).toHaveTextContent('$0.4 – $1.6')
+  expect(entry.billing_plugin_variants).toHaveLength(2)
+})

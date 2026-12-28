@@ -85,6 +85,7 @@ import {
 import {
   hasRedactedProviderPricing,
   isCatalogPriceUnavailable,
+  scopeProviderPricing,
   withBasePricing,
   withOrdinaryPricing,
   withPluginPricing,
@@ -1029,7 +1030,7 @@ function GroupPricingSection(props: GroupPricingSectionProps) {
           : t('Pricing by Group')}
       </SectionTitle>
       <Tabs
-        key={props.model.model_name}
+        key={`${props.model.model_name}:${ordinary}:${variants.map((v) => v.plugin_key).join(',')}`}
         defaultValue={ordinary ? ORDINARY_PRICING_TAB : variants[0].plugin_key}
       >
         <TabsList
@@ -1589,7 +1590,14 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
   const showRechargePrice = props.showRechargePrice ?? false
   // The group pricing tabs list a model-level base price beside the plugin
   // prices.
-  const baseModel = useMemo(() => withBasePricing(props.model), [props.model])
+  const scopedPricing = useMemo(
+    () => scopeProviderPricing(props.model, props.selectedGroup),
+    [props.model, props.selectedGroup]
+  )
+  const baseModel = useMemo(
+    () => withBasePricing(scopedPricing),
+    [scopedPricing]
+  )
 
   const redactedProviderPricing = hasRedactedProviderPricing(baseModel)
   const quoteUnavailable = isCatalogPriceUnavailable(baseModel)
@@ -1669,7 +1677,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
             )}
             {!quoteUnavailable && (
               <GroupPricingSection
-                model={props.model}
+                model={scopedPricing}
                 groupRatio={props.groupRatio}
                 usableGroup={props.usableGroup}
                 autoGroups={props.autoGroups}

@@ -17,6 +17,7 @@ import (
 )
 
 type PricingPluginVariant struct {
+	EnableGroups         []string                             `json:"enable_groups,omitempty"`
 	PluginKey            string                               `json:"plugin_key"`
 	PluginName           string                               `json:"plugin_name"`
 	Icon                 string                               `json:"icon,omitempty"`
@@ -73,7 +74,10 @@ type Pricing struct {
 	// OrdinaryPricing reports that requests outside the plugin variants still
 	// pay the model-level price: chat requests to a plugin relaying the model,
 	// or requests to ordinary channels.
-	OrdinaryPricing bool `json:"ordinary_pricing,omitempty"`
+	OrdinaryPricing       bool     `json:"ordinary_pricing,omitempty"`
+	OrdinaryPricingGroups []string `json:"ordinary_pricing_groups,omitempty"`
+	// Only an authorized projection may populate the exported group slices.
+	providerPriceGroups map[string][]string
 	// OrdinaryPriceAvailable describes the advertised base quote, not call
 	// authorization or the request's actual settlement. Nil preserves the
 	// standalone task-price contract when a model has no ordinary route.
@@ -119,16 +123,11 @@ func FilterPricingByUsableGroups(pricing []Pricing, usableGroups map[string]stri
 
 	filtered := make([]Pricing, 0, len(pricing))
 	for _, item := range pricing {
-		if common.StringsContains(item.EnableGroup, "all") {
-			filtered = append(filtered, item.WithOrdinaryPriceScope(usableGroups))
+		item.EnableGroup = visiblePricingGroups(item.EnableGroup, usableGroups)
+		if len(item.EnableGroup) == 0 {
 			continue
 		}
-		for _, group := range item.EnableGroup {
-			if _, ok := usableGroups[group]; ok {
-				filtered = append(filtered, item.WithOrdinaryPriceScope(usableGroups))
-				break
-			}
-		}
+		filtered = append(filtered, item.WithOrdinaryPriceScope(usableGroups))
 	}
 	return filtered
 }
@@ -315,6 +314,8 @@ func updatePricing() {
 	// Models an ordinary channel serves: neither a task plugin channel nor a
 	// legacy channel type that one of the model's plugins claims.
 	ordinaryChannelModels := make(map[string]bool)
+	sharedProviders := make(map[string]map[string][]string)
+	channelBindings := make(map[int]dto.ChannelSettings)
 	ordinaryPriceGroups := make(map[string]*types.Set[string])
 	addOrdinaryPriceGroup := func(ability AbilityWithChannel) {
 		groups := ordinaryPriceGroups[ability.Model]
@@ -332,6 +333,43 @@ func updatePricing() {
 			modelGroupsMap[ability.Model] = groups
 		}
 		groups.Add(ability.Group)
+		if pluginGeneration.SharedModel(ability.Model) {
+			providers := sharedProviders[ability.Model]
+			if providers == nil {
+				providers = map[string][]string{}
+				sharedProviders[ability.Model] = providers
+			}
+			binding, loaded := channelBindings[ability.ChannelId]
+			if !loaded {
+				if raw := ability.TaskSetting; raw != nil && *raw != "" {
+					if err := common.UnmarshalJsonStr(*raw, &binding); err != nil {
+						binding = dto.ChannelSettings{}
+					}
+				}
+				channelBindings[ability.ChannelId] = binding
+			}
+			claimed, relayed := false, false
+			for _, plugin := range pluginGeneration.PluginsByModel(ability.Model) {
+				serves := slices.Contains(plugin.Meta.ChannelTypes, ability.ChannelType)
+				claimed = claimed || serves
+				if ability.ChannelType == constant.ChannelTypeTaskPlugin || ability.ChannelType == constant.ChannelTypeNewAPI {
+					serves = binding.BindsTaskPlugin(plugin.Meta.Key)
+				}
+				if !serves {
+					continue
+				}
+				relayed = relayed || plugin.Meta.RelaysModel(ability.Model)
+				key := plugin.Meta.Key
+				if !slices.Contains(providers[key], ability.Group) {
+					providers[key] = append(providers[key], ability.Group)
+				}
+			}
+			if relayed || ability.ChannelType != constant.ChannelTypeTaskPlugin && !claimed {
+				ordinaryChannelModels[ability.Model] = true
+				addOrdinaryPriceGroup(ability)
+			}
+			continue
+		}
 		if ability.ChannelType == constant.ChannelTypeTaskPlugin {
 			continue
 		}
@@ -474,6 +512,7 @@ func updatePricing() {
 	pricingMap = make([]Pricing, 0)
 	for model, groups := range modelGroupsMap {
 		pricing := Pricing{
+			providerPriceGroups:     sharedProviders[model],
 			channelEndpointsByGroup: channelEndpointsByModel[model],
 			declaredEndpointInfo:    declaredInfoByModel[model],
 
@@ -573,7 +612,9 @@ func updatePricing() {
 			if _, configured := billing_setting.GetPluginBillingExpr(provider.Meta.Key, model); configured {
 				hasProviderOverride = true
 			}
-			relayed = relayed || provider.Meta.RelaysModel(model)
+			if pricing.providerPriceGroups == nil || len(pricing.providerPriceGroups[provider.Meta.Key]) > 0 {
+				relayed = relayed || provider.Meta.RelaysModel(model)
+			}
 		}
 		// The model-level price may be only a chat price: a provider also
 		// relays the model, or the expression reads chat request quantities.
