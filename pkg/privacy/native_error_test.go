@@ -114,3 +114,20 @@ func TestValidationDetailRemovesUpstreamIdentifiersInLiveErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestPrivateOperatorDiagnosticsAreNotRestoredToProviderFrames(t *testing.T) {
+	c := newPrivacyTestContext(common.RoleCommonUser, "visible")
+	c.Set(common.RequestIdKey, "caller-22")
+	common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+	for _, detail := range []string{"sensitive upstream detail", "confidential provider information for operations", "internal gateway diagnostics: deployment blue", "debug trace: runtime snapshot", "供应商内部诊断：请求链"} {
+		raw, err := common.Marshal(map[string]any{"type": "response.failed", "response": map[string]any{"error": map[string]any{"code": "server_error", "message": detail}}})
+		require.NoError(t, err)
+		safe := string(SanitizeClientPayload(c, raw))
+		assert.NotContains(t, safe, detail)
+		assert.Contains(t, safe, "server_error")
+		apiErr := types.WithProviderOpenAIError(types.OpenAIError{Type: "server_error", Code: "server_error", Message: detail}, http.StatusBadGateway)
+		assert.NotContains(t, ClientOpenAIError(c, apiErr).Message, detail)
+		assert.NotContains(t, ClientClaudeError(c, apiErr).Message, detail)
+		assert.Equal(t, detail, apiErr.ProviderMessage())
+	}
+}

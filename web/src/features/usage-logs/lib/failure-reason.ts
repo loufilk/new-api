@@ -97,6 +97,11 @@ const REASONS = {
     advice: 'Try again. If it keeps happening, switch to another group.',
     link: 'groups',
   },
+  thinking_signature: {
+    title: 'Thinking history could not be verified',
+    advice:
+      'Start a new conversation, or resend the original thinking blocks and their signatures unchanged.',
+  },
   bad_request: {
     title: 'The request was not accepted',
     advice:
@@ -128,6 +133,7 @@ const BY_KIND: Record<string, ReasonId> = {
   context: 'too_long',
   content: 'blocked',
   request: 'bad_request',
+  thinking_signature: 'thinking_signature',
   upstream: 'line',
   timeout: 'timeout',
   canceled: 'canceled',

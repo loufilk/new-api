@@ -27,6 +27,9 @@ var (
 	providerRequestID = regexp.MustCompile(`(?i)\(?\b(?:x[-_ ]?)?request[-_ ]?id\s*[:：=]\s*[a-z0-9_.:-]+\)?`)
 	providerSecrets   = regexp.MustCompile(`(?i)\b(?:bearer\s+|sk-(?:ant-)?|(?:api[-_ ]?key|token|password|secret|access[-_ ]?key|credential|signature)\s*["']?\s*[:=]\s*["']?)[^\s"',;{}]+`)
 	sensitiveHeader   = regexp.MustCompile(`(?i)\b(?:authorization|cookie|proxy-authorization|x-api-key)\s*["']?\s*[:=]`)
+	// Operators sometimes receive a prose diagnostic without structured
+	// credentials. Do not restore explicitly private sections after sanitizing.
+	operatorDetail    = regexp.MustCompile(`(?i)\b(?:confidential|sensitive|internal|private|debug)[\s_-]+(?:(?:upstream|gateway|server|provider|merchant|channel|vendor|routing)[\s_-]+)?(?:diagnostics?|details?|traces?|exceptions?|headers?|payloads?|identifiers?|credentials?|dumps?|logs?|data|information|config(?:uration)?)\b|(?:内部|机密|敏感|调试)(?:诊断|信息|详情|数据|配置|日志|堆栈)`)
 	privateDiagnostic = regexp.MustCompile(`(?i)(?:\b(?:traceback|stack trace|panic:|sqlstate|private[-_]|org-[a-z0-9]|secret\b|internal[-_](?:id|host|key|channel))|\b(?:channel|provider|merchant|account|organization|workspace|upstream|supplier|vendor)[-_ ]?(?:id|name)?\s*[:=#]\s*\S|(?:渠道|供应商|商家|服务商|账户)(?:编号|名称|ID)?\s*[#：:=]\s*\S|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?://[^\s]+|\b[a-z0-9_-]{36,}\b)`)
 )
 
@@ -107,7 +110,7 @@ func projectProviderText(c *gin.Context, raw, fallback string, nativeClaude bool
 		// length threshold. Keep inspecting every other part of the message.
 		diagnostic = strings.ReplaceAll(text, "'text_editor_code_execution_tool_result'", "'tool_result'")
 	}
-	if text == "" || privateDiagnostic.MatchString(diagnostic) {
+	if text == "" || privateDiagnostic.MatchString(diagnostic) || operatorDetail.MatchString(diagnostic) {
 		return fallback
 	}
 	return scopedErrorText(text, localRequestID(c))

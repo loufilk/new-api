@@ -215,7 +215,14 @@ func (log *Log) classifyLogFailure() privacy.Failure {
 	if strings.HasPrefix(code, "channel:") || log.ChannelId > 0 && strings.Contains(log.Content, "用户额度不足") {
 		source = "upstream"
 	}
-	return privacy.ClassifyFailure(source, code, fields.Status, log.Content)
+	failure := privacy.ClassifyFailure(source, code, fields.Status, log.Content)
+	// Keep this UI-specific recovery category out of routing and billing.
+	if failure.Kind == "request" && fields.Status == 400 && (fields.Type == "claude_error" || fields.Type == "openai_error") {
+		if details, ok := strings.CutPrefix(log.Content, "status_code=400, "); ok && privacy.ThinkingHistoryError(details) {
+			failure.Kind = "thinking_signature"
+		}
+	}
+	return failure
 }
 
 // Only recognized validation errors may contribute detail to user logs.

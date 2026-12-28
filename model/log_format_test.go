@@ -419,3 +419,24 @@ func TestUserLogsDistinguishUpstreamAndOwnerBalance(t *testing.T) {
 	assert.NotContains(t, string(b), "123.45")
 	assert.NotContains(t, string(b), "admin_info")
 }
+
+func TestUserLogsExplainInvalidThinkingHistoryWithoutReplayingIt(t *testing.T) {
+	const prefix = "status_code=400, messages.1.content.0: "
+	const invalid = "Invalid `signature` in `thinking` block"
+	const stored = `{"error_type":"claude_error","status_code":400}`
+	logs := []*Log{
+		{Type: LogTypeError, Content: prefix + invalid, Other: stored},
+		{Type: LogTypeError, Content: "status_code=400, messages.1.content.0.thinking.signature: Field required", Other: stored},
+		{Type: LogTypeError, Content: prefix + invalid + " private payload", Other: stored},
+		{Type: LogTypeError, Content: prefix + invalid, Other: `{"error_type":"new_api_error","status_code":400}`},
+		{Type: LogTypeError, Content: "status_code=400, messages.1.content.0.text: Field required", Other: stored},
+	}
+	formatUserLogs(logs, 0)
+	assert.Equal(t, "thinking_signature", logs[0].ErrorKind)
+	assert.Equal(t, "messages.1.content.0: "+invalid, logs[0].Content)
+	assert.Equal(t, "thinking_signature", logs[1].ErrorKind)
+	assert.Equal(t, "request", logs[2].ErrorKind)
+	assert.NotContains(t, logs[2].Content, "private payload")
+	assert.Equal(t, "request", logs[3].ErrorKind)
+	assert.Equal(t, "request", logs[4].ErrorKind)
+}

@@ -60,6 +60,7 @@ test('all known server reasons are handled without showing provider diagnostics'
     'context',
     'content',
     'request',
+    'thinking_signature',
     'upstream',
     'timeout',
     'canceled',
@@ -74,4 +75,16 @@ test('all known server reasons are handled without showing provider diagnostics'
     expect(JSON.stringify(reason)).not.toContain('internal-provider')
     if (kind !== 'balance') expect(reason?.link).not.toBe('wallet')
   }
+})
+
+test('an invalid thinking history gives a recovery step without repeating the diagnostic', () => {
+  const reason = explainFailure(
+    { status_code: 400 },
+    'internal-provider sample',
+    'thinking_signature'
+  )
+  expect(reason?.title).toBe('Thinking history could not be verified')
+  expect(reason?.advice).toContain('original thinking blocks')
+  expect(reason?.link).toBeUndefined()
+  expect(JSON.stringify(reason)).not.toContain('internal-provider')
 })

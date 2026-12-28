@@ -21,6 +21,30 @@ var (
 	imageTypeMismatch = regexp.MustCompile(`^The image was specified using the image/(?:png|jpeg|gif|webp) media type, but the image appears to be an? image/(?:png|jpeg|gif|webp)(?: image)?$`)
 )
 
+const (
+	invalidThinkingSignature = "Invalid `signature` in `thinking` block"
+	modifiedThinkingHistory  = "`thinking` or `redacted_thinking` blocks in the latest assistant message cannot be modified. These blocks must remain as they were in the original response."
+)
+
+// ThinkingHistoryError identifies actionable errors only on the documented
+// message paths. It never consumes or exposes a submitted signature value.
+func ThinkingHistoryError(message string) bool {
+	if len(message) > 512 || !strings.HasPrefix(message, "messages.") {
+		return false
+	}
+	path, reason, found := strings.Cut(message, ": ")
+	if !found || !validationPath.MatchString(path) {
+		return false
+	}
+	switch reason {
+	case invalidThinkingSignature, modifiedThinkingHistory:
+		return true
+	case "Field required":
+		return strings.HasSuffix(path, ".signature")
+	}
+	return false
+}
+
 func isPublicFieldError(message string) bool {
 	path, reason, ok := strings.Cut(message, ": ")
 	if !ok || !validationPath.MatchString(path) {
@@ -31,8 +55,8 @@ func isPublicFieldError(message string) bool {
 		"Input should be a valid string", "Input should be a valid integer", "Input should be a valid list",
 		"Input should be 'text'", "Input should be 'summarized', 'omitted'", "Input does not match the expected shape.",
 		"Input should be 'image/jpeg', 'image/png', 'image/gif' or 'image/webp'", "Input should be 'application/pdf'",
-		"Invalid `signature` in `thinking` block",
-		"`thinking` or `redacted_thinking` blocks in the latest assistant message cannot be modified. These blocks must remain as they were in the original response.",
+		invalidThinkingSignature,
+		modifiedThinkingHistory,
 		"input_schema does not support oneOf, allOf, or anyOf at the top level":
 		return true
 	}
