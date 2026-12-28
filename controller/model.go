@@ -144,7 +144,7 @@ func buildOpenAIModel(modelName string) dto.OpenAIModels {
 		item = dto.OpenAIModels{Id: modelName, Object: "model", Created: 1626777600}
 	}
 	item.OwnedBy = setting.GetPublicModelOwnedBy()
-	item.SupportedEndpointTypes = model.GetModelSupportEndpointTypes(modelName)
+	item.SupportedEndpointTypes = model.GetAdvertisedModelEndpoints(modelName)
 	return item
 }
 
@@ -271,6 +271,13 @@ func ListModels(c *gin.Context, modelType int) {
 	}
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"success": false, "message": "get user group failed"})
+		return
+	}
+	// Model discovery probes share the GET authorization and visibility
+	// checks without building a list the client will never receive.
+	if c.Request.Method == http.MethodHead {
+		c.Header("Content-Type", "application/json; charset=utf-8")
+		c.Status(http.StatusOK)
 		return
 	}
 	userOpenAiModels := make([]dto.OpenAIModels, 0, len(userModelNames))

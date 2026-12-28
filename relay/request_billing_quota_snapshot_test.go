@@ -7,6 +7,8 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
+	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -15,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -114,6 +117,49 @@ func TestRequestBillingQuoteUsesCapturedQuotaPolicy(t *testing.T) {
 			} else {
 				require.Nil(t, info.TieredBillingSnapshot)
 			}
+		})
+	}
+}
+
+func TestTaskQuoteRefusalDoesNotCountAsModelOutage(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	before := config.GlobalConfig.ExportAllConfigs()
+	ratios := ratio_setting.GroupRatio2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, config.GlobalConfig.LoadFromDB(before))
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(ratios))
+	})
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1}`))
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"billing_setting.billing_mode": `{"task-quote-only":"tiered_expr","broken-quote":"tiered_expr"}`,
+		"billing_setting.billing_expr": `{"task-quote-only":"tier(\"task\",u(\"seconds\")*0.1)"}`,
+	}))
+	for _, tc := range []struct {
+		name, model string
+		attempted   bool
+		want        perfmetrics.Outcome
+	}{
+		{"incompatible endpoint", "task-quote-only", false, perfmetrics.OutcomeIgnored},
+		{"earlier dispatch remains visible", "task-quote-only", true, perfmetrics.OutcomeFailure},
+		{"missing price expression remains visible", "broken-quote", false, perfmetrics.OutcomeFailure},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			common.SetContextKey(c, constant.ContextKeyUpstreamRequestAttempted, tc.attempted)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			info := &relaycommon.RelayInfo{
+				OriginModelName: tc.model, UsingGroup: "default", UserGroup: "default",
+				Request:   &dto.GeneralOpenAIRequest{Model: tc.model},
+				RelayMode: relayconstant.RelayModeChatCompletions, RelayFormat: types.RelayFormatOpenAI,
+			}
+			err := prepareRequestBillingQuote(c, info, 2, &types.TokenCountMeta{}, operation_setting.SnapshotQuotaSetting())
+			require.NotNil(t, err)
+			assert.Equal(t, http.StatusBadRequest, err.StatusCode)
+			assert.Equal(t, types.ErrorCodeModelPriceError, err.GetErrorCode())
+			assert.Nil(t, info.Billing)
+			assert.Nil(t, info.TieredBillingSnapshot)
+			assert.Zero(t, info.PriceData.QuotaToPreConsume)
+			assert.Equal(t, tc.want, perfmetrics.ClassifyRelayOutcome(c.Request.Context(), info, err))
 		})
 	}
 }

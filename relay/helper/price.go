@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -331,6 +332,11 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	exprHash := billingexpr.ExprHashString(exprStr)
 	usedVars := billingexpr.UsedVarsByHash(exprStr, exprHash)
 	if usedVars["u"] {
+		// Ordinary relay cannot supply task facts. Keep the validation error,
+		// but do not count a request rejected before dispatch as an outage.
+		if c != nil && !common.GetContextKeyBool(c, constant.ContextKeyUpstreamRequestAttempted) {
+			info.PerformanceBusinessRejection = true
+		}
 		return hosttypes.PriceData{}, errors.New(i18n.T(c, i18n.MsgRelayTaskUsagePriceUnsupported, map[string]any{"Model": billingModelName}))
 	}
 	fixedPricing := billingexpr.UsesFixedPricingByHash(exprStr, exprHash)

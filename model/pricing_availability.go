@@ -5,10 +5,28 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
+
+// The ordinary chat handler rejects expressions using task facts (u).
+// Preserve custom paths and task protocols; this only affects discovery.
+func taskPricingExcludesChat(name string, declared map[constant.EndpointType]common.EndpointInfo) bool {
+	if path, ok := declared[constant.EndpointTypeOpenAI]; ok {
+		chat, _ := common.GetDefaultEndpointInfo(constant.EndpointTypeOpenAI)
+		if path != chat {
+			return false
+		}
+	}
+	key := billing_setting.ResolveBillingModelName(name)
+	if billing_setting.GetBillingMode(key) != billing_setting.BillingModeTieredExpr {
+		return false
+	}
+	expression, ok := billing_setting.GetBillingExpr(key)
+	return ok && billingexpr.UsedVars(expression)["u"]
+}
 
 func hasConfiguredOrdinaryPrice(modelName string) bool {
 	// Relay checks the expression mode first; an unavailable expression never

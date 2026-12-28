@@ -2,6 +2,7 @@ package router
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -88,7 +89,40 @@ func TestListModelsSupportsOpenAIAndGeminiAuthentication(t *testing.T) {
 			if test.expectedObject != "" {
 				assert.Equal(t, test.expectedObject, payload["object"])
 			}
+			head := httptest.NewRequest(http.MethodHead, test.path, nil)
+			head.Header = request.Header.Clone()
+			if test.headerName != "Authorization" {
+				head.Header.Del("Authorization")
+			}
+			check := httptest.NewRecorder()
+			engine.ServeHTTP(check, head)
+			assert.Equal(t, recorder.Code, check.Code)
+			assert.Equal(t, recorder.Header().Get("Content-Type"), check.Header().Get("Content-Type"))
+			assert.Empty(t, check.Body.Bytes())
 		})
+	}
+}
+
+func TestModelsHeadRejectsMissingAndInvalidCredentials(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, i18n.Init())
+	engine := gin.New()
+	SetRelayRouter(engine)
+	server := httptest.NewServer(engine)
+	defer server.Close()
+	for _, value := range []string{"", "Bearer unknown-models-test"} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodHead, server.URL+"/v1/models", nil)
+		require.NoError(t, err)
+		if value != "" {
+			req.Header.Set("Authorization", value)
+		}
+		res, err := server.Client().Do(req)
+		require.NoError(t, err)
+		data, err := io.ReadAll(res.Body)
+		require.NoError(t, err)
+		require.NoError(t, res.Body.Close())
+		assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
+		assert.Empty(t, data)
 	}
 }
 

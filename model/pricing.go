@@ -105,8 +105,15 @@ var (
 	modelEnableGroupsLock = sync.RWMutex{}
 )
 
+// Keep the adapter inventory available to administrators separately from
+// the paths that can be advertised to API clients.
+type modelEndpoints struct {
+	transport  []constant.EndpointType
+	advertised []constant.EndpointType
+}
+
 var (
-	modelSupportEndpointTypes = make(map[string][]constant.EndpointType)
+	modelSupportEndpointTypes = make(map[string]modelEndpoints)
 	modelSupportEndpointsLock = sync.RWMutex{}
 )
 
@@ -171,15 +178,20 @@ func InvalidatePricingCache() {
 func GetVendors() []PricingVendor { return GetPricingCatalogSnapshot().Vendors }
 
 func GetModelSupportEndpointTypes(model string) []constant.EndpointType {
-	if model == "" {
-		return make([]constant.EndpointType, 0)
-	}
+	return endpointsForModel(model).transport
+}
+
+func GetAdvertisedModelEndpoints(model string) []constant.EndpointType {
+	return endpointsForModel(model).advertised
+}
+
+func endpointsForModel(model string) modelEndpoints {
 	modelSupportEndpointsLock.RLock()
 	defer modelSupportEndpointsLock.RUnlock()
-	if endpoints, ok := modelSupportEndpointTypes[model]; ok {
+	if endpoints, ok := modelSupportEndpointTypes[model]; ok && model != "" {
 		return endpoints
 	}
-	return make([]constant.EndpointType, 0)
+	return modelEndpoints{transport: []constant.EndpointType{}, advertised: []constant.EndpointType{}}
 }
 
 func getPricingEndpointTypesForAbility(ability AbilityWithChannel, advancedCustomConfigs map[int]*dto.AdvancedCustomConfig) []constant.EndpointType {
@@ -460,21 +472,30 @@ func updatePricing() {
 		}
 	}
 
-	modelSupportEndpointTypes = make(map[string][]constant.EndpointType)
+	modelSupportEndpointTypes = make(map[string]modelEndpoints, len(modelSupportEndpointsStr))
 	for model, endpoints := range modelSupportEndpointsStr {
 		supportedEndpoints := make([]constant.EndpointType, 0)
 		for _, endpointStr := range endpoints {
 			endpointType := constant.EndpointType(endpointStr)
 			supportedEndpoints = append(supportedEndpoints, endpointType)
 		}
-		modelSupportEndpointTypes[model] = supportedEndpoints
+		advertised := supportedEndpoints
+		declared := declaredInfoByModel[model]
+		if taskPricingExcludesChat(model, declared) {
+			advertised = slices.DeleteFunc(slices.Clone(supportedEndpoints), func(kind constant.EndpointType) bool {
+				return kind == constant.EndpointTypeOpenAI
+			})
+			// The group projection also folds in explicit documentation.
+			delete(declared, constant.EndpointTypeOpenAI)
+		}
+		modelSupportEndpointTypes[model] = modelEndpoints{transport: supportedEndpoints, advertised: advertised}
 	}
 
 	// 构建全局 supportedEndpointMap（默认 + 自定义覆盖）
 	supportedEndpointMap = make(map[string]common.EndpointInfo)
 	// 1. 默认端点
 	for _, endpoints := range modelSupportEndpointTypes {
-		for _, et := range endpoints {
+		for _, et := range endpoints.transport {
 			if info, ok := common.GetDefaultEndpointInfo(et); ok {
 				if _, exists := supportedEndpointMap[string(et)]; !exists {
 					supportedEndpointMap[string(et)] = info
@@ -519,7 +540,7 @@ func updatePricing() {
 			ModelName:              model,
 			declaredImageEndpoint:  declaredImageEndpoints[model],
 			EnableGroup:            groups.Items(),
-			SupportedEndpointTypes: modelSupportEndpointTypes[model],
+			SupportedEndpointTypes: modelSupportEndpointTypes[model].advertised,
 		}
 
 		// 补充模型元数据（描述、标签、供应商、状态）

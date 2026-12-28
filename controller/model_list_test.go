@@ -242,10 +242,11 @@ func TestModelSquareGroupVisibility(t *testing.T) {
 
 			require.NoError(t, db.AutoMigrate(&model.PerfMetric{}))
 			ts := time.Now().Add(-time.Hour).Unix()
+			// Keep each group at the public sample threshold so the test can distinguish 100% from a hidden rate.
 			require.NoError(t, db.Create(&[]model.PerfMetric{
-				{ModelName: "shared", Group: "default", BucketTs: ts, RequestCount: 1, SuccessCount: 1},
-				{ModelName: "shared", Group: "internal", BucketTs: ts, RequestCount: 1},
-				{ModelName: "private-only", Group: "internal", BucketTs: ts, RequestCount: 1},
+				{ModelName: "shared", Group: "default", BucketTs: ts, RequestCount: publicHealthMinSamples, SuccessCount: publicHealthMinSamples},
+				{ModelName: "shared", Group: "internal", BucketTs: ts, RequestCount: publicHealthMinSamples},
+				{ModelName: "private-only", Group: "internal", BucketTs: ts, RequestCount: publicHealthMinSamples},
 			}).Error)
 			const detailPath = "/api/perf-metrics?model=shared"
 			const summaryPath = "/api/perf-metrics/summary?recent_model=private-only"
@@ -783,4 +784,46 @@ func TestListModelsPublicOwnerOverridesWithoutLeakingOtherChannels(t *testing.T)
 	assert.Equal(t, "chuanapi", payload.Data[0].OwnedBy)
 	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", 902).Update("setting", `{}`).Error)
 	assert.Equal(t, "chuanapi", buildOpenAIModel("public-b").OwnedBy)
+}
+
+func TestTaskPriceDoesNotAdvertiseOrdinaryChat(t *testing.T) {
+	withSelfUseModeDisabled(t)
+	const task, chat, custom = "inventory-task", "inventory-chat", "inventory-custom"
+	withTieredBillingConfig(t,
+		map[string]string{task: "tiered_expr", chat: "tiered_expr", custom: "tiered_expr"},
+		map[string]string{task: `tier("seconds", u("seconds")*0.1)`, chat: `tier("base", p*2 + c*5)`, custom: `tier("images", u("image_count")*0.2)`})
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.Create(&model.User{Id: 1007, Username: "visible-inventory", Group: "default", Status: common.UserStatusEnabled}).Error)
+	for _, name := range []string{task, chat, custom} {
+		seedTokenModelsAbility(t, db, "default", name, constant.ChannelTypeOpenAI, true)
+	}
+	require.NoError(t, db.Create(&[]model.Model{
+		{ModelName: task, Status: 1, Endpoints: `{"openai":"/v1/chat/completions","openai-video":"/v1/videos"}`},
+		{ModelName: custom, Status: 1, Endpoints: `{"openai":"/v1/tasks/custom"}`},
+	}).Error)
+	model.InvalidatePricingCache()
+	snapshot := model.GetPricingCatalogSnapshot()
+	prices := pricingByModelName(snapshot.Rows)
+	require.Contains(t, prices, task)
+	kinds, byGroup := prices[task].ProjectEndpointGroups(map[string]string{"default": "rate-1"})
+	require.NotContains(t, kinds, constant.EndpointTypeOpenAI)
+	require.Contains(t, kinds, constant.EndpointTypeOpenAIVideo)
+	require.Contains(t, byGroup, "rate-1")
+	require.NotContains(t, byGroup["rate-1"], constant.EndpointTypeOpenAI)
+	require.Contains(t, model.GetModelSupportEndpointTypes(task), constant.EndpointTypeOpenAI, "admin transport inventory is unchanged")
+	require.Equal(t, `tier("seconds", u("seconds")*0.1)`, prices[task].BillingExpr)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	c.Set("id", 1007)
+	ListModels(c, constant.ChannelTypeOpenAI)
+	available := map[string][]constant.EndpointType{}
+	for _, entry := range decodeListModelsPayload(t, w).Data {
+		available[entry.Id] = entry.SupportedEndpointTypes
+	}
+	require.Contains(t, available, task)
+	require.NotContains(t, available[task], constant.EndpointTypeOpenAI)
+	require.Contains(t, available[task], constant.EndpointTypeOpenAIVideo)
+	require.Contains(t, available[chat], constant.EndpointTypeOpenAI)
+	require.Contains(t, available[custom], constant.EndpointTypeOpenAI)
 }
