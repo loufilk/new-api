@@ -520,7 +520,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		if terminalSeen {
 			sr.Done()
 		}
-	})
+	}, helper.WithFirstResponsePredicate(hasResponsesStreamOutput))
 
 	info.StreamStatus.RequireTerminal()
 	if streamErr == nil {

@@ -31,6 +31,7 @@ func TestAppendRelayLogAdminInfoIncludesStreamDiagnostics(t *testing.T) {
 	info := &relaycommon.RelayInfo{
 		StartTime:                  start,
 		FirstResponseTime:          start.Add(275 * time.Millisecond),
+		FirstUpstreamEventTime:     start.Add(45 * time.Millisecond),
 		FirstDownstreamContentTime: start.Add(300 * time.Millisecond),
 		IsStream:                   true,
 		ReceivedResponseCount:      17,
@@ -47,7 +48,8 @@ func TestAppendRelayLogAdminInfoIncludesStreamDiagnostics(t *testing.T) {
 	diagnostics, ok := adminInfo["stream_diagnostics"].(map[string]any)
 	require.True(t, ok)
 	assert.Equal(t, 17, diagnostics["event_count"])
-	assert.Equal(t, int64(275), diagnostics["first_event_ms"])
+	assert.Equal(t, int64(45), diagnostics["first_event_ms"])
+	assert.Equal(t, int64(275), diagnostics["first_output_ms"])
 	assert.Equal(t, int64(400), diagnostics["first_downstream_content_ms"])
 	assert.Equal(t, int64(400), snapshot["first_downstream_content_ms"])
 	assert.Equal(t, "req_upstream_123", diagnostics["upstream_request_id"])

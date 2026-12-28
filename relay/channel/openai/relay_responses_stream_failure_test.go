@@ -387,3 +387,33 @@ func TestOaiResponsesStreamHandlerPropagatesClientFlushFailure(t *testing.T) {
 	assert.True(t, info.StreamStatus.HasErrors())
 	assert.NotContains(t, broken.Body.String(), "event: response.failed", "the socket already failed while flushing")
 }
+
+func TestResponsesFirstOutputExcludesLifecycleEvents(t *testing.T) {
+	const meta = `data: {"type":"response.created","response":{"id":"resp_metric","status":"in_progress"}}` + "\n\n" +
+		`data: {"type":"response.in_progress","response":{"id":"resp_metric","status":"in_progress"}}` + "\n\n"
+	const complete = `data: {"type":"response.completed","response":{"id":"resp_metric","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}` + "\n\n"
+	for _, tc := range []struct {
+		name, extra string
+		want        bool
+	}{
+		{"metadata and terminal only", "", false},
+		{"empty message placeholders", `data: {"type":"response.output_item.added","item":{"type":"message","content":[]}}` + "\n\n" + `data: {"type":"response.content_part.added","part":{"type":"output_text","text":""}}` + "\n\n", false},
+		{"function call starts output", `data: {"type":"response.output_item.added","item":{"type":"function_call","name":"local","call_id":"abc"}}` + "\n\n", true},
+		{"text", `data: {"type":"response.output_text.delta","delta":"visible"}` + "\n\n", true},
+		{"tool", `data: {"type":"response.function_call_arguments.delta","delta":"{}"}` + "\n\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _, fixture, resp := responsesStreamFixture(t, strings.NewReader(meta+tc.extra+complete))
+			info, err := relaycommon.GenRelayInfo(c, types.RelayFormatOpenAIResponses, &dto.OpenAIResponsesRequest{Model: "public-model"}, nil)
+			require.NoError(t, err)
+			info.ChannelMeta = fixture.ChannelMeta
+			info.IsStream = true
+			info.DisablePing = true
+			_, apiErr := OaiResponsesStreamHandler(c, info, resp)
+			require.Nil(t, apiErr)
+			assert.False(t, info.FirstUpstreamEventTime.IsZero())
+			assert.Equal(t, tc.want, info.HasSendResponse())
+			assert.Equal(t, !tc.want, info.IsFirstResponsePending())
+		})
+	}
+}

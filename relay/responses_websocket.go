@@ -493,7 +493,6 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 				}
 				return nil
 			}
-			info.SetFirstResponseTime()
 			var event struct {
 				dto.ResponsesStreamResponse
 				StreamID string `json:"stream_id"`
@@ -555,6 +554,16 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 						return nil
 					}
 					return newResponsesWSRequestRejection(c, info, rejection, &event.ResponsesStreamResponse)
+				}
+				info.ObserveFirstUpstreamEvent()
+				if info.IsFirstResponsePending() {
+					var itemType string
+					if event.Item != nil {
+						itemType = event.Item.Type
+					}
+					if helper.ResponsesEventStartsOutput(event.Type, itemType) {
+						info.SetFirstResponseTime()
+					}
 				}
 				if strings.HasPrefix(event.Type, "response.") {
 					if !accepted {

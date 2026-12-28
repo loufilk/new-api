@@ -114,8 +114,15 @@ func appendStreamAdminDiagnostics(ctx *gin.Context, relayInfo *relaycommon.Relay
 	diagnostics := map[string]any{
 		"event_count": relayInfo.ReceivedResponseCount,
 	}
+	firstEvent := relayInfo.FirstUpstreamEventTime
 	if relayInfo.HasSendResponse() {
-		diagnostics["first_event_ms"] = relayInfo.FirstResponseTime.Sub(relayInfo.StartTime).Milliseconds()
+		diagnostics["first_output_ms"] = relayInfo.FirstResponseTime.Sub(relayInfo.StartTime).Milliseconds()
+		if firstEvent.IsZero() {
+			firstEvent = relayInfo.FirstResponseTime
+		}
+	}
+	if !firstEvent.IsZero() && !firstEvent.Before(relayInfo.StartTime) {
+		diagnostics["first_event_ms"] = firstEvent.Sub(relayInfo.StartTime).Milliseconds()
 	}
 	if ctx != nil {
 		// Deliberately do not fall back to StartTime: it is set after auth and
@@ -174,7 +181,10 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	other.SetPublic("model_price", modelPrice)
 	other.SetPublic("user_group_ratio", userGroupRatio)
 	appendGroupPricingInfo(other, relayInfo.PriceData.GroupRatioInfo)
-	other.SetPublic("frt", float64(relayInfo.FirstResponseTime.UnixMilli()-relayInfo.StartTime.UnixMilli()))
+	// A stream that only emitted lifecycle events has no output latency.
+	if relayInfo.HasSendResponse() {
+		other.SetPublic("frt", float64(relayInfo.FirstResponseTime.UnixMilli()-relayInfo.StartTime.UnixMilli()))
+	}
 	if relayInfo.ReasoningEffort != "" {
 		other.SetPublic("reasoning_effort", relayInfo.ReasoningEffort)
 	}

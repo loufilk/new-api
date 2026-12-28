@@ -89,6 +89,15 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	return usage, nil
 }
 
+func hasResponsesStreamOutput(data string) bool {
+	kind := gjson.Get(data, "type").Str
+	var itemType string
+	if kind == "response.output_item.added" {
+		itemType = gjson.Get(data, "item.type").Str
+	}
+	return helper.ResponsesEventStartsOutput(kind, itemType)
+}
+
 func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
 	if resp == nil || resp.Body == nil {
 		logger.LogError(c, common.LogText("invalid response or response body"))
@@ -221,7 +230,7 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 			terminalSeen = true
 			sr.Done()
 		}
-	})
+	}, helper.WithFirstResponsePredicate(hasResponsesStreamOutput))
 
 	common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, info.StreamStatus)
 	info.StreamStatus.RequireTerminal()

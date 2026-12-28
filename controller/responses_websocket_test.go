@@ -1056,7 +1056,7 @@ func TestResponsesStreamOutcomesPreserveAccounting(t *testing.T) {
 			// expected is the client-visible frame. Empty means the frame is
 			// forwarded unchanged (successful frames keep every upstream field).
 			expected string
-			// sseExpected is the flat SSE envelope equivalent of expected. SSE
+			// Explicit SSE rejections preserve safe provider diagnostics. SSE
 			// clients receive a typed re-marshal, so key order and the numeric
 			// rendering of sequence_number may differ; assertions compare JSON.
 			sseExpected string
@@ -1069,10 +1069,11 @@ func TestResponsesStreamOutcomesPreserveAccounting(t *testing.T) {
 			{name: "failed-missing-fixed", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.failed","response":{"id":"first","status":"failed"}}`, failed: true, refundable: true},
 			{name: "failed-actual-usage", expression: `tier("input", p * 2)`, terminal: `{"type":"response.failed","response":{"id":"first","status":"failed","usage":{"input_tokens":1000,"output_tokens":10,"total_tokens":1010}}}`, failed: true},
 			{name: "failed-estimated-output", expression: `tier("output", c * 2000)`, terminal: `{"type":"response.failed","response":{"id":"first","status":"failed","usage":null}}`, delta: true, failed: true},
-			{name: "error-after-created", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"error","status":500,"error":{"type":"server_error","code":"server_error","message":"Internal server error"}}`, sseTerminal: `{"type":"error","code":"server_error","message":"Internal server error","param":null,"sequence_number":2}`, expected: `{"type":"error","status":500,"error":{"type":"server_error","code":"server_error","message":"upstream request failed"}}`, sseExpected: `{"type":"error","code":"server_error","message":"upstream request failed (request id: responses-http-billing)","sequence_number":2}`, failed: true, refundable: true},
-			{name: "business-error-after-created", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"error","status":400,"error":{"type":"invalid_request_error","code":"context_length_exceeded","message":"Input too long"}}`, sseTerminal: `{"type":"error","code":"context_length_exceeded","message":"Input too long","param":null,"sequence_number":2}`, expected: `{"type":"error","status":400,"error":{"type":"invalid_request_error","code":"context_length_exceeded","message":"invalid request"}}`, sseExpected: `{"type":"error","code":"context_length_exceeded","message":"invalid request (request id: responses-http-billing)","sequence_number":2}`, failed: true, refundable: true, ignored: true},
+			{name: "error-after-created", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"error","status":500,"error":{"type":"server_error","code":"server_error","message":"Internal server error"}}`, sseTerminal: `{"type":"error","code":"server_error","message":"Internal server error","param":null,"sequence_number":2}`, expected: `{"type":"error","status":500,"error":{"type":"server_error","code":"server_error","message":"upstream request failed"}}`, sseExpected: `{"type":"error","code":"server_error","message":"Internal server error (request id: responses-http-billing)","sequence_number":2}`, failed: true, refundable: true},
+			{name: "business-error-after-created", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"error","status":400,"error":{"type":"invalid_request_error","code":"context_length_exceeded","message":"Input too long"}}`, sseTerminal: `{"type":"error","code":"context_length_exceeded","message":"Input too long","param":null,"sequence_number":2}`, expected: `{"type":"error","status":400,"error":{"type":"invalid_request_error","code":"context_length_exceeded","message":"invalid request"}}`, sseExpected: `{"type":"error","code":"context_length_exceeded","message":"Input too long (request id: responses-http-billing)","sequence_number":2}`, failed: true, refundable: true, ignored: true},
 			{name: "completed-at-output-limit", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.incomplete","response":{"id":"first","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"usage":{"input_tokens":1000,"output_tokens":1,"total_tokens":1001}}}`},
-			{name: "completed-zero-fixed", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.completed","response":{"id":"first","status":"completed","usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}}`},
+			// A completed fixed-price success still requires delivered output.
+			{name: "completed-zero-fixed", delta: true, expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.completed","response":{"id":"first","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hello"}]}],"usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}}`},
 		} {
 			t.Run(transport+"/"+tc.name, func(t *testing.T) {
 				events := []string{`{"type":"response.created","response":{"id":"first","status":"in_progress"}}`}
@@ -1227,7 +1228,7 @@ func TestResponsesHTTPHealthCountsFinalResult(t *testing.T) {
 					_, _ = fmt.Fprintf(w, `{"error":{"type":"%s","code":"%s","message":"test rejection"}}`, tc.code, tc.code)
 					return
 				}
-				_, _ = fmt.Fprint(w, `{"id":"completed","status":"completed","usage":{"input_tokens":1000,"output_tokens":1,"total_tokens":1001}}`)
+				_, _ = fmt.Fprint(w, `{"id":"completed","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hi"}]}],"usage":{"input_tokens":1000,"output_tokens":1,"total_tokens":1001}}`)
 			}))
 			t.Cleanup(upstream.Close)
 			require.NoError(t, model.DB.Model(&model.Channel{}).Where("name = ?", "responses-ws-upstream").Update("base_url", upstream.URL).Error)
@@ -1676,4 +1677,63 @@ func TestResponsesWebSocketPreRoutingRejectionsFollowHealthClassification(t *tes
 			assert.Zero(t, successes)
 		})
 	}
+}
+
+func TestResponsesWebSocketMetadataOnlyHasNoFirstOutputLatency(t *testing.T) {
+	fixture := newResponsesWSBillingTest(t, `tier("request", fixed(0.002))`, func(ws *websocket.Conn, _ *http.Request) {
+		if _, _, err := ws.ReadMessage(); !assert.NoError(t, err) {
+			return
+		}
+		for _, event := range []string{
+			`{"type":"response.created","response":{"id":"resp_timing","status":"in_progress"}}`,
+			`{"type":"response.in_progress","response":{"id":"resp_timing","status":"in_progress"}}`,
+			`{"type":"response.completed","response":{"id":"resp_timing","status":"completed","output":[],"usage":{"input_tokens":10,"output_tokens":0,"total_tokens":10}}}`,
+		} {
+			if !assert.NoError(t, ws.WriteMessage(websocket.TextMessage, []byte(event))) {
+				return
+			}
+		}
+		_, _, _ = ws.ReadMessage()
+	})
+	require.NoError(t, fixture.client.WriteMessage(websocket.TextMessage, []byte(`{"type":"response.create","model":"ws-billing","input":"hello","store":false}`)))
+	for _, want := range []string{"response.created", "response.in_progress", "response.completed"} {
+		assert.Equal(t, want, readResponsesWSTestEvent(t, fixture.client)["type"])
+	}
+	var logs []model.Log
+	require.Eventually(t, func() bool {
+		return model.LOG_DB.Where("token_id = ? AND type = ?", fixture.token.Id, model.LogTypeConsume).Find(&logs).Error == nil && len(logs) == 1
+	}, 3*time.Second, 10*time.Millisecond)
+	var other map[string]any
+	require.NoError(t, common.UnmarshalJsonStr(logs[0].Other, &other))
+	assert.NotContains(t, other, "frt", "a creation acknowledgement is not a generated token")
+}
+
+func TestResponsesHTTPEmptyFixedTerminalRequiresReconciliation(t *testing.T) {
+	fixture := newResponsesWSBillingTest(t, `tier("request", fixed(0.002))`, func(*websocket.Conn, *http.Request) {},
+		`{"type":"response.created","response":{"id":"no_result","status":"in_progress"}}`,
+		`{"type":"response.completed","response":{"id":"no_result","status":"completed","usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}}`)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, fixture.gatewayURL+"/v1/responses", strings.NewReader(`{"model":"ws-billing","input":"hi","stream":true,"max_output_tokens":1}`))
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer sk-"+fixture.token.Key)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Contains(t, string(body), "event: response.failed")
+	require.NotContains(t, string(body), "event: response.completed")
+	fixture.closeAndWait(t)
+	// The provider accepted the request but gave neither an output array
+	// nor a usable measurement. Never guess a fee or issue a blind refund.
+	var owner model.BillingFinalization
+	require.NoError(t, model.DB.Where("user_id = ?", fixture.user.Id).First(&owner).Error)
+	assert.Equal(t, model.BillingDeliveryUnknown, owner.State)
+	assert.Equal(t, fixture.token.Id, owner.TokenID)
+	assert.Equal(t, 1000, owner.SourceHeld)
+	assert.Equal(t, 1000, owner.TokenHeld)
+	assert.Zero(t, owner.ActualQuota)
+	var charges int64
+	require.NoError(t, model.LOG_DB.Model(&model.Log{}).Where("token_id = ? AND type = ?", fixture.token.Id, model.LogTypeConsume).Count(&charges).Error)
+	assert.Zero(t, charges)
 }

@@ -143,6 +143,22 @@ type streamScannerConfig struct {
 	isFirstResponse func(data string) bool
 }
 
+// ResponsesEventStartsOutput keeps time to first output separate from time
+// to first upstream event on both WebSocket and HTTP Responses streams.
+// Empty message shells announce a container; a tool call is output itself.
+func ResponsesEventStartsOutput(kind, itemType string) bool {
+	switch kind {
+	case "response.created", "response.in_progress", "response.queued",
+		"response.completed", "response.done", "response.failed", "response.incomplete",
+		"response.cancelled", "response.canceled", "response.error", "response.content_part.added":
+		return false
+	case "response.output_item.added":
+		return itemType != "" && itemType != "message"
+	default:
+		return strings.HasPrefix(kind, "response.")
+	}
+}
+
 // WithFirstResponsePredicate delays info.SetFirstResponseTime until a
 // non-[DONE] SSE data frame satisfies pred. A nil predicate preserves the
 // default behavior of recording the first non-[DONE] data frame.
