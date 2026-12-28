@@ -29,8 +29,10 @@ var (
 	sensitiveHeader   = regexp.MustCompile(`(?i)\b(?:authorization|cookie|proxy-authorization|x-api-key)\s*["']?\s*[:=]`)
 	// Operators sometimes receive a prose diagnostic without structured
 	// credentials. Do not restore explicitly private sections after sanitizing.
-	operatorDetail    = regexp.MustCompile(`(?i)\b(?:confidential|sensitive|internal|private|debug)[\s_-]+(?:(?:upstream|gateway|server|provider|merchant|channel|vendor|routing)[\s_-]+)?(?:diagnostics?|details?|traces?|exceptions?|headers?|payloads?|identifiers?|credentials?|dumps?|logs?|data|information|config(?:uration)?)\b|(?:内部|机密|敏感|调试)(?:诊断|信息|详情|数据|配置|日志|堆栈)`)
-	privateDiagnostic = regexp.MustCompile(`(?i)(?:\b(?:traceback|stack trace|panic:|sqlstate|private[-_]|org-[a-z0-9]|secret\b|internal[-_](?:id|host|key|channel))|\b(?:channel|provider|merchant|account|organization|workspace|upstream|supplier|vendor)[-_ ]?(?:id|name)?\s*[:=#]\s*\S|(?:渠道|供应商|商家|服务商|账户)(?:编号|名称|ID)?\s*[#：:=]\s*\S|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?://[^\s]+|\b[a-z0-9_-]{36,}\b)`)
+	operatorDetail = regexp.MustCompile(`(?i)\b(?:confidential|sensitive|internal|private|debug)[\s_-]+(?:(?:upstream|gateway|server|provider|merchant|channel|vendor|routing)[\s_-]+)?(?:diagnostics?|details?|traces?|exceptions?|headers?|payloads?|identifiers?|credentials?|dumps?|logs?|data|information|config(?:uration)?)\b|(?:内部|机密|敏感|调试)(?:诊断|信息|详情|数据|配置|日志|堆栈)`)
+	// A private marker can follow a provider label or stand alone. Go's
+	// word boundary treats the underscore as a word character.
+	privateDiagnostic = regexp.MustCompile(`(?i)(?:(?:^|[^a-z0-9])private(?:$|[^a-z0-9])|\b(?:traceback|stack trace|panic:|sqlstate|org-[a-z0-9]|secret\b|internal[-_](?:id|host|key|channel))|\b(?:channel|provider|merchant|account|organization|workspace|upstream|supplier|vendor)[-_ ]?(?:id|name)?\s*[:=#]\s*\S|(?:渠道|供应商|商家|服务商|账户)(?:编号|名称|ID)?\s*[#：:=]\s*\S|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?://[^\s]+|\b[a-z0-9_-]{36,}\b)`)
 )
 
 // Replace overlapping display labels and model names in one pass. A longer

@@ -243,12 +243,12 @@ func TestNativeResponsesFailureFixedAccountingDatabaseMatrix(t *testing.T) {
 				} {
 					t.Run("http_nonstream/"+status+"/"+tc.name, func(t *testing.T) {
 						body := `{"id":"resp_failed","status":"` + status + `","error":{"code":"server_error","message":"private provider failure"},` + tc.fields + `}`
-						runNativeResponsesRequestBilling(t, db, logDB, body, false, tc.wantQuota, true, constant.ChannelTypeOpenAI)
+						runNativeResponsesRequestBilling(t, db, logDB, body, false, constant.ChannelTypeOpenAI, nativeRequestOutcome{status: http.StatusBadGateway, quota: tc.wantQuota})
 					})
 				}
 			}
 			t.Run("http_nonstream/success missing usage", func(t *testing.T) {
-				runNativeResponsesRequestBilling(t, db, logDB, `{"status":"completed","output":[]}`, false, 5000, false, constant.ChannelTypeOpenAI)
+				runNativeResponsesRequestBilling(t, db, logDB, `{"status":"completed","output":[]}`, false, constant.ChannelTypeOpenAI, nativeRequestOutcome{quota: 5000})
 			})
 			for _, tc := range []struct {
 				name, event string
@@ -259,15 +259,21 @@ func TestNativeResponsesFailureFixedAccountingDatabaseMatrix(t *testing.T) {
 				{"done with cancelled status", `{"type":"response.done","response":{"status":"cancelled"}}`, 0},
 			} {
 				t.Run("http_request/"+tc.name, func(t *testing.T) {
-					runNativeResponsesRequestBilling(t, db, logDB, "data: "+tc.event+"\n\n", true, tc.wantQuota, true, constant.ChannelTypeOpenAI)
+					runNativeResponsesRequestBilling(t, db, logDB, "data: "+tc.event+"\n\n", true, constant.ChannelTypeOpenAI, nativeRequestOutcome{status: http.StatusBadGateway, quota: tc.wantQuota})
 				})
 			}
-			for _, tc := range []struct{ name, body string }{
-				{"empty candidates", `{"candidates":[],"usageMetadata":{"totalTokenCount":0}}`},
-				{"blocked prompt", `{"candidates":[],"promptFeedback":{"blockReason":"SAFETY"}}`},
+			// A 2xx without candidates or a rejection is an ambiguous response.
+			// Strict billing retains the hold for review, without settling it.
+			for _, tc := range []struct {
+				name, body string
+				want       nativeRequestOutcome
+			}{
+				{"empty candidates", `{"candidates":[],"usageMetadata":{"totalTokenCount":0}}`, nativeRequestOutcome{status: http.StatusBadGateway, unknown: true}},
+				{"truncated", `{"candidates":[`, nativeRequestOutcome{status: http.StatusBadGateway, unknown: true}},
+				{"blocked prompt", `{"candidates":[],"promptFeedback":{"blockReason":"SAFETY"}}`, nativeRequestOutcome{status: http.StatusBadRequest}},
 			} {
 				t.Run("http_gemini/"+tc.name, func(t *testing.T) {
-					runNativeResponsesRequestBilling(t, db, logDB, tc.body, false, 0, true, constant.ChannelTypeGemini)
+					runNativeResponsesRequestBilling(t, db, logDB, tc.body, false, constant.ChannelTypeGemini, tc.want)
 				})
 			}
 			t.Run("zero settlement transaction failure recovers reserve", func(t *testing.T) {
@@ -329,7 +335,13 @@ func TestNativeResponsesFailureFixedAccountingDatabaseMatrix(t *testing.T) {
 	}
 }
 
-func runNativeResponsesRequestBilling(t *testing.T, db, logDB *gorm.DB, body string, stream bool, wantQuota int, wantError bool, channelType int) {
+type nativeRequestOutcome struct {
+	status  int
+	quota   int
+	unknown bool
+}
+
+func runNativeResponsesRequestBilling(t *testing.T, db, logDB *gorm.DB, body string, stream bool, channelType int, want nativeRequestOutcome) {
 	t.Helper()
 	c, info, user, token := nativeResponsesBillingReservation(t, db)
 	var calls atomic.Int32
@@ -357,33 +369,44 @@ func runNativeResponsesRequestBilling(t *testing.T, db, logDB *gorm.DB, body str
 	} {
 		common.SetContextKey(c, key, value)
 	}
-	completion := observeNativeResponsesRefund(t, db, info.RequestId, wantQuota == 0)
+	completion := observeNativeResponsesRefund(t, db, info.RequestId, want.quota == 0 && !want.unknown)
 	apiErr := relay.ResponsesHelper(c, info)
-	if wantError {
+	if want.status != 0 {
 		require.NotNil(t, apiErr)
+		assert.Equal(t, want.status, apiErr.StatusCode)
 		if channelType == constant.ChannelTypeOpenAI {
-			assert.Equal(t, http.StatusBadGateway, apiErr.StatusCode)
 			assert.True(t, types.IsSkipRetryError(apiErr))
-		} else {
-			assert.Contains(t, []int{http.StatusBadRequest, http.StatusInternalServerError}, apiErr.StatusCode)
 		}
 	} else {
 		require.Nil(t, apiErr)
 	}
-	relay.RefundFailedRequestBilling(c, info, apiErr)
+	finalErr := relay.RefundFailedRequestBilling(c, info, apiErr)
 	completion.join(t)
 	assert.Equal(t, int32(1), calls.Load())
-	assertNativeResponsesBillingBalance(t, db, user, token, wantQuota)
-	if wantError {
+	if want.unknown {
+		require.NotNil(t, finalErr)
+		assert.True(t, types.IsSkipRetryError(finalErr))
+		var owner model.BillingFinalization
+		require.NoError(t, db.Where("request_id = ?", info.RequestId).First(&owner).Error)
+		assert.Equal(t, model.BillingDeliveryUnknown, owner.State)
+		assert.Equal(t, 5000, owner.SourceHeld)
+		assert.Equal(t, 5000, owner.TokenHeld)
+		assert.Zero(t, owner.ActualQuota)
+		assert.Zero(t, owner.NextRetryAt)
+		assertNativeResponsesBillingBalance(t, db, user, token, 5000)
+	} else {
+		assertNativeResponsesBillingBalance(t, db, user, token, want.quota)
+	}
+	if want.status != 0 {
 		assert.False(t, service.RequestPolicy(c).Successful, "partial settlement must not mark a failed response successful")
 	}
 	var logs []model.Log
 	require.NoError(t, logDB.Where("user_id = ? AND type = ?", user.Id, model.LogTypeConsume).Find(&logs).Error)
-	if wantQuota == 0 {
+	if want.quota == 0 {
 		assert.Empty(t, logs)
 	} else {
 		require.Len(t, logs, 1)
-		assert.Equal(t, wantQuota, logs[0].Quota)
+		assert.Equal(t, want.quota, logs[0].Quota)
 		assert.Equal(t, stream, logs[0].IsStream)
 	}
 }

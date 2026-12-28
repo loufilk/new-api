@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/controller"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	walletmodule "github.com/QuantumNous/new-api/modules/chuanapi/wallet"
@@ -43,6 +44,7 @@ import (
 // wallet settlement, token accounting and the separate consume-log database.
 // Optional DSNs must refer to disposable test databases; no rows are deleted.
 func TestConvertedResponsesFailureAccountingDatabaseMatrix(t *testing.T) {
+	require.NoError(t, i18n.Init())
 	oldRedis, oldMemory, oldBatch := common.RedisEnabled, common.MemoryCacheEnabled, common.BatchUpdateEnabled
 	oldConsume, oldErrorLog := common.LogConsumeEnabled, constant.ErrorLogEnabled
 	oldCount, oldTimeout, oldRetry := constant.CountToken, constant.StreamingTimeout, common.RetryTimes
