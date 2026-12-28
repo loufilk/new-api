@@ -47,11 +47,43 @@ func GetStatus(c *gin.Context) {
 	// This public capability flag is non-secret and fails closed. Do not allow
 	// a browser/proxy cache or another node's OptionMap to grant pool access.
 	c.Header("Cache-Control", "no-store")
-	accountPoolEnabled, _ := model.AccountPoolEnabled(c.Request.Context())
+	body, err := publicStatusBody(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": http.StatusText(http.StatusInternalServerError)})
+		return
+	}
+	// Never hold the settings lock across a potentially slow client write.
+	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
+}
+
+type statusNotices struct {
+	source string
+	public common.RawMessage
+}
+
+var lastStatusNotices atomic.Pointer[statusNotices]
+
+// Called under OptionMapRWMutex. Only the public projection can be embedded
+// in the response. Keep one immutable entry, invalidated by any edit.
+func publicStatusNotices() (common.RawMessage, error) {
+	source := console_setting.GetConsoleSetting().Announcements
+	if cached := lastStatusNotices.Load(); cached != nil && cached.source == source {
+		return cached.public, nil
+	}
+	data, err := common.Marshal(console_setting.GetAnnouncements())
+	if err != nil {
+		return nil, err
+	}
+	lastStatusNotices.Store(&statusNotices{source: source, public: data})
+	return data, nil
+}
+
+func publicStatusBody(ctx context.Context) ([]byte, error) {
+	accountPoolEnabled, _ := model.AccountPoolEnabled(ctx)
 	invoicePolicy := model.GetCustomerInvoicePolicy()
 	invoiceCenterVisible := false
 	if invoicePolicy.CenterVisible {
-		invoiceSettings, err := model.GetCustomerInvoiceSettings(c.Request.Context())
+		invoiceSettings, err := model.GetCustomerInvoiceSettings(ctx)
 		invoiceCenterVisible = err == nil && invoiceSettings.CenterEnabled
 	}
 
@@ -157,7 +189,11 @@ func GetStatus(c *gin.Context) {
 		data["api_info"] = console_setting.GetApiInfo()
 	}
 	if cs.AnnouncementsEnabled {
-		data["announcements"] = console_setting.GetAnnouncements()
+		notices, err := publicStatusNotices()
+		if err != nil {
+			return nil, err
+		}
+		data["announcements"] = notices
 	}
 	if cs.FAQEnabled {
 		data["faq"] = console_setting.GetFAQ()
@@ -191,12 +227,11 @@ func GetStatus(c *gin.Context) {
 		data["custom_oauth_providers"] = providersInfo
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	return common.Marshal(gin.H{
 		"success": true,
 		"message": "",
 		"data":    data,
 	})
-	return
 }
 
 func GetNotice(c *gin.Context) {
