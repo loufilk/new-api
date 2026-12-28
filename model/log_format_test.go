@@ -353,11 +353,17 @@ func TestFormatUserLogsScrubsHistoricalErrorDiagnostics(t *testing.T) {
 func TestFormatUserLogsValidationDetails(t *testing.T) {
 	const diagnostic = "messages.1.content.0.thinking.signature: Field required"
 	const imageError = "messages.35.content.0.image.source.base64: The image was specified using the image/png media type, but the image appears to be a image/jpeg image"
+	const mediaType = "messages.0.content.2.document.source.base64.media_type: Input should be 'application/pdf'"
+	const schemaLimit = "Schemas contains too many parameters with union types (71 parameters with type arrays or anyOf). This causes exponential compilation cost. Reduce the number of nullable or union-typed parameters (limit: 50 parameters with unions)."
 	const prefix = "status_code=400, "
 	const public = `{"error_type":"openai_error","status_code":400,"admin_info":{"secret":"hidden"}}`
 	for _, tc := range []struct{ name, content, other, want string }{
 		{"missing signature", prefix + diagnostic, public, diagnostic},
 		{"image media type", prefix + imageError, public, imageError},
+		{"document media type", prefix + mediaType, public, mediaType},
+		{"schema limit", prefix + schemaLimit, public, schemaLimit},
+		{"private schema", prefix + schemaLimit + " hidden", public, "invalid request"},
+		{"adaptive thinking", prefix + "private-model requires adaptive thinking; omit thinking or use thinking.type=adaptive and output_config.effort", public, "This model requires adaptive thinking. Omit thinking or use thinking.type=adaptive and output_config.effort."},
 		{"image data appended", prefix + imageError + " data:base64,hidden", public, "invalid request"},
 		{"extra parameter", prefix + "metadata.session_id: Extra inputs are not permitted", public, "metadata.session_id: Extra inputs are not permitted"},
 		{"context length", prefix + "prompt is too long: 1059409 tokens > 1000000 maximum", public, "prompt is too long: 1059409 tokens > 1000000 maximum"},
