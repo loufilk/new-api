@@ -148,19 +148,10 @@ func UpdateUserGroupPricing(c *gin.Context) {
 		userGroupPricingAPIError(c, model.ErrUserGroupPricingInvalid)
 		return
 	}
-	var ratio *float64
-	if string(request.Ratio) != "null" {
-		var raw string
-		if err := common.Unmarshal(request.Ratio, &raw); err != nil {
-			userGroupPricingAPIError(c, model.ErrUserGroupPricingInvalid)
-			return
-		}
-		value, err := model.ParsePersonalGroupRatio(raw)
-		if err != nil {
-			userGroupPricingAPIError(c, err)
-			return
-		}
-		ratio = &value
+	ratio, err := parseRateEdit(request.Ratio)
+	if err != nil {
+		userGroupPricingAPIError(c, err)
+		return
 	}
 	requestID := c.GetString(common.RequestIdKey)
 	if requestID == "" {
@@ -174,4 +165,86 @@ func UpdateUserGroupPricing(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{"user_id": result.UserID, "revision": result.Revision, "enabled": model.UserGroupPricingEnabled()})
+}
+
+// A missing ratio must never be interpreted as an instruction to remove it.
+func parseRateEdit(raw json.RawMessage) (*float64, error) {
+	if string(raw) == "null" {
+		return nil, nil
+	}
+	var s string
+	if len(raw) == 0 || common.Unmarshal(raw, &s) != nil {
+		return nil, model.ErrUserGroupPricingInvalid
+	}
+	value, err := model.ParsePersonalGroupRatio(s)
+	if err != nil {
+		return nil, err
+	}
+	return &value, nil
+}
+
+func PutGroupAccount(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	identity, ok := middleware.GetStepUpIdentity(c)
+	if !ok || identity.UserID != c.GetInt("id") {
+		groupCatalogError(c, model.ErrGroupRenamePermission)
+		return
+	}
+	if !common.IM21RolloutActive() {
+		im21RolloutLocked(c)
+		return
+	}
+	id, err := strconv.Atoi(c.Param("user_id"))
+	if err != nil || id <= 0 {
+		groupCatalogError(c, model.ErrInvalidGroupCatalog)
+		return
+	}
+	var body struct {
+		Revision        *int64   `json:"revision"`
+		Groups          []string `json:"groups"`
+		PricingRevision *int64   `json:"pricing_revision"`
+		Rates           []struct {
+			Group string          `json:"group"`
+			Ratio json.RawMessage `json:"ratio"`
+		} `json:"rates"`
+	}
+	if !decodeGroupSettings(c, &body) || !requireGroupRevision(c, body.Revision) {
+		return
+	}
+	update := model.GroupAccountUpdate{Revision: body.Revision, Groups: body.Groups, RequestID: c.GetString(common.RequestIdKey)}
+	if len(body.Rates) > 0 {
+		if body.PricingRevision == nil || len(body.Rates) > 200 {
+			userGroupPricingAPIError(c, model.ErrUserGroupPricingInvalid)
+			return
+		}
+		update.PricingRevision = *body.PricingRevision
+		if update.RequestID == "" {
+			update.RequestID = common.NewRequestId()
+		}
+		for _, item := range body.Rates {
+			ratio, err := parseRateEdit(item.Ratio)
+			if err != nil {
+				userGroupPricingAPIError(c, err)
+				return
+			}
+			update.Rates = append(update.Rates, model.PersonalRateChange{Group: item.Group, Ratio: ratio})
+		}
+	}
+	result, err := model.SaveGroupAccount(c.Request.Context(), identity, id, update)
+	if err != nil {
+		if errors.Is(err, model.ErrInvalidGroupCatalog) || errors.Is(err, model.ErrGroupRenamePermission) || errors.Is(err, model.ErrGroupConfigChanged) {
+			groupCatalogError(c, err)
+		} else {
+			userGroupPricingAPIError(c, err)
+		}
+		return
+	}
+	response := gin.H{"revision": result.Revision}
+	if result.Pricing != nil {
+		response["pricing_revision"] = result.Pricing.Revision
+	}
+	if update.Groups != nil {
+		recordManageAuditFor(c, id, "option.group_entitlements.replace", map[string]any{"revision": result.Revision, "groups": result.Groups})
+	}
+	common.ApiSuccess(c, response)
 }

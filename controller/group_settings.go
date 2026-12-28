@@ -40,7 +40,8 @@ func GetGroupAccounts(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{
-		"accounts": accounts, "truncated": truncated, "personal_rates_enabled": model.UserGroupPricingEnabled(),
+		"accounts": accounts, "truncated": truncated,
+		"personal_rates_enabled": model.UserGroupPricingEnabled(), "atomic_account_updates": true,
 	})
 }
 

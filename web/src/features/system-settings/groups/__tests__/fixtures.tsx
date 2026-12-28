@@ -134,6 +134,7 @@ export function renderSettings(ui: ReactNode) {
   )
   const view = render(wrap(ui))
   return {
+    client,
     user: userEvent.setup(),
     rerender: (next: ReactNode) => view.rerender(wrap(next)),
   }

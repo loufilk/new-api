@@ -303,6 +303,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PUT /api/option/groups/notice":                              accessTokenSessionRule,
 	"PUT /api/option/groups/rates":                               accessTokenSessionRule,
 	"GET /api/option/groups/accounts":                            accessTokenSessionRule,
+	"PUT /api/option/groups/accounts/:user_id":                   accessTokenSessionRule,
 	"GET /api/option/group-catalog/activity":                     accessTokenSessionRule,
 	"GET /api/option/group-catalog":                              accessTokenSessionRule,
 	"PATCH /api/option/group-catalog":                            accessTokenSessionRule,

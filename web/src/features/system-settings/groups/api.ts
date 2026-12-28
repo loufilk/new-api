@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 
 import type { groupCatalogBadges } from '@/features/pricing/lib/group-catalog-badges'
+import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { api } from '@/lib/api'
 import {
   getServerErrorSources,
@@ -95,6 +96,7 @@ export type GroupAccountsData = {
   accounts: GroupAccount[]
   truncated: boolean
   personal_rates_enabled: boolean
+  atomic_account_updates?: boolean
 }
 
 export type AccountRates = {
@@ -117,16 +119,20 @@ function data<T>(response: { data: Envelope<T> }): T {
 }
 
 export function useGroups() {
+  const epoch = useAuthSessionEpoch()
   return useQuery({
-    queryKey: groupsKey,
+    queryKey: [...groupsKey, epoch],
+    gcTime: 0,
     queryFn: async ({ signal }) =>
       data(await api.get<Envelope<GroupsData>>(groupsURL, { signal })),
   })
 }
 
 export function useGroupAccounts() {
+  const epoch = useAuthSessionEpoch()
   return useQuery({
-    queryKey: accountsKey,
+    queryKey: [...accountsKey, epoch],
+    gcTime: 0,
     queryFn: async ({ signal }) =>
       data(
         await api.get<Envelope<GroupAccountsData>>(`${groupsURL}/accounts`, {
@@ -137,8 +143,10 @@ export function useGroupAccounts() {
 }
 
 export function useAccountGroups(userId: number) {
+  const epoch = useAuthSessionEpoch()
   return useQuery({
-    queryKey: [...accountsKey, userId],
+    queryKey: [...accountsKey, epoch, userId],
+    gcTime: 0,
     queryFn: async ({ signal }) => {
       const [grants, rates] = await Promise.all([
         api.get<Envelope<{ revision: number; groups: string[] }>>(
@@ -194,6 +202,24 @@ export async function deleteGroup(name: string, revision: number) {
   await api
     .delete<Envelope<Revision>>(groupsURL, { params: { name, revision } })
     .then(data)
+}
+
+export async function saveAccountChanges(
+  userId: number,
+  body: Revision & {
+    groups?: string[]
+    pricing_revision: number
+    rates: { group: string; ratio: string | null }[]
+  }
+) {
+  return data(
+    await api.put<Envelope<Revision>>(`${groupsURL}/accounts/${userId}`, body)
+  )
+}
+
+export function groupAccessDenied(error: unknown) {
+  const status = getServerErrorStatus(error)
+  return status === 401 || status === 403
 }
 
 export async function saveAccountGrants(

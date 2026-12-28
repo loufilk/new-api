@@ -468,79 +468,47 @@ func ReadUserGroupEntitlements(ctx context.Context, userID int) (*UserGroupEntit
 }
 
 func UpdateUserGroupEntitlements(ctx context.Context, userID int, expected *int64, groups []string, identity AuthSessionIdentity) (*UserGroupEntitlementsSnapshot, error) {
-	if !common.IM21RolloutActive() {
-		return nil, common.ErrIM21RolloutLocked
-	}
-	if userID <= 0 || groups == nil || len(groups) > 200 || expected == nil || *expected < 0 {
+	if groups == nil {
 		return nil, ErrInvalidGroupCatalog
 	}
-	groups = slices.Clone(groups)
-	slices.Sort(groups)
-	if len(slices.Compact(slices.Clone(groups))) != len(groups) {
-		return nil, ErrInvalidGroupCatalog
-	}
-	var version int64
-	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := lockGroupNamespace(tx); err != nil {
-			return err
-		}
-		if err := requireBillingLaneV1NamespaceDrainedTx(tx); err != nil {
-			return err
-		}
-		if err := authorizeGroupRenameTx(tx, &identity); err != nil {
-			return err
-		}
-		if err := validateGroupConfigVersionTx(tx, expected); err != nil {
-			return err
-		}
-		var user User
-		if err := lockForUpdate(tx).Select("id").First(&user, userID).Error; err != nil {
-			return err
-		}
-		configured, err := groupRatioKeysTx(tx)
-		if err != nil {
-			return err
-		}
-		catalog, err := readGroupCatalogTx(tx)
-		if err != nil {
-			return err
-		}
-		for _, group := range groups {
-			if _, exists := configured[group]; !exists || !catalog[group].Exclusive {
-				return ErrInvalidGroupCatalog
-			}
-		}
-		current, err := listUserExclusiveGroups(tx, userID)
-		if err != nil {
-			return err
-		}
-		if slices.Equal(current, groups) {
-			version = *expected
-			return nil
-		}
-		if err := tx.Where("user_id = ?", userID).Delete(&UserGroupEntitlement{}).Error; err != nil {
-			return err
-		}
-		rows := make([]UserGroupEntitlement, 0, len(groups))
-		for _, group := range groups {
-			rows = append(rows, UserGroupEntitlement{UserID: userID, GroupName: group})
-		}
-		if len(rows) > 0 {
-			if err := tx.Create(&rows).Error; err != nil {
-				return err
-			}
-		}
-		version, err = bumpGroupConfigVersionTx(tx)
-		return err
-	})
+	result, err := SaveGroupAccount(ctx, identity, userID, GroupAccountUpdate{Revision: expected, Groups: groups})
 	if err != nil {
 		return nil, err
 	}
-	if version != *expected {
-		speedGroupEntitlementsCache.invalidate()
-		commitGroupCatalogVersion(version)
+	return &UserGroupEntitlementsSnapshot{Revision: result.Revision, Groups: result.Groups}, nil
+}
+
+func replaceUserGroupEntitlementsTx(tx *gorm.DB, userID int, groups []string, configured map[string]float64, version *int64) error {
+	catalog, err := readGroupCatalogTx(tx)
+	if err != nil {
+		return err
 	}
-	return &UserGroupEntitlementsSnapshot{Revision: version, Groups: groups}, nil
+	for _, group := range groups {
+		if _, exists := configured[group]; !exists || !catalog[group].Exclusive {
+			return ErrInvalidGroupCatalog
+		}
+	}
+	current, err := listUserExclusiveGroups(tx, userID)
+	if err != nil {
+		return err
+	}
+	if slices.Equal(current, groups) {
+		return nil
+	}
+	if err := tx.Where("user_id = ?", userID).Delete(&UserGroupEntitlement{}).Error; err != nil {
+		return err
+	}
+	rows := make([]UserGroupEntitlement, 0, len(groups))
+	for _, group := range groups {
+		rows = append(rows, UserGroupEntitlement{UserID: userID, GroupName: group})
+	}
+	if len(rows) > 0 {
+		if err := tx.Create(&rows).Error; err != nil {
+			return err
+		}
+	}
+	*version, err = bumpGroupConfigVersionTx(tx)
+	return err
 }
 
 func renameGroupCatalogAndEntitlementsTx(tx *gorm.DB, mappings []GroupRenameMapping) error {

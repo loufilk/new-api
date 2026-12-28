@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -255,4 +255,112 @@ it('closes at once when nothing was edited', async () => {
   await rate('GPT main')
   await user.click(drawer.getByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('submits grants, rate removal and a free rate together against both revisions', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: { revision: 8, pricing_revision: 5 } },
+  })
+  const { user, drawer, rate } = await openAlice({
+    groups: groupsData(),
+    accounts: { ...accountsData, atomic_account_updates: true },
+    other: accountState({ 'gpt-main': '0.3' }, 4),
+  })
+  await user.click(
+    await drawer.findByRole('checkbox', { name: 'Private line' })
+  )
+  await user.clear(await rate('GPT main'))
+  await user.type(await rate('default'), '0')
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  expect(put).toHaveBeenCalledWith('/api/option/groups/accounts/11', {
+    revision: 7,
+    pricing_revision: 4,
+    groups: [],
+    rates: [
+      { group: 'gpt-main', ratio: null },
+      { group: 'default', ratio: '0' },
+    ],
+  })
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
+})
+
+it('keeps a rejected atomic edit and retries only after loading fresh revisions', async () => {
+  const server = {
+    groups: groupsData(),
+    accounts: { ...accountsData, atomic_account_updates: true },
+    other: accountState({}, 4),
+  }
+  const { user, drawer, rate } = await openAlice(server)
+  const put = vi
+    .spyOn(api, 'put')
+    .mockImplementationOnce(async () => {
+      server.other = accountState({ default: '0.9' }, 5)
+      server.other['/api/option/group-entitlements/11'].revision = 8
+      throw conflict
+    })
+    .mockResolvedValue({
+      data: { success: true, data: { revision: 9, pricing_revision: 6 } },
+    })
+  await user.type(await rate('GPT main'), '0.45')
+  await user.click(
+    await drawer.findByRole('checkbox', { name: 'Private line' })
+  )
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  expect(await drawer.findByText(/This account changed/)).toBeVisible()
+  expect(await rate('GPT main')).toHaveValue('0.45')
+  expect(put).toHaveBeenCalledTimes(1)
+  await user.click(drawer.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  expect(put).toHaveBeenLastCalledWith('/api/option/groups/accounts/11', {
+    revision: 8,
+    pricing_revision: 5,
+    groups: [],
+    rates: [{ group: 'gpt-main', ratio: '0.45' }],
+  })
+})
+
+it('keeps unsaved rates during a failed account-list refresh and clears them on permission loss', async () => {
+  const groups = groupsData()
+  const get = serve({ groups, other: accountState({}, 1) })
+  const { user, client } = renderSettings(<GroupAccounts data={groups} />)
+  await user.click(await screen.findByRole('button', { name: 'Edit alice' }))
+  const rate = await screen.findByRole('textbox', {
+    name: 'Personal rate for GPT main',
+  })
+  await user.type(rate, '0.21')
+  const normal = get.getMockImplementation()
+  if (!normal) throw new Error('Missing account fixture')
+  const refresh = async (status: number) => {
+    get.mockImplementation(async (url, config) => {
+      if (url === '/api/option/groups/accounts') {
+        throw {
+          isAxiosError: true,
+          response: {
+            status,
+            data: { message: 'Cannot refresh account list' },
+          },
+        }
+      }
+      return normal(url, config)
+    })
+    await act(() =>
+      client.refetchQueries({ queryKey: ['admin-group-accounts'] })
+    )
+  }
+  await refresh(500)
+  expect(
+    await screen.findByText('Cannot refresh account list')
+  ).toBeInTheDocument()
+  expect(rate).toBeInTheDocument()
+  expect(rate).toHaveValue('0.21')
+  await refresh(403)
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Edit alice' })
+  ).not.toBeInTheDocument()
 })

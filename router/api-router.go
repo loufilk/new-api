@@ -303,6 +303,7 @@ func SetApiRouter(router *gin.Engine) extension.RouteScopes {
 			optionRoute.DELETE("/groups", middleware.DisableCache(), controller.DeleteGroupSettings)
 			optionRoute.PUT("/groups/rates", middleware.DisableCache(), controller.PutGroupRates)
 			optionRoute.GET("/groups/accounts", middleware.DisableCache(), controller.GetGroupAccounts)
+			optionRoute.PUT("/groups/accounts/:user_id", middleware.DisableCache(), middleware.SessionCookieOriginGuard(), middleware.UserCriticalRateLimit("user-group-pricing"), controller.PutGroupAccount)
 			optionRoute.GET("/group-catalog", middleware.DisableCache(), controller.GetGroupCatalog)
 			optionRoute.GET("/group-catalog/activity", middleware.DisableCache(), controller.GetGroupMarketActivity)
 			optionRoute.GET("/public-model-lines", middleware.DisableCache(), controller.GetPublicModelLineSettings)

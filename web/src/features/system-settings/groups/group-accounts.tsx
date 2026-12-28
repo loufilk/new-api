@@ -54,8 +54,10 @@ import { getServerErrorMessage } from '@/lib/server-error-message'
 
 import { AccountPicker, type AccountChoice } from './account-picker'
 import {
+  groupAccessDenied,
   isGroupConflict,
   refreshGroups,
+  saveAccountChanges,
   saveAccountGrants,
   saveAccountRate,
   useAccountGroups,
@@ -94,7 +96,9 @@ export function GroupAccounts(props: { data: GroupsData }) {
   )
 
   if (query.isPending) return <LoadingState />
-  if (query.isError) {
+  // Retain the mounted editor on a transient background refresh failure.
+  // A revoked session must not continue to display an account's details.
+  if (!query.data || groupAccessDenied(query.error)) {
     return (
       <ErrorState
         description={getServerErrorMessage(query.error)}
@@ -168,6 +172,12 @@ export function GroupAccounts(props: { data: GroupsData }) {
 
   return (
     <div className='space-y-4'>
+      {query.isError && (
+        <ErrorState
+          description={getServerErrorMessage(query.error)}
+          onRetry={() => void query.refetch()}
+        />
+      )}
       {!personal_rates_enabled && (
         <Alert>
           <AlertDescription>
@@ -220,6 +230,7 @@ export function GroupAccounts(props: { data: GroupsData }) {
       {account && (
         <AccountDrawer
           key={account.id}
+          atomic={query.data.atomic_account_updates === true}
           account={account}
           data={props.data}
           onClose={() => setAccount(undefined)}
@@ -230,6 +241,7 @@ export function GroupAccounts(props: { data: GroupsData }) {
 }
 
 function AccountDrawer(props: {
+  atomic: boolean
   account: AccountChoice
   data: GroupsData
   onClose: () => void
@@ -242,7 +254,7 @@ function AccountDrawer(props: {
   const [notice, setNotice] = useState('')
   const [discarding, setDiscarding] = useState(false)
 
-  const saved = query.data
+  const saved = groupAccessDenied(query.error) ? undefined : query.data
   // The API replaces the entire list. Reapply only the checkboxes this
   // administrator changed to the grants belonging to the latest revision.
   const grants = new Set(saved?.grants.groups)
@@ -283,7 +295,21 @@ function AccountDrawer(props: {
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!saved) return
+      if (!saved) throw new Error(t('Failed to save the account.'))
+      if (props.atomic) {
+        await saveAccountChanges(props.account.id, {
+          revision: saved.grants.revision,
+          ...(grantsChanged ? { groups: [...grants] } : {}),
+          pricing_revision: saved.rates.revision,
+          rates: rateChanges.map(([group, value]) => ({
+            group,
+            ratio: normalizePersonalRatio(value),
+          })),
+        })
+        return
+      }
+      // Older gateways do not advertise the batch endpoint. Never fall back
+      // after a failed batch: its commit status may be unknown.
       if (grantsChanged) {
         await saveAccountGrants(props.account.id, {
           revision: saved.grants.revision,
@@ -419,6 +445,7 @@ function AccountDrawer(props: {
                       <Input
                         className='w-32 shrink-0'
                         inputMode='decimal'
+                        disabled={save.isPending}
                         value={value}
                         placeholder={`${inherited.get(group.name) ?? group.ratio}×`}
                         aria-label={t('Personal rate for {{group}}', {
@@ -451,7 +478,14 @@ function AccountDrawer(props: {
             {t('Cancel')}
           </Button>
           <Button
-            disabled={!edited || !valid || query.isFetching || save.isPending}
+            disabled={
+              !saved ||
+              !edited ||
+              !valid ||
+              query.isError ||
+              query.isFetching ||
+              save.isPending
+            }
             onClick={() => {
               setNotice('')
               save.mutate()

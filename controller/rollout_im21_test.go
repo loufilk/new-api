@@ -19,6 +19,7 @@ func TestIM21LockedAdminWritesAndSupplierFormatReturnConflict(t *testing.T) {
 		handler gin.HandlerFunc
 	}{
 		{"/group-catalog", http.MethodPatch, gin.H{"revision": 0, "groups": gin.H{"vip": gin.H{"exclusive": true}}}, PatchGroupCatalog},
+		{"/groups/accounts/7", http.MethodPut, gin.H{"revision": 0, "groups": []string{"vip"}}, PutGroupAccount},
 		{"/group-entitlements/7", http.MethodPut, gin.H{"revision": 0, "groups": []string{"vip"}}, PutUserGroupEntitlements},
 		{"/user-group-pricing", http.MethodPut, gin.H{"user_id": 7, "group": "vip", "ratio": "0.25", "expected_revision": 0}, UpdateUserGroupPricing},
 		{"/group-rename", http.MethodPost, gin.H{"renames": []model.GroupRenameMapping{{From: "before", To: "after"}}}, RenameGroups},

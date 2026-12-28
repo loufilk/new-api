@@ -201,106 +201,64 @@ func (policy *UserGroupPricing) ResolveGroupRatio(userGroup, callingGroup string
 }
 
 func SaveUserGroupPricing(ctx context.Context, identity AuthSessionIdentity, userID int, update UserGroupPricingUpdate) (*UserGroupPricing, error) {
-	if !common.IM21RolloutActive() {
-		return nil, common.ErrIM21RolloutLocked
-	}
-	if DB == nil {
-		return nil, ErrUserGroupPricingUnavailable
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	actorID := identity.UserID
-	if actorID <= 0 {
-		return nil, ErrUserGroupPricingPermission
-	}
-	if userID <= 0 || update.ExpectedRevision < 0 || !validCallInterceptionMetadata(update.RequestID, 128) || !validPersonalGroupName(update.Group) {
-		return nil, ErrUserGroupPricingInvalid
-	}
-	if update.Ratio != nil && !validPersonalGroupRatio(*update.Ratio) {
-		return nil, ErrUserGroupPricingInvalid
-	}
-	var result UserGroupPricing
-	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Group writers use namespace -> user locks. Match that order so a
-		// concurrent rename cannot leave a rule attached to a retired name.
-		if err := lockGroupNamespace(tx); err != nil {
-			return err
-		}
-		if err := requireBillingLaneV1NamespaceDrainedTx(tx); err != nil {
-			return err
-		}
-		// A stale authorized request may have waited on the namespace lock.
-		// Revalidate root role, browser session/PAT, auth epoch, and PAT scope
-		// inside the same transaction as the policy and audit.
-		if err := authorizeGroupRenameTx(tx, &identity); err != nil {
-			return ErrUserGroupPricingPermission
-		}
-		var target User
-		if err := lockForUpdate(tx).Select("id").First(&target, userID).Error; err != nil {
-			return err
-		}
-		values, err := lockAndLoadGroupRenameOptions(tx, []string{"GroupRatio", "group_ratio_setting.group_ratio"})
-		if err != nil {
-			return err
-		}
-		if err := validateGroupOptionAliases(values, nil); err != nil {
-			return err
-		}
-		configured := map[string]float64{}
-		if err := common.UnmarshalJsonStr(values["GroupRatio"], &configured); err != nil {
-			return err
-		}
-		if _, exists := configured[update.Group]; !exists && update.Ratio != nil {
-			return ErrUserGroupPricingInvalid
-		}
-
-		previous := UserGroupPricing{UserID: userID, RatiosJSON: "{}"}
-		found := tx.Where("user_id = ?", userID).Limit(1).Find(&previous)
-		if found.Error != nil {
-			return found.Error
-		}
-		if previous.Revision != update.ExpectedRevision || previous.Revision >= maxPermissionRevision {
-			return ErrUserGroupPricingConflict
-		}
-		if err := previous.decodeRatios(); err != nil {
-			return err
-		}
-		ratios := maps.Clone(previous.Ratios)
-		if update.Ratio == nil {
-			delete(ratios, update.Group)
-		} else {
-			ratios[update.Group] = *update.Ratio
-		}
-		if maps.Equal(previous.Ratios, ratios) {
-			result = previous
-			return nil
-		}
-		data, err := common.Marshal(ratios)
-		if err != nil {
-			return ErrUserGroupPricingInvalid
-		}
-		result = UserGroupPricing{UserID: userID, RatiosJSON: string(data), Ratios: ratios, Revision: previous.Revision + 1, UpdatedAt: common.GetTimestamp(), UpdatedBy: actorID}
-		if found.RowsAffected == 0 {
-			if err := tx.Create(&result).Error; err != nil {
-				return err
-			}
-		} else {
-			updated := tx.Model(&UserGroupPricing{}).Where("user_id = ? AND revision = ?", userID, previous.Revision).Updates(map[string]any{"ratios_json": result.RatiosJSON, "revision": result.Revision, "updated_at": result.UpdatedAt, "updated_by": actorID})
-			if updated.Error != nil {
-				return updated.Error
-			}
-			if updated.RowsAffected != 1 {
-				return ErrUserGroupPricingConflict
-			}
-		}
-		return tx.Create(&UserGroupPricingAudit{Time: result.UpdatedAt, UserID: userID, ActorID: actorID, RequestID: update.RequestID, ChangeKind: "administrator", PreviousRatiosJSON: previous.RatiosJSON, RatiosJSON: result.RatiosJSON, Revision: result.Revision}).Error
+	result, err := SaveGroupAccount(ctx, identity, userID, GroupAccountUpdate{
+		PricingRevision: update.ExpectedRevision, RequestID: update.RequestID,
+		Rates: []PersonalRateChange{{Group: update.Group, Ratio: update.Ratio}},
 	})
 	if err != nil {
 		return nil, err
 	}
-	speedGroupPricingCache.invalidate()
-	return &result, nil
+	return result.Pricing, nil
+}
+
+// A batch produces one policy revision and one audit containing both complete
+// states. A nil ratio deletes an override; a zero ratio is a free rate.
+func updatePersonalRatesTx(tx *gorm.DB, actorID, userID int, configured map[string]float64, revision int64, changes []PersonalRateChange, requestID string, result *UserGroupPricing) error {
+	previous := UserGroupPricing{UserID: userID, RatiosJSON: "{}"}
+	found := tx.Where("user_id = ?", userID).Limit(1).Find(&previous)
+	if found.Error != nil {
+		return found.Error
+	}
+	if previous.Revision != revision || previous.Revision >= maxPermissionRevision {
+		return ErrUserGroupPricingConflict
+	}
+	if err := previous.decodeRatios(); err != nil {
+		return err
+	}
+	ratios := maps.Clone(previous.Ratios)
+	for _, change := range changes {
+		if change.Ratio == nil {
+			delete(ratios, change.Group)
+			continue
+		}
+		if _, ok := configured[change.Group]; !ok {
+			return ErrUserGroupPricingInvalid
+		}
+		ratios[change.Group] = *change.Ratio
+	}
+	if maps.Equal(previous.Ratios, ratios) {
+		*result = previous
+		return nil
+	}
+	data, err := common.Marshal(ratios)
+	if err != nil {
+		return ErrUserGroupPricingInvalid
+	}
+	*result = UserGroupPricing{UserID: userID, RatiosJSON: string(data), Ratios: ratios, Revision: previous.Revision + 1, UpdatedAt: common.GetTimestamp(), UpdatedBy: actorID}
+	if found.RowsAffected == 0 {
+		if err := tx.Create(result).Error; err != nil {
+			return err
+		}
+	} else {
+		updated := tx.Model(&UserGroupPricing{}).Where("user_id = ? AND revision = ?", userID, previous.Revision).Updates(map[string]any{"ratios_json": result.RatiosJSON, "revision": result.Revision, "updated_at": result.UpdatedAt, "updated_by": actorID})
+		if updated.Error != nil {
+			return updated.Error
+		}
+		if updated.RowsAffected != 1 {
+			return ErrUserGroupPricingConflict
+		}
+	}
+	return tx.Create(&UserGroupPricingAudit{Time: result.UpdatedAt, UserID: userID, ActorID: actorID, RequestID: requestID, ChangeKind: "administrator", PreviousRatiosJSON: previous.RatiosJSON, RatiosJSON: result.RatiosJSON, Revision: result.Revision}).Error
 }
 
 // Parse only bounded base-10 configuration values; no exponent, NaN, negative

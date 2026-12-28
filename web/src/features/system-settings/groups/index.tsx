@@ -24,7 +24,7 @@ import { LoadingState } from '@/components/loading-state'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 
-import { useGroups } from './api'
+import { groupAccessDenied, useGroups } from './api'
 import { GroupAccounts } from './group-accounts'
 import { GroupList } from './group-list'
 import { GroupRules } from './group-rules'
@@ -36,7 +36,7 @@ export function GroupsSettings(props: { rules: GroupRulesOptions }) {
   const groups = useGroups()
 
   if (groups.isPending) return <LoadingState />
-  if (!groups.data) {
+  if (!groups.data || groupAccessDenied(groups.error)) {
     return (
       <ErrorState
         description={getServerErrorMessage(groups.error)}
