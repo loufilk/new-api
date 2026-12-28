@@ -1,5 +1,17 @@
 {
   "translation": {
+    "Computed on demand through the last completed 15-minute interval. Over 240 minutes, compare groups with 20+ samples per channel and model across at least two channels. Use the higher of two medians or P75. Two rounds at ≥35% suggest degradation. Recovery below 20%. Red for a mismatch or a suspected drop with ≥50% loss or ≥20% shorter duration.": "直近の終了済み 15 分区間までをオンデマンド集計。240 分間、チャネル・グループ・モデルごとに 20 件以上、2 チャネル以上。中央値が 2 件なら高い方、それ以上は P75。35% 以上の低下が 2 回続けば低下の疑い、20% 未満で回復。モデル不一致、または低下の疑いがあり 50% 以上低下か時間が 20% 以上短縮した場合は赤。",
+    "Invalid model declarations": "無効なモデル宣言",
+    "Channel quality query failed": "チャネル品質の取得に失敗しました",
+    "Degradation detection": "品質低下の検出",
+    "Duration vs peers (s)": "平均時間 / 比較先（秒）",
+    "Insufficient samples or peers": "サンプルまたは比較先が不足",
+    "Output drop": "出力減少率",
+    "Peer baseline": "比較基準",
+    "Suspected · awaiting recovery": "低下の疑い · 回復待ち",
+    "Suspected · observing": "低下の疑い · 観察中",
+    "Suspected · two rounds": "低下の疑い · 2 回連続",
+    "Upstream model mismatch": "上流モデルの不一致",
     "Claude native passthrough": "Claude ネイティブパススルー",
     "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "Claude Messages のエラーで上流の HTTP ステータス、エラー種別、機密情報を除いたメッセージと利用可能なリクエスト ID を保持します。本文とヘッダーは個別に設定します。",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "対応する HTTP テキストストリームが正常に終了し、上流のデータイベントが 0 件で、課金対象の使用量がないことを確認できた場合のみ適用されます。タイムアウト、キャンセル、処理待ちのタスクは対象外です。",

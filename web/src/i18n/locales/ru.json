@@ -1,5 +1,17 @@
 {
   "translation": {
+    "Computed on demand through the last completed 15-minute interval. Over 240 minutes, compare groups with 20+ samples per channel and model across at least two channels. Use the higher of two medians or P75. Two rounds at ≥35% suggest degradation. Recovery below 20%. Red for a mismatch or a suspected drop with ≥50% loss or ≥20% shorter duration.": "Расчёт по запросу до конца последней полной четверти часа. За 240 мин нужно от 20 образцов на канал, группу и модель и хотя бы два канала. Максимум двух медиан или P75. Подозрение после двух снижений ≥35%, восстановление ниже 20%. Красный при несовпадении модели или подозрении со снижением ≥50% либо сокращением времени ≥20%.",
+    "Invalid model declarations": "Некорректные объявления модели",
+    "Channel quality query failed": "Не удалось получить данные о качестве канала",
+    "Degradation detection": "Проверка деградации",
+    "Duration vs peers (s)": "Среднее время / аналоги (с)",
+    "Insufficient samples or peers": "Недостаточно данных или каналов для сравнения",
+    "Output drop": "Снижение объёма ответа",
+    "Peer baseline": "Ориентир по каналам",
+    "Suspected · awaiting recovery": "Подозрение · ожидание восстановления",
+    "Suspected · observing": "Подозрение · наблюдение",
+    "Suspected · two rounds": "Подозрение · два замера подряд",
+    "Upstream model mismatch": "Несовпадение модели провайдера",
     "Claude native passthrough": "Нативная передача Claude",
     "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "Для ошибок Claude Messages сохраняются исходный статус HTTP, тип, безопасный текст и доступный ID запроса. Передача тела и заголовков настраивается отдельно.",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "Только для поддерживаемых текстовых HTTP-потоков, завершившихся штатно, если подтверждено отсутствие событий от поставщика и оплачиваемого использования. Тайм-ауты, отмены и ожидающие задачи исключены.",

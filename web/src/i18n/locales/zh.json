@@ -1,5 +1,17 @@
 {
   "translation": {
+    "Computed on demand through the last completed 15-minute interval. Over 240 minutes, compare groups with 20+ samples per channel and model across at least two channels. Use the higher of two medians or P75. Two rounds at ≥35% suggest degradation. Recovery below 20%. Red for a mismatch or a suspected drop with ≥50% loss or ≥20% shorter duration.": "按需计算，窗口截至最近已结束的 15 分钟时段，查询时最多滞后 15 分钟。近 240 分钟内，每渠道、分组及模型至少 20 个样本，同模型须有至少两个渠道。两组取较高 P50，更多组取 P75。降幅 ≥35% 连续两轮确认疑似，低于 20% 恢复。疑似时降幅 ≥50% 或平均耗时缩短 ≥20% 标红。模型不匹配当轮标红。",
+    "Invalid model declarations": "无效模型声明",
+    "Channel quality query failed": "渠道质量查询失败",
+    "Degradation detection": "降智检测",
+    "Duration vs peers (s)": "平均耗时 / 同行（秒）",
+    "Insufficient samples or peers": "样本或同行渠道不足",
+    "Output drop": "输出降幅",
+    "Peer baseline": "同行基线",
+    "Suspected · awaiting recovery": "疑似降智 · 等待恢复",
+    "Suspected · observing": "疑似降智 · 观察中",
+    "Suspected · two rounds": "疑似降智 · 连续两轮确认",
+    "Upstream model mismatch": "上游模型不匹配",
     "Claude native passthrough": "Claude 原厂透传",
     "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "Claude Messages 报错时保留上游 HTTP 状态码、错误类型、脱敏后的消息和可用的请求 ID。请求体和请求头透传需单独设置。",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "仅适用于支持的 HTTP 文本流。须正常结束，并确认上游未发送任何数据事件、没有可计费用量。超时、取消和待处理任务不适用。",

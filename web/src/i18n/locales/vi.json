@@ -1,5 +1,17 @@
 {
   "translation": {
+    "Computed on demand through the last completed 15-minute interval. Over 240 minutes, compare groups with 20+ samples per channel and model across at least two channels. Use the higher of two medians or P75. Two rounds at ≥35% suggest degradation. Recovery below 20%. Red for a mismatch or a suspected drop with ≥50% loss or ≥20% shorter duration.": "Tính theo yêu cầu đến hết khoảng 15 phút gần nhất. Trong 240 phút cần ít nhất 20 mẫu mỗi kênh, nhóm và mô hình, với ít nhất hai kênh. Lấy trung vị lớn hơn của hai nhóm hoặc P75. Nghi ngờ khi giảm ≥35% hai lần, phục hồi dưới 20%. Màu đỏ khi sai mô hình hoặc khi nghi ngờ và mức giảm ≥50% hay thời gian ngắn hơn ≥20%.",
+    "Invalid model declarations": "Khai báo mô hình không hợp lệ",
+    "Channel quality query failed": "Không thể truy vấn chất lượng kênh",
+    "Degradation detection": "Phát hiện suy giảm",
+    "Duration vs peers (s)": "Thời gian trung bình / đối chiếu (giây)",
+    "Insufficient samples or peers": "Thiếu mẫu hoặc kênh đối chiếu",
+    "Output drop": "Mức giảm đầu ra",
+    "Peer baseline": "Mốc đối chiếu",
+    "Suspected · awaiting recovery": "Nghi suy giảm · chờ phục hồi",
+    "Suspected · observing": "Nghi suy giảm · theo dõi",
+    "Suspected · two rounds": "Nghi suy giảm · hai lần liên tiếp",
+    "Upstream model mismatch": "Mô hình thượng nguồn không khớp",
     "Claude native passthrough": "Chuyển tiếp gốc Claude",
     "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "Với lỗi Claude Messages, giữ mã HTTP, loại lỗi, thông báo đã lọc và ID yêu cầu nếu có từ phía nguồn. Cấu hình riêng phần thân và tiêu đề.",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "Chỉ áp dụng cho luồng văn bản HTTP được hỗ trợ, kết thúc bình thường và được xác nhận không có sự kiện dữ liệu từ upstream hay mức sử dụng tính phí. Không áp dụng khi hết thời gian chờ, bị hủy hoặc tác vụ đang chờ xử lý.",

@@ -68,6 +68,7 @@ import {
   handleUpdateAllBalances,
 } from '../lib'
 import type { ChannelSortBy } from '../types'
+import { ChannelDegradation } from './channel-degradation'
 import { ChannelSortControl } from './channel-priority-controls'
 import { useChannels } from './channels-provider'
 
@@ -93,6 +94,12 @@ export function ChannelsPrimaryButtons() {
   const [showConsistencyDialog, setShowConsistencyDialog] = useState(false)
   const [isRepairingConsistency, setIsRepairingConsistency] = useState(false)
   const currentUser = useAuthStore((s) => s.auth.user)
+  const [showQuality, setShowQuality] = useState(false)
+  const canRead = hasPermission(
+    currentUser,
+    ADMIN_PERMISSION_RESOURCES.CHANNEL,
+    ADMIN_PERMISSION_ACTIONS.READ
+  )
   const canEditSensitive = hasPermission(
     currentUser,
     ADMIN_PERMISSION_RESOURCES.CHANNEL,
@@ -207,6 +214,11 @@ export function ChannelsPrimaryButtons() {
             <MoreHorizontal className='size-4' aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-56'>
+            {canRead && (
+              <DropdownMenuItem onClick={() => setShowQuality(true)}>
+                {t('Degradation detection')}
+              </DropdownMenuItem>
+            )}
             {/* Mobile-only: toggle switches */}
             <DropdownMenuCheckboxItem
               className='sm:hidden'
@@ -311,6 +323,9 @@ export function ChannelsPrimaryButtons() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {canRead && showQuality && (
+          <ChannelDegradation onOpenChange={setShowQuality} />
+        )}
       </div>
 
       <ConfirmDialog

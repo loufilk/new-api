@@ -1,5 +1,17 @@
 {
   "translation": {
+    "Computed on demand through the last completed 15-minute interval. Over 240 minutes, compare groups with 20+ samples per channel and model across at least two channels. Use the higher of two medians or P75. Two rounds at ≥35% suggest degradation. Recovery below 20%. Red for a mismatch or a suspected drop with ≥50% loss or ≥20% shorter duration.": "Computed on demand through the last completed 15-minute interval. Over 240 minutes, compare groups with 20+ samples per channel and model across at least two channels. Use the higher of two medians or P75. Two rounds at ≥35% suggest degradation. Recovery below 20%. Red for a mismatch or a suspected drop with ≥50% loss or ≥20% shorter duration.",
+    "Invalid model declarations": "Invalid model declarations",
+    "Channel quality query failed": "Channel quality query failed",
+    "Degradation detection": "Degradation detection",
+    "Duration vs peers (s)": "Duration vs peers (s)",
+    "Insufficient samples or peers": "Insufficient samples or peers",
+    "Output drop": "Output drop",
+    "Peer baseline": "Peer baseline",
+    "Suspected · awaiting recovery": "Suspected · awaiting recovery",
+    "Suspected · observing": "Suspected · observing",
+    "Suspected · two rounds": "Suspected · two rounds",
+    "Upstream model mismatch": "Upstream model mismatch",
     "Claude native passthrough": "Claude native passthrough",
     "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.": "For Claude Messages errors, preserve the upstream HTTP status, error type, safe message and available request ID. Body and header settings are independent.",
     "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.": "Only supported HTTP text streams that end normally with a confirmed zero upstream event count and no billable usage qualify. Timeouts, cancellations and pending tasks are excluded.",
