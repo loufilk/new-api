@@ -12,6 +12,8 @@ description: >-
 
 # Skills (shadcn/ui)
 
+Follow the root `AGENTS.md` worktree rules. Keep `~/new-api` read-only on `main`. Run this workflow in a new worktree on a dedicated task branch. Keep project-private files in `~/config/new-api/`.
+
 Skills give AI assistants project-aware context about shadcn/ui. When used, the assistant knows how to find, install, compose, and customize components using the correct APIs and patterns for your project.
 
 For example, you can ask:
