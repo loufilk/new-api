@@ -92,6 +92,7 @@ export const accountsData: GroupAccountsData = {
 /** Answers reads from `server`, so a test can change what the next read sees. */
 export function serve(server: {
   groups: GroupsData
+  accounts?: GroupAccountsData
   options?: { key: string; value: string }[]
   other?: object
 }) {
@@ -100,7 +101,7 @@ export function serve(server: {
       return { data: { success: true, data: server.groups } }
     }
     if (url === '/api/option/groups/accounts') {
-      return { data: { success: true, data: accountsData } }
+      return { data: { success: true, data: server.accounts ?? accountsData } }
     }
     if (url === '/api/option/') {
       return { data: { success: true, data: server.options ?? [] } }

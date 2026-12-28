@@ -22,7 +22,14 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
 
 import { GroupAccounts } from '../group-accounts'
-import { group, conflict, groupsData, renderSettings, serve } from './fixtures'
+import {
+  accountsData,
+  conflict,
+  group,
+  groupsData,
+  renderSettings,
+  serve,
+} from './fixtures'
 
 afterEach(() => {
   cleanup()
@@ -191,4 +198,61 @@ it('drops the hidden draft rate when a new grant is undone', async () => {
   expect(put.mock.calls).toEqual([
     [ratesURL, expect.objectContaining({ group: 'gpt-main' })],
   ])
+})
+
+it('lists groups as separate tags instead of one line that widens the table', async () => {
+  const groups = groupsData()
+  serve({
+    groups,
+    accounts: {
+      ...accountsData,
+      accounts: [
+        {
+          ...accountsData.accounts[0],
+          rates: { default: 0.9, 'gpt-main': 0.3 },
+        },
+      ],
+    },
+  })
+  renderSettings(<GroupAccounts data={groups} />)
+  await screen.findByRole('button', { name: 'Edit alice' })
+  for (const text of ['Private line', 'default 0.9×', 'GPT main 0.3×']) {
+    const tags = screen.getAllByText(text)
+    // Phones show them below the name, wider screens in their own column.
+    expect(tags).toHaveLength(2)
+    for (const tag of tags) expect(tag.closest('.truncate')).toBeNull()
+  }
+})
+
+it('asks before closing with unsaved edits', async () => {
+  const put = vi.spyOn(api, 'put')
+  const { user, drawer, rate } = await openAlice({
+    groups: groupsData(),
+    other: accountState({}, 1),
+  })
+  await user.type(await rate('GPT main'), '0.3')
+  await user.click(drawer.getByRole('button', { name: 'Cancel' }))
+  const question = within(await screen.findByRole('alertdialog'))
+  await user.click(question.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(await rate('GPT main')).toHaveValue('0.3')
+
+  await user.click(drawer.getByRole('button', { name: 'Cancel' }))
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: 'Discard',
+    })
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(put).not.toHaveBeenCalled()
+})
+
+it('closes at once when nothing was edited', async () => {
+  const { user, drawer, rate } = await openAlice({
+    groups: groupsData(),
+    other: accountState({}, 1),
+  })
+  await rate('GPT main')
+  await user.click(drawer.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
