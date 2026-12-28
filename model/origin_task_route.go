@@ -19,9 +19,12 @@ func EnabledGroupsForOriginChannel(ctx context.Context, id int, name string, gro
 		names = append(names, match)
 	}
 	var result []string
-	col := DB.Statement.Quote(clause.Column{Table: "abilities", Name: "group"})
-	err := DB.WithContext(ctx).Table("abilities").Joins("JOIN channels ON channels.id = abilities.channel_id").
-		Where("abilities.channel_id = ? AND abilities.enabled = ? AND channels.status = ?", id, true, common.ChannelStatusEnabled).
-		Where("abilities.model IN ? AND "+col+" IN ?", names, groups).Distinct().Pluck(col, &result).Error
+	// Let GORM resolve both physical names, including any table prefix.
+	// The live channel and its abilities must still be checked in one read.
+	db := DB.WithContext(ctx)
+	enabled := db.Model(&Channel{}).Select("id").Where("id = ? AND status = ?", id, common.ChannelStatusEnabled)
+	col := db.Statement.Quote(clause.Column{Name: "group"})
+	err := db.Model(&Ability{}).Where("channel_id = (?) AND enabled = ?", enabled, true).
+		Where("model IN ? AND "+col+" IN ?", names, groups).Distinct().Pluck("group", &result).Error
 	return result, err
 }

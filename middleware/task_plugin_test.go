@@ -24,6 +24,7 @@ import (
 	builtinplugins "github.com/QuantumNous/new-api/plugins"
 	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -2101,6 +2102,10 @@ func TestPrepareTaskPluginEndpointFiltersEachSharedCandidate(t *testing.T) {
 
 func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 	require.NoError(t, appI18n.Init())
+	// A pinned origin still requires a current user grant and a priced group.
+	previousRatios := ratio_setting.GroupRatio2JSONString()
+	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previousRatios)) })
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"route-test":1}`))
 	for _, dialect := range []string{"postgres"} {
 		t.Run(dialect, func(t *testing.T) {
 			dsn := ""
@@ -2148,7 +2153,7 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 				require.NoError(t, statement.Parse(table.model))
 				require.Equal(t, prefix+table.name, statement.Schema.Table)
 			}
-			tables := []any{&model.Ability{}, &model.Channel{}, &model.Task{}, &model.Option{}}
+			tables := []any{&model.Ability{}, &model.Channel{}, &model.Task{}, &model.Option{}, &model.SystemSyncTopic{}, &model.SystemTask{}}
 			t.Cleanup(func() {
 				for _, table := range tables {
 					if database.Migrator().HasTable(table) {
@@ -2318,6 +2323,7 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 							router := gin.New()
 							router.POST(path, func(c *gin.Context) {
 								common.SetContextKey(c, constant.ContextKeyUsingGroup, "route-test")
+								common.SetContextKey(c, constant.ContextKeyUserGroup, "route-test")
 								common.SetContextKey(c, constant.ContextKeyUserId, 7)
 								if tc.pinOrdinary || tc.pinPlugin {
 									id := ordinary.Id
