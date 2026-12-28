@@ -533,7 +533,12 @@ function Applications(props: {
 }
 
 /** What waits for an administrator, with the first entries of each kind. */
-export function OpenWork(props: { overview: AdminOverview; user: AuthUser }) {
+export function OpenWork(props: {
+  overview: AdminOverview
+  /** The last refresh failed, so these are the figures from before. */
+  outdated: boolean
+  user: AuthUser
+}) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const { overview, user } = props
@@ -569,7 +574,8 @@ export function OpenWork(props: { overview: AdminOverview; user: AuthUser }) {
   const failed = reads.filter((read) => read.isError)
   const loading = reads.some((read) => read.isPending)
   const unavailable =
-    counts && Object.values(counts).some((count) => count === null)
+    props.outdated ||
+    (counts && Object.values(counts).some((count) => count === null))
   const incomplete = failed.length > 0 || unavailable
   const rows: ReactNode[] = []
   if (overview.billing_failed) {

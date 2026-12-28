@@ -29,7 +29,10 @@ import { getAdminOverview } from '@/features/dashboard/api'
 import { useAuthSessionEpoch } from '@/hooks/use-auth-session-epoch'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber, formatQuota } from '@/lib/format'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorStatus,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { OpenWork } from './open-work'
@@ -68,7 +71,10 @@ export function AdminOperationsPanel() {
     staleTime: 30_000,
     meta: { errorToast: false },
   })
-  if (query.isError) {
+  // A failed refresh keeps the last figures. Replacing them would also close
+  // the review or payout form somebody is filling in below.
+  const denied = [401, 403].includes(getServerErrorStatus(query.error) ?? 0)
+  if (query.isError && (denied || !query.data)) {
     return (
       <ErrorState
         className='min-h-40'
@@ -174,7 +180,14 @@ export function AdminOperationsPanel() {
           }
         />
       </dl>
-      {user && <OpenWork key={epoch} overview={data} user={user} />}
+      {user && (
+        <OpenWork
+          key={epoch}
+          overview={data}
+          outdated={query.isError}
+          user={user}
+        />
+      )}
     </section>
   )
 }

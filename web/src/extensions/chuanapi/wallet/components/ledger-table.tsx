@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/error-state'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import {
   Pagination,
@@ -106,7 +107,7 @@ export function LedgerTable() {
 
   return (
     <Card data-card-hover='false' className='bg-muted/20 py-0'>
-      <CardHeader className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+      <CardHeader className='flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between'>
         <CardTitle>{t('Balance Ledger')}</CardTitle>
         <div className='flex flex-wrap items-center gap-2'>
           <NativeSelect
@@ -123,7 +124,7 @@ export function LedgerTable() {
               </option>
             ))}
           </NativeSelect>
-          <input
+          <Input
             aria-label={t('Filter by reason')}
             type='text'
             value={reason}
@@ -132,7 +133,7 @@ export function LedgerTable() {
               setPage(1)
             }}
             placeholder={t('Reason')}
-            className='border-muted bg-background/70 h-9 w-32 rounded-md border px-2.5 text-xs'
+            className='w-32'
           />
         </div>
       </CardHeader>

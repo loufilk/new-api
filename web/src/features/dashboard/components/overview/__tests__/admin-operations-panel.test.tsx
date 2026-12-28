@@ -434,3 +434,63 @@ it('does not report a clear queue for an unavailable count', async () => {
     screen.queryByText('Nothing needs attention right now')
   ).not.toBeInTheDocument()
 })
+
+async function failNextRefresh(status: number) {
+  vi.mocked(api.get).mockRejectedValue({
+    isAxiosError: true,
+    response: { status, data: {} },
+  })
+  await act(() =>
+    client.refetchQueries({ queryKey: ['dashboard', 'admin-overview'] })
+  )
+}
+
+it('keeps a form that is being filled in when a refresh fails', async () => {
+  await renderPanel(
+    { open_work: { withdrawals: 1 } },
+    ROLE.SUPER_ADMIN,
+    withdrawals
+  )
+  await open('1 withdrawal requests are waiting')
+  await screen.findByText('#12 · Edited title')
+  await open(/^Record withdrawal: /)
+  await act(async () => vi.dynamicImportSettled())
+  const reason = await screen.findByRole('textbox', { name: 'Reason' })
+  await userEvent.type(reason, 'Paid out')
+
+  await failNextRefresh(500)
+
+  expect(
+    await screen.findByText('Some open work could not be loaded.')
+  ).toBeInTheDocument()
+  expect(reason).toBeInTheDocument()
+  expect(reason).toHaveValue('Paid out')
+})
+
+it('does not call an outdated list clear', async () => {
+  await renderPanel({ open_work: { withdrawals: 0 } })
+  expect(
+    await screen.findByText('Nothing needs attention right now')
+  ).toBeVisible()
+
+  await failNextRefresh(500)
+
+  expect(
+    await screen.findByText('Some open work could not be loaded.')
+  ).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Site today' })).toBeVisible()
+  expect(
+    screen.queryByText('Nothing needs attention right now')
+  ).not.toBeInTheDocument()
+})
+
+it('hides the figures once the account may no longer read them', async () => {
+  await renderPanel({ open_work: { withdrawals: 1 } })
+
+  await failNextRefresh(403)
+
+  expect(await screen.findByText('Failed to load site overview')).toBeVisible()
+  expect(
+    screen.queryByRole('region', { name: 'Site today' })
+  ).not.toBeInTheDocument()
+})
