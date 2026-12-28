@@ -5,6 +5,8 @@ description: React and Next.js performance optimization guidelines from Vercel E
 
 # Vercel React Best Practices
 
+Follow the root `AGENTS.md` worktree rules. Keep `~/new-api` read-only on `main`. Run this workflow in a new worktree on a dedicated task branch. Keep project-private files in `~/config/new-api/`.
+
 Use this skill for React and Next.js performance work. The full Vercel guide is stored in `references/full-guide.md`; do not read the whole file by default.
 
 ## Workflow

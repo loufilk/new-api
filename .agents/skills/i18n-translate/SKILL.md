@@ -15,6 +15,8 @@ description: >-
 
 # Frontend i18n Translation Workflow
 
+Follow the root `AGENTS.md` worktree rules. Keep `~/new-api` read-only on `main`. Run this workflow in a new worktree on a dedicated task branch. Keep project-private files in `~/config/new-api/`.
+
 ## Mandatory Preflight
 
 - Read this entire `SKILL.md` before any frontend i18n work, including one-key fixes.

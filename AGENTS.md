@@ -2,6 +2,12 @@
 
 DO NOT send optional commentary
 
+## Local worktrees and private files
+
+- Keep the primary checkout at `~/new-api` read-only on `main`. Check the branch, working tree status and registered worktrees first. Leave local edits and existing worktrees intact.
+- For every task, create a separate worktree outside the primary checkout (for example, `~/newapi-<topic>`) and a dedicated task branch. Run edits, dependency installs, generators and tests there. Keep the usual PR target unless explicitly instructed otherwise.
+- Store standalone private files specific to this project in `~/config/new-api/` (directory mode `0700`, files `0600`). Keep credentials out of Git, examples and logs. Leave existing shared credentials in place.
+
 ## ChuanAPI production validation scope
 
 The owner's instruction on 2026-11-18 sets PostgreSQL 18.6 as the production
