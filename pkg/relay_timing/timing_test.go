@@ -6,12 +6,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/http/httptrace"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/gin-gonic/gin"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -144,4 +147,63 @@ func TestRelayTimingTraceBoundsRetriesAndOmitsMissedStages(t *testing.T) {
 	assert.False(t, report.Upstreams[0].RequestWritten)
 	require.NotNil(t, report.Upstreams[0].ConnectionReused)
 	assert.False(t, *report.Upstreams[0].ConnectionReused)
+}
+
+func TestSampleUsesOriginalBodyReadOnce(t *testing.T) {
+	original := samplePermille
+	samplePermille = func() uint64 { return 1000 }
+	t.Cleanup(func() { samplePermille = original })
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"messages":"private fixture"}`))
+	common.SetContextKey(c, constant.ContextKeyGatewayIngressTime, time.Now())
+	assert.Nil(t, Begin(c).Finish(200, false, time.Time{}, time.Time{}).BodyReadMS)
+	_, err := common.GetBodyStorage(c)
+	require.NoError(t, err)
+	t.Cleanup(func() { common.CleanupBodyStorage(c) })
+	require.NotNil(t, Begin(c).Finish(200, false, time.Time{}, time.Time{}).BodyReadMS)
+	// A known value makes an accidental reset on a subsequent read observable.
+	common.SetContextKey(c, constant.ContextKeyGatewayBodyReadMS, int64(54321))
+	_, err = common.GetBodyStorage(c)
+	require.NoError(t, err)
+	report := Begin(c).Finish(200, false, time.Time{}, time.Time{})
+	require.NotNil(t, report.BodyReadMS)
+	assert.Equal(t, int64(54321), *report.BodyReadMS)
+}
+
+func TestRelayTimingSeparatesDNSFailureFromReusedConnection(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		reuse, redial bool
+		want          bool
+	}{
+		{"lookup failed", false, false, true},
+		{"reused after failed lookup", true, false, false},
+		{"separate transport attempt", false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Sample{entered: time.Now()}
+			req, err := http.NewRequest(http.MethodPost, "https://private.invalid", nil)
+			require.NoError(t, err)
+			traced, finish := s.traceUpstream(req)
+			hooks := httptrace.ContextClientTrace(traced.Context())
+			hooks.GetConn("private.invalid")
+			hooks.DNSStart(httptrace.DNSStartInfo{Host: "private.invalid"})
+			hooks.DNSDone(httptrace.DNSDoneInfo{Err: errors.New("private.invalid lookup failure")})
+			if tc.reuse {
+				hooks.GotConn(httptrace.GotConnInfo{Reused: true})
+			}
+			if tc.redial {
+				hooks.GetConn("second.invalid")
+			}
+			finish(nil)
+			report := s.Finish(http.StatusBadGateway, true, time.Time{}, time.Time{})
+			require.Len(t, report.Upstreams, 1)
+			assert.Equal(t, tc.want, report.Upstreams[0].DNSFailed)
+			assert.Equal(t, !tc.redial, report.Upstreams[0].DNSLookupMS != nil)
+			data, err := common.Marshal(report)
+			require.NoError(t, err)
+			assert.NotContains(t, string(data), "private.invalid")
+			assert.NotContains(t, string(data), "lookup failure")
+		})
+	}
 }

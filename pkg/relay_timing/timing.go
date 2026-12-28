@@ -51,6 +51,7 @@ type Sample struct {
 	mu                   sync.Mutex
 	ingress, entered     time.Time
 	initialRouteSelected time.Time
+	bodyReadMS           *int64
 	billingMS            *int64
 	upstreamAttempts     int
 	upstreams            []UpstreamReport
@@ -63,6 +64,7 @@ type Report struct {
 	DownstreamWritten             bool             `json:"downstream_written"`
 	DeliveryUnconfirmed           bool             `json:"delivery_unconfirmed"`
 	StreamEnd                     string           `json:"stream_end,omitempty"`
+	BodyReadMS                    *int64           `json:"body_read_ms,omitempty"`
 	IngressToRelayMS              *int64           `json:"ingress_to_relay_ms,omitempty"`
 	IngressToRouteSelectionMS     *int64           `json:"ingress_to_route_selection_ms,omitempty"`
 	BillingPrepareMS              *int64           `json:"billing_prepare_ms,omitempty"`
@@ -80,6 +82,8 @@ type UpstreamReport struct {
 	FirstHeaderByte    bool   `json:"first_header_byte"`
 	RequestIDHash      string `json:"request_id_sha256,omitempty"`
 	RelayToDispatchMS  *int64 `json:"relay_to_dispatch_ms,omitempty"`
+	DNSLookupMS        *int64 `json:"dns_lookup_ms,omitempty"`
+	DNSFailed          bool   `json:"dns_failed,omitempty"`
 	GetConnectionMS    *int64 `json:"get_connection_ms,omitempty"`
 	ConnectionReused   *bool  `json:"connection_reused,omitempty"`
 	WrittenToHeadersMS *int64 `json:"written_to_first_header_byte_ms,omitempty"`
@@ -98,6 +102,9 @@ func Begin(c *gin.Context) *Sample {
 		ingress:              common.GetContextKeyTime(c, constant.ContextKeyGatewayIngressTime),
 		initialRouteSelected: common.GetContextKeyTime(c, constant.ContextKeyRequestStartTime),
 	}
+	if ms, ok := common.GetContextKeyType[int64](c, constant.ContextKeyGatewayBodyReadMS); ok {
+		s.bodyReadMS = &ms
+	}
 	c.Set(contextKey, s)
 	return s
 }
@@ -115,6 +122,7 @@ func (s *Sample) Finish(status int, relayError bool, firstUpstreamEvent, firstUs
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return Report{
+		BodyReadMS:                    s.bodyReadMS,
 		IngressToRelayMS:              elapsedMS(s.ingress, s.entered),
 		IngressToRouteSelectionMS:     elapsedMS(s.ingress, s.initialRouteSelected),
 		BillingPrepareMS:              s.billingMS,
@@ -156,7 +164,9 @@ func (s *Sample) traceUpstream(req *http.Request) (*http.Request, func(*http.Res
 
 	began := time.Now()
 	var mu sync.Mutex // httptrace hooks can run on transport goroutines.
-	var getConn, wrote, firstHeader time.Time
+	var getConn, wrote, firstHeader, dnsStart time.Time
+	var dnsMS *int64
+	var dnsFailed bool
 	var connectionMS *int64
 	var connectionReused *bool
 	trace := &httptrace.ClientTrace{
@@ -167,7 +177,19 @@ func (s *Sample) traceUpstream(req *http.Request) (*http.Request, func(*http.Res
 			// Transport retries can acquire another connection on the same
 			// dispatch. Keep the latest acquisition and successful write.
 			connectionMS, connectionReused = nil, nil
+			dnsStart, dnsMS, dnsFailed = time.Time{}, nil, false
 			wrote, firstHeader = time.Time{}, time.Time{}
+		},
+		DNSStart: func(httptrace.DNSStartInfo) {
+			mu.Lock()
+			defer mu.Unlock()
+			dnsStart = time.Now()
+		},
+		DNSDone: func(info httptrace.DNSDoneInfo) {
+			mu.Lock()
+			defer mu.Unlock()
+			dnsMS = elapsedMS(dnsStart, time.Now())
+			dnsFailed = info.Err != nil
 		},
 		GotConn: func(info httptrace.GotConnInfo) {
 			mu.Lock()
@@ -195,9 +217,13 @@ func (s *Sample) traceUpstream(req *http.Request) (*http.Request, func(*http.Res
 	return traced, func(resp *http.Response) {
 		mu.Lock()
 		result := UpstreamReport{
-			RequestWritten:     !wrote.IsZero(),
-			FirstHeaderByte:    !firstHeader.IsZero(),
-			RelayToDispatchMS:  elapsedMS(s.entered, began),
+			RequestWritten:    !wrote.IsZero(),
+			FirstHeaderByte:   !firstHeader.IsZero(),
+			RelayToDispatchMS: elapsedMS(s.entered, began),
+			// A background dial can lose a race to a reused connection.
+			// Do not count its DNS error against an acquired connection.
+			DNSLookupMS:        dnsMS,
+			DNSFailed:          dnsFailed && connectionReused == nil && resp == nil && wrote.IsZero() && firstHeader.IsZero(),
 			GetConnectionMS:    connectionMS,
 			ConnectionReused:   connectionReused,
 			WrittenToHeadersMS: elapsedMS(wrote, firstHeader),

@@ -23,6 +23,7 @@ const (
 	ContextKeyErrorUpstreamModel ContextKey = "error_upstream_model"
 	ContextKeyErrorModelVariants ContextKey = "error_model_variants"
 	ContextKeyGatewayIngressTime ContextKey = "gateway_ingress_time"
+	ContextKeyGatewayBodyReadMS  ContextKey = "gateway_body_read_ms"
 	ContextKeyRequestStartTime   ContextKey = "request_start_time"
 	// The Responses handler owns the SSE error response, even when the client
 	// disconnected or a write failed. Do not retry or append a JSON HTTP error.

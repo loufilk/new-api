@@ -108,8 +108,13 @@ func getRequestBody(c *gin.Context, inspectionLimit int64) (io.Seeker, error) {
 
 	contentLength := c.Request.ContentLength
 
-	// 使用新的存储系统
+	// Measure only the first input read, including decompression and any
+	// spill to disk. Seeking or replaying a cached body is not a new upload.
+	started := time.Now()
 	storage, err := CreateBodyStorageFromReader(c.Request.Body, contentLength, maxBytes)
+	if _, ok := GetContextKey(c, constant.ContextKeyGatewayIngressTime); ok {
+		SetContextKey(c, constant.ContextKeyGatewayBodyReadMS, time.Since(started).Milliseconds())
+	}
 	_ = c.Request.Body.Close()
 
 	if err != nil {
