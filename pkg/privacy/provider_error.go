@@ -17,7 +17,7 @@ import (
 // Keep this separate from the log and plugin allowlists.
 func isProviderCategory(name string) bool {
 	switch name {
-	case "fixed_merchant_unavailable", "fixed_merchant_circuit_open", "invalid_request", "capability_not_supported", "token_quota_exhausted", "model_not_found":
+	case "fixed_merchant_unavailable", "fixed_merchant_circuit_open", "invalid_request", "capability_not_supported", "model_not_found":
 		return true
 	}
 	return false
@@ -78,7 +78,15 @@ func projectProviderText(c *gin.Context, raw, fallback string, nativeClaude bool
 	if kitutil.PublicErrorText(text) != text {
 		return scopedErrorText(kitutil.NetworkErrorMessage, localRequestID(c))
 	}
-	text = providerRequestID.ReplaceAllString(text, "")
+	text = strings.TrimSpace(providerRequestID.ReplaceAllString(text, ""))
+	// Plugin-defined messages are administrative diagnostics. For native
+	// providers use the same safe rewrites as the historical log projection,
+	// before considering the more permissive protocol-specific text.
+	if detail := PublicValidationMessage(text); detail != "" {
+		text = detail
+	} else if common.GetContextKeyInt(c, constant.ContextKeyChannelType) == constant.ChannelTypeTaskPlugin {
+		return fallback
+	}
 	for _, value := range []string{common.GetContextKeyString(c, constant.ContextKeyChannelKey), c.GetString("token_key")} {
 		if value != "" {
 			text = strings.ReplaceAll(text, value, "***")

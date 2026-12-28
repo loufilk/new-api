@@ -211,10 +211,20 @@ func TestProviderDiagnosticMerchant(t *testing.T) {
 			require.NoError(t, err)
 			c, e := responseError(t, status, string(body))
 			chat := privacy.ClientOpenAIError(c, e)
-			require.Equal(t, code, chat.Code)
-			require.Equal(t, code, chat.Type)
-			require.Equal(t, code, privacy.ClientClaudeError(c, e).Type)
-			require.Contains(t, chat.Message, "上游说明：请检查参数")
+			claude := privacy.ClientClaudeError(c, e)
+			if code == "token_quota_exhausted" {
+				// A provider's exhausted token is not the caller's balance.
+				require.Equal(t, "server_error", chat.Code)
+				require.Equal(t, "server_error", chat.Type)
+				require.Equal(t, "api_error", claude.Type)
+				require.NotContains(t, chat.Message, "上游说明")
+				require.Equal(t, chat.Message, claude.Message)
+			} else {
+				require.Equal(t, code, chat.Code)
+				require.Equal(t, code, chat.Type)
+				require.Equal(t, code, claude.Type)
+				require.Contains(t, chat.Message, "上游说明：请检查参数")
+			}
 			require.NotContains(t, chat.Message, "abc-99")
 			require.Equal(t, status, e.StatusCode)
 			require.Equal(t, code, string(e.GetErrorCode()))

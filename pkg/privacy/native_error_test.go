@@ -82,3 +82,35 @@ func TestAccountAdmissionClientCodesSurvivePrivacyProjection(t *testing.T) {
 		})
 	}
 }
+
+func TestPluginDiagnosticsStayInAdministrativeLogs(t *testing.T) {
+	c := newPrivacyTestContext(common.RoleCommonUser, "public-model")
+	common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeTaskPlugin)
+	common.SetContextKey(c, constant.ContextKeyUpstreamExplicitRejection, true)
+	c.Set(common.RequestIdKey, "request-02")
+	apiErr := types.WithProviderOpenAIError(types.OpenAIError{Type: "rate_limit_error", Message: "capacity detail for operator"}, http.StatusTooManyRequests)
+	assert.Equal(t, "rate_limit_error", ClientOpenAIError(c, apiErr).Type)
+	for _, v := range []any{ClientOpenAIError(c, apiErr), ClientClaudeError(c, apiErr), ClientGeminiError(c, apiErr), string(SanitizeClientPayload(c, []byte(`{"type":"error","error":{"type":"rate_limit_error","message":"capacity detail for operator"}}`)))} {
+		b, err := common.Marshal(v)
+		require.NoError(t, err)
+		assert.NotContains(t, string(b), "capacity detail for operator")
+	}
+	assert.Equal(t, "capacity detail for operator", apiErr.ProviderMessage())
+}
+
+func TestValidationDetailRemovesUpstreamIdentifiersInLiveErrors(t *testing.T) {
+	c := newPrivacyTestContext(common.RoleCommonUser, "public-model")
+	common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeAnthropic)
+	c.Set(common.RequestIdKey, "request-03")
+	for _, tc := range []struct{ raw, omit, want string }{
+		{"tools.3.custom: property 'nullable' at '#/properties/supplier_field' is not supported, because it is not a JSON Schema keyword.", "supplier_field", "tools.3.custom: 'nullable' is not supported"},
+		{"unlisted-alias requires adaptive thinking; omit thinking or use thinking.type=adaptive and output_config.effort", "unlisted-alias", "This model requires adaptive thinking."},
+	} {
+		e := types.WithProviderClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: tc.raw}, http.StatusBadRequest)
+		for _, msg := range []string{ClientOpenAIError(c, e).Message, ClientClaudeError(c, e).Message} {
+			assert.NotContains(t, msg, tc.omit)
+			assert.Contains(t, msg, tc.want)
+			assert.Contains(t, msg, "request-03")
+		}
+	}
+}
