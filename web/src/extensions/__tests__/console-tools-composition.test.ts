@@ -59,10 +59,14 @@ test('the public console bridge rejects access when fresh verification fails', a
 test('partner management requires an admin with access to a management tab', () => {
   const { canOpenPartnerManagement } = extensionConsoleTools()
   expect(canOpenPartnerManagement(null)).toBe(false)
-  expect(canOpenPartnerManagement({ id: 2, username: 'member', role: ROLE.USER })).toBe(
-    false
-  )
-  expect(canOpenPartnerManagement({ id: 3, username: 'root', role: ROLE.SUPER_ADMIN })).toBe(
-    true
-  )
+  expect(
+    canOpenPartnerManagement({ id: 2, username: 'member', role: ROLE.USER })
+  ).toBe(false)
+  expect(
+    canOpenPartnerManagement({
+      id: 3,
+      username: 'root',
+      role: ROLE.SUPER_ADMIN,
+    })
+  ).toBe(true)
 })
