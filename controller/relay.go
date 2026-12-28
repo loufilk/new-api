@@ -1119,12 +1119,25 @@ func respondTaskError(c *gin.Context, taskErr *taskdto.TaskError) {
 // taskSubmissionAPIError adapts a task error for the shared relay error paths.
 // TaskError.Error is nil for many local rejections, so fall back to the message.
 func taskSubmissionAPIError(taskErr *taskdto.TaskError) *types.NewAPIError {
+	if taskErr == nil {
+		return nil
+	}
+	if typed, ok := errors.AsType[*types.NewAPIError](taskErr.Error); ok && typed != nil {
+		return typed
+	}
 	err := taskErr.Error
 	if err == nil {
 		err = errors.New(taskErr.Message)
 	}
 	if taskErr.LocalError {
-		return types.NewErrorWithStatusCode(err, types.ErrorCode(taskErr.Code), taskErr.StatusCode, types.ErrOptionWithSkipRetry())
+		code := types.ErrorCode(taskErr.Code)
+		if code == "" {
+			code = types.ErrorCodeInvalidRequest
+		}
+		return types.NewErrorWithStatusCode(err, code, taskErr.StatusCode, types.ErrOptionWithSkipRetry())
+	}
+	if taskErr.Code == string(types.ErrorCodeDoRequestFailed) {
+		return types.NewErrorWithStatusCode(err, types.ErrorCodeDoRequestFailed, taskErr.StatusCode)
 	}
 	return types.NewOpenAIError(err, types.ErrorCodeBadResponseStatusCode, taskErr.StatusCode)
 }

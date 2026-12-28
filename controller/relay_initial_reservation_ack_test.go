@@ -364,10 +364,10 @@ export function parseTaskResult(){return {status:"UNKNOWN"};}
 			require.NoError(t, common.Unmarshal(body, &result))
 			assert.Equal(t, http.StatusInternalServerError, response.StatusCode, string(body))
 			assert.Equal(t, string(types.ErrorCodeUpdateDataError), result.Code)
-			// The existing generic Task presenter preserves this message; unlike
-			// normal Relay it does not promise public error redaction. This test
-			// must not silently substitute the native route's different contract.
-			assert.Equal(t, errInitialReservationACK.Error(), result.Message)
+			// The reservation error mapper retains the driver cause for operators
+			// while returning the localized public message on both task paths.
+			assert.Equal(t, i18n.Translate("", i18n.MsgUpdateFailed), result.Message)
+			assert.NotContains(t, string(body), errInitialReservationACK.Error())
 			assert.Zero(t, f.upstreamCalls.Load())
 			waitTaskSubmissionFixtureQuiescence(t)
 			f.requireRestored(t, true)
@@ -400,4 +400,38 @@ func TestTaskBillingErrorPreservesRetryPolicy(t *testing.T) {
 			require.Equal(t, "retry", decision.Action, "ordinary retryable errors must not become universally non-retryable")
 		}
 	}
+}
+
+func TestTaskLocalPrechargePreservesFailureMetadata(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/videos", nil)
+	problem := types.NewErrorWithStatusCode(errors.New("token budget exceeded"), types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+	task := service.TaskErrorFromAPIError(problem)
+	require.NotNil(t, task)
+	assert.True(t, task.LocalError)
+	projected := taskSubmissionAPIError(task)
+	require.NotNil(t, projected)
+	assert.Equal(t, "local", service.RelayErrorSource(projected))
+	assert.Equal(t, types.ErrorCodePreConsumeTokenQuotaFailed, projected.GetErrorCode())
+	assert.False(t, types.IsRecordErrorLog(projected))
+	assert.True(t, types.IsSkipRetryError(projected))
+	assert.False(t, service.ShouldDisableChannel(projected))
+	assert.Equal(t, "stop", decideTaskRetry(c, task, 3).Action)
+	task.Error = fmt.Errorf("reserve: %w", task.Error)
+	assert.Same(t, problem, taskSubmissionAPIError(task))
+}
+
+func TestTaskErrorWithoutCauseAndTransportClassification(t *testing.T) {
+	require.Nil(t, service.TaskErrorFromAPIError(nil))
+	require.Nil(t, taskSubmissionAPIError(nil))
+	local := types.NewErrorWithStatusCode(errors.New("unavailable"), types.ErrorCodeUpdateDataError, http.StatusInternalServerError, types.ErrOptionWithSkipRetry())
+	local.Err = nil
+	task := service.TaskErrorFromAPIError(local)
+	require.NotNil(t, task)
+	assert.NotEmpty(t, task.Message)
+	assert.True(t, task.LocalError)
+	dial := service.TaskErrorWrapper(errors.New("connection interrupted"), string(types.ErrorCodeDoRequestFailed), http.StatusBadGateway)
+	assert.Equal(t, "transport", service.RelayErrorSource(taskSubmissionAPIError(dial)))
+	remote := service.TaskErrorWrapper(errors.New("provider rejected"), "provider_failed", http.StatusBadRequest)
+	assert.Equal(t, "upstream", service.RelayErrorSource(taskSubmissionAPIError(remote)))
 }

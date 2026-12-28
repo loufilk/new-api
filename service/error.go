@@ -272,11 +272,18 @@ func TaskErrorFromAPIError(apiErr *types.NewAPIError) *taskdto.TaskError {
 	if apiErr == nil {
 		return nil
 	}
+	// Keep the typed cause for internal retry and health decisions. A local
+	// reservation failure says nothing about the selected upstream channel.
+	cause := apiErr.Err
+	if cause == nil {
+		cause = errors.New(apiErr.Error())
+	}
 	return &taskdto.TaskError{
 		NoRetry:    types.IsSkipRetryError(apiErr),
+		LocalError: RelayErrorSource(apiErr) == "local",
 		Code:       string(apiErr.GetErrorCode()),
-		Message:    common.PublicError(apiErr.Err).Error(),
+		Message:    common.PublicError(cause).Error(),
 		StatusCode: apiErr.StatusCode,
-		Error:      apiErr.Err,
+		Error:      apiErr,
 	}
 }
