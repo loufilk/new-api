@@ -16,7 +16,7 @@ var (
 		`metadata\.(?:session_id|user_id)|thinking\.(?:type|budget_tokens|adaptive\.display)|output_config\.(?:format|effort)|` +
 		`model|max_tokens|temperature|top_p|tool_choice)$`)
 	contextLength     = regexp.MustCompile(`^prompt is too long: [0-9]{1,9} tokens > [0-9]{1,9} maximum$`)
-	imageTypeMismatch = regexp.MustCompile(`^The image was specified using the image/(?:png|jpeg|gif|webp) media type, but the image appears to be a image/(?:png|jpeg|gif|webp)$`)
+	imageTypeMismatch = regexp.MustCompile(`^The image was specified using the image/(?:png|jpeg|gif|webp) media type, but the image appears to be an? image/(?:png|jpeg|gif|webp)(?: image)?$`)
 )
 
 func isPublicFieldError(message string) bool {
