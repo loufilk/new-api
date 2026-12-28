@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -383,7 +384,25 @@ type jsonModelKeyCounter struct {
 }
 
 func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
-	for _, current := range data {
+	for i := 0; i < len(data); i++ {
+		// Only root keys need decoding. Skip text, inline media and nested
+		// strings up to a quote, preserving escape parity across disk reads.
+		// The independent JSON validator still consumes the entire payload.
+		if c.inString && !c.isKey && !c.escaped {
+			span := bytes.IndexByte(data[i:], '"')
+			if span < 0 {
+				span = len(data) - i
+			}
+			end := i + span
+			for j := end; j > i && data[j-1] == '\\'; j-- {
+				c.escaped = !c.escaped
+			}
+			if end == len(data) {
+				break
+			}
+			i = end
+		}
+		current := data[i]
 		if c.inString {
 			if c.isKey {
 				if c.keyLen < len(c.key) {
@@ -404,9 +423,12 @@ func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
 			}
 			c.inString = false
 			if c.isKey {
-				var key string
-				if c.keyLen <= len(c.key) && common.Unmarshal(c.key[:c.keyLen], &key) == nil && key == "model" {
-					c.count++
+				if c.keyLen <= len(c.key) {
+					raw := c.key[:c.keyLen]
+					var key string
+					if string(raw) == `"model"` || (bytes.IndexByte(raw, '\\') >= 0 && common.Unmarshal(raw, &key) == nil && key == "model") {
+						c.count++
+					}
 				}
 				c.expectingKey = false
 				c.isKey = false

@@ -102,14 +102,16 @@ func shouldAppendClaudeBetaQuery(info *relaycommon.RelayInfo) bool {
 	return false
 }
 
-func CommonClaudeHeadersOperation(c *gin.Context, req *http.Header, info *relaycommon.RelayInfo) {
-	// common headers operation
-	// A client may send several anthropic-beta lines; the API reads one
-	// comma-separated list, so forward all of them.
-	anthropicBeta := strings.Join(c.Request.Header.Values("anthropic-beta"), ",")
-	if anthropicBeta != "" {
-		req.Set("anthropic-beta", anthropicBeta)
+// ForwardBetaHeader preserves the client's explicit feature choices when
+// Messages passes through another gateway. Never copy unrelated headers.
+func ForwardBetaHeader(dst, src http.Header) {
+	if features := strings.Join(src.Values("anthropic-beta"), ","); features != "" {
+		dst.Set("anthropic-beta", features)
 	}
+}
+
+func CommonClaudeHeadersOperation(c *gin.Context, req *http.Header, info *relaycommon.RelayInfo) {
+	ForwardBetaHeader(*req, c.Request.Header)
 	model_setting.GetClaudeSettings().WriteHeaders(info.OriginModelName, req)
 }
 

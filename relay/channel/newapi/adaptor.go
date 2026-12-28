@@ -43,6 +43,7 @@ func (a *Adaptor) SetupRequestHeader(c *gin.Context, req *http.Header, info *rel
 	switch info.RelayFormat {
 	case types.RelayFormatClaude:
 		req.Set("x-api-key", info.ApiKey)
+		claude.ForwardBetaHeader(*req, c.Request.Header)
 		if req.Get("anthropic-version") == "" {
 			anthropicVersion := c.Request.Header.Get("anthropic-version")
 			if anthropicVersion == "" {

@@ -8,10 +8,22 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/requestplugin"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 
 	"github.com/gin-gonic/gin"
 )
+
+// Pass-through routes send the replayable body. Their attempt-local model
+// and stream options need a private envelope, not a second conversation.
+// Converters which may mutate nested data must still get a deep copy.
+func copyTextAttempt[T dto.ClaudeRequest | dto.GeneralOpenAIRequest | dto.OpenAIResponsesRequest](src *T, readOnlyContent bool) (*T, error) {
+	if src == nil || !readOnlyContent {
+		return common.DeepCopy(src)
+	}
+	attempt := *src
+	return &attempt, nil
+}
 
 // preparePassThroughBody returns the client's own body for a pass-through
 // channel. Only the channel's parameter overrides still change it. The caller

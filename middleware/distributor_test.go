@@ -524,3 +524,61 @@ func TestSharedEndpointRebindsToBoundNewAPIExtension(t *testing.T) {
 	assert.Equal(t, "alpha", c.GetString("task_plugin_key"), "the first bound candidate executes regardless of the earlier pin")
 	assert.Equal(t, "alpha", c.MustGet(jsplugin.ContextKeyPinnedEndpoint).(jsplugin.PinnedEndpoint).Plugin.Meta.Key)
 }
+
+func TestRoutingModelKeysAcrossChunkBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw string
+		want      int
+	}{
+		{"escaped data with fake nested fields", `{"text":"before \",\"model\":\"decoy\" after","model":"real","tail":"\\\\"}`, 1},
+		{"quotes after even and odd escapes", `{"model":"one","input":["a\\","b\\\"c",{"model":"nested"}],"mo\u0064el":"two"}`, 2},
+		{"key with escaped separator", `{"mo\"del":"value","\u006d\u006f\u0064\u0065\u006c":"only"}`, 1},
+		{"array has no top-level model", `[{"model":"nested"}]`, 0},
+		{"overlong key", `{"` + strings.Repeat("a", 40) + `\"model":"ignored","group":"g"}`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := []byte(tc.raw)
+			var parsed any
+			require.NoError(t, common.Unmarshal(data, &parsed))
+			for _, size := range []int{1, 2, 3, 7, 16, 32, len(data)} {
+				var keys jsonModelKeyCounter
+				for p := 0; p < len(data); p += size {
+					part := data[p:min(p+size, len(data))]
+					n, err := keys.Write(part)
+					require.NoError(t, err)
+					require.Equal(t, len(part), n)
+				}
+				assert.Equal(t, tc.want, keys.count, "chunk size %d", size)
+			}
+		})
+	}
+}
+
+func BenchmarkRoutingModelRead(b *testing.B) {
+	for _, tc := range []struct{ name, raw string }{
+		{"Small", `{"model":"model-a","messages":[{"role":"user","content":"hi"}]}`},
+		{"Text", `{"messages":[{"role":"user","content":"` + strings.Repeat(`a long line with a \"quoted\" word and some text. \n`, 4096) + `"}],"model":"model-a"}`},
+		{"Attachment", `{"model":"model-a","input":"` + strings.Repeat("b", 1<<20) + `"}`},
+		{"Turns", `{"messages":[` + strings.Repeat(`{"role":"user","content":"hello"},`, 511) + `{"role":"user","content":"end"}],"model":"model-a"}`},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			cfg := common.GetDiskCacheConfig()
+			defer common.SetDiskCacheConfig(cfg)
+			common.SetDiskCacheConfig(common.DiskCacheConfig{Enabled: false})
+			storage, err := common.CreateBodyStorage([]byte(tc.raw))
+			require.NoError(b, err)
+			defer storage.Close()
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+			c.Set(common.KeyBodyStorage, storage)
+			b.SetBytes(int64(len(tc.raw)))
+			b.ReportAllocs()
+			for b.Loop() {
+				result, err := getModelFromJSONBody(c)
+				if err != nil || result.Model != "model-a" {
+					b.Fatal("expected model-a", err)
+				}
+			}
+		})
+	}
+}
