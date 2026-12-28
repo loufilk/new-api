@@ -350,6 +350,40 @@ func TestFormatUserLogsScrubsHistoricalErrorDiagnostics(t *testing.T) {
 	assert.Equal(t, "upstream-request-private", adminLogs[0].UpstreamRequestId)
 }
 
+func TestFormatUserLogsValidationDetails(t *testing.T) {
+	const diagnostic = "messages.1.content.0.thinking.signature: Field required"
+	const prefix = "status_code=400, "
+	const public = `{"error_type":"openai_error","status_code":400,"admin_info":{"secret":"hidden"}}`
+	for _, tc := range []struct{ name, content, other, want string }{
+		{"missing signature", prefix + diagnostic, public, diagnostic},
+		{"extra parameter", prefix + "metadata.session_id: Extra inputs are not permitted", public, "metadata.session_id: Extra inputs are not permitted"},
+		{"context length", prefix + "prompt is too long: 1059409 tokens > 1000000 maximum", public, "prompt is too long: 1059409 tokens > 1000000 maximum"},
+		{"wrong type", prefix + "messages.2.content.0.web_fetch_tool_result.content: Input should be an object", public, "messages.2.content.0.web_fetch_tool_result.content: Input should be an object"},
+		{"hide upstream name", prefix + "private-model requires adaptive thinking or thinking.type=between_tools; omit thinking or use one of those modes", public, "This model requires adaptive thinking or thinking.type=between_tools. Omit thinking or use one of those modes."},
+		{"hide schema path", prefix + "tools.3.custom: property 'nullable' at '#/properties/hidden' is not supported, because it is not a JSON Schema keyword.", public, `tools.3.custom: 'nullable' is not supported. To allow null, add "null" to 'type'.`},
+		{"unsupported schema", prefix + "tools.3.custom.input_schema: input_schema does not support oneOf, allOf, or anyOf at the top level", public, "tools.3.custom.input_schema: input_schema does not support oneOf, allOf, or anyOf at the top level"},
+		{"metadata appended", prefix + diagnostic + " (request id: hidden)", public, "invalid request"},
+		{"unstructured", diagnostic, public, "invalid request"},
+		{"secret", prefix + "messages.1.content.0.thinking.signature: hidden", public, "invalid request"},
+		{"extra text", prefix + diagnostic + "\nupstream: hidden", public, "invalid request"},
+		{"private field", prefix + "metadata.hidden: Field required", public, "invalid request"},
+		{"opaque index", prefix + "messages.12345678901234.content.0.type: Field required", public, "invalid request"},
+		{"different status", "status_code=502, " + diagnostic, public, "invalid request"},
+		{"internal", prefix + diagnostic, `{"status_code":400,"error_type":"new_api_error"}`, "invalid request"},
+		{"malformed", prefix + diagnostic, "{invalid", "request failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := Log{Type: LogTypeError, Content: tc.content, Other: tc.other, RequestId: "local", ChannelId: 27, UpstreamRequestId: "hidden"}
+			formatUserLogs([]*Log{&row}, 0)
+			assert.Equal(t, tc.want, row.Content)
+			assert.Zero(t, row.ChannelId)
+			assert.Empty(t, row.UpstreamRequestId)
+			assert.Equal(t, "local", row.RequestId)
+			assert.NotContains(t, row.Other, "hidden")
+		})
+	}
+}
+
 func TestFormatUserLogsKeepsConsumeContent(t *testing.T) {
 	stored := []*Log{{
 		Type:    LogTypeConsume,

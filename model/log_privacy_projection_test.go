@@ -6,11 +6,54 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+func TestValidationLogPostgresReadBoundaries(t *testing.T) {
+	db := setupSpeedLogPostgres(t)
+	oldLimit := common.MaxRecentItems
+	common.MaxRecentItems = 10
+	t.Cleanup(func() { common.MaxRecentItems = oldLimit })
+	const detail = "messages.1.content.0.thinking.signature: Field required"
+	provider := types.WithProviderOpenAIError(types.OpenAIError{Type: "invalid_request_error", Message: detail}, 400)
+	other := NewLogOther()
+	other.SetPublic("status_code", provider.StatusCode)
+	other.SetPublic("error_type", provider.GetErrorType())
+	other.SetAdmin("diagnostic", "private")
+	row := Log{UserId: 71, TokenId: 31, Type: LogTypeError, ChannelId: 11, Content: provider.MaskSensitiveErrorWithStatusCode(),
+		RequestId: "local", UpstreamRequestId: "private", Other: other.JSONString()}
+	require.NoError(t, db.Create(&row).Error)
+	check := func(logs []*Log) {
+		t.Helper()
+		require.Len(t, logs, 1)
+		assert.Equal(t, detail, logs[0].Content)
+		assert.Equal(t, "local", logs[0].RequestId)
+		assert.Empty(t, logs[0].UpstreamRequestId)
+		assert.Zero(t, logs[0].ChannelId)
+		assert.NotContains(t, logs[0].Other, "private")
+	}
+	byUser, _, err := GetUserLogs(71, LogFilter{}, 0, 10)
+	require.NoError(t, err)
+	check(byUser)
+	byToken, err := GetLogByTokenId(31)
+	require.NoError(t, err)
+	check(byToken)
+	var exported []*Log
+	require.NoError(t, StreamUserLogs(t.Context(), 71, LogFilter{}, func(log *Log) error {
+		exported = append(exported, log)
+		return nil
+	}))
+	check(exported)
+	var stored Log
+	require.NoError(t, db.First(&stored, row.Id).Error)
+	assert.Equal(t, "status_code=400, "+detail, stored.Content)
+	assert.Equal(t, "private", stored.UpstreamRequestId)
+	assert.Contains(t, stored.Other, "private")
+}
 
 // This is a focused log-projection fixture, not an engine compatibility gate.
 func TestLogPrivacyUserTokenAndExportReadBoundaries(t *testing.T) {

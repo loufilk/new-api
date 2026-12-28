@@ -87,7 +87,11 @@ func projectProviderText(c *gin.Context, raw, fallback string, nativeClaude bool
 	text = maskProviderNames(c, text)
 	// Strip credentials before projecting the message, including provider keys
 	// echoed without their usual prefix. Preserve structured parameter paths.
-	text = providerSecrets.ReplaceAllString(text, "***")
+	// A validation path ending in ".signature: Field required" contains
+	// a field name, not a signature. Never exempt a supplied value.
+	if !strings.Contains(text, ".signature: ") || !isPublicFieldError(text) {
+		text = providerSecrets.ReplaceAllString(text, "***")
+	}
 	text = strings.TrimSpace(kitutil.MaskSensitiveInfo(text, clientErrorUpstreamAddresses(c)...))
 	diagnostic := text
 	if nativeClaude && strings.Contains(text, "Input tag") {
