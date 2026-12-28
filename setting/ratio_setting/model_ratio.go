@@ -720,6 +720,12 @@ func HasConfiguredModelRatio(name string) bool {
 	return ok
 }
 
+// TokenModelLimitAllows uses the same exact and normalized model names for
+// HTTP, WebSocket, origin task and canvas credentials.
+func TokenModelLimitAllows(limit map[string]bool, name string) bool {
+	return name != "" && (limit[name] || limit[FormatMatchingModelName(name)] || limit[RoutingMatchModelName(name)])
+}
+
 // 转换模型名，减少渠道必须配置各种带参数模型
 func FormatMatchingModelName(name string) string {
 	if strings.HasPrefix(name, "gemini-2.5-flash-lite") {

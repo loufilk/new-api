@@ -75,7 +75,7 @@ func TestPublicModelLinesDoNotMergeEqualRatiosAndWithdrawLive(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	routes := gin.New()
 	routes.GET("/public-api/model-lines", GetPublicModelLines)
-	doRequest := func() (publishedModelCatalog, string) {
+	doRequest := func() (model.PublishedModelCatalog, string) {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodGet, "/public-api/model-lines", nil)
 		req.Header.Set("Authorization", "Bearer irrelevant")
@@ -84,7 +84,7 @@ func TestPublicModelLinesDoNotMergeEqualRatiosAndWithdrawLive(t *testing.T) {
 		routes.ServeHTTP(recorder, req)
 		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 		assert.Equal(t, "private, no-store", recorder.Header().Get("Cache-Control"))
-		var catalog publishedModelCatalog
+		var catalog model.PublishedModelCatalog
 		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &catalog))
 		return catalog, recorder.Body.String()
 	}

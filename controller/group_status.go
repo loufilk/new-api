@@ -10,7 +10,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/modules/chuanapi/console"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/perf_metrics_setting"
@@ -41,7 +40,7 @@ func groupStatusScopes(c *gin.Context, public bool, now int64) (map[string]statu
 	ctx := c.Request.Context()
 	result := make(map[string]statusScope)
 	if public {
-		lines, err := console.PublishedLines(ctx)
+		lines, err := model.PublishedLines(ctx)
 		if err != nil {
 			groupConfigReadFailure(c)
 			return nil, false

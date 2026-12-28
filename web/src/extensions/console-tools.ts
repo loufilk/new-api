@@ -55,6 +55,7 @@ export type ConsoleToolsExtension = {
   loadInvoicePage: ConsolePageLoader
   loadInvoiceManagementPage: ConsolePageLoader
   loadPartnerApplicationPage: ConsolePageLoader
+  canOpenPartnerManagement: (user: AuthUser | null | undefined) => boolean
   loadPartnerApplicationManagementPage: ConsolePageLoader
   loadOpenWork: () => Promise<{
     default: (user: AuthUser) => OpenWorkSource[]

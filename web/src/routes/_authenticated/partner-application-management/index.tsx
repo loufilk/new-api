@@ -23,14 +23,17 @@ import {
 } from '@tanstack/react-router'
 
 import { extensionConsoleTools } from '@/extensions'
-import { partnerManagementAccess } from '@/extensions/chuanapi/partners/permissions'
 import { useAuthStore } from '@/stores/auth-store'
 
 export const Route = createFileRoute(
   '/_authenticated/partner-application-management/'
 )({
   beforeLoad: () => {
-    if (!partnerManagementAccess(useAuthStore.getState().auth.user).open) {
+    if (
+      !extensionConsoleTools().canOpenPartnerManagement(
+        useAuthStore.getState().auth.user
+      )
+    ) {
       throw redirect({ to: '/403', replace: true })
     }
   },

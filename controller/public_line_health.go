@@ -8,7 +8,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/modules/chuanapi/console"
 	"github.com/QuantumNous/new-api/setting/perf_metrics_setting"
 	"github.com/gin-gonic/gin"
 )
@@ -52,7 +51,7 @@ func GetPublicLineHealth(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
 	defer cancel()
 
-	result, err := readPublicLineHealth(ctx, time.Now(), perf_metrics_setting.GetSetting(), console.PublishedLines, model.ReadPublicLineHealthBuckets, model.ActiveGroupNotices)
+	result, err := readPublicLineHealth(ctx, time.Now(), perf_metrics_setting.GetSetting(), model.PublishedLines, model.ReadPublicLineHealthBuckets, model.ActiveGroupNotices)
 	if err != nil {
 		// Do not return a last-good data set after a withdrawal or failed read.
 		common.ApiErrorStatus(c, http.StatusServiceUnavailable, common.NewMessage("Unable to load public line metrics."))
@@ -63,7 +62,7 @@ func GetPublicLineHealth(c *gin.Context) {
 
 func readPublicLineHealth(
 	ctx context.Context, now time.Time, settings perf_metrics_setting.PerfMetricsSetting,
-	published func(context.Context) ([]console.PublishedLine, error),
+	published func(context.Context) ([]model.PublishedLine, error),
 	read func(context.Context, []model.PublicLineHealthKey, int64, int64) ([]model.PublicLineHealthBucket, error),
 	readNotices func(context.Context) (map[string]model.GroupNotice, error),
 ) (publicHealthResponse, error) {
@@ -115,11 +114,11 @@ func readPublicLineHealth(
 		if err != nil {
 			return response, err
 		}
-		currentByID := make(map[string]console.PublishedLine, len(current))
+		currentByID := make(map[string]model.PublishedLine, len(current))
 		for _, line := range healthEligibleLines(current, now.Unix()) {
 			currentByID[line.ID] = line
 		}
-		var verified []console.PublishedLine
+		var verified []model.PublishedLine
 		for _, line := range lines {
 			match, ok := currentByID[line.ID]
 			if ok && match.Group == line.Group && match.RepresentativeModel == line.RepresentativeModel && match.ObservedSince == line.ObservedSince {
@@ -167,8 +166,8 @@ func readPublicLineHealth(
 	return response, nil
 }
 
-func healthEligibleLines(lines []console.PublishedLine, now int64) []console.PublishedLine {
-	var eligible []console.PublishedLine
+func healthEligibleLines(lines []model.PublishedLine, now int64) []model.PublishedLine {
+	var eligible []model.PublishedLine
 	for _, line := range lines {
 		if line.PublishHealth && line.ObservedSince > 0 && line.ObservedSince <= now && line.Group != "" && line.RepresentativeModel != "" {
 			eligible = append(eligible, line)
@@ -180,7 +179,7 @@ func healthEligibleLines(lines []console.PublishedLine, now int64) []console.Pub
 	return eligible
 }
 
-func lineHealthKey(line console.PublishedLine) model.PublicLineHealthKey {
+func lineHealthKey(line model.PublishedLine) model.PublicLineHealthKey {
 	return model.PublicLineHealthKey{Group: line.Group, Model: line.RepresentativeModel}
 }
 

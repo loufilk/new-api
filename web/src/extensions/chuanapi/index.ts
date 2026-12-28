@@ -42,6 +42,7 @@ import {
   LazyWalletBenefitBanner,
   LazyWalletReferralPanel,
 } from './lazy-pages'
+import { partnerManagementAccess } from './partners/permissions'
 
 export {
   CHUANAPI_PUBLIC_HOME,
@@ -96,6 +97,7 @@ export const chuanapiConsoleToolsExtension: ConsoleToolsExtension = {
   loadInvoicePage: () => import('./invoice/customer'),
   loadInvoiceManagementPage: () => import('./invoice/admin'),
   loadPartnerApplicationPage: () => import('./partners/user-page'),
+  canOpenPartnerManagement: (user) => partnerManagementAccess(user).open,
   loadPartnerApplicationManagementPage: () =>
     import('./partners/management-page'),
   loadOpenWork: () => import('./open-work'),

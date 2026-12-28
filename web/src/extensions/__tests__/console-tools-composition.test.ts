@@ -22,6 +22,7 @@ import { expect, test, vi } from 'vitest'
 import '@/extensions/bootstrap'
 import { extensionConsoleTools } from '@/extensions'
 import { api } from '@/lib/api'
+import { ROLE } from '@/lib/roles'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
 
 test('the public console bridge preserves fresh account pool access checks', async () => {
@@ -52,5 +53,16 @@ test('the public console bridge rejects access when fresh verification fails', a
   vi.spyOn(api, 'get').mockRejectedValue(new Error('offline'))
   expect(await extensionConsoleTools().verifyAccountPoolAccess(client)).toBe(
     false
+  )
+})
+
+test('partner management requires an admin with access to a management tab', () => {
+  const { canOpenPartnerManagement } = extensionConsoleTools()
+  expect(canOpenPartnerManagement(null)).toBe(false)
+  expect(canOpenPartnerManagement({ id: 2, username: 'member', role: ROLE.USER })).toBe(
+    false
+  )
+  expect(canOpenPartnerManagement({ id: 3, username: 'root', role: ROLE.SUPER_ADMIN })).toBe(
+    true
   )
 })

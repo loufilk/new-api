@@ -16,7 +16,7 @@ import (
 
 // TokenModelLimitAllows shares HTTP, WebSocket and origin-task name matching.
 func TokenModelLimitAllows(limit map[string]bool, name string) bool {
-	return name != "" && (limit[name] || limit[ratio_setting.FormatMatchingModelName(name)] || limit[ratio_setting.RoutingMatchModelName(name)])
+	return ratio_setting.TokenModelLimitAllows(limit, name)
 }
 
 func originTaskAccessDenied() *ChannelSelectError {

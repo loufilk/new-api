@@ -10,7 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -191,7 +191,7 @@ func (cfg Config) textTokenModels(token *model.Token) []string {
 	limits := token.GetModelLimitsMap()
 	models := make([]string, 0, len(cfg.TextModels))
 	for _, name := range cfg.TextModels {
-		if service.TokenModelLimitAllows(limits, name) {
+		if ratio_setting.TokenModelLimitAllows(limits, name) {
 			models = append(models, name)
 		}
 	}
