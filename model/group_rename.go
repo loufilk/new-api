@@ -621,8 +621,8 @@ func collectKnownGroupNames(tx *gorm.DB, optionValues map[string]string) (map[st
 		return nil, err
 	}
 	for _, raw := range autoGroups {
-		var groups []string
-		if err := common.UnmarshalJsonStr(raw, &groups); err != nil {
+		groups, _, err := decodeTokenGroupOrder(raw)
+		if err != nil {
 			continue
 		}
 		for _, group := range groups {
@@ -697,8 +697,8 @@ func scanGroupRenameTokenAutoGroups(tx *gorm.DB, plan *groupRenamePlan) ([]group
 		Where("auto_groups <> ?", "").
 		FindInBatches(&rows, groupRenameTokenBatchSize, func(batchTx *gorm.DB, batch int) error {
 			for i := range rows {
-				var groups []string
-				if err := common.UnmarshalJsonStr(rows[i].AutoGroups, &groups); err != nil {
+				groups, _, err := decodeTokenGroupOrder(rows[i].AutoGroups)
+				if err != nil {
 					return fmt.Errorf("%w: token %d", ErrGroupRenameInvalidAutoGroups, rows[i].Id)
 				}
 				containsSource := false
@@ -1385,8 +1385,8 @@ func renameGroupTokenReferences(tx *gorm.DB, plan *groupRenamePlan, autoTokens [
 		}
 		autoGroupsChanged := false
 		if strings.TrimSpace(token.AutoGroups) != "" {
-			var groups []string
-			if err := common.UnmarshalJsonStr(token.AutoGroups, &groups); err != nil {
+			groups, perModel, err := decodeTokenGroupOrder(token.AutoGroups)
+			if err != nil {
 				return fmt.Errorf("%w: token %d", ErrGroupRenameInvalidAutoGroups, token.Id)
 			}
 			renamed := make([]string, 0, len(groups))
@@ -1404,11 +1404,14 @@ func renameGroupTokenReferences(tx *gorm.DB, plan *groupRenamePlan, autoTokens [
 				renamed = append(renamed, group)
 			}
 			if autoGroupsChanged {
-				encoded, err := common.Marshal(renamed)
+				if perModel && len(renamed) != len(groups) {
+					return fmt.Errorf("%w: token %d", ErrGroupRenameInvalidAutoGroups, token.Id)
+				}
+				encoded, err := encodeTokenGroupOrder(renamed, perModel)
 				if err != nil {
 					return err
 				}
-				token.AutoGroups = string(encoded)
+				token.AutoGroups = encoded
 			}
 		}
 		if !groupChanged && !autoGroupsChanged {

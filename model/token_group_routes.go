@@ -10,10 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
 
-// TokenRoutingPerModel marks a key that assigns each model to one of several
-// groups. The marker travels in RoutingStrategy, which every node already
-// caches, so a node that does not know GroupRoutes can never publish a cache
-// entry that reads as a complete per-model key.
+// TokenRoutingPerModel assigns each model to one of several groups.
 const TokenRoutingPerModel = "per_model"
 
 const (
@@ -44,6 +41,47 @@ type storedTokenGroupRoute struct {
 	Models []string `json:"models,omitempty"`
 }
 
+// Older gateways ignore routing_strategy for manual keys and decode auto_groups
+// into []string. An object fails their authorization before channel selection.
+// Neither an empty array nor a missing value is safe: both can inherit Auto.
+// Ordinary keys retain their original array encoding, including in Redis.
+type perModelGroupOrder struct {
+	Groups []string `json:"per_model"`
+}
+
+func encodeTokenGroupOrder(groups []string, perModel bool) (string, error) {
+	if len(groups) == 0 {
+		if perModel {
+			return "", errTokenGroupRoutesInvalid
+		}
+		return "", nil
+	}
+	var value any = groups
+	if perModel {
+		value = perModelGroupOrder{Groups: groups}
+	}
+	data, err := common.Marshal(value)
+	return string(data), err
+}
+
+// Namespace scans do not load a complete token. Always preserve the encoding
+// when renaming a group so the rewrite cannot reopen a key to older gateways.
+func decodeTokenGroupOrder(raw string) ([]string, bool, error) {
+	if raw == "" {
+		return nil, false, nil
+	}
+	if strings.HasPrefix(strings.TrimSpace(raw), "{") {
+		var order perModelGroupOrder
+		if err := common.UnmarshalJsonStr(raw, &order); err != nil || len(order.Groups) == 0 {
+			return nil, true, errTokenGroupRoutesInvalid
+		}
+		return order.Groups, true, nil
+	}
+	var groups []string
+	err := common.UnmarshalJsonStr(raw, &groups)
+	return groups, false, err
+}
+
 func (token *Token) UsesGroupRoutes() bool {
 	return token != nil && token.RoutingStrategy == TokenRoutingPerModel
 }
@@ -62,14 +100,20 @@ func (token *Token) GetGroupRoutes() (TokenGroupRoutes, error) {
 	if err := common.UnmarshalJsonStr(token.GroupRoutes, &stored); err != nil {
 		return nil, errTokenGroupRoutesInvalid
 	}
-	if token.Group != "auto" || token.SmartRouting || len(groups) == 0 || len(groups) != len(stored) {
+	if token.Group != "auto" || token.SmartRouting || token.CrossGroupRetry || len(groups) == 0 || len(groups) != len(stored) {
 		return nil, errTokenGroupRoutesInvalid
 	}
 	routes := make(TokenGroupRoutes, len(groups))
 	for i, group := range groups {
-		routes[i] = TokenGroupRoute{Group: group, All: stored[i].All, Models: append([]string{}, stored[i].Models...)}
+		routes[i] = TokenGroupRoute{Group: group, All: stored[i].All, Models: stored[i].Models}
 	}
-	return routes, nil
+	// Reject partial records or duplicate owners, but do not change the scope
+	// of an existing key when the administrator lowers the creation limit.
+	normalized, err := NormalizeTokenGroupRoutes(routes, len(routes))
+	if err != nil {
+		return nil, errTokenGroupRoutesInvalid
+	}
+	return normalized, nil
 }
 
 // SetGroupRoutes makes the key a per-model key with these normalized routes.
@@ -82,9 +126,11 @@ func (token *Token) SetGroupRoutes(routes TokenGroupRoutes) error {
 	if err != nil {
 		return err
 	}
-	if err := token.SetAutoGroups(routes.Groups()); err != nil {
+	order, err := encodeTokenGroupOrder(routes.Groups(), true)
+	if err != nil {
 		return err
 	}
+	token.AutoGroups = order
 	token.Group = "auto"
 	token.SmartRouting = false
 	token.CrossGroupRetry = false

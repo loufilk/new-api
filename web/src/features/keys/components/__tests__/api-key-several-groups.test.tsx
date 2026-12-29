@@ -165,6 +165,7 @@ test('creates a key from two groups and saves the group chosen for their shared 
   await user.click(create)
   expect(post).toHaveBeenLastCalledWith('/api/token/', {
     name: 'Both',
+    routing_strategy: 'per_model',
     group_routes: [
       { group: 'a', all: true, models: [] },
       { group: 'b', all: true, models: ['shared'] },
@@ -239,6 +240,7 @@ test('switching a restricted key to several groups keeps its models and drops th
   expect(put).toHaveBeenCalledExactlyOnceWith('/api/token/', {
     id: 7,
     expected_version: 17,
+    routing_strategy: 'per_model',
     group_routes: [
       { group: 'a', all: false, models: ['only-a'] },
       { group: 'b', all: true, models: [] },

@@ -80,6 +80,49 @@ func TestTokenGroupRoutesNeverMoveAnAssignedModel(t *testing.T) {
 	assert.Equal(t, map[string]string{"shared": "second", "plain": "first", "only": "third"}, kept)
 }
 
+// A pre-routing gateway reads auto_groups into []string. Any successful
+// decode (including an empty list) would let it choose a price on its own.
+func assertLegacyGatewayCannotRoute(t *testing.T, token *Token) {
+	t.Helper()
+	require.Equal(t, "auto", token.Group)
+	require.False(t, token.SmartRouting)
+	require.NotEmpty(t, token.AutoGroups)
+	var oldGroups []string
+	require.Error(t, common.UnmarshalJsonStr(token.AutoGroups, &oldGroups))
+}
+
+func TestPerModelAssignmentCannotFallBackToOrderedAuto(t *testing.T) {
+	token := &Token{Group: "auto"}
+	groups := []string{"default", "vip"}
+	require.NoError(t, token.SetAutoGroups(groups))
+	var legacy []string
+	require.NoError(t, common.UnmarshalJsonStr(token.AutoGroups, &legacy))
+	require.Equal(t, groups, legacy)
+	previous := token.AutoGroups
+
+	routes := TokenGroupRoutes{{Group: "default", All: true}, {Group: "vip", Models: []string{"shared"}}}
+	require.NoError(t, token.SetGroupRoutes(routes))
+	assertLegacyGatewayCannotRoute(t, token)
+	names, err := token.GetAutoGroups()
+	require.NoError(t, err)
+	assert.Equal(t, groups, names)
+	actual, err := token.GetGroupRoutes()
+	require.NoError(t, err)
+	owner, found, err := actual.GroupFor("shared", func(string, string) (bool, error) { return true, nil })
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "vip", owner)
+
+	broken := *token
+	broken.AutoGroups = previous
+	_, err = broken.GetGroupRoutes()
+	assert.Error(t, err, "the legacy scope cannot be paired with per-model rules")
+	broken = *token
+	broken.RoutingStrategy = "auto"
+	_, err = broken.GetAutoGroups()
+	assert.Error(t, err, "losing the strategy must not turn a fixed assignment into Auto")
+}
+
 func TestTokenGroupRoutesSurviveCacheUpdateAndRejectDamage(t *testing.T) {
 	truncateTables(t)
 	useUserCacheMiniRedis(t)
@@ -92,6 +135,7 @@ func TestTokenGroupRoutesSurviveCacheUpdateAndRejectDamage(t *testing.T) {
 	require.NoError(t, cacheSetTokenForTest(token))
 	cached, err := cacheGetTokenByKey(token.Key)
 	require.NoError(t, err)
+	assertLegacyGatewayCannotRoute(t, cached)
 	stored, err := cached.GetGroupRoutes()
 	require.NoError(t, err)
 	assert.Equal(t, routes, stored)
@@ -108,7 +152,10 @@ func TestTokenGroupRoutesSurviveCacheUpdateAndRejectDamage(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, routes, stored)
 
-	for _, damaged := range []string{"", "[]", `[{"all":true}]`, "not-json"} {
+	for _, damaged := range []string{"", "[]", `[{"all":true}]`, "not-json",
+		`[{"all":true},null]`, `[{"all":true},{}]`,
+		`[{"models":["shared"]},{"models":["shared"]}]`,
+	} {
 		broken := *reloaded
 		broken.GroupRoutes = damaged
 		_, err := broken.GetGroupRoutes()
@@ -137,10 +184,16 @@ func TestGroupRenameKeepsModelsWithTheirRenamedGroup(t *testing.T) {
 	require.NoError(t, token.SetGroupRoutes(TokenGroupRoutes{{Group: "keep", All: true}, {Group: "old", Models: []string{"m"}}}))
 	require.NoError(t, DB.Create(&token).Error)
 
-	_, err := RenameGroups([]GroupRenameMapping{{From: "old", To: "new"}})
+	_, err := ApplyGroupRename(GroupRenameApplyRequest{Options: map[string]string{
+		"GroupRatio": `{"default":1,"keep":3}`,
+	}})
+	require.ErrorIs(t, err, ErrGroupRenameReferencedGroup)
+
+	_, err = RenameGroups([]GroupRenameMapping{{From: "old", To: "new"}})
 	require.NoError(t, err)
 	var stored Token
 	require.NoError(t, DB.First(&stored, token.Id).Error)
+	assertLegacyGatewayCannotRoute(t, &stored)
 	routes, err := stored.GetGroupRoutes()
 	require.NoError(t, err)
 	assert.Equal(t, TokenGroupRoutes{{Group: "keep", All: true, Models: []string{}}, {Group: "new", Models: []string{"m"}}}, routes)

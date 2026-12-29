@@ -150,7 +150,9 @@ export function createFixedKeyPayload(
 ): ApiKeyFormData {
   return {
     name: values.name.trim(),
-    ...(routes ? { group_routes: routes } : { group: values.group }),
+    ...(routes
+      ? { routing_strategy: 'per_model', group_routes: routes }
+      : { group: values.group }),
     ...(values.dailyQuota.trim()
       ? { daily_quota: quotaUnits(values.dailyQuota, quotaPerUSD) }
       : {}),
@@ -181,6 +183,7 @@ export function updateFixedKeyPayload(
   if (values.name !== original.name) payload.name = values.name.trim()
   // No-op edits don't rewrite routing, recredit a balance or extend expiry.
   if (routes) {
+    payload.routing_strategy = 'per_model'
     payload.group_routes = routes
     if (key.model_limits_enabled) payload.model_limits_enabled = false
     if (key.auto_transfer) payload.auto_transfer = false

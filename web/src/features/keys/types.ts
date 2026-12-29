@@ -128,6 +128,8 @@ export interface ApiKeyFormData {
   allow_user_quota_query?: boolean
   /** One group for every model. Never sent together with `group_routes`. */
   group?: string
+  /** Older servers must reject the edit if they cannot apply the routes. */
+  routing_strategy?: 'per_model'
   group_routes?: ApiKeyGroupRoute[]
 }
 

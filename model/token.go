@@ -87,26 +87,22 @@ func (token *Token) ValidateRoutingSettings() error {
 }
 
 func (token *Token) GetAutoGroups() ([]string, error) {
-	if token.AutoGroups == "" {
-		return nil, nil
-	}
-	var groups []string
-	if err := common.UnmarshalJsonStr(token.AutoGroups, &groups); err != nil {
+	groups, perModel, err := decodeTokenGroupOrder(token.AutoGroups)
+	if err != nil {
 		return nil, err
+	}
+	if perModel != token.UsesGroupRoutes() {
+		return nil, errTokenGroupRoutesInvalid
 	}
 	return groups, nil
 }
 
 func (token *Token) SetAutoGroups(groups []string) error {
-	if len(groups) == 0 {
-		token.AutoGroups = ""
-		return nil
-	}
-	data, err := common.Marshal(groups)
+	data, err := encodeTokenGroupOrder(groups, token.UsesGroupRoutes())
 	if err != nil {
 		return err
 	}
-	token.AutoGroups = string(data)
+	token.AutoGroups = data
 	return nil
 }
 

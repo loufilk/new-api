@@ -87,12 +87,18 @@ func TestGroupPermissionNativeRevocationChain(t *testing.T) {
 	_, enterpriseJWT := createAccessTokenTestSession(t, enterprise.Id, "native-enterprise")
 	_, rootJWT := createAccessTokenTestSession(t, root.Id, "native-root")
 	seedTokenModelsAbility(t, db, "privateA", "gpt-4o", constant.ChannelTypeOpenAI, true)
+	seedTokenModelsAbility(t, db, "privateB", "gpt-4o", constant.ChannelTypeOpenAI, true)
 	seedTokenModelsAbility(t, db, "privateB", "gpt-4.1", constant.ChannelTypeOpenAI, true)
 	router := gin.New()
 	router.POST("/api/option/group-rename", middleware.RootAuth(), RenameGroups)
 	router.POST("/api/token/", middleware.UserAuth(), AddToken)
 	router.PUT("/api/token/", middleware.UserAuth(), UpdateToken)
 	router.POST("/api/token/models", middleware.UserAuth(), PreviewTokenModels)
+	router.GET("/binding/:model", middleware.TokenAuth(), middleware.BindTokenGroupRoute(func(c *gin.Context) string {
+		return c.Param("model")
+	}), func(c *gin.Context) {
+		common.ApiSuccess(c, common.GetContextKeyString(c, constant.ContextKeyUsingGroup))
+	})
 	router.GET("/runtime", middleware.TokenAuth(), func(c *gin.Context) {
 		userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 		group := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
@@ -153,13 +159,41 @@ func TestGroupPermissionNativeRevocationChain(t *testing.T) {
 		require.True(t, actualResponse.Success)
 		var actualModels []string
 		require.NoError(t, common.Unmarshal(actualResponse.Data, &actualModels))
-		wantModels := map[string][]string{"privateA": {"gpt-4o"}, "privateB": {"gpt-4.1"}, "auto": {"gpt-4o", "gpt-4.1"}}
+		wantModels := map[string][]string{"privateA": {"gpt-4o"}, "privateB": {"gpt-4o", "gpt-4.1"}, "auto": {"gpt-4o", "gpt-4.1"}}
 		assert.ElementsMatch(t, wantModels[group], actualModels)
 		cachedKey := "token:" + common.GenerateHMAC(token.Key)
 		cachedID, err := rdb.HGet(ctx, cachedKey, "Id").Int()
 		require.NoError(t, err)
 		assert.Equal(t, token.Id, cachedID, "runtime must preheat a complete Redis token hash")
 	}
+	// Both groups offer gpt-4o. Losing its explicit owner must not send it
+	// to the still-authorized first group, even with a preheated key.
+	multi := groupRoutesRequest("native-assignment",
+		map[string]any{"group": "privateB", "all": true, "models": []string{"gpt-4.1"}},
+		map[string]any{"group": "privateA", "models": []string{"gpt-4o"}},
+	)
+	multi["routing_strategy"] = "per_model"
+	created := request(http.MethodPost, "/api/token/", enterpriseJWT, multi)
+	require.True(t, decodeAPIResponse(t, created).Success, created.Body.String())
+	var routed model.Token
+	require.NoError(t, db.Where("name = ?", "native-assignment").First(&routed).Error)
+	checkRoute := func(name, want string) {
+		t.Helper()
+		rec := request(http.MethodGet, "/binding/"+name, "sk-"+routed.Key, nil)
+		if want == "" {
+			require.Equal(t, http.StatusForbidden, rec.Code)
+			return
+		}
+		require.Equal(t, http.StatusOK, rec.Code)
+		var group string
+		require.NoError(t, common.Unmarshal(decodeAPIResponse(t, rec).Data, &group))
+		assert.Equal(t, want, group)
+	}
+	checkRoute("gpt-4o", "privateA")
+	cacheKey := "token:" + common.GenerateHMAC(routed.Key)
+	cachedID, err := rdb.HGet(ctx, cacheKey, "Id").Int()
+	require.NoError(t, err)
+	require.Equal(t, routed.Id, cachedID)
 	preview := request(http.MethodPost, "/api/token/models", enterpriseJWT, tokenModelScopeRequest{Group: "auto"})
 	var models []string
 	response := decodeAPIResponse(t, preview)
@@ -184,11 +218,18 @@ func TestGroupPermissionNativeRevocationChain(t *testing.T) {
 	require.NoError(t, common.UnmarshalJsonStr(event.Payload, &invalidation))
 	assert.Positive(t, invalidation.Version)
 	assert.Empty(t, invalidation.Mappings)
+	checkRoute("gpt-4o", "")
+	checkRoute("gpt-4.1", "privateB")
+	require.NoError(t, rdb.Del(ctx, cacheKey).Err())
+	checkRoute("gpt-4o", "")
 	for _, group := range []string{"privateA", "auto"} {
 		token := tokens[group]
-		cached, err := rdb.Exists(ctx, "token:"+common.GenerateHMAC(token.Key)).Result()
-		require.NoError(t, err)
-		assert.Zero(t, cached, "policy revocation must evict the preheated token hash")
+		// A policy-only update does not change the token row. Check that
+		// authorization is revoked both before and after a cache miss.
+		denied = request(http.MethodGet, "/runtime", "sk-"+token.Key, nil)
+		require.Equal(t, http.StatusForbidden, denied.Code)
+		assert.NotContains(t, denied.Body.String(), "gpt-")
+		require.NoError(t, rdb.Del(ctx, "token:"+common.GenerateHMAC(token.Key)).Err())
 		denied = request(http.MethodGet, "/runtime", "sk-"+token.Key, nil)
 		assert.Equal(t, http.StatusForbidden, denied.Code, denied.Body.String())
 		assert.NotContains(t, denied.Body.String(), "gpt-")
@@ -212,7 +253,7 @@ func TestGroupPermissionNativeRevocationChain(t *testing.T) {
 	require.Equal(t, http.StatusOK, allowed.Code, allowed.Body.String())
 	response = decodeAPIResponse(t, allowed)
 	require.NoError(t, common.Unmarshal(response.Data, &models))
-	assert.Equal(t, []string{"gpt-4.1"}, models)
+	assert.ElementsMatch(t, []string{"gpt-4o", "gpt-4.1"}, models)
 	removal := request(http.MethodPost, "/api/option/group-rename", rootJWT, map[string]any{"options": map[string]string{"GroupRatio": `{"default":1,"enterprise":1,"privateA":1}`}})
 	assert.Equal(t, http.StatusBadRequest, removal.Code, removal.Body.String())
 	assert.Contains(t, removal.Body.String(), "GROUP_RENAME_REFERENCED")

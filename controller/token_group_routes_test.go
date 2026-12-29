@@ -64,7 +64,9 @@ func TestCreateKeyWithSeveralGroups(t *testing.T) {
 	require.NoError(t, model.DB.Model(&model.Token{}).Count(&count).Error)
 	require.Zero(t, count)
 
-	ctx, rec = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", groupRoutesRequest("good", whole, picked), user.Id)
+	create := groupRoutesRequest("good", whole, picked)
+	create["routing_strategy"] = "per_model"
+	ctx, rec = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", create, user.Id)
 	AddToken(ctx)
 	require.True(t, decodeAPIResponse(t, rec).Success, rec.Body.String())
 	var created model.Token
@@ -91,7 +93,10 @@ func TestEditKeyWithSeveralGroups(t *testing.T) {
 		{Group: "vip", Models: []string{"shared"}},
 		{Group: "default", All: true, Models: []string{}},
 	}
-	require.True(t, update(map[string]any{"group_routes": want}).Success)
+	assert.False(t, update(map[string]any{"routing_strategy": "per_model"}).Success)
+	assert.False(t, update(map[string]any{"group_routes": []any{}}).Success)
+	assert.False(t, update(map[string]any{"routing_strategy": "price", "group_routes": want}).Success)
+	require.True(t, update(map[string]any{"routing_strategy": "per_model", "group_routes": want}).Success)
 	token, routes := storedGroupRoutes(t, key.Id)
 	assert.Equal(t, want, routes)
 	assert.Equal(t, model.TokenRoutingPerModel, token.RoutingStrategy)
@@ -103,11 +108,13 @@ func TestEditKeyWithSeveralGroups(t *testing.T) {
 
 	var response struct {
 		GroupRoutes model.TokenGroupRoutes `json:"group_routes"`
+		AutoGroups  []string               `json:"auto_groups"`
 	}
 	data, err := common.Marshal(buildMaskedTokenResponse(&token))
 	require.NoError(t, err)
 	require.NoError(t, common.Unmarshal(data, &response))
 	assert.Equal(t, want, response.GroupRoutes)
+	assert.Equal(t, []string{"vip", "default"}, response.AutoGroups)
 
 	assert.False(t, update(map[string]any{"group_routes": []map[string]any{{"group": "private", "all": true}}}).Success)
 	require.True(t, update(map[string]any{"group": "vip"}).Success)
@@ -144,9 +151,19 @@ func TestKeyWithSeveralGroupsListsOnlyModelsItCanReach(t *testing.T) {
 	assert.Equal(t, map[string]string{"default-only": "default", "shared": "vip"}, channels)
 }
 
-// The same model sells at 1x in "default" and 2x in "vip". The key assigns it
-// to "vip", so both transports must charge, log and limit exactly that group.
+// The assigned group can cost more or less than the first group. Neither a
+// cheaper group nor a more expensive one may override the key owner's choice.
 func TestKeyWithSeveralGroupsBillsTheAssignedGroup(t *testing.T) {
+	t.Run("higher assigned rate", func(t *testing.T) {
+		checkAssignedGroupCharge(t, `{"default":1,"vip":2}`, 2000)
+	})
+	t.Run("lower assigned rate", func(t *testing.T) {
+		checkAssignedGroupCharge(t, `{"default":2,"vip":1}`, 1000)
+	})
+}
+
+func checkAssignedGroupCharge(t *testing.T, ratios string, wantQuota int) {
+	t.Helper()
 	usage := `"usage":{"input_tokens":1000,"output_tokens":10,"total_tokens":1010}`
 	fixture := newResponsesWSBillingTest(t, `tier("base", p * 2)`, func(ws *websocket.Conn, _ *http.Request) {
 		if _, _, err := ws.ReadMessage(); err == nil {
@@ -161,7 +178,7 @@ func TestKeyWithSeveralGroupsBillsTheAssignedGroup(t *testing.T) {
 	usable := setting.UserUsableGroups2JSONString()
 	t.Cleanup(func() { require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(usable)) })
 	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default","vip":"VIP"}`))
-	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{"group_ratio_setting.group_ratio": `{"default":1,"vip":2}`}))
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{"group_ratio_setting.group_ratio": ratios}))
 	vip := *fixture.channel
 	vip.Id, vip.Name, vip.Group = 0, "group-routes-vip", model.ChannelGroupList("vip")
 	require.NoError(t, model.DB.Create(&vip).Error)
@@ -214,6 +231,14 @@ func TestKeyWithSeveralGroupsBillsTheAssignedGroup(t *testing.T) {
 	for _, entry := range logs {
 		assert.Equal(t, "vip", entry.Group)
 		assert.Equal(t, vip.Id, entry.ChannelId)
-		assert.Equal(t, 2000, entry.Quota)
+		assert.Equal(t, wantQuota, entry.Quota)
 	}
+	saved, err := model.GetTokenById(key.Id)
+	require.NoError(t, err)
+	assert.Equal(t, 10000-2*wantQuota, saved.RemainQuota)
+	assert.Equal(t, 2*wantQuota, saved.UsedQuota)
+	var owner model.User
+	require.NoError(t, model.DB.First(&owner, key.UserId).Error)
+	assert.Equal(t, 100000-2*wantQuota, owner.Quota)
+	assert.Equal(t, 2*wantQuota, owner.UsedQuota)
 }

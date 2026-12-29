@@ -114,7 +114,7 @@ func (request *tokenRequest) applyGroupRoutes(token *model.Token) error {
 }
 
 func (request *tokenRequest) applyGroupSettings(token *model.Token, creating bool) error {
-	if len(request.GroupRoutes) > 0 {
+	if request.GroupRoutes != nil {
 		if err := request.applyGroupRoutes(token); err != nil {
 			return err
 		}
@@ -123,10 +123,14 @@ func (request *tokenRequest) applyGroupSettings(token *model.Token, creating boo
 	if (creating && request.Group == nil) || (request.Group != nil && strings.TrimSpace(*request.Group) == "") {
 		return common.NewMessage("Please select a group")
 	}
+	// New clients also send the strategy on route changes. Pre-routing
+	// servers reject it instead of ignoring group_routes on a partial PUT.
+	unsupportedStrategy := request.RoutingStrategy != nil && *request.RoutingStrategy != "" && *request.RoutingStrategy != "auto" &&
+		(*request.RoutingStrategy != model.TokenRoutingPerModel || request.GroupRoutes == nil)
 	if (request.Group != nil && *request.Group == "auto") ||
 		(request.SmartRouting != nil && *request.SmartRouting) ||
 		(request.CrossGroupRetry != nil && *request.CrossGroupRetry) ||
-		(request.RoutingStrategy != nil && *request.RoutingStrategy != "" && *request.RoutingStrategy != "auto") ||
+		unsupportedStrategy ||
 		len(request.AutoGroups.Groups) > 0 || request.AutoGroupsMode != "" {
 		return common.NewMessage("Please select a single group")
 	}

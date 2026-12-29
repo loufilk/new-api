@@ -215,8 +215,8 @@ func validateTokenGroupsForWriteTx(tx *gorm.DB, token *Token) error {
 	}
 	groups := []string{token.Group}
 	if strings.TrimSpace(token.AutoGroups) != "" {
-		var autoGroups []string
-		if err := common.UnmarshalJsonStr(token.AutoGroups, &autoGroups); err != nil {
+		autoGroups, err := token.GetAutoGroups()
+		if err != nil {
 			return fmt.Errorf("%w: token auto_groups", ErrGroupRenameInvalidAutoGroups)
 		}
 		groups = append(groups, autoGroups...)
